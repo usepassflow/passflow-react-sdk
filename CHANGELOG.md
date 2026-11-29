@@ -11,7 +11,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ### Changed
 
-- `useSignIn`'s `onEmailSharedUnverified(options)` returns a boolean. Return `true` once the email link is on its way. With `false`, the server's message is the form error.
+- `useSignIn`'s `onEmailSharedUnverified(options)` returns a boolean. Return `true` once the email link is on its way. With `false`, the server's message is the form error. This changes the 0.33.2 signature: a handler written for 0.33.2 returns nothing, so its form also shows the server's message until the handler returns `true`.
 
 ## [0.33.2] - 2026-11-29
 
