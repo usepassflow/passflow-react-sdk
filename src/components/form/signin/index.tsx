@@ -1,4 +1,5 @@
 import type {
+  InternalStrategyChallenge,
   PassflowAuthOptions,
   PassflowPasskeyAuthenticateStartPayload,
   PassflowPasswordlessResponse,
@@ -158,8 +159,14 @@ const SignInFormScreen: FC<TSignIn> = ({
       }),
     });
   };
+  // The email link confirms the email: the only way into an account whose email is shared and unconfirmed.
+  const sendEmailLink = (options?: PassflowAuthOptions) => {
+    const { email } = passwordIdentityRef.current;
+    void submitPasswordless({ email, scopes }, 'email_or_username', 'magic_link', options);
+  };
   const { fetch, isError, error, readError, reset, cancelPasskey, isLoading, pendingOperation, emailCode } = useSignIn({
     onPasswordChangeRequired: goToPasswordReset,
+    onEmailSharedUnverified: authMethods.internal.email.magicLink ? sendEmailLink : undefined,
   });
   const passwordlessComplete = usePasswordlessComplete();
 
@@ -215,8 +222,8 @@ const SignInFormScreen: FC<TSignIn> = ({
     userPayload: Partial<PassflowPasswordlessSignInPayload>,
     method: LoginCredentialsValues['method'],
     options?: PassflowAuthOptions,
+    challengeType: InternalStrategyChallenge | undefined = getPasswordlessData(authMethods, method)?.challengeType,
   ) => {
-    const challengeType = getPasswordlessData(authMethods, method)?.challengeType;
     const payload = {
       ...userPayload,
       challenge_type: challengeType,
@@ -232,8 +239,10 @@ const SignInFormScreen: FC<TSignIn> = ({
   const submitPasswordless = async (
     userPayload: Partial<PassflowPasswordlessSignInPayload>,
     method: LoginCredentialsValues['method'],
+    challengeOverride?: InternalStrategyChallenge,
+    options?: PassflowAuthOptions,
   ) => {
-    const { payload, challengeType, response } = await startPasswordless(userPayload, method);
+    const { payload, challengeType, response } = await startPasswordless(userPayload, method, options, challengeOverride);
     if (!response) return;
 
     // The match code is shown only by the tab holding it: it never goes in a URL.
