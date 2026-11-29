@@ -2,6 +2,15 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.33.2] - 2026-11-29
+
+### Fixed
+
+- Password sign-in by an email that several accounts share, when none of them has confirmed it, no longer shows "We couldn't sign you in. Check your details and try again." The server refuses it with `error.api.login.email_shared_unverified`. If the app offers email link sign-in, the sign-in form sends the email link to that address and opens the "check your email" waiting screen, as if the user had chosen the email link. This holds even when email code sign-in is also offered. Otherwise the form shows the server's message, which says to sign in with the email link.
+
+### Added
+
+- `useSignIn` takes `onEmailSharedUnverified(options)`, which is called on that refusal. `fetch` then resolves `false` with no form error. Without the option, the server's message is the form error.
 ## [0.33.1] - 2026-11-26
 
 ### Fixed
