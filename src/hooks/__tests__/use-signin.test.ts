@@ -456,7 +456,7 @@ describe('useSignIn', () => {
 
     it("calls onEmailSharedUnverified once with the request's options and resolves false without a form error", async () => {
       mockPassflow.signIn.mockRejectedValue(emailSharedUnverified());
-      const onEmailSharedUnverified = vi.fn();
+      const onEmailSharedUnverified = vi.fn(() => true);
       const { result } = renderHook(() => useSignIn({ onEmailSharedUnverified }));
       const options = { agentTool: true } as PassflowAuthOptions;
 
@@ -485,6 +485,38 @@ describe('useSignIn', () => {
       expect(result.current.isError).toBe(true);
       expect(result.current.error?.message).toBe(serverMessage);
       expect(result.current.error).not.toEqual(authErrorFor('sign-in', 'password'));
+    });
+
+    it("shows the server's message when the handler cannot send the link", async () => {
+      mockPassflow.signIn.mockRejectedValue(emailSharedUnverified());
+      const onEmailSharedUnverified = vi.fn(() => false);
+      const { result } = renderHook(() => useSignIn({ onEmailSharedUnverified }));
+
+      await act(async () => {
+        await result.current.fetch(payload, 'password');
+      });
+
+      expect(onEmailSharedUnverified).toHaveBeenCalledTimes(1);
+      expect(result.current.isError).toBe(true);
+      expect(result.current.error?.message).toBe(serverMessage);
+    });
+
+    it('does not call the handler when a passwordless or passkey request gets this id', async () => {
+      mockPassflow.passwordlessSignIn.mockRejectedValue(emailSharedUnverified());
+      mockPassflow.passkeyAuthenticate.mockRejectedValue(emailSharedUnverified());
+      const onEmailSharedUnverified = vi.fn(() => true);
+      const { result } = renderHook(() => useSignIn({ onEmailSharedUnverified }));
+
+      await act(async () => {
+        await result.current.fetch({ email: 'shared@example.com', challenge_type: 'magic_link' }, 'passwordless');
+      });
+      expect(result.current.error?.message).toBe(serverMessage);
+      await act(async () => {
+        await result.current.fetch({ relying_party_id: 'example.com' }, 'passkey');
+      });
+      expect(result.current.error?.message).toBe(serverMessage);
+
+      expect(onEmailSharedUnverified).not.toHaveBeenCalled();
     });
   });
 });

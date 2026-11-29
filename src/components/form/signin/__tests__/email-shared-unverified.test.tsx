@@ -63,8 +63,13 @@ const emailSharedUnverified = () =>
     time: '',
   });
 
-const signInWithPassword = async (container: HTMLElement) => {
-  await userEvent.type(container.querySelector('input#email_or_username') as HTMLInputElement, email);
+const usernamePassword: Strategy = {
+  type: 'internal',
+  strategy: { identity: 'username', challenge: 'password', transport: 'none' },
+};
+
+const signInWithPassword = async (container: HTMLElement, identifier = email) => {
+  await userEvent.type(container.querySelector('input#email_or_username') as HTMLInputElement, identifier);
   await userEvent.type(container.querySelector('input#password') as HTMLInputElement, 'Correct-horse-battery-9!');
   await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
   await waitFor(() => expect(passflow.signIn).toHaveBeenCalledTimes(1));
@@ -114,6 +119,32 @@ describe('SignInForm email shared by accounts and unconfirmed', () => {
 
     expect(await screen.findByText(serverMessage)).toBeTruthy();
     expect(screen.queryByText(fixedCopy)).toBeNull();
+    expect(passflow.passwordlessSignIn).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's message and sends no link when the password sign-in used a username", async () => {
+    authStrategies = [usernamePassword, emailPassword, emailMagicLink];
+    const { container } = render(<SignInForm />);
+
+    await signInWithPassword(container, 'jack_r');
+
+    expect(await screen.findByText(serverMessage)).toBeTruthy();
+    expect(passflow.signIn.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ username: 'jack_r' }));
+    expect(passflow.passwordlessSignIn).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('sends no link for another 403 when the app offers email link', async () => {
+    authStrategies = [emailPassword, emailMagicLink];
+    passflow.signIn.mockRejectedValue(
+      new PassflowError({ id: 'error.api.anti_bot.failed', message: 'Server text', status: 403, location: '', time: '' }),
+    );
+    const { container } = render(<SignInForm />);
+
+    await signInWithPassword(container);
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
     expect(passflow.passwordlessSignIn).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });

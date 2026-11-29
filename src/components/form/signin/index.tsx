@@ -162,7 +162,9 @@ const SignInFormScreen: FC<TSignIn> = ({
   // The email link confirms the email: the only way into an account whose email is shared and unconfirmed.
   const sendEmailLink = (options?: PassflowAuthOptions) => {
     const { email } = passwordIdentityRef.current;
+    if (!email) return false;
     void submitPasswordless({ email, scopes }, 'email_or_username', 'magic_link', options);
+    return true;
   };
   const { fetch, isError, error, readError, reset, cancelPasskey, isLoading, pendingOperation, emailCode } = useSignIn({
     onPasswordChangeRequired: goToPasswordReset,
