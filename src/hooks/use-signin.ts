@@ -34,10 +34,11 @@ export type UseSignInOptions = {
   onPasswordChangeRequired?: (notice: string) => void;
   /**
    * Called when the server refuses a password sign-in because several accounts share the email and none confirmed
-   * it. `fetch` then resolves `false` and sets no form error; send the email link, which confirms the email. `options`
-   * are the refused request's. Without this option, the server's message shows as the form error.
+   * it. Return `true` once the email link, which confirms the email, is on its way: `fetch` then resolves `false` and
+   * sets no form error. `options` are the refused request's. Without this option, or when it returns `false`, the
+   * server's message shows as the form error.
    */
-  onEmailSharedUnverified?: (options?: PassflowAuthOptions) => void;
+  onEmailSharedUnverified?: (options?: PassflowAuthOptions) => boolean;
 };
 
 export type UseSignInProps = (options?: UseSignInOptions) => {
@@ -145,8 +146,12 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
           return false;
         }
         const handleEmailSharedUnverified = onEmailSharedUnverifiedRef.current;
-        if (handleEmailSharedUnverified && serverErrorIdFrom(error) === emailSharedUnverifiedErrorId) {
-          handleEmailSharedUnverified(options);
+        if (
+          type === 'password' &&
+          handleEmailSharedUnverified &&
+          serverErrorIdFrom(error) === emailSharedUnverifiedErrorId &&
+          handleEmailSharedUnverified(options)
+        ) {
           return false;
         }
         console.error(`[passflow] ${type} sign-in failed`, error);

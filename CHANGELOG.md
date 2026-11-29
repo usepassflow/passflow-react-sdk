@@ -2,6 +2,17 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.33.3] - 2026-11-29
+
+### Fixed
+
+- A password sign-in by username that gets `error.api.login.email_shared_unverified` shows the server's message. It no longer starts an email link with no address.
+- Only a password sign-in sends the email link on that error. A passwordless or passkey request that gets it shows the server's message.
+
+### Changed
+
+- `useSignIn`'s `onEmailSharedUnverified(options)` returns a boolean. Return `true` once the email link is on its way. With `false`, the server's message is the form error. This changes the 0.33.2 signature: a handler written for 0.33.2 returns nothing, so its form also shows the server's message until the handler returns `true`.
+
 ## [0.33.2] - 2026-11-29
 
 ### Fixed
@@ -11,6 +22,7 @@ All notable changes to `@passflow/react` are documented in this file.
 ### Added
 
 - `useSignIn` takes `onEmailSharedUnverified(options)`, which is called on that refusal. `fetch` then resolves `false` with no form error. Without the option, the server's message is the form error.
+
 ## [0.33.1] - 2026-11-26
 
 ### Fixed
