@@ -10,6 +10,7 @@ import type { AuthOperation, AuthUiError } from '@/types';
 import {
   authErrorFor,
   authErrorFrom,
+  emailSharedUnverifiedErrorId,
   passwordChangeRequiredErrorId,
   passwordChangeRequiredMessage,
   serverErrorIdFrom,
@@ -31,6 +32,12 @@ export type UseSignInOptions = {
    * option, the same message shows as the form error.
    */
   onPasswordChangeRequired?: (notice: string) => void;
+  /**
+   * Called when the server refuses a password sign-in because several accounts share the email and none confirmed
+   * it. `fetch` then resolves `false` and sets no form error; send the email link, which confirms the email. `options`
+   * are the refused request's. Without this option, the server's message shows as the form error.
+   */
+  onEmailSharedUnverified?: (options?: PassflowAuthOptions) => void;
 };
 
 export type UseSignInProps = (options?: UseSignInOptions) => {
@@ -61,10 +68,12 @@ export type UseSignInProps = (options?: UseSignInOptions) => {
   emailCode: UseEmailCodeStep;
 };
 
-export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired } = {}) => {
+export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSharedUnverified } = {}) => {
   const passflow = usePassflow();
   const onPasswordChangeRequiredRef = useRef(onPasswordChangeRequired);
   onPasswordChangeRequiredRef.current = onPasswordChangeRequired;
+  const onEmailSharedUnverifiedRef = useRef(onEmailSharedUnverified);
+  onEmailSharedUnverifiedRef.current = onEmailSharedUnverified;
   // The password request is kept only to repeat it for "Resend code"; never rendered, logged or stored.
   const lastPasswordPayloadRef = useRef<PassflowSignInPayload | null>(null);
   const resendPasswordRequest = useCallback(async () => {
@@ -133,6 +142,11 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired } = {}) => 
         const handlePasswordChange = onPasswordChangeRequiredRef.current;
         if (handlePasswordChange && serverErrorIdFrom(error) === passwordChangeRequiredErrorId) {
           handlePasswordChange(serverMessageFor(error) ?? passwordChangeRequiredMessage);
+          return false;
+        }
+        const handleEmailSharedUnverified = onEmailSharedUnverifiedRef.current;
+        if (handleEmailSharedUnverified && serverErrorIdFrom(error) === emailSharedUnverifiedErrorId) {
+          handleEmailSharedUnverified(options);
           return false;
         }
         console.error(`[passflow] ${type} sign-in failed`, error);

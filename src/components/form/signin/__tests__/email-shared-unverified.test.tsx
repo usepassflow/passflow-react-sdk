@@ -1,0 +1,120 @@
+import { PassflowError } from '@passflow/core';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Strategy = { type: string; strategy: Record<string, string> };
+
+const emailPassword: Strategy = {
+  type: 'internal',
+  strategy: { identity: 'email', challenge: 'password', transport: 'none' },
+};
+const emailMagicLink: Strategy = {
+  type: 'internal',
+  strategy: { identity: 'email', challenge: 'magic_link', transport: 'email' },
+};
+const emailOtp: Strategy = {
+  type: 'internal',
+  strategy: { identity: 'email', challenge: 'otp', transport: 'email' },
+};
+
+let authStrategies: Strategy[] = [emailPassword];
+
+const navigate = vi.fn();
+const passflow = {
+  signIn: vi.fn(),
+  passkeyAuthenticate: vi.fn(),
+  passwordlessSignIn: vi.fn(),
+  isTwoFactorVerificationRequired: vi.fn(() => false),
+};
+
+vi.mock('@/hooks/use-passflow', () => ({ usePassflow: () => passflow }));
+vi.mock('@/hooks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks')>()),
+  usePassflow: () => passflow,
+  useNavigation: () => ({ navigate }),
+  useProvider: () => ({ federatedWithRedirect: vi.fn() }),
+  useSignInEnding: () => ({ ending: 'none', retry: vi.fn(), finishSignIn: vi.fn() }),
+  useAppSettings: () => ({
+    appSettings: { auth_strategies: authStrategies },
+    scopes: ['id'],
+    createTenantForNewUser: false,
+    passwordPolicy: null,
+    currentStyles: null,
+    isError: false,
+    error: null,
+    loginAppTheme: null,
+  }),
+}));
+
+import { SignInForm } from '..';
+
+const email = 'shared@example.com';
+const serverMessage =
+  'More than one account uses this email and none has confirmed it. Sign in with the email link to confirm it.';
+const fixedCopy = "We couldn't sign you in. Check your details and try again.";
+
+const emailSharedUnverified = () =>
+  new PassflowError({
+    id: 'error.api.login.email_shared_unverified',
+    message: serverMessage,
+    status: 403,
+    location: '',
+    time: '',
+  });
+
+const signInWithPassword = async (container: HTMLElement) => {
+  await userEvent.type(container.querySelector('input#email_or_username') as HTMLInputElement, email);
+  await userEvent.type(container.querySelector('input#password') as HTMLInputElement, 'Correct-horse-battery-9!');
+  await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+  await waitFor(() => expect(passflow.signIn).toHaveBeenCalledTimes(1));
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  window.history.replaceState(null, '', '/signin?appid=app-1');
+  passflow.signIn.mockRejectedValue(emailSharedUnverified());
+  passflow.passwordlessSignIn.mockResolvedValue({ challenge_id: 'row', expires_at: '2099-11-04T17:12:00Z' });
+});
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  authStrategies = [emailPassword];
+});
+
+describe('SignInForm email shared by accounts and unconfirmed', () => {
+  // REGRESSION: password sign-in by an email several accounts share unconfirmed — the email link is the way in
+  for (const [name, strategies] of [
+    ['email link', [emailPassword, emailMagicLink]],
+    ['email link and email code', [emailPassword, emailOtp, emailMagicLink]],
+  ] as const) {
+    it(`sends the email link and opens its waiting screen when the app offers ${name}`, async () => {
+      authStrategies = [...strategies];
+      const { container } = render(<SignInForm />);
+
+      await signInWithPassword(container);
+
+      await waitFor(() => expect(passflow.passwordlessSignIn).toHaveBeenCalledTimes(1));
+      expect(passflow.passwordlessSignIn.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({ email, challenge_type: 'magic_link' }),
+      );
+      await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+      const [{ to }] = navigate.mock.calls[0] as [{ to: string; search: string }];
+      expect(to).toBe('/verify-challenge-magic-link');
+      expect(screen.queryByText(fixedCopy)).toBeNull();
+      expect(screen.queryByText(serverMessage)).toBeNull();
+    });
+  }
+
+  it("shows the server's message and sends no link when the app does not offer email link", async () => {
+    authStrategies = [emailPassword];
+    const { container } = render(<SignInForm />);
+
+    await signInWithPassword(container);
+
+    expect(await screen.findByText(serverMessage)).toBeTruthy();
+    expect(screen.queryByText(fixedCopy)).toBeNull();
+    expect(passflow.passwordlessSignIn).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});

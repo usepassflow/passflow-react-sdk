@@ -17,6 +17,7 @@ export {
   authRedirectErrorFrom,
   authRedirectErrorMessage,
   emailCodeErrorMessage,
+  emailSharedUnverifiedErrorId,
   invitationJoinErrorFrom,
   invitationLinkErrorMessage,
   isApprovalMatchError,

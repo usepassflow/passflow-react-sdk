@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { Page } from '@playwright/test';
 /* eslint-disable quotes */
 import { expect, test } from '../fixture';
 import { errorBody } from './email-verification.helpers';
@@ -451,5 +452,86 @@ test.describe('sign-in that requires a password change', () => {
     await expect(page.getByRole('status').filter({ hasText: passwordChangeNotice })).toBeVisible();
     await expect(page.getByText(serverMessage)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Send reset instructions' })).toBeEnabled();
+  });
+});
+
+test.describe('password sign-in by an email that several accounts share unconfirmed', () => {
+  // REGRESSION: password sign-in by an email several accounts share unconfirmed — the email link is the way in
+  const serverMessage =
+    'More than one account uses this email and none has confirmed it. Sign in with the email link to confirm it.';
+  const fixedCopy = "We couldn't sign you in. Check your details and try again.";
+  const email = 'shared@example.com';
+  const emailPassword = { strategy: { identity: 'email', challenge: 'password', transport: 'none' }, type: 'internal' };
+  const emailMagicLink = { strategy: { identity: 'email', challenge: 'magic_link', transport: 'email' }, type: 'internal' };
+  const emailOtp = { strategy: { identity: 'email', challenge: 'otp', transport: 'email' }, type: 'internal' };
+
+  const openSignIn = async (page: Page, authStrategies: Record<string, unknown>[]) => {
+    await page.route('**/settings', async (route) => {
+      await route.fulfill({ path: path.join(__dirname, './responses/passflow-settings.json') });
+    });
+    await page.route('**/app/settings', (route) =>
+      route.fulfill({ json: { ...appSettings, force_passwordless_login: false, auth_strategies: authStrategies } }),
+    );
+    await page.route('**/auth/login', (route) =>
+      route.request().method() === 'OPTIONS'
+        ? route.fulfill({ status: 204, headers: corsHeaders })
+        : route.fulfill({
+            status: 403,
+            headers: corsHeaders,
+            json: errorBody('error.api.login.email_shared_unverified', serverMessage, 403, '/auth/login'),
+          }),
+    );
+    const starts: Record<string, unknown>[] = [];
+    await page.route('**/auth/passwordless/start', (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: corsHeaders });
+      starts.push(route.request().postDataJSON());
+      return route.fulfill({ headers: corsHeaders, json: { challenge_id: 'row', expires_at: '2099-11-04T17:12:00Z' } });
+    });
+    await page.route('**/auth/passwordless/status', (route) =>
+      route.request().method() === 'OPTIONS'
+        ? route.fulfill({ status: 204, headers: corsHeaders })
+        : route.fulfill({ headers: corsHeaders, json: { status: 'pending' } }),
+    );
+
+    await page.goto('http://localhost:5173/web/signin');
+    await expect(page.getByText('Sign In to your account', { exact: true })).toBeVisible();
+    await expect(page.locator('input#password')).toBeVisible();
+    return starts;
+  };
+
+  const signInWithPassword = async (page: Page) => {
+    await page.locator('input#email_or_username').fill(email);
+    await page.locator('input#password').fill('Correct-horse-battery-9!');
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  };
+
+  for (const [name, authStrategies] of [
+    ['email link', [emailPassword, emailMagicLink]],
+    ['email link and email code', [emailPassword, emailOtp, emailMagicLink]],
+  ] as const) {
+    test(`sends the email link and opens its waiting screen when the app offers ${name}`, async ({ page }) => {
+      const starts = await openSignIn(page, [...authStrategies]);
+
+      await signInWithPassword(page);
+
+      await expect(page).toHaveURL((url) => url.pathname.endsWith('/verify-challenge-magic-link'));
+      expect(starts).toHaveLength(1);
+      expect(starts[0]?.email).toBe(email);
+      expect(starts[0]?.challenge_type).toBe('magic_link');
+      expect(page.url()).not.toContain('Correct-horse');
+      await expect(page.getByText(fixedCopy)).toHaveCount(0);
+      await expect(page.getByText(serverMessage)).toHaveCount(0);
+    });
+  }
+
+  test("shows the server's message and sends no link when the app does not offer email link", async ({ page }) => {
+    const starts = await openSignIn(page, [emailPassword]);
+
+    await signInWithPassword(page);
+
+    await expect(page.getByRole('alert').filter({ hasText: serverMessage })).toBeVisible();
+    await expect(page.getByText(fixedCopy)).toHaveCount(0);
+    expect(starts).toHaveLength(0);
+    await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
   });
 });

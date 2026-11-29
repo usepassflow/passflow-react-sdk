@@ -54,6 +54,9 @@ export const verificationRequestErrorMessage =
 /** The server refuses a sign-in until the password is changed; only the emailed reset flow can continue. */
 export const passwordChangeRequiredErrorId = 'error.api.password.change.required';
 
+/** The server refuses a password sign-in because several accounts share the email and none confirmed it; only the email link can continue. */
+export const emailSharedUnverifiedErrorId = 'error.api.login.email_shared_unverified';
+
 /** The `reason` value that sends a user whose password must change to forgot-password. */
 export const passwordChangeRequiredReason = 'password_change_required';
 
@@ -83,6 +86,7 @@ export const SERVER_MESSAGE_ERROR_IDS: ReadonlySet<string> = new Set([
   'error.registration.continuation.invalid',
   'error.api.plan.upgrade_required',
   passwordChangeRequiredErrorId,
+  emailSharedUnverifiedErrorId,
 ]);
 
 const readField = (value: unknown, field: string): unknown =>

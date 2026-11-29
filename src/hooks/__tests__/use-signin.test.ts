@@ -1,4 +1,5 @@
 import {
+  type PassflowAuthOptions,
   PassflowError,
   type PassflowPasswordlessResponse,
   type PassflowSignInPayload,
@@ -425,6 +426,54 @@ describe('useSignIn', () => {
 
     it("shows the server's message, not generic copy, when no handler is given", async () => {
       mockPassflow.signIn.mockRejectedValue(passwordChangeRequired());
+      const { result } = renderHook(() => useSignIn());
+
+      let outcome: unknown = true;
+      await act(async () => {
+        outcome = await result.current.fetch(payload, 'password');
+      });
+
+      expect(outcome).toBe(false);
+      expect(result.current.isError).toBe(true);
+      expect(result.current.error?.message).toBe(serverMessage);
+      expect(result.current.error).not.toEqual(authErrorFor('sign-in', 'password'));
+    });
+  });
+
+  describe('email shared by accounts and unconfirmed', () => {
+    // REGRESSION: password sign-in by an email several accounts share unconfirmed — the email link is the way in
+    const serverMessage =
+      'More than one account uses this email and none has confirmed it. Sign in with the email link to confirm it.';
+    const emailSharedUnverified = () =>
+      new PassflowError({
+        id: 'error.api.login.email_shared_unverified',
+        message: serverMessage,
+        status: 403,
+        location: '',
+        time: '',
+      });
+    const payload: PassflowSignInPayload = { email: 'shared@example.com', password: 'password123' };
+
+    it("calls onEmailSharedUnverified once with the request's options and resolves false without a form error", async () => {
+      mockPassflow.signIn.mockRejectedValue(emailSharedUnverified());
+      const onEmailSharedUnverified = vi.fn();
+      const { result } = renderHook(() => useSignIn({ onEmailSharedUnverified }));
+      const options = { agentTool: true } as PassflowAuthOptions;
+
+      let outcome: unknown = true;
+      await act(async () => {
+        outcome = await result.current.fetch(payload, 'password', options);
+      });
+
+      expect(onEmailSharedUnverified).toHaveBeenCalledTimes(1);
+      expect(onEmailSharedUnverified).toHaveBeenCalledWith(options);
+      expect(outcome).toBe(false);
+      expect(result.current.isError).toBe(false);
+      expect(result.current.error).toBeNull();
+    });
+
+    it("shows the server's message, not generic copy, when no handler is given", async () => {
+      mockPassflow.signIn.mockRejectedValue(emailSharedUnverified());
       const { result } = renderHook(() => useSignIn());
 
       let outcome: unknown = true;
