@@ -6,6 +6,7 @@ import {
   getTwoFactorRecoveryCodesScreen,
   getTwoFactorSetupCodeScreen,
   getTwoFactorSetupEnrolledScreen,
+  getTwoFactorSetupReplaceStartScreen,
   getTwoFactorSetupStartScreen,
 } from './setup-screen';
 
@@ -21,7 +22,8 @@ type TwoFactorSetupFormProps = {
 };
 
 export const TwoFactorSetupForm: FC<TwoFactorSetupFormProps> = ({ onComplete, onCancel, onBackToSignIn, numInputs }) => {
-  const { setupData, recoveryCodes, step, beginSetup, confirmSetup, finish, isLoading, isError, error } = useTwoFactorSetup();
+  const { setupData, recoveryCodes, step, beginSetup, confirmSetup, finish, isLoading, isError, error, isReplacement } =
+    useTwoFactorSetup();
   const shownError = isError ? error : null;
   const backToSignIn: LoginScreenAction | undefined = onBackToSignIn
     ? { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn }
@@ -45,9 +47,11 @@ export const TwoFactorSetupForm: FC<TwoFactorSetupFormProps> = ({ onComplete, on
   if (step === 'enrolled' || skipsCodes) return <LoginScreen {...getTwoFactorSetupEnrolledScreen()} />;
 
   if (step === 'idle' || step === 'checking') {
+    // A link that replaces the user's authenticator has its own wording; the step itself is the same.
+    const getStartScreen = isReplacement ? getTwoFactorSetupReplaceStartScreen : getTwoFactorSetupStartScreen;
     return (
       <LoginScreen
-        {...getTwoFactorSetupStartScreen({
+        {...getStartScreen({
           busy: isLoading || step === 'checking',
           error: shownError,
           secondaryAction: backToSignIn ?? cancel,

@@ -69,12 +69,14 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
 
   const { screen } = enrollment;
   const deviceTrustAvailable = screen.kind === 'verify' ? screen.deviceTrustAvailable : undefined;
+  const accountHint = screen.kind === 'verify' ? screen.accountHint : undefined;
 
   return mode === 'verify' ? (
     <TwoFactorVerifyForm
       subtitle={screen.kind === 'verify' ? screen.notice : undefined}
       numInputs={screen.kind === 'verify' ? screen.digits : undefined}
       deviceTrustAvailable={deviceTrustAvailable}
+      accountHint={accountHint}
       onSuccess={enrollment.complete}
       onUseRecovery={() => setMode('recovery')}
       onEnded={enrollment.end}
@@ -83,6 +85,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
   ) : (
     <TwoFactorRecoveryForm
       deviceTrustAvailable={deviceTrustAvailable}
+      accountHint={accountHint}
       onSuccess={enrollment.complete}
       onBack={() => setMode('verify')}
       onEnded={enrollment.end}

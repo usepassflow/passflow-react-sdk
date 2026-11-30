@@ -17,6 +17,7 @@ export * from './popover';
 export * from './providers-box';
 export { Spinner, type SpinnerProps, type SpinnerSize } from './spinner';
 export { Switch } from './switch';
+export * from './two-factor-preferred-method';
 // Assurance-upgrade dialog (§13). `AssuranceBar`, `UpgradeFactorType` and
 // `UpgradeFactorInput` are deliberately NOT re-exported here: the package root
 // also re-exports `@passflow/core`, which owns those three names, and two

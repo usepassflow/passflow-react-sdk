@@ -52,6 +52,15 @@ export const getTwoFactorSetupStartScreen = ({
   },
 });
 
+/** The start step for a link that replaces the authenticator the user already has. */
+export const getTwoFactorSetupReplaceStartScreen = (props: StartScreenProps): LoginScreenProps => ({
+  ...getTwoFactorSetupStartScreen(props),
+  chrome: {
+    title: 'Set Up a New Authenticator',
+    subtitle: 'Your administrator sent you this link to replace your authenticator app.',
+  },
+});
+
 /** A user with two-factor authentication on: shown instead of the start step. */
 export const getTwoFactorSetupEnrolledScreen = (): LoginScreenProps => ({
   chrome: { title: 'Two-Factor Authentication' },

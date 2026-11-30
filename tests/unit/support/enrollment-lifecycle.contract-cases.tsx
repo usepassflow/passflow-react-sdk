@@ -69,6 +69,27 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
       expect(http.requests.filter((request) => request.path === '/auth/2fa/enrollment')).toHaveLength(2);
     });
 
+    it('REQ-1 the masked account name in the enrollment answer reaches the verify screen', async () => {
+      const http = setup();
+      http.endpoints.set('/auth/2fa/enrollment', {
+        status: 200,
+        data: { enrollment: 'verify', account_hint: 'h***@example.com' },
+      });
+      const { result } = renderHook(() => useTwoFactorEnrollment({}), { wrapper });
+      await http.releaseSettings();
+      await waitFor(() => expect(result.current.screen.kind).toBe('verify'));
+      expect(result.current.screen).toMatchObject({ kind: 'verify', accountHint: 'h***@example.com' });
+    });
+
+    it('REQ-1 the verify screen carries no account name when the enrollment answer sends none', async () => {
+      const http = setup();
+      http.endpoints.set('/auth/2fa/enrollment', { status: 200, data: { enrollment: 'verify' } });
+      const { result } = renderHook(() => useTwoFactorEnrollment({}), { wrapper });
+      await http.releaseSettings();
+      await waitFor(() => expect(result.current.screen.kind).toBe('verify'));
+      expect((result.current.screen as { accountHint?: string }).accountHint).toBeUndefined();
+    });
+
     it('preserves the legacy verify screen without querying enrollment when no pending sign-in exists', async () => {
       const http = setup(false);
       const { result } = renderHook(() => useTwoFactorEnrollment({}), { wrapper });

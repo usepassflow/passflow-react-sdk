@@ -20,7 +20,14 @@ export const TWO_FACTOR_LINK_MAX_SENDS = 3;
 
 export type TwoFactorEnrollmentScreen =
   | { kind: 'loading' }
-  | { kind: 'verify'; notice?: string; digits?: number; deviceTrustAvailable?: boolean }
+  | {
+      kind: 'verify';
+      notice?: string;
+      digits?: number;
+      deviceTrustAvailable?: boolean;
+      /** The server's masked account name for this sign-in; absent when the server sends none. */
+      accountHint?: string;
+    }
   | { kind: 'email_link'; sent: boolean; sends: number; busy: boolean; error?: string }
   | {
       kind: 'direct';
@@ -61,10 +68,11 @@ const screenFor = ({
   enrollment,
   totp_digits: digits,
   device_trust_available: deviceTrustAvailable,
+  account_hint: accountHint,
 }: TwoFactorEnrollmentResponse): TwoFactorEnrollmentScreen => {
   switch (enrollment) {
     case 'verify':
-      return { kind: 'verify', digits, deviceTrustAvailable };
+      return { kind: 'verify', digits, deviceTrustAvailable, accountHint };
     case 'email_link':
       return { kind: 'email_link', sent: false, sends: 0, busy: false };
     case 'direct':
@@ -93,6 +101,8 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
   const heldCode = useRef<string | null>(null);
   // The state read's `device_trust_available`, for the code screen that follows an enrolment here.
   const deviceTrustAvailable = useRef<boolean | undefined>(undefined);
+  // The state read's `account_hint`, for the same screen.
+  const accountHint = useRef<string | undefined>(undefined);
 
   const updateDirect = (patch: Partial<Extract<TwoFactorEnrollmentScreen, { kind: 'direct' }>>) =>
     setScreen((current) => (current.kind === 'direct' ? { ...current, ...patch } : current));
@@ -126,6 +136,7 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
     try {
       const response = await passflow.getTwoFactorEnrollment();
       deviceTrustAvailable.current = response.device_trust_available;
+      accountHint.current = response.account_hint;
       setScreen(screenFor(response));
     } catch (error) {
       if (serverErrorStatusFrom(error) === 401) endSignIn();
@@ -213,6 +224,7 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
           notice: twoFactorSetupSavedNewCodeMessage,
           digits,
           deviceTrustAvailable: deviceTrustAvailable.current,
+          accountHint: accountHint.current,
         });
       } else {
         handleFailure(error, (message) => updateDirect({ busy: false, error: message }));

@@ -330,6 +330,8 @@ export const twoFactorTryAgainMessage = 'Something went wrong. Try again.';
 export const twoFactorLinkAlreadyUsedMessage = 'This link was already used. Sign in.';
 export const twoFactorBackToSignInLabel = 'Back to sign in';
 export const twoFactorSignInLabel = 'Sign in';
+export const twoFactorSigningInAsLabel = 'Signing in as';
+export const twoFactorRecoverySubtitle = 'Enter one of your recovery codes, or a one-time code from your administrator';
 
 export type EnrollmentFailure =
   | 'over'

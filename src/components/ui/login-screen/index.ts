@@ -1,3 +1,4 @@
+export { LoginAccountHint } from './account-hint';
 export { LoginScreen } from './login-screen';
 export { LoginAlert } from './shared';
 export type {
@@ -31,6 +32,7 @@ export type {
   LoginSecondFactorMethod,
   LoginSecondFactorState,
   LoginStatusState,
+  LoginTwoFactorCodeAccount,
   LoginTwoFactorCodeAlert,
   LoginTwoFactorCodeAlternate,
   LoginTwoFactorCodeFactor,

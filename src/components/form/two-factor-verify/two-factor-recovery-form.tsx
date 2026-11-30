@@ -5,6 +5,8 @@ import {
   getUserFriendlyErrorMessage,
   isTerminalTwoFactorError,
   twoFactorBackToSignInLabel,
+  twoFactorRecoverySubtitle,
+  twoFactorSigningInAsLabel,
   twoFactorWrongRecoveryCodeMessage,
 } from '@/utils';
 
@@ -23,6 +25,8 @@ type TwoFactorRecoveryFormProps = {
   trustDeviceLabel?: string;
   /** The server's `device_trust_available` for this sign-in. Only `false` hides the option; absent shows it. */
   deviceTrustAvailable?: boolean;
+  /** The server's masked account name for this sign-in. Absent shows no account line. */
+  accountHint?: string;
 };
 
 /** Only a ticked box asks for trust; an unticked one sends no option at all. */
@@ -34,9 +38,10 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
   onEnded,
   onBackToSignIn,
   title = 'Use Recovery Code',
-  subtitle = 'Enter one of your recovery codes',
+  subtitle = twoFactorRecoverySubtitle,
   trustDeviceLabel = 'Trust this device',
   deviceTrustAvailable,
+  accountHint,
 }) => {
   const [code, setCode] = useState('');
   const [trustDevice, setTrustDevice] = useState(false);
@@ -76,6 +81,7 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
         factor: { type: 'recovery', placeholder: 'XXXX-XXXX-XXXX' },
         label: 'Recovery Code',
         code,
+        account: accountHint ? { prompt: twoFactorSigningInAsLabel, hint: accountHint } : undefined,
         trustDevice:
           deviceTrustAvailable === false
             ? undefined
