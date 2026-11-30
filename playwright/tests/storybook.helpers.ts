@@ -15,7 +15,7 @@ export async function waitForStoryRendered(page: Page) {
  * Runs the accessibility audit on the story. Storybook's own audit can be running on the page at that moment, and a
  * dev-server reload can replace the page; both pass, so the audit is tried again.
  */
-export async function auditStory(page: Page) {
+export async function auditStory(page: Page): Promise<{ violations: { id: string; help: string }[] }> {
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await new AxeBuilder({ page }).include('#storybook-root').analyze();
