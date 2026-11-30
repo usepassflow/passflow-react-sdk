@@ -11,7 +11,8 @@ import { isSafeTarget } from '@/utils/safe-target';
  * Both calls are same-origin: the server answers them only from the hosted login's own origin.
  *
  * `client_id`, `post_logout_redirect_uri` and `state` come from this page's query string and are passed through
- * untouched, so the server, not the page, decides whether the redirect is allowed.
+ * untouched, so the server, not the page, decides whether the redirect is allowed. `app_id` names the app whose
+ * sign-in page Cancel opens when there is no page to go back to; `client_id` may be another app.
  */
 
 /** What GET /oidc/end_session/info answers. */
@@ -45,11 +46,12 @@ export type UseSignOutProps = {
   cancel: () => void;
 };
 
-type SignOutParams = { clientId: string; postLogoutRedirectUri: string; state: string };
+type SignOutParams = { appId: string; clientId: string; postLogoutRedirectUri: string; state: string };
 
 const readParams = (): SignOutParams => {
   const query = new URLSearchParams(window.location.search);
   return {
+    appId: query.get('app_id') ?? '',
     clientId: query.get('client_id') ?? '',
     postLogoutRedirectUri: query.get('post_logout_redirect_uri') ?? '',
     state: query.get('state') ?? '',
@@ -155,8 +157,8 @@ export const useSignOut = (): UseSignOutProps => {
       window.history.back();
       return;
     }
-    window.location.href = withQuery('/web/signin', 'app_id', params.clientId);
-  }, [params.clientId]);
+    window.location.href = withQuery('/web/signin', 'app_id', params.appId);
+  }, [params.appId]);
 
   return { status, info, error, retry, confirm, cancel };
 };

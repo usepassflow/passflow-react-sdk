@@ -6,7 +6,8 @@ import { waitForStoryRendered } from './storybook.helpers';
 const storybookUrl = 'http://localhost:6107';
 
 const openStory = async (page: Page, id: string) => {
-  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story`);
+  // Axe runs once at a time on a page, so Storybook's own audit is left manual: it would collide with this spec's.
+  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`);
   await waitForStoryRendered(page);
   await expect(page.locator('#storybook-root')).not.toBeEmpty();
 };
