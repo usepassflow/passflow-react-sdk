@@ -85,12 +85,12 @@ describe('getSignOutLoginScreenProps', () => {
     expect(screen.chrome.title).toBe('Sign out?');
   });
 
-  it('maps the ready state to the confirm screen with the account, labels and test ids', () => {
-    const { state } = signOutState(signOut());
+  it('maps the ready state to the confirm screen with the account as subtitle, labels and test ids', () => {
+    const { screen, state } = signOutState(signOut());
 
+    expect(screen.chrome.subtitle).toBe('Signed in as alex@example.com');
     expect(state).toMatchObject({
       kind: 'sign-out',
-      account: 'alex@example.com',
       busy: false,
       confirmLabel: 'Sign out',
       busyLabel: 'Signing out…',
@@ -98,15 +98,14 @@ describe('getSignOutLoginScreenProps', () => {
       testId: 'sign-out-screen',
       confirmTestId: 'sign-out-confirm',
       cancelTestId: 'sign-out-cancel',
-      accountTestId: 'sign-out-account',
     });
     expect(state.error ?? null).toBeNull();
   });
 
-  it('has no account when the server sent none', () => {
-    const { state } = signOutState(signOut({ info: { csrf_token: 'csrf-1' } }));
+  it('has no subtitle when the server sent no account', () => {
+    const { screen } = signOutState(signOut({ info: { csrf_token: 'csrf-1' } }));
 
-    expect(state.account ?? undefined).toBeUndefined();
+    expect(screen.chrome.subtitle).toBeUndefined();
   });
 
   it('shows the failed sign-out as the confirm screen error', () => {

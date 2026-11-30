@@ -4,7 +4,7 @@ import { signOutFailedMessage } from '@/utils/auth-error';
 import { LoginScreen } from './login-screen';
 import type { LoginScreenProps, LoginSignOutState } from './types';
 
-/** Confirming a sign-out: who is signed in, Sign out and Cancel. */
+/** Confirming a sign-out: who is signed in under the title, Sign out in the card, and Cancel as the link under it. */
 const meta = {
   title: 'Components/LoginScreen/Sign Out',
   component: LoginScreen,
@@ -19,18 +19,18 @@ type Story = StoryObj<typeof meta>;
 
 const state = (overrides: Partial<LoginSignOutState> = {}): LoginSignOutState => ({
   kind: 'sign-out',
-  account: 'alex@example.com',
   confirmLabel: 'Sign out',
   busyLabel: 'Signing out…',
   cancelLabel: 'Cancel',
   testId: 'sign-out-screen',
   confirmTestId: 'sign-out-confirm',
   cancelTestId: 'sign-out-cancel',
-  accountTestId: 'sign-out-account',
   onConfirm: fn(),
   onCancel: fn(),
   ...overrides,
 });
+
+const chrome = { title: 'Sign out of Acme Notes?', subtitle: 'Signed in as alex@example.com' };
 
 const signOutState = (args: LoginScreenProps): LoginSignOutState => {
   if (args.state.kind !== 'sign-out') throw new Error('Expected a sign-out state');
@@ -39,13 +39,13 @@ const signOutState = (args: LoginScreenProps): LoginSignOutState => {
 
 export const Confirm: Story = {
   args: {
-    chrome: { title: 'Sign out of Acme Notes?' },
+    chrome,
     state: state(),
   },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     const { onConfirm, onCancel } = signOutState(args);
-    await expect(canvas.getByTestId('sign-out-account')).toHaveTextContent('alex@example.com');
+    await expect(canvas.getByText('Signed in as alex@example.com')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Sign out' }));
     await expect(onConfirm).toHaveBeenCalledTimes(1);
     await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
@@ -56,13 +56,13 @@ export const Confirm: Story = {
 export const ConfirmNoAccount: Story = {
   args: {
     chrome: { title: 'Sign out?' },
-    state: state({ account: undefined }),
+    state: state(),
   },
 };
 
 export const SigningOut: Story = {
   args: {
-    chrome: { title: 'Sign out of Acme Notes?' },
+    chrome,
     state: state({ busy: true }),
   },
   play: async ({ canvasElement }) => {
@@ -74,14 +74,21 @@ export const SigningOut: Story = {
 
 export const ConfirmError: Story = {
   args: {
-    chrome: { title: 'Sign out of Acme Notes?' },
+    chrome,
     state: state({ error: signOutFailedMessage }),
+  },
+};
+
+export const LongAccount: Story = {
+  args: {
+    chrome: { ...chrome, subtitle: 'Signed in as alexandra.montgomery-fitzwilliam@engineering.example-corporation.com' },
+    state: state(),
   },
 };
 
 export const DarkTheme: Story = {
   args: {
-    chrome: { title: 'Sign out of Acme Notes?' },
+    chrome,
     state: state(),
   },
   globals: { theme: 'Dark' },

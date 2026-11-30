@@ -47,10 +47,12 @@ export const getSignOutLoginScreenProps = (signOut: UseSignOutProps): LoginScree
   if (!info) return null;
 
   return {
-    chrome: { title: info.app_name ? `Sign out of ${info.app_name}?` : 'Sign out?' },
+    chrome: {
+      title: info.app_name ? `Sign out of ${info.app_name}?` : 'Sign out?',
+      subtitle: info.account ? `Signed in as ${info.account}` : undefined,
+    },
     state: {
       kind: 'sign-out',
-      account: info.account,
       busy: signOut.status === 'signing-out',
       error: signOut.error,
       confirmLabel: 'Sign out',
@@ -59,7 +61,6 @@ export const getSignOutLoginScreenProps = (signOut: UseSignOutProps): LoginScree
       testId: 'sign-out-screen',
       confirmTestId: 'sign-out-confirm',
       cancelTestId: 'sign-out-cancel',
-      accountTestId: 'sign-out-account',
       onConfirm: () => void signOut.confirm(),
       onCancel: signOut.cancel,
     },
