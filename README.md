@@ -11,6 +11,7 @@ This is a SDK for react application.
   - [Test writing Environment Setup](#test-writing-environment-setup)
   - [UI Testing](#ui-testing)
     - [Writing your own ui tests.](#writing-your-own-ui-tests)
+  - [Releasing](#releasing)
   - [Installation](#installation)
   - [Requirements](#requirements)
   - [Integration](#integration)
@@ -147,15 +148,16 @@ Both scripts start their own demo app on port 5173 and build Storybook and serve
 ## Releasing
 
 1. On the release pull request's branch, run the UI suite in CI: start the **Lint, Test, Build** workflow by hand on that branch and wait for its `ui` job.
-2. Run `pnpm test:ui` and look at these screens, in the light theme and, where the list says so, the dark one. Open a test to see its screenshot, or a step of it to see that screen:
+2. Whoever releases runs `pnpm test:ui` and looks at these screens, in the light theme and, where the list says so, the dark one. Open a test to see its screenshot, or a step of it to see that screen:
    - `login-screen.spec.ts`, "renders and audits every catalogued state": sign-in, sign-up, email code, new password, invitation, consent, device and CLI sign-in, errors, two-factor code, setup and recovery codes (light; dark for sign-in, email code and two-factor)
    - `login-screen-sso.spec.ts`: company sign-in (light and dark)
    - `two-factor-stories.spec.ts`: passkey and method list (light and dark), account line
    - `two-factor-preferred-method.spec.ts`: preferred method (light and dark)
    - `sign-out.spec.ts`: sign-out (light and dark)
+   - `sign-out-look.spec.ts`: sign-out with an app's own look (light and dark). In `pnpm storybook`, also the stories **Themed** and **ThemedDark** of `Flows/SignOutFlow`
    - `passwordless-waiting.spec.ts` and `consent-url-client.spec.ts` (light)
    - For a screen without a dark test, switch the theme in `pnpm storybook`.
-3. Write "checked by &lt;name&gt;" with the date and the version in the release pull request, and merge it.
+3. They write "checked by &lt;name&gt;" with the date and the version in the release pull request, and it is merged.
 4. Only then push the signed `v*` tag. The publish workflow runs the UI suite again before it publishes. If it fails after the tag, the tag stays and nothing is published: fix it and release a new version.
 
 ## Installation

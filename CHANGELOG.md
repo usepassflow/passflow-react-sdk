@@ -2,6 +2,10 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.37.2] - 2026-11-30
+
+The package code is the same as in 0.37.1. Only the README, the tests and the CI and publish workflows changed, and the `test:release` script is gone from `package.json`.
+
 ## [0.37.1] - 2026-11-30
 
 ### Fixed
