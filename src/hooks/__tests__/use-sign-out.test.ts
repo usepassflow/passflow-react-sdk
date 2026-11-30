@@ -180,6 +180,22 @@ describe('useSignOut', () => {
       expect(form.has('state')).toBe(false);
     });
 
+    it('sends client_id and never app_id, to the info and to the confirm', async () => {
+      stubLocation('?app_id=login-app&client_id=third-party');
+      const { result } = await mountReady();
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+
+      await act(async () => result.current.confirm());
+
+      expect(call(0).url).toBe('/oidc/end_session/info?client_id=third-party');
+      expect(posts()[0]?.url).toBe('/oidc/end_session');
+      expect(Object.fromEntries(formOf(posts()[0]?.init ?? {}))).toEqual({
+        confirm: '1',
+        csrf_token: 'csrf-1',
+        client_id: 'third-party',
+      });
+    });
+
     it('sends no client_id at all when the query has none', async () => {
       stubLocation('');
       const { result } = await mountReady();
@@ -331,18 +347,19 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('');
     });
 
-    it("opens the app's sign-in page when there is no history", async () => {
+    it("opens app_id's sign-in page when there is no history, whatever client_id says", async () => {
+      stubLocation('?app_id=login-app&client_id=third-party');
       stubHistory(1);
       const { result } = await mountReady();
 
       act(() => result.current.cancel());
 
       expect(back).not.toHaveBeenCalled();
-      expect(window.location.href).toBe('/web/signin?app_id=app-1');
+      expect(window.location.href).toBe('/web/signin?app_id=login-app');
     });
 
-    it('opens the plain sign-in page when there is no history and no client_id', async () => {
-      stubLocation('');
+    it.each(['', '?client_id=third-party'])('opens the plain sign-in page without app_id, at "%s"', async (search) => {
+      stubLocation(search);
       stubHistory(1);
       const { result } = await mountReady();
 
@@ -353,6 +370,7 @@ describe('useSignOut', () => {
     });
 
     it('works from the info-failed state too', async () => {
+      stubLocation('?app_id=login-app&client_id=third-party');
       stubHistory(1);
       fetchMock.mockResolvedValueOnce(reply({}, 500));
       const { result } = renderHook(() => useSignOut());
@@ -360,7 +378,7 @@ describe('useSignOut', () => {
 
       act(() => result.current.cancel());
 
-      expect(window.location.href).toBe('/web/signin?app_id=app-1');
+      expect(window.location.href).toBe('/web/signin?app_id=login-app');
     });
   });
 });
