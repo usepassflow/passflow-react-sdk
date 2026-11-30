@@ -140,6 +140,89 @@ describe('useSignOutLook', () => {
     expect(new Headers(init?.headers).get('X-Passflow-ClientID')).toBe('login-app');
   });
 
+  describe('when the app id changes', () => {
+    const otherStyle = { primary_color: '#333333', logo_url: 'https://other.test/logo.png' };
+    const otherTheme = theme({ application_name: 'Other', remove_passflow_logo: false, light_style: otherStyle });
+    const otherLook = {
+      customCss: undefined,
+      customLogo: 'https://other.test/logo.png',
+      customLogoAlt: 'Other logo',
+      removeBranding: false,
+    };
+
+    const answerBy = (answers: Record<string, () => Promise<Response>>) =>
+      fetchMock.mockImplementation((_url: string, init: RequestInit) =>
+        answers[new Headers(init.headers).get('X-Passflow-ClientID') ?? '']?.(),
+      );
+
+    const renderFor = (appId: string | undefined) =>
+      renderHook((props: { appId: string | undefined }) => useSignOutLook(props.appId), { initialProps: { appId } });
+
+    it.each<[string, string | undefined, () => Promise<Response>]>([
+      ['no app', '', async () => reply({})],
+      ['an unknown app', undefined, async () => reply({})],
+      ['an app whose settings answer 500', 'other-app', async () => reply({}, 500)],
+      ['an app whose settings cannot be fetched', 'other-app', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ])('to %s, the look and its variables on <html> are gone', async (_name, next, answer) => {
+      answerBy({ 'login-app': async () => reply({ login_app_theme: theme() }), 'other-app': answer });
+      const { result, rerender } = renderFor('login-app');
+      await waitFor(() => expect(result.current).toEqual(lightLook));
+      expect(cssVariable('--passflow-background-color')).toBe('#eeeeee');
+
+      rerender({ appId: next });
+      await waitFor(() => expect(result.current).toEqual({}));
+      await settle();
+
+      expect(result.current).toEqual({});
+      expect(cssVariable('--passflow-primary-color')).toBe('');
+      expect(cssVariable('--passflow-background-color')).toBe('');
+    });
+
+    it('to another app, its look replaces the first one, variables it does not set included', async () => {
+      answerBy({
+        'login-app': async () => reply({ login_app_theme: theme() }),
+        'other-app': async () => reply({ login_app_theme: otherTheme }),
+      });
+      const { result, rerender } = renderFor('login-app');
+      await waitFor(() => expect(result.current).toEqual(lightLook));
+
+      rerender({ appId: 'other-app' });
+
+      await waitFor(() => expect(result.current).toEqual(otherLook));
+      expect(cssVariable('--passflow-primary-color')).toBe('#333333');
+      expect(cssVariable('--passflow-background-color')).toBe('');
+    });
+
+    it.each([
+      ['another app', 'other-app', otherLook, '#333333'],
+      ['no app', '', {}, ''],
+    ])('to %s, a late answer for the first app changes nothing', async (_name, next, look, primary) => {
+      let answerFirst: (response: Response) => void = () => undefined;
+      answerBy({
+        'login-app': () => new Promise<Response>((resolve) => (answerFirst = resolve)),
+        'other-app': async () => reply({ login_app_theme: otherTheme }),
+      });
+      const { result, rerender } = renderFor('login-app');
+      rerender({ appId: next });
+      await waitFor(() => expect(result.current).toEqual(look));
+
+      answerFirst(reply({ login_app_theme: theme() }));
+      await settle();
+
+      expect(result.current).toEqual(look);
+      expect(cssVariable('--passflow-primary-color')).toBe(primary);
+    });
+  });
+
+  it('leaves variables it did not write on <html>', async () => {
+    document.documentElement.style.setProperty('--passflow-primary-color', '#abcdef');
+    const { unmount } = renderHook(() => useSignOutLook(''));
+    await settle();
+    unmount();
+
+    expect(cssVariable('--passflow-primary-color')).toBe('#abcdef');
+  });
+
   it.each<[string, () => Promise<Response>]>([
     ['a 500 that carries a theme', async () => reply({ login_app_theme: theme() }, 500)],
     ['a 404', async () => reply({}, 404)],
