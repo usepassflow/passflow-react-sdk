@@ -4,7 +4,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ## [0.35.0] - 2026-11-30
 
-Needs Passflow server v0.84.1 or later for the new parts. On an older server the hint, the suggestion and the preferred method are absent and the screens look as before.
+The new parts need Passflow server v0.84.1 or later. Without `account_hint` and `suggested_method` in its answers, the sign-in screens show no account line and `useTwoFactorChallenge()` lists the challenge's own method first. `TwoFactorPreferredMethodForm` needs the preferred-method routes: without them it shows that the methods could not be loaded.
 
 ### Added
 
@@ -16,9 +16,9 @@ Needs Passflow server v0.84.1 or later for the new parts. On an older server the
 ### Changed
 
 - A two-factor setup link that an administrator sent to replace an authenticator opens on "Set Up a New Authenticator", also for a user who is signed in and already has one. It no longer reads the status first, so it does not say two-factor is already on. Pressing **Get Started** uses the link and replaces the old authenticator: from then on only the new one works.
-- `@passflow/core` is `^0.37.1`. Two things come with it for apps that upgrade from 0.33.x:
+- `@passflow/core` is `^0.37.1`. Apps that upgrade from 0.33.x also get two changes made in core 0.35.2:
   - the type `PassflowSessionValidationResponse` is no longer re-exported. Use `PassflowSessionUser`;
-  - in cookie delivery mode, the stored delivery mode and session state are kept per app, under `passflow_delivery_mode:<appId>` and `passflow_session_state:<appId>`.
+  - the stored delivery mode and session state are kept per app, under `passflow_delivery_mode:<appId>` and `passflow_session_state:<appId>`.
 
 ### Fixed
 
