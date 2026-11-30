@@ -59,13 +59,13 @@ const totpChrome = {
   subtitle: 'Enter the 6-digit code from your authenticator app',
 };
 
-/** The masked email sits above the trust switch and the boxes. */
+/** The masked email is a line of the heading, above the trust switch and the boxes. */
 export const TotpAccountHint: Story = {
   args: { chrome: totpChrome, state: totpCode(emailAccount) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('h***@example.com')).toBeVisible();
-    await expect(canvas.getByTestId('two-factor-code')).toHaveTextContent('Signing in as h***@example.com');
+    await expect(canvasElement).toHaveTextContent('Signing in as h***@example.com');
   },
 };
 
@@ -77,7 +77,7 @@ export const RecoveryAccountHint: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('two-factor-code')).toHaveTextContent('Signing in as h***@example.com');
+    await expect(canvasElement).toHaveTextContent('Signing in as h***@example.com');
     await expect(canvas.getByText(twoFactorRecoverySubtitle)).toBeVisible();
     await expect(canvas.getByText(twoFactorAdminCodeNoTrustMessage)).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: 'Recovery Code' })).toHaveAccessibleDescription(
@@ -104,11 +104,22 @@ export const SwitchRefused: Story = {
   },
 };
 
+/** A long masked address wraps inside the heading instead of widening it. */
+export const LongAccountHint: Story = {
+  args: {
+    chrome: totpChrome,
+    state: totpCode({
+      prompt: twoFactorSigningInAsLabel,
+      hint: 'a***************************@mail.corporate-department.example.com',
+    }),
+  },
+};
+
 /** An account known by its phone number: the server leaves the last four digits. */
 export const PhoneAccountHint: Story = {
   args: { chrome: totpChrome, state: totpCode(phoneAccount) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('two-factor-code')).toHaveTextContent('Signing in as ***-***-1234');
+    await expect(canvasElement).toHaveTextContent('Signing in as ***-***-1234');
   },
 };

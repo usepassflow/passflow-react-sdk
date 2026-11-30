@@ -46,4 +46,35 @@ test.describe('LoginAlert', () => {
     await expect(alert.locator('.icon-warning')).toHaveCount(1);
     await expect(page.getByRole('status')).toHaveCount(0);
   });
+
+  test('a banner error is an alert in a box of its own', async ({ page }) => {
+    await openStory(page, 'error-banner');
+    const alert = page.getByRole('alert');
+    await expect(alert).toHaveText("The passkey wasn't used. Try again or use another way.");
+    await expect(alert).toHaveClass(/passflow-form-error--banner/);
+    await expect(alert.locator('.icon-warning')).toHaveCount(1);
+
+    const style = await alert.evaluate((element) => {
+      const computed = getComputedStyle(element);
+      const icon = element.querySelector('.icon-warning') ?? element;
+      const text = element.querySelector('.passflow-form-error-text') ?? element;
+      return {
+        background: computed.backgroundColor,
+        border: computed.borderTopWidth,
+        padding: computed.paddingTop,
+        icon: `${getComputedStyle(icon).backgroundColor} ${getComputedStyle(icon).filter}`,
+        text: `${getComputedStyle(text).color} none`,
+      };
+    });
+    expect(style.icon).toBe(style.text);
+    expect(style.background).not.toBe('rgba(0, 0, 0, 0)');
+    expect(style.border).toBe('1px');
+    expect(style.padding).not.toBe('0px');
+  });
+
+  test('an inline error has no box', async ({ page }) => {
+    await openStory(page, 'error-tone');
+    const background = await page.getByRole('alert').evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(background).toBe('rgba(0, 0, 0, 0)');
+  });
 });

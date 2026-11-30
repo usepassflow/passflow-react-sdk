@@ -65,6 +65,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
         return <LoginStatus {...state} />;
     }
   })();
+  const account = state.kind === 'two-factor-code' || state.kind === 'two-factor-passkey' ? state.account : undefined;
   const isError = state.kind === 'general-error' || (state.kind === 'status' && state.tone === 'error');
   const className =
     state.kind === 'general-error'
@@ -80,6 +81,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
       iconId={isError ? 'logo-red' : 'logo'}
       title={chrome.title}
       subtitle={chrome.subtitle}
+      account={account}
       className={className}
       customCss={chrome.customCss}
       customLogo={chrome.customLogo}

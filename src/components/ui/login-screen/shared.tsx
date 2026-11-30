@@ -1,22 +1,28 @@
 import type { FC, PropsWithChildren } from 'react';
 import { useEffect, useRef } from 'react';
+import { cn } from '@/utils';
 import { Button } from '../button';
 import { Icon } from '../icon';
 import type {
   LoginAccessScope,
   LoginConsentResource,
+  LoginScreenAction,
   LoginScreenNotice as LoginScreenNoticeProps,
   LoginTwoFactorCodeAlternate,
 } from './types';
 import './login-screen.css';
 
-/** `error` is the default; `info` is a neutral note that is not announced as an alert. */
-export const LoginAlert: FC<{ message?: string | null; id?: string; tone?: 'error' | 'info'; testId?: string }> = ({
-  message,
-  id,
-  tone = 'error',
-  testId,
-}) => {
+/**
+ * `error` is the default; `info` is a neutral note that is not announced as an alert. An `inline` error is a line of
+ * text; a `banner` error is a box of its own.
+ */
+export const LoginAlert: FC<{
+  message?: string | null;
+  id?: string;
+  tone?: 'error' | 'info';
+  layout?: 'inline' | 'banner';
+  testId?: string;
+}> = ({ message, id, tone = 'error', layout = 'inline', testId }) => {
   if (!message) return null;
 
   if (tone === 'info') {
@@ -28,8 +34,13 @@ export const LoginAlert: FC<{ message?: string | null; id?: string; tone?: 'erro
   }
 
   return (
-    <div id={id} className='passflow-form-error' role='alert' data-testid={testId}>
-      <Icon size='small' id='warning' type='general' className='icon-warning' decorative />
+    <div
+      id={id}
+      className={cn('passflow-form-error', { 'passflow-form-error--banner': layout === 'banner' })}
+      role='alert'
+      data-testid={testId}
+    >
+      <Icon size='small' id='warning' type='general' className='icon-warning' decorative matchTextColor={layout === 'banner'} />
       <span className='passflow-form-error-text'>{message}</span>
     </div>
   );
@@ -72,6 +83,17 @@ export const LoginTwoFactorAlternate: FC<LoginTwoFactorCodeAlternate & { disable
       {prompt}{' '}
       <Button size='small' variant='link' type='button' disabled={disabled} onClick={onClick}>
         {label}
+      </Button>
+    </p>
+  </div>
+);
+
+/** The quiet way out under a second-factor step: a link on its own line. */
+export const LoginTwoFactorSecondaryAction: FC<{ action: LoginScreenAction; disabled: boolean }> = ({ action, disabled }) => (
+  <div className='passflow-form-actions'>
+    <p className='passflow-dont-have-account'>
+      <Button size='small' variant='link' type='button' disabled={disabled} onClick={action.onClick}>
+        {action.label}
       </Button>
     </p>
   </div>

@@ -48,7 +48,7 @@ export const Idle: Story = {
   args: passkey(),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('two-factor-passkey')).toHaveTextContent('Signing in as h***@example.com');
+    await expect(canvasElement).toHaveTextContent('Signing in as h***@example.com');
 
     await userEvent.click(canvas.getByRole('switch', { name: 'Trust this device' }));
     await expect(handlers.onTrustDevice).toHaveBeenLastCalledWith(true);
@@ -86,7 +86,7 @@ export const Verifying: Story = {
   },
 };
 
-/** The prompt was cancelled, timed out or found no passkey here: nothing was sent. */
+/** The prompt was cancelled, timed out or found no passkey here: nothing was sent. The error is a box above the button, as wide as it. */
 export const NotUsed: Story = {
   args: passkey({ alert: { message: notUsedMessage, tone: 'error' } }),
   play: async ({ canvasElement }) => {
@@ -133,5 +133,11 @@ export const NoTrustDevice: Story = {
 
 export const DarkTheme: Story = {
   args: passkey(),
+  globals: { theme: 'Dark' },
+};
+
+/** The error box on the dark surface. */
+export const NotUsedDarkTheme: Story = {
+  args: passkey({ alert: { message: notUsedMessage, tone: 'error' } }),
   globals: { theme: 'Dark' },
 };

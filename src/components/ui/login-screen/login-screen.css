@@ -168,6 +168,17 @@
   gap: var(--passflow-spacing-2);
 }
 
+/* Second factors one under another, spaced like the buttons under the sign-in form. */
+.passflow-login-screen-method-list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-4);
+}
+
 /* The social-button text, shown as written instead of capitalized; a long one ends in an ellipsis. */
 .passflow-provider-text.passflow-login-screen-provider-label {
   min-width: 0;
@@ -236,6 +247,52 @@
   font-weight: var(--passflow-medium);
   line-height: 1.5;
   text-align: center;
+}
+
+/* The account a step is for: a line of the heading, under the subtitle. A long masked address wraps. */
+.passflow-form-account {
+  max-width: 100%;
+  margin: 0;
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-body-2);
+  font-weight: var(--passflow-medium);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* A step with no card: everything keeps to the column a card gives its fields and the buttons under it. */
+.passflow-form.passflow-login-screen-cardless {
+  max-width: calc(var(--passflow-surface-width) - 2 * var(--passflow-spacing-6));
+}
+
+/* The trust switch and its note, centred above the step like the switch above the sign-in form. */
+.passflow-login-screen-context {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--passflow-spacing-4);
+}
+
+/* An error in a box of its own: the note's box, tinted with the warning colour, which also colours its icon. */
+.passflow-form-error.passflow-form-error--banner {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0;
+  padding: var(--passflow-spacing-3);
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: var(--passflow-spacing-2);
+  border: 1px solid color-mix(in srgb, var(--passflow-warning) 30%, transparent);
+  border-radius: var(--passflow-radius);
+  background-color: color-mix(in srgb, var(--passflow-warning) 8%, transparent);
+  color: var(--passflow-warning);
+  line-height: 1.5;
+}
+
+.passflow-form-error.passflow-form-error--banner .icon-warning {
+  flex-shrink: 0;
+  filter: none;
 }
 
 .passflow-login-screen-app-name {

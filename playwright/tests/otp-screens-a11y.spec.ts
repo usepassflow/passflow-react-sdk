@@ -58,6 +58,7 @@ const factorStories = [
   ['Passkey', 'Locked', 'locked', 'passkey'],
   ['Passkey', 'NoTrustDevice', 'no-trust-device', 'passkey'],
   ['Passkey', 'DarkTheme', 'dark-theme', 'passkey'],
+  ['Passkey', 'NotUsedDarkTheme', 'not-used-dark-theme', 'passkey'],
   ['Methods', 'TwoOptions', 'two-options', 'methods'],
   ['Methods', 'OneOption', 'one-option', 'methods'],
   ['Methods', 'Switching', 'switching', 'methods'],

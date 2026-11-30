@@ -4,21 +4,25 @@ import { cn } from '@/utils';
 import { Button } from '../button';
 import { FieldOtp } from '../fields/field-otp';
 import { FieldText } from '../fields/field-text';
-import { Switch } from '../switch';
-import { LoginAccountHint } from './account-hint';
-import { LoginActionStack, LoginAlert, LoginTwoFactorAlternate, useFocusAfterBusy } from './shared';
+import {
+  LoginActionStack,
+  LoginAlert,
+  LoginTwoFactorAlternate,
+  LoginTwoFactorSecondaryAction,
+  useFocusAfterBusy,
+} from './shared';
+import { LoginTwoFactorContext } from './two-factor-context';
 import type { LoginTwoFactorCodeState } from './types';
 
 /**
- * Asking for a second factor at sign-in: authenticator boxes or a recovery code field, with the trust switch above
- * them when the state offers it. The screen owns no code: a submit on the last digit belongs to the caller's
- * `onCodeChange`.
+ * Asking for a second factor at sign-in: the trust switch above the card when the state has it, and authenticator
+ * boxes or a recovery code field inside it. The account is a line of the screen's heading. The screen owns no code:
+ * a submit on the last digit belongs to the caller's `onCodeChange`.
  */
 export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
   factor,
   label,
   code,
-  account,
   trustDevice,
   note,
   busy = false,
@@ -49,24 +53,9 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
 
   return (
     <form className='passflow-form' data-testid={testId} aria-busy={busy} onSubmit={handleSubmit}>
+      {/* Above the code: the code can submit itself on its last digit. */}
+      <LoginTwoFactorContext trustDevice={trustDevice} note={note} noteId={noteId} disabled={disabled} />
       <div className='passflow-form-container'>
-        {account ? <LoginAccountHint prompt={account.prompt} hint={account.hint} /> : null}
-        {/* Above the code: the code can submit itself on its last digit. */}
-        {trustDevice ? (
-          <div className='passflow-form-field'>
-            <Switch
-              label={trustDevice.label}
-              checked={trustDevice.checked}
-              disabled={disabled}
-              onChange={(event) => trustDevice.onChange(event.target.checked)}
-            />
-          </div>
-        ) : null}
-        {note ? (
-          <p id={noteId} className='passflow-consent-scope-description'>
-            {note}
-          </p>
-        ) : null}
         {factor.type === 'totp' ? (
           <div className='passflow-verify-otp-wrapper'>
             <FieldOtp
@@ -107,23 +96,17 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
             />
           </div>
         )}
-        <LoginAlert id={alertId} message={alert?.message} tone={alert?.tone} />
+        <LoginAlert id={alertId} message={alert?.message} tone={alert?.tone} layout='banner' />
       </div>
-      {!locked || secondaryAction ? (
+      {locked ? null : (
         <LoginActionStack>
-          {locked ? null : (
-            <Button size='big' variant='primary' type='submit' disabled={busy || !canSubmit}>
-              {busy ? busyLabel : submitLabel}
-            </Button>
-          )}
-          {secondaryAction ? (
-            <Button size='big' variant='clean' type='button' disabled={busy} onClick={secondaryAction.onClick}>
-              {secondaryAction.label}
-            </Button>
-          ) : null}
+          <Button size='big' variant='primary' type='submit' disabled={busy || !canSubmit}>
+            {busy ? busyLabel : submitLabel}
+          </Button>
         </LoginActionStack>
-      ) : null}
+      )}
       {alternate && !locked ? <LoginTwoFactorAlternate {...alternate} disabled={busy} /> : null}
+      {secondaryAction ? <LoginTwoFactorSecondaryAction action={secondaryAction} disabled={busy} /> : null}
     </form>
   );
 };

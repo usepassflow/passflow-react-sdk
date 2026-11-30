@@ -2,14 +2,15 @@ import type { FC } from 'react';
 import { useId } from 'react';
 import { Button } from '../button';
 import { Icon } from '../icon';
-import { Switch } from '../switch';
-import { LoginAccountHint } from './account-hint';
-import { LoginActionStack, LoginAlert, LoginTwoFactorAlternate } from './shared';
+import { LoginActionStack, LoginAlert, LoginTwoFactorAlternate, LoginTwoFactorSecondaryAction } from './shared';
+import { LoginTwoFactorContext } from './two-factor-context';
 import type { LoginTwoFactorPasskeyState } from './types';
 
-/** Asking for a passkey at sign-in. The browser prompt belongs to the caller's `onAction`. */
+/**
+ * Asking for a passkey at sign-in. There is no field, so no card: the switch, the message and the button share one
+ * column. The account is a line of the screen's heading. The browser prompt belongs to the caller's `onAction`.
+ */
 export const LoginTwoFactorPasskey: FC<LoginTwoFactorPasskeyState> = ({
-  account,
   trustDevice,
   phase,
   locked = false,
@@ -26,51 +27,31 @@ export const LoginTwoFactorPasskey: FC<LoginTwoFactorPasskeyState> = ({
   const busy = phase !== 'idle';
 
   return (
-    <div className='passflow-form' data-testid={testId} aria-busy={busy}>
-      {account || trustDevice || alert ? (
-        <div className='passflow-form-container'>
-          {account ? <LoginAccountHint prompt={account.prompt} hint={account.hint} /> : null}
-          {trustDevice ? (
-            <div className='passflow-form-field'>
-              <Switch
-                label={trustDevice.label}
-                checked={trustDevice.checked}
-                disabled={busy || locked}
-                onChange={(event) => trustDevice.onChange(event.target.checked)}
-              />
-            </div>
-          ) : null}
-          <LoginAlert id={alertId} message={alert?.message} tone={alert?.tone} />
-        </div>
-      ) : null}
-      {!locked || secondaryAction ? (
+    <div className='passflow-form passflow-login-screen-cardless' data-testid={testId} aria-busy={busy}>
+      <LoginTwoFactorContext trustDevice={trustDevice} disabled={busy || locked} />
+      <LoginAlert id={alertId} message={alert?.message} tone={alert?.tone} layout='banner' />
+      {locked ? null : (
         <LoginActionStack>
-          {locked ? null : (
-            <Button
-              size='big'
-              variant='dark'
-              type='button'
-              className='passflow-button-passkey'
-              withIcon
-              loading={busy}
-              autoFocus={autoFocus}
-              aria-describedby={alert ? alertId : undefined}
-              onClick={onAction}
-            >
-              {busy ? null : (
-                <Icon id='key' size='small' type='general' className='passflow-button-passkey-icon' decorative matchTextColor />
-              )}
-              {busy ? busyLabel : actionLabel}
-            </Button>
-          )}
-          {secondaryAction ? (
-            <Button size='big' variant='clean' type='button' disabled={busy} onClick={secondaryAction.onClick}>
-              {secondaryAction.label}
-            </Button>
-          ) : null}
+          <Button
+            size='big'
+            variant='dark'
+            type='button'
+            className='passflow-button-passkey'
+            withIcon
+            loading={busy}
+            autoFocus={autoFocus}
+            aria-describedby={alert ? alertId : undefined}
+            onClick={onAction}
+          >
+            {busy ? null : (
+              <Icon id='key' size='small' type='general' className='passflow-button-passkey-icon' decorative matchTextColor />
+            )}
+            {busy ? busyLabel : actionLabel}
+          </Button>
         </LoginActionStack>
-      ) : null}
+      )}
       {alternate && !locked ? <LoginTwoFactorAlternate {...alternate} disabled={busy} /> : null}
+      {secondaryAction ? <LoginTwoFactorSecondaryAction action={secondaryAction} disabled={busy} /> : null}
     </div>
   );
 };

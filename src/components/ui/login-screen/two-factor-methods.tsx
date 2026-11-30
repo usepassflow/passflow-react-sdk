@@ -1,11 +1,11 @@
 import type { FC } from 'react';
 import { Button } from '../button';
-import { LoginActionStack, LoginAlert } from './shared';
+import { LoginActionStack, LoginAlert, LoginTwoFactorSecondaryAction } from './shared';
 import type { LoginTwoFactorMethodsState } from './types';
 
 /**
- * The other second factors, in the order given. The row being switched to is `loading`, not natively disabled, so
- * keyboard focus stays on it.
+ * The other second factors, in the order given: a stack of the outlined buttons the sign-in form uses for its other
+ * ways in. The button being switched to is `loading`, not natively disabled, so keyboard focus stays on it.
  */
 export const LoginTwoFactorMethods: FC<LoginTwoFactorMethodsState> = ({
   label,
@@ -20,18 +20,18 @@ export const LoginTwoFactorMethods: FC<LoginTwoFactorMethodsState> = ({
   const busy = busyId !== undefined;
 
   return (
-    <div className='passflow-form' data-testid={testId} aria-busy={busy}>
-      <div className='passflow-form-container'>
-        <ul className='passflow-login-screen-provider-stack' aria-label={label}>
-          {options.map(({ id, label: optionLabel, description }, index) => (
+    <div className='passflow-form passflow-login-screen-cardless' data-testid={testId} aria-busy={busy}>
+      <LoginAlert message={error} layout='banner' />
+      <LoginActionStack>
+        <ul className='passflow-login-screen-method-list' aria-label={label}>
+          {options.map(({ id, label: optionLabel }, index) => (
             <li key={id}>
               <Button
                 size='big'
-                variant='option'
+                variant='secondary'
                 type='button'
                 loading={id === busyId}
                 disabled={busy && id !== busyId}
-                description={description}
                 autoFocus={autoFocus && index === 0}
                 data-testid={`two-factor-methods-option-${id}`}
                 onClick={() => onSelect(id)}
@@ -41,15 +41,8 @@ export const LoginTwoFactorMethods: FC<LoginTwoFactorMethodsState> = ({
             </li>
           ))}
         </ul>
-        <LoginAlert message={error} />
-      </div>
-      {secondaryAction ? (
-        <LoginActionStack>
-          <Button size='big' variant='clean' type='button' disabled={busy} onClick={secondaryAction.onClick}>
-            {secondaryAction.label}
-          </Button>
-        </LoginActionStack>
-      ) : null}
+      </LoginActionStack>
+      {secondaryAction ? <LoginTwoFactorSecondaryAction action={secondaryAction} disabled={busy} /> : null}
     </div>
   );
 };

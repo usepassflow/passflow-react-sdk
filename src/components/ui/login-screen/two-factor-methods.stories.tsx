@@ -12,7 +12,7 @@ const choosing = (overrides: Partial<LoginTwoFactorMethodsState> = {}): LoginScr
     kind: 'two-factor-methods',
     label: 'Other ways to sign in',
     options: [
-      { id: 'passkey', label: 'Passkey', description: 'Use a passkey saved on this device' },
+      { id: 'passkey', label: 'Passkey' },
       { id: 'recovery_codes', label: 'Recovery code' },
     ],
     secondaryAction: { label: 'Back', onClick: handlers.onBack },
@@ -37,7 +37,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A row reports its method; Back reports only itself. */
+/** A button reports its method; Back reports only itself. */
 export const TwoOptions: Story = {
   args: choosing(),
   play: async ({ canvasElement }) => {
@@ -45,7 +45,7 @@ export const TwoOptions: Story = {
     const list = within(canvas.getByRole('list', { name: 'Other ways to sign in' }));
     await expect(list.getAllByRole('button')).toHaveLength(2);
 
-    await userEvent.click(list.getByRole('button', { name: /^Passkey/ }));
+    await userEvent.click(list.getByRole('button', { name: 'Passkey' }));
     await expect(handlers.onSelect).toHaveBeenLastCalledWith('passkey');
     await userEvent.click(list.getByRole('button', { name: 'Recovery code' }));
     await expect(handlers.onSelect).toHaveBeenLastCalledWith('recovery_codes');
@@ -63,12 +63,12 @@ export const OneOption: Story = {
   },
 };
 
-/** The chosen row shows the spinner, keeps keyboard focus and ignores presses; the other row and Back are disabled. */
+/** The chosen button shows the spinner, keeps keyboard focus and ignores presses; the other button and Back are disabled. */
 export const Switching: Story = {
   args: choosing({ busyId: 'passkey' }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const passkey = canvas.getByRole('button', { name: /^Passkey/ });
+    const passkey = canvas.getByRole('button', { name: 'Passkey' });
     await expect(passkey).toHaveAttribute('aria-busy', 'true');
     passkey.focus();
     await userEvent.keyboard('{Enter}');
@@ -79,13 +79,13 @@ export const Switching: Story = {
   },
 };
 
-/** The switch failed: the rows can be pressed again. */
+/** The switch failed: the error is a box above the buttons, and they can be pressed again. */
 export const SwitchFailed: Story = {
   args: choosing({ error: twoFactorTryAgainMessage }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent(twoFactorTryAgainMessage);
-    await expect(canvas.getByRole('button', { name: /^Passkey/ })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Passkey' })).toBeEnabled();
   },
 };
 

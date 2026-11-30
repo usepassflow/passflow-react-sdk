@@ -262,7 +262,7 @@ export type LoginSecondFactorState = {
 /** Which factor `two-factor-code` asks for: authenticator boxes, or a recovery code field. */
 export type LoginTwoFactorCodeFactor = { type: 'totp'; digits: number } | { type: 'recovery'; placeholder?: string };
 
-/** The line under the code. `error` marks the code invalid; `info` does not. */
+/** The message of a second-factor step. `error` marks the code invalid; `info` does not. */
 export type LoginTwoFactorCodeAlert = {
   message: string;
   tone: 'error' | 'info';
@@ -295,11 +295,11 @@ export type LoginTwoFactorCodeState = {
   /** Names the code field. */
   label: string;
   code: string;
-  /** The account this sign-in belongs to, masked by the server. */
+  /** The account this sign-in belongs to, masked by the server: a line of the heading, under the subtitle. */
   account?: LoginTwoFactorCodeAccount;
   /** Absent when this sign-in may not ask to trust the device: the switch is gone. */
   trustDevice?: LoginTwoFactorTrustDevice;
-  /** A line under the trust switch that also describes the code field. */
+  /** A line under the trust switch, above the card, that also describes the code field. */
   note?: string;
   /** A check is in flight: the code, the switch and every action are locked, and Verify shows `busyLabel`. */
   busy?: boolean;
@@ -324,7 +324,7 @@ export type LoginTwoFactorPasskeyPhase = 'idle' | 'prompting' | 'verifying';
 /** Asking for a passkey as the second factor. All copy comes through props. */
 export type LoginTwoFactorPasskeyState = {
   kind: 'two-factor-passkey';
-  /** The account this sign-in belongs to, masked by the server. */
+  /** The account this sign-in belongs to, masked by the server: a line of the heading, under the subtitle. */
   account?: LoginTwoFactorCodeAccount;
   /** Absent when this sign-in may not ask to trust the device: the switch is gone. */
   trustDevice?: LoginTwoFactorTrustDevice;
@@ -350,7 +350,6 @@ export type LoginTwoFactorMethodId = 'totp' | 'passkey' | 'recovery_codes';
 export type LoginTwoFactorMethodOption = {
   id: LoginTwoFactorMethodId;
   label: string;
-  description?: string;
 };
 
 /** The other second factors to choose from. All copy comes through props. */
@@ -361,7 +360,7 @@ export type LoginTwoFactorMethodsState = {
   options: readonly LoginTwoFactorMethodOption[];
   /** Focuses the first option when the list opens. */
   autoFocus?: boolean;
-  /** The method being switched to: its row shows a spinner, and every row and `secondaryAction` are locked. */
+  /** The method being switched to: its button shows a spinner, and every button and `secondaryAction` are locked. */
   busyId?: LoginTwoFactorMethodId;
   error?: string | null;
   /** The way back. */
