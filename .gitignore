@@ -52,6 +52,7 @@ vite.config.ts.*
 
 *storybook.log
 storybook-static/
+demo-static/
 test-results
 
 # AI session files. `ai-docs/` itself is TRACKED: it holds the notes a future

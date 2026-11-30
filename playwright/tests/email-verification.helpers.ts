@@ -67,8 +67,12 @@ export const waitForResend = async (page: Page) => {
   // Callers install page.clock before navigation, before the cooldown timers start.
   const resend = page.getByRole('button', { name: /^Resend code(?:\s+\(\d+\))?$/ });
   await expect(resend).toBeDisabled();
-  // runFor executes every interval tick; fastForward can coalesce recurring ticks.
-  await page.clock.runFor(30_000);
+  // The countdown starts each second's timer when it draws the number before, so a longer run can overtake it.
+  const shown = async () => (await resend.textContent()) ?? '';
+  for (let label = await shown(); /\(\d+\)/.test(label); label = await shown()) {
+    await page.clock.runFor(1_000);
+    await expect(resend).not.toHaveText(label);
+  }
   await expect(resend).toBeEnabled();
   return resend;
 };

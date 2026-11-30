@@ -69,7 +69,11 @@ test('an eight-digit authenticator shows eight boxes', async ({ page }) => {
 
 test('Verify stays disabled until all eight digits are in', async ({ page }) => {
   await challengeApi(page, { totp_digits: 8 });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto(challengeUrl);
+  await expect(codeField(page)).toBeVisible();
+  // A full code submits by itself after a short delay, which takes Verify away. The clock stands still.
+  await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
 
   await codeField(page).pressSequentially('123456');
   await expect(verifyButton(page)).toBeDisabled();
