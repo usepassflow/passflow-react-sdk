@@ -133,7 +133,7 @@ test('TEST-L5 REQ-14 server-error Try Again explicitly validates again despite t
 // GET /user/me is optional, but must never use the link bearer when it occurs.
 for (const cookieStatus of [200, 401] as const) {
   test(`TEST-L6 REQ-14 persisted cookie mode permits GET user/me ${cookieStatus} only without Authorization`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('passflow_delivery_mode', 'cookie'));
+    await page.addInitScript(() => localStorage.setItem('passflow_delivery_mode:test_app_id', 'cookie'));
     const requests = await linkBoundary(page, { cookieStatus });
     await openLink(page);
     assertLinkRequests(requests, { phase: 'mount', cookieException: true });
