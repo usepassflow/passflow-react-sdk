@@ -1,5 +1,5 @@
 import type { AppSettings, LoginWebAppTheme } from '@passflow/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LoginScreenChrome } from '@/components/ui';
 import { applyLoginThemeStyles } from '@/utils/login-theme';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
@@ -20,10 +20,12 @@ const isDark = ({ color_scheme }: LoginWebAppTheme): boolean =>
  * The look of the app `appId`, for a screen outside PassflowProvider.
  *
  * Writes the theme's variables onto the document root and returns the rest for the screen's chrome. Empty until the
- * theme is read, and for good when there is no `appId` or the theme cannot be read: that is the default look.
+ * theme is read, and for good when there is no `appId` or the theme cannot be read: that is the default look. Another
+ * `appId` starts again from the default look.
  */
 export const useSignOutLook = (appId: string | undefined): SignOutLook => {
   const [theme, setTheme] = useState<LoginWebAppTheme | null>(null);
+  const applied = useRef(false);
 
   useEffect(() => {
     if (!appId) return;
@@ -36,13 +38,16 @@ export const useSignOutLook = (appId: string | undefined): SignOutLook => {
     );
     return () => {
       cancelled = true;
+      setTheme(null);
     };
   }, [appId]);
 
   const style = theme && (isDark(theme) ? theme.dark_style : theme.light_style);
 
   useIsomorphicLayoutEffect(() => {
-    if (style) applyLoginThemeStyles(document.documentElement, style);
+    // Only variables written here are removed: the page may have set its own.
+    if (style || applied.current) applyLoginThemeStyles(document.documentElement, style ?? {});
+    applied.current = Boolean(style);
   }, [style]);
 
   if (!theme) return {};
