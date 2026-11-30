@@ -2,9 +2,15 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.37.2] - 2026-11-30
+## [0.38.0] - 2026-11-30
 
-The package code is the same as in 0.37.1. Only the README, the tests and the CI and publish workflows changed, and the `test:release` script is gone from `package.json`.
+### Changed
+
+- `SignOutFlow` takes its look from the `app_id` that `GET /oidc/end_session/info` answers, and reads that app's settings once the info has answered. An empty `app_id` is the default look. A server that does not send the field keeps the look of the URL's `app_id`. The loading state, and the error shown when the info cannot be read, have the default look. Cancel is unchanged.
+
+### Added
+
+- `SignOutInfo.app_id`.
 
 ## [0.37.1] - 2026-11-30
 

@@ -9,8 +9,8 @@ import { SignOutFlow } from './index';
  * answers.
  *
  * `Default` talks to whatever answers those relative paths: add `&client_id=…` (and, if wanted,
- * `&post_logout_redirect_uri=…&state=…`, `&app_id=…` for an app's look) to the iframe URL. The other stories answer
- * these requests themselves.
+ * `&post_logout_redirect_uri=…&state=…`, `&app_id=…` for an app's look when the info has no `app_id` field) to the
+ * iframe URL. The other stories answer these requests themselves.
  * Sign out there signs nobody out: the server answer is a refusal, so the screen shows its sign-out error.
  */
 const meta = {
@@ -27,7 +27,6 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 const clientId = 'story-app';
-const appId = 'story-themed-app';
 
 /** The path alone: the info request carries `?client_id=…`, which must not decide the match. */
 const requestPath = (input: RequestInfo | URL): string => {
@@ -39,7 +38,7 @@ type InfoAnswer = { body: SignOutInfo } | { status: number } | 'never';
 
 /**
  * Answers the info request with `answer`, and every sign-out with a refusal, while the story is shown. With a `theme`,
- * the URL names an app that has it.
+ * `GET /app/settings` answers it.
  */
 const serve =
   (answer: InfoAnswer, theme?: LoginWebAppTheme): Story['beforeEach'] =>
@@ -47,7 +46,6 @@ const serve =
     const realFetch = window.fetch;
     const url = new URL(window.location.href);
     url.searchParams.set('client_id', clientId);
-    if (theme) url.searchParams.set('app_id', appId);
     window.history.replaceState(window.history.state, '', url);
 
     window.fetch = async (input, init) => {
@@ -66,7 +64,6 @@ const serve =
       window.fetch = realFetch;
       const restored = new URL(window.location.href);
       restored.searchParams.delete('client_id');
-      if (theme) restored.searchParams.delete('app_id');
       window.history.replaceState(window.history.state, '', restored);
 
       // The flow leaves the theme's variables on <html>, where they would colour the next story.
@@ -76,11 +73,11 @@ const serve =
     };
   };
 
-const readyInfo: InfoAnswer = { body: { csrf_token: 'csrf-story', app_name: 'Acme Notes', account: 'alex@example.com' } };
+const readyInfo: SignOutInfo = { csrf_token: 'csrf-story', app_name: 'Acme Notes', account: 'alex@example.com' };
 
 /** A first-party app with a signed-in account. Sign out shows the error a refused sign-out gets. */
 export const Ready: Story = {
-  beforeEach: serve(readyInfo),
+  beforeEach: serve({ body: readyInfo }),
 };
 
 /** An app the server does not name: the generic title. */
@@ -143,6 +140,8 @@ const darkStyle: LoginWebAppStyle = {
   custom_css: customCss,
 };
 
+const themedInfo: SignOutInfo = { ...readyInfo, app_id: 'story-themed-app' };
+
 const theme: LoginWebAppTheme = {
   template_type: 'default',
   application_name: 'Acme',
@@ -155,10 +154,10 @@ const theme: LoginWebAppTheme = {
 
 /** An app with its own colours, logo and custom CSS, and no Passflow branding. */
 export const Themed: Story = {
-  beforeEach: serve(readyInfo, theme),
+  beforeEach: serve({ body: themedInfo }, theme),
 };
 
 /** The same app with the dark colour scheme. */
 export const ThemedDark: Story = {
-  beforeEach: serve(readyInfo, { ...theme, color_scheme: 'dark' }),
+  beforeEach: serve({ body: themedInfo }, { ...theme, color_scheme: 'dark' }),
 };
