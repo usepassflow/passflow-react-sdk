@@ -1,0 +1,366 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type SignOutInfo, useSignOut } from '@/hooks/use-sign-out';
+import { signOutFailedMessage, signOutInfoFailedMessage } from '@/utils/auth-error';
+
+const info: SignOutInfo = { csrf_token: 'csrf-1', app_name: 'Acme Notes', account: 'alex@example.com' };
+
+const reply = (body: unknown, status = 200): Response =>
+  ({ ok: status >= 200 && status < 300, status, json: async () => body }) as unknown as Response;
+
+const unparseable = (status: number): Response =>
+  ({
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => {
+      throw new SyntaxError('Unexpected end of JSON input');
+    },
+  }) as unknown as Response;
+
+const deferred = () => {
+  let resolve: (value: Response) => void = () => undefined;
+  const promise = new Promise<Response>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+};
+
+describe('useSignOut', () => {
+  const originalLocation = window.location;
+  const originalHistory = window.history;
+  const fetchMock = vi.fn();
+  const back = vi.fn();
+
+  const stubLocation = (search: string) => {
+    Object.defineProperty(window, 'location', { value: { search, href: '' }, writable: true, configurable: true });
+  };
+
+  const stubHistory = (length: number) => {
+    Object.defineProperty(window, 'history', { value: { length, back }, writable: true, configurable: true });
+  };
+
+  const call = (index: number) => {
+    const [url, init] = fetchMock.mock.calls[index] as [string, RequestInit | undefined];
+    return {
+      url: String(url),
+      init: init ?? {},
+      method: (init?.method ?? 'GET').toUpperCase(),
+      headers: new Headers(init?.headers),
+    };
+  };
+
+  const posts = () => fetchMock.mock.calls.map((_, index) => call(index)).filter((c) => c.method === 'POST');
+
+  const formOf = (init: RequestInit) => new URLSearchParams(String(init.body));
+
+  const mountReady = async (body: SignOutInfo = info) => {
+    fetchMock.mockResolvedValueOnce(reply(body));
+    const hook = renderHook(() => useSignOut());
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    return hook;
+  };
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    back.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+    stubLocation('?client_id=app-1');
+    stubHistory(1);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    Object.defineProperty(window, 'location', { value: originalLocation, writable: true, configurable: true });
+    Object.defineProperty(window, 'history', { value: originalHistory, writable: true, configurable: true });
+  });
+
+  describe('reading the info', () => {
+    it('reads the info for the client named in the query, with cookies and asking for JSON', async () => {
+      const request = deferred();
+      fetchMock.mockReturnValueOnce(request.promise);
+      const { result } = renderHook(() => useSignOut());
+
+      expect(result.current.status).toBe('loading');
+      await act(async () => request.resolve(reply(info)));
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+
+      const get = call(0);
+      expect(get.url).toBe('/oidc/end_session/info?client_id=app-1');
+      expect(get.method).toBe('GET');
+      expect(get.init.credentials).toBe('include');
+      expect(get.headers.get('Accept')).toBe('application/json');
+    });
+
+    it('reads the info without a query when the screen has no client_id', async () => {
+      stubLocation('');
+      fetchMock.mockResolvedValueOnce(reply(info));
+      const { result } = renderHook(() => useSignOut());
+
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(call(0).url).toBe('/oidc/end_session/info');
+    });
+
+    it('is ready with the app name and account the server sent', async () => {
+      const { result } = await mountReady();
+
+      expect(result.current.info).toEqual(info);
+      expect(result.current.error).toBeNull();
+    });
+
+    it('is ready with only the token when the server names no app and no account', async () => {
+      const { result } = await mountReady({ csrf_token: 'csrf-1' });
+
+      expect(result.current.info?.csrf_token).toBe('csrf-1');
+      expect(result.current.info?.app_name).toBeUndefined();
+      expect(result.current.info?.account).toBeUndefined();
+    });
+
+    it.each<[string, () => void]>([
+      ['a 500 answer', () => fetchMock.mockResolvedValueOnce(reply({}, 500))],
+      ['a 403 with an empty body', () => fetchMock.mockResolvedValueOnce(unparseable(403))],
+      ['a 200 with unreadable JSON', () => fetchMock.mockResolvedValueOnce(unparseable(200))],
+      ['a network failure', () => fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))],
+      ['a 200 without csrf_token', () => fetchMock.mockResolvedValueOnce(reply({ app_name: 'Acme Notes' }))],
+      ['a 200 with an empty csrf_token', () => fetchMock.mockResolvedValueOnce(reply({ csrf_token: '' }))],
+    ])('fails the info on %s, then a retry reads it again and becomes ready', async (_name, failOnce) => {
+      failOnce();
+      const { result } = renderHook(() => useSignOut());
+
+      await waitFor(() => expect(result.current.status).toBe('info-failed'));
+      expect(result.current.error).toBe(signOutInfoFailedMessage);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      fetchMock.mockResolvedValueOnce(reply(info));
+      act(() => result.current.retry());
+
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(call(1).url).toBe('/oidc/end_session/info?client_id=app-1');
+      expect(result.current.info).toEqual(info);
+    });
+  });
+
+  describe('confirm', () => {
+    it('posts the confirm form with the token and every sign-out field from the query', async () => {
+      stubLocation('?client_id=app-1&post_logout_redirect_uri=https%3A%2F%2Facme.test%2Fbye&state=s1');
+      const { result } = await mountReady();
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye?state=s1' }));
+
+      await act(async () => result.current.confirm());
+
+      const [post] = posts();
+      expect(posts()).toHaveLength(1);
+      expect(post?.url).toBe('/oidc/end_session');
+      expect(post?.init.credentials).toBe('include');
+      expect(post?.headers.get('Accept')).toBe('application/json');
+      const formEncoded =
+        post?.init.body instanceof URLSearchParams ||
+        post?.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded');
+      expect(formEncoded).toBe(true);
+      const form = formOf(post?.init ?? {});
+      expect(Object.fromEntries(form)).toEqual({
+        confirm: '1',
+        csrf_token: 'csrf-1',
+        client_id: 'app-1',
+        post_logout_redirect_uri: 'https://acme.test/bye',
+        state: 's1',
+      });
+    });
+
+    it('leaves out the fields the query does not carry', async () => {
+      const { result } = await mountReady();
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+
+      await act(async () => result.current.confirm());
+
+      const form = formOf(posts()[0]?.init ?? {});
+      expect(Object.fromEntries(form)).toEqual({ confirm: '1', csrf_token: 'csrf-1', client_id: 'app-1' });
+      expect(form.has('post_logout_redirect_uri')).toBe(false);
+      expect(form.has('state')).toBe(false);
+    });
+
+    it('sends no client_id at all when the query has none', async () => {
+      stubLocation('');
+      const { result } = await mountReady();
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+
+      await act(async () => result.current.confirm());
+
+      expect(Object.fromEntries(formOf(posts()[0]?.init ?? {}))).toEqual({ confirm: '1', csrf_token: 'csrf-1' });
+    });
+
+    it('is signing-out while the confirm is in flight', async () => {
+      const { result } = await mountReady();
+      const request = deferred();
+      fetchMock.mockReturnValueOnce(request.promise);
+
+      let pending: Promise<void> = Promise.resolve();
+      act(() => {
+        pending = result.current.confirm();
+      });
+      expect(result.current.status).toBe('signing-out');
+
+      await act(async () => {
+        request.resolve(reply({ redirect_url: 'https://acme.test/bye' }));
+        await pending;
+      });
+      expect(result.current.status).toBe('redirecting');
+    });
+
+    it('follows the redirect_url of a 200 and is redirecting', async () => {
+      const { result } = await mountReady();
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye?state=s1' }));
+
+      await act(async () => result.current.confirm());
+
+      expect(result.current.status).toBe('redirecting');
+      expect(window.location.href).toBe('https://acme.test/bye?state=s1');
+    });
+
+    it.each<[string, () => void]>([
+      ['a 403 invalid_request', () => fetchMock.mockResolvedValueOnce(reply({ error: 'invalid_request' }, 403))],
+      ['a 403 with an empty body', () => fetchMock.mockResolvedValueOnce(unparseable(403))],
+      ['a 500', () => fetchMock.mockResolvedValueOnce(unparseable(500))],
+      ['a network failure', () => fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))],
+      ['a javascript: redirect', () => fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'javascript:alert(1)' }))],
+      ['a 200 without redirect_url', () => fetchMock.mockResolvedValueOnce(reply({}))],
+    ])('returns to ready with the generic error after %s, without navigating', async (_name, failOnce) => {
+      const { result } = await mountReady();
+      failOnce();
+
+      await act(async () => result.current.confirm());
+
+      expect(result.current.status).toBe('ready');
+      expect(result.current.error).toBe(signOutFailedMessage);
+      expect(window.location.href).toBe('');
+      expect(result.current.info).not.toBeNull();
+    });
+
+    it.each<[string, () => void]>([
+      ['a 403', () => fetchMock.mockResolvedValueOnce(reply({ error: 'invalid_request' }, 403))],
+      ['a 500', () => fetchMock.mockResolvedValueOnce(unparseable(500))],
+      ['a network failure', () => fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))],
+      ['an unsafe redirect', () => fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'javascript:alert(1)' }))],
+    ])('reads a fresh token before retrying a confirm that failed with %s', async (_name, failOnce) => {
+      stubLocation('?client_id=app-1&state=s1');
+      const { result } = await mountReady();
+      failOnce();
+      await act(async () => result.current.confirm());
+      expect(result.current.error).toBe(signOutFailedMessage);
+      const callsBefore = fetchMock.mock.calls.length;
+
+      fetchMock.mockResolvedValueOnce(reply({ ...info, csrf_token: 'csrf-2' }));
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+      await act(async () => result.current.confirm());
+
+      expect(fetchMock.mock.calls.length - callsBefore).toBe(2);
+      const refresh = call(callsBefore);
+      const retried = call(callsBefore + 1);
+      expect(refresh.method).toBe('GET');
+      expect(refresh.url).toBe('/oidc/end_session/info?client_id=app-1');
+      expect(retried.method).toBe('POST');
+      expect(retried.url).toBe('/oidc/end_session');
+      expect(Object.fromEntries(formOf(retried.init))).toEqual({
+        confirm: '1',
+        csrf_token: 'csrf-2',
+        client_id: 'app-1',
+        state: 's1',
+      });
+      expect(result.current.status).toBe('redirecting');
+      expect(window.location.href).toBe('https://acme.test/bye');
+    });
+
+    it('stays signing-out while the fresh token is being read on a retry', async () => {
+      const { result } = await mountReady();
+      fetchMock.mockResolvedValueOnce(reply({ error: 'invalid_request' }, 403));
+      await act(async () => result.current.confirm());
+
+      const refresh = deferred();
+      fetchMock.mockReturnValueOnce(refresh.promise);
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+      let pending: Promise<void> = Promise.resolve();
+      act(() => {
+        pending = result.current.confirm();
+      });
+      expect(result.current.status).toBe('signing-out');
+      expect(result.current.error).toBeNull();
+
+      await act(async () => {
+        refresh.resolve(reply({ csrf_token: 'csrf-2' }));
+        await pending;
+      });
+      expect(result.current.status).toBe('redirecting');
+    });
+
+    it('stays ready with the generic error and posts nothing when the fresh token cannot be read', async () => {
+      const { result } = await mountReady();
+      fetchMock.mockResolvedValueOnce(reply({ error: 'invalid_request' }, 403));
+      await act(async () => result.current.confirm());
+      expect(posts()).toHaveLength(1);
+
+      fetchMock.mockResolvedValueOnce(reply({}, 500));
+      await act(async () => result.current.confirm());
+
+      expect(posts()).toHaveLength(1);
+      expect(result.current.status).toBe('ready');
+      expect(result.current.error).toBe(signOutFailedMessage);
+      expect(window.location.href).toBe('');
+    });
+
+    it('posts the first token without reading the info again when nothing failed', async () => {
+      const { result } = await mountReady();
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+
+      await act(async () => result.current.confirm());
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(call(1).method).toBe('POST');
+      expect(formOf(call(1).init).get('csrf_token')).toBe('csrf-1');
+    });
+  });
+
+  describe('cancel', () => {
+    it('goes back when there is a page to go back to', async () => {
+      stubHistory(2);
+      const { result } = await mountReady();
+
+      act(() => result.current.cancel());
+
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(window.location.href).toBe('');
+    });
+
+    it("opens the app's sign-in page when there is no history", async () => {
+      stubHistory(1);
+      const { result } = await mountReady();
+
+      act(() => result.current.cancel());
+
+      expect(back).not.toHaveBeenCalled();
+      expect(window.location.href).toBe('/web/signin?app_id=app-1');
+    });
+
+    it('opens the plain sign-in page when there is no history and no client_id', async () => {
+      stubLocation('');
+      stubHistory(1);
+      const { result } = await mountReady();
+
+      act(() => result.current.cancel());
+
+      expect(back).not.toHaveBeenCalled();
+      expect(window.location.href).toBe('/web/signin');
+    });
+
+    it('works from the info-failed state too', async () => {
+      stubHistory(1);
+      fetchMock.mockResolvedValueOnce(reply({}, 500));
+      const { result } = renderHook(() => useSignOut());
+      await waitFor(() => expect(result.current.status).toBe('info-failed'));
+
+      act(() => result.current.cancel());
+
+      expect(window.location.href).toBe('/web/signin?app_id=app-1');
+    });
+  });
+});
