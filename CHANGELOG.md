@@ -2,6 +2,23 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.34.0] - 2026-11-30
+
+### Added
+
+- The sign-in form has a "Sign In with SSO" button, under the same "Or continue with" divider as the social buttons. It shows only when the app has an SSO connection: `connections` in the app settings is not empty. An app with no connection, or a server that does not send the field, shows no button.
+- The button opens an email step. The form asks the server which SSO connections match the email's domain:
+  - one connection: the sign-in starts at once, as a redirect, the same way a social button starts;
+  - two or more: the user picks one by name, then the sign-in starts;
+  - none: the form says "SSO isn't set up for this email." The user can enter another email or go back to the sign-in form.
+- A refused request shows a fixed message in the form, by error id: invalid email, no connection, more than one matching connection, and a refused start.
+- `LoginScreen` takes the `sso` state (`step: 'email'` or `step: 'picker'`), and the credentials state takes `onSso` and `ssoLabel`. Storybook has the new states under `Sso*`.
+
+### Changed
+
+- `useProvider`'s `federatedWithRedirect` and `federatedWithPopup` accept an SSO connection as the provider, written `conn_<connection id>`, as well as a social provider.
+- `@passflow/core` is `^0.36.1`.
+
 ## [0.33.3] - 2026-11-29
 
 ### Fixed
