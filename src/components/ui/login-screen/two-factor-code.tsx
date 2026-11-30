@@ -4,13 +4,7 @@ import { cn } from '@/utils';
 import { Button } from '../button';
 import { FieldOtp } from '../fields/field-otp';
 import { FieldText } from '../fields/field-text';
-import {
-  LoginActionStack,
-  LoginAlert,
-  LoginTwoFactorAlternate,
-  LoginTwoFactorSecondaryAction,
-  useFocusAfterBusy,
-} from './shared';
+import { LoginActionStack, LoginAlert, LoginSecondaryAction, LoginTwoFactorAlternate, useFocusAfterBusy } from './shared';
 import { LoginTwoFactorContext } from './two-factor-context';
 import type { LoginTwoFactorCodeState } from './types';
 
@@ -106,7 +100,7 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
         </LoginActionStack>
       )}
       {alternate && !locked ? <LoginTwoFactorAlternate {...alternate} disabled={busy} /> : null}
-      {secondaryAction ? <LoginTwoFactorSecondaryAction action={secondaryAction} disabled={busy} /> : null}
+      {secondaryAction ? <LoginSecondaryAction action={secondaryAction} disabled={busy} /> : null}
     </form>
   );
 };
