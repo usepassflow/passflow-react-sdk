@@ -27,6 +27,14 @@ Tested with Passflow server v0.89.0. The sign-in now calls `POST /v2/auth/2fa/ch
 
 - `error.2fa.verify.fail.error` reads as a wrong answer. It no longer ends the sign-in.
 
+## [0.36.0] - 2026-11-30
+
+### Added
+
+- `SignOutFlow`, the sign-out confirmation as an SDK flow. Mount it on `/web/signout`. It is standalone and needs no `PassflowProvider`. It reads `client_id`, `post_logout_redirect_uri` and `state` from the URL, asks the server who is signed in, and shows "Sign out of <app>?" with the account, Sign out and Cancel. Sign out confirms with the server and follows its redirect. Cancel goes back, or to the app's sign-in page when there is no page to go back to. It calls the server by relative paths, so it works only on the hosted login's own origin.
+- `useSignOut()`, the hook behind it, with the types `SignOutInfo`, `SignOutStatus` and `UseSignOutProps`.
+- The `LoginScreen` state `sign-out` (`LoginSignOutState`) and its Storybook stories.
+
 ## [0.35.0] - 2026-11-30
 
 The new parts need Passflow server v0.84.1 or later. Without `account_hint` and `suggested_method` in its answers, the sign-in screens show no account line and `useTwoFactorChallenge()` lists the challenge's own method first. `TwoFactorPreferredMethodForm` needs the preferred-method routes: without them it shows that the methods could not be loaded.

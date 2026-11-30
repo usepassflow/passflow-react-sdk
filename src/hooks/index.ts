@@ -47,6 +47,8 @@ export {
 } from './use-session-expired';
 export { type UseSessionsProps, useSessions } from './use-sessions';
 export { useSignInEnding } from './use-sign-in-ending';
+/** Backs the hosted sign-out confirmation screen. Not the app-side `useLogout`. */
+export { type SignOutInfo, type SignOutStatus, type UseSignOutProps, useSignOut } from './use-sign-out';
 export { type SignInOutcome, type UseSignInOptions, type UseSignInProps, useSignIn } from './use-signin';
 export { type UseSignUpProps, useSignUp } from './use-signup';
 export { type UseTrustedDevicesProps, useTrustedDevices } from './use-trusted-devices';
