@@ -4,9 +4,12 @@ import { useTwoFactorVerify } from '@/hooks';
 import {
   getUserFriendlyErrorMessage,
   isTerminalTwoFactorError,
+  twoFactorAdminCodeNoTrustMessage,
   twoFactorBackToSignInLabel,
   twoFactorRecoverySubtitle,
   twoFactorSigningInAsLabel,
+  twoFactorUseAnotherWayLabel,
+  twoFactorUseAnotherWayPrompt,
   twoFactorWrongRecoveryCodeMessage,
 } from '@/utils';
 
@@ -15,12 +18,18 @@ import '@/styles/index.css';
 type TwoFactorRecoveryFormProps = {
   onSuccess?: () => void;
   onBack?: () => void;
+  /** Opens the other methods. Its link takes the place of the authenticator code one. */
+  onUseAnotherWay?: () => void;
   /** The server ended the sign-in, or locked it for too many attempts. The form still shows why when this is not handled. */
   onEnded?: (type: 'expired' | 'rate_limited') => void;
   /** The way out once no further code can be taken. */
   onBackToSignIn?: () => void;
   title?: string;
   subtitle?: string;
+  /** A note under the code that does not mark it invalid. The form's own alert takes its place. */
+  notice?: string;
+  /** Focuses the code field when the form opens. */
+  shouldAutoFocus?: boolean;
   /** Label of the "trust this device" option, unticked by default. */
   trustDeviceLabel?: string;
   /** The server's `device_trust_available` for this sign-in. Only `false` hides the option; absent shows it. */
@@ -35,10 +44,13 @@ const completionOptions = (trustDevice: boolean) => (trustDevice ? { trustDevice
 export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
   onSuccess,
   onBack,
+  onUseAnotherWay,
   onEnded,
   onBackToSignIn,
   title = 'Use Recovery Code',
   subtitle = twoFactorRecoverySubtitle,
+  notice,
+  shouldAutoFocus = false,
   trustDeviceLabel = 'Trust this device',
   deviceTrustAvailable,
   accountHint,
@@ -86,15 +98,25 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
           deviceTrustAvailable === false
             ? undefined
             : { label: trustDeviceLabel, checked: trustDevice, onChange: setTrustDevice },
+        note: deviceTrustAvailable === false ? undefined : twoFactorAdminCodeNoTrustMessage,
         busy: isLoading,
         canSubmit: code.length >= 8,
         locked,
         alert:
-          isError && errorDetails ? { message: errorMessage, tone: errorType === 'expired' ? 'info' : 'error' } : undefined,
+          isError && errorDetails
+            ? { message: errorMessage, tone: errorType === 'expired' ? 'info' : 'error' }
+            : notice
+              ? { message: notice, tone: 'info' }
+              : undefined,
         submitLabel: 'Verify',
         busyLabel: 'Verifying...',
-        alternate: onBack ? { prompt: 'Have your device?', label: 'Use authenticator code', onClick: onBack } : undefined,
+        alternate: onUseAnotherWay
+          ? { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: onUseAnotherWay }
+          : onBack
+            ? { prompt: 'Have your device?', label: 'Use authenticator code', onClick: onBack }
+            : undefined,
         secondaryAction: locked && onBackToSignIn ? { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn } : undefined,
+        autoFocus: shouldAutoFocus,
         testId: 'two-factor-recovery',
         onCodeChange: handleCodeChange,
         onSubmit: () => void handleSubmit(),

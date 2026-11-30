@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
-import { twoFactorRecoverySubtitle, twoFactorSigningInAsLabel } from '@/utils';
+import {
+  twoFactorAdminCodeNoTrustMessage,
+  twoFactorRecoverySubtitle,
+  twoFactorSigningInAsLabel,
+  twoFactorSwitchLimitedMessage,
+  twoFactorUseAnotherWayLabel,
+  twoFactorUseAnotherWayPrompt,
+} from '@/utils';
 import { LoginScreen } from './login-screen';
 import type { LoginTwoFactorCodeAccount, LoginTwoFactorCodeState } from './types';
 
@@ -52,26 +59,59 @@ const totpChrome = {
   subtitle: 'Enter the 6-digit code from your authenticator app',
 };
 
-/** The masked email sits above the trust switch and the boxes. */
+/** The masked email is a line of the heading, above the trust switch and the boxes. */
 export const TotpAccountHint: Story = {
   args: { chrome: totpChrome, state: totpCode(emailAccount) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('h***@example.com')).toBeVisible();
-    await expect(canvas.getByTestId('two-factor-code')).toHaveTextContent('Signing in as h***@example.com');
+    await expect(canvasElement).toHaveTextContent('Signing in as h***@example.com');
   },
 };
 
-/** The recovery entry names the same account. */
+/** The recovery entry names the same account. The note under the switch also describes the field. */
 export const RecoveryAccountHint: Story = {
   args: {
     chrome: { title: 'Use Recovery Code', subtitle: twoFactorRecoverySubtitle },
-    state: recoveryCode(emailAccount),
+    state: { ...recoveryCode(emailAccount), note: twoFactorAdminCodeNoTrustMessage },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('two-factor-code')).toHaveTextContent('Signing in as h***@example.com');
+    await expect(canvasElement).toHaveTextContent('Signing in as h***@example.com');
     await expect(canvas.getByText(twoFactorRecoverySubtitle)).toBeVisible();
+    await expect(canvas.getByText(twoFactorAdminCodeNoTrustMessage)).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: 'Recovery Code' })).toHaveAccessibleDescription(
+      twoFactorAdminCodeNoTrustMessage,
+    );
+  },
+};
+
+/** A switch of method was refused: the link goes to the other methods, and the note does not mark the code invalid. */
+export const SwitchRefused: Story = {
+  args: {
+    chrome: totpChrome,
+    state: {
+      ...totpCode(emailAccount),
+      alternate: { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: fn() },
+      alert: { message: twoFactorSwitchLimitedMessage, tone: 'info' },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent(twoFactorSwitchLimitedMessage);
+    await expect(canvas.queryByRole('alert')).toBeNull();
+    await expect(canvas.getByRole('button', { name: twoFactorUseAnotherWayLabel })).toBeEnabled();
+  },
+};
+
+/** A long masked address wraps inside the heading instead of widening it. */
+export const LongAccountHint: Story = {
+  args: {
+    chrome: totpChrome,
+    state: totpCode({
+      prompt: twoFactorSigningInAsLabel,
+      hint: 'a***************************@mail.corporate-department.example.com',
+    }),
   },
 };
 
@@ -80,6 +120,6 @@ export const PhoneAccountHint: Story = {
   args: { chrome: totpChrome, state: totpCode(phoneAccount) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('two-factor-code')).toHaveTextContent('Signing in as ***-***-1234');
+    await expect(canvasElement).toHaveTextContent('Signing in as ***-***-1234');
   },
 };

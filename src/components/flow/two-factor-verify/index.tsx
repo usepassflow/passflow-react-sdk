@@ -1,16 +1,18 @@
+import type { TwoFactorChallengeResponse } from '@passflow/core';
 import type { FC } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
-import { TwoFactorRecoveryForm, TwoFactorVerifyForm } from '@/components/form/two-factor-verify';
+import { TwoFactorPasskeyForm, TwoFactorRecoveryForm, TwoFactorVerifyForm } from '@/components/form/two-factor-verify';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
 import { LoginScreen } from '@/components/ui';
 import { routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
-import { useNavigation, usePassflow, useSignInEnding } from '@/hooks';
+import { type TwoFactorSignInMethod, useNavigation, usePassflow, useSignInEnding } from '@/hooks';
+import { isSignInMethod, useTwoFactorChallenge } from '@/hooks/use-two-factor-challenge';
 import { useTwoFactorEnrollment } from '@/hooks/use-two-factor-enrollment';
 import type { SuccessAuthRedirect } from '@/types';
-import { signInSearch } from '@/utils';
-import { getTwoFactorEnrollmentScreenProps } from './screen';
+import { signInSearch, twoFactorRateLimitedMessage, twoFactorSwitchLimitedMessage, twoFactorTryAgainMessage } from '@/utils';
+import { getTwoFactorChallengeScreenProps, getTwoFactorEnrollmentScreenProps, type TwoFactorChallengeStep } from './screen';
 
 import '@/styles/index.css';
 
@@ -20,7 +22,7 @@ export type TwoFactorVerifyFlowProps = {
 };
 
 const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRedirect, signInPath = routes.signin.path }) => {
-  const [mode, setMode] = useState<'verify' | 'recovery'>('verify');
+  const [step, setStep] = useState<TwoFactorChallengeStep>({ kind: 'challenging' });
   const { navigate } = useNavigation();
   const passflow = usePassflow();
   const { ending, retry, finishSignIn } = useSignInEnding();
@@ -52,11 +54,38 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
   };
 
   const enrollment = useTwoFactorEnrollment({ onFinished: () => void continueSignIn() });
+  const twoFactor = useTwoFactorChallenge();
+  const { challenge, offeredMethods } = twoFactor;
 
   // This cannot loop: the sign-in screen sends the user back here only with a pending sign-in.
   useEffect(() => {
     if (!pendingOnLanding) goToSignIn();
   }, [pendingOnLanding, goToSignIn]);
+
+  const openChallenge = ({ method }: TwoFactorChallengeResponse) =>
+    setStep(isSignInMethod(method) ? { kind: 'answer' } : { kind: 'choosing' });
+
+  const requestChallenge = async () => {
+    setStep({ kind: 'challenging' });
+    const result = await twoFactor.requestChallenge();
+    if (result.ok) {
+      openChallenge(result.challenge);
+      return;
+    }
+    const { type } = result.error;
+    if (type === 'expired' || type === 'rate_limited') enrollment.end(type);
+    else setStep({ kind: type === 'not_enabled' ? 'not_enabled' : 'failed' });
+  };
+
+  const verifying = pendingOnLanding && enrollment.screen.kind === 'verify';
+
+  // Once per mount: every request spends budget, so a repeated effect must not send another.
+  const requested = useRef(false);
+  useEffect(() => {
+    if (!verifying || requested.current) return;
+    requested.current = true;
+    void requestChallenge();
+  }, [verifying]);
 
   if (!pendingOnLanding) return null;
 
@@ -64,34 +93,74 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
   if (ending === 'checking' || ending === 'refused' || ending === 'unavailable' || ending === 'service-unavailable')
     return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
-  const screenProps = getTwoFactorEnrollmentScreenProps(enrollment, goToSignIn);
-  if (screenProps) return <LoginScreen {...screenProps} />;
+  const enrollmentProps = getTwoFactorEnrollmentScreenProps(enrollment, goToSignIn);
+  if (enrollmentProps) return <LoginScreen {...enrollmentProps} />;
+
+  const canAnswer = challenge !== null && isSignInMethod(challenge.method);
+
+  const switchTo = async (method: TwoFactorSignInMethod) => {
+    setStep({ kind: 'choosing', busyId: method });
+    const result = await twoFactor.switchMethod(method);
+    if (result.ok) {
+      openChallenge(result.challenge);
+      return;
+    }
+    // The failure is shown here; the current method's form must not take it for its own.
+    twoFactor.clearError();
+    const { type } = result.error;
+    if (type === 'expired') {
+      enrollment.end(type);
+    } else if (type === 'rate_limited' && canAnswer) {
+      // Verify has its own limit, and the current challenge still works.
+      setStep({ kind: 'answer', notice: twoFactorSwitchLimitedMessage });
+    } else {
+      setStep({
+        kind: 'choosing',
+        error: type === 'rate_limited' ? twoFactorRateLimitedMessage : twoFactorTryAgainMessage,
+      });
+    }
+  };
+
+  const chooseAnotherWay = () => {
+    twoFactor.clearError();
+    setStep({ kind: 'choosing' });
+  };
+
+  const challengeProps = getTwoFactorChallengeScreenProps(step, {
+    offeredMethods,
+    onRetry: () => void requestChallenge(),
+    onSelect: (method) => void switchTo(method),
+    onBack: canAnswer ? () => setStep({ kind: 'answer' }) : undefined,
+    onBackToSignIn: goToSignIn,
+  });
+  if (challengeProps) return <LoginScreen {...challengeProps} />;
 
   const { screen } = enrollment;
-  const deviceTrustAvailable = screen.kind === 'verify' ? screen.deviceTrustAvailable : undefined;
-  const accountHint = screen.kind === 'verify' ? screen.accountHint : undefined;
+  const enrolled = screen.kind === 'verify' ? screen : undefined;
+  const formProps = {
+    notice: step.kind === 'answer' ? step.notice : undefined,
+    deviceTrustAvailable: challenge?.device_trust_available ?? enrolled?.deviceTrustAvailable,
+    accountHint: challenge?.account_hint ?? enrolled?.accountHint,
+    onSuccess: enrollment.complete,
+    onUseAnotherWay: offeredMethods.length > 0 ? chooseAnotherWay : undefined,
+    onEnded: enrollment.end,
+    onBackToSignIn: goToSignIn,
+  };
 
-  return mode === 'verify' ? (
-    <TwoFactorVerifyForm
-      subtitle={screen.kind === 'verify' ? screen.notice : undefined}
-      numInputs={screen.kind === 'verify' ? screen.digits : undefined}
-      deviceTrustAvailable={deviceTrustAvailable}
-      accountHint={accountHint}
-      onSuccess={enrollment.complete}
-      onUseRecovery={() => setMode('recovery')}
-      onEnded={enrollment.end}
-      onBackToSignIn={goToSignIn}
-    />
-  ) : (
-    <TwoFactorRecoveryForm
-      deviceTrustAvailable={deviceTrustAvailable}
-      accountHint={accountHint}
-      onSuccess={enrollment.complete}
-      onBack={() => setMode('verify')}
-      onEnded={enrollment.end}
-      onBackToSignIn={goToSignIn}
-    />
-  );
+  switch (challenge?.method) {
+    case 'passkey':
+      return <TwoFactorPasskeyForm {...formProps} challenge={twoFactor} />;
+    case 'recovery_codes':
+      return <TwoFactorRecoveryForm {...formProps} shouldAutoFocus />;
+    default:
+      return (
+        <TwoFactorVerifyForm
+          {...formProps}
+          subtitle={enrolled?.notice}
+          numInputs={challenge?.totp_digits ?? enrolled?.digits}
+        />
+      );
+  }
 };
 
 export const TwoFactorVerifyFlow = withHydration(TwoFactorVerifyFlowScreen);

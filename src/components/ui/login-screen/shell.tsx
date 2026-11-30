@@ -1,6 +1,7 @@
 import type { FC, PropsWithChildren } from 'react';
 import { cn } from '@/utils';
 import { Icon } from '../icon';
+import type { LoginTwoFactorCodeAccount } from './types';
 import '@/styles/index.css';
 import './login-screen.css';
 
@@ -8,6 +9,8 @@ export type LoginScreenShellProps = PropsWithChildren & {
   iconId?: string;
   title?: string;
   subtitle?: string;
+  /** The account the screen is for: a line under the subtitle. */
+  account?: LoginTwoFactorCodeAccount;
   className?: string;
   customCss?: string;
   customLogo?: string;
@@ -19,6 +22,7 @@ export const LoginScreenShell: FC<LoginScreenShellProps> = ({
   iconId = 'logo',
   title = '',
   subtitle = '',
+  account,
   className = '',
   children,
   customCss,
@@ -43,10 +47,15 @@ export const LoginScreenShell: FC<LoginScreenShellProps> = ({
         ) : (
           <Icon id={iconId} size='large' type='general' decorative />
         )}
-        {title ? (
+        {title || account ? (
           <div className='passflow-form-header'>
-            <h1 className='passflow-form-title'>{title}</h1>
-            {subtitle ? <span className='passflow-form-subtitle'>{subtitle}</span> : null}
+            {title ? <h1 className='passflow-form-title'>{title}</h1> : null}
+            {title && subtitle ? <span className='passflow-form-subtitle'>{subtitle}</span> : null}
+            {account ? (
+              <p className='passflow-form-account'>
+                {account.prompt} <strong className='passflow-login-screen-app-name'>{account.hint}</strong>
+              </p>
+            ) : null}
           </div>
         ) : null}
       </div>

@@ -1,5 +1,5 @@
 import { expect, test } from '../fixture';
-import { onState, overCopy, rateCopy, screen, unavailableCopy } from './enrollment-contract.helpers';
+import { chooseRecoveryMethod, onState, overCopy, rateCopy, screen, unavailableCopy } from './enrollment-contract.helpers';
 import {
   begin, endpoint, enterSetupCode, failure, finish, genericCopy, land, noSetupLink,
   ok, paths, rawRateLimit, respond, runtime, savedOverCopy, showCodes,
@@ -11,10 +11,10 @@ test('TEST-V1 REQ-1 REQ-5 REQ-13 enrolled users see code entry without a dead se
   const http = await runtime(page, 'verify');
   await land(page, 'verify');
   await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Use recovery code', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Use another way', exact: true })).toBeEnabled();
   await noSetupLink(page);
   http.readOnly();
-  await page.getByRole('button', { name: 'Use recovery code', exact: true }).click();
+  await chooseRecoveryMethod(page);
   await expect(screen(page, 'recovery')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Recovery Code', exact: true })).toBeVisible();
   await noSetupLink(page);

@@ -52,7 +52,13 @@ export { type SignOutInfo, type SignOutStatus, type UseSignOutProps, useSignOut 
 export { type SignInOutcome, type UseSignInOptions, type UseSignInProps, useSignIn } from './use-signin';
 export { type UseSignUpProps, useSignUp } from './use-signup';
 export { type UseTrustedDevicesProps, useTrustedDevices } from './use-trusted-devices';
-export { type UseTwoFactorChallengeReturn, useTwoFactorChallenge } from './use-two-factor-challenge';
+export {
+  type TwoFactorChallengeResult,
+  type TwoFactorPasskeyPhase,
+  type TwoFactorSignInMethod,
+  type UseTwoFactorChallengeReturn,
+  useTwoFactorChallenge,
+} from './use-two-factor-challenge';
 export { type UseTwoFactorManageProps, useTwoFactorManage } from './use-two-factor-manage';
 export { type UseTwoFactorMethodsReturn, useTwoFactorMethods } from './use-two-factor-methods';
 export {

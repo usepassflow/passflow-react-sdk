@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { corsHeaders, installEnrollmentBoundary, onState, screen, signInToFactor } from './enrollment-contract.helpers';
+import { corsHeaders, factorChallenge, factorPaths, installEnrollmentBoundary, onFactorPost, onState, screen, signInToFactor } from './enrollment-contract.helpers';
 import { tokens } from './email-verification.helpers';
 
 // The sign-in verify screen sizes its code entry from the enrolment the server reports for the pending sign-in.
@@ -19,6 +19,11 @@ const landOnVerify = async (page: Page, lengths: Array<6 | 8>) => {
       json: { enrollment: 'verify', totp_digits: lengths[Math.min(reads++, lengths.length - 1)] },
     }),
   );
+  let challenges = 0;
+  await onFactorPost(page, factorPaths.challenge, (route) => route.fulfill({
+    headers: corsHeaders,
+    json: factorChallenge({ totp_digits: lengths[Math.min(challenges++, lengths.length - 1)] }),
+  }));
   const verified: string[] = [];
   await page.route('**/auth/2fa/verify', async (route) => {
     if (route.request().method() === 'OPTIONS') {

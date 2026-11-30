@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { corsHeaders, installEnrollmentBoundary, onState, screen, signInToFactor } from './enrollment-contract.helpers';
+import { chooseRecoveryMethod, corsHeaders, factorChallenge, factorPaths, installEnrollmentBoundary, onState, screen, signInToFactor } from './enrollment-contract.helpers';
 import { tokens } from './email-verification.helpers';
 import { begin, endpoint, enterSetupCode, failure, finish, ok, paths, setupData } from './enrollment-runtime.helpers';
 import { waitForStoryRendered } from './storybook.helpers';
@@ -22,6 +22,10 @@ const landOnVerify = async (page: Page, field: Record<string, unknown>) => {
   await onState(page, (route) =>
     route.fulfill({ headers: corsHeaders, json: { enrollment: 'verify', totp_digits: 6, ...field } }),
   );
+  await endpoint(page, factorPaths.challenge, [ok(factorChallenge({ ...field, totp_digits: 6 }))]);
+  await endpoint(page, factorPaths.alternative, [ok(factorChallenge({
+    ...field, challenge_id: 'recovery-factor-challenge', method: 'recovery_codes', alternative_methods: ['totp'],
+  }))]);
   const verifies: Array<Record<string, unknown>> = [];
   await page.route('**/auth/2fa/verify', async (route) => {
     if (route.request().method() === 'OPTIONS') {
@@ -42,9 +46,11 @@ for (const { name, field, shown } of cases) {
     await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
     await expect(trust(page)).toHaveCount(shown ? 1 : 0);
 
-    await page.getByRole('button', { name: 'Use recovery code', exact: true }).click();
+    await chooseRecoveryMethod(page);
     await expect(screen(page, 'recovery')).toBeVisible();
     await expect(trust(page)).toHaveCount(shown ? 1 : 0);
+    await expect(page.getByText('A one-time code from your administrator does not trust this device.', { exact: true }))
+      .toHaveCount(shown ? 1 : 0);
   });
 }
 

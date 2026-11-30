@@ -2,6 +2,31 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.37.0] - 2026-11-30
+
+Tested with Passflow server v0.89.0. The sign-in now calls `POST /v2/auth/2fa/challenge`, so the server must have that route.
+
+### Added
+
+- `TwoFactorVerifyFlow` offers every second factor the user can use in this browser: the authenticator app, a passkey, or a recovery code. It opens on the method the server suggests, and **Use another way** lists the others. Email, SMS and push are not offered, and a passkey is offered only where the browser supports WebAuthn. When the suggested method is email or SMS, the server still sends that code as the screen opens, and the user starts on the list of the other methods.
+- A passkey as the second factor. The prompt opens only after **Use your passkey** is pressed. A prompt that ends without a passkey sends nothing to the server, and a passkey the server rejects leaves the screen usable. `TwoFactorPasskeyForm` is the form, and it takes what `useTwoFactorChallenge()` returned as `challenge`.
+- `useTwoFactorChallenge()` returns `verifyPasskey`, `passkeyPhase`, `cancelled`, `errorDetails`, `offeredMethods` and `clearError`. `webauthn_options` is read both as JSON text and as an object. The types `TwoFactorSignInMethod`, `TwoFactorPasskeyPhase` and `TwoFactorChallengeResult` are exported.
+- `TwoFactorVerifyForm` and `TwoFactorRecoveryForm` take `onUseAnotherWay` and `notice`. `TwoFactorRecoveryForm` takes `shouldAutoFocus`, off by default.
+- `LoginScreen` takes the states `two-factor-passkey` and `two-factor-methods`, and the two-factor code state takes `note`. `LoginAlert` takes `layout`, and `layout='banner'` puts an error in a box. Storybook has the new states.
+- The recovery-code screen says that a one-time code from an administrator does not trust the device. It shows while **Trust this device** is offered.
+
+### Changed
+
+- `TwoFactorVerifyFlow` sends one challenge request when it opens, so its first screen waits for that answer. Its links **Use recovery code** and **Use authenticator code** are replaced by **Use another way**. `TwoFactorVerifyForm` and `TwoFactorRecoveryForm` on their own keep theirs.
+- The authenticator-code and recovery-code screens look different, also in `TwoFactorVerifyForm` and `TwoFactorRecoveryForm` on their own: the account is a line under the subtitle, **Trust this device** sits above the card, an error is in a box, and **Back to sign in** is a link. `TwoFactorChallenge` is unchanged.
+- `requestChallenge()` and `switchMethod()` of `useTwoFactorChallenge()` resolve `{ ok: true, challenge }` or `{ ok: false, error }`. They resolved nothing before.
+- A switch of method that the server limits (429) leaves the current method usable, with a note under it. A limited challenge request ends the sign-in, as a limited verify does.
+- The exported type `UseTwoFactorChallengeReturn` is the hook's real return type. It was an older copy.
+
+### Fixed
+
+- `error.2fa.verify.fail.error` reads as a wrong answer. It no longer ends the sign-in.
+
 ## [0.36.0] - 2026-11-30
 
 ### Added
