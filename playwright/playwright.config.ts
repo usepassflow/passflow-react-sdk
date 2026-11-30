@@ -11,8 +11,6 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './tests',
-  /* `*.release.spec.ts` runs before a release only (playwright.release.config.ts), never on a pull request. */
-  testIgnore: '**/*.release.spec.ts',
   snapshotPathTemplate: '{testDir}/{testFilePath}-snapshots/{arg}{ext}',
   /* Run tests in files in parallel */
   fullyParallel: true,
@@ -82,9 +80,10 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      // Never 6006 or 6007: another project on this machine serves its own
-      // Storybook on those ports. 6107 belongs to this package alone.
-      command: 'pnpm exec storybook dev -p 6107 --ci --quiet',
+      // The built catalog: a cold dev Storybook transforms modules while tests wait for
+      // them, and can reload a page under a test. Never 6006 or 6007: another project on
+      // this machine serves its own Storybook on those ports. 6107 belongs to this package alone.
+      command: 'pnpm build-storybook --quiet && pnpm exec vite preview --outDir storybook-static --port 6107 --strictPort',
       cwd: process.cwd(),
       url: 'http://localhost:6107',
       reuseExistingServer: false,
