@@ -6,6 +6,9 @@ import { TwoFactorChallenge } from '@/components/form/two-factor-challenge';
 import { PassflowProvider } from '@/components/provider/passflow-provider';
 import { installLandingEnvironment, jwt, type Network } from '../../../provider/__tests__/support/federated-harness';
 
+// React 18 has no Activity: there the screen simply stays shown.
+const Shown = React.Activity ?? (({ children }: React.ActivityProps) => <>{children}</>);
+
 describe('REQ-13 TwoFactorChallenge HTTP lifecycle under StrictMode', () => {
   let network: Network | undefined;
 
@@ -87,9 +90,9 @@ describe('sign-in verify challenge HTTP lifecycle under StrictMode', () => {
     const tree = (mode: 'visible' | 'hidden') => (
       <React.StrictMode>
         <PassflowProvider appId='challenge-contract-app' url='https://auth.example.com' navigate={() => {}}>
-          <React.Activity mode={mode}>
+          <Shown mode={mode}>
             <PassflowFlow pathPrefix='/web' location={{ pathname, search: '' }} navigate={() => {}} />
-          </React.Activity>
+          </Shown>
         </PassflowProvider>
       </React.StrictMode>
     );
