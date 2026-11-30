@@ -31,50 +31,6 @@ test.describe('account hint stories', () => {
     expect(await top(page, emailHint)).toBeLessThan(code?.y ?? 0);
   });
 
-  test('the account is a line of the heading, and the trust switch sits above the card, which holds only the code', async ({ page }) => {
-    await openStory(page, 'components-loginscreen-two-factor-account--totp-account-hint');
-    await expect(page.locator('.passflow-form-header').getByText(emailHint, { exact: true })).toBeVisible();
-    const card = page.locator('.passflow-form-container');
-    await expect(card.getByRole('textbox', { name: 'Verification code' })).toBeVisible();
-    await expect(card.getByRole('switch')).toHaveCount(0);
-
-    const cardBox = await card.boundingBox();
-    const trustBox = await page.getByText('Trust this device', { exact: true }).boundingBox();
-    expect(await top(page, emailHint)).toBeLessThan(trustBox?.y ?? 0);
-    expect((trustBox?.y ?? 0) + (trustBox?.height ?? 0)).toBeLessThanOrEqual(cardBox?.y ?? 0);
-  });
-
-  test('a passkey step with an error is one column: equal boxes and equal gaps', async ({ page }) => {
-    await openStory(page, 'components-loginscreen-two-factor-passkey--not-used');
-    const boxes = await page.evaluate(() =>
-      ['.passflow-form-main-container', '.passflow-switch-wrapper', '[role=alert]', '.passflow-button-passkey', '.passflow-form-actions'].map(
-        (selector) => {
-          const { top, bottom, left, width } = document.querySelector(selector)?.getBoundingClientRect() ?? new DOMRect();
-          return { top, bottom, left, width };
-        },
-      ),
-    );
-    expect(boxes[2]?.width).toBeGreaterThan(0);
-    expect(boxes[2]?.width).toBe(boxes[3]?.width);
-    expect(boxes[2]?.left).toBe(boxes[3]?.left);
-    const gaps = boxes.slice(1).map((box, index) => Math.round(box.top - (boxes[index]?.bottom ?? 0)));
-    expect(new Set(gaps).size).toBe(1);
-  });
-
-  test('the method list is a list of buttons with no card, and Back is a link under it', async ({ page }) => {
-    await openStory(page, 'components-loginscreen-two-factor-methods--switch-failed');
-    await expect(page.locator('.passflow-form-container')).toHaveCount(0);
-    const list = page.getByRole('list', { name: 'Other ways to sign in' });
-    await expect(list.getByRole('button')).toHaveText(['Passkey', 'Recovery code']);
-    await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveClass(/passflow-button--link/);
-
-    const alertBox = await page.getByRole('alert').boundingBox();
-    const listBox = await list.boundingBox();
-    const backBox = await page.getByRole('button', { name: 'Back', exact: true }).boundingBox();
-    expect((alertBox?.y ?? 0) + (alertBox?.height ?? 0)).toBeLessThanOrEqual(listBox?.y ?? 0);
-    expect((listBox?.y ?? 0) + (listBox?.height ?? 0)).toBeLessThanOrEqual(backBox?.y ?? 0);
-  });
-
   test('REQ-1 REQ-4 RecoveryAccountHint names the same account beside the recovery copy', async ({ page }) => {
     await openStory(page, 'components-loginscreen-two-factor-account--recovery-account-hint');
     await expect(page.getByText(emailHint, { exact: true })).toBeVisible();

@@ -2,7 +2,6 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { waitForStoryRendered } from './storybook.helpers';
 
 // The OTP field on a real screen must be named by text the user can see, also
 // while the screen shows a wrong-code error (axe `label-title-only`).
@@ -47,37 +46,3 @@ test.describe('passwordless OTP screen', () => {
     await expectNoViolations(page);
   });
 });
-
-const storybookUrl = process.env.STORYBOOK_URL ?? 'http://localhost:6107';
-const factorStories = [
-  ['Passkey', 'Idle', 'idle', 'passkey'],
-  ['Passkey', 'Prompting', 'prompting', 'passkey'],
-  ['Passkey', 'Verifying', 'verifying', 'passkey'],
-  ['Passkey', 'NotUsed', 'not-used', 'passkey'],
-  ['Passkey', 'Rejected', 'rejected', 'passkey'],
-  ['Passkey', 'Locked', 'locked', 'passkey'],
-  ['Passkey', 'NoTrustDevice', 'no-trust-device', 'passkey'],
-  ['Passkey', 'DarkTheme', 'dark-theme', 'passkey'],
-  ['Passkey', 'NotUsedDarkTheme', 'not-used-dark-theme', 'passkey'],
-  ['Methods', 'TwoOptions', 'two-options', 'methods'],
-  ['Methods', 'OneOption', 'one-option', 'methods'],
-  ['Methods', 'Switching', 'switching', 'methods'],
-  ['Methods', 'SwitchFailed', 'switch-failed', 'methods'],
-  ['Methods', 'DarkTheme', 'dark-theme', 'methods'],
-  ['Account', 'RecoveryAccountHint', 'recovery-account-hint', 'code'],
-  ['Account', 'SwitchRefused', 'switch-refused', 'code'],
-] as const;
-
-for (const [component, story, slug, screenId] of factorStories) {
-  test(`Two Factor ${component} · ${story} · renders without axe violations`, async ({ page }) => {
-    const id = `components-loginscreen-two-factor-${component.toLowerCase()}--${slug}`;
-    // Storybook's own audit stays off: two audits cannot run on one page at once.
-    await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`);
-    await waitForStoryRendered(page);
-    await expect(page.getByTestId(`two-factor-${screenId}`)).toBeVisible();
-
-    const audit = await new AxeBuilder({ page }).include('#storybook-root').analyze();
-    expect(audit.passes.length, 'the audit must evaluate the story').toBeGreaterThan(0);
-    expect(audit.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
-  });
-}

@@ -148,7 +148,7 @@ export function ssrHydrationCases(engine: 'default' | '18.3.1') {
       vi.unstubAllGlobals();
     });
 
-    it('REQ-1 /two-factor-verify hydrates without a mismatch', async () => {
+    it('/two-factor-verify hydrates without a mismatch', async () => {
       const page = () => (
         <PassflowProvider {...providerConfig}>
           <PassflowFlow location={{ pathname: '/two-factor-verify', search: '' }} navigate={() => undefined} />
