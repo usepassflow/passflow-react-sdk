@@ -18,6 +18,7 @@ export const LoginTwoFactorPasskey: FC<LoginTwoFactorPasskeyState> = ({
   busyLabel,
   alternate,
   secondaryAction,
+  autoFocus = false,
   testId,
   onAction,
 }) => {
@@ -52,6 +53,7 @@ export const LoginTwoFactorPasskey: FC<LoginTwoFactorPasskeyState> = ({
               className='passflow-button-passkey'
               withIcon
               loading={busy}
+              autoFocus={autoFocus}
               aria-describedby={alert ? alertId : undefined}
               onClick={onAction}
             >

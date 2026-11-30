@@ -100,6 +100,7 @@ export const TwoFactorPasskeyForm: FC<TwoFactorPasskeyFormProps> = ({
           ? { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: onUseAnotherWay }
           : undefined,
         secondaryAction: locked && onBackToSignIn ? { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn } : undefined,
+        autoFocus: true,
         testId: 'two-factor-passkey',
         onAction: () => void handleAction(),
       }}

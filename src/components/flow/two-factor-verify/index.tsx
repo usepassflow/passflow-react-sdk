@@ -151,7 +151,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
     case 'passkey':
       return <TwoFactorPasskeyForm {...formProps} challenge={twoFactor} />;
     case 'recovery_codes':
-      return <TwoFactorRecoveryForm {...formProps} />;
+      return <TwoFactorRecoveryForm {...formProps} shouldAutoFocus />;
     default:
       return (
         <TwoFactorVerifyForm

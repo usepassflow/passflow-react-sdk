@@ -57,7 +57,7 @@ describe('REQ-13 TwoFactorChallenge HTTP lifecycle under StrictMode', () => {
   });
 });
 
-describe('REQ-1 sign-in verify challenge HTTP lifecycle under StrictMode', () => {
+describe('sign-in verify challenge HTTP lifecycle under StrictMode', () => {
   let network: Network | undefined;
 
   afterEach(() => {
@@ -84,19 +84,26 @@ describe('REQ-1 sign-in verify challenge HTTP lifecycle under StrictMode', () =>
       },
     });
 
-    render(
+    const tree = (mode: 'visible' | 'hidden') => (
       <React.StrictMode>
         <PassflowProvider appId='challenge-contract-app' url='https://auth.example.com' navigate={() => {}}>
-          <PassflowFlow pathPrefix='/web' location={{ pathname, search: '' }} navigate={() => {}} />
+          <React.Activity mode={mode}>
+            <PassflowFlow pathPrefix='/web' location={{ pathname, search: '' }} navigate={() => {}} />
+          </React.Activity>
         </PassflowProvider>
-      </React.StrictMode>,
+      </React.StrictMode>
     );
+    const { rerender } = render(tree('visible'));
     await http.releaseSettings();
     const seen = () =>
       http.requests
         .filter((request) => request.path === enrollment || request.path === challenge)
         .map((request) => `${request.method.toUpperCase()} ${request.path}`);
     await waitFor(() => expect(seen()).toContain(`POST ${challenge}`));
+    await act(async () => {});
+    // Shown again after being hidden: React runs the effects of a screen that kept its state once more.
+    rerender(tree('hidden'));
+    rerender(tree('visible'));
     await act(async () => {});
 
     expect(seen()[0]).toBe(`GET ${enrollment}`);

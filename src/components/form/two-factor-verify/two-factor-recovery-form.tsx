@@ -28,6 +28,8 @@ type TwoFactorRecoveryFormProps = {
   subtitle?: string;
   /** A note under the code that does not mark it invalid. The form's own alert takes its place. */
   notice?: string;
+  /** Focuses the code field when the form opens. */
+  shouldAutoFocus?: boolean;
   /** Label of the "trust this device" option, unticked by default. */
   trustDeviceLabel?: string;
   /** The server's `device_trust_available` for this sign-in. Only `false` hides the option; absent shows it. */
@@ -48,6 +50,7 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
   title = 'Use Recovery Code',
   subtitle = twoFactorRecoverySubtitle,
   notice,
+  shouldAutoFocus = false,
   trustDeviceLabel = 'Trust this device',
   deviceTrustAvailable,
   accountHint,
@@ -113,6 +116,7 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
             ? { prompt: 'Have your device?', label: 'Use authenticator code', onClick: onBack }
             : undefined,
         secondaryAction: locked && onBackToSignIn ? { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn } : undefined,
+        autoFocus: shouldAutoFocus,
         testId: 'two-factor-recovery',
         onCodeChange: handleCodeChange,
         onSubmit: () => void handleSubmit(),

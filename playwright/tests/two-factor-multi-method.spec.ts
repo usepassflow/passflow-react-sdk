@@ -63,7 +63,7 @@ function recordPosts(page: Page, path: string, reply: (route: Route, index: numb
 }
 
 for (const method of ['totp', 'passkey', 'recovery_codes'] as const) {
-  test(`REQ-1 REQ-2 REQ-6 opens on ${method} with the challenge hint and no automatic prompt`, async ({ page }) => {
+  test(`opens on ${method} with the challenge hint and no automatic prompt`, async ({ page }) => {
     if (method === 'passkey') await stubPasskey(page);
     await challenge(page, answer(method));
     let releaseEnrollment!: () => void;
@@ -101,7 +101,7 @@ for (const method of ['totp', 'passkey', 'recovery_codes'] as const) {
 }
 
 for (const webAuthn of [true, false]) {
-  test(`REQ-3 orders only usable alternatives (WebAuthn ${webAuthn ? 'available' : 'unavailable'})`, async ({ page }) => {
+  test(`orders only usable alternatives (WebAuthn ${webAuthn ? 'available' : 'unavailable'})`, async ({ page }) => {
     if (!webAuthn) await page.addInitScript(() => Object.defineProperty(window, 'PublicKeyCredential', { value: undefined }));
     await challenge(
       page,
@@ -120,7 +120,7 @@ for (const webAuthn of [true, false]) {
   });
 }
 
-test('REQ-3 hides another way when no alternative is usable', async ({ page }) => {
+test('hides another way when no alternative is usable', async ({ page }) => {
   await challenge(page, answer('totp', { alternative_methods: unsupported }));
   await signInToFactor(page);
   await expect(totp(page)).toBeVisible();
@@ -129,7 +129,7 @@ test('REQ-3 hides another way when no alternative is usable', async ({ page }) =
 });
 
 for (const prior of ['partial code', 'wrong-code alert'] as const) {
-  test(`REQ-4 switching challenges clears the previous ${prior}`, async ({ page }) => {
+  test(`switching challenges clears the previous ${prior}`, async ({ page }) => {
     await challenge(page, answer('totp', { alternative_methods: ['passkey'] }));
     await onFactorPost(page, factorPaths.totp, (route) => respond(route, failure('error.api.request.2fa_code.invalid', 401)));
     const switches = await recordPosts(page, factorPaths.alternative, (route, index) =>
@@ -176,8 +176,38 @@ for (const prior of ['partial code', 'wrong-code alert'] as const) {
   });
 }
 
+test('focus follows the screen: the list, the method picked, and Back', async ({ page }) => {
+  await challenge(page, answer('totp', { alternative_methods: ['passkey', 'recovery_codes'] }));
+  await recordPosts(page, factorPaths.alternative, (route, index) =>
+    respond(
+      route,
+      ok(
+        answer(index === 0 ? 'passkey' : 'recovery_codes', {
+          challenge_id: `switched-${index}`,
+          alternative_methods: ['totp', 'passkey', 'recovery_codes'],
+        }),
+      ),
+    ),
+  );
+  await signInToFactor(page);
+  await useAnotherWay(page).click();
+  await expect(options(page).getByRole('button').first()).toBeFocused();
+  await options(page)
+    .getByRole('button', { name: /^Passkey/i })
+    .click();
+  await expect(passkey(page)).toBeFocused();
+  await useAnotherWay(page).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(passkey(page)).toBeFocused();
+  await useAnotherWay(page).click();
+  await options(page)
+    .getByRole('button', { name: /^Recovery code/i })
+    .click();
+  await expect(recovery(page)).toBeFocused();
+});
+
 for (const trust of [false, true]) {
-  test(`REQ-5 REQ-6 verifies a passkey with ${trust ? 'legacy string options and trust' : 'object options and no trust'}`, async ({
+  test(`verifies a passkey with ${trust ? 'legacy string options and trust' : 'object options and no trust'}`, async ({
     page,
   }) => {
     await stubPasskey(page);
@@ -210,7 +240,7 @@ for (const trust of [false, true]) {
 }
 
 for (const cancelled of [true, false]) {
-  test(`${cancelled ? 'REQ-7 cancelling' : 'REQ-8 rejecting'} a passkey leaves the passkey screen usable`, async ({ page }) => {
+  test(`${cancelled ? 'cancelling' : 'rejecting'} a passkey leaves the passkey screen usable`, async ({ page }) => {
     await stubPasskey(page, cancelled);
     await challenge(page, answer('passkey'));
     const verifyPaths: string[] = [factorPaths.totp, factorPaths.recovery, factorPaths.passkey];
@@ -237,7 +267,7 @@ const ended = [
 ];
 
 for (const { status, id, copy } of ended) {
-  test(`REQ-9 challenge ${status} ends sign-in with the matching message`, async ({ page }) => {
+  test(`challenge ${status} ends sign-in with the matching message`, async ({ page }) => {
     await enrollment(page);
     await onFactorPost(page, factorPaths.challenge, (route) => respond(route, failure(id, status)));
     await signInToFactor(page);
@@ -245,7 +275,7 @@ for (const { status, id, copy } of ended) {
   });
 }
 
-test('REQ-9 no enabled method shows a terminal alert with a way back to sign in', async ({ page }) => {
+test('no enabled method shows a terminal alert with a way back to sign in', async ({ page }) => {
   await enrollment(page);
   await onFactorPost(page, factorPaths.challenge, (route) => respond(route, failure('error.2fa.not_enabled', 400)));
   await signInToFactor(page);
@@ -256,7 +286,7 @@ test('REQ-9 no enabled method shows a terminal alert with a way back to sign in'
   await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
 });
 
-test('REQ-9 Try again requests a new challenge after a generic challenge failure', async ({ page }) => {
+test('Try again requests a new challenge after a generic challenge failure', async ({ page }) => {
   await enrollment(page);
   const attempts = await recordPosts(page, factorPaths.challenge, (route, index) =>
     respond(route, index === 0 ? failure('error.internal', 500) : ok(answer('totp'))),
@@ -271,7 +301,7 @@ test('REQ-9 Try again requests a new challenge after a generic challenge failure
 });
 
 for (const usable of [true, false]) {
-  test(`REQ-9 an unsupported current method opens ${usable ? 'the picker' : 'the unavailable screen'}`, async ({ page }) => {
+  test(`an unsupported current method opens ${usable ? 'the picker' : 'the unavailable screen'}`, async ({ page }) => {
     await challenge(page, answer('email_otp', { alternative_methods: usable ? ['totp', 'sms_otp'] : unsupported }));
     await signInToFactor(page);
     if (usable) {
@@ -279,13 +309,15 @@ for (const usable of [true, false]) {
       await expect(options(page).getByRole('button')).toHaveText([/^Authenticator app/i]);
       await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
     } else {
-      await expect(screen(page, 'unavailable')).toBeVisible();
+      await expect(screen(page, 'unavailable')).toContainText(
+        'None of your two-factor methods can be used here. Contact your administrator.',
+      );
     }
   });
 }
 
 for (const status of [429, 401, 400]) {
-  test(`REQ-10 switch ${status} ${status === 429 ? 'keeps the prior method usable' : status === 401 ? 'ends sign-in' : 'keeps the picker usable'}`, async ({
+  test(`switch ${status} ${status === 429 ? 'keeps the prior method usable' : status === 401 ? 'ends sign-in' : 'keeps the picker usable'}`, async ({
     page,
   }) => {
     await challenge(page, answer('totp'));
@@ -318,7 +350,7 @@ for (const [method, path] of [
   ['recovery_codes', factorPaths.recovery],
   ['passkey', factorPaths.passkey],
 ] as const satisfies ReadonlyArray<readonly [Method, string]>) {
-  test(`REQ-11 ${method} verify 429 ends sign-in with rate-limit copy`, async ({ page }) => {
+  test(`${method} verify 429 ends sign-in with rate-limit copy`, async ({ page }) => {
     if (method === 'passkey') await stubPasskey(page);
     await challenge(page, answer(method));
     await onFactorPost(page, path, (route) => respond(route, failure('error.2fa.rate_limit_exceeded', 429)));

@@ -70,7 +70,7 @@ const factorStories = [
 ] as const;
 
 for (const [component, story, slug, screenId] of factorStories) {
-  test(`REQ-15 Two Factor ${component} · ${story} · renders without axe violations`, async ({ page }) => {
+  test(`Two Factor ${component} · ${story} · renders without axe violations`, async ({ page }) => {
     const id = `components-loginscreen-two-factor-${component.toLowerCase()}--${slug}`;
     await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story`);
     await waitForStoryRendered(page);

@@ -12,6 +12,7 @@ import {
   twoFactorMethodsListLabel,
   twoFactorMethodsSubtitle,
   twoFactorNotEnabledMessage,
+  twoFactorNoUsableMethodMessage,
   twoFactorSignInLabel,
   twoFactorSignInMethodLabels,
 } from '@/utils';
@@ -23,12 +24,14 @@ const loadingScreen: LoginScreenProps = {
   state: { kind: 'status', tone: 'working', message: 'Checking your sign-in...', testId: 'two-factor-loading' },
 };
 
-const unavailableScreen = (backToSignIn: LoginScreenAction): LoginScreenProps => ({
+const SETUP_UNAVAILABLE = 'Two-factor authentication cannot be set up for your account here. Contact your administrator.';
+
+const unavailableScreen = (message: string, backToSignIn: LoginScreenAction): LoginScreenProps => ({
   chrome: { title: TITLE },
   state: {
     kind: 'status',
     tone: 'disabled',
-    message: 'Two-factor authentication cannot be set up for your account here. Contact your administrator.',
+    message,
     testId: 'two-factor-unavailable',
     secondaryAction: backToSignIn,
   },
@@ -96,7 +99,7 @@ export const getTwoFactorChallengeScreenProps = (
       return readFailedScreen(onRetry, backToSignIn);
 
     case 'choosing':
-      if (offeredMethods.length === 0) return unavailableScreen(backToSignIn);
+      if (offeredMethods.length === 0) return unavailableScreen(twoFactorNoUsableMethodMessage, backToSignIn);
       return {
         chrome: { title: TITLE, subtitle: twoFactorMethodsSubtitle },
         state: {
@@ -106,6 +109,7 @@ export const getTwoFactorChallengeScreenProps = (
           busyId: step.busyId,
           error: step.error,
           secondaryAction: onBack ? { label: 'Back', onClick: onBack } : backToSignIn,
+          autoFocus: true,
           testId: 'two-factor-methods',
           onSelect,
         },
@@ -178,7 +182,7 @@ export const getTwoFactorEnrollmentScreenProps = (
       });
 
     case 'unavailable':
-      return unavailableScreen(backToSignIn);
+      return unavailableScreen(SETUP_UNAVAILABLE, backToSignIn);
 
     case 'ended':
       return {

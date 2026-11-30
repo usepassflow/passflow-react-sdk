@@ -11,7 +11,7 @@ const options = () => ({
 
 const stateFor = (step: TwoFactorChallengeStep, props = options()) => getTwoFactorChallengeScreenProps(step, props)?.state;
 
-describe('REQ-9 REQ-14 challenge screen mapping', () => {
+describe('challenge screen mapping', () => {
   it('shows a working status while requesting the challenge', () => {
     expect(stateFor({ kind: 'challenging' })).toMatchObject({ kind: 'status', tone: 'working' });
   });

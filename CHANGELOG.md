@@ -8,10 +8,10 @@ Tested with Passflow server v0.89.0. The sign-in now calls `POST /v2/auth/2fa/ch
 
 ### Added
 
-- `TwoFactorVerifyFlow` offers every second factor the user can use in this browser: the authenticator app, a passkey, or a recovery code. It opens on the method the server suggests, and **Use another way** lists the others. Email, SMS and push are not offered, and a passkey is offered only where the browser supports WebAuthn.
+- `TwoFactorVerifyFlow` offers every second factor the user can use in this browser: the authenticator app, a passkey, or a recovery code. It opens on the method the server suggests, and **Use another way** lists the others. Email, SMS and push are not offered, and a passkey is offered only where the browser supports WebAuthn. When the suggested method is email or SMS, the server still sends that code as the screen opens, and the user starts on the list of the other methods.
 - A passkey as the second factor. The prompt opens only after **Use your passkey** is pressed. A prompt that ends without a passkey sends nothing to the server, and a passkey the server rejects leaves the screen usable. `TwoFactorPasskeyForm` is the form, and it takes what `useTwoFactorChallenge()` returned as `challenge`.
 - `useTwoFactorChallenge()` returns `verifyPasskey`, `passkeyPhase`, `cancelled`, `errorDetails`, `offeredMethods` and `clearError`. `webauthn_options` is read both as JSON text and as an object. The types `TwoFactorSignInMethod`, `TwoFactorPasskeyPhase` and `TwoFactorChallengeResult` are exported.
-- `TwoFactorVerifyForm` and `TwoFactorRecoveryForm` take `onUseAnotherWay` and `notice`.
+- `TwoFactorVerifyForm` and `TwoFactorRecoveryForm` take `onUseAnotherWay` and `notice`. `TwoFactorRecoveryForm` takes `shouldAutoFocus`, off by default.
 - `LoginScreen` takes the states `two-factor-passkey` and `two-factor-methods`, and the two-factor code state takes `note`. Storybook has the new states.
 - The recovery-code screen says that a one-time code from an administrator does not trust the device. It shows while **Trust this device** is offered.
 

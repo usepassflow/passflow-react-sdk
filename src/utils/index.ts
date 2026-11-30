@@ -39,6 +39,7 @@ export {
   twoFactorMethodsListLabel,
   twoFactorMethodsSubtitle,
   twoFactorNotEnabledMessage,
+  twoFactorNoUsableMethodMessage,
   twoFactorPasskeyNotUsedMessage,
   twoFactorPasskeyPromptingLabel,
   twoFactorPasskeyRejectedMessage,

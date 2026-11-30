@@ -328,6 +328,8 @@ export type LoginTwoFactorPasskeyState = {
   account?: LoginTwoFactorCodeAccount;
   /** Absent when this sign-in may not ask to trust the device: the switch is gone. */
   trustDevice?: LoginTwoFactorTrustDevice;
+  /** Focuses the passkey button when the screen opens. */
+  autoFocus?: boolean;
   /** Any phase but `idle` locks the switch and every action, and the passkey button shows `busyLabel`. */
   phase: LoginTwoFactorPasskeyPhase;
   /** The passkey cannot be used any more: the switch is disabled, and the passkey button and `alternate` are gone. */
@@ -357,6 +359,8 @@ export type LoginTwoFactorMethodsState = {
   /** Names the list for assistive technology. */
   label: string;
   options: readonly LoginTwoFactorMethodOption[];
+  /** Focuses the first option when the list opens. */
+  autoFocus?: boolean;
   /** The method being switched to: its row shows a spinner, and every row and `secondaryAction` are locked. */
   busyId?: LoginTwoFactorMethodId;
   error?: string | null;

@@ -345,6 +345,7 @@ export const twoFactorPasskeyPromptingLabel = 'Waiting for your passkey...';
 export const twoFactorSwitchLimitedMessage = 'Too many changes of method. This one still works, or try another way later.';
 /** The sentence before the link that opens the list of the other methods. */
 export const twoFactorUseAnotherWayPrompt = "Can't use this method?";
+export const twoFactorNoUsableMethodMessage = 'None of your two-factor methods can be used here. Contact your administrator.';
 export const twoFactorUseAnotherWayLabel = 'Use another way';
 export const twoFactorMethodsSubtitle = 'Choose another way to sign in';
 /** Names the list of the other methods for assistive technology. */

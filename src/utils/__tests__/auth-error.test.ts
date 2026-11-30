@@ -28,7 +28,7 @@ describe('paused app', () => {
   });
 });
 
-describe('REQ-8 REQ-14 second-factor error classification', () => {
+describe('second-factor error classification', () => {
   const message = 'Second factor refused';
   const classify = (id: string, status: number) => enrollmentFailureFrom({ id, message, status });
 

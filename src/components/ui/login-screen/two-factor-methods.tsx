@@ -13,6 +13,7 @@ export const LoginTwoFactorMethods: FC<LoginTwoFactorMethodsState> = ({
   busyId,
   error,
   secondaryAction,
+  autoFocus = false,
   testId,
   onSelect,
 }) => {
@@ -22,7 +23,7 @@ export const LoginTwoFactorMethods: FC<LoginTwoFactorMethodsState> = ({
     <div className='passflow-form' data-testid={testId} aria-busy={busy}>
       <div className='passflow-form-container'>
         <ul className='passflow-login-screen-provider-stack' aria-label={label}>
-          {options.map(({ id, label: optionLabel, description }) => (
+          {options.map(({ id, label: optionLabel, description }, index) => (
             <li key={id}>
               <Button
                 size='big'
@@ -31,6 +32,7 @@ export const LoginTwoFactorMethods: FC<LoginTwoFactorMethodsState> = ({
                 loading={id === busyId}
                 disabled={busy && id !== busyId}
                 description={description}
+                autoFocus={autoFocus && index === 0}
                 data-testid={`two-factor-methods-option-${id}`}
                 onClick={() => onSelect(id)}
               >

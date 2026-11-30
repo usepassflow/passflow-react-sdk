@@ -95,7 +95,7 @@ test('a recovery code answered with redirect_url goes to the relying party', asy
 });
 
 for (const mode of ['redirect_url', 'form_post'] as const) {
-  test(`REQ-13 a passkey answered with ${mode} reaches the relying party once`, async ({ page }) => {
+  test(`a passkey answered with ${mode} reaches the relying party once`, async ({ page }) => {
     const fields = { code: 'rp-code', state: 'rp-state' };
     const redirect = `${callback}?${new URLSearchParams(fields)}`;
     const { factorBodies, landings } = await underParent(page, factorPaths.passkey, mode === 'redirect_url'

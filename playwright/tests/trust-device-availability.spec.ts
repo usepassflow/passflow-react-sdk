@@ -41,7 +41,7 @@ const landOnVerify = async (page: Page, field: Record<string, unknown>) => {
 };
 
 for (const { name, field, shown } of cases) {
-  test(`REQ-12 device_trust_available ${name} on the sign-in code and recovery screens`, async ({ page }) => {
+  test(`device_trust_available ${name} on the sign-in code and recovery screens`, async ({ page }) => {
     await landOnVerify(page, field);
     await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
     await expect(trust(page)).toHaveCount(shown ? 1 : 0);
