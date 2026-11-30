@@ -70,7 +70,8 @@ const factorStories = [
 for (const [component, story, slug, screenId] of factorStories) {
   test(`Two Factor ${component} · ${story} · renders without axe violations`, async ({ page }) => {
     const id = `components-loginscreen-two-factor-${component.toLowerCase()}--${slug}`;
-    await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story`);
+    // Storybook's own audit stays off: two audits cannot run on one page at once.
+    await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`);
     await waitForStoryRendered(page);
     await expect(page.getByTestId(`two-factor-${screenId}`)).toBeVisible();
 
