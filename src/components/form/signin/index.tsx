@@ -1,11 +1,11 @@
 import type {
   InternalStrategyChallenge,
   PassflowAuthOptions,
+  PassflowFederatedAuthPayload,
   PassflowPasskeyAuthenticateStartPayload,
   PassflowPasswordlessResponse,
   PassflowPasswordlessSignInPayload,
   PassflowSignInPayload,
-  Providers,
 } from '@passflow/core';
 import { phone } from 'phone';
 import queryString from 'query-string';
@@ -34,6 +34,7 @@ import {
   useSignInEnding,
 } from '@/hooks';
 import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
+import { useEnterpriseSso } from '@/hooks/use-enterprise-sso';
 import type { FederatedLanding, SuccessAuthRedirect } from '@/types';
 import {
   type AuthMethods,
@@ -56,6 +57,18 @@ import {
   passwordlessStartAnswer,
   signInAnswer,
 } from '@/utils/agent-tools';
+import {
+  enterpriseContinueLabel,
+  enterpriseEmailLabel,
+  enterpriseEmailStepSubtitle,
+  enterpriseEmailStepTitle,
+  enterpriseNotAvailableMessage,
+  enterprisePickerListLabel,
+  enterprisePickerTitle,
+  enterpriseUseDifferentEmailLabel,
+  twoFactorBackToSignInLabel,
+} from '@/utils/auth-error';
+import { hasEnterpriseConnections } from '@/utils/enterprise-connections';
 
 const getLoginMethodConfig = (authMethods: AuthMethods): LoginMethodConfig => {
   const identities: LoginMethodConfig['identities'] = [];
@@ -299,7 +312,7 @@ const SignInFormScreen: FC<TSignIn> = ({
     await submitPasskey({ relying_party_id: relyingPartyId, scopes });
   };
 
-  const handleProvider = (provider: Providers, options?: PassflowAuthOptions) =>
+  const handleProvider = (provider: PassflowFederatedAuthPayload['provider'], options?: PassflowAuthOptions) =>
     federatedWithRedirect(provider, inviteToken ?? undefined, options);
 
   // The emailed code answers like a sign-in: the same 2FA, OIDC and redirect path follows.
@@ -312,6 +325,11 @@ const SignInFormScreen: FC<TSignIn> = ({
   };
 
   const antiBot = useAntiBot(appSettings);
+
+  // An SSO connection starts like a social provider, so it carries the same redirect, scopes and invite token.
+  const sso = useEnterpriseSso(handleProvider);
+  // Whether the SSO entry shows: only for an app with an SSO connection.
+  const showSsoEntry = hasEnterpriseConnections(appSettings);
 
   // An agent runs the same handlers as the screen. A passwordless start stays on this page, so the code can be
   // completed through the tools registered here.
@@ -397,6 +415,58 @@ const SignInFormScreen: FC<TSignIn> = ({
     );
   }
 
+  const ssoStep = sso.step;
+
+  if (ssoStep.kind !== 'idle') {
+    const backToSignIn = { label: twoFactorBackToSignInLabel, onClick: sso.close };
+    const useDifferentEmail = { label: enterpriseUseDifferentEmailLabel, onClick: sso.back };
+    const ssoState: LoginScreenState =
+      ssoStep.kind === 'email'
+        ? {
+            kind: 'sso',
+            step: 'email',
+            label: enterpriseEmailLabel,
+            submitLabel: enterpriseContinueLabel,
+            busy: ssoStep.busy,
+            error: ssoStep.error,
+            secondaryAction: backToSignIn,
+            onSubmit: (email) => void sso.submitEmail(email),
+          }
+        : ssoStep.kind === 'picker'
+          ? {
+              kind: 'sso',
+              step: 'picker',
+              label: enterprisePickerListLabel,
+              connections: ssoStep.connections.map(({ connection_id, display_name }) => ({
+                id: connection_id,
+                name: display_name,
+              })),
+              busy: ssoStep.busy,
+              error: ssoStep.error,
+              secondaryAction: useDifferentEmail,
+              onSelect: sso.choose,
+            }
+          : {
+              kind: 'status',
+              tone: 'disabled',
+              message: enterpriseNotAvailableMessage,
+              primaryAction: useDifferentEmail,
+              secondaryAction: backToSignIn,
+            };
+
+    return (
+      <LoginScreen
+        chrome={{
+          ...chrome,
+          title: ssoStep.kind === 'picker' ? enterprisePickerTitle : enterpriseEmailStepTitle,
+          subtitle: ssoStep.kind === 'email' ? enterpriseEmailStepSubtitle : undefined,
+        }}
+        state={ssoState}
+        antiBot={antiBot}
+      />
+    );
+  }
+
   return (
     <LoginScreen
       chrome={chrome}
@@ -429,6 +499,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         onPasswordless: (values) => void handlePasswordless(values),
         onPasskey: () => void handlePasskey(),
         onProvider: (provider) => handleProvider(provider),
+        ...(showSsoEntry && { onSso: sso.open }),
         onReset: reset,
         onStartAgain: () => window.location.assign(urlWithoutParentChallenge(window.location.href)),
       }}

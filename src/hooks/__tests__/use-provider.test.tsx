@@ -188,6 +188,17 @@ describe('useProvider', () => {
       );
     });
 
+    it('forwards an enterprise connection provider unchanged', () => {
+      const { result } = renderHook(() => useProvider(), {
+        wrapper: createWrapper(mockContext),
+      });
+
+      result.current.federatedWithRedirect('conn_abc');
+
+      expect(mockPassflow.federatedAuthWithRedirect).toHaveBeenCalledTimes(1);
+      expect(mockPassflow.federatedAuthWithRedirect.mock.calls[0][0].provider).toBe('conn_abc');
+    });
+
     it('includes redirect_url when provided', () => {
       const { result } = renderHook(() => useProvider('https://callback.example.com'), {
         wrapper: createWrapper(mockContext),

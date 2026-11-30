@@ -1,4 +1,4 @@
-import type { PassflowAuthOptions, PassflowFederatedAuthPayload, Providers } from '@passflow/core';
+import type { PassflowAuthOptions, PassflowFederatedAuthPayload } from '@passflow/core';
 import { useContext } from 'react';
 import { PassflowContext } from '@/context';
 import type { FederatedLanding } from '@/types';
@@ -24,6 +24,9 @@ const getLoginPageLandingUrl = (appId: string, redirectUrl?: string): string => 
   return `${origin}${pathname.replace(/\/+$/, '') || '/'}?appid=${encodeURIComponent(appId)}${redirectTo}`;
 };
 
+/** A social provider, or one enterprise connection as `conn_<connection id>`. */
+type FederatedProvider = PassflowFederatedAuthPayload['provider'];
+
 const withoutUndefined = <T extends Record<string, unknown>>(value: T): Partial<T> =>
   Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as Partial<T>;
 
@@ -33,9 +36,9 @@ export type UseProviderProps = (
   federatedLanding?: FederatedLanding,
 ) => {
   /** `options` is passed to core as the request's last argument. */
-  federatedWithPopup: (provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void;
+  federatedWithPopup: (provider: FederatedProvider, inviteToken?: string, options?: PassflowAuthOptions) => void;
   /** `options` is passed to core as the request's last argument. */
-  federatedWithRedirect: (provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void;
+  federatedWithRedirect: (provider: FederatedProvider, inviteToken?: string, options?: PassflowAuthOptions) => void;
 };
 
 export const useProvider: UseProviderProps = (redirectUrl, createTenant, federatedLanding = 'app') => {
@@ -61,12 +64,12 @@ export const useProvider: UseProviderProps = (redirectUrl, createTenant, federat
     parent_challenge_id: readParentChallengeIdFromURL(),
   });
 
-  const federatedWithPopup = (provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) =>
+  const federatedWithPopup = (provider: FederatedProvider, inviteToken?: string, options?: PassflowAuthOptions) =>
     passflow.federatedAuthWithPopup(
       { provider, invite_token: inviteToken, ...payload } as PassflowFederatedAuthPayload,
       options,
     );
-  const federatedWithRedirect = (provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) =>
+  const federatedWithRedirect = (provider: FederatedProvider, inviteToken?: string, options?: PassflowAuthOptions) =>
     passflow.federatedAuthWithRedirect(
       { provider, invite_token: inviteToken, ...payload } as PassflowFederatedAuthPayload,
       options,

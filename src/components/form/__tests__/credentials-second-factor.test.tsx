@@ -21,7 +21,7 @@ vi.mock('@/components/provider/passflow-provider', () => ({
 }));
 
 const navigate = vi.fn();
-const passflow = { isTwoFactorVerificationRequired: vi.fn() };
+const passflow = { isTwoFactorVerificationRequired: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn() };
 const signIn = vi.fn();
 const signUp = vi.fn();
 

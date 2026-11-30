@@ -5,6 +5,10 @@ import {
   ANTI_BOT_REQUIRED_ERROR_ID,
   ANTI_BOT_SOLVE_FAILED_ERROR_ID,
   ANTI_BOT_UNAVAILABLE_ERROR_ID,
+  ENTERPRISE_CONNECTION_AMBIGUOUS_ERROR_ID,
+  ENTERPRISE_EMAIL_INVALID_ERROR_ID,
+  ENTERPRISE_NO_CONNECTION_ERROR_ID,
+  ENTERPRISE_START_INPUT_ERROR_ID,
   SERVICE_UNAVAILABLE_ERROR_ID,
   SERVICE_UNAVAILABLE_MESSAGE,
 } from '@passflow/core';
@@ -384,4 +388,44 @@ export const enrollmentFailureFrom = (error: unknown): EnrollmentFailure => {
   if (status === 401 || id === 'PKCE_VERIFIER_MISSING' || id === 'error.pkce.exchange') return 'over';
   if (OVER_MESSAGES.has(readField(error, 'message'))) return 'over';
   return 'other';
+};
+
+// SSO sign-in: the email step, the connection picker and the start.
+export const enterpriseEmailInvalidMessage = 'Enter a valid email address.';
+/** No SSO connection serves the email, whether the lookup found none or the server refused the request for it. */
+export const enterpriseNotAvailableMessage = "SSO isn't set up for this email.";
+export const enterpriseConnectionAmbiguousMessage =
+  'More than one SSO connection matches this email. Enter your email again and choose one.';
+export const enterpriseStartInputMessage = "We couldn't start SSO sign-in. Try again.";
+export const enterpriseSsoFailedMessage = "We couldn't start SSO sign-in. Try again later.";
+// The headings and labels of the SSO steps. The way back to the form uses `twoFactorBackToSignInLabel`.
+export const enterpriseEmailStepTitle = 'Sign In with SSO';
+export const enterpriseEmailStepSubtitle = 'Enter your work email to continue';
+export const enterpriseEmailLabel = 'Email';
+export const enterpriseContinueLabel = 'Continue';
+export const enterprisePickerTitle = 'Choose how to sign in';
+/** Names the picker's list for assistive technology. */
+export const enterprisePickerListLabel = 'SSO connections';
+export const enterpriseUseDifferentEmailLabel = 'Use a different email';
+
+/** The SSO refusals with copy of their own. */
+const ENTERPRISE_ERROR_COPY: ReadonlyMap<unknown, string> = new Map([
+  [ENTERPRISE_EMAIL_INVALID_ERROR_ID, enterpriseEmailInvalidMessage],
+  [ENTERPRISE_NO_CONNECTION_ERROR_ID, enterpriseNotAvailableMessage],
+  [ENTERPRISE_CONNECTION_AMBIGUOUS_ERROR_ID, enterpriseConnectionAmbiguousMessage],
+  [ENTERPRISE_START_INPUT_ERROR_ID, enterpriseStartInputMessage],
+]);
+
+/**
+ * The message for a failed SSO resolve or start: a failed anti-bot check has its one message; Passflow being
+ * unavailable shows core's message; the four SSO refusals show their own copy; everything else (a rate limit, an
+ * unlisted id, a network failure) shows the generic SSO failure. The server's text is never shown.
+ */
+export const enterpriseErrorMessage = (error: unknown): string => {
+  const antiBotMessage = antiBotErrorMessageFrom(error);
+  if (antiBotMessage !== null) return antiBotMessage;
+
+  const id = serverErrorIdFrom(error);
+  if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
+  return ENTERPRISE_ERROR_COPY.get(id) ?? enterpriseSsoFailedMessage;
 };

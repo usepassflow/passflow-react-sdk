@@ -51,6 +51,8 @@ const hooks = vi.hoisted(() => ({
     passkeyAuthenticate: vi.fn(),
     isAuthenticated: () => false,
     isTwoFactorVerificationRequired: () => false,
+    subscribe: vi.fn(),
+    unsubscribe: vi.fn(),
   },
 }));
 

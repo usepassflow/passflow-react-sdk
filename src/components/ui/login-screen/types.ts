@@ -82,6 +82,8 @@ export type LoginCredentialsState = {
   primaryLabel?: string;
   passwordlessLabelPrefix?: string;
   passkeyLabel?: string;
+  /** Default `Sign In with SSO`. */
+  ssoLabel?: string;
   testId?: string;
   primaryTestId?: string;
   notice?: LoginScreenNotice;
@@ -94,6 +96,8 @@ export type LoginCredentialsState = {
   onPasswordless?: (values: LoginCredentialsValues) => void;
   onPasskey?: () => void;
   onProvider?: (provider: Providers) => void;
+  /** Present: the SSO entry shows under the providers. */
+  onSso?: () => void;
   onReset?: () => void;
   /** Shown beside the alert when `error.startAgain` is set: the request behind this form is gone. */
   onStartAgain?: () => void;
@@ -150,6 +154,45 @@ export type LoginEmailCodeState = {
   testId?: string;
   onSubmit: (code: string) => void;
 };
+
+/** The SSO email step: one email field, the submit and a way back. All copy comes through props. */
+export type LoginSsoEmailState = {
+  kind: 'sso';
+  step: 'email';
+  /** Names the field. */
+  label: string;
+  submitLabel: string;
+  /** The lookup is in flight: the field and the way back are locked, and the submit shows a spinner. */
+  busy?: boolean;
+  error?: string | null;
+  secondaryAction?: LoginScreenAction;
+  testId?: string;
+  /** Receives the trimmed email. */
+  onSubmit: (email: string) => void;
+};
+
+/** One connection the SSO picker offers. */
+export type LoginSsoConnection = {
+  id: string;
+  name: string;
+};
+
+/** The SSO picker: one button per connection and a way back. */
+export type LoginSsoPickerState = {
+  kind: 'sso';
+  step: 'picker';
+  /** Names the list for assistive technology. */
+  label: string;
+  connections: LoginSsoConnection[];
+  /** A start is in flight: every connection and the way back are locked. */
+  busy?: boolean;
+  error?: string | null;
+  secondaryAction?: LoginScreenAction;
+  testId?: string;
+  onSelect: (id: string) => void;
+};
+
+export type LoginSsoState = LoginSsoEmailState | LoginSsoPickerState;
 
 /** Choosing a new password: for a reset, or to finish an account started by email. */
 export type LoginNewPasswordState = {
@@ -480,6 +523,7 @@ export type LoginScreenState =
   | LoginCredentialsState
   | LoginCodeEntryState
   | LoginEmailCodeState
+  | LoginSsoState
   | LoginPasswordlessWaitingState
   | LoginPasswordlessApprovalState
   | LoginNewPasswordState

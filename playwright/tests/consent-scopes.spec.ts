@@ -1,7 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { waitForStoryRendered } from './storybook.helpers';
+import { auditStory, waitForStoryRendered } from './storybook.helpers';
 
 const storybookUrl = 'http://localhost:6107';
 
@@ -18,7 +17,7 @@ const trackRightEdges = (page: Page) =>
     .evaluateAll((tracks) => tracks.map((track) => Math.round(track.getBoundingClientRect().right)));
 
 const expectAccessible = async (page: Page) => {
-  const { violations } = await new AxeBuilder({ page }).include('#storybook-root').analyze();
+  const { violations } = await auditStory(page);
   expect(violations.map(({ id, help }) => `${id}: ${help}`)).toEqual([]);
 };
 
@@ -63,7 +62,9 @@ test('warnings come first, and the items below the resources share one card', as
   expect(lastWarning.y + lastWarning.height).toBeLessThanOrEqual(redirect.y);
 
   const cards = await page
-    .locator('[data-testid="consent-scope-openid"], [data-testid="consent-scope-offline_access"], [data-testid="consent-scope-email"]')
+    .locator(
+      '[data-testid="consent-scope-openid"], [data-testid="consent-scope-offline_access"], [data-testid="consent-scope-email"]',
+    )
     .evaluateAll((rows) => rows.map((row) => row.closest('.passflow-consent-scope')));
   expect(cards).toHaveLength(3);
   expect(new Set(cards).size).toBe(1);

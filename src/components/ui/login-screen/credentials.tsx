@@ -13,7 +13,14 @@ import { Link } from '../link';
 import { ProvidersBox } from '../providers-box';
 import { Switch } from '../switch';
 import { VisuallyHidden } from '../visually-hidden';
-import { LoginActionStack, LoginAlert, LoginDivider, LoginScreenNotice } from './shared';
+import {
+  LoginActionStack,
+  LoginAlert,
+  LoginDivider,
+  LoginProviderButton,
+  LoginProviderStack,
+  LoginScreenNotice,
+} from './shared';
 import type { LoginCredentialsState, LoginCredentialsValues } from './types';
 
 type CredentialsAction = 'password' | 'passwordless' | 'passkey';
@@ -182,6 +189,10 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
       ) : null}
     </>
   ) : null;
+  const providersBox =
+    methods.providers.length > 0 && state.onProvider ? (
+      <ProvidersBox providers={methods.providers} onClick={state.onProvider} disabled={controlsDisabled} />
+    ) : null;
   const selectedIdentityValue = defaultMethod === 'phone' ? watch('phone') : watch('email_or_username');
   const alternateIdentity = methods.identities.find((method) => method.id !== defaultMethod);
   const formAlert =
@@ -421,10 +432,19 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
           </div>
         ) : null}
 
-        {methods.providers.length > 0 && state.onProvider ? (
+        {providersBox || state.onSso ? (
           <div className='passflow-form-providers'>
             {hasCredentialActions ? <LoginDivider label='Or continue with' /> : null}
-            <ProvidersBox providers={methods.providers} onClick={state.onProvider} disabled={controlsDisabled} />
+            <LoginProviderStack>
+              {providersBox}
+              {state.onSso ? (
+                <LoginProviderButton
+                  label={state.ssoLabel ?? 'Sign In with SSO'}
+                  disabled={controlsDisabled}
+                  onClick={state.onSso}
+                />
+              ) : null}
+            </LoginProviderStack>
           </div>
         ) : null}
       </form>
