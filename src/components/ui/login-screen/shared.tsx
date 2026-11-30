@@ -72,8 +72,8 @@ export const LoginActionStack: FC<PropsWithChildren> = ({ children }) => (
 );
 
 /**
- * The surface a step puts its fields on, or, with no field, its primary action. A form error is the last line
- * before the action. `centered` is for a card of messages.
+ * The surface a step puts its fields on. A form error is its last line, and the primary action goes under it.
+ * `centered` is for a card of messages.
  */
 export const LoginCard: FC<PropsWithChildren<{ centered?: boolean }>> = ({ centered = false, children }) => (
   <div className={cn('passflow-form-container', { 'passflow-login-screen-centered': centered })}>{children}</div>

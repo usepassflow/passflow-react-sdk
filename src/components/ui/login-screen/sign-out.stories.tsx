@@ -4,7 +4,10 @@ import { signOutFailedMessage } from '@/utils/auth-error';
 import { LoginScreen } from './login-screen';
 import type { LoginScreenProps, LoginSignOutState } from './types';
 
-/** Confirming a sign-out: who is signed in under the title, Sign out in the card, and Cancel as the link under it. */
+/**
+ * Confirming a sign-out: who is signed in under the title, then Sign out, and Cancel as the link under it. A failed
+ * sign-out puts its error in a card above Sign out.
+ */
 const meta = {
   title: 'Components/LoginScreen/Sign Out',
   component: LoginScreen,

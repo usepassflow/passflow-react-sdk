@@ -40,19 +40,18 @@ test.describe('LoginScreen sign-out state', () => {
     });
   }
 
-  test('the screen is built like sign-in: Sign out in the card, Cancel a link under it', async ({ page }) => {
+  test('the screen is laid out like sign-in: no card without an error, Sign out, then Cancel as a link', async ({ page }) => {
     await openStory(page, 'components-loginscreen-sign-out--confirm-no-account');
 
-    await expect(card(page)).toHaveCount(1);
-    await expect(card(page).getByRole('button')).toHaveText(['Sign out']);
-    await expect(card(page).getByText('Signed in as')).toHaveCount(0);
+    await expect(card(page)).toHaveCount(0);
+    await expect(signOutButton(page)).toHaveClass(/passflow-button--primary/);
     await expect(cancelButton(page)).toHaveClass(/passflow-button--link/);
 
-    const cardBox = await card(page).boundingBox();
+    const signOutBox = await signOutButton(page).boundingBox();
     const cancelBox = await cancelButton(page).boundingBox();
-    if (!cardBox || !cancelBox) throw new Error('The card and Cancel must be drawn');
-    expect(cancelBox.y).toBeGreaterThanOrEqual(cardBox.y + cardBox.height);
-    expect(cancelBox.height).toBeLessThan(cardBox.height / 2);
+    if (!signOutBox || !cancelBox) throw new Error('Sign out and Cancel must be drawn');
+    expect(cancelBox.y).toBeGreaterThanOrEqual(signOutBox.y + signOutBox.height);
+    expect(cancelBox.height).toBeLessThan(signOutBox.height);
   });
 
   test('a long account wraps inside the phone screen', async ({ page }) => {
@@ -111,7 +110,14 @@ test.describe('LoginScreen sign-out state', () => {
     await openStory(page, 'components-loginscreen-sign-out--confirm-error');
 
     await expect(page.getByRole('alert')).toHaveText("We couldn't sign you out. Try again.");
+    await expect(card(page)).toHaveCount(1);
     await expect(card(page).locator('.passflow-form-error')).toHaveText("We couldn't sign you out. Try again.");
+    await expect(card(page).getByRole('button')).toHaveCount(0);
+
+    const cardBox = await card(page).boundingBox();
+    const signOutBox = await signOutButton(page).boundingBox();
+    if (!cardBox || !signOutBox) throw new Error('The card and Sign out must be drawn');
+    expect(signOutBox.y).toBeGreaterThanOrEqual(cardBox.y + cardBox.height);
     await expect(signOutButton(page)).toBeEnabled();
     await expect(cancelButton(page)).toBeEnabled();
     await expectAccessible(page);

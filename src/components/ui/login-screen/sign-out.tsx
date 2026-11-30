@@ -4,8 +4,9 @@ import { LoginActionStack, LoginAlert, LoginCard, LoginSecondaryAction } from '.
 import type { LoginSignOutState } from './types';
 
 /**
- * Confirming a sign-out, built like the sign-in step: the card ends with the error line and holds the primary
- * action, and Cancel is the link under it. Who is signed in is the screen's subtitle.
+ * Confirming a sign-out, laid out like the sign-in step: the primary action under where the card goes, and Cancel as
+ * the link under it. There is no field, so the card is drawn only for an error, which is its one line. Who is signed
+ * in is the screen's subtitle.
  */
 export const LoginSignOut: FC<LoginSignOutState> = ({
   busy = false,
@@ -20,14 +21,16 @@ export const LoginSignOut: FC<LoginSignOutState> = ({
   onCancel,
 }) => (
   <div className='passflow-form' data-testid={testId} aria-busy={busy}>
-    <LoginCard>
-      <LoginAlert message={error} />
-      <LoginActionStack>
-        <Button size='big' variant='primary' type='button' loading={busy} data-testid={confirmTestId} onClick={onConfirm}>
-          {busy ? busyLabel : confirmLabel}
-        </Button>
-      </LoginActionStack>
-    </LoginCard>
+    {error ? (
+      <LoginCard>
+        <LoginAlert message={error} />
+      </LoginCard>
+    ) : null}
+    <LoginActionStack>
+      <Button size='big' variant='primary' type='button' loading={busy} data-testid={confirmTestId} onClick={onConfirm}>
+        {busy ? busyLabel : confirmLabel}
+      </Button>
+    </LoginActionStack>
     <LoginSecondaryAction action={{ label: cancelLabel, onClick: onCancel }} disabled={busy} testId={cancelTestId} />
   </div>
 );
