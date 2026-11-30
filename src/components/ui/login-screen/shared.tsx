@@ -71,6 +71,21 @@ export const LoginActionStack: FC<PropsWithChildren> = ({ children }) => (
   <div className='passflow-login-screen-actions'>{children}</div>
 );
 
+/**
+ * The surface a step puts its fields on. A form error is its last line, and the primary action goes under it.
+ * `centered` is for a card of messages.
+ */
+export const LoginCard: FC<PropsWithChildren<{ centered?: boolean }>> = ({ centered = false, children }) => (
+  <div className={cn('passflow-form-container', { 'passflow-login-screen-centered': centered })}>{children}</div>
+);
+
+/** One centred line under a step's actions: a sentence, a link, or both. `tight` pulls it up to the buttons. */
+export const LoginLinkRow: FC<PropsWithChildren<{ tight?: boolean }>> = ({ tight = false, children }) => (
+  <div className={cn('passflow-form-actions', { 'passflow-form-actions--top-space': tight })}>
+    <p className='passflow-dont-have-account'>{children}</p>
+  </div>
+);
+
 /** The link to another second factor, after its sentence. */
 export const LoginTwoFactorAlternate: FC<LoginTwoFactorCodeAlternate & { disabled: boolean }> = ({
   prompt,
@@ -78,25 +93,25 @@ export const LoginTwoFactorAlternate: FC<LoginTwoFactorCodeAlternate & { disable
   disabled,
   onClick,
 }) => (
-  <div className='passflow-form-actions'>
-    <p className='passflow-dont-have-account'>
-      {prompt}{' '}
-      <Button size='small' variant='link' type='button' disabled={disabled} onClick={onClick}>
-        {label}
-      </Button>
-    </p>
-  </div>
+  <LoginLinkRow>
+    {prompt}{' '}
+    <Button size='small' variant='link' type='button' disabled={disabled} onClick={onClick}>
+      {label}
+    </Button>
+  </LoginLinkRow>
 );
 
-/** The quiet way out under a second-factor step: a link on its own line. */
-export const LoginTwoFactorSecondaryAction: FC<{ action: LoginScreenAction; disabled: boolean }> = ({ action, disabled }) => (
-  <div className='passflow-form-actions'>
-    <p className='passflow-dont-have-account'>
-      <Button size='small' variant='link' type='button' disabled={disabled} onClick={action.onClick}>
-        {action.label}
-      </Button>
-    </p>
-  </div>
+/** The quiet way out under a step's primary action: a link on its own line. */
+export const LoginSecondaryAction: FC<{ action: LoginScreenAction; disabled?: boolean; testId?: string }> = ({
+  action,
+  disabled = false,
+  testId,
+}) => (
+  <LoginLinkRow>
+    <Button size='small' variant='link' type='button' disabled={disabled} data-testid={testId} onClick={action.onClick}>
+      {action.label}
+    </Button>
+  </LoginLinkRow>
 );
 
 /**

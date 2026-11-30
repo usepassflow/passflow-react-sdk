@@ -95,11 +95,14 @@
   font-weight: var(--passflow-bold);
 }
 
+/* A subtitle may carry an address, which wraps where it must. */
 .passflow-form-subtitle {
+  max-width: 100%;
   font-size: var(--passflow-body-2);
   font-weight: var(--passflow-medium);
   color: var(--passflow-secondary-text-color);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .passflow-form-main-container-logo {

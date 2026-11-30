@@ -19,6 +19,8 @@ const expectAccessible = async (page: Page) => {
 
 const signOutButton = (page: Page) => page.getByRole('button', { name: 'Sign out', exact: true });
 const cancelButton = (page: Page) => page.getByRole('button', { name: 'Cancel', exact: true });
+const subtitle = (page: Page) => page.locator('.passflow-form-header .passflow-form-subtitle');
+const card = (page: Page) => page.locator('.passflow-form-container');
 
 test.describe('LoginScreen sign-out state', () => {
   for (const viewport of [
@@ -30,14 +32,35 @@ test.describe('LoginScreen sign-out state', () => {
       await openStory(page, 'components-loginscreen-sign-out--confirm');
 
       await expect(page.getByRole('heading', { name: 'Sign out of Acme Notes?' })).toBeVisible();
-      await expect(page.getByTestId('sign-out-account')).toHaveText('alex@example.com');
-      await expect(page.getByText(/Signed in as\s*alex@example\.com/)).toBeVisible();
+      await expect(subtitle(page)).toHaveText('Signed in as alex@example.com');
       await expect(signOutButton(page)).toBeEnabled();
       await expect(cancelButton(page)).toBeEnabled();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
       await expectAccessible(page);
     });
   }
+
+  test('the screen is laid out like sign-in: no card without an error, Sign out, then Cancel as a link', async ({ page }) => {
+    await openStory(page, 'components-loginscreen-sign-out--confirm-no-account');
+
+    await expect(card(page)).toHaveCount(0);
+    await expect(signOutButton(page)).toHaveClass(/passflow-button--primary/);
+    await expect(cancelButton(page)).toHaveClass(/passflow-button--link/);
+
+    const signOutBox = await signOutButton(page).boundingBox();
+    const cancelBox = await cancelButton(page).boundingBox();
+    if (!signOutBox || !cancelBox) throw new Error('Sign out and Cancel must be drawn');
+    expect(cancelBox.y).toBeGreaterThanOrEqual(signOutBox.y + signOutBox.height);
+    expect(cancelBox.height).toBeLessThan(signOutBox.height);
+  });
+
+  test('a long account wraps inside the phone screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openStory(page, 'components-loginscreen-sign-out--long-account');
+
+    await expect(subtitle(page)).toContainText('Signed in as alexandra.montgomery-fitzwilliam@');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  });
 
   test('Sign out is not focused on load, and Tab reaches Sign out then Cancel', async ({ page }) => {
     // A story without a play function: Confirm's play clicks both buttons and leaves focus on Cancel.
@@ -60,7 +83,7 @@ test.describe('LoginScreen sign-out state', () => {
     await openStory(page, 'components-loginscreen-sign-out--confirm-no-account');
 
     await expect(page.getByRole('heading', { name: 'Sign out?' })).toBeVisible();
-    await expect(page.getByTestId('sign-out-account')).toHaveCount(0);
+    await expect(subtitle(page)).toHaveCount(0);
     await expect(page.getByText('Signed in as')).toHaveCount(0);
     await expect(signOutButton(page)).toBeVisible();
     await expect(cancelButton(page)).toBeVisible();
@@ -87,6 +110,14 @@ test.describe('LoginScreen sign-out state', () => {
     await openStory(page, 'components-loginscreen-sign-out--confirm-error');
 
     await expect(page.getByRole('alert')).toHaveText("We couldn't sign you out. Try again.");
+    await expect(card(page)).toHaveCount(1);
+    await expect(card(page).locator('.passflow-form-error')).toHaveText("We couldn't sign you out. Try again.");
+    await expect(card(page).getByRole('button')).toHaveCount(0);
+
+    const cardBox = await card(page).boundingBox();
+    const signOutBox = await signOutButton(page).boundingBox();
+    if (!cardBox || !signOutBox) throw new Error('The card and Sign out must be drawn');
+    expect(signOutBox.y).toBeGreaterThanOrEqual(cardBox.y + cardBox.height);
     await expect(signOutButton(page)).toBeEnabled();
     await expect(cancelButton(page)).toBeEnabled();
     await expectAccessible(page);
@@ -107,7 +138,7 @@ test.describe('SignOutFlow stories', () => {
 
     await expect(page.getByRole('heading', { name: 'Sign out of Acme Notes?' })).toBeVisible();
     await expect(page.getByTestId('sign-out-screen')).toBeVisible();
-    await expect(page.getByTestId('sign-out-account')).toHaveText('alex@example.com');
+    await expect(subtitle(page)).toHaveText('Signed in as alex@example.com');
     await expect(signOutButton(page)).toBeEnabled();
     await expect(cancelButton(page)).toBeEnabled();
     await expectAccessible(page);

@@ -443,11 +443,9 @@ export type LoginInvitationState = {
   onCreateAccount: () => void;
 };
 
-/** Confirming a sign-out: who is signed in, Sign out and Cancel. */
+/** Confirming a sign-out: Sign out and Cancel. Who is signed in is the chrome's `subtitle`. */
 export type LoginSignOutState = {
   kind: 'sign-out';
-  /** The email, username or phone of the signed-in user. Omitted: no account line. */
-  account?: string | null;
   /** The sign-out is in flight: Sign out shows `busyLabel` with a spinner, Cancel is locked. */
   busy?: boolean;
   error?: string | null;
@@ -460,7 +458,6 @@ export type LoginSignOutState = {
   testId?: string;
   confirmTestId?: string;
   cancelTestId?: string;
-  accountTestId?: string;
   onConfirm: () => void;
   onCancel: () => void;
 };

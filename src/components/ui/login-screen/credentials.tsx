@@ -16,7 +16,9 @@ import { VisuallyHidden } from '../visually-hidden';
 import {
   LoginActionStack,
   LoginAlert,
+  LoginCard,
   LoginDivider,
+  LoginLinkRow,
   LoginProviderButton,
   LoginProviderStack,
   LoginScreenNotice,
@@ -229,7 +231,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         <VisuallyHidden live>{state.busy ? (state.busyLabel ?? 'Signing in…') : ''}</VisuallyHidden>
         {showCredentialFields ? (
           <>
-            <div className='passflow-form-container'>
+            <LoginCard>
               {defaultMethod === 'email_or_username' ? (
                 <div className='passflow-form-field'>
                   <div className='passflow-form-field__header'>
@@ -378,7 +380,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
               ) : null}
 
               {formAlert}
-            </div>
+            </LoginCard>
 
             <LoginActionStack>
               {hasPassword && state.onPassword ? (
@@ -422,14 +424,12 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         ) : null}
 
         {state.footer ? (
-          <div className={cn('passflow-form-actions', { 'passflow-form-actions--top-space': hasCredentialActions })}>
-            <p className='passflow-dont-have-account'>
-              {state.footer.prompt}{' '}
-              <Link to={state.footer.to} search={state.footer.search} className='passflow-link' disabled={controlsDisabled}>
-                {state.footer.label}
-              </Link>
-            </p>
-          </div>
+          <LoginLinkRow tight={hasCredentialActions}>
+            {state.footer.prompt}{' '}
+            <Link to={state.footer.to} search={state.footer.search} className='passflow-link' disabled={controlsDisabled}>
+              {state.footer.label}
+            </Link>
+          </LoginLinkRow>
         ) : null}
 
         {providersBox || state.onSso ? (

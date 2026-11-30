@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import { Button } from '../button';
-import { LoginActionStack, LoginAlert, LoginTwoFactorSecondaryAction } from './shared';
+import { LoginActionStack, LoginAlert, LoginSecondaryAction } from './shared';
 import type { LoginTwoFactorMethodsState } from './types';
 
 /**
@@ -42,7 +42,7 @@ export const LoginTwoFactorMethods: FC<LoginTwoFactorMethodsState> = ({
           ))}
         </ul>
       </LoginActionStack>
-      {secondaryAction ? <LoginTwoFactorSecondaryAction action={secondaryAction} disabled={busy} /> : null}
+      {secondaryAction ? <LoginSecondaryAction action={secondaryAction} disabled={busy} /> : null}
     </div>
   );
 };

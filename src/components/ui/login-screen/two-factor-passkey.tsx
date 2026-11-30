@@ -2,7 +2,7 @@ import type { FC } from 'react';
 import { useId } from 'react';
 import { Button } from '../button';
 import { Icon } from '../icon';
-import { LoginActionStack, LoginAlert, LoginTwoFactorAlternate, LoginTwoFactorSecondaryAction } from './shared';
+import { LoginActionStack, LoginAlert, LoginSecondaryAction, LoginTwoFactorAlternate } from './shared';
 import { LoginTwoFactorContext } from './two-factor-context';
 import type { LoginTwoFactorPasskeyState } from './types';
 
@@ -51,7 +51,7 @@ export const LoginTwoFactorPasskey: FC<LoginTwoFactorPasskeyState> = ({
         </LoginActionStack>
       )}
       {alternate && !locked ? <LoginTwoFactorAlternate {...alternate} disabled={busy} /> : null}
-      {secondaryAction ? <LoginTwoFactorSecondaryAction action={secondaryAction} disabled={busy} /> : null}
+      {secondaryAction ? <LoginSecondaryAction action={secondaryAction} disabled={busy} /> : null}
     </div>
   );
 };
