@@ -434,6 +434,61 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('https://acme.test/bye');
     });
 
+    it('with only a refresh token stored, still sends it to be ended', async () => {
+      passflow = new Passflow({ url: 'https://auth.test', appId: 'login-app', parseQueryParams: false });
+      passflow.setTokens({ refresh_token: tokens.refresh_token } as Parameters<Passflow['setTokens']>[0]);
+      const client = passflow;
+
+      const result = await confirmWith(client, () => fetchMock.mockResolvedValueOnce(reply({ status: 'ok' })));
+
+      const logout = requestTo('/user/logout');
+      expect(await logout?.json()).toEqual({ refresh_token: tokens.refresh_token });
+      expect(client.getToken(TokenType.refresh_token)).toBeUndefined();
+      expect(storedTokens()).toEqual([]);
+      expect(result.current.status).toBe('redirecting');
+      expect(window.location.href).toBe('https://acme.test/bye');
+    });
+
+    it('a revoke that does not answer is given up after 3 seconds, then the tokens go and the page redirects', async () => {
+      const client = signedIn();
+      fetchMock.mockResolvedValueOnce(reply(info));
+      const { result } = renderHook(() => useSignOut({ passflow: client }));
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+      let aborted = false;
+      fetchMock.mockImplementationOnce(
+        (_input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              aborted = true;
+              reject(new DOMException('Aborted', 'AbortError'));
+            });
+          }),
+      );
+      vi.useFakeTimers();
+      try {
+        let done = false;
+        const confirming = act(async () => {
+          await result.current.confirm();
+          done = true;
+        });
+        await vi.advanceTimersByTimeAsync(2900);
+        expect(done).toBe(false);
+        expect(client.getToken(TokenType.refresh_token)).toBe(tokens.refresh_token);
+
+        await vi.advanceTimersByTimeAsync(200);
+        await confirming;
+
+        expect(aborted).toBe(true);
+        expect(done).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(client.getToken(TokenType.refresh_token)).toBeUndefined();
+      expect(storedTokens()).toEqual([]);
+      expect(window.location.href).toBe('https://acme.test/bye');
+    });
+
     it('a failed sign-out leaves its tokens alone', async () => {
       const client = signedIn();
       fetchMock.mockResolvedValueOnce(reply(info));

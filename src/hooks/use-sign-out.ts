@@ -95,11 +95,16 @@ const readInfo = async (clientId: string): Promise<SignOutInfo> => {
   };
 };
 
+/** How long the revoke may hold the redirect. */
+const REVOKE_TIMEOUT_MS = 3000;
+
 /** Ends the refresh token `passflow` holds, then deletes its stored tokens. Never throws. */
 const endStoredSession = async (passflow: Passflow): Promise<void> => {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), REVOKE_TIMEOUT_MS);
   try {
-    if (!passflow.getToken(TokenType.access_token)) return;
     const refreshToken = passflow.getToken(TokenType.refresh_token);
+    if (!refreshToken && !passflow.getToken(TokenType.access_token)) return;
     const logoutUrl = new URL('/user/logout', passflow.url);
     const send = passflow.withAuth(fetch, { origins: [logoutUrl.origin] });
     await send(logoutUrl.href, {
@@ -110,10 +115,12 @@ const endStoredSession = async (passflow: Passflow): Promise<void> => {
         ...(passflow.appId ? { 'X-Passflow-Clientid': passflow.appId } : {}),
       },
       body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+      signal: abort.signal,
     });
   } catch {
     // The tokens are deleted below whether or not the server ended them.
   } finally {
+    clearTimeout(timer);
     passflow.reset();
   }
 };
