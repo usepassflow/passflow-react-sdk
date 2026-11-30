@@ -2,6 +2,13 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.37.1] - 2026-11-30
+
+### Fixed
+
+- `SignOutFlow` has the look of the app its URL names in `app_id`: colours, background, logo, custom CSS, the dark or light style and the hidden Passflow branding, as the other hosted screens have. Without `app_id`, or when the app's settings cannot be read, it keeps the default look. It never waits for the settings.
+- Cancel on `SignOutFlow`, with no page to go back to, opens the sign-in page of `app_id`. It opened the one of `client_id`, which can be a third-party client with no sign-in page of its own.
+
 ## [0.37.0] - 2026-11-30
 
 Tested with Passflow server v0.89.0. The sign-in now calls `POST /v2/auth/2fa/challenge`, so the server must have that route.
