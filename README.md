@@ -130,7 +130,7 @@ All UI behavior and Storybook state tests use Playwright. Install Chromium once:
 pnpm exec playwright install chromium
 ```
 
-Run the complete UI suite headlessly:
+Pull requests do not run the UI suite; the publish workflow does, and a failure stops the release. To run it on a branch in CI, start the **Lint, Test, Build** workflow by hand. Run the complete UI suite headlessly:
 
 ```sh
 pnpm test
@@ -142,7 +142,7 @@ Or launch Playwright's interactive test UI:
 pnpm test:ui
 ```
 
-Both scripts start their own demo app on port 5173 and Storybook on port 6107, and never reuse a running server, so the run fails if either port is taken. `pnpm test` uses the economical headless configuration, while `pnpm test:ui` retains traces and a final full-page screenshot for every successful test. Select a runnable leaf test in Playwright UI to inspect its action timeline, DOM snapshots, and screenshot attachment. Tests live in `playwright/tests`; component-state tests render the real Storybook stories rather than recreating components in a test-only harness. Vitest remains for non-visual hooks, controllers, and utility logic.
+Both scripts start their own demo app on port 5173 and build Storybook and serve it on port 6107, and never reuse a running server, so the run fails if either port is taken. `pnpm test` uses the economical headless configuration, while `pnpm test:ui` retains traces and a final full-page screenshot for every successful test. Select a runnable leaf test in Playwright UI to inspect its action timeline, DOM snapshots, and screenshot attachment. Tests live in `playwright/tests`; component-state tests render the real Storybook stories rather than recreating components in a test-only harness. Vitest remains for non-visual hooks, controllers, and utility logic.
 
 ## Installation
 

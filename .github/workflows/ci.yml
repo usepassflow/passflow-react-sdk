@@ -48,23 +48,18 @@ jobs:
       - name: Build project
         run: pnpm build
 
-      # Storybook and Playwright exercise the browser, not Node, so they run on
-      # one leg only.
+      # The only check here that every story compiles. It does not depend on Node,
+      # so it runs on one leg only.
       - name: Build Storybook
         if: matrix.node-version == '24.x'
         run: pnpm build-storybook
         env:
           STORYBOOK_DISABLE_TELEMETRY: '1'
 
-      - name: Install Playwright Chromium
-        if: matrix.node-version == '24.x'
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Run UI tests
-        if: matrix.node-version == '24.x'
-        run: pnpm test
-        env:
-          STORYBOOK_DISABLE_TELEMETRY: '1'
+  # The browser suite, by hand only: a pull request does not wait for it.
+  ui:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/ui-tests.yml
 
   # The package is developed on React 19, and its peer range still admits 18.
   # This leg swaps in React 18 and its types and proves the sources still
