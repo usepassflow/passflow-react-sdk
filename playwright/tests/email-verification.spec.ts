@@ -2,7 +2,7 @@ import type { Route } from '@playwright/test';
 import { expect, test } from '../fixture';
 import {
   appOrigin, codeInput, codeStep, endpointFor, errorBody, expectSignedIn, prompt,
-  setupEmailFlow, submitCredentials, successUrl, tokens, waitForResend,
+  setupEmailFlow, stopClock, submitCredentials, successUrl, tokens, waitForResend,
 } from './email-verification.helpers';
 
 test.beforeEach(async ({ page }) => {
@@ -61,7 +61,7 @@ for (const flow of ['signup', 'signin'] as const) {
   });
 
   test(`REQ-6 ${flow}: resend rebinds the challenge and clears partial input`, async ({ page }) => {
-    await page.clock.install();
+    await stopClock(page);
     const bodies: Record<string, unknown>[] = [];
     await page.route(`**${endpoint}`, async (route) => {
       bodies.push(route.request().postDataJSON());
@@ -112,7 +112,7 @@ for (const flow of ['signup', 'signin'] as const) {
   }
 
   test(`REQ-14 ${flow}: rate limited resend shows the localized server message`, async ({ page }) => {
-    await page.clock.install();
+    await stopClock(page);
     let attempts = 0;
     const message = 'Trop de codes demandés. Réessayez dans quelques minutes.';
     await page.route(`**${endpoint}`, (route) => {
@@ -149,7 +149,7 @@ for (const flow of ['signup', 'signin'] as const) {
 }
 
 test('REQ-6 REQ-7 resend can exhaust the code budget and switch to a link-only continuation', async ({ page }) => {
-  await page.clock.install();
+  await stopClock(page);
   let attempts = 0;
   const message = 'A link was sent instead. Check your email to finish creating the account.';
   await page.route('**/auth/register', (route) => {
@@ -249,7 +249,7 @@ test('REQ-16 pending verification locks controls and prevents duplicate validati
 });
 
 test('REQ-23 cancel drops late resend and cannot restore an old code screen', async ({ page }) => {
-  await page.clock.install();
+  await stopClock(page);
   let attempts = 0;
   let release!: () => void;
   const pending = new Promise<void>((resolve) => { release = resolve; });
@@ -272,6 +272,8 @@ test('REQ-23 cancel drops late resend and cannot restore an old code screen', as
     release();
   }
   await (await lateResponse).finished();
+  // Animation frames stand still with the clock.
+  await page.clock.resume();
   // Let the released response reach React before asserting the final visible screen.
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
