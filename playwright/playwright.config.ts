@@ -74,10 +74,13 @@ export default defineConfig({
    * servers, so a port held by another process fails the run instead of being tested. */
   webServer: [
     {
-      command: 'pnpm dev',
+      command:
+        'pnpm exec vite build --config playwright/demo.vite.config.ts --mode development --logLevel warn && pnpm exec vite preview --config playwright/demo.vite.config.ts --port 5173 --strictPort',
       cwd: process.cwd(),
+      env: { NODE_ENV: 'development' },
       url: 'http://localhost:5173',
       reuseExistingServer: false,
+      timeout: 120_000,
     },
     {
       // The built catalog: a cold dev Storybook transforms modules while tests wait for

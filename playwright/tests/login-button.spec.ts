@@ -60,51 +60,47 @@ async function expectLook(page: Page, button: Locator, expected: Look) {
     .toEqual(expected);
 }
 
-test.describe('LoginButton states', () => {
-  test('signed out is named "Sign in" and enabled', async ({ page }) => {
-    await openStory(page, 'signed-out');
-    const button = page.getByRole('button', { name: 'Sign in', exact: true });
-    await expect(button).toBeEnabled();
-    await expect(button).not.toHaveAttribute('aria-busy');
+test('LoginButton · every state has its name and its state', async ({ page }) => {
+  await openStory(page, 'all-login-buttons');
+  const state = (name: string) => page.getByRole('region', { name, exact: true });
+
+  await test.step('SignedOut is named "Sign in" and enabled', async () => {
+    const button = state('SignedOut').getByRole('button', { name: 'Sign in', exact: true });
+    await expect.soft(button).toBeEnabled();
+    await expect.soft(button).not.toHaveAttribute('aria-busy');
   });
 
-  test('signed in is named by the email and described as signing out', async ({ page }) => {
-    await openStory(page, 'signed-in');
-    const button = page.getByRole('button', { name: 'jane@example.com', exact: true });
-    await expect(button).toBeEnabled();
-    await expect(button).toHaveAccessibleDescription('Sign out');
+  await test.step('SignedIn is named by the email and described as signing out', async () => {
+    const button = state('SignedIn').getByRole('button', { name: 'jane@example.com', exact: true });
+    await expect.soft(button).toBeEnabled();
+    await expect.soft(button).toHaveAccessibleDescription('Sign out');
   });
 
-  test('signing out keeps the email, and is disabled and busy', async ({ page }) => {
-    await openStory(page, 'signing-out');
-    const button = page.getByRole('button', { name: 'jane@example.com', exact: true });
-    await expect(button).toBeDisabled();
-    await expect(button).toHaveAttribute('aria-busy', 'true');
+  await test.step('SigningOut keeps the email, and is disabled and busy', async () => {
+    const button = state('SigningOut').getByRole('button', { name: 'jane@example.com', exact: true });
+    await expect.soft(button).toBeDisabled();
+    await expect.soft(button).toHaveAttribute('aria-busy', 'true');
   });
 
-  test("a wrapped child is the button and keeps its own props and content", async ({ page }) => {
-    await openStory(page, 'wrapped-child');
-    const buttons = page.locator('#storybook-root').getByRole('button');
-    await expect(buttons).toHaveCount(1);
-    const button = page.getByRole('button', { name: 'Continue with Passflow', exact: true });
-    await expect(button).toHaveClass('app-button');
-    await expect(button).toHaveAttribute('data-variant', 'ghost');
-    await expect(button).toHaveText('Continue with Passflow');
+  await test.step('WrappedChild is the button and keeps its own props and content', async () => {
+    await expect.soft(state('WrappedChild').getByRole('button')).toHaveCount(1);
+    const button = state('WrappedChild').getByRole('button', { name: 'Continue with Passflow', exact: true });
+    await expect.soft(button).toHaveClass('app-button');
+    await expect.soft(button).toHaveAttribute('data-variant', 'ghost');
+    await expect.soft(button).toHaveText('Continue with Passflow');
   });
 
-  test('a wrapped child is disabled and busy while signing out, and keeps its own props', async ({ page }) => {
-    await openStory(page, 'wrapped-child-signing-out');
-    const button = page.getByRole('button', { name: 'Continue with Passflow', exact: true });
-    await expect(button).toBeDisabled();
-    await expect(button).toHaveAttribute('aria-busy', 'true');
-    await expect(button).toHaveClass('app-button');
-    await expect(button).toHaveAttribute('data-variant', 'ghost');
+  await test.step('WrappedChildSigningOut is disabled and busy, and keeps its own props', async () => {
+    const button = state('WrappedChildSigningOut').getByRole('button', { name: 'Continue with Passflow', exact: true });
+    await expect.soft(button).toBeDisabled();
+    await expect.soft(button).toHaveAttribute('aria-busy', 'true');
+    await expect.soft(button).toHaveClass('app-button');
+    await expect.soft(button).toHaveAttribute('data-variant', 'ghost');
   });
 
-  for (const id of ['shadcn-hsl-triplet', 'shadcn-oklch-hex', 'shadcn-missing-variables']) {
-    test(`${id} is named "Sign in"`, async ({ page }) => {
-      await openStory(page, id);
-      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
+  for (const name of ['ShadcnHslTriplet', 'ShadcnOklchHex', 'ShadcnMissingVariables']) {
+    await test.step(`${name} is named "Sign in"`, async () => {
+      await expect.soft(state(name).getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
     });
   }
 });

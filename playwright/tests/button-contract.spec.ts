@@ -26,31 +26,34 @@ const states = [
   ['OptionDescribed', 'option-described', 'Passkey Confirm with your device', false],
 ] as const;
 
-for (const [name, id, label, disabled] of states) {
-  test(`REQ-19 Button · ${name} · exposes its advertised accessible state`, async ({ page }) => {
-    await page.goto(`http://localhost:6107/iframe.html?id=components-button--${id}&viewMode=story`);
-    await waitForStoryRendered(page);
-    const button = page.getByRole('button', { name: label, exact: true });
-    await expect(button).toBeVisible();
-    if (disabled) await expect(button).toBeDisabled();
-    else await expect(button).toBeEnabled();
+test('REQ-19 Button · every variant exposes its advertised accessible state', async ({ page }) => {
+  await page.goto('http://localhost:6107/iframe.html?id=components-button--all-buttons&viewMode=story');
+  await waitForStoryRendered(page);
 
-    if (id === 'clean-aria-disabled') {
-      await expect(button).toHaveAttribute('aria-disabled', 'true');
-      await button.focus();
-      await expect(button).toBeFocused();
-    }
-    if (id === 'option-pressed' || id === 'option-pressed-disabled') {
-      await expect(button).toHaveAttribute('aria-pressed', 'true');
-    }
-    if (id === 'primary-loading' || id === 'dark-loading') {
-      await expect(button).toHaveAttribute('aria-busy', 'true');
-      await expect(button).toHaveAttribute('aria-disabled', 'true');
-      await expect(button).not.toHaveAttribute('disabled');
-      await expect(button.locator('.passflow-button__spinner')).toBeVisible();
-      await button.focus();
-      await expect(button).toBeFocused();
-    }
-    if (id === 'option-unpressed') await expect(button).toHaveAttribute('aria-pressed', 'false');
-  });
-}
+  for (const [name, id, label, disabled] of states) {
+    await test.step(name, async () => {
+      const button = page.getByRole('region', { name, exact: true }).getByRole('button', { name: label, exact: true });
+      await expect.soft(button).toBeVisible();
+      if (disabled) await expect.soft(button).toBeDisabled();
+      else await expect.soft(button).toBeEnabled();
+
+      if (id === 'clean-aria-disabled') {
+        await expect.soft(button).toHaveAttribute('aria-disabled', 'true');
+        await button.focus();
+        await expect.soft(button).toBeFocused();
+      }
+      if (id === 'option-pressed' || id === 'option-pressed-disabled') {
+        await expect.soft(button).toHaveAttribute('aria-pressed', 'true');
+      }
+      if (id === 'primary-loading' || id === 'dark-loading') {
+        await expect.soft(button).toHaveAttribute('aria-busy', 'true');
+        await expect.soft(button).toHaveAttribute('aria-disabled', 'true');
+        await expect.soft(button).not.toHaveAttribute('disabled');
+        await expect.soft(button.locator('.passflow-button__spinner')).toBeVisible();
+        await button.focus();
+        await expect.soft(button).toBeFocused();
+      }
+      if (id === 'option-unpressed') await expect.soft(button).toHaveAttribute('aria-pressed', 'false');
+    });
+  }
+});
