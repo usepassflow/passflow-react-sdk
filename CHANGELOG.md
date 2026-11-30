@@ -2,6 +2,28 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.35.0] - 2026-11-30
+
+Needs Passflow server v0.84.1 or later for the new parts. On an older server the hint, the suggestion and the preferred method are absent and the screens look as before.
+
+### Added
+
+- The two-factor code and recovery-code screens show the masked account the server sends with the challenge, as "Signing in as h\*\*\*@example.com". `TwoFactorVerifyForm` and `TwoFactorRecoveryForm` take it as `accountHint`; `TwoFactorChallenge` shows it from the challenge. `LoginScreen`'s two-factor code state takes `account`, and `LoginAccountHint` is exported.
+- `useTwoFactorChallenge()` returns `suggestedMethod` (the method the server says to offer first), `accountHint`, and `methods` (everything the challenge can be answered with, the suggestion first). After `switchMethod()` they follow the answer to the switch. `TwoFactorChallenge` lists the methods in that order.
+- `TwoFactorPreferredMethodForm` lets a signed-in user choose the second factor that sign-in offers first, or clear the choice. It lists only the methods the user can present on this app. `TwoFactorPreferredMethodView` is the presentational part, and `useTwoFactorPreferredMethod()` returns `methods`, `preferred`, `setPreferred`, `clearPreferred`, `refetch` and the loading, saving and error state. The app's own method priority still comes before the user's choice.
+- The recovery-code screen says it also takes a one-time code from an administrator. The code has the same `XXXX-XXXX-XXXX` shape and goes in the same field.
+
+### Changed
+
+- A two-factor setup link that an administrator sent to replace an authenticator opens on "Set Up a New Authenticator", also for a user who is signed in and already has one. It no longer reads the status first, so it does not say two-factor is already on. Pressing **Get Started** uses the link and replaces the old authenticator: from then on only the new one works.
+- `@passflow/core` is `^0.37.1`. Two things come with it for apps that upgrade from 0.33.x:
+  - the type `PassflowSessionValidationResponse` is no longer re-exported. Use `PassflowSessionUser`;
+  - in cookie delivery mode, the stored delivery mode and session state are kept per app, under `passflow_delivery_mode:<appId>` and `passflow_session_state:<appId>`.
+
+### Fixed
+
+- `Button variant='option'` follows the theme's surface colours. On a dark theme the rows were white.
+
 ## [0.34.0] - 2026-11-30
 
 ### Added
