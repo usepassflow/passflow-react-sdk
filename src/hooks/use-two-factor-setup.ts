@@ -11,6 +11,8 @@ export type UseTwoFactorSetupProps = () => {
   setupData: TwoFactorSetupResponse | null;
   recoveryCodes: string[];
   step: TwoFactorSetupStep;
+  /** The page was opened from a link that replaces the authenticator the user already has. */
+  isReplacement: boolean;
   beginSetup: () => Promise<TwoFactorSetupResponse | null>;
   confirmSetup: (code: string) => Promise<TwoFactorConfirmResponse | null>;
   reset: () => void;
@@ -40,8 +42,12 @@ export const useTwoFactorSetup: UseTwoFactorSetupProps = () => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isError, setIsError] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
+  const [isReplacement] = useState(() => passflow.getMagicLinkSession()?.reset === true);
   // Signed out, as in a setup link or a sign-in waiting on its second factor, there is no status to read.
-  const [step, setStep] = useState<TwoFactorSetupStep>(() => (passflow.isAuthenticated() ? 'checking' : 'idle'));
+  // A replacement never reads it either: its user is enrolled, and the enrolled screen has no way to begin.
+  const [step, setStep] = useState<TwoFactorSetupStep>(() =>
+    passflow.isAuthenticated() && !isReplacement ? 'checking' : 'idle',
+  );
 
   const checkedRef = useRef(false);
   useEffect(() => {
@@ -114,6 +120,8 @@ export const useTwoFactorSetup: UseTwoFactorSetupProps = () => {
     recoveryCodes,
     // Hydration renders what the signed-out server rendered.
     step: hydrated ? step : 'idle',
+    // A link session lives in the browser's memory only, so no server render differs here.
+    isReplacement,
     beginSetup,
     confirmSetup,
     reset,

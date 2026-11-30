@@ -2,7 +2,12 @@ import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen } from '@/components/ui';
 import { withHydration } from '@/hocs/with-hydration';
 import { usePassflow, useTwoFactorVerify } from '@/hooks';
-import { getUserFriendlyErrorMessage, isTerminalTwoFactorError, twoFactorBackToSignInLabel } from '@/utils';
+import {
+  getUserFriendlyErrorMessage,
+  isTerminalTwoFactorError,
+  twoFactorBackToSignInLabel,
+  twoFactorSigningInAsLabel,
+} from '@/utils';
 
 import '@/styles/index.css';
 
@@ -21,6 +26,8 @@ type TwoFactorVerifyFormProps = {
   trustDeviceLabel?: string;
   /** The server's `device_trust_available` for this sign-in. Only `false` hides the option; absent shows it. */
   deviceTrustAvailable?: boolean;
+  /** The server's masked account name for this sign-in. Absent shows no account line. */
+  accountHint?: string;
 };
 
 /** Only a ticked box asks for trust; an unticked one sends no option at all. */
@@ -37,6 +44,7 @@ const TwoFactorVerifyFormScreen: FC<TwoFactorVerifyFormProps> = ({
   shouldAutoFocus = true,
   trustDeviceLabel = 'Trust this device',
   deviceTrustAvailable,
+  accountHint,
 }) => {
   const [code, setCode] = useState('');
   const [trustDevice, setTrustDevice] = useState(false);
@@ -79,6 +87,7 @@ const TwoFactorVerifyFormScreen: FC<TwoFactorVerifyFormProps> = ({
         factor: { type: 'totp', digits: totpDigits },
         label: 'Verification code',
         code,
+        account: accountHint ? { prompt: twoFactorSigningInAsLabel, hint: accountHint } : undefined,
         trustDevice:
           deviceTrustAvailable === false
             ? undefined

@@ -42,6 +42,23 @@ describe('useTwoFactorVerify', () => {
     expect(mockPassflow.useTwoFactorRecoveryCode).toHaveBeenCalledWith('ABCD-EFGH-IJKL', { trustDevice: true });
   });
 
+  it.each(['7K2M-9QXD-4TRB', '0000-1111-2222', 'abcd-efgh-ijkl'])(
+    'REQ-4 hands the dashed one-time code %s to core as it was entered',
+    async (code) => {
+      const { result } = renderHook(() => useTwoFactorVerify());
+
+      let answer: unknown;
+      await act(async () => {
+        answer = await result.current.useRecoveryCode(code);
+      });
+
+      expect(mockPassflow.useTwoFactorRecoveryCode).toHaveBeenCalledTimes(1);
+      expect(mockPassflow.useTwoFactorRecoveryCode.mock.calls[0][0]).toBe(code);
+      expect(answer).toEqual({ success: true, remaining_recovery_codes: 9 });
+      expect(result.current.isError).toBe(false);
+    },
+  );
+
   it('sends no option when none is given', async () => {
     const { result } = renderHook(() => useTwoFactorVerify());
 

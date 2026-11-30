@@ -18,6 +18,8 @@ This is a SDK for react application.
     - [PassflowFlow](#passflowflow)
     - [Login button](#login-button)
     - [Two-factor setup for a signed-in user](#two-factor-setup-for-a-signed-in-user)
+    - [Preferred two-factor method](#preferred-two-factor-method)
+    - [What the two-factor screens show at sign-in](#what-the-two-factor-screens-show-at-sign-in)
     - [Step-up](#step-up)
     - [Bot mode and WebMCP tools](#bot-mode-and-webmcp-tools)
     - [React Router](#react-router)
@@ -367,6 +369,28 @@ const Security = () => (useAuth().isSignedIn ? <TwoFactorSetupForm /> : null);
 In the admin panel, on the app's two-factor settings, set the policy to **Optional** and turn **TOTP** on.
 
 The form reads the user's two-factor status when it mounts. A user who has it on sees that it is on. Anyone else gets **Get Started**, then the QR code (with the key to type in by hand), then a field for the code from the authenticator app, then the recovery codes to save, and then the same "it is on" state. When the confirm answer carries no recovery codes, the codes screen is skipped.
+
+### Preferred two-factor method
+
+A signed-in user who holds more than one second factor can choose which one sign-in offers first:
+
+```tsx
+import '@passflow/react/dist/style.css';
+import { TwoFactorPreferredMethodForm, useAuth } from '@passflow/react';
+
+const Security = () => (useAuth().isSignedIn ? <TwoFactorPreferredMethodForm onChange={(method) => console.log(method)} /> : null);
+```
+
+The form lists **No preference** and the methods the user can present on this app, one row per method, and marks the stored choice. A press stores it at once; `onChange` gets the method, or `null` for no preference. The server puts the app's own method priority ahead of the user's choice, so the choice decides the order only among methods the app does not rank. A method the app no longer allows is refused with a message, and the choice stays as it was.
+
+For your own UI, `useTwoFactorPreferredMethod()` returns `methods`, `preferred`, `setPreferred(method)`, `clearPreferred()`, `refetch()`, `isLoading`, `isSaving`, `isError`, `errorMessage` and `saveError`.
+
+### What the two-factor screens show at sign-in
+
+- The code and recovery-code screens show the masked account the server sends with the challenge, as "Signing in as h\*\*\*@example.com". `TwoFactorVerifyForm` and `TwoFactorRecoveryForm` take it as `accountHint`; `useTwoFactorChallenge()` returns it as `accountHint`.
+- `useTwoFactorChallenge()` also returns `suggestedMethod`, the method the server says to offer first, and `methods`, everything the challenge can be answered with, the suggestion first. After `switchMethod()` both follow the answer to the switch. `TwoFactorChallenge` lists the methods in that order.
+- The recovery-code screen also accepts a one-time code an administrator issued for the user. It has the same `XXXX-XXXX-XXXX` shape and goes in the same field.
+- A setup link an administrator sent to replace a lost authenticator opens on **Set Up a New Authenticator**, also for a user who is signed in and already has one. Pressing **Get Started** uses the link and replaces the old authenticator: from then on only the new one works.
 
 ### Step-up
 

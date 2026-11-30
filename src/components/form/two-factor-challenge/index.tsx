@@ -1,9 +1,10 @@
 import type { TwoFactorMethod } from '@passflow/core';
 import type { FC } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { FieldOtp } from '@/components/ui';
+import { FieldOtp, LoginAccountHint } from '@/components/ui';
 import { usePassflow } from '@/hooks/use-passflow';
 import { useTwoFactorChallenge } from '@/hooks/use-two-factor-challenge';
+import { twoFactorSigningInAsLabel } from '@/utils';
 import { MethodSelector } from './method-selector';
 
 type TwoFactorChallengeProps = {
@@ -20,7 +21,8 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
   trustDevice = false,
 }) => {
   const passflow = usePassflow();
-  const { challenge, isLoading, error, requestChallenge, verify, switchMethod, selectedMethod } = useTwoFactorChallenge();
+  const { challenge, isLoading, error, requestChallenge, verify, switchMethod, selectedMethod, methods, accountHint } =
+    useTwoFactorChallenge();
 
   const [otpValue, setOtpValue] = useState('');
   const [isMethodSelectorOpen, setIsMethodSelectorOpen] = useState(false);
@@ -92,7 +94,6 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
   }
 
   const currentMethod = selectedMethod || challenge.method;
-  const availableMethods = [challenge.method, ...(challenge.alternative_methods || [])];
 
   const renderChallengeInput = () => {
     switch (currentMethod) {
@@ -175,11 +176,12 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
       <div className='pf-challenge-method-info'>
         <h3>Two-Factor Authentication</h3>
         <p id={otpLabelId}>Enter the verification code</p>
+        {accountHint && <LoginAccountHint prompt={twoFactorSigningInAsLabel} hint={accountHint} />}
       </div>
 
       {renderChallengeInput()}
 
-      {availableMethods.length > 1 && (
+      {methods.length > 1 && (
         <button
           type='button'
           onClick={() => setIsMethodSelectorOpen(true)}
@@ -190,7 +192,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
       )}
 
       <MethodSelector
-        availableMethods={availableMethods}
+        availableMethods={methods}
         currentMethod={currentMethod}
         onSelectMethod={handleSwitchMethod}
         isOpen={isMethodSelectorOpen}

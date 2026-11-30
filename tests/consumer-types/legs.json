@@ -15,7 +15,7 @@
     "args": ["--profile", "strict", "--exclude-entrypoints", "./dist/style.css"]
   },
   "app": {
-    "@passflow/core": "0.36.1"
+    "@passflow/core": "0.37.1"
   },
   "variants": {
     "react19": {

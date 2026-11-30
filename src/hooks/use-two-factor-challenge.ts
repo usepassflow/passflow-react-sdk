@@ -10,8 +10,20 @@ export type UseTwoFactorChallengeReturn = {
   verify: (response: string, trustDevice?: boolean) => Promise<TwoFactorVerifyResponseV2 | null>;
   switchMethod: (method: TwoFactorMethod) => Promise<void>;
   selectedMethod: TwoFactorMethod | null;
+  /** The method the current challenge says to offer first; after a switch, the one the switch answered with. */
+  suggestedMethod: TwoFactorMethod | null;
+  /** The server's masked account name for this sign-in, when it sends one. */
+  accountHint: string | null;
+  /** Every method the current challenge can be answered with, the suggestion first. */
+  methods: TwoFactorMethod[];
   reset: () => void;
 };
+
+/** The methods a challenge offers, one entry each: the suggestion, then its own method, then the alternatives. */
+export const challengeMethods = (challenge: TwoFactorChallengeResponse | null): TwoFactorMethod[] =>
+  challenge
+    ? [...new Set([challenge.suggested_method ?? challenge.method, challenge.method, ...(challenge.alternative_methods ?? [])])]
+    : [];
 
 /**
  * Hook to manage the v2 two-factor challenge flow with multi-method support
@@ -113,6 +125,10 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
     verify,
     switchMethod,
     selectedMethod,
+    // Read from the current challenge on every render: a switch replaces the challenge, and these follow it.
+    suggestedMethod: challenge?.suggested_method ?? challenge?.method ?? null,
+    accountHint: challenge?.account_hint ?? null,
+    methods: challengeMethods(challenge),
     reset,
   };
 };

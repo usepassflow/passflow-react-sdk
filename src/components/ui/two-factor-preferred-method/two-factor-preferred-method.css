@@ -1,0 +1,28 @@
+/*
+ * Layout only. A row is `Button variant='option'`: its two-line geometry, its
+ * pressed look and its disabled look live in the button library
+ * (`.passflow-button--option` in src/styles/index.css). The messages are
+ * `LoginAlert` and the ring is `Spinner`.
+ */
+
+.passflow-two-factor-preferred-method {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--passflow-spacing-3);
+  width: 100%;
+}
+
+.passflow-two-factor-preferred-method__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passflow-two-factor-preferred-method__option {
+  width: 100%;
+}

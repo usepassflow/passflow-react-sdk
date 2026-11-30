@@ -30,6 +30,7 @@ const createPassflow = (signedIn: boolean) => {
     unsubscribe: (subscriber: PassflowSubscriber) => subscribers.delete(subscriber),
     authRedirect: async () => undefined,
     getTwoFactorStatus: async () => ({ enabled: true }),
+    getMagicLinkSession: () => null,
     logOut: async () => undefined,
   };
 };

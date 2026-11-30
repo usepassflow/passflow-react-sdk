@@ -5,6 +5,7 @@ import { Button } from '../button';
 import { FieldOtp } from '../fields/field-otp';
 import { FieldText } from '../fields/field-text';
 import { Switch } from '../switch';
+import { LoginAccountHint } from './account-hint';
 import { LoginActionStack, LoginAlert, useFocusAfterBusy } from './shared';
 import type { LoginTwoFactorCodeState } from './types';
 
@@ -17,6 +18,7 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
   factor,
   label,
   code,
+  account,
   trustDevice,
   busy = false,
   canSubmit,
@@ -46,6 +48,7 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
   return (
     <form className='passflow-form' data-testid={testId} aria-busy={busy} onSubmit={handleSubmit}>
       <div className='passflow-form-container'>
+        {account ? <LoginAccountHint prompt={account.prompt} hint={account.hint} /> : null}
         {/* Above the code: the code can submit itself on its last digit. */}
         {trustDevice ? (
           <div className='passflow-form-field'>

@@ -282,6 +282,12 @@ export type LoginTwoFactorCodeAlternate = {
   onClick: () => void;
 };
 
+/** Who is signing in: `prompt` is the words before `hint`, the account as the server masked it. */
+export type LoginTwoFactorCodeAccount = {
+  prompt: string;
+  hint: string;
+};
+
 /** Code entry at sign-in, for the verify and recovery forms. The code is controlled and all copy comes through props. */
 export type LoginTwoFactorCodeState = {
   kind: 'two-factor-code';
@@ -289,6 +295,8 @@ export type LoginTwoFactorCodeState = {
   /** Names the code field. */
   label: string;
   code: string;
+  /** The account this sign-in belongs to, masked by the server. */
+  account?: LoginTwoFactorCodeAccount;
   /** Absent when this sign-in may not ask to trust the device: the switch is gone. */
   trustDevice?: LoginTwoFactorTrustDevice;
   /** A check is in flight: the code, the switch and every action are locked, and Verify shows `busyLabel`. */

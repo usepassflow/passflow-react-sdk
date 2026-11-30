@@ -7,6 +7,7 @@ import {
   getTwoFactorRecoveryCodesScreen,
   getTwoFactorSetupCodeScreen,
   getTwoFactorSetupEnrolledScreen,
+  getTwoFactorSetupReplaceStartScreen,
   getTwoFactorSetupStartScreen,
 } from '@/components/form/two-factor-setup/setup-screen';
 import type { TwoFactorEnrollmentScreen } from '@/hooks/use-two-factor-enrollment';
@@ -39,6 +40,7 @@ import {
   enterpriseUseDifferentEmailLabel,
   twoFactorBackToSignInLabel,
   twoFactorRateLimitedMessage,
+  twoFactorRecoverySubtitle,
   twoFactorSendFailedMessage,
   twoFactorSetupCodeChangedMessage,
   twoFactorSetupSavedNewCodeMessage,
@@ -1382,7 +1384,7 @@ const totpChrome: LoginScreenChrome = {
 
 const recoveryChrome: LoginScreenChrome = {
   title: 'Use Recovery Code',
-  subtitle: 'Enter one of your recovery codes',
+  subtitle: twoFactorRecoverySubtitle,
 };
 
 const twoFactorCommon = {
@@ -1646,6 +1648,16 @@ export const TwoFactorSetupStartError: Story = {
 /** `TwoFactorSetupForm` given `onCancel`: Cancel, not a way back to sign in. */
 export const TwoFactorSetupStartCancel: Story = {
   args: setupStart({ secondaryAction: { label: 'Cancel', onClick: handlers.onBackToSignIn } }),
+};
+
+/** A link that replaces the authenticator the user already has: the same step, with copy that says why. */
+export const TwoFactorSetupStartReplace: Story = {
+  args: getTwoFactorSetupReplaceStartScreen({ busy: false, secondaryAction: backToSignIn, onStart: handlers.onSetupStart }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Set Up a New Authenticator')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Get Started' })).toBeEnabled();
+  },
 };
 
 /** `TwoFactorSetupForm` for a signed-in user who already has two-factor authentication on: no Get Started. */
