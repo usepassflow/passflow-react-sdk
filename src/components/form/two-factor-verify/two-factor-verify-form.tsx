@@ -7,6 +7,8 @@ import {
   isTerminalTwoFactorError,
   twoFactorBackToSignInLabel,
   twoFactorSigningInAsLabel,
+  twoFactorUseAnotherWayLabel,
+  twoFactorUseAnotherWayPrompt,
 } from '@/utils';
 
 import '@/styles/index.css';
@@ -14,12 +16,16 @@ import '@/styles/index.css';
 type TwoFactorVerifyFormProps = {
   onSuccess?: () => void;
   onUseRecovery?: () => void;
+  /** Opens the other methods. Its link takes the place of the recovery code one. */
+  onUseAnotherWay?: () => void;
   /** The server ended the sign-in, or locked it for too many attempts. The form still shows why when this is not handled. */
   onEnded?: (type: 'expired' | 'rate_limited') => void;
   /** The way out once no further code can be taken. */
   onBackToSignIn?: () => void;
   title?: string;
   subtitle?: string;
+  /** A note under the code that does not mark it invalid. The form's own alert takes its place. */
+  notice?: string;
   numInputs?: number;
   shouldAutoFocus?: boolean;
   /** Label of the "trust this device" option, unticked by default. */
@@ -36,10 +42,12 @@ const completionOptions = (trustDevice: boolean) => (trustDevice ? { trustDevice
 const TwoFactorVerifyFormScreen: FC<TwoFactorVerifyFormProps> = ({
   onSuccess,
   onUseRecovery,
+  onUseAnotherWay,
   onEnded,
   onBackToSignIn,
   title = 'Two-Factor Authentication',
   subtitle,
+  notice,
   numInputs,
   shouldAutoFocus = true,
   trustDeviceLabel = 'Trust this device',
@@ -98,12 +106,16 @@ const TwoFactorVerifyFormScreen: FC<TwoFactorVerifyFormProps> = ({
         alert:
           isError && errorDetails
             ? { message: getUserFriendlyErrorMessage(errorDetails), tone: errorType === 'expired' ? 'info' : 'error' }
-            : undefined,
+            : notice
+              ? { message: notice, tone: 'info' }
+              : undefined,
         submitLabel: 'Verify',
         busyLabel: 'Verifying...',
-        alternate: onUseRecovery
-          ? { prompt: 'Lost your device?', label: 'Use recovery code', onClick: onUseRecovery }
-          : undefined,
+        alternate: onUseAnotherWay
+          ? { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: onUseAnotherWay }
+          : onUseRecovery
+            ? { prompt: 'Lost your device?', label: 'Use recovery code', onClick: onUseRecovery }
+            : undefined,
         secondaryAction: locked && onBackToSignIn ? { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn } : undefined,
         autoFocus: shouldAutoFocus,
         testId: 'two-factor-verify',

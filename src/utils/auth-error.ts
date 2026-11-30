@@ -340,6 +340,37 @@ export const twoFactorBackToSignInLabel = 'Back to sign in';
 export const twoFactorSignInLabel = 'Sign in';
 export const twoFactorSigningInAsLabel = 'Signing in as';
 export const twoFactorRecoverySubtitle = 'Enter one of your recovery codes, or a one-time code from your administrator';
+export const twoFactorAdminCodeNoTrustMessage = 'A one-time code from your administrator does not trust this device.';
+export const twoFactorPasskeyNotUsedMessage = "The passkey wasn't used. Try again or use another way.";
+export const twoFactorPasskeyRejectedMessage = "That passkey didn't work. Try again or use another way.";
+export const twoFactorPasskeySubtitle = 'Use your passkey to finish signing in';
+export const twoFactorUsePasskeyLabel = 'Use your passkey';
+export const twoFactorPasskeyPromptingLabel = 'Waiting for your passkey...';
+export const twoFactorSwitchLimitedMessage = 'Too many changes of method. This one still works, or try another way later.';
+/** The sentence before the link that opens the list of the other methods. */
+export const twoFactorUseAnotherWayPrompt = "Can't use this method?";
+export const twoFactorNoUsableMethodMessage = 'None of your two-factor methods can be used here. Contact your administrator.';
+export const twoFactorUseAnotherWayLabel = 'Use another way';
+export const twoFactorMethodsSubtitle = 'Choose another way to sign in';
+/** Names the list of the other methods for assistive technology. */
+export const twoFactorMethodsListLabel = 'Other ways to sign in';
+
+/** What each method is called. A user can hold both push methods, so each one says where the notification arrives. */
+export const twoFactorMethodLabels = {
+  totp: 'Authenticator app',
+  email_otp: 'Email code',
+  sms_otp: 'Text message code',
+  passkey: 'Passkey',
+  push_fcm: 'Push notification (mobile app)',
+  push_webpush: 'Push notification (browser)',
+};
+
+/** What each method the sign-in screen can take is called. */
+export const twoFactorSignInMethodLabels = {
+  totp: twoFactorMethodLabels.totp,
+  passkey: twoFactorMethodLabels.passkey,
+  recovery_codes: 'Recovery code',
+};
 
 export type EnrollmentFailure =
   | 'over'
@@ -383,6 +414,7 @@ export const enrollmentFailureFrom = (error: unknown): EnrollmentFailure => {
 
   if (status === 429 || id === 'error.2fa.rate_limit_exceeded') return 'rate_limited';
   if (id === 'error.api.request.2fa_code.invalid' || id === 'error.2fa.recovery_code.invalid') return 'wrong_code';
+  if (id === 'error.2fa.verify.fail.error') return 'wrong_code';
   if (id === 'error.2fa.setup.incomplete') return 'setup_incomplete';
   if (id === 'error.2fa.enrollment.not_allowed') return 'not_allowed';
   if (id === 'error.2fa.setup_link.send_failed') return 'send_failed';

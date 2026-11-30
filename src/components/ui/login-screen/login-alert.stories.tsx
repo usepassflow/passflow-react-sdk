@@ -3,9 +3,10 @@ import { expect, within } from 'storybook/test';
 import { LoginAlert } from './shared';
 
 /**
- * A message under a login form. `error` is announced as an alert with a warning
- * icon; `info` is a neutral note announced as a status. Nothing renders without
- * a message.
+ * A message on a login form. `error` is announced as an alert with a warning
+ * icon: a line of text, or with `layout='banner'` a box of its own.
+ * `info` is a neutral note announced as a status. Nothing renders without a
+ * message.
  */
 const meta = {
   title: 'Components/LoginAlert',
@@ -43,6 +44,19 @@ export const ErrorTone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent("We couldn't send the reset instructions. Try again later.");
+    await expect(canvas.queryByRole('status')).toBeNull();
+  },
+};
+
+/** The second-factor screens show their errors in a box. */
+export const ErrorBanner: Story = {
+  args: {
+    layout: 'banner',
+    message: "The passkey wasn't used. Try again or use another way.",
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent("The passkey wasn't used. Try again or use another way.");
     await expect(canvas.queryByRole('status')).toBeNull();
   },
 };

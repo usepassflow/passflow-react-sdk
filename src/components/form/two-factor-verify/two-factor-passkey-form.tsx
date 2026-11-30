@@ -1,0 +1,109 @@
+import { type FC, useEffect, useRef, useState } from 'react';
+import { LoginScreen, type LoginTwoFactorCodeAlert } from '@/components/ui';
+import type { UseTwoFactorChallengeReturn } from '@/hooks';
+import {
+  getUserFriendlyErrorMessage,
+  isTerminalTwoFactorError,
+  twoFactorBackToSignInLabel,
+  twoFactorPasskeyNotUsedMessage,
+  twoFactorPasskeyPromptingLabel,
+  twoFactorPasskeyRejectedMessage,
+  twoFactorPasskeySubtitle,
+  twoFactorSigningInAsLabel,
+  twoFactorUseAnotherWayLabel,
+  twoFactorUseAnotherWayPrompt,
+  twoFactorUsePasskeyLabel,
+} from '@/utils';
+
+import '@/styles/index.css';
+
+export type TwoFactorPasskeyFormProps = {
+  /** What `useTwoFactorChallenge` returned; its current challenge is the one the passkey answers. */
+  challenge: Pick<UseTwoFactorChallengeReturn, 'verifyPasskey' | 'passkeyPhase' | 'cancelled' | 'errorDetails'>;
+  onSuccess?: () => void;
+  /** Opens the other methods. Absent shows no link. */
+  onUseAnotherWay?: () => void;
+  /** The server ended the sign-in, or locked it for too many attempts. The form still shows why when this is not handled. */
+  onEnded?: (type: 'expired' | 'rate_limited') => void;
+  /** The way out once the passkey cannot be used any more. */
+  onBackToSignIn?: () => void;
+  title?: string;
+  subtitle?: string;
+  /** A note under the form. The form's own alert takes its place. */
+  notice?: string;
+  /** Label of the "trust this device" option, unticked by default. */
+  trustDeviceLabel?: string;
+  /** The server's `device_trust_available` for this sign-in. Only `false` hides the option; absent shows it. */
+  deviceTrustAvailable?: boolean;
+  /** The server's masked account name for this sign-in. Absent shows no account line. */
+  accountHint?: string;
+};
+
+/** Finishes a sign-in with a passkey as the second factor. The browser prompt opens on a press, never by itself. */
+export const TwoFactorPasskeyForm: FC<TwoFactorPasskeyFormProps> = ({
+  challenge: { verifyPasskey, passkeyPhase, cancelled, errorDetails },
+  onSuccess,
+  onUseAnotherWay,
+  onEnded,
+  onBackToSignIn,
+  title = 'Two-Factor Authentication',
+  subtitle = twoFactorPasskeySubtitle,
+  notice,
+  trustDeviceLabel = 'Trust this device',
+  deviceTrustAvailable,
+  accountHint,
+}) => {
+  const [trustDevice, setTrustDevice] = useState(false);
+  const errorType = errorDetails?.type;
+
+  // Once per error, whatever the caller's callback identity does.
+  const onEndedRef = useRef(onEnded);
+  onEndedRef.current = onEnded;
+  useEffect(() => {
+    if (errorType === 'expired' || errorType === 'rate_limited') onEndedRef.current?.(errorType);
+  }, [errorType]);
+
+  const handleAction = async () => {
+    const result = await verifyPasskey(trustDevice ? { trustDevice: true } : undefined);
+    if (result) onSuccess?.();
+  };
+
+  const alert = ((): LoginTwoFactorCodeAlert | undefined => {
+    if (errorDetails) {
+      return {
+        message: errorType === 'invalid_code' ? twoFactorPasskeyRejectedMessage : getUserFriendlyErrorMessage(errorDetails),
+        tone: errorType === 'expired' ? 'info' : 'error',
+      };
+    }
+    if (cancelled) return { message: twoFactorPasskeyNotUsedMessage, tone: 'error' };
+    return notice ? { message: notice, tone: 'info' } : undefined;
+  })();
+
+  const locked = isTerminalTwoFactorError(errorType);
+
+  return (
+    <LoginScreen
+      chrome={{ title, subtitle }}
+      state={{
+        kind: 'two-factor-passkey',
+        account: accountHint ? { prompt: twoFactorSigningInAsLabel, hint: accountHint } : undefined,
+        trustDevice:
+          deviceTrustAvailable === false
+            ? undefined
+            : { label: trustDeviceLabel, checked: trustDevice, onChange: setTrustDevice },
+        phase: passkeyPhase,
+        locked,
+        alert,
+        actionLabel: twoFactorUsePasskeyLabel,
+        busyLabel: passkeyPhase === 'verifying' ? 'Verifying...' : twoFactorPasskeyPromptingLabel,
+        alternate: onUseAnotherWay
+          ? { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: onUseAnotherWay }
+          : undefined,
+        secondaryAction: locked && onBackToSignIn ? { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn } : undefined,
+        autoFocus: true,
+        testId: 'two-factor-passkey',
+        onAction: () => void handleAction(),
+      }}
+    />
+  );
+};

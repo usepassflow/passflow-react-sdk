@@ -16,22 +16,13 @@ export type {
   TwoFactorVerifyRequestV2,
   TwoFactorVerifyResponseV2,
 } from '@passflow/core';
+export type { UseTwoFactorChallengeReturn } from '@/hooks/use-two-factor-challenge';
 export type { AuthErrorScope, AuthFlow, AuthOperation, AuthUiError } from './auth-errors';
 export type { DeviceError, DeviceErrorType } from './device-errors';
 export type { EmailCodeStep, EmailVerificationStep } from './email-verification';
 export type { TwoFactorError, TwoFactorErrorType } from './two-factor-errors';
 
 // React-specific hook return types
-export interface UseTwoFactorChallengeReturn {
-  challenge: import('@passflow/core').TwoFactorChallengeResponse | null;
-  isLoading: boolean;
-  error: Error | null;
-  requestChallenge: (firstFactorMethod?: string) => Promise<void>;
-  verify: (response: string, trustDevice?: boolean) => Promise<void>;
-  switchMethod: (method: import('@passflow/core').TwoFactorMethod) => Promise<void>;
-  selectedMethod: import('@passflow/core').TwoFactorMethod | null;
-}
-
 export interface UseTwoFactorMethodsReturn {
   availableMethods: import('@passflow/core').TwoFactorMethod[];
   registeredMethods: import('@passflow/core').RegisteredTwoFactorMethod[];
