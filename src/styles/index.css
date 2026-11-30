@@ -312,8 +312,11 @@ body {
  * a hint, so it opts out of the fixed single-line height and the capped width
  * the shared sizes impose. Both the multi-line geometry and the pressed state
  * live here, because "which option is chosen" is a state of this component and
- * not of the screen that lists it. Colour, type and spacing stay on the same
- * `--passflow-*` tokens the other variants use.
+ * not of the screen that lists it. Colour, type and spacing stay on
+ * `--passflow-*` tokens. The row's surface, border and hover use the theme
+ * colour tokens (card, input border, input background) and never a fixed
+ * palette value, so the surface changes together with the text colour drawn on
+ * it when a host re-themes.
  */
 .passflow-button--option {
   flex-direction: column;
@@ -324,14 +327,14 @@ body {
   height: auto;
   padding: var(--passflow-spacing-3);
   text-align: left;
-  background-color: var(--passflow-white);
-  border: 1px solid var(--passflow-grey-four);
+  background-color: var(--passflow-card-color);
+  border: 1px solid var(--passflow-input-border-color);
   color: var(--passflow-text-color);
 }
 
 .passflow-button--option:hover,
 .passflow-button--option:focus-visible {
-  background-color: var(--passflow-grey-four);
+  background-color: var(--passflow-input-background-color);
 }
 
 .passflow-button--option[aria-pressed="true"] {
@@ -340,8 +343,8 @@ body {
 
 .passflow-button--option:disabled {
   cursor: not-allowed;
-  background-color: var(--passflow-white);
-  border-color: var(--passflow-grey-four);
+  background-color: var(--passflow-card-color);
+  border-color: var(--passflow-input-border-color);
 }
 
 .passflow-button__option-label {
