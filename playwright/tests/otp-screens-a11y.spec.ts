@@ -63,10 +63,8 @@ const factorStories = [
   ['Methods', 'Switching', 'switching', 'methods'],
   ['Methods', 'SwitchFailed', 'switch-failed', 'methods'],
   ['Methods', 'DarkTheme', 'dark-theme', 'methods'],
-  ['Account', 'TotpAccountHint', 'totp-account-hint', 'code'],
   ['Account', 'RecoveryAccountHint', 'recovery-account-hint', 'code'],
   ['Account', 'SwitchRefused', 'switch-refused', 'code'],
-  ['Account', 'PhoneAccountHint', 'phone-account-hint', 'code'],
 ] as const;
 
 for (const [component, story, slug, screenId] of factorStories) {
