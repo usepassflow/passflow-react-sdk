@@ -1,0 +1,162 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { serverMessageFor, signOutFailedMessage, signOutInfoFailedMessage } from '@/utils/auth-error';
+import { isSafeTarget } from '@/utils/safe-target';
+
+/**
+ * The hosted sign-out confirmation, as a hook.
+ *
+ * The page asks the server what it is signing out of (`GET /oidc/end_session/info`), which also hands back a
+ * one-time `csrf_token` and sets its matching cookie. Confirming posts that token back as a form field
+ * (`POST /oidc/end_session`); the server compares the two, ends the session and answers where to send the browser.
+ * Both calls are same-origin: the server answers them only from the hosted login's own origin.
+ *
+ * `client_id`, `post_logout_redirect_uri` and `state` come from this page's query string and are passed through
+ * untouched, so the server, not the page, decides whether the redirect is allowed.
+ */
+
+/** What GET /oidc/end_session/info answers. */
+export type SignOutInfo = {
+  csrf_token: string;
+  /** Only for a first-party app. */
+  app_name?: string;
+  /** The email, username or phone of the signed-in user, when there is one. */
+  account?: string;
+};
+
+export type SignOutStatus =
+  /** Reading the info. */
+  | 'loading'
+  /** The info could not be read; `retry` reads it again. */
+  | 'info-failed'
+  /** Awaiting the user's decision. `error` holds the last failed sign-out, if any. */
+  | 'ready'
+  /** The sign-out is in flight (with a token refresh before it, after a failed one). */
+  | 'signing-out'
+  /** Signed out; the browser is on its way to `redirect_url`. */
+  | 'redirecting';
+
+export type UseSignOutProps = {
+  status: SignOutStatus;
+  info: SignOutInfo | null;
+  error: string | null;
+  /** Read the info again, after `info-failed`. */
+  retry: () => void;
+  confirm: () => Promise<void>;
+  cancel: () => void;
+};
+
+type SignOutParams = { clientId: string; postLogoutRedirectUri: string; state: string };
+
+const readParams = (): SignOutParams => {
+  const query = new URLSearchParams(window.location.search);
+  return {
+    clientId: query.get('client_id') ?? '',
+    postLogoutRedirectUri: query.get('post_logout_redirect_uri') ?? '',
+    state: query.get('state') ?? '',
+  };
+};
+
+/** `path`, with `name=value` appended only when there is a value. */
+const withQuery = (path: string, name: string, value: string): string =>
+  value ? `${path}?${new URLSearchParams({ [name]: value })}` : path;
+
+const nonEmpty = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
+
+/** Throws on a network failure, a non-2xx answer, unreadable JSON or a missing token. */
+const readInfo = async (clientId: string): Promise<SignOutInfo> => {
+  const res = await fetch(withQuery('/oidc/end_session/info', 'client_id', clientId), {
+    method: 'GET',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) throw new Error(`info ${res.status}`);
+  const data = (await res.json()) as Partial<Record<keyof SignOutInfo, unknown>> | null;
+  const token = nonEmpty(data?.csrf_token);
+  if (!token) throw new Error('info without csrf_token');
+  return { csrf_token: token, app_name: nonEmpty(data?.app_name), account: nonEmpty(data?.account) };
+};
+
+export const useSignOut = (): UseSignOutProps => {
+  const params = useMemo(readParams, []);
+
+  const [status, setStatus] = useState<SignOutStatus>('loading');
+  const [info, setInfo] = useState<SignOutInfo | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // A failed sign-out may have spent or outlived its token, so the next one reads a fresh token first.
+  const tokenStale = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    setError(null);
+    readInfo(params.clientId).then(
+      (data) => {
+        if (cancelled) return;
+        setInfo(data);
+        setStatus('ready');
+      },
+      () => {
+        if (cancelled) return;
+        setError(signOutInfoFailedMessage);
+        setStatus('info-failed');
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [params.clientId, attempt]);
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+  const confirm = useCallback(async (): Promise<void> => {
+    if (!info) return;
+    setStatus('signing-out');
+    setError(null);
+    try {
+      let token = info.csrf_token;
+      if (tokenStale.current) {
+        const fresh = await readInfo(params.clientId);
+        setInfo(fresh);
+        token = fresh.csrf_token;
+        tokenStale.current = false;
+      }
+
+      const body = new URLSearchParams({ confirm: '1', csrf_token: token });
+      if (params.clientId) body.set('client_id', params.clientId);
+      if (params.postLogoutRedirectUri) body.set('post_logout_redirect_uri', params.postLogoutRedirectUri);
+      if (params.state) body.set('state', params.state);
+
+      const res = await fetch('/oidc/end_session', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+      });
+      const data = (await res.json().catch(() => null)) as { redirect_url?: unknown } | null;
+      const redirectUrl = data?.redirect_url;
+      if (res.ok && typeof redirectUrl === 'string' && isSafeTarget(redirectUrl)) {
+        setStatus('redirecting');
+        window.location.href = redirectUrl;
+        return;
+      }
+      tokenStale.current = true;
+      setError(serverMessageFor(data) ?? signOutFailedMessage);
+      setStatus('ready');
+    } catch {
+      tokenStale.current = true;
+      setError(signOutFailedMessage);
+      setStatus('ready');
+    }
+  }, [info, params]);
+
+  const cancel = useCallback((): void => {
+    if (window.history.length > 1) {
+      window.history.back();
+      return;
+    }
+    window.location.href = withQuery('/web/signin', 'app_id', params.clientId);
+  }, [params.clientId]);
+
+  return { status, info, error, retry, confirm, cancel };
+};

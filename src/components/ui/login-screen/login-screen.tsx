@@ -13,6 +13,7 @@ import { LoginPasswordlessApproval } from './passwordless-approval';
 import { LoginPasswordlessWaiting } from './passwordless-waiting';
 import { LoginSecondFactor } from './second-factor';
 import { LoginScreenShell } from './shell';
+import { LoginSignOut } from './sign-out';
 import { LoginSso } from './sso';
 import { LoginStatus } from './status';
 import { LoginTwoFactorCode } from './two-factor-code';
@@ -51,6 +52,8 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
         return <LoginTwoFactorRecoveryCodes {...state} />;
       case 'invitation':
         return <LoginInvitation {...state} />;
+      case 'sign-out':
+        return <LoginSignOut {...state} />;
       case 'general-error':
         return <LoginGeneralError {...state} />;
       case 'consent':

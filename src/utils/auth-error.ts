@@ -205,6 +205,10 @@ export const emailCodeErrorMessage = (error: unknown): string => {
   return emailCodeRestartMessage;
 };
 
+// The sign-out screen.
+export const signOutInfoFailedMessage = "We couldn't load this page. Try again.";
+export const signOutFailedMessage = "We couldn't sign you out. Try again.";
+
 // The tab waiting on a cross-device sign-in.
 export const passwordlessWaitDeniedMessage = 'This sign-in was denied. Start again.';
 export const passwordlessLinkExpiredMessage = 'This link expired. Start again.';

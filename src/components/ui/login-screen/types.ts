@@ -382,6 +382,28 @@ export type LoginInvitationState = {
   onCreateAccount: () => void;
 };
 
+/** Confirming a sign-out: who is signed in, Sign out and Cancel. */
+export type LoginSignOutState = {
+  kind: 'sign-out';
+  /** The email, username or phone of the signed-in user. Omitted: no account line. */
+  account?: string | null;
+  /** The sign-out is in flight: Sign out shows `busyLabel` with a spinner, Cancel is locked. */
+  busy?: boolean;
+  error?: string | null;
+  /** Default `Sign out`. */
+  confirmLabel?: string;
+  /** Default `Signing out…`. */
+  busyLabel?: string;
+  /** Default `Cancel`. */
+  cancelLabel?: string;
+  testId?: string;
+  confirmTestId?: string;
+  cancelTestId?: string;
+  accountTestId?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+};
+
 export type LoginGeneralErrorState = {
   kind: 'general-error';
   message?: string;
@@ -528,6 +550,7 @@ export type LoginScreenState =
   | LoginInvitationState
   | LoginGeneralErrorState
   | LoginConsentState
+  | LoginSignOutState
   | LoginStatusState;
 
 export type LoginScreenProps = {

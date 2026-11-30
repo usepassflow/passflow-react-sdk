@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `SignOutFlow`, the sign-out confirmation as an SDK flow. Mount it on `/web/signout`. It is standalone and needs no `PassflowProvider`. It reads `client_id`, `post_logout_redirect_uri` and `state` from the URL, asks the server who is signed in, and shows "Sign out of <app>?" with the account, Sign out and Cancel. Sign out confirms with the server and follows its redirect. Cancel goes back, or to the app's sign-in page when there is no page to go back to. It calls the server by relative paths, so it works only on the hosted login's own origin.
+- `useSignOut()`, the hook behind it, with the types `SignOutInfo`, `SignOutStatus` and `UseSignOutProps`.
+- The `LoginScreen` state `sign-out` (`LoginSignOutState`) and its Storybook stories.
+
 ## [0.34.0] - 2026-11-30
 
 ### Added

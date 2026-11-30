@@ -30,6 +30,7 @@ export type {
   LoginScreenState,
   LoginSecondFactorMethod,
   LoginSecondFactorState,
+  LoginSignOutState,
   LoginSsoConnection,
   LoginSsoEmailState,
   LoginSsoPickerState,
