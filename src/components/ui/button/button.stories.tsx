@@ -189,3 +189,44 @@ export const OptionDescribed: Story = {
     description: 'Confirm with your device',
   },
 };
+
+/**
+ * `option` on the dark theme, single-line form. The row's surface follows the
+ * theme, so the label keeps its contrast when the text colour turns light.
+ */
+export const OptionDark: Story = {
+  args: { variant: 'option', children: 'Authenticator app' },
+  globals: { theme: 'Dark' },
+};
+
+/** The label and its hint on the dark theme: both lines read against the row. */
+export const OptionMultilineDark: Story = {
+  args: {
+    variant: 'option',
+    children: 'Authenticator app',
+    description: 'Enter the code from your authenticator app',
+  },
+  globals: { theme: 'Dark' },
+};
+
+/** The pressed state on the dark theme: the border marks the current choice. */
+export const OptionPressedDark: Story = {
+  args: {
+    variant: 'option',
+    children: 'Recovery code',
+    description: 'Enter one of your single-use recovery codes',
+    pressed: true,
+  },
+  globals: { theme: 'Dark' },
+};
+
+/** A row that cannot be chosen right now, on the dark theme. */
+export const OptionDisabledDark: Story = {
+  args: {
+    variant: 'option',
+    children: 'SMS code',
+    description: 'Enter the code we texted you',
+    disabled: true,
+  },
+  globals: { theme: 'Dark' },
+};

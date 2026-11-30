@@ -53,6 +53,10 @@ export { type UseTrustedDevicesProps, useTrustedDevices } from './use-trusted-de
 export { type UseTwoFactorChallengeReturn, useTwoFactorChallenge } from './use-two-factor-challenge';
 export { type UseTwoFactorManageProps, useTwoFactorManage } from './use-two-factor-manage';
 export { type UseTwoFactorMethodsReturn, useTwoFactorMethods } from './use-two-factor-methods';
+export {
+  type UseTwoFactorPreferredMethodProps,
+  useTwoFactorPreferredMethod,
+} from './use-two-factor-preferred-method';
 export { type TwoFactorSetupStep, type UseTwoFactorSetupProps, useTwoFactorSetup } from './use-two-factor-setup';
 export { type UseTwoFactorSetupMagicLinkReturn, useTwoFactorSetupMagicLink } from './use-two-factor-setup-magic-link';
 // Two-Factor Authentication hooks

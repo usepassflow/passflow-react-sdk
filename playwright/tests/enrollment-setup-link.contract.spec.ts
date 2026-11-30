@@ -1,12 +1,15 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { rateCopy, screen } from './enrollment-contract.helpers';
+import { corsHeaders, rateCopy, screen } from './enrollment-contract.helpers';
+import { jwt } from './email-verification.helpers';
 import {
   assertLinkRequests, linkBoundary, linkBeginPath, linkConfirmPath, linkSession, linkUrl,
-  openLink, storeExpiredSession, validationPath,
+  openLink, statusPath, storeExpiredSession, validationPath,
 } from './enrollment-link-session.helpers';
 import {
   begin, enterSetupCode, expectCodes, failure, ok, showCodes,
 } from './enrollment-runtime.helpers';
+import { waitForStoryRendered } from './storybook.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 
@@ -133,7 +136,7 @@ test('TEST-L5 REQ-14 server-error Try Again explicitly validates again despite t
 // GET /user/me is optional, but must never use the link bearer when it occurs.
 for (const cookieStatus of [200, 401] as const) {
   test(`TEST-L6 REQ-14 persisted cookie mode permits GET user/me ${cookieStatus} only without Authorization`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('passflow_delivery_mode', 'cookie'));
+    await page.addInitScript(() => localStorage.setItem('passflow_delivery_mode:test_app_id', 'cookie'));
     const requests = await linkBoundary(page, { cookieStatus });
     await openLink(page);
     assertLinkRequests(requests, { phase: 'mount', cookieException: true });
@@ -144,3 +147,114 @@ for (const cookieStatus of [200, 401] as const) {
     assertLinkRequests(requests, { phase: 'confirmed', cookieException: true });
   });
 }
+
+// A link an administrator sent to replace the authenticator: validation answers reset: true.
+const replaceTitle = 'Set Up a New Authenticator';
+const replaceSubtitle = 'Your administrator sent you this link to replace your authenticator app.';
+const enrolledCopy = 'Two-factor authentication is on for your account.';
+const linkAnswer = { session_token: linkSession, user_id: 'link-user', expires_in: 300, app_id: 'link-app' };
+const resetValidated = ok({ ...linkAnswer, reset: true });
+
+// A live session in this browser, as an app's own signed-in page holds it.
+const signedIn = (page: Page) =>
+  page.addInitScript(
+    ([access, refresh, id]) => {
+      window.localStorage.setItem('access', access);
+      window.localStorage.setItem('refresh', refresh);
+      window.localStorage.setItem('id_token', id);
+    },
+    [
+      jwt({ type: 'access', aud: ['test_app_id'], email: 'user@example.com' }),
+      jwt({ type: 'refresh' }),
+      jwt({ type: 'id_token', email: 'user@example.com' }),
+    ] as const,
+  );
+
+// The user behind a replacement link is enrolled: a status read would say so.
+const statusSaysEnrolled = (page: Page) =>
+  page.route('**' + statusPath, async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: corsHeaders });
+      return;
+    }
+    await route.fulfill({
+      headers: corsHeaders, json: { enabled: true, policy: 'required', recovery_codes_remaining: 8 },
+    });
+  });
+
+test('TEST-L8 a replacement link opens the new-authenticator start with no status read, signed out', async ({ page }) => {
+  const requests = await linkBoundary(page, { validation: resetValidated });
+  await statusSaysEnrolled(page);
+  await page.goto(linkUrl);
+
+  await expect(screen(page, 'setup-start')).toBeVisible();
+  await expect(page.getByText(replaceTitle, { exact: true })).toBeVisible();
+  await expect(page.getByText(replaceSubtitle, { exact: true })).toBeVisible();
+  await expect(screen(page, 'setup-enrolled')).toHaveCount(0);
+  await expect(page.getByText(enrolledCopy, { exact: true })).toHaveCount(0);
+  assertLinkRequests(requests, { phase: 'mount' });
+
+  await begin(page);
+  await expect(page.getByRole('img', { name: '2FA QR Code', exact: true })).toBeVisible();
+  expect(requests.filter((r) => r.path === statusPath)).toEqual([]);
+  expect(requests.find((r) => r.path === linkBeginPath)?.authorization).toBe('Bearer ' + linkSession);
+});
+
+test('TEST-L9 control: a signed-in browser on a plain link reads the status and shows the enrolled screen', async ({ page }) => {
+  await signedIn(page);
+  const requests = await linkBoundary(page);
+  await statusSaysEnrolled(page);
+  await page.goto(linkUrl);
+
+  await expect(screen(page, 'setup-enrolled')).toBeVisible();
+  await expect(page.getByText(enrolledCopy, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Get Started', exact: true })).toHaveCount(0);
+  await expect(page.getByText(replaceTitle, { exact: true })).toHaveCount(0);
+  expect(requests.filter((r) => r.path === statusPath).length).toBeGreaterThanOrEqual(1);
+});
+
+test('TEST-L10 a replacement link opens the new-authenticator start with no status read, in a signed-in browser', async ({ page }) => {
+  await signedIn(page);
+  const requests = await linkBoundary(page, { validation: resetValidated });
+  await statusSaysEnrolled(page);
+  await page.goto(linkUrl);
+
+  await expect(screen(page, 'setup-start')).toBeVisible();
+  await expect(page.getByText(replaceTitle, { exact: true })).toBeVisible();
+  await expect(page.getByText(replaceSubtitle, { exact: true })).toBeVisible();
+  await expect(screen(page, 'setup-enrolled')).toHaveCount(0);
+  await expect(page.getByText(enrolledCopy, { exact: true })).toHaveCount(0);
+
+  await begin(page);
+  await expect(page.getByRole('img', { name: '2FA QR Code', exact: true })).toBeVisible();
+  await enterSetupCode(page);
+  await expectCodes(page);
+  await expect(screen(page, 'setup-enrolled')).toHaveCount(0);
+  expect(requests.filter((r) => r.path === statusPath)).toEqual([]);
+  // The link session, not the stored one, sets up the new authenticator.
+  for (const path of [linkBeginPath, linkConfirmPath]) {
+    const sent = requests.filter((r) => r.path === path);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.authorization).toBe('Bearer ' + linkSession);
+  }
+});
+
+test('TEST-L11 a plain link keeps the usual start copy', async ({ page }) => {
+  await linkBoundary(page);
+  await openLink(page);
+
+  await expect(page.getByRole('button', { name: 'Get Started', exact: true })).toBeEnabled();
+  await expect(page.getByText(replaceTitle, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(replaceSubtitle, { exact: true })).toHaveCount(0);
+});
+
+test('TEST-L12 the replace-start story shows the replacement copy and Get Started', async ({ page }) => {
+  const storybookUrl = process.env.STORYBOOK_URL ?? 'http://localhost:6107';
+  await page.goto(storybookUrl + '/iframe.html?id=components-loginscreen--two-factor-setup-start-replace&viewMode=story');
+  await waitForStoryRendered(page);
+
+  await expect(screen(page, 'setup-start')).toBeVisible();
+  await expect(page.getByText(replaceTitle, { exact: true })).toBeVisible();
+  await expect(page.getByText(replaceSubtitle, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Get Started', exact: true })).toBeEnabled();
+});

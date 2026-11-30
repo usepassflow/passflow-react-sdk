@@ -1,0 +1,85 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, within } from 'storybook/test';
+import { twoFactorRecoverySubtitle, twoFactorSigningInAsLabel } from '@/utils';
+import { LoginScreen } from './login-screen';
+import type { LoginTwoFactorCodeAccount, LoginTwoFactorCodeState } from './types';
+
+/** Code entry at sign-in that names the account the code is for. The copy is what the forms pass. */
+const meta = {
+  title: 'Components/LoginScreen/Two Factor Account',
+  component: LoginScreen,
+  parameters: {
+    controls: { disable: true },
+  },
+} satisfies Meta<typeof LoginScreen>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const emailAccount: LoginTwoFactorCodeAccount = { prompt: twoFactorSigningInAsLabel, hint: 'h***@example.com' };
+const phoneAccount: LoginTwoFactorCodeAccount = { prompt: twoFactorSigningInAsLabel, hint: '***-***-1234' };
+
+const common = {
+  kind: 'two-factor-code',
+  code: '',
+  trustDevice: { label: 'Trust this device', checked: false, onChange: fn() },
+  canSubmit: false,
+  submitLabel: 'Verify',
+  busyLabel: 'Verifying...',
+  testId: 'two-factor-code',
+  onCodeChange: fn(),
+  onSubmit: fn(),
+} as const;
+
+const totpCode = (account: LoginTwoFactorCodeAccount): LoginTwoFactorCodeState => ({
+  ...common,
+  factor: { type: 'totp', digits: 6 },
+  label: 'Verification code',
+  alternate: { prompt: 'Lost your device?', label: 'Use recovery code', onClick: fn() },
+  account,
+});
+
+const recoveryCode = (account: LoginTwoFactorCodeAccount): LoginTwoFactorCodeState => ({
+  ...common,
+  factor: { type: 'recovery', placeholder: 'XXXX-XXXX-XXXX' },
+  label: 'Recovery Code',
+  alternate: { prompt: 'Have your device?', label: 'Use authenticator code', onClick: fn() },
+  account,
+});
+
+const totpChrome = {
+  title: 'Two-Factor Authentication',
+  subtitle: 'Enter the 6-digit code from your authenticator app',
+};
+
+/** The masked email sits above the trust switch and the boxes. */
+export const TotpAccountHint: Story = {
+  args: { chrome: totpChrome, state: totpCode(emailAccount) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('h***@example.com')).toBeVisible();
+    await expect(canvas.getByTestId('two-factor-code')).toHaveTextContent('Signing in as h***@example.com');
+  },
+};
+
+/** The recovery entry names the same account. */
+export const RecoveryAccountHint: Story = {
+  args: {
+    chrome: { title: 'Use Recovery Code', subtitle: twoFactorRecoverySubtitle },
+    state: recoveryCode(emailAccount),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('two-factor-code')).toHaveTextContent('Signing in as h***@example.com');
+    await expect(canvas.getByText(twoFactorRecoverySubtitle)).toBeVisible();
+  },
+};
+
+/** An account known by its phone number: the server leaves the last four digits. */
+export const PhoneAccountHint: Story = {
+  args: { chrome: totpChrome, state: totpCode(phoneAccount) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('two-factor-code')).toHaveTextContent('Signing in as ***-***-1234');
+  },
+};
