@@ -17,18 +17,27 @@ const isDark = ({ color_scheme }: LoginWebAppTheme): boolean =>
   color_scheme === 'dark' || (color_scheme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
 /**
- * The look of the app named by `app_id` in this page's query string, for a screen outside PassflowProvider.
+ * The look of the app `appId`, for a screen outside PassflowProvider.
  *
  * Writes the theme's variables onto the document root and returns the rest for the screen's chrome. Empty until the
- * theme is read, and for good when there is no `app_id` or the theme cannot be read: that is the default look.
+ * theme is read, and for good when there is no `appId` or the theme cannot be read: that is the default look.
  */
-export const useSignOutLook = (): SignOutLook => {
+export const useSignOutLook = (appId: string | undefined): SignOutLook => {
   const [theme, setTheme] = useState<LoginWebAppTheme | null>(null);
 
   useEffect(() => {
-    const appId = new URLSearchParams(window.location.search).get('app_id');
-    if (appId) readTheme(appId).then(setTheme, () => undefined);
-  }, []);
+    if (!appId) return;
+    let cancelled = false;
+    readTheme(appId).then(
+      (read) => {
+        if (!cancelled) setTheme(read);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [appId]);
 
   const style = theme && (isDark(theme) ? theme.dark_style : theme.light_style);
 

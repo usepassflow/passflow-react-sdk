@@ -2,6 +2,16 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.38.0] - 2026-11-30
+
+### Changed
+
+- `SignOutFlow` takes its look from the `app_id` that `GET /oidc/end_session/info` answers, and reads that app's settings once the info has answered. An empty `app_id` is the default look. A server that does not send the field keeps the look of the URL's `app_id`. The loading state, and the error shown when the info cannot be read, have the default look. Cancel is unchanged.
+
+### Added
+
+- `SignOutInfo.app_id`.
+
 ## [0.37.1] - 2026-11-30
 
 ### Fixed

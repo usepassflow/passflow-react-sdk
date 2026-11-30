@@ -61,7 +61,7 @@ describe('useSignOutLook', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    openAt('?app_id=login-app&client_id=third-party');
+    openAt('?app_id=url-app&client_id=third-party');
     prefersDark(false);
   });
 
@@ -72,9 +72,9 @@ describe('useSignOutLook', () => {
     document.documentElement.removeAttribute('style');
   });
 
-  it('reads the settings of the app in app_id once, whatever client_id says', async () => {
+  it('reads the settings of the given app once, whatever the URL says', async () => {
     fetchMock.mockResolvedValue(reply({ login_app_theme: theme() }));
-    const { result, rerender } = renderHook(() => useSignOutLook());
+    const { result, rerender } = renderHook(() => useSignOutLook('login-app'));
 
     expect(result.current).toEqual({});
     await waitFor(() => expect(result.current).toEqual(lightLook));
@@ -99,7 +99,7 @@ describe('useSignOutLook', () => {
   ])('a color scheme that is %s picks the style and puts its colours on <html>', async (_name, scheme, dark, look, style) => {
     prefersDark(dark);
     fetchMock.mockResolvedValue(reply({ login_app_theme: theme({ color_scheme: scheme }) }));
-    const { result } = renderHook(() => useSignOutLook());
+    const { result } = renderHook(() => useSignOutLook('login-app'));
 
     await waitFor(() => expect(result.current).toEqual(look));
     expect(cssVariable('--passflow-primary-color')).toBe(style.primary_color);
@@ -110,19 +110,34 @@ describe('useSignOutLook', () => {
     fetchMock.mockResolvedValue(
       reply({ login_app_theme: theme({ application_name: undefined, remove_passflow_logo: false }) }),
     );
-    const { result } = renderHook(() => useSignOutLook());
+    const { result } = renderHook(() => useSignOutLook('login-app'));
 
     await waitFor(() => expect(result.current.customLogoAlt).toBe('Application logo'));
     expect(result.current.removeBranding).toBe(false);
   });
 
-  it.each(['', '?client_id=third-party', '?app_id='])('reads nothing and has no look at "%s"', async (search) => {
-    openAt(search);
-    const { result } = renderHook(() => useSignOutLook());
+  it.each([undefined, ''])('reads nothing and has no look for the app id %j', async (appId) => {
+    const { result } = renderHook(() => useSignOutLook(appId));
     await settle();
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(result.current).toEqual({});
+  });
+
+  it('reads the look when the app id becomes known', async () => {
+    fetchMock.mockResolvedValue(reply({ login_app_theme: theme() }));
+    const { result, rerender } = renderHook(({ appId }) => useSignOutLook(appId), {
+      initialProps: { appId: undefined as string | undefined },
+    });
+    await settle();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    rerender({ appId: 'login-app' });
+
+    await waitFor(() => expect(result.current).toEqual(lightLook));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit | undefined];
+    expect(new Headers(init?.headers).get('X-Passflow-ClientID')).toBe('login-app');
   });
 
   it.each<[string, () => Promise<Response>]>([
@@ -135,7 +150,7 @@ describe('useSignOutLook', () => {
     ['a null theme', async () => reply({ login_app_theme: null })],
   ])('has no look after %s, and throws nothing', async (_name, answer) => {
     fetchMock.mockImplementation(answer);
-    const { result } = renderHook(() => useSignOutLook());
+    const { result } = renderHook(() => useSignOutLook('login-app'));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await settle();
 
