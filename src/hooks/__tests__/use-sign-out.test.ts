@@ -358,6 +358,16 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('/web/signin?app_id=login-app');
     });
 
+    it('encodes app_id in the sign-in address', async () => {
+      stubLocation('?app_id=a%26b%3Dc');
+      stubHistory(1);
+      const { result } = await mountReady();
+
+      act(() => result.current.cancel());
+
+      expect(window.location.href).toBe('/web/signin?app_id=a%26b%3Dc');
+    });
+
     it.each(['', '?client_id=third-party'])('opens the plain sign-in page without app_id, at "%s"', async (search) => {
       stubLocation(search);
       stubHistory(1);
