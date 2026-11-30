@@ -144,6 +144,20 @@ pnpm test:ui
 
 Both scripts start their own demo app on port 5173 and build Storybook and serve it on port 6107, and never reuse a running server, so the run fails if either port is taken. `pnpm test` uses the economical headless configuration, while `pnpm test:ui` retains traces and a final full-page screenshot for every successful test. Select a runnable leaf test in Playwright UI to inspect its action timeline, DOM snapshots, and screenshot attachment. Tests live in `playwright/tests`; component-state tests render the real Storybook stories rather than recreating components in a test-only harness. Vitest remains for non-visual hooks, controllers, and utility logic.
 
+## Releasing
+
+1. On the release pull request's branch, run the UI suite in CI: start the **Lint, Test, Build** workflow by hand on that branch and wait for its `ui` job.
+2. Run `pnpm test:ui` and look at these screens, in the light theme and, where the list says so, the dark one. Open a test to see its screenshot, or a step of it to see that screen:
+   - `login-screen.spec.ts`, "renders and audits every catalogued state": sign-in, sign-up, email code, new password, invitation, consent, device and CLI sign-in, errors, two-factor code, setup and recovery codes (light; dark for sign-in, email code and two-factor)
+   - `login-screen-sso.spec.ts`: company sign-in (light and dark)
+   - `two-factor-stories.spec.ts`: passkey and method list (light and dark), account line
+   - `two-factor-preferred-method.spec.ts`: preferred method (light and dark)
+   - `sign-out.spec.ts`: sign-out (light and dark)
+   - `passwordless-waiting.spec.ts` and `consent-url-client.spec.ts` (light)
+   - For a screen without a dark test, switch the theme in `pnpm storybook`.
+3. Write "checked by &lt;name&gt;" with the date and the version in the release pull request, and merge it.
+4. Only then push the signed `v*` tag. The publish workflow runs the UI suite again before it publishes. If it fails after the tag, the tag stays and nothing is published: fix it and release a new version.
+
 ## Installation
 
 ```bash
