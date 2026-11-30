@@ -292,7 +292,7 @@ test.describe('LoginScreen Storybook catalog', () => {
 
     const selectedFlag = page.locator('[data-country-flag]').first();
     await expect(selectedFlag).toBeVisible();
-    await expect(selectedFlag).toHaveCSS('background-image', /flags\.png/);
+    await expect(selectedFlag).toHaveCSS('background-image', /flags[\w-]*\.png/);
     await page.getByRole('button', { name: /Select country/i }).click();
     await expect(page.locator('[role="option"] [data-country-flag]').first()).toBeVisible();
     await expect(page.locator('[role="option"] .passflow-country-flag--fallback')).toHaveCount(0);
