@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { appOrigin, corsHeaders, onState, screen } from './enrollment-contract.helpers';
+import { chooseRecoveryMethod, appOrigin, corsHeaders, factorChallenge, factorPaths, onFactorPost, screen } from './enrollment-contract.helpers';
 import { land, ok, respond, runtime } from './enrollment-runtime.helpers';
 import { waitForStoryRendered } from './storybook.helpers';
 
@@ -47,17 +47,21 @@ test.describe('account hint stories', () => {
 });
 
 test.describe('sign-in verify screen', () => {
-  const verifyAnswers = (page: Page, body: Record<string, unknown>) =>
-    onState(page, (route) => respond(route, ok({ enrollment: 'verify', ...body })));
+  const verifyAnswers = async (page: Page, account_hint: string) => {
+    await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(factorChallenge({ account_hint }))));
+    await onFactorPost(page, factorPaths.alternative, (route) => respond(route, ok(factorChallenge({
+      account_hint, challenge_id: 'recovery-factor-challenge', method: 'recovery_codes', alternative_methods: ['totp'],
+    }))));
+  };
 
   test('REQ-1 the authenticator screen and the recovery screen both name the account', async ({ page }) => {
     await runtime(page, 'verify');
-    await verifyAnswers(page, { account_hint: 'h***@example.com' });
+    await verifyAnswers(page, 'h***@example.com');
     await land(page, 'verify');
 
     await expect(page.getByText(emailHint, { exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Use recovery code', exact: true }).click();
+    await chooseRecoveryMethod(page);
     await expect(page.getByRole('textbox', { name: 'Recovery Code', exact: true })).toBeVisible();
     await expect(page.getByText(emailHint, { exact: true })).toBeVisible();
   });
@@ -69,7 +73,7 @@ test.describe('sign-in verify screen', () => {
     await expect(screen(page, 'verify').getByRole('textbox')).toBeVisible();
     await expect(page.getByText(/Signing in as/)).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Use recovery code', exact: true }).click();
+    await chooseRecoveryMethod(page);
     await expect(page.getByRole('textbox', { name: 'Recovery Code', exact: true })).toBeVisible();
     await expect(page.getByText(/Signing in as/)).toHaveCount(0);
   });

@@ -299,6 +299,8 @@ export type LoginTwoFactorCodeState = {
   account?: LoginTwoFactorCodeAccount;
   /** Absent when this sign-in may not ask to trust the device: the switch is gone. */
   trustDevice?: LoginTwoFactorTrustDevice;
+  /** A line under the trust switch that also describes the code field. */
+  note?: string;
   /** A check is in flight: the code, the switch and every action are locked, and Verify shows `busyLabel`. */
   busy?: boolean;
   canSubmit: boolean;
@@ -314,6 +316,54 @@ export type LoginTwoFactorCodeState = {
   testId?: string;
   onCodeChange: (code: string) => void;
   onSubmit: () => void;
+};
+
+/** `prompting`: the browser is asking for the passkey. `verifying`: the server is checking the answer. */
+export type LoginTwoFactorPasskeyPhase = 'idle' | 'prompting' | 'verifying';
+
+/** Asking for a passkey as the second factor. All copy comes through props. */
+export type LoginTwoFactorPasskeyState = {
+  kind: 'two-factor-passkey';
+  /** The account this sign-in belongs to, masked by the server. */
+  account?: LoginTwoFactorCodeAccount;
+  /** Absent when this sign-in may not ask to trust the device: the switch is gone. */
+  trustDevice?: LoginTwoFactorTrustDevice;
+  /** Any phase but `idle` locks the switch and every action, and the passkey button shows `busyLabel`. */
+  phase: LoginTwoFactorPasskeyPhase;
+  /** The passkey cannot be used any more: the switch is disabled, and the passkey button and `alternate` are gone. */
+  locked?: boolean;
+  alert?: LoginTwoFactorCodeAlert;
+  actionLabel: string;
+  busyLabel: string;
+  alternate?: LoginTwoFactorCodeAlternate;
+  /** The way out. It stays when `locked`. */
+  secondaryAction?: LoginScreenAction;
+  testId?: string;
+  onAction: () => void;
+};
+
+/** A second factor the method list can offer, named as the server names it. */
+export type LoginTwoFactorMethodId = 'totp' | 'passkey' | 'recovery_codes';
+
+export type LoginTwoFactorMethodOption = {
+  id: LoginTwoFactorMethodId;
+  label: string;
+  description?: string;
+};
+
+/** The other second factors to choose from. All copy comes through props. */
+export type LoginTwoFactorMethodsState = {
+  kind: 'two-factor-methods';
+  /** Names the list for assistive technology. */
+  label: string;
+  options: readonly LoginTwoFactorMethodOption[];
+  /** The method being switched to: its row shows a spinner, and every row and `secondaryAction` are locked. */
+  busyId?: LoginTwoFactorMethodId;
+  error?: string | null;
+  /** The way back. */
+  secondaryAction?: LoginScreenAction;
+  testId?: string;
+  onSelect: (id: LoginTwoFactorMethodId) => void;
 };
 
 /** Enrolment before anything was requested from the server. */
@@ -531,6 +581,8 @@ export type LoginScreenState =
   | LoginDeviceApprovalState
   | LoginSecondFactorState
   | LoginTwoFactorCodeState
+  | LoginTwoFactorMethodsState
+  | LoginTwoFactorPasskeyState
   | LoginTwoFactorSetupState
   | LoginTwoFactorRecoveryCodesState
   | LoginInvitationState

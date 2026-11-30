@@ -2,6 +2,30 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+Tested with Passflow server v0.89.0. The sign-in now calls `POST /v2/auth/2fa/challenge`, so the server must have that route.
+
+### Added
+
+- `TwoFactorVerifyFlow` offers every second factor the user can use in this browser: the authenticator app, a passkey, or a recovery code. It opens on the method the server suggests, and **Use another way** lists the others. Email, SMS and push are not offered, and a passkey is offered only where the browser supports WebAuthn.
+- A passkey as the second factor. The prompt opens only after **Use your passkey** is pressed. A prompt that ends without a passkey sends nothing to the server, and a passkey the server rejects leaves the screen usable. `TwoFactorPasskeyForm` is the form, and it takes what `useTwoFactorChallenge()` returned as `challenge`.
+- `useTwoFactorChallenge()` returns `verifyPasskey`, `passkeyPhase`, `cancelled`, `errorDetails`, `offeredMethods` and `clearError`. `webauthn_options` is read both as JSON text and as an object. The types `TwoFactorSignInMethod`, `TwoFactorPasskeyPhase` and `TwoFactorChallengeResult` are exported.
+- `TwoFactorVerifyForm` and `TwoFactorRecoveryForm` take `onUseAnotherWay` and `notice`.
+- `LoginScreen` takes the states `two-factor-passkey` and `two-factor-methods`, and the two-factor code state takes `note`. Storybook has the new states.
+- The recovery-code screen says that a one-time code from an administrator does not trust the device. It shows while **Trust this device** is offered.
+
+### Changed
+
+- `TwoFactorVerifyFlow` sends one challenge request when it opens, so its first screen waits for that answer. Its links **Use recovery code** and **Use authenticator code** are replaced by **Use another way**. `TwoFactorVerifyForm` and `TwoFactorRecoveryForm` on their own keep theirs.
+- `requestChallenge()` and `switchMethod()` of `useTwoFactorChallenge()` resolve `{ ok: true, challenge }` or `{ ok: false, error }`. They resolved nothing before.
+- A switch of method that the server limits (429) leaves the current method usable, with a note under it. A limited challenge request ends the sign-in, as a limited verify does.
+- The exported type `UseTwoFactorChallengeReturn` is the hook's real return type. It was an older copy.
+
+### Fixed
+
+- `error.2fa.verify.fail.error` reads as a wrong answer. It no longer ends the sign-in.
+
 ## [0.35.0] - 2026-11-30
 
 The new parts need Passflow server v0.84.1 or later. Without `account_hint` and `suggested_method` in its answers, the sign-in screens show no account line and `useTwoFactorChallenge()` lists the challenge's own method first. `TwoFactorPreferredMethodForm` needs the preferred-method routes: without them it shows that the methods could not be loaded.

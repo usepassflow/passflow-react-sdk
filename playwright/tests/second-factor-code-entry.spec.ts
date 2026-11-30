@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { chooseRecoveryMethod } from './enrollment-contract.helpers';
 import { expectSignedIn, tokens } from './email-verification.helpers';
 import { endpoint, failure, land, ok, runtime } from './enrollment-runtime.helpers';
 import { waitForStoryRendered } from './storybook.helpers';
@@ -40,7 +41,7 @@ test('device-verify second factor hint names no fixed code length', async ({ pag
 test('recovery code field shows the twelve-character code format', async ({ page }) => {
   await runtime(page, 'verify');
   await land(page, 'verify');
-  await page.getByRole('button', { name: 'Use recovery code', exact: true }).click();
+  await chooseRecoveryMethod(page);
 
   await expect(page.getByRole('textbox', { name: 'Recovery Code', exact: true })).toHaveAttribute(
     'placeholder',
@@ -55,7 +56,7 @@ const recoveryField = (page: Page) => page.getByRole('textbox', { name: 'Recover
 
 const openRecovery = async (page: Page) => {
   await land(page, 'verify');
-  await page.getByRole('button', { name: 'Use recovery code', exact: true }).click();
+  await chooseRecoveryMethod(page);
   await expect(recoveryField(page)).toBeVisible();
 };
 
@@ -64,7 +65,7 @@ test('REQ-4 recovery screen says a one-time code from the administrator works to
   await land(page, 'verify');
   await expect(page.getByText(recoverySubtitle, { exact: true })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Use recovery code', exact: true }).click();
+  await chooseRecoveryMethod(page);
 
   await expect(recoveryField(page)).toBeVisible();
   await expect(page.getByText(recoverySubtitle, { exact: true })).toBeVisible();

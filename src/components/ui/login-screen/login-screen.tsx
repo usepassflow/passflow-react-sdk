@@ -16,6 +16,8 @@ import { LoginScreenShell } from './shell';
 import { LoginSso } from './sso';
 import { LoginStatus } from './status';
 import { LoginTwoFactorCode } from './two-factor-code';
+import { LoginTwoFactorMethods } from './two-factor-methods';
+import { LoginTwoFactorPasskey } from './two-factor-passkey';
 import { LoginTwoFactorRecoveryCodes } from './two-factor-recovery-codes';
 import { LoginTwoFactorSetup } from './two-factor-setup';
 import type { LoginScreenProps } from './types';
@@ -45,6 +47,10 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
         return <LoginSecondFactor {...state} />;
       case 'two-factor-code':
         return <LoginTwoFactorCode {...state} />;
+      case 'two-factor-methods':
+        return <LoginTwoFactorMethods {...state} />;
+      case 'two-factor-passkey':
+        return <LoginTwoFactorPasskey {...state} />;
       case 'two-factor-setup':
         return <LoginTwoFactorSetup {...state} />;
       case 'two-factor-recovery-codes':

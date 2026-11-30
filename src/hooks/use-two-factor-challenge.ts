@@ -1,14 +1,40 @@
 import type { TwoFactorChallengeResponse, TwoFactorMethod, TwoFactorVerifyResponseV2 } from '@passflow/core';
-import { useCallback, useState } from 'react';
+import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
+import { useCallback, useMemo, useState } from 'react';
+import type { TwoFactorError } from '@/types/two-factor-errors';
+import { twoFactorTryAgainMessage } from '@/utils/auth-error';
+import { classifyTwoFactorError } from '@/utils/classify-two-factor-error';
 import { usePassflow } from './use-passflow';
+
+/** A second factor the sign-in screen can take. */
+export type TwoFactorSignInMethod = Extract<TwoFactorMethod, 'totp' | 'passkey' | 'recovery_codes'>;
+
+/** `prompting`: the browser is asking for the passkey. `verifying`: the server is checking the answer. */
+export type TwoFactorPasskeyPhase = 'idle' | 'prompting' | 'verifying';
+
+/** What a challenge request or a switch came to, for the caller that awaited it. */
+export type TwoFactorChallengeResult =
+  | { ok: true; challenge: TwoFactorChallengeResponse }
+  | { ok: false; error: TwoFactorError };
 
 export type UseTwoFactorChallengeReturn = {
   challenge: TwoFactorChallengeResponse | null;
   isLoading: boolean;
   error: Error | null;
-  requestChallenge: (firstFactorMethod?: string) => Promise<void>;
+  /** `error`, classified from the server's error id and status. */
+  errorDetails: TwoFactorError | null;
+  requestChallenge: (firstFactorMethod?: string) => Promise<TwoFactorChallengeResult>;
   verify: (response: string, trustDevice?: boolean) => Promise<TwoFactorVerifyResponseV2 | null>;
-  switchMethod: (method: TwoFactorMethod) => Promise<void>;
+  /**
+   * Asks the browser for the challenge's passkey and verifies it. It prompts, so call it from a press.
+   * Resolves `null` when the browser gave no passkey (`cancelled`, nothing was sent) or the check failed (`error`).
+   */
+  verifyPasskey: (options?: { trustDevice?: boolean }) => Promise<TwoFactorVerifyResponseV2 | null>;
+  /** The step `verifyPasskey` is at. */
+  passkeyPhase: TwoFactorPasskeyPhase;
+  /** The last `verifyPasskey` got no passkey from the browser: cancelled, timed out, or none here. */
+  cancelled: boolean;
+  switchMethod: (method: TwoFactorMethod) => Promise<TwoFactorChallengeResult>;
   selectedMethod: TwoFactorMethod | null;
   /** The method the current challenge says to offer first; after a switch, the one the switch answered with. */
   suggestedMethod: TwoFactorMethod | null;
@@ -16,6 +42,10 @@ export type UseTwoFactorChallengeReturn = {
   accountHint: string | null;
   /** Every method the current challenge can be answered with, the suggestion first. */
   methods: TwoFactorMethod[];
+  /** The other methods the sign-in screen can take in this browser, the suggestion first. */
+  offeredMethods: TwoFactorSignInMethod[];
+  /** Forgets `error` and `cancelled`, and keeps the challenge. */
+  clearError: () => void;
   reset: () => void;
 };
 
@@ -24,6 +54,31 @@ export const challengeMethods = (challenge: TwoFactorChallengeResponse | null): 
   challenge
     ? [...new Set([challenge.suggested_method ?? challenge.method, challenge.method, ...(challenge.alternative_methods ?? [])])]
     : [];
+
+/** Whether the sign-in screen can take the method in this browser. */
+export const isSignInMethod = (method: TwoFactorMethod): method is TwoFactorSignInMethod =>
+  method === 'totp' ||
+  method === 'recovery_codes' ||
+  (method === 'passkey' && typeof window !== 'undefined' && Boolean(window.PublicKeyCredential));
+
+const PASSKEY_OPTION_KEYS = ['challenge', 'rpId', 'userVerification', 'timeout', 'allowCredentials'] as const;
+
+/**
+ * The browser's request options from `webauthn_options`, which is an object or the JSON text of one; null when it is
+ * neither. Only fields that are WebAuthn request options pass: the text also carries the server's own.
+ */
+const passkeyOptionsFrom = (raw: unknown): PublicKeyCredentialRequestOptionsJSON | null => {
+  try {
+    const source = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Record<string, unknown> | null | undefined;
+    if (typeof source?.challenge !== 'string') return null;
+    const entries = PASSKEY_OPTION_KEYS.map((key) => [key, source[key]] as const);
+    return Object.fromEntries(
+      entries.filter(([, value]) => value !== undefined && value !== null),
+    ) as unknown as PublicKeyCredentialRequestOptionsJSON;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Hook to manage the v2 two-factor challenge flow with multi-method support
@@ -34,11 +89,18 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
   const [selectedMethod, setSelectedMethod] = useState<TwoFactorMethod | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
+  const [passkeyPhase, setPasskeyPhase] = useState<TwoFactorPasskeyPhase>('idle');
+  const [cancelled, setCancelled] = useState<boolean>(false);
+
+  const clearError = useCallback(() => {
+    setError(null);
+    setCancelled(false);
+  }, []);
 
   const requestChallenge = useCallback(
-    async (firstFactorMethod?: string): Promise<void> => {
+    async (firstFactorMethod?: string): Promise<TwoFactorChallengeResult> => {
       setIsLoading(true);
-      setError(null);
+      clearError();
 
       try {
         const response = await passflow.twoFactor.requestChallenge({
@@ -46,14 +108,16 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
         });
         setChallenge(response);
         setSelectedMethod(response.method);
+        return { ok: true, challenge: response };
       } catch (e) {
         setError(e as Error);
         setChallenge(null);
+        return { ok: false, error: classifyTwoFactorError(e) };
       } finally {
         setIsLoading(false);
       }
     },
-    [passflow],
+    [passflow, clearError],
   );
 
   const verify = useCallback(
@@ -64,7 +128,7 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
       }
 
       setIsLoading(true);
-      setError(null);
+      clearError();
 
       try {
         const result = await passflow.twoFactor.verifyV2({
@@ -81,18 +145,60 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
         setIsLoading(false);
       }
     },
-    [passflow, challenge, selectedMethod],
+    [passflow, challenge, selectedMethod, clearError],
   );
 
-  const switchMethod = useCallback(
-    async (method: TwoFactorMethod): Promise<void> => {
-      if (!challenge?.challenge_id) {
-        setError(new Error('No active challenge session'));
-        return;
+  const verifyPasskey = useCallback(
+    async ({ trustDevice = false }: { trustDevice?: boolean } = {}): Promise<TwoFactorVerifyResponseV2 | null> => {
+      clearError();
+      const optionsJSON = passkeyOptionsFrom(challenge?.webauthn_options);
+      if (!challenge?.challenge_id || !optionsJSON) {
+        setError(new Error(twoFactorTryAgainMessage));
+        return null;
       }
 
       setIsLoading(true);
-      setError(null);
+      setPasskeyPhase('prompting');
+
+      try {
+        let response: string;
+        try {
+          // Loaded on demand: only a passkey needs it.
+          const { startAuthentication } = await import('@simplewebauthn/browser');
+          response = JSON.stringify(await startAuthentication({ optionsJSON }));
+        } catch {
+          setCancelled(true);
+          return null;
+        }
+
+        setPasskeyPhase('verifying');
+        return await passflow.twoFactor.verifyV2({
+          challenge_id: challenge.challenge_id,
+          method: 'passkey',
+          response,
+          ...(trustDevice ? { trust_device: true } : {}),
+        });
+      } catch (e) {
+        setError(e as Error);
+        return null;
+      } finally {
+        setPasskeyPhase('idle');
+        setIsLoading(false);
+      }
+    },
+    [passflow, challenge, clearError],
+  );
+
+  const switchMethod = useCallback(
+    async (method: TwoFactorMethod): Promise<TwoFactorChallengeResult> => {
+      if (!challenge?.challenge_id) {
+        const missing = new Error('No active challenge session');
+        setError(missing);
+        return { ok: false, error: classifyTwoFactorError(missing) };
+      }
+
+      setIsLoading(true);
+      clearError();
 
       try {
         const response = await passflow.twoFactor.switchToAlternative({
@@ -101,34 +207,47 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
         });
         setChallenge(response);
         setSelectedMethod(method);
+        return { ok: true, challenge: response };
       } catch (e) {
         setError(e as Error);
+        return { ok: false, error: classifyTwoFactorError(e) };
       } finally {
         setIsLoading(false);
       }
     },
-    [passflow, challenge],
+    [passflow, challenge, clearError],
   );
 
   const reset = useCallback(() => {
     setChallenge(null);
     setSelectedMethod(null);
-    setError(null);
+    clearError();
+    setPasskeyPhase('idle');
     setIsLoading(false);
-  }, []);
+  }, [clearError]);
+
+  // One object per error: an effect on it runs once for each failure.
+  const errorDetails = useMemo(() => (error ? classifyTwoFactorError(error) : null), [error]);
+  const methods = challengeMethods(challenge);
 
   return {
     challenge,
     isLoading,
     error,
+    errorDetails,
     requestChallenge,
     verify,
+    verifyPasskey,
+    passkeyPhase,
+    cancelled,
     switchMethod,
     selectedMethod,
     // Read from the current challenge on every render: a switch replaces the challenge, and these follow it.
     suggestedMethod: challenge?.suggested_method ?? challenge?.method ?? null,
     accountHint: challenge?.account_hint ?? null,
-    methods: challengeMethods(challenge),
+    methods,
+    offeredMethods: methods.filter(isSignInMethod).filter((method) => method !== challenge?.method),
+    clearError,
     reset,
   };
 };

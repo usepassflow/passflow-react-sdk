@@ -1,5 +1,6 @@
 import { Passflow as PassflowClient, type PassflowEvent, type PassflowSubscriber } from '@passflow/core';
 import { PassflowFlow, PassflowProvider, TwoFactorVerifyForm } from '@passflow/react';
+import { waitFor } from '@testing-library/react';
 import { act, type ReactNode, useLayoutEffect } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -147,7 +148,7 @@ export function ssrHydrationCases(engine: 'default' | '18.3.1') {
       vi.unstubAllGlobals();
     });
 
-    it('/two-factor-verify hydrates without a mismatch', async () => {
+    it('REQ-1 /two-factor-verify hydrates without a mismatch', async () => {
       const page = () => (
         <PassflowProvider {...providerConfig}>
           <PassflowFlow location={{ pathname: '/two-factor-verify', search: '' }} navigate={() => undefined} />
@@ -169,22 +170,30 @@ export function ssrHydrationCases(engine: 'default' | '18.3.1') {
         }),
       );
       // The server decides what the screen asks for; here it asks for the authenticator code.
-      vi.spyOn(PassflowClient.prototype, 'getTwoFactorEnrollment').mockResolvedValue({
-        enrollment: 'verify',
-        totp_digits: 6,
-        device_trust_available: true,
-      } as Awaited<ReturnType<PassflowClient['getTwoFactorEnrollment']>>);
+      vi.spyOn(PassflowClient.prototype, 'getTwoFactorEnrollment').mockImplementation(async function (this: PassflowClient) {
+        vi.spyOn(this.twoFactor, 'requestChallenge').mockResolvedValue({
+          challenge_id: 'challenge-1',
+          method: 'totp',
+          suggested_method: 'totp',
+          expires_at: new Date(now + 60_000).toISOString(),
+          totp_digits: 6,
+        });
+        return {
+          enrollment: 'verify',
+          totp_digits: 6,
+          device_trust_available: true,
+        } as Awaited<ReturnType<PassflowClient['getTwoFactorEnrollment']>>;
+      });
       const recoverable: unknown[] = [];
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       await act(async () => {
         hydrateRoot(container, page(), { onRecoverableError: (error) => recoverable.push(error) });
       });
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+      await waitFor(() => expect(container.querySelector('input[autocomplete="one-time-code"]')).not.toBeNull());
 
       expect(recoverable).toEqual([]);
       expect(consoleError.mock.calls).toEqual([]);
       expect(container.textContent).toContain('Two-Factor Authentication');
-      expect(container.querySelector('input[autocomplete="one-time-code"]')).not.toBeNull();
     });
   });
 

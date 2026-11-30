@@ -1,4 +1,4 @@
-import { authErrorFor, authErrorFrom, serverMessageFor } from '../auth-error';
+import { authErrorFor, authErrorFrom, enrollmentFailureFrom, serverMessageFor } from '../auth-error';
 
 describe('authErrorFor', () => {
   it('scopes bad password sign-in to credentials', () => {
@@ -25,5 +25,26 @@ describe('paused app', () => {
 
   it('shows it on a failed sign-in', () => {
     expect(authErrorFrom(paused, 'sign-in', 'password')).toEqual({ message: pausedMessage, scope: 'form' });
+  });
+});
+
+describe('REQ-8 REQ-14 second-factor error classification', () => {
+  const message = 'Second factor refused';
+  const classify = (id: string, status: number) => enrollmentFailureFrom({ id, message, status });
+
+  it('classifies a wrong passkey like a wrong code, not an ended sign-in', () => {
+    const wrongPasskey = classify('error.2fa.verify.fail.error', 401);
+    expect(wrongPasskey).toEqual(classify('error.api.request.2fa_code.invalid', 401));
+    expect(wrongPasskey).not.toEqual(classify('error.tfa.token.invalid', 401));
+  });
+
+  it('distinguishes an unknown 401 and a rate-limited 429 from a retryable error', () => {
+    const id = 'error.unknown';
+    const expired = classify(id, 401);
+    const limited = classify(id, 429);
+    const retryable = classify(id, 500);
+    expect(expired).not.toEqual(limited);
+    expect(expired).not.toEqual(retryable);
+    expect(limited).not.toEqual(retryable);
   });
 });

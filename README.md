@@ -387,9 +387,11 @@ For your own UI, `useTwoFactorPreferredMethod()` returns `methods`, `preferred`,
 
 ### What the two-factor screens show at sign-in
 
+- The flow asks the server for a challenge and opens on the method it suggests: the authenticator app, a passkey, or a recovery code. **Use another way** lists the other methods the user can use in this browser. Email, SMS and push are not offered, and a passkey is offered only where the browser supports WebAuthn. The passkey prompt opens only after the user presses **Use your passkey**.
 - The code and recovery-code screens show the masked account the server sends with the challenge, as "Signing in as h\*\*\*@example.com". `TwoFactorVerifyForm` and `TwoFactorRecoveryForm` take it as `accountHint`; `useTwoFactorChallenge()` returns it as `accountHint`.
 - `useTwoFactorChallenge()` also returns `suggestedMethod`, the method the server says to offer first, and `methods`, everything the challenge can be answered with, the suggestion first. After `switchMethod()` both follow the answer to the switch. `TwoFactorChallenge` lists the methods in that order.
-- The recovery-code screen also accepts a one-time code an administrator issued for the user. It has the same `XXXX-XXXX-XXXX` shape and goes in the same field.
+- For your own passkey step, `verifyPasskey({ trustDevice })` asks the browser for the challenge's passkey and verifies it. `passkeyPhase` is `idle`, `prompting` or `verifying`; `cancelled` is true when the browser gave no passkey, and nothing was sent. `offeredMethods` is what **Use another way** lists. `requestChallenge()` and `switchMethod()` resolve `{ ok: true, challenge }` or `{ ok: false, error }`.
+- The recovery-code screen also accepts a one-time code an administrator issued for the user. It has the same `XXXX-XXXX-XXXX` shape and goes in the same field. Such a code does not trust the device, and the screen says so when **Trust this device** is offered.
 - A setup link an administrator sent to replace a lost authenticator opens on **Set Up a New Authenticator**, also for a user who is signed in and already has one. Pressing **Get Started** uses the link and replaces the old authenticator: from then on only the new one works.
 
 ### Step-up

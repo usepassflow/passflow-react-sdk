@@ -6,7 +6,7 @@ import { FieldOtp } from '../fields/field-otp';
 import { FieldText } from '../fields/field-text';
 import { Switch } from '../switch';
 import { LoginAccountHint } from './account-hint';
-import { LoginActionStack, LoginAlert, useFocusAfterBusy } from './shared';
+import { LoginActionStack, LoginAlert, LoginTwoFactorAlternate, useFocusAfterBusy } from './shared';
 import type { LoginTwoFactorCodeState } from './types';
 
 /**
@@ -20,6 +20,7 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
   code,
   account,
   trustDevice,
+  note,
   busy = false,
   canSubmit,
   locked = false,
@@ -34,11 +35,12 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
   onSubmit,
 }) => {
   const inputId = useId();
+  const noteId = `${inputId}-note`;
   const alertId = `${inputId}-alert`;
   const inputRef = useFocusAfterBusy(busy);
   const disabled = busy || locked;
   const isError = alert?.tone === 'error';
-  const describedBy = alert ? alertId : undefined;
+  const describedBy = [note ? noteId : null, alert ? alertId : null].filter(Boolean).join(' ') || undefined;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -59,6 +61,11 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
               onChange={(event) => trustDevice.onChange(event.target.checked)}
             />
           </div>
+        ) : null}
+        {note ? (
+          <p id={noteId} className='passflow-consent-scope-description'>
+            {note}
+          </p>
         ) : null}
         {factor.type === 'totp' ? (
           <div className='passflow-verify-otp-wrapper'>
@@ -116,16 +123,7 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
           ) : null}
         </LoginActionStack>
       ) : null}
-      {alternate && !locked ? (
-        <div className='passflow-form-actions'>
-          <p className='passflow-dont-have-account'>
-            {alternate.prompt}{' '}
-            <Button size='small' variant='link' type='button' disabled={busy} onClick={alternate.onClick}>
-              {alternate.label}
-            </Button>
-          </p>
-        </div>
-      ) : null}
+      {alternate && !locked ? <LoginTwoFactorAlternate {...alternate} disabled={busy} /> : null}
     </form>
   );
 };

@@ -1,7 +1,10 @@
-import type { TwoFactorChallengeResponse } from '@passflow/core';
+import type { TwoFactorChallengeResponse, TwoFactorVerifyResponseV2 } from '@passflow/core';
+import { startAuthentication } from '@simplewebauthn/browser';
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { challengeMethods, useTwoFactorChallenge } from '../use-two-factor-challenge';
+
+vi.mock('@simplewebauthn/browser', () => ({ startAuthentication: vi.fn() }));
 
 vi.mock('../use-passflow', () => ({
   usePassflow: vi.fn(),
@@ -64,13 +67,16 @@ describe('useTwoFactorChallenge', () => {
       requestChallenge: vi.fn(),
       switchToAlternative: vi.fn(),
       verify: vi.fn(),
+      verifyV2: vi.fn(),
     },
   };
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     vi.mocked(usePassflow).mockReturnValue(mockPassflow as unknown as ReturnType<typeof usePassflow>);
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('REQ-1 has no suggestion, hint or methods before a challenge is requested', () => {
     const { result } = renderHook(() => useTwoFactorChallenge());
@@ -175,5 +181,159 @@ describe('useTwoFactorChallenge', () => {
     expect(result.current.suggestedMethod).toBe('email_otp');
     expect(result.current.accountHint).toBeNull();
     expect(result.current.methods).toEqual(['email_otp', 'totp']);
+  });
+
+  const options = { challenge: 'AQID', rpId: 'example.test', userVerification: 'preferred' };
+  const assertion: Awaited<ReturnType<typeof startAuthentication>> = {
+    id: 'AQ',
+    rawId: 'AQ',
+    type: 'public-key',
+    clientExtensionResults: {},
+    response: { authenticatorData: 'Ag', clientDataJSON: 'Aw', signature: 'BA', userHandle: 'BQ' },
+  };
+  const verified = { access_token: 'access-token', refresh_token: 'refresh-token' };
+  const classified = (id: string, status: number) => Object.assign(new Error('Second factor refused'), { id, status });
+  const deferred = <T>() => {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  };
+
+  async function startWith(initial: TwoFactorChallengeResponse) {
+    mockPassflow.twoFactor.requestChallenge.mockResolvedValue(initial);
+    const hook = renderHook(() => useTwoFactorChallenge());
+    await act(async () => {
+      expect(await hook.result.current.requestChallenge()).toEqual({ ok: true, challenge: initial });
+    });
+    return hook.result;
+  }
+
+  const passkeyChallenge = (webauthn_options: unknown = options) =>
+    challenge({
+      method: 'passkey',
+      webauthn_options: webauthn_options as TwoFactorChallengeResponse['webauthn_options'],
+    });
+
+  it.each([true, false])('REQ-14 filters offered alternatives with WebAuthn support = %s', async (webAuthn) => {
+    vi.stubGlobal('PublicKeyCredential', webAuthn ? class {} : undefined);
+    const result = await startWith(
+      challenge({
+        suggested_method: 'passkey',
+        alternative_methods: ['recovery_codes', 'email_otp', 'sms_otp', 'push_fcm', 'push_webpush', 'totp', 'passkey'],
+      }),
+    );
+
+    expect(result.current.offeredMethods).toEqual(webAuthn ? ['passkey', 'recovery_codes'] : ['recovery_codes']);
+  });
+
+  it('REQ-14 reports a failed request through its result and both error fields', async () => {
+    const error = classified('error.2fa.not_enabled', 400);
+    mockPassflow.twoFactor.requestChallenge.mockRejectedValue(error);
+    const { result } = renderHook(() => useTwoFactorChallenge());
+
+    await act(async () => {
+      expect(await result.current.requestChallenge()).toMatchObject({ ok: false, error: { type: 'not_enabled' } });
+    });
+    expect(result.current.challenge).toBeNull();
+    expect(result.current.error).toBe(error);
+    expect(result.current.errorDetails).toMatchObject({ type: 'not_enabled' });
+  });
+
+  it('REQ-14 preserves the challenge after a failed switch and returns the replacement on success', async () => {
+    const initial = challenge({ alternative_methods: ['recovery_codes'] });
+    const replacement = challenge({ challenge_id: 'challenge-2', method: 'recovery_codes' });
+    const error = classified('error.2fa.rate_limit_exceeded', 429);
+    mockPassflow.twoFactor.switchToAlternative.mockRejectedValueOnce(error).mockResolvedValueOnce(replacement);
+    const result = await startWith(initial);
+
+    await act(async () => {
+      expect(await result.current.switchMethod('recovery_codes')).toMatchObject({ ok: false, error: { type: 'rate_limited' } });
+    });
+    expect(result.current.challenge).toEqual(initial);
+    expect(result.current.error).toBe(error);
+    expect(result.current.errorDetails).toMatchObject({ type: 'rate_limited' });
+
+    act(() => result.current.clearError());
+    expect(result.current.error).toBeNull();
+    expect(result.current.errorDetails).toBeNull();
+    expect(result.current.challenge).toEqual(initial);
+
+    await act(async () => {
+      expect(await result.current.switchMethod('recovery_codes')).toEqual({ ok: true, challenge: replacement });
+    });
+    expect(result.current.challenge).toEqual(replacement);
+  });
+
+  it.each([false, true])('REQ-14 exposes passkey phases for legacy string options = %s', async (legacy) => {
+    const initial = passkeyChallenge(legacy ? JSON.stringify({ ...options, expires: '2030-01-01T00:00:00Z' }) : options);
+    const result = await startWith(initial);
+    const browser = deferred<typeof assertion>();
+    const server = deferred<typeof verified>();
+    vi.mocked(startAuthentication).mockReturnValue(browser.promise);
+    mockPassflow.twoFactor.verifyV2.mockReturnValue(server.promise);
+
+    expect(result.current.passkeyPhase).toBe('idle');
+    let submission!: Promise<TwoFactorVerifyResponseV2 | null>;
+    act(() => {
+      submission = result.current.verifyPasskey({ trustDevice: legacy });
+    });
+    expect(result.current.passkeyPhase).toBe('prompting');
+    await act(async () => browser.resolve(assertion));
+    expect(result.current.passkeyPhase).toBe('verifying');
+    await act(async () => {
+      server.resolve(verified);
+      expect(await submission).toEqual(verified);
+    });
+    expect(result.current.passkeyPhase).toBe('idle');
+    expect(result.current.cancelled).toBe(false);
+  });
+
+  it('REQ-14 a cancelled ceremony reports cancellation, not an error, and can be cleared', async () => {
+    const initial = passkeyChallenge();
+    const result = await startWith(initial);
+    vi.mocked(startAuthentication).mockRejectedValue(new DOMException('Dismissed', 'NotAllowedError'));
+    mockPassflow.twoFactor.verifyV2.mockResolvedValue(verified);
+
+    await act(async () => {
+      expect(await result.current.verifyPasskey()).toBeNull();
+    });
+    expect(result.current.cancelled).toBe(true);
+    expect(result.current.passkeyPhase).toBe('idle');
+    expect(result.current.error).toBeNull();
+    expect(result.current.errorDetails).toBeNull();
+
+    act(() => result.current.clearError());
+    expect(result.current.cancelled).toBe(false);
+    expect(result.current.challenge).toEqual(initial);
+  });
+
+  it('REQ-14 a rejected assertion reports a wrong answer and preserves the challenge', async () => {
+    const initial = passkeyChallenge();
+    const result = await startWith(initial);
+    const error = classified('error.2fa.verify.fail.error', 401);
+    vi.mocked(startAuthentication).mockResolvedValue(assertion);
+    mockPassflow.twoFactor.verifyV2.mockRejectedValue(error);
+
+    await act(async () => {
+      expect(await result.current.verifyPasskey()).toBeNull();
+    });
+    expect(result.current.cancelled).toBe(false);
+    expect(result.current.passkeyPhase).toBe('idle');
+    expect(result.current.error).toBe(error);
+    expect(result.current.errorDetails).toMatchObject({ type: 'invalid_code', isRecoverable: true });
+    expect(result.current.challenge).toEqual(initial);
+  });
+
+  it('REQ-14 verify still returns the result for a code answer', async () => {
+    const result = await startWith(challenge());
+    mockPassflow.twoFactor.verify.mockResolvedValue(verified);
+    mockPassflow.twoFactor.verifyV2.mockResolvedValue(verified);
+
+    await act(async () => {
+      expect(await result.current.verify('123456')).toEqual(verified);
+    });
+    expect(result.current.passkeyPhase).toBe('idle');
   });
 });

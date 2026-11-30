@@ -2,7 +2,12 @@ import type { FC, PropsWithChildren } from 'react';
 import { useEffect, useRef } from 'react';
 import { Button } from '../button';
 import { Icon } from '../icon';
-import type { LoginAccessScope, LoginConsentResource, LoginScreenNotice as LoginScreenNoticeProps } from './types';
+import type {
+  LoginAccessScope,
+  LoginConsentResource,
+  LoginScreenNotice as LoginScreenNoticeProps,
+  LoginTwoFactorCodeAlternate,
+} from './types';
 import './login-screen.css';
 
 /** `error` is the default; `info` is a neutral note that is not announced as an alert. */
@@ -53,6 +58,23 @@ export const LoginDivider: FC<{ label: string }> = ({ label }) => (
 
 export const LoginActionStack: FC<PropsWithChildren> = ({ children }) => (
   <div className='passflow-login-screen-actions'>{children}</div>
+);
+
+/** The link to another second factor, after its sentence. */
+export const LoginTwoFactorAlternate: FC<LoginTwoFactorCodeAlternate & { disabled: boolean }> = ({
+  prompt,
+  label,
+  disabled,
+  onClick,
+}) => (
+  <div className='passflow-form-actions'>
+    <p className='passflow-dont-have-account'>
+      {prompt}{' '}
+      <Button size='small' variant='link' type='button' disabled={disabled} onClick={onClick}>
+        {label}
+      </Button>
+    </p>
+  </div>
 );
 
 /**

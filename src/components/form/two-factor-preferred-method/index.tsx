@@ -2,17 +2,9 @@ import type { TwoFactorMethod } from '@passflow/core';
 import type { FC } from 'react';
 import { type TwoFactorPreferredMethodState, TwoFactorPreferredMethodView } from '@/components/ui';
 import { useTwoFactorPreferredMethod } from '@/hooks';
-import { serverErrorIdFrom, twoFactorTryAgainMessage } from '@/utils/auth-error';
+import { serverErrorIdFrom, twoFactorMethodLabels, twoFactorTryAgainMessage } from '@/utils/auth-error';
 
-// A user can hold both push methods, so each one says where the notification arrives.
-const methodLabels: Partial<Record<TwoFactorMethod, string>> = {
-  totp: 'Authenticator app',
-  email_otp: 'Email code',
-  sms_otp: 'Text message code',
-  passkey: 'Passkey',
-  push_fcm: 'Push notification (mobile app)',
-  push_webpush: 'Push notification (browser)',
-};
+const methodLabels: Partial<Record<TwoFactorMethod, string>> = twoFactorMethodLabels;
 
 const saveErrorMessage = (saveError: unknown): string | null => {
   if (saveError === null) return null;

@@ -1,7 +1,11 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { corsHeaders, installEnrollmentBoundary, onState, screen, signInToFactor } from './enrollment-contract.helpers';
+import {
+  chooseRecoveryMethod, corsHeaders, factorChallenge, factorPaths, installEnrollmentBoundary, onFactorPost,
+  onState, screen, signInToFactor,
+} from './enrollment-contract.helpers';
 import { errorBody } from './passwordless-approval.helpers';
+import { expectedAssertion, publicKeyOptions, stubPasskey } from './two-factor-passkey.helpers';
 
 // A sign-in under an OIDC parent finishes its second factor with no tokens: the verify answer names where the browser
 // goes next, a redirect or a form post to the relying party.
@@ -12,8 +16,16 @@ const callback = 'https://rp.example.test/callback';
 
 type Landing = { method: string; url: string; body: string | null };
 
-const underParent = async (page: Page, path: '/auth/2fa/verify' | '/auth/2fa/recovery', answer: unknown) => {
+const underParent = async (page: Page, path: typeof factorPaths.totp | typeof factorPaths.recovery | typeof factorPaths.passkey, answer: unknown) => {
+  const usingPasskey = path === factorPaths.passkey;
   await installEnrollmentBoundary(page);
+  if (usingPasskey) {
+    await stubPasskey(page);
+    await onFactorPost(page, factorPaths.challenge, (route) => route.fulfill({
+      headers: corsHeaders,
+      json: factorChallenge({ method: 'passkey', suggested_method: 'passkey', webauthn_options: publicKeyOptions }),
+    }));
+  }
   await onState(page, (route) => route.fulfill({ headers: corsHeaders, json: { enrollment: 'verify', totp_digits: 6 } }));
   await page.route('**/oidc/requests/**', (route) =>
     route.fulfill({ headers: corsHeaders, json: { request_id: parent, redirect_uri: callback, state: 'rp-state' } }),
@@ -28,11 +40,7 @@ const underParent = async (page: Page, path: '/auth/2fa/verify' | '/auth/2fa/rec
         }),
   );
   const factorBodies: Array<Record<string, unknown>> = [];
-  await page.route(`**${path}`, async (route) => {
-    if (route.request().method() === 'OPTIONS') {
-      await route.fulfill({ status: 204, headers: corsHeaders });
-      return;
-    }
+  await onFactorPost(page, path, async (route) => {
     factorBodies.push(route.request().postDataJSON() as Record<string, unknown>);
     await route.fulfill({ headers: corsHeaders, json: answer });
   });
@@ -42,16 +50,14 @@ const underParent = async (page: Page, path: '/auth/2fa/verify' | '/auth/2fa/rec
     await route.fulfill({ contentType: 'text/html', body: '<h1>Relying party</h1>' });
   });
   await signInToFactor(page, `?parent_challenge_id=${parent}`);
-  await expect(screen(page, 'verify')).toBeVisible();
+  await expect(screen(page, usingPasskey ? 'passkey' : 'verify')).toBeVisible();
   return { factorBodies, landings };
 };
 
 const expectAtRelyingParty = async (page: Page, landings: Landing[]) => {
   await expect(page.getByRole('heading', { name: 'Relying party' })).toBeVisible();
-  // One navigation only: nothing after the answer may replace it.
-  await page.waitForTimeout(300);
+  await expect(page).toHaveURL((url) => url.origin + url.pathname === callback);
   expect(landings).toHaveLength(1);
-  expect(new URL(page.url()).origin + new URL(page.url()).pathname).toBe(callback);
 };
 
 test('a code answered with redirect_url goes to the relying party', async ({ page }) => {
@@ -80,10 +86,35 @@ test('a recovery code answered with redirect_url goes to the relying party', asy
   const { factorBodies, landings } = await underParent(page, '/auth/2fa/recovery', {
     redirect_url: `${callback}?code=rp-code&state=rp-state`,
   });
-  await page.getByRole('button', { name: 'Use recovery code', exact: true }).click();
+  await chooseRecoveryMethod(page);
   await page.getByRole('textbox', { name: 'Recovery Code', exact: true }).fill('ABCD-EFGH-IJKL');
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
 
   await expectAtRelyingParty(page, landings);
   expect(factorBodies[0]).toMatchObject({ parent_challenge_id: parent });
 });
+
+for (const mode of ['redirect_url', 'form_post'] as const) {
+  test(`REQ-13 a passkey answered with ${mode} reaches the relying party once`, async ({ page }) => {
+    const fields = { code: 'rp-code', state: 'rp-state' };
+    const redirect = `${callback}?${new URLSearchParams(fields)}`;
+    const { factorBodies, landings } = await underParent(page, factorPaths.passkey, mode === 'redirect_url'
+      ? { redirect_url: redirect }
+      : { form_post: { action: callback, fields } });
+    await page.getByRole('button', { name: 'Use your passkey', exact: true }).click();
+
+    await expectAtRelyingParty(page, landings);
+    expect(factorBodies).toHaveLength(1);
+    expect(factorBodies[0]).toMatchObject({
+      challenge_id: 'first-factor-challenge', method: 'passkey', parent_challenge_id: parent,
+      response: expect.any(String),
+    });
+    expect(JSON.parse(factorBodies[0]?.response as string)).toMatchObject(expectedAssertion);
+    if (mode === 'redirect_url') {
+      expect(landings[0]).toMatchObject({ method: 'GET', url: redirect });
+    } else {
+      expect(landings[0]).toMatchObject({ method: 'POST', url: callback });
+      expect(Object.fromEntries(new URLSearchParams(landings[0]?.body ?? ''))).toEqual(fields);
+    }
+  });
+}

@@ -5,12 +5,115 @@ import {
   getTwoFactorSetupStartScreen,
 } from '@/components/form/two-factor-setup/setup-screen';
 import type { LoginScreenAction, LoginScreenProps } from '@/components/ui';
+import type { TwoFactorSignInMethod } from '@/hooks';
 import { TWO_FACTOR_LINK_MAX_SENDS, type UseTwoFactorEnrollmentReturn } from '@/hooks/use-two-factor-enrollment';
-import { twoFactorBackToSignInLabel, twoFactorSignInLabel } from '@/utils';
+import {
+  twoFactorBackToSignInLabel,
+  twoFactorMethodsListLabel,
+  twoFactorMethodsSubtitle,
+  twoFactorNotEnabledMessage,
+  twoFactorSignInLabel,
+  twoFactorSignInMethodLabels,
+} from '@/utils';
 
 const TITLE = 'Two-Factor Authentication';
 
-/** The screen for the enrolment state; null on `verify`, which the verify and recovery forms draw. */
+const loadingScreen: LoginScreenProps = {
+  chrome: { title: TITLE },
+  state: { kind: 'status', tone: 'working', message: 'Checking your sign-in...', testId: 'two-factor-loading' },
+};
+
+const unavailableScreen = (backToSignIn: LoginScreenAction): LoginScreenProps => ({
+  chrome: { title: TITLE },
+  state: {
+    kind: 'status',
+    tone: 'disabled',
+    message: 'Two-factor authentication cannot be set up for your account here. Contact your administrator.',
+    testId: 'two-factor-unavailable',
+    secondaryAction: backToSignIn,
+  },
+});
+
+const readFailedScreen = (onRetry: () => void, backToSignIn: LoginScreenAction): LoginScreenProps => ({
+  chrome: { title: TITLE },
+  state: {
+    kind: 'status',
+    tone: 'error',
+    message: 'We could not continue your sign-in. Try again.',
+    recoverable: true,
+    testId: 'two-factor-read-failed',
+    onRetry,
+    secondaryAction: backToSignIn,
+  },
+});
+
+/** Where the sign-in is once the enrolment says `verify`. */
+export type TwoFactorChallengeStep =
+  | { kind: 'challenging' }
+  | { kind: 'not_enabled' }
+  | { kind: 'failed' }
+  /** The form of the challenge's method. `notice` says why a switch did not happen. */
+  | { kind: 'answer'; notice?: string }
+  /** The other methods. `busyId` is the one being switched to. */
+  | { kind: 'choosing'; busyId?: TwoFactorSignInMethod; error?: string };
+
+type TwoFactorChallengeScreenOptions = {
+  offeredMethods: readonly TwoFactorSignInMethod[];
+  onRetry: () => void;
+  onSelect: (method: TwoFactorSignInMethod) => void;
+  /** Back to the current method's form; absent when that method cannot be used here. */
+  onBack?: () => void;
+  onBackToSignIn: () => void;
+};
+
+/** The screen for the challenge step; null on `answer`, which the form of the method draws. */
+export const getTwoFactorChallengeScreenProps = (
+  step: TwoFactorChallengeStep,
+  { offeredMethods, onRetry, onSelect, onBack, onBackToSignIn }: TwoFactorChallengeScreenOptions,
+): LoginScreenProps | null => {
+  const backToSignIn: LoginScreenAction = { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn };
+
+  switch (step.kind) {
+    case 'answer':
+      return null;
+
+    case 'challenging':
+      return loadingScreen;
+
+    case 'not_enabled':
+      return {
+        chrome: { title: TITLE },
+        state: {
+          kind: 'status',
+          tone: 'error',
+          message: twoFactorNotEnabledMessage,
+          testId: 'two-factor-not-enabled',
+          secondaryAction: backToSignIn,
+        },
+      };
+
+    case 'failed':
+      return readFailedScreen(onRetry, backToSignIn);
+
+    case 'choosing':
+      if (offeredMethods.length === 0) return unavailableScreen(backToSignIn);
+      return {
+        chrome: { title: TITLE, subtitle: twoFactorMethodsSubtitle },
+        state: {
+          kind: 'two-factor-methods',
+          label: twoFactorMethodsListLabel,
+          options: offeredMethods.map((id) => ({ id, label: twoFactorSignInMethodLabels[id] })),
+          busyId: step.busyId,
+          error: step.error,
+          secondaryAction: onBack ? { label: 'Back', onClick: onBack } : backToSignIn,
+          testId: 'two-factor-methods',
+          onSelect,
+        },
+      };
+  }
+};
+
+/** The screen for the enrolment state; null on `verify`, which the challenge step decides. */
 export const getTwoFactorEnrollmentScreenProps = (
   enrollment: UseTwoFactorEnrollmentReturn,
   onBackToSignIn: () => void,
@@ -23,10 +126,7 @@ export const getTwoFactorEnrollmentScreenProps = (
       return null;
 
     case 'loading':
-      return {
-        chrome: { title: TITLE },
-        state: { kind: 'status', tone: 'working', message: 'Checking your sign-in...', testId: 'two-factor-loading' },
-      };
+      return loadingScreen;
 
     case 'email_link':
       return {
@@ -78,16 +178,7 @@ export const getTwoFactorEnrollmentScreenProps = (
       });
 
     case 'unavailable':
-      return {
-        chrome: { title: TITLE },
-        state: {
-          kind: 'status',
-          tone: 'disabled',
-          message: 'Two-factor authentication cannot be set up for your account here. Contact your administrator.',
-          testId: 'two-factor-unavailable',
-          secondaryAction: backToSignIn,
-        },
-      };
+      return unavailableScreen(backToSignIn);
 
     case 'ended':
       return {
@@ -102,18 +193,7 @@ export const getTwoFactorEnrollmentScreenProps = (
       };
 
     case 'read_failed':
-      return {
-        chrome: { title: TITLE },
-        state: {
-          kind: 'status',
-          tone: 'error',
-          message: 'We could not continue your sign-in. Try again.',
-          recoverable: true,
-          testId: 'two-factor-read-failed',
-          onRetry: () => void enrollment.read(),
-          secondaryAction: backToSignIn,
-        },
-      };
+      return readFailedScreen(() => void enrollment.read(), backToSignIn);
 
     case 'finished':
       return {

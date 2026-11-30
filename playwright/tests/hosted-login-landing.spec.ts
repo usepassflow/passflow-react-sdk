@@ -2,6 +2,7 @@ import { generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
 import type { Page, Route } from '@playwright/test';
 import { SERVICE_UNAVAILABLE_MESSAGE } from '@passflow/core';
 import { expect, test } from '../fixture';
+import { factorChallenge, factorPaths } from './enrollment-contract.helpers';
 import { jwt, tokens } from './email-verification.helpers';
 import { appOrigin, errorBody, expiresAt, MATCH_CODE, setupPasswordless, successUrl } from './passwordless-approval.helpers';
 
@@ -45,6 +46,10 @@ const installRealServerRules = async (page: Page, enrollment: 'verify' | 'email_
     }
     if (path === '/auth/2fa/enrollment') {
       await route.fulfill({ json: { enrollment, totp_digits: 6 } });
+      return;
+    }
+    if (path === factorPaths.challenge && enrollment === 'verify') {
+      await route.fulfill({ json: factorChallenge({ totp_digits: 6 }) });
       return;
     }
     await route.fulfill({ status: 501, json: errorBody('error.not.implemented', 'Not mocked', 501, path) });
@@ -765,7 +770,7 @@ test('after a 2FA code, a refused target shows the error page and sends nothing'
     route.fulfill({ json: { requires_2fa: true, tfa_token: tfaToken, challenge_id: 'factor', totp_digits: 6 } }),
   );
   await page.route('**/auth/2fa/enrollment', (route) => route.fulfill({ json: { enrollment: 'verify', totp_digits: 6 } }));
-  await page.route('**/auth/2fa/challenge', (route) => route.fulfill({ json: { challenge_id: 'factor' } }));
+  await page.route(`**${factorPaths.challenge}`, (route) => route.fulfill({ json: factorChallenge({ totp_digits: 6 }) }));
   await page.route('**/auth/2fa/verify', (route) =>
     route.fulfill({ json: { access_token: jwt({ type: 'access' }), refresh_token: jwt({ type: 'refresh' }) } }),
   );
