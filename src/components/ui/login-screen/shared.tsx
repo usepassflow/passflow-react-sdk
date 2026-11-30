@@ -1,5 +1,6 @@
 import type { FC, PropsWithChildren } from 'react';
 import { useEffect, useRef } from 'react';
+import { Button } from '../button';
 import { Icon } from '../icon';
 import type { LoginAccessScope, LoginConsentResource, LoginScreenNotice as LoginScreenNoticeProps } from './types';
 import './login-screen.css';
@@ -52,6 +53,25 @@ export const LoginDivider: FC<{ label: string }> = ({ label }) => (
 
 export const LoginActionStack: FC<PropsWithChildren> = ({ children }) => (
   <div className='passflow-login-screen-actions'>{children}</div>
+);
+
+/**
+ * A full-width button in the social-button styling that carries text and no icon: the SSO entry, and a connection in
+ * the SSO picker. The text shows as written, and one too long for the button ends in an ellipsis.
+ */
+export const LoginProviderButton: FC<{ label: string; disabled?: boolean; onClick: () => void }> = ({
+  label,
+  disabled = false,
+  onClick,
+}) => (
+  <Button size='big' variant='provider' type='button' disabled={disabled} onClick={onClick}>
+    <span className='passflow-provider-text passflow-login-screen-provider-label'>{label}</span>
+  </Button>
+);
+
+/** Provider buttons one under another, spaced like the buttons inside the providers box. */
+export const LoginProviderStack: FC<PropsWithChildren> = ({ children }) => (
+  <div className='passflow-login-screen-provider-stack'>{children}</div>
 );
 
 export const LoginProgress: FC<{ message: string }> = ({ message }) => (

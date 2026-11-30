@@ -9,6 +9,8 @@ const passflow = {
   passkeyAuthenticate: vi.fn(),
   passwordlessSignIn: vi.fn(),
   isTwoFactorVerificationRequired: vi.fn(() => false),
+  subscribe: vi.fn(),
+  unsubscribe: vi.fn(),
 };
 
 vi.mock('@/hooks/use-passflow', () => ({ usePassflow: () => passflow }));
