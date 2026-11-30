@@ -39,3 +39,18 @@
   --passflow-federated_button_background_color: #ffffff;
   --passflow-federated_button_text_color: #2b174f;
 }
+
+.storybook-product-font {
+  font-family: var(--passflow-font-family);
+}
+
+.storybook-variants {
+  display: grid;
+  gap: 24px;
+  padding: 24px;
+}
+
+.storybook-variant-name {
+  margin: 0 0 8px;
+  font-size: 12px;
+}

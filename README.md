@@ -143,7 +143,7 @@ Or launch Playwright's interactive test UI:
 pnpm test:ui
 ```
 
-Both scripts start their own demo app on port 5173 and build Storybook and serve it on port 6107, and never reuse a running server, so the run fails if either port is taken. `pnpm test` uses the economical headless configuration, while `pnpm test:ui` retains traces and a final full-page screenshot for every successful test. Select a runnable leaf test in Playwright UI to inspect its action timeline, DOM snapshots, and screenshot attachment. Tests live in `playwright/tests`; component-state tests render the real Storybook stories rather than recreating components in a test-only harness. Vitest remains for non-visual hooks, controllers, and utility logic.
+Both scripts build the demo app and Storybook and serve them on ports 5173 and 6107, and never reuse a running server, so the run fails if either port is taken. `pnpm test` uses the economical headless configuration, while `pnpm test:ui` retains traces and a final full-page screenshot for every successful test. Select a runnable leaf test in Playwright UI to inspect its action timeline, DOM snapshots, and screenshot attachment. Tests live in `playwright/tests`; component-state tests render the real Storybook stories rather than recreating components in a test-only harness. Vitest remains for non-visual hooks, controllers, and utility logic.
 
 ## Releasing
 
@@ -155,7 +155,10 @@ Both scripts start their own demo app on port 5173 and build Storybook and serve
    - `two-factor-preferred-method.spec.ts`: preferred method (light and dark)
    - `sign-out.spec.ts`: sign-out (light and dark)
    - `sign-out-look.spec.ts`: sign-out with an app's own look (light and dark). In `pnpm storybook`, also the stories **Themed** and **ThemedDark** of `Flows/SignOutFlow`
-   - `passwordless-waiting.spec.ts` and `consent-url-client.spec.ts` (light)
+   - `passwordless-waiting.spec.ts` (light)
+   - `button-contract.spec.ts`: all buttons on one page. The dark options are the **… Dark** stories of `Components/Button` in `pnpm storybook`
+   - `consent-url-client.spec.ts` (light). Looks wrong on purpose: a client names itself with HTML, and the screen shows it as plain text
+   - Also wrong on purpose: states with an error, a locked or limited code, and very long names. Look only at whether the message and layout hold
    - For a screen without a dark test, switch the theme in `pnpm storybook`.
 3. They write "checked by &lt;name&gt;" with the date and the version in the release pull request, and it is merged.
 4. Only then push the signed `v*` tag. The publish workflow runs the UI suite again before it publishes. If it fails after the tag, the tag stays and nothing is published: fix it and release a new version.

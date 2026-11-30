@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { Variants, withProductFont } from '../../../../.storybook/variants';
 import { Button } from '.';
 
 /**
@@ -9,6 +10,7 @@ import { Button } from '.';
 const meta = {
   title: 'Components/Button',
   component: Button,
+  decorators: [withProductFont],
   args: {
     size: 'big',
     type: 'button',
@@ -229,4 +231,43 @@ export const OptionDisabledDark: Story = {
     disabled: true,
   },
   globals: { theme: 'Dark' },
+};
+
+const variants = {
+  Primary,
+  PrimaryDisabled,
+  Secondary,
+  Outlined,
+  Warning,
+  Clean,
+  CleanAriaDisabled,
+  Link,
+  LinkDisabled,
+  Dark,
+  PrimaryLoading,
+  DarkLoading,
+  Provider,
+  Small,
+  Medium,
+  Option,
+  OptionMultiline,
+  OptionPressed,
+  OptionUnpressed,
+  OptionDisabled,
+  OptionPressedDisabled,
+  OptionDescribed,
+};
+
+/** Every variant and state on one page, as the stories above show them one at a time. */
+export const AllButtons: Story = {
+  render: ({ size, type }) => (
+    <Variants
+      items={Object.fromEntries(
+        Object.entries(variants).map(([name, story]) => {
+          const button = <Button key={name} size={size} type={type} {...story.args} />;
+          return [name, story.args?.variant === 'link' ? <p key={name}>Lost your device? {button}</p> : button];
+        }),
+      )}
+    />
+  ),
 };

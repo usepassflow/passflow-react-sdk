@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import { Variants } from '../../../../.storybook/variants';
 import { LoginAlert } from './shared';
 
 /**
@@ -59,4 +60,17 @@ export const ErrorBanner: Story = {
     await expect(canvas.getByRole('alert')).toHaveTextContent("The passkey wasn't used. Try again or use another way.");
     await expect(canvas.queryByRole('status')).toBeNull();
   },
+};
+
+const variants = { Info, ErrorTone, ErrorBanner };
+
+/** Every tone and layout on one page, as the stories above show them one at a time. */
+export const AllAlerts: Story = {
+  render: () => (
+    <Variants
+      items={Object.fromEntries(
+        Object.entries(variants).map(([name, story]) => [name, <LoginAlert key={name} {...story.args} />]),
+      )}
+    />
+  ),
 };

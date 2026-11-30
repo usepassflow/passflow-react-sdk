@@ -1,6 +1,7 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
 import type { CSSProperties } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { Variants } from '../../../../.storybook/variants';
 import { LoginButtonView } from './login-button';
 import './login-button.stories.css';
 
@@ -131,5 +132,40 @@ export const ShadcnThemeSwitch: Story = {
     <div data-testid='shadcn-host' className='login-button-story-theme'>
       <LoginButtonView {...args} />
     </div>
+  ),
+};
+
+const variants = {
+  SignedOut,
+  SignedIn,
+  SigningOut,
+  WrappedChild,
+  WrappedChildSigningOut,
+  ShadcnHslTriplet,
+  ShadcnOklchHex,
+  ShadcnMissingVariables,
+};
+
+/** Every state on one page, as the stories above show them one at a time. The shadcn ones keep their host's theme. */
+export const AllLoginButtons: Story = {
+  render: (args) => (
+    <Variants
+      items={Object.fromEntries(
+        Object.entries(variants).map(([name, story]) => {
+          const theme = story.parameters?.shadcn as CSSProperties | undefined;
+          const button = <LoginButtonView key={name} {...args} {...story.args} />;
+          return [
+            name,
+            theme ? (
+              <div key={name} style={theme}>
+                {button}
+              </div>
+            ) : (
+              button
+            ),
+          ];
+        }),
+      )}
+    />
   ),
 };

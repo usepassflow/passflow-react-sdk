@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type ComponentProps, useState } from 'react';
 import { expect, fn, within } from 'storybook/test';
+import { withProductFont } from '../../../../.storybook/variants';
 import { FieldPhone } from './field-phone';
 
 /**
@@ -38,6 +39,7 @@ const Controlled = (props: ComponentProps<typeof FieldPhone>) => {
 const meta = {
   title: 'Components/FieldPhone',
   component: FieldPhone,
+  decorators: [withProductFont],
   args: {
     id: 'field-phone-story',
     name: 'phone',

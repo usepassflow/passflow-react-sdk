@@ -49,6 +49,7 @@ import {
   twoFactorWrongCodeMessage,
   twoFactorWrongRecoveryCodeMessage,
 } from '@/utils/auth-error';
+import { withProductFont } from '../../../../.storybook/variants';
 import { installFakeAntiBotVendors } from '../anti-bot/fake-vendors';
 import { Button } from '../button';
 import { LoginScreen } from './login-screen';
@@ -402,6 +403,7 @@ const CredentialsBusyPlayground: FC = () => {
 
 export const CredentialsBusyInteractive: Story = {
   args: story(credentials(methods({ emailPassword: true, passkey: true }))),
+  decorators: [withProductFont],
   render: () => <CredentialsBusyPlayground />,
 };
 

@@ -2,6 +2,7 @@ import type { PassflowPasswordPolicySettings } from '@passflow/core';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type ComponentProps, useState } from 'react';
 import { expect, within } from 'storybook/test';
+import { Variants, withProductFont } from '../../../../.storybook/variants';
 import { FieldPassword } from './field-password';
 
 const policy = (overrides: Partial<PassflowPasswordPolicySettings> = {}): PassflowPasswordPolicySettings => ({
@@ -37,6 +38,7 @@ const Controlled = (props: ComponentProps<typeof FieldPassword>) => {
 const meta = {
   title: 'Components/FieldPassword',
   component: FieldPassword,
+  decorators: [withProductFont],
   args: {
     id: 'field-password-story',
     name: 'password',
@@ -119,4 +121,20 @@ export const RestrictedZeroMinimum: Story = {
     await expect(canvas.getByText('Must contain a number, lowercase letter, and uppercase letter')).toBeVisible();
     await expect(canvas.queryByText(/At least \d+ characters/)).toBeNull();
   },
+};
+
+const variants = { FullPolicy, LengthNotRestricted, LengthOnly, NoRequirements, RestrictedZeroMinimum };
+
+/** Every policy on one page, as the stories above show them one at a time. */
+export const AllPasswordFields: Story = {
+  render: (args) => (
+    <Variants
+      items={Object.fromEntries(
+        Object.entries(variants).map(([name, story]) => [
+          name,
+          <Controlled key={name} {...args} {...story.args} id={`field-password-${name}`} />,
+        ]),
+      )}
+    />
+  ),
 };
