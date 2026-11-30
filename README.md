@@ -1148,8 +1148,8 @@ const { federatedWithPopup, federatedWithRedirect } = useProvider(redirectUrl);
 
 | Property | Type | Description |
 |----------|------|-------------|
-| federatedWithPopup | `(provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void` | Popup authentication function |
-| federatedWithRedirect | `(provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void` | Redirect authentication function |
+| federatedWithPopup | ``(provider: Providers \| `conn_${string}`, inviteToken?: string, options?: PassflowAuthOptions) => void`` | Popup authentication function |
+| federatedWithRedirect | ``(provider: Providers \| `conn_${string}`, inviteToken?: string, options?: PassflowAuthOptions) => void`` | Redirect authentication function |
 
 ### useResetPassword
 Hook for resetting user password.
