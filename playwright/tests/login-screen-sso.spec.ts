@@ -54,6 +54,9 @@ const expectBelow = async (lower: Locator, upper: Locator) => {
 // Rendering without browser errors and the accessibility audit of every one of these stories are in
 // login-screen.spec.ts, which walks the whole LoginScreen catalog. Each test here walks several stories on one page.
 test.describe('LoginScreen SSO states', () => {
+  // A test opens up to eight stories: 30 s, plus 10 s for each story, as the catalog test budgets them.
+  test.describe.configure({ timeout: 30_000 + 8 * 10_000 });
+
   test('the entry shows under the other sign-in methods, with its label', async ({ page }) => {
     for (const name of ['SsoEntry', 'SsoEntryWithProviders', 'SsoEntryWithProviderGrid', 'SsoEntryDarkTheme']) {
       await test.step(name, async () => {
