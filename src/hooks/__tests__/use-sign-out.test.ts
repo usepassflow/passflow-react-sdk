@@ -116,6 +116,20 @@ describe('useSignOut', () => {
       expect(result.current.info?.account).toBeUndefined();
     });
 
+    it.each<[string, Record<string, unknown>, string | undefined]>([
+      ['names an app', { app_id: 'field-app' }, 'field-app'],
+      ['says there is no app', { app_id: '' }, ''],
+      ['does not carry the key', {}, undefined],
+      ['carries a number', { app_id: 42 }, ''],
+      ['carries null', { app_id: null }, ''],
+      ['carries an object', { app_id: { id: 'field-app' } }, ''],
+    ])('takes app_id from an answer that %s', async (_name, fields, expected) => {
+      stubLocation('?app_id=login-app&client_id=third-party');
+      const { result } = await mountReady({ ...info, ...fields });
+
+      expect(result.current.info?.app_id).toBe(expected);
+    });
+
     it.each<[string, () => void]>([
       ['a 500 answer', () => fetchMock.mockResolvedValueOnce(reply({}, 500))],
       ['a 403 with an empty body', () => fetchMock.mockResolvedValueOnce(unparseable(403))],
@@ -182,7 +196,7 @@ describe('useSignOut', () => {
 
     it('sends client_id and never app_id, to the info and to the confirm', async () => {
       stubLocation('?app_id=login-app&client_id=third-party');
-      const { result } = await mountReady();
+      const { result } = await mountReady({ ...info, app_id: 'field-app' });
       fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
 
       await act(async () => result.current.confirm());
@@ -355,6 +369,16 @@ describe('useSignOut', () => {
       act(() => result.current.cancel());
 
       expect(back).not.toHaveBeenCalled();
+      expect(window.location.href).toBe('/web/signin?app_id=login-app');
+    });
+
+    it("opens the URL's app_id when the info names another app", async () => {
+      stubLocation('?app_id=login-app&client_id=third-party');
+      stubHistory(1);
+      const { result } = await mountReady({ ...info, app_id: 'field-app' });
+
+      act(() => result.current.cancel());
+
       expect(window.location.href).toBe('/web/signin?app_id=login-app');
     });
 

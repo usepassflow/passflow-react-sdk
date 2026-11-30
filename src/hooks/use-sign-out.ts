@@ -11,8 +11,8 @@ import { isSafeTarget } from '@/utils/safe-target';
  * Both calls are same-origin: the server answers them only from the hosted login's own origin.
  *
  * `client_id`, `post_logout_redirect_uri` and `state` come from this page's query string and are passed through
- * untouched, so the server, not the page, decides whether the redirect is allowed. `app_id` names the app whose
- * sign-in page Cancel opens when there is no page to go back to; `client_id` may be another app.
+ * untouched, so the server, not the page, decides whether the redirect is allowed. `app_id` there
+ * names the app whose sign-in page Cancel opens when there is no page to go back to; `client_id` may be another app.
  */
 
 /** What GET /oidc/end_session/info answers. */
@@ -22,6 +22,8 @@ export type SignOutInfo = {
   app_name?: string;
   /** The email, username or phone of the signed-in user, when there is one. */
   account?: string;
+  /** The app whose look the screen takes: empty when there is none, undefined when the answer has no such field. */
+  app_id?: string;
 };
 
 export type SignOutStatus =
@@ -74,8 +76,14 @@ const readInfo = async (clientId: string): Promise<SignOutInfo> => {
   if (!res.ok) throw new Error(`info ${res.status}`);
   const data = (await res.json()) as Partial<Record<keyof SignOutInfo, unknown>> | null;
   const token = nonEmpty(data?.csrf_token);
-  if (!token) throw new Error('info without csrf_token');
-  return { csrf_token: token, app_name: nonEmpty(data?.app_name), account: nonEmpty(data?.account) };
+  if (!data || !token) throw new Error('info without csrf_token');
+  const appId = typeof data.app_id === 'string' ? data.app_id : '';
+  return {
+    csrf_token: token,
+    app_name: nonEmpty(data.app_name),
+    account: nonEmpty(data.account),
+    app_id: 'app_id' in data ? appId : undefined,
+  };
 };
 
 export const useSignOut = (): UseSignOutProps => {

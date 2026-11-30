@@ -53,8 +53,12 @@ const themed =
   (route) =>
     route.fulfill({ json: settings(colorScheme) });
 const html: Answer = (route) => route.fulfill({ contentType: 'text/html', body: 'page' });
-const signOutInfo: Answer = (route) =>
-  route.fulfill({ json: { csrf_token: 'csrf-1', app_name: 'Acme Notes', account: 'alex@example.com' } });
+const infoBody = { csrf_token: 'csrf-1', app_name: 'Acme Notes', account: 'alex@example.com' };
+const signOutInfo: Answer = (route) => route.fulfill({ json: infoBody });
+const signOutInfoFor =
+  (appId: string): Answer =>
+  (route) =>
+    route.fulfill({ json: { ...infoBody, app_id: appId } });
 
 const at = (pathname: string) => (url: URL) => url.pathname === pathname;
 
@@ -114,13 +118,20 @@ const backgroundColor = (page: Page) =>
     return element ? getComputedStyle(element).backgroundColor : null;
   });
 
-/** What every state of the screen shares. */
+/** What every state shares once the info has answered. */
 const expectAppLook = async (page: Page, colours: typeof light) => {
   await expect.poll(() => backgroundColor(page)).toBe(colours.background);
   await expect(appLogo(page)).toBeVisible();
   await expect(appLogo(page)).toHaveAttribute('src', logo);
   await expect(page.locator('#passflow-wrapper')).toHaveCSS('text-indent', '3px');
   await expect(page.getByText('Powered by')).toHaveCount(0);
+};
+
+const expectDefaultLook = async (page: Page) => {
+  await expect(page.getByText('Powered by')).toBeVisible();
+  await expect(appLogo(page)).toHaveCount(0);
+  await expect(page.locator('[data-passflow-style-layer="custom"]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--passflow-primary-color'))).toBe('');
 };
 
 const expectThemedConfirm = async (page: Page, colours: typeof light) => {
@@ -162,20 +173,49 @@ for (const [scheme, system] of [
   });
 }
 
-test('the loading state wears the look while the info is still being read', async ({ page, context }) => {
-  await mockServer(context, { info: never });
+test("the info's app_id wins over the URL's, whose settings are never requested", async ({ page, context }) => {
+  const settingsApps = await mockServer(context, { info: signOutInfoFor('field-app') });
+  await openScreen(page);
+
+  await expectThemedConfirm(page, light);
+  expect([...new Set(settingsApps)]).toEqual(['field-app']);
+});
+
+test('the loading state has the default look, and no settings are requested before the info answers', async ({
+  page,
+  context,
+}) => {
+  const answer = Promise.withResolvers<void>();
+  const settingsApps = await mockServer(context, {
+    info: async (route) => {
+      await answer.promise;
+      await signOutInfoFor('field-app')(route);
+    },
+  });
   await openScreen(page);
 
   await expect(page.getByTestId('sign-out-loading')).toBeVisible();
-  await expectAppLook(page, light);
+  await expectDefaultLook(page);
+  expect(settingsApps).toEqual([]);
+
+  answer.resolve();
+  await expectThemedConfirm(page, light);
+  expect([...new Set(settingsApps)]).toEqual(['field-app']);
 });
 
-test('the info-failed state wears the look', async ({ page, context }) => {
-  await mockServer(context, { info: failing });
+test('the info-failed state has the default look, and a retry that succeeds brings the look', async ({ page, context }) => {
+  let info = failing;
+  const settingsApps = await mockServer(context, { info: (route) => info(route) });
   await openScreen(page);
 
   await expect(page.getByTestId('sign-out-info-failed')).toBeVisible();
-  await expectAppLook(page, light);
+  await expectDefaultLook(page);
+  expect(settingsApps).toEqual([]);
+
+  info = signOutInfoFor('field-app');
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expectThemedConfirm(page, light);
+  expect([...new Set(settingsApps)]).toEqual(['field-app']);
 });
 
 test('the redirecting state wears the look', async ({ page, context }) => {
@@ -188,25 +228,36 @@ test('the redirecting state wears the look', async ({ page, context }) => {
   await expectAppLook(page, light);
 });
 
-for (const { name, query, appSettings, requests } of [
-  { name: 'settings answer 500', query: appQuery, appSettings: failing, requests: ['login-app'] },
-  { name: 'settings never answer', query: appQuery, appSettings: never, requests: ['login-app'] },
-  { name: 'there is no app_id', query: '&client_id=third-party', appSettings: themed('light'), requests: [] },
+for (const { name, query, info, appSettings, requests } of [
+  { name: 'settings answer 500', query: appQuery, info: signOutInfo, appSettings: failing, requests: ['login-app'] },
+  { name: 'settings never answer', query: appQuery, info: signOutInfo, appSettings: never, requests: ['login-app'] },
+  {
+    name: 'there is no app_id',
+    query: '&client_id=third-party',
+    info: signOutInfo,
+    appSettings: themed('light'),
+    requests: [],
+  },
+  {
+    name: 'the info says there is no app',
+    query: appQuery,
+    info: signOutInfoFor(''),
+    appSettings: themed('light'),
+    requests: [],
+  },
 ]) {
   test(`when ${name} the screen has the default look and signs out`, async ({ page, context }) => {
-    const settingsApps = await mockServer(context, { appSettings });
+    const settingsApps = await mockServer(context, { appSettings, info });
     await openScreen(page, query);
 
     await expect(heading(page)).toBeVisible();
     await expect.poll(() => [...new Set(settingsApps)]).toEqual(requests);
-    await expect(page.getByText('Powered by')).toBeVisible();
-    await expect(appLogo(page)).toHaveCount(0);
-    await expect(page.locator('[data-passflow-style-layer="custom"]')).toHaveCount(0);
-    expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--passflow-primary-color'))).toBe('');
+    await expectDefaultLook(page);
     await expect(page.getByRole('alert')).toHaveCount(0);
 
     await signOutButton(page).click();
     await page.waitForURL(bye);
+    expect([...new Set(settingsApps)]).toEqual(requests);
   });
 }
 
@@ -225,7 +276,7 @@ for (const { name, query, target } of [
   { name: 'the plain sign-in page without app_id', query: '&client_id=third-party', target: '/web/signin' },
 ]) {
   test(`Cancel with no history opens ${name}`, async ({ page, context }) => {
-    await mockServer(context);
+    await mockServer(context, { info: signOutInfoFor('field-app') });
     const popup = await openWithoutHistory(page, query);
     await cancelButton(popup).click();
 
