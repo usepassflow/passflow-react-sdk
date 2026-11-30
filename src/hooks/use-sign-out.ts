@@ -1,3 +1,4 @@
+import { type Passflow, TokenType } from '@passflow/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { serverMessageFor, signOutFailedMessage, signOutInfoFailedMessage } from '@/utils/auth-error';
 import { isSafeTarget } from '@/utils/safe-target';
@@ -13,6 +14,9 @@ import { isSafeTarget } from '@/utils/safe-target';
  * `client_id`, `post_logout_redirect_uri` and `state` come from this page's query string and are passed through
  * untouched, so the server, not the page, decides whether the redirect is allowed. `app_id` there
  * names the app whose sign-in page Cancel opens when there is no page to go back to; `client_id` may be another app.
+ *
+ * Given `passflow`, a sign-out that succeeds also ends the refresh token that client holds (`POST /user/logout`) and
+ * deletes its stored tokens before the browser leaves. A failed revoke still deletes them and still redirects.
  */
 
 /** What GET /oidc/end_session/info answers. */
@@ -46,6 +50,11 @@ export type UseSignOutProps = {
   retry: () => void;
   confirm: () => Promise<void>;
   cancel: () => void;
+};
+
+export type UseSignOutOptions = {
+  /** The page's own client, whose stored session ends with the sign-out. */
+  passflow?: Passflow;
 };
 
 type SignOutParams = { appId: string; clientId: string; postLogoutRedirectUri: string; state: string };
@@ -86,7 +95,30 @@ const readInfo = async (clientId: string): Promise<SignOutInfo> => {
   };
 };
 
-export const useSignOut = (): UseSignOutProps => {
+/** Ends the refresh token `passflow` holds, then deletes its stored tokens. Never throws. */
+const endStoredSession = async (passflow: Passflow): Promise<void> => {
+  try {
+    if (!passflow.getToken(TokenType.access_token)) return;
+    const refreshToken = passflow.getToken(TokenType.refresh_token);
+    const logoutUrl = new URL('/user/logout', passflow.url);
+    const send = passflow.withAuth(fetch, { origins: [logoutUrl.origin] });
+    await send(logoutUrl.href, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...(passflow.appId ? { 'X-Passflow-Clientid': passflow.appId } : {}),
+      },
+      body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+    });
+  } catch {
+    // The tokens are deleted below whether or not the server ended them.
+  } finally {
+    passflow.reset();
+  }
+};
+
+export const useSignOut = ({ passflow }: UseSignOutOptions = {}): UseSignOutProps => {
   const params = useMemo(readParams, []);
 
   const [status, setStatus] = useState<SignOutStatus>('loading');
@@ -147,6 +179,7 @@ export const useSignOut = (): UseSignOutProps => {
       const redirectUrl = data?.redirect_url;
       if (res.ok && typeof redirectUrl === 'string' && isSafeTarget(redirectUrl)) {
         setStatus('redirecting');
+        if (passflow) await endStoredSession(passflow);
         window.location.href = redirectUrl;
         return;
       }
@@ -158,7 +191,7 @@ export const useSignOut = (): UseSignOutProps => {
       setError(signOutFailedMessage);
       setStatus('ready');
     }
-  }, [info, params]);
+  }, [info, params, passflow]);
 
   const cancel = useCallback((): void => {
     if (window.history.length > 1) {

@@ -1,3 +1,4 @@
+import { Passflow, TokenType } from '@passflow/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type SignOutInfo, useSignOut } from '@/hooks/use-sign-out';
@@ -347,6 +348,104 @@ describe('useSignOut', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(call(1).method).toBe('POST');
       expect(formOf(call(1).init).get('csrf_token')).toBe('csrf-1');
+    });
+  });
+
+  describe("the page's own client", () => {
+    const jwt = (claims: Record<string, unknown>) =>
+      [
+        btoa(JSON.stringify({ alg: 'none', typ: 'JWT' })).replace(/=+$/, ''),
+        btoa(JSON.stringify({ sub: 'user-1', exp: 4102444800, ...claims })).replace(/=+$/, ''),
+        'signature',
+      ].join('.');
+    const tokens = {
+      access_token: jwt({ type: 'access' }),
+      refresh_token: jwt({ type: 'refresh' }),
+      id_token: jwt({ type: 'id_token' }),
+    };
+    let passflow: Passflow | undefined;
+
+    const signedIn = () => {
+      passflow = new Passflow({ url: 'https://auth.test', appId: 'login-app', parseQueryParams: false });
+      passflow.setTokens(tokens);
+      return passflow;
+    };
+
+    const requestTo = (path: string) =>
+      fetchMock.mock.calls
+        .map(([input, init]) =>
+          input instanceof Request ? input : new Request(new URL(String(input), 'http://localhost'), init),
+        )
+        .find((request) => request.url === `https://auth.test${path}`);
+
+    const storedTokens = () =>
+      Object.keys(localStorage)
+        .map((key) => localStorage.getItem(key) ?? '')
+        .filter((value) => Object.values(tokens).some((token) => value.includes(token)));
+
+    const confirmWith = async (client: Passflow, logout: () => void) => {
+      fetchMock.mockResolvedValueOnce(reply(info));
+      const { result } = renderHook(() => useSignOut({ passflow: client }));
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+      logout();
+      await act(async () => result.current.confirm());
+      return result;
+    };
+
+    afterEach(() => {
+      passflow?.dispose();
+      passflow = undefined;
+      localStorage.clear();
+    });
+
+    it('ends its refresh token, deletes its stored tokens, then redirects', async () => {
+      const client = signedIn();
+      expect(storedTokens()).not.toHaveLength(0);
+
+      const result = await confirmWith(client, () => fetchMock.mockResolvedValueOnce(reply({ status: 'ok' })));
+
+      const logout = requestTo('/user/logout');
+      expect(logout?.method).toBe('POST');
+      expect(logout?.headers.get('Authorization')).toBe(`Bearer ${tokens.access_token}`);
+      expect(logout?.headers.get('X-Passflow-Clientid')).toBe('login-app');
+      expect(await logout?.json()).toEqual({ refresh_token: tokens.refresh_token });
+      expect(client.getToken(TokenType.access_token)).toBeUndefined();
+      expect(client.getToken(TokenType.refresh_token)).toBeUndefined();
+      expect(client.getToken(TokenType.id_token)).toBeUndefined();
+      expect(storedTokens()).toEqual([]);
+      expect(result.current.status).toBe('redirecting');
+      expect(window.location.href).toBe('https://acme.test/bye');
+    });
+
+    it.each<[string, () => void]>([
+      ['a network failure', () => fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))],
+      ['a 500', () => fetchMock.mockResolvedValueOnce(reply({}, 500))],
+    ])('after %s from the revoke, still deletes its stored tokens and redirects', async (_name, logout) => {
+      const client = signedIn();
+
+      const result = await confirmWith(client, logout);
+
+      expect(requestTo('/user/logout')).toBeDefined();
+      expect(client.getToken(TokenType.access_token)).toBeUndefined();
+      expect(client.getToken(TokenType.refresh_token)).toBeUndefined();
+      expect(storedTokens()).toEqual([]);
+      expect(result.current.status).toBe('redirecting');
+      expect(window.location.href).toBe('https://acme.test/bye');
+    });
+
+    it('a failed sign-out leaves its tokens alone', async () => {
+      const client = signedIn();
+      fetchMock.mockResolvedValueOnce(reply(info));
+      const { result } = renderHook(() => useSignOut({ passflow: client }));
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      fetchMock.mockResolvedValueOnce(reply({}, 403));
+
+      await act(async () => result.current.confirm());
+
+      expect(requestTo('/user/logout')).toBeUndefined();
+      expect(client.getToken(TokenType.refresh_token)).toBe(tokens.refresh_token);
+      expect(result.current.status).toBe('ready');
     });
   });
 
