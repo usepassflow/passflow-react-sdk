@@ -84,6 +84,19 @@ export const useEnterpriseSso = (start: (provider: FederatedProvider) => void): 
     return () => passflow.unsubscribe(subscriber, ERROR_EVENTS);
   }, [passflow, failStart]);
 
+  // Browser Back from the identity provider can restore this page as it was left, still busy. The start is over by
+  // then, so the step takes input again.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted || !startingRef.current) return;
+      startingRef.current = false;
+      const current = stepRef.current;
+      if (current.kind === 'email' || current.kind === 'picker') move({ ...current, busy: false });
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, [move]);
+
   const startConnection = useCallback(
     (connectionId: string) => {
       startingRef.current = true;

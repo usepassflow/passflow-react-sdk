@@ -278,6 +278,7 @@ describe('SignInForm SSO with two connections (REQ-5)', () => {
 describe('SignInForm SSO not available (REQ-6)', () => {
   it.each([
     ['available: false', { available: false, connections: [] }],
+    ['available: false with a connection', { available: false, connections: [okta] }],
     ['an empty list', { available: true, connections: [] }],
   ])('shows the message for %s and starts nothing', async (_name, answer) => {
     passflow.enterpriseResolve.mockResolvedValue(answer);

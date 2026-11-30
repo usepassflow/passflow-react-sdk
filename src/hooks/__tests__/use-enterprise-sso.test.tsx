@@ -157,6 +157,33 @@ describe('useEnterpriseSso', () => {
 
       expect(result.current.step).toMatchObject({ kind: 'email', busy: true });
     });
+
+    const showPage = (persisted: boolean) =>
+      act(() => {
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+      });
+
+    it('takes input again when the browser restores the page after a start', async () => {
+      passflow.enterpriseResolve.mockResolvedValue({ available: true, connections: [okta] });
+      const result = setup();
+      await openAndSubmit(result);
+
+      showPage(true);
+
+      expect(result.current.step).toEqual({ kind: 'email', busy: false, error: null });
+      await act(() => result.current.submitEmail(email));
+      expect(start).toHaveBeenCalledTimes(2);
+    });
+
+    it('stays busy on a page show that restored nothing', async () => {
+      passflow.enterpriseResolve.mockResolvedValue({ available: true, connections: [okta] });
+      const result = setup();
+      await openAndSubmit(result);
+
+      showPage(false);
+
+      expect(result.current.step).toMatchObject({ kind: 'email', busy: true });
+    });
   });
 
   describe('two or more connections (REQ-5)', () => {
@@ -186,6 +213,16 @@ describe('useEnterpriseSso', () => {
   describe('not available (REQ-6)', () => {
     it('shows the unavailable step when resolve answers available: false', async () => {
       passflow.enterpriseResolve.mockResolvedValue({ available: false, connections: [] });
+      const result = setup();
+
+      await openAndSubmit(result);
+
+      expect(result.current.step).toEqual({ kind: 'unavailable' });
+      expect(start).not.toHaveBeenCalled();
+    });
+
+    it('shows the unavailable step when resolve answers available: false with connections', async () => {
+      passflow.enterpriseResolve.mockResolvedValue({ available: false, connections: [okta, entra] });
       const result = setup();
 
       await openAndSubmit(result);
