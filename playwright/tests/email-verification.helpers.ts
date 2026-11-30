@@ -63,10 +63,18 @@ export const expectSignedIn = async (page: Page, response: ReturnType<typeof tok
   expect(decodeURIComponent(page.url())).toContain(response.access_token);
 };
 
+/** Stops the page's clock before navigation, so the resend countdown starts at its full length and only the test moves it. */
+export const stopClock = async (page: Page) => {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1_000);
+};
+
+/** Callers stop the clock first. */
 export const waitForResend = async (page: Page) => {
-  // Callers install page.clock before navigation, before the cooldown timers start.
   const resend = page.getByRole('button', { name: /^Resend code(?:\s+\(\d+\))?$/ });
   await expect(resend).toBeDisabled();
+  await expect(resend).toHaveText(/\(30\)$/);
   // The countdown starts each second's timer when it draws the number before, so a longer run can overtake it.
   const shown = async () => (await resend.textContent()) ?? '';
   for (let label = await shown(); /\(\d+\)/.test(label); label = await shown()) {
