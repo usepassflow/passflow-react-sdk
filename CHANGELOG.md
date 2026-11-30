@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.37.0] - 2026-11-30
 
 Tested with Passflow server v0.89.0. The sign-in now calls `POST /v2/auth/2fa/challenge`, so the server must have that route.
 
