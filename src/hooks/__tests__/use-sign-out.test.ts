@@ -76,7 +76,6 @@ describe('useSignOut', () => {
   });
 
   describe('reading the info', () => {
-    // REQ-1
     it('reads the info for the client named in the query, with cookies and asking for JSON', async () => {
       const request = deferred();
       fetchMock.mockReturnValueOnce(request.promise);
@@ -93,7 +92,6 @@ describe('useSignOut', () => {
       expect(get.headers.get('Accept')).toBe('application/json');
     });
 
-    // REQ-1, REQ-5
     it('reads the info without a query when the screen has no client_id', async () => {
       stubLocation('');
       fetchMock.mockResolvedValueOnce(reply(info));
@@ -103,7 +101,6 @@ describe('useSignOut', () => {
       expect(call(0).url).toBe('/oidc/end_session/info');
     });
 
-    // REQ-1, REQ-6, REQ-7
     it('is ready with the app name and account the server sent', async () => {
       const { result } = await mountReady();
 
@@ -111,7 +108,6 @@ describe('useSignOut', () => {
       expect(result.current.error).toBeNull();
     });
 
-    // REQ-1, REQ-6, REQ-7
     it('is ready with only the token when the server names no app and no account', async () => {
       const { result } = await mountReady({ csrf_token: 'csrf-1' });
 
@@ -120,7 +116,6 @@ describe('useSignOut', () => {
       expect(result.current.info?.account).toBeUndefined();
     });
 
-    // REQ-10
     it.each<[string, () => void]>([
       ['a 500 answer', () => fetchMock.mockResolvedValueOnce(reply({}, 500))],
       ['a 403 with an empty body', () => fetchMock.mockResolvedValueOnce(unparseable(403))],
@@ -147,7 +142,6 @@ describe('useSignOut', () => {
   });
 
   describe('confirm', () => {
-    // REQ-2, REQ-5
     it('posts the confirm form with the token and every sign-out field from the query', async () => {
       stubLocation('?client_id=app-1&post_logout_redirect_uri=https%3A%2F%2Facme.test%2Fbye&state=s1');
       const { result } = await mountReady();
@@ -174,7 +168,6 @@ describe('useSignOut', () => {
       });
     });
 
-    // REQ-2, REQ-5
     it('leaves out the fields the query does not carry', async () => {
       const { result } = await mountReady();
       fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
@@ -187,7 +180,6 @@ describe('useSignOut', () => {
       expect(form.has('state')).toBe(false);
     });
 
-    // REQ-2, REQ-5
     it('sends no client_id at all when the query has none', async () => {
       stubLocation('');
       const { result } = await mountReady();
@@ -198,7 +190,6 @@ describe('useSignOut', () => {
       expect(Object.fromEntries(formOf(posts()[0]?.init ?? {}))).toEqual({ confirm: '1', csrf_token: 'csrf-1' });
     });
 
-    // REQ-12
     it('is signing-out while the confirm is in flight', async () => {
       const { result } = await mountReady();
       const request = deferred();
@@ -217,7 +208,6 @@ describe('useSignOut', () => {
       expect(result.current.status).toBe('redirecting');
     });
 
-    // REQ-2, REQ-12
     it('follows the redirect_url of a 200 and is redirecting', async () => {
       const { result } = await mountReady();
       fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye?state=s1' }));
@@ -228,7 +218,6 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('https://acme.test/bye?state=s1');
     });
 
-    // REQ-2, REQ-11, REQ-13
     it.each<[string, () => void]>([
       ['a 403 invalid_request', () => fetchMock.mockResolvedValueOnce(reply({ error: 'invalid_request' }, 403))],
       ['a 403 with an empty body', () => fetchMock.mockResolvedValueOnce(unparseable(403))],
@@ -248,7 +237,6 @@ describe('useSignOut', () => {
       expect(result.current.info).not.toBeNull();
     });
 
-    // REQ-11
     it.each<[string, () => void]>([
       ['a 403', () => fetchMock.mockResolvedValueOnce(reply({ error: 'invalid_request' }, 403))],
       ['a 500', () => fetchMock.mockResolvedValueOnce(unparseable(500))],
@@ -283,7 +271,6 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('https://acme.test/bye');
     });
 
-    // REQ-11, REQ-12
     it('stays signing-out while the fresh token is being read on a retry', async () => {
       const { result } = await mountReady();
       fetchMock.mockResolvedValueOnce(reply({ error: 'invalid_request' }, 403));
@@ -306,7 +293,6 @@ describe('useSignOut', () => {
       expect(result.current.status).toBe('redirecting');
     });
 
-    // REQ-11
     it('stays ready with the generic error and posts nothing when the fresh token cannot be read', async () => {
       const { result } = await mountReady();
       fetchMock.mockResolvedValueOnce(reply({ error: 'invalid_request' }, 403));
@@ -322,7 +308,6 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('');
     });
 
-    // REQ-11
     it('posts the first token without reading the info again when nothing failed', async () => {
       const { result } = await mountReady();
       fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
@@ -336,7 +321,6 @@ describe('useSignOut', () => {
   });
 
   describe('cancel', () => {
-    // REQ-9
     it('goes back when there is a page to go back to', async () => {
       stubHistory(2);
       const { result } = await mountReady();
@@ -347,7 +331,6 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('');
     });
 
-    // REQ-9
     it("opens the app's sign-in page when there is no history", async () => {
       stubHistory(1);
       const { result } = await mountReady();
@@ -358,7 +341,6 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('/web/signin?app_id=app-1');
     });
 
-    // REQ-9
     it('opens the plain sign-in page when there is no history and no client_id', async () => {
       stubLocation('');
       stubHistory(1);
@@ -370,7 +352,6 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('/web/signin');
     });
 
-    // REQ-9, REQ-10
     it('works from the info-failed state too', async () => {
       stubHistory(1);
       fetchMock.mockResolvedValueOnce(reply({}, 500));

@@ -24,7 +24,6 @@ test.describe('LoginScreen sign-out state', () => {
     { name: 'desktop', width: 1280, height: 900 },
     { name: 'phone', width: 375, height: 812 },
   ]) {
-    // REQ-6, REQ-7, REQ-8
     test(`the confirm screen shows the title, the account, Sign out and Cancel (${viewport.name})`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await openStory(page, 'components-loginscreen-sign-out--confirm');
@@ -39,7 +38,6 @@ test.describe('LoginScreen sign-out state', () => {
     });
   }
 
-  // REQ-8
   test('Sign out is not focused on load, and Tab reaches Sign out then Cancel', async ({ page }) => {
     // A story without a play function: Confirm's play clicks both buttons and leaves focus on Cancel.
     await openStory(page, 'components-loginscreen-sign-out--confirm-no-account');
@@ -57,7 +55,6 @@ test.describe('LoginScreen sign-out state', () => {
     await expect(cancelButton(page)).toBeFocused();
   });
 
-  // REQ-6, REQ-7
   test('without an account the confirm screen has the generic title and no account line', async ({ page }) => {
     await openStory(page, 'components-loginscreen-sign-out--confirm-no-account');
 
@@ -68,7 +65,6 @@ test.describe('LoginScreen sign-out state', () => {
     await expect(cancelButton(page)).toBeVisible();
   });
 
-  // REQ-12
   test('while signing out both buttons are locked and Sign out shows the busy label', async ({ page }) => {
     await openStory(page, 'components-loginscreen-sign-out--signing-out');
 
@@ -86,7 +82,6 @@ test.describe('LoginScreen sign-out state', () => {
     await expectAccessible(page);
   });
 
-  // REQ-11, REQ-13
   test('a failed sign-out shows its error as an alert and leaves both buttons usable', async ({ page }) => {
     await openStory(page, 'components-loginscreen-sign-out--confirm-error');
 
@@ -96,7 +91,6 @@ test.describe('LoginScreen sign-out state', () => {
     await expectAccessible(page);
   });
 
-  // REQ-14
   test('the dark theme story renders the confirm screen', async ({ page }) => {
     await openStory(page, 'components-loginscreen-sign-out--dark-theme');
 
@@ -107,7 +101,6 @@ test.describe('LoginScreen sign-out state', () => {
 });
 
 test.describe('SignOutFlow stories', () => {
-  // REQ-1, REQ-6, REQ-7, REQ-8
   test('Ready shows the confirm screen for the named app and account', async ({ page }) => {
     await openStory(page, 'flows-signoutflow--ready');
 
@@ -119,7 +112,6 @@ test.describe('SignOutFlow stories', () => {
     await expectAccessible(page);
   });
 
-  // REQ-2, REQ-11
   test('Ready shows the sign-out error when the server refuses the confirm', async ({ page }) => {
     await openStory(page, 'flows-signoutflow--ready');
 
@@ -130,7 +122,6 @@ test.describe('SignOutFlow stories', () => {
     await expect(cancelButton(page)).toBeEnabled();
   });
 
-  // REQ-6
   test('ReadyNoAppName shows the generic title', async ({ page }) => {
     await openStory(page, 'flows-signoutflow--ready-no-app-name');
 
@@ -139,7 +130,6 @@ test.describe('SignOutFlow stories', () => {
     await expect(signOutButton(page)).toBeVisible();
   });
 
-  // REQ-10
   test('Loading shows the loading state and no buttons', async ({ page }) => {
     await openStory(page, 'flows-signoutflow--loading');
 
@@ -148,7 +138,6 @@ test.describe('SignOutFlow stories', () => {
     await expect(signOutButton(page)).toHaveCount(0);
   });
 
-  // REQ-10, REQ-9
   test('InfoFailed shows the load error with Try again and Cancel', async ({ page }) => {
     await openStory(page, 'flows-signoutflow--info-failed');
 

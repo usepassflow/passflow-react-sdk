@@ -28,7 +28,6 @@ const statusState = (value: UseSignOutProps) => {
 };
 
 describe('getSignOutLoginScreenProps', () => {
-  // REQ-10
   it('shows a working status while the info loads', () => {
     const { screen, state } = statusState(signOut({ status: 'loading', info: null }));
 
@@ -36,7 +35,6 @@ describe('getSignOutLoginScreenProps', () => {
     expect(state).toMatchObject({ kind: 'status', tone: 'working', message: 'Loading…', testId: 'sign-out-loading' });
   });
 
-  // REQ-10, REQ-9
   it('shows a recoverable error with Try again and Cancel when the info failed', () => {
     const value = signOut({ status: 'info-failed', info: null, error: signOutInfoFailedMessage });
     const { screen, state } = statusState(value);
@@ -58,14 +56,12 @@ describe('getSignOutLoginScreenProps', () => {
     expect(value.cancel).toHaveBeenCalledTimes(1);
   });
 
-  // REQ-10
   it('falls back to the load error copy when info-failed carries no error', () => {
     const { state } = statusState(signOut({ status: 'info-failed', info: null, error: null }));
 
     expect(state.message).toBe(signOutInfoFailedMessage);
   });
 
-  // REQ-12
   it('shows a "Signing you out" working status while redirecting', () => {
     const { screen, state } = statusState(signOut({ status: 'redirecting' }));
 
@@ -79,19 +75,16 @@ describe('getSignOutLoginScreenProps', () => {
     });
   });
 
-  // REQ-6
   it('names the app in the title when the server sent app_name', () => {
     expect(signOutState(signOut()).screen.chrome.title).toBe('Sign out of Acme Notes?');
   });
 
-  // REQ-6
   it('uses the generic title without app_name', () => {
     const { screen } = signOutState(signOut({ info: { csrf_token: 'csrf-1', account: 'alex@example.com' } }));
 
     expect(screen.chrome.title).toBe('Sign out?');
   });
 
-  // REQ-7, REQ-8
   it('maps the ready state to the confirm screen with the account, labels and test ids', () => {
     const { state } = signOutState(signOut());
 
@@ -110,14 +103,12 @@ describe('getSignOutLoginScreenProps', () => {
     expect(state.error ?? null).toBeNull();
   });
 
-  // REQ-7
   it('has no account when the server sent none', () => {
     const { state } = signOutState(signOut({ info: { csrf_token: 'csrf-1' } }));
 
     expect(state.account ?? undefined).toBeUndefined();
   });
 
-  // REQ-11
   it('shows the failed sign-out as the confirm screen error', () => {
     const { state } = signOutState(signOut({ error: signOutFailedMessage }));
 
@@ -125,7 +116,6 @@ describe('getSignOutLoginScreenProps', () => {
     expect(state.busy).toBe(false);
   });
 
-  // REQ-12
   it('is busy while the sign-out is in flight, keeping the confirm screen', () => {
     const { screen, state } = signOutState(signOut({ status: 'signing-out' }));
 
@@ -134,7 +124,6 @@ describe('getSignOutLoginScreenProps', () => {
     expect(state.busyLabel).toBe('Signing out…');
   });
 
-  // REQ-8, REQ-9
   it('routes Sign out to confirm and Cancel to cancel', () => {
     const value = signOut();
     const { state } = signOutState(value);
