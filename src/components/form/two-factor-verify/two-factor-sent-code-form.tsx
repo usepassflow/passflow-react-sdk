@@ -85,12 +85,17 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
     setLimit({ refusal: errorDetails, seconds: errorDetails.retryAfter, count: (limit?.count ?? 0) + 1 });
   }
 
+  // The month's texts are spent and the server names no wait: another send can only be refused, so none is offered.
+  const [quotaSpent, setQuotaSpent] = useState(false);
+  if (errorDetails?.type === 'sms_quota' && !quotaSpent) setQuotaSpent(true);
+
   // A new code was sent: the typed one no longer works, and the server's wait is over.
   const [seenChallengeId, setSeenChallengeId] = useState(challengeId);
   if (seenChallengeId !== challengeId) {
     setSeenChallengeId(challengeId);
     setCode('');
     setLimit(null);
+    setQuotaSpent(false);
   }
 
   // Once per error, whatever the caller's callback identity does.
@@ -138,18 +143,19 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
         alternate: onUseAnotherWay
           ? { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: onUseAnotherWay }
           : undefined,
-        resend: locked
-          ? undefined
-          : {
-              restartKey: limit ? `${challengeId}:limited:${limit.count}` : challengeId,
-              cooldownSeconds: limit?.seconds,
-              busy: isResending,
-              label: twoFactorResendLabel,
-              onResend: () => {
-                setCode('');
-                void resend();
+        resend:
+          locked || quotaSpent
+            ? undefined
+            : {
+                restartKey: limit ? `${challengeId}:limited:${limit.count}` : challengeId,
+                cooldownSeconds: limit?.seconds,
+                busy: isResending,
+                label: twoFactorResendLabel,
+                onResend: () => {
+                  setCode('');
+                  void resend();
+                },
               },
-            },
         secondaryAction: locked && onBackToSignIn ? { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn } : undefined,
         autoFocus: true,
         testId: 'two-factor-sent-code',

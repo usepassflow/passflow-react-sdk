@@ -101,19 +101,24 @@ export const CodeExpired: Story = {
   },
 };
 
-/** A resend the text quota refused: the code the user has still works, and another way stays on offer. */
+/**
+ * A resend the text quota refused: the code the user has still works, and another way stays on offer. No resend:
+ * the month's texts are spent, so another send could only be refused.
+ */
 export const TextQuotaReached: Story = {
   args: {
     chrome: textChrome,
     state: sentCode({
       note: twoFactorCodeSentNote('***-***-1234', 5),
       alert: { message: twoFactorSmsQuotaMessage, tone: 'info' },
+      resend: undefined,
     }),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('status')).toHaveTextContent(twoFactorSmsQuotaMessage);
     await expect(canvas.getByRole('button', { name: twoFactorUseAnotherWayLabel })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: twoFactorResendLabel })).toBeNull();
   },
 };
 
@@ -207,6 +212,9 @@ export const DarkTheme: Story = {
 
 /** The text quota notice on the dark surface. */
 export const TextQuotaDarkTheme: Story = {
-  args: { chrome: textChrome, state: sentCode({ alert: { message: twoFactorSmsQuotaMessage, tone: 'info' } }) },
+  args: {
+    chrome: textChrome,
+    state: sentCode({ alert: { message: twoFactorSmsQuotaMessage, tone: 'info' }, resend: undefined }),
+  },
   globals: { theme: 'Dark' },
 };

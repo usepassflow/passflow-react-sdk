@@ -213,6 +213,27 @@ test.describe('resend', () => {
     await expect(useAnotherWay(page)).toBeEnabled();
     await expect(code(page)).toBeEnabled();
   });
+
+  test('after the text quota refused a resend, no resend is offered for that code, even once the user types', async ({
+    page,
+  }) => {
+    await enrollment(page);
+    await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(textChallenge())));
+    const resends = await recordPosts(page, factorPaths.alternative, () => refusal('error.2fa.sms.quota.exceeded'));
+    await signInToFactor(page);
+    await expect(code(page)).toBeVisible();
+    await page.clock.runFor(31_000);
+    await resend(page).click();
+
+    await expect(screen(page, 'sent-code').getByRole('status')).toHaveText(quotaCopy);
+    await expect(resend(page)).toHaveCount(0);
+    // Typing clears the notice; the quota is still spent, so the resend stays away.
+    await code(page).pressSequentially('12');
+    await page.clock.runFor(31_000);
+    await expect(resend(page)).toHaveCount(0);
+    await expect(useAnotherWay(page)).toBeEnabled();
+    expect(resends).toHaveLength(1);
+  });
 });
 
 test('switching to a texted code and back goes through the alternative call without resend', async ({ page }) => {
