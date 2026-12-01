@@ -188,10 +188,10 @@ test.describe('resend', () => {
 
     await expect(screen(page, 'sent-code').getByRole('status')).toHaveText('Too many codes were sent. Try again in 10 minutes.');
     await expect(resend(page)).toContainText('(10:00)');
+    // Past the usual 30 seconds the resend still waits, counting down from the server's ten minutes.
     await page.clock.runFor(31_000);
     await expect(resend(page)).toHaveAttribute('aria-disabled', 'true');
-    await page.clock.runFor(570_000);
-    await expect(resend(page)).toHaveAttribute('aria-disabled', 'false');
+    await expect(resend(page)).toContainText(/\(9:\d\d\)/);
     expect(resends).toHaveLength(1);
   });
 

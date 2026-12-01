@@ -7,7 +7,7 @@ import {
 } from '@passflow/core';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { twoFactorSmsQuotaMessage, twoFactorWrongSentCodeMessage } from '@/utils/auth-error';
+import { twoFactorSetupSmsQuotaMessage, twoFactorWrongSentCodeMessage } from '@/utils/auth-error';
 import { useRecoveryCodesByCode } from '../use-recovery-codes-by-code';
 
 vi.mock('../use-passflow', () => ({
@@ -108,13 +108,14 @@ describe('useRecoveryCodesByCode', () => {
     expect(result.current).toMatchObject({ phase: 'code', error: twoFactorWrongSentCodeMessage });
   });
 
-  it('the text quota on start says so and stays on the offer', async () => {
+  it('the text quota on start says so, without a word about signing in, and stays on the offer', async () => {
     mockPassflow.twoFactor.startRecoveryCodesByCode.mockRejectedValue(
       new PassflowSmsQuotaExceededError(body(TWO_FACTOR_SMS_QUOTA_EXCEEDED_ERROR_ID, 429)),
     );
     const { result } = renderHook(() => useRecoveryCodesByCode('sms_otp'));
 
     await act(() => result.current.start());
-    expect(result.current).toMatchObject({ phase: 'offer', error: twoFactorSmsQuotaMessage });
+    expect(result.current).toMatchObject({ phase: 'offer', error: twoFactorSetupSmsQuotaMessage });
+    expect(result.current.error).not.toMatch(/sign in/i);
   });
 });

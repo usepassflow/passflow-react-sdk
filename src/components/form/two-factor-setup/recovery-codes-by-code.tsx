@@ -37,6 +37,7 @@ export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, reco
       <LoginScreen
         {...getTwoFactorRecoveryCodesScreen({
           codes,
+          via: factor.via,
           busy: false,
           onContinue: () => {
             onComplete?.(codes);

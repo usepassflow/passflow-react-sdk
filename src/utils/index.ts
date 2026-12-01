@@ -51,6 +51,7 @@ export {
   twoFactorRecoverySubtitle,
   twoFactorResendLabel,
   twoFactorSendLimitedMessage,
+  twoFactorSetupSmsQuotaMessage,
   twoFactorSignInLabel,
   twoFactorSignInMethodLabels,
   twoFactorSigningInAsLabel,

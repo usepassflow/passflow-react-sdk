@@ -1,6 +1,6 @@
 import { PassflowRecoveryCodesStepUpRequiredError, type TwoFactorCodeMethod } from '@passflow/core';
 import { useCallback, useState } from 'react';
-import { twoFactorWrongSentCodeMessage } from '@/utils/auth-error';
+import { twoFactorSetupSmsQuotaMessage, twoFactorWrongSentCodeMessage } from '@/utils/auth-error';
 import { classifyTwoFactorError, getUserFriendlyErrorMessage } from '@/utils/classify-two-factor-error';
 import { usePassflow } from './use-passflow';
 
@@ -30,7 +30,9 @@ export type UseRecoveryCodesByCodeReturn = {
 
 const messageFor = (e: unknown): string => {
   const error = classifyTwoFactorError(e);
-  return error.type === 'invalid_code' ? twoFactorWrongSentCodeMessage : getUserFriendlyErrorMessage(error);
+  if (error.type === 'invalid_code') return twoFactorWrongSentCodeMessage;
+  if (error.type === 'sms_quota') return twoFactorSetupSmsQuotaMessage;
+  return getUserFriendlyErrorMessage(error);
 };
 
 /** Recovery codes for a user whose second factor is an emailed or texted code. */

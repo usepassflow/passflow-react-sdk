@@ -176,6 +176,8 @@ test('a code user gets recovery codes by a code sent to the address', async ({ p
   await entry.getByRole('textbox', { name: 'Verification code' }).fill('123456');
 
   await expect(screen(page, 'recovery-codes').getByRole('listitem')).toHaveText(recoveryCodes);
+  await expect(page.getByText("You'll need them if you can't get the code we email you.", { exact: false })).toBeVisible();
+  await expect(page.getByText(/authenticator/i)).toHaveCount(0);
   await page.getByRole('button', { name: "I've Saved These Codes", exact: true }).click();
   await expect(getStarted(page)).toBeEnabled();
 
@@ -219,9 +221,9 @@ test('a code user whose text quota is spent is told so and can try later', async
   });
   await page.goto(accountUrl);
   await getRecoveryCodes(page).click();
-  await expect(screen(page, 'setup-start').getByRole('alert')).toHaveText(
-    "You've reached this month's limit of text messages. Use another way to sign in, or try again next month.",
-  );
+  const alert = screen(page, 'setup-start').getByRole('alert');
+  await expect(alert).toHaveText("You've reached this month's limit of text messages. Try again next month.");
+  await expect(alert).not.toContainText(/sign in/i);
   await expect(getRecoveryCodes(page)).toBeEnabled();
   await expect(getStarted(page)).toBeEnabled();
 });

@@ -9,7 +9,7 @@ Needs Passflow server v0.114.0 or later for emailed and texted codes. Needs `@pa
 ### Added
 
 - `TwoFactorVerifyFlow` signs in with a code the server emails or texts (`email_otp`, `sms_otp`), as the first method or one picked under "Use another way". The new `TwoFactorSentCodeForm` says where the code went and how long it lasts. "Send a new code" has the usual 30-second countdown and sends a new code; the old one stops working. Opening or reloading the screen never sends another code: the server keeps the one already sent.
-- `TwoFactorSetupForm`: a signed-in user whose only second factor is an emailed or texted code still sets up an authenticator app there, and can also get recovery codes by a code sent to that address. Recovery codes need a sign-in with a stronger factor; when the session has none, the screen says so.
+- `TwoFactorSetupForm`: a signed-in user whose only second factor is an emailed or texted code still sets up an authenticator app there, and can also get recovery codes by a code sent to that address. Recovery codes need a sign-in with a stronger factor; when the session has none, the screen says so. The codes screen says the codes stand in for that emailed or texted code, and a spent text limit there says to try again next month.
 - `useTwoFactorChallenge().resend` and `isResending`; `useRecoveryCodesByCode`; `useTwoFactorSetup().codeFactor`.
 - UI library: the `sent` factor and `resend` on the `two-factor-code` state; `otherAction` on the `two-factor-setup` start step; `email_otp` and `sms_otp` in `LoginTwoFactorMethodId`.
 - `TwoFactorErrorType` `sms_quota`, `send_limited` and `code_expired`; `TwoFactorError.retryAfter` and `challenge`.
