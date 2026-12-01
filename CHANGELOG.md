@@ -2,6 +2,13 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.39.1] - 2026-12-01
+
+### Fixed
+
+- A provider with no `scopes` prop, in an app with PKCE on, signs in with the app's default scopes plus `id` and `offline`. Before, the code exchange returned only an access token: no ID token, no refresh token, and `LoginButton` read "Sign out" instead of the user's email. A Simple app (PKCE off) still signs in with the default scopes as they are, and the hosted login's hand-off scopes are unchanged, so a Simple app gets a refresh token in its URL only when it asks for `offline`.
+- After an embedded sign-in in `PassflowFlow`, `useAuth().isSignedIn` turns `true` without a reload. When the provider replaced its client, which it does when the app settings change the scopes, the forms kept sending their requests on the old client. The tokens were stored, but the page kept showing the sign-in form until it was reloaded. This affected `useSignIn`, `useSignUp`, `useResetPassword`, `useJoinInvite` and `useForgotPassword`.
+
 ## [0.39.0] - 2026-12-01
 
 ### Breaking

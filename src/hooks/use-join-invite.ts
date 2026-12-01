@@ -33,7 +33,7 @@ export const useJoinInvite: UseJoinInviteProps = () => {
         setIsLoading(false);
       }
     },
-    [passflow.joinInvitation],
+    [passflow],
   );
 
   return { fetch, isLoading, isError, error: errorMessage } as const;

@@ -106,14 +106,7 @@ export const useSignUp: UseSignUpProps = () => {
         cleanup();
       }
     },
-    [
-      passflow.signUp,
-      passflow.passkeyRegister,
-      passflow.passwordlessSignIn,
-      passflow.isTwoFactorVerificationRequired,
-      emailCode.enter,
-      setError,
-    ],
+    [passflow, emailCode.enter, setError],
   );
 
   const reset = () => {

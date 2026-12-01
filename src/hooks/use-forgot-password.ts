@@ -31,7 +31,7 @@ export const useForgotPassword: UseForgotPasswordProps = () => {
         return false;
       }
     },
-    [passflow.sendPasswordResetEmail],
+    [passflow],
   );
 
   const reset = () => {
