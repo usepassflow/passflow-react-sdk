@@ -5,8 +5,8 @@ import { classifyTwoFactorError, getUserFriendlyErrorMessage } from '@/utils/cla
 import { usePassflow } from './use-passflow';
 
 /**
- * `offer`: nothing asked yet. `code`: a code went to the user's address. `step_up`: the session is below level 2, so
- * the user must sign in again with the second factor first. `codes`: the new codes, shown once.
+ * `offer`: nothing asked yet. `code`: a code went to the user's address. `step_up`: the session has no sign-in with a
+ * stronger factor (an authenticator app, a passkey or a texted code), so the user must sign in with one first. `codes`: the new codes, shown once.
  */
 export type RecoveryCodesByCodePhase = 'offer' | 'code' | 'step_up' | 'codes';
 

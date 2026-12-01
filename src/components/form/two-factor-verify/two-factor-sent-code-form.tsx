@@ -79,11 +79,18 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
   const errorType = errorDetails?.type;
   const challengeId = challenge?.challenge_id;
 
-  // A new code was sent: the typed one no longer works.
+  // The server's wait after a refused send, until a new code goes out. Each refusal restarts the countdown from it.
+  const [limit, setLimit] = useState<{ refusal: TwoFactorError; seconds: number; count: number } | null>(null);
+  if (errorDetails?.type === 'send_limited' && errorDetails.retryAfter && limit?.refusal !== errorDetails) {
+    setLimit({ refusal: errorDetails, seconds: errorDetails.retryAfter, count: (limit?.count ?? 0) + 1 });
+  }
+
+  // A new code was sent: the typed one no longer works, and the server's wait is over.
   const [seenChallengeId, setSeenChallengeId] = useState(challengeId);
   if (seenChallengeId !== challengeId) {
     setSeenChallengeId(challengeId);
     setCode('');
+    setLimit(null);
   }
 
   // Once per error, whatever the caller's callback identity does.
@@ -134,7 +141,8 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
         resend: locked
           ? undefined
           : {
-              restartKey: challengeId,
+              restartKey: limit ? `${challengeId}:limited:${limit.count}` : challengeId,
+              cooldownSeconds: limit?.seconds,
               busy: isResending,
               label: twoFactorResendLabel,
               onResend: () => {

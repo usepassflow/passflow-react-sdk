@@ -116,6 +116,7 @@ const handlers = {
   onUseRecoveryCode: fn(),
   onUseAuthenticator: fn(),
   onSetupStart: fn(),
+  onSetupOther: fn(),
   onSetupCode: fn(),
   onCopyRecoveryCodes: fn(),
   onSavedRecoveryCodes: fn(),
@@ -1637,6 +1638,23 @@ export const TwoFactorSetupStartBusy: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Loading...' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: twoFactorBackToSignInLabel })).toBeDisabled();
+  },
+};
+
+/** A user who signs in with an emailed or texted code: an authenticator app, or recovery codes for the code. */
+export const TwoFactorSetupStartWithRecoveryCodes: Story = {
+  args: setupStart({
+    secondaryAction: undefined,
+    otherAction: { label: 'Get recovery codes', onClick: handlers.onSetupOther },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Get Started',
+      'Get recovery codes',
+    ]);
+    await userEvent.click(canvas.getByRole('button', { name: 'Get recovery codes' }));
+    await expect(handlers.onSetupOther).toHaveBeenCalled();
   },
 };
 

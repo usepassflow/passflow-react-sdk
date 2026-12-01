@@ -73,8 +73,13 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
     if (!pendingOnLanding) goToSignIn();
   }, [pendingOnLanding, goToSignIn]);
 
-  const openChallenge = ({ method }: TwoFactorChallengeResponse) =>
+  // The held challenge is a refused first code's: no code is pending under it, so it cannot be answered or gone back to.
+  const [noCodePending, setNoCodePending] = useState(false);
+
+  const openChallenge = ({ method }: TwoFactorChallengeResponse) => {
+    setNoCodePending(false);
     setStep(isSignInMethod(method) ? { kind: 'answer' } : { kind: 'choosing' });
+  };
 
   const requestChallenge = async () => {
     setStep({ kind: 'challenging' });
@@ -88,8 +93,10 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
       // No code went out. The user's other methods still work: from the refusal when it names them, else a recovery code.
       const message = getUserFriendlyErrorMessage(result.error);
       const usable = refused?.suggested_method && refused.alternative_methods?.some(isSignInMethod);
-      if (usable && refused?.suggested_method) setStep({ kind: 'choosing', error: message, refused: refused.suggested_method });
-      else setStep({ kind: 'refused', message, canRetry: type === 'send_limited' });
+      if (usable && refused?.suggested_method) {
+        setNoCodePending(true);
+        setStep({ kind: 'choosing', error: message, refused: refused.suggested_method });
+      } else setStep({ kind: 'refused', message, canRetry: type === 'send_limited' });
     } else if (type === 'expired' || type === 'rate_limited') enrollment.end(type);
     else setStep({ kind: type === 'not_enabled' ? 'not_enabled' : 'failed' });
   };
@@ -113,7 +120,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
   const enrollmentProps = getTwoFactorEnrollmentScreenProps(enrollment, goToSignIn);
   if (enrollmentProps) return <LoginScreen {...enrollmentProps} />;
 
-  const canAnswer = challenge !== null && isSignInMethod(challenge.method);
+  const canAnswer = challenge !== null && !noCodePending && isSignInMethod(challenge.method);
 
   const switchTo = async (method: TwoFactorSignInMethod) => {
     setStep({ kind: 'choosing', busyId: method });

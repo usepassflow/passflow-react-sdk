@@ -10,6 +10,7 @@ type SetupScreenStatus = {
 
 type StartScreenProps = SetupScreenStatus & {
   secondaryAction?: LoginScreenAction;
+  otherAction?: LoginScreenAction;
   onStart: () => void;
 };
 
@@ -33,6 +34,7 @@ export const getTwoFactorSetupStartScreen = ({
   busy,
   error,
   secondaryAction,
+  otherAction,
   onStart,
 }: StartScreenProps): LoginScreenProps => ({
   chrome: {
@@ -47,6 +49,7 @@ export const getTwoFactorSetupStartScreen = ({
     busy,
     error,
     secondaryAction,
+    otherAction,
     testId: 'two-factor-setup-start',
     onStart,
   },

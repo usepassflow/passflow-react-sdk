@@ -129,6 +129,7 @@ const factorStories = [
   ['Sent-Code', 'CodeExpired', 'code-expired', 'sent-code'],
   ['Sent-Code', 'TextQuotaReached', 'text-quota-reached', 'sent-code'],
   ['Sent-Code', 'SendLimitReached', 'send-limit-reached', 'sent-code'],
+  ['Sent-Code', 'SendLimitLongWait', 'send-limit-long-wait', 'sent-code'],
   ['Sent-Code', 'Verifying', 'verifying', 'sent-code'],
   ['Sent-Code', 'MethodsAfterTextQuota', 'methods-after-text-quota', 'methods'],
   ['Sent-Code', 'FirstCodeRefused', 'first-code-refused', 'refused'],

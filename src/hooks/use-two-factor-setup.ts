@@ -5,12 +5,13 @@ import { useHydrated } from './use-hydrated';
 import { usePassflow } from './use-passflow';
 
 /**
- * `checking` reads whether a signed-in user is enrolled; `enrolled` is a user with two-factor authentication on;
- * `code_user` is a user whose second factor is an emailed or texted code and who has no authenticator app.
+ * `checking` reads whether a signed-in user is enrolled; `enrolled` is a user with two-factor authentication on.
+ * A user whose second factor is an emailed or texted code, with no authenticator app, is at `idle`: an authenticator
+ * app is still theirs to set up.
  */
-export type TwoFactorSetupStep = 'checking' | 'idle' | 'setup' | 'complete' | 'enrolled' | 'code_user';
+export type TwoFactorSetupStep = 'checking' | 'idle' | 'setup' | 'complete' | 'enrolled';
 
-/** The emailed or texted code a `code_user` signs in with, and the masked address it goes to. */
+/** The emailed or texted code a user signs in with, and the masked address it goes to. */
 export type TwoFactorCodeFactor = { via: TwoFactorCodeMethod; hint: string | null };
 
 export type UseTwoFactorSetupProps = () => {
@@ -19,7 +20,7 @@ export type UseTwoFactorSetupProps = () => {
   step: TwoFactorSetupStep;
   /** The page was opened from a link that replaces the authenticator the user already has. */
   isReplacement: boolean;
-  /** Set on `code_user`. */
+  /** Set for a user whose only second factor is an emailed or texted code: they can get recovery codes by that code. */
   codeFactor: TwoFactorCodeFactor | null;
   beginSetup: () => Promise<TwoFactorSetupResponse | null>;
   confirmSetup: (code: string) => Promise<TwoFactorConfirmResponse | null>;
@@ -76,7 +77,7 @@ export const useTwoFactorSetup: UseTwoFactorSetupProps = () => {
         ? undefined
         : methods.find((item) => item.method === 'email_otp' || item.method === 'sms_otp');
       if (codeOnly) setCodeFactor({ via: codeOnly.method as TwoFactorCodeMethod, hint: codeOnly.code_sent_to_hint || null });
-      setStep((current) => (current === 'checking' ? (codeOnly ? 'code_user' : enabled ? 'enrolled' : 'idle') : current));
+      setStep((current) => (current === 'checking' ? (enabled && !codeOnly ? 'enrolled' : 'idle') : current));
     };
     void read();
   }, [passflow, step]);

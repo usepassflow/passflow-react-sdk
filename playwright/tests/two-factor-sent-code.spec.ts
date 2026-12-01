@@ -177,6 +177,24 @@ test.describe('resend', () => {
     expect(verified).toMatchObject([{ challenge_id: 'first-factor-challenge' }]);
   });
 
+  test('a send-limited resend counts down from Retry-After, not from the usual 30 seconds', async ({ page }) => {
+    await enrollment(page);
+    await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(emailChallenge())));
+    const resends = await recordPosts(page, factorPaths.alternative, () => refusal('error.2fa.rate_limit_exceeded', 600));
+    await signInToFactor(page);
+    await expect(code(page)).toBeVisible();
+    await page.clock.runFor(31_000);
+    await resend(page).click();
+
+    await expect(screen(page, 'sent-code').getByRole('status')).toHaveText('Too many codes were sent. Try again in 10 minutes.');
+    await expect(resend(page)).toContainText('(10:00)');
+    await page.clock.runFor(31_000);
+    await expect(resend(page)).toHaveAttribute('aria-disabled', 'true');
+    await page.clock.runFor(570_000);
+    await expect(resend(page)).toHaveAttribute('aria-disabled', 'false');
+    expect(resends).toHaveLength(1);
+  });
+
   test('a resend the text quota refused says so and keeps another way open', async ({ page }) => {
     await enrollment(page);
     await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(textChallenge())));
@@ -296,6 +314,32 @@ test('a refused first code that names the challenge offers its other methods and
 
   await expect(page.getByText(emailNote, { exact: true })).toBeVisible();
   expect(switches).toEqual([{ challenge_id: 'login-challenge', method: 'email_otp' }]);
+});
+
+test('after a refused first code, a refused switch offers no Back to the code that was never sent', async ({ page }) => {
+  await enrollment(page);
+  await onFactorPost(page, factorPaths.challenge, (route) =>
+    reply(
+      route,
+      refusalNaming('error.2fa.sms.quota.exceeded', {
+        challenge_id: 'login-challenge',
+        suggested_method: 'sms_otp',
+        alternative_methods: ['totp', 'email_otp'],
+      }),
+    ),
+  );
+  await recordPosts(page, factorPaths.alternative, () =>
+    refusalNaming('error.2fa.rate_limit_exceeded', { challenge_id: 'login-challenge', alternative_methods: ['totp'] }, 60),
+  );
+  await signInToFactor(page);
+  await options(page).getByRole('button', { name: 'Email code' }).click();
+
+  const list = screen(page, 'methods');
+  await expect(list.getByRole('alert')).toHaveText('Too many codes were sent. Try again in 60 seconds.');
+  await expect(options(page).getByRole('button')).toHaveText([/^Authenticator app/i]);
+  await expect(list.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
+  await expect(list.getByRole('button', { name: 'Back to sign in', exact: true })).toBeVisible();
+  await expect(screen(page, 'sent-code')).toHaveCount(0);
 });
 
 test('a refused first code whose body names no usable method falls back to a recovery code', async ({ page }) => {

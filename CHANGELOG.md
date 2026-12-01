@@ -9,15 +9,15 @@ Needs Passflow server v0.114.0 or later for emailed and texted codes. Needs `@pa
 ### Added
 
 - `TwoFactorVerifyFlow` signs in with a code the server emails or texts (`email_otp`, `sms_otp`), as the first method or one picked under "Use another way". The new `TwoFactorSentCodeForm` says where the code went and how long it lasts. "Send a new code" has the usual 30-second countdown and sends a new code; the old one stops working. Opening or reloading the screen never sends another code: the server keeps the one already sent.
-- `TwoFactorSetupForm`: a signed-in user whose only second factor is an emailed or texted code gets recovery codes by a code sent to that address. A session that needs a fresher sign-in shows "Sign in again with your second factor first".
-- `useTwoFactorChallenge().resend` and `isResending`; `useRecoveryCodesByCode`; `TwoFactorSetupStep` `code_user` and `useTwoFactorSetup().codeFactor`.
-- UI library: the `sent` factor and `resend` on the `two-factor-code` state; `email_otp` and `sms_otp` in `LoginTwoFactorMethodId`.
+- `TwoFactorSetupForm`: a signed-in user whose only second factor is an emailed or texted code still sets up an authenticator app there, and can also get recovery codes by a code sent to that address. Recovery codes need a sign-in with a stronger factor; when the session has none, the screen says so.
+- `useTwoFactorChallenge().resend` and `isResending`; `useRecoveryCodesByCode`; `useTwoFactorSetup().codeFactor`.
+- UI library: the `sent` factor and `resend` on the `two-factor-code` state; `otherAction` on the `two-factor-setup` start step; `email_otp` and `sms_otp` in `LoginTwoFactorMethodId`.
 - `TwoFactorErrorType` `sms_quota`, `send_limited` and `code_expired`; `TwoFactorError.retryAfter` and `challenge`.
 
 ### Changed
 
 - The monthly text limit (`PassflowSmsQuotaExceededError`) no longer ends the sign-in. The screen says the limit is reached and lists the user's other methods. When the server names none, it offers a recovery code.
-- A spent send limit (`PassflowSendLimitError`) no longer ends the sign-in. The screen says when to try again, from `Retry-After`. A refused switch keeps the current method; a refused resend keeps the code already sent.
+- A spent send limit (`PassflowSendLimitError`) no longer ends the sign-in. The screen says when to try again, from `Retry-After`, and "Send a new code" counts down from it (as minutes and seconds from a minute up). A refused switch keeps the current method; a refused resend keeps the code already sent.
 - A code that no longer works (`error.otp.expired`) asks for a new code instead of ending the sign-in. Any other 429 still ends it.
 - `TwoFactorSetupForm` for a signed-in user also reads `GET /v2/user/2fa/methods`, except on a setup link's page.
 

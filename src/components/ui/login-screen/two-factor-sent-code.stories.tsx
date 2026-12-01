@@ -126,6 +126,24 @@ export const SendLimitReached: Story = {
   },
 };
 
+/** The server asked for a long wait: the resend counts down from it, in minutes and seconds. */
+export const SendLimitLongWait: Story = {
+  args: {
+    chrome: emailChrome,
+    state: sentCode({
+      alert: { message: twoFactorSendLimitedMessage(600), tone: 'info' },
+      resend: { restartKey: 'challenge-1:limited:1', cooldownSeconds: 600, label: twoFactorResendLabel, onResend: fn() },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent('Try again in 10 minutes.');
+    const resend = canvas.getByRole('button', { name: twoFactorResendLabel });
+    await expect(resend).toHaveTextContent('(10:00)');
+    await expect(resend).toHaveAttribute('aria-disabled', 'true');
+  },
+};
+
 /** A verify in flight locks the code, the resend and the link. */
 export const Verifying: Story = {
   args: { chrome: emailChrome, state: sentCode({ code: '123456', canSubmit: true, busy: true }) },

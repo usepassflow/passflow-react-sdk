@@ -366,6 +366,13 @@ export const twoFactorCodeExpiredMessage = 'This code no longer works. Send a ne
 /** A wrong emailed or texted code. */
 export const twoFactorWrongSentCodeMessage = "That code isn't right. Check the code we sent and try again.";
 export const twoFactorResendLabel = 'Send a new code';
+export const twoFactorGetRecoveryCodesLabel = 'Get recovery codes';
+
+/** Recovery codes by an emailed code need a sign-in with a stronger factor than that code. */
+export const twoFactorStepUpMessage = 'Sign in again with a stronger factor first.';
+export const twoFactorStepUpDetail =
+  'Recovery codes need a recent sign-in with a stronger factor: an authenticator app, a passkey or a texted code. If you have none, set up an authenticator app here first.';
+
 export const twoFactorUseRecoveryCodeLabel = 'Use a recovery code';
 /** Where the code went and how long it holds. */
 export const twoFactorCodeSentNote = (sentTo?: string, minutes?: number): string => {

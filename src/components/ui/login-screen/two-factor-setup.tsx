@@ -23,6 +23,7 @@ const LoginTwoFactorSetupStart: FC<LoginTwoFactorSetupStartState> = ({
   busy = false,
   error,
   secondaryAction,
+  otherAction,
   testId,
   onStart,
 }) => (
@@ -36,6 +37,7 @@ const LoginTwoFactorSetupStart: FC<LoginTwoFactorSetupStartState> = ({
       <Button size='big' variant='primary' type='button' disabled={busy} onClick={onStart}>
         {busy ? busyLabel : startLabel}
       </Button>
+      <SecondaryAction action={otherAction} busy={busy} />
       <SecondaryAction action={secondaryAction} busy={busy} />
     </LoginActionStack>
   </div>

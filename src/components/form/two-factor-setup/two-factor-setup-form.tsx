@@ -1,7 +1,7 @@
 import { type FC, useEffect, useRef } from 'react';
 import { LoginScreen, type LoginScreenAction } from '@/components/ui';
-import { useTwoFactorSetup } from '@/hooks';
-import { twoFactorBackToSignInLabel } from '@/utils';
+import { useRecoveryCodesByCode, useTwoFactorSetup } from '@/hooks';
+import { twoFactorBackToSignInLabel, twoFactorGetRecoveryCodesLabel } from '@/utils';
 import { RecoveryCodesByCode } from './recovery-codes-by-code';
 import {
   getTwoFactorRecoveryCodesScreen,
@@ -36,6 +36,8 @@ export const TwoFactorSetupForm: FC<TwoFactorSetupFormProps> = ({ onComplete, on
     isReplacement,
     codeFactor,
   } = useTwoFactorSetup();
+  // Called on every render, as hooks must be; only a user with a code factor is offered it.
+  const recovery = useRecoveryCodesByCode(codeFactor?.via ?? 'email_otp');
   const shownError = isError ? error : null;
   const backToSignIn: LoginScreenAction | undefined = onBackToSignIn
     ? { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn }
@@ -56,8 +58,8 @@ export const TwoFactorSetupForm: FC<TwoFactorSetupFormProps> = ({ onComplete, on
     if (skipsCodes) skipCodesRef.current();
   }, [skipsCodes]);
 
-  if (step === 'code_user' && codeFactor) {
-    return <RecoveryCodesByCode factor={codeFactor} secondaryAction={cancel} onComplete={onComplete} />;
+  if (codeFactor && recovery.phase !== 'offer') {
+    return <RecoveryCodesByCode factor={codeFactor} recovery={recovery} onComplete={onComplete} />;
   }
 
   if (step === 'enrolled' || skipsCodes) return <LoginScreen {...getTwoFactorSetupEnrolledScreen()} />;
@@ -68,10 +70,19 @@ export const TwoFactorSetupForm: FC<TwoFactorSetupFormProps> = ({ onComplete, on
     return (
       <LoginScreen
         {...getStartScreen({
-          busy: isLoading || step === 'checking',
-          error: shownError,
+          busy: isLoading || step === 'checking' || recovery.busy,
+          error: shownError ?? recovery.error,
           secondaryAction: backToSignIn ?? cancel,
-          onStart: () => void beginSetup(),
+          otherAction: codeFactor
+            ? {
+                label: recovery.busy ? 'Sending code...' : twoFactorGetRecoveryCodesLabel,
+                onClick: () => void recovery.start(),
+              }
+            : undefined,
+          onStart: () => {
+            recovery.clearError();
+            void beginSetup();
+          },
         })}
       />
     );

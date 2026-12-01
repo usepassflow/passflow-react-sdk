@@ -134,6 +134,29 @@ const postBodies = (page: Page, path: string) => {
   return bodies;
 };
 
+const getStarted = (page: Page) => screen(page, 'setup-start').getByRole('button', { name: 'Get Started', exact: true });
+const getRecoveryCodes = (page: Page) =>
+  screen(page, 'setup-start').getByRole('button', { name: 'Get recovery codes', exact: true });
+
+test('a code user still sets up an authenticator app, with recovery codes beside it', async ({ page }) => {
+  await signedIn(page);
+  const calls = await userApi(page, {
+    status: enrolled,
+    methods: codeUser('email_otp', 'u***@example.com'),
+    begin: ok(setupData()),
+    confirm: ok({ success: true, enabled: true, recovery_codes: recoveryCodes }),
+  });
+  await page.goto(accountUrl);
+
+  await expect(screen(page, 'setup-start').getByRole('button')).toHaveText(['Get Started', 'Get recovery codes']);
+  await expect(screen(page, 'setup-enrolled')).toHaveCount(0);
+  await getStarted(page).click();
+  await expect(page.getByRole('img', { name: '2FA QR Code', exact: true })).toBeVisible();
+  await enterSetupCode(page);
+  await expect(screen(page, 'recovery-codes').getByRole('listitem')).toHaveText(recoveryCodes);
+  expect(calls.filter((path) => !reads.includes(path))).toEqual([paths.begin, paths.confirm]);
+});
+
 test('a code user gets recovery codes by a code sent to the address', async ({ page }) => {
   await signedIn(page);
   const calls = await userApi(page, {
@@ -145,12 +168,7 @@ test('a code user gets recovery codes by a code sent to the address', async ({ p
   const started = postBodies(page, paths.codeStart);
   const completed = postBodies(page, paths.codeComplete);
   await page.goto(accountUrl);
-
-  const offer = screen(page, 'recovery-by-code-offer');
-  await expect(offer).toContainText(enrolledCopy);
-  await expect(offer).toContainText('a code sent to u***@example.com');
-  await expect(page.getByRole('button', { name: 'Get Started', exact: true })).toHaveCount(0);
-  await offer.getByRole('button', { name: 'Get recovery codes', exact: true }).click();
+  await getRecoveryCodes(page).click();
 
   const entry = screen(page, 'recovery-by-code');
   await expect(entry.getByText('We sent a code to u***@example.com.', { exact: true })).toBeVisible();
@@ -159,30 +177,34 @@ test('a code user gets recovery codes by a code sent to the address', async ({ p
 
   await expect(screen(page, 'recovery-codes').getByRole('listitem')).toHaveText(recoveryCodes);
   await page.getByRole('button', { name: "I've Saved These Codes", exact: true }).click();
-  await expect(screen(page, 'recovery-by-code-offer')).toBeVisible();
+  await expect(getStarted(page)).toBeEnabled();
 
   expect(started).toMatchObject([{ via: 'email_otp' }]);
   expect(completed).toMatchObject([{ setup_id: 'setup-1', code: '123456' }]);
   expect(calls.filter((path) => !reads.includes(path))).toEqual([paths.codeStart, paths.codeComplete]);
 });
 
-test('a code user below level 2 is asked to sign in again with the second factor, not shown a crash', async ({ page }) => {
+test('a code user without a stronger factor is told to sign in with one, and Back keeps authenticator setup', async ({
+  page,
+}) => {
   await signedIn(page);
   await userApi(page, {
     status: enrolled,
-    methods: codeUser('sms_otp', '***-***-1234'),
+    methods: codeUser('email_otp', 'u***@example.com'),
     codeStart: {
       status: 403,
       json: { error: { id: 'error.2fa.recovery_codes.step_up_required', message: 'Step up', status: 403 } },
     },
   });
   await page.goto(accountUrl);
-  await screen(page, 'recovery-by-code-offer').getByRole('button', { name: 'Get recovery codes', exact: true }).click();
+  await getRecoveryCodes(page).click();
 
   const stepUp = screen(page, 'recovery-by-code-step-up');
-  await expect(stepUp).toContainText('Sign in again with your second factor first.');
+  await expect(stepUp).toContainText('Sign in again with a stronger factor first.');
+  await expect(stepUp).toContainText('an authenticator app, a passkey or a texted code');
+  await expect(stepUp).toContainText('set up an authenticator app here first');
   await stepUp.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(screen(page, 'recovery-by-code-offer')).toBeVisible();
+  await expect(getStarted(page)).toBeEnabled();
 });
 
 test('a code user whose text quota is spent is told so and can try later', async ({ page }) => {
@@ -196,10 +218,12 @@ test('a code user whose text quota is spent is told so and can try later', async
     },
   });
   await page.goto(accountUrl);
-  const offer = screen(page, 'recovery-by-code-offer');
-  await offer.getByRole('button', { name: 'Get recovery codes', exact: true }).click();
-  await expect(offer).toContainText("You've reached this month's limit of text messages.");
-  await expect(offer.getByRole('button', { name: 'Get recovery codes', exact: true })).toBeEnabled();
+  await getRecoveryCodes(page).click();
+  await expect(screen(page, 'setup-start').getByRole('alert')).toHaveText(
+    "You've reached this month's limit of text messages. Use another way to sign in, or try again next month.",
+  );
+  await expect(getRecoveryCodes(page)).toBeEnabled();
+  await expect(getStarted(page)).toBeEnabled();
 });
 
 test('a user with an authenticator app keeps the enrolled state even with a verified address', async ({ page }) => {
@@ -210,5 +234,5 @@ test('a user with an authenticator app keeps the enrolled state even with a veri
   });
   await page.goto(accountUrl);
   await expect(screen(page, 'setup-enrolled')).toBeVisible();
-  await expect(screen(page, 'recovery-by-code-offer')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Get recovery codes', exact: true })).toHaveCount(0);
 });

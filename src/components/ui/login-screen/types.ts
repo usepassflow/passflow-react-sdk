@@ -383,6 +383,8 @@ export type LoginTwoFactorSetupStartState = {
   busy?: boolean;
   error?: string | null;
   secondaryAction?: LoginScreenAction;
+  /** Another thing the user can do here instead of starting, such as getting recovery codes. Shown under the start. */
+  otherAction?: LoginScreenAction;
   testId?: string;
   onStart: () => void;
 };
