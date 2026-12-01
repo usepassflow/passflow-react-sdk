@@ -66,6 +66,10 @@ export type DeviceErrorType =
   | 'passkey_failed'
   /** This browser/authenticator cannot do this passkey sign-in at all. */
   | 'passkey_unsupported'
+  /** An app that only lets humans sign in could not confirm this is one: the check was missing or not passed. */
+  | 'human_check_failed'
+  /** The human check cannot run right now. */
+  | 'human_check_unavailable'
   /** We could not reach the server. */
   | 'offline'
   /** Anything else — including every technical failure the user cannot act on. */

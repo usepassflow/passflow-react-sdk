@@ -19,9 +19,10 @@ const notReady = () => Promise.reject(new Error('The anti-bot check is not ready
  *   the element reports through `onReady`, and clears it on unmount.
  * - `bot_friendly` (or no `bot_mode`) and settings not loaded yet: does nothing and returns `undefined`.
  *
- * Takes the settings the form already holds, so it adds no settings read of its own.
+ * Takes the settings the form already holds, so it adds no settings read of its own: the app's settings, or the bot
+ * mode and check the device page's info names.
  */
-export const useAntiBot = (appSettings: AppSettings | null | undefined): UseAntiBotResult => {
+export const useAntiBot = (appSettings: Pick<AppSettings, 'bot_mode' | 'anti_bot'> | null | undefined): UseAntiBotResult => {
   const passflow = usePassflow();
   const humanOnly = Boolean(appSettings) && (appSettings?.bot_mode ?? 'bot_friendly') === 'human_only';
   const provider = appSettings?.anti_bot?.provider ?? 'builtin';

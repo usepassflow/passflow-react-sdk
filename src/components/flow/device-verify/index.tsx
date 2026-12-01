@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { useEffect, useRef } from 'react';
 import { LoginScreen } from '@/components/ui';
 import { withHydration } from '@/hocs/with-hydration';
+import { useAntiBot } from '@/hooks/use-anti-bot';
 import { useDeviceVerify } from '@/hooks/use-device-verify';
 import { getDeviceLoginScreenProps } from './screen';
 
@@ -26,8 +27,11 @@ const DeviceVerifyFlowScreen: FC = () => {
     void confirmWithPasskey();
   }, [challengeKey, confirmWithPasskey, isAutomaticPasskeyReady]);
 
+  // An app that only lets humans sign in asks for its check here too; the info names it, the page has no app settings.
+  const antiBot = useAntiBot(device.info);
+
   const screen = getDeviceLoginScreenProps(device);
-  return screen ? <LoginScreen {...screen} /> : null;
+  return screen ? <LoginScreen {...screen} antiBot={antiBot} /> : null;
 };
 
 export const DeviceVerifyFlow = withHydration(DeviceVerifyFlowScreen);
