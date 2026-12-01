@@ -187,11 +187,23 @@ describe('useDeviceVerify', () => {
     });
 
     it('sends no anti-bot header when the check gives no value', async () => {
-      const { result } = await mountReady('full_login');
+      const { result } = await mountHumanOnly(builtin);
+      antiBotToken.mockResolvedValueOnce(undefined);
       fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'ticket', email: 'jack@example.com' }));
 
       await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
 
+      expect(antiBotToken).toHaveBeenCalledOnce();
+      expect(post(1).headers).not.toHaveProperty('X-Passflow-Anti-Bot');
+    });
+
+    it('asks for no check on an app that lets bots in', async () => {
+      const { result } = await mountHumanOnly({ bot_mode: 'bot_friendly' });
+      fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'ticket', email: 'jack@example.com' }));
+
+      await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+      expect(antiBotToken).not.toHaveBeenCalled();
       expect(post(1).headers).not.toHaveProperty('X-Passflow-Anti-Bot');
     });
 
