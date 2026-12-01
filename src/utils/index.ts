@@ -36,6 +36,8 @@ export {
   twoFactorAdminCodeNoTrustMessage,
   twoFactorBackToSignInLabel,
   twoFactorCodeExpiredMessage,
+  twoFactorCodeExpiredNoResendMessage,
+  twoFactorCodeExpiredUseAnotherWayMessage,
   twoFactorCodeSentNote,
   twoFactorGetRecoveryCodesLabel,
   twoFactorLinkAlreadyUsedMessage,
