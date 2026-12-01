@@ -165,14 +165,7 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
         }
       }
     },
-    [
-      passflow.passkeyAuthenticate,
-      passflow.passwordlessSignIn,
-      passflow.signIn,
-      passflow.isTwoFactorVerificationRequired,
-      emailCode.enter,
-      setError,
-    ],
+    [passflow, emailCode.enter, setError],
   );
 
   const reset = () => {
