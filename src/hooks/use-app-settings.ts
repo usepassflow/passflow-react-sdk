@@ -1,6 +1,7 @@
 import type { AppSettings, LoginWebAppStyle, LoginWebAppTheme, PassflowPasswordPolicySettings } from '@passflow/core';
 import { useContext, useRef, useState } from 'react';
 import { PassflowContext, type PassflowState } from '@/context';
+import { withScope } from '@/utils/hand-off';
 import { applyLoginThemeStyles, type CompatibleLoginWebAppStyle } from '@/utils/login-theme';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
@@ -113,7 +114,12 @@ export const useAppSettings: UseAppSettingsProps = () => {
         // this request was open stays.
         const defaultScopes = appSettings.defaults?.scopes;
         if (state.handOff) dispatch({ type: 'SET_FOUND_SCOPES', found: defaultScopes });
-        else if (!state.scopes && defaultScopes) finalStateUpdates.scopes = defaultScopes;
+        else if (!state.scopes && defaultScopes) {
+          // A code exchange returns only what was asked for: the ID token needs `id`, the refresh token `offline`.
+          finalStateUpdates.scopes = appSettings.pkce_enabled
+            ? withScope(withScope(defaultScopes, 'id'), 'offline')
+            : defaultScopes;
+        }
         const defaultCreateTenant = appSettings.defaults?.create_tenant_for_new_user;
         if (state.createTenantForNewUser === undefined && defaultCreateTenant !== undefined) {
           finalStateUpdates.createTenantForNewUser = defaultCreateTenant;
