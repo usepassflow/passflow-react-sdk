@@ -1,5 +1,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AntiBotCheck } from '../anti-bot-check';
+import { forgetVendorScripts } from '../vendors';
 
 const vendors = ['turnstile', 'hcaptcha', 'recaptcha'] as const;
 type Vendor = (typeof vendors)[number];
@@ -48,23 +50,18 @@ function installVendor(vendor: Vendor, fail = false) {
   return { renderWidget, execute, ready, reset, remove };
 }
 
+// The loader keeps one script per vendor for the page; every test starts as a new page.
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   document.head.querySelectorAll('script[data-passflow-anti-bot]').forEach((script) => {
     script.remove();
   });
+  forgetVendorScripts();
 });
-
-async function freshCheck() {
-  vi.resetModules();
-  const { AntiBotCheck } = await import('@/components/ui');
-  return AntiBotCheck;
-}
 
 describe('REQ-5 AntiBotCheck vendor protocol', () => {
   it.each(vendors)('shares the %s script across simultaneous mounts and a remount', async (provider) => {
-    const AntiBotCheck = await freshCheck();
     const firstReady = vi.fn();
     const secondReady = vi.fn();
     const first = render(<AntiBotCheck provider={provider} siteKey={siteKey} onReady={firstReady} />);
@@ -89,7 +86,6 @@ describe('REQ-5 AntiBotCheck vendor protocol', () => {
   });
 
   it.each(vendors)('returns a fresh %s token for each request and tears down the ready handle', async (provider) => {
-    const AntiBotCheck = await freshCheck();
     const vendor = installVendor(provider);
     const onReady = vi.fn();
     const view = render(<AntiBotCheck provider={provider} siteKey={siteKey} onReady={onReady} />);
@@ -128,7 +124,6 @@ describe('REQ-5 AntiBotCheck vendor protocol', () => {
   });
 
   it.each(vendors)('rejects a token request refused by %s', async (provider) => {
-    const AntiBotCheck = await freshCheck();
     installVendor(provider, true);
     const onReady = vi.fn();
     render(<AntiBotCheck provider={provider} siteKey={siteKey} onReady={onReady} />);
@@ -138,7 +133,6 @@ describe('REQ-5 AntiBotCheck vendor protocol', () => {
   });
 
   it('settles a waiting Turnstile request when a newer one replaces it or the widget goes away', async () => {
-    const AntiBotCheck = await freshCheck();
     const vendor = installVendor('turnstile');
     // The check never answers on its own, so each request stays waiting.
     vendor.execute.mockImplementation(() => undefined);
@@ -156,7 +150,6 @@ describe('REQ-5 AntiBotCheck vendor protocol', () => {
   });
 
   it('allows a fresh mount to load the script after a load error', async () => {
-    const AntiBotCheck = await freshCheck();
     const onReady = vi.fn();
     const props = { provider: 'turnstile', siteKey, onReady } as const;
     const first = render(<AntiBotCheck {...props} />);
