@@ -1,6 +1,10 @@
 import { PassflowRecoveryCodesStepUpRequiredError, type TwoFactorCodeMethod } from '@passflow/core';
 import { useCallback, useState } from 'react';
-import { twoFactorSetupSmsQuotaMessage, twoFactorWrongSentCodeMessage } from '@/utils/auth-error';
+import {
+  twoFactorCodeExpiredNoResendMessage,
+  twoFactorSetupSmsQuotaMessage,
+  twoFactorWrongSentCodeMessage,
+} from '@/utils/auth-error';
 import { classifyTwoFactorError, getUserFriendlyErrorMessage } from '@/utils/classify-two-factor-error';
 import { usePassflow } from './use-passflow';
 
@@ -19,6 +23,11 @@ export type UseRecoveryCodesByCodeReturn = {
   codes: string[];
   busy: boolean;
   resending: boolean;
+  /**
+   * A new code can be asked for. False once the month's texts are spent: the server names no wait, so another send
+   * could only be refused.
+   */
+  canResend: boolean;
   error: string | null;
   /** Sends a code to the user's address. Called again, it sends a new one and the old one stops working. */
   start: () => Promise<void>;
@@ -28,10 +37,12 @@ export type UseRecoveryCodesByCodeReturn = {
   done: () => void;
 };
 
-const messageFor = (e: unknown): string => {
+/** With no new code to ask for, an expired code does not point at one. */
+const messageFor = (e: unknown, canResend: boolean): string => {
   const error = classifyTwoFactorError(e);
   if (error.type === 'invalid_code') return twoFactorWrongSentCodeMessage;
   if (error.type === 'sms_quota') return twoFactorSetupSmsQuotaMessage;
+  if (error.type === 'code_expired' && !canResend) return twoFactorCodeExpiredNoResendMessage;
   return getUserFriendlyErrorMessage(error);
 };
 
@@ -45,6 +56,7 @@ export const useRecoveryCodesByCode = (via: TwoFactorCodeMethod): UseRecoveryCod
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quotaSpent, setQuotaSpent] = useState(false);
 
   const start = useCallback(async () => {
     const again = setupId !== null;
@@ -57,7 +69,11 @@ export const useRecoveryCodesByCode = (via: TwoFactorCodeMethod): UseRecoveryCod
       setPhase('code');
     } catch (e) {
       if (e instanceof PassflowRecoveryCodesStepUpRequiredError) setPhase('step_up');
-      else setError(messageFor(e));
+      else {
+        // Only a code step has a resend to take away; on the offer, the user can try again next month.
+        if (again && classifyTwoFactorError(e).type === 'sms_quota') setQuotaSpent(true);
+        setError(messageFor(e, true));
+      }
     } finally {
       (again ? setResending : setBusy)(false);
     }
@@ -74,12 +90,12 @@ export const useRecoveryCodesByCode = (via: TwoFactorCodeMethod): UseRecoveryCod
         setPhase('codes');
       } catch (e) {
         if (e instanceof PassflowRecoveryCodesStepUpRequiredError) setPhase('step_up');
-        else setError(messageFor(e));
+        else setError(messageFor(e, !quotaSpent));
       } finally {
         setBusy(false);
       }
     },
-    [passflow, setupId],
+    [passflow, setupId, quotaSpent],
   );
 
   const clearError = useCallback(() => setError(null), []);
@@ -90,7 +106,8 @@ export const useRecoveryCodesByCode = (via: TwoFactorCodeMethod): UseRecoveryCod
     setSentTo(null);
     setCodes([]);
     setError(null);
+    setQuotaSpent(false);
   }, []);
 
-  return { phase, sentTo, setupId, codes, busy, resending, error, start, complete, clearError, done };
+  return { phase, sentTo, setupId, codes, busy, resending, canResend: !quotaSpent, error, start, complete, clearError, done };
 };

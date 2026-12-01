@@ -34,7 +34,8 @@ const signedIn = (page: Page) =>
     ] as const,
   );
 
-type Replies = Partial<Record<keyof typeof paths, Reply>>;
+/** One answer for every call, or one per call by its index. */
+type Replies = Partial<Record<keyof typeof paths, Reply | ((index: number) => Reply)>>;
 
 const userApi = async (page: Page, replies: Replies) => {
   const calls: string[] = [];
@@ -50,7 +51,8 @@ const userApi = async (page: Page, replies: Replies) => {
     const path = new URL(request.url()).pathname;
     calls.push(path);
     const key = (Object.keys(paths) as (keyof typeof paths)[]).find((name) => paths[name] === path);
-    const reply = key ? replies[key] : undefined;
+    const answer = key ? replies[key] : undefined;
+    const reply = typeof answer === 'function' ? answer(calls.filter((called) => called === path).length - 1) : answer;
     await route.fulfill({
       status: reply?.status ?? (reply ? 200 : 501),
       headers: corsHeaders,
@@ -237,4 +239,38 @@ test('a user with an authenticator app keeps the enrolled state even with a veri
   await page.goto(accountUrl);
   await expect(screen(page, 'setup-enrolled')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Get recovery codes', exact: true })).toHaveCount(0);
+});
+
+test.describe('a code user whose text quota refuses a new code in the code step', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+  });
+
+  test('gets no resend, and an expired code then only says it no longer works', async ({ page }) => {
+    await signedIn(page);
+    const quota = { status: 429, json: { error: { id: 'error.2fa.sms.quota.exceeded', message: 'Quota', status: 429 } } };
+    const calls = await userApi(page, {
+      status: enrolled,
+      methods: codeUser('sms_otp', '***-***-1234'),
+      codeStart: (index) =>
+        index === 0 ? ok({ setup_id: 'setup-1', method: 'recovery_codes', code_sent_to: '***-***-1234' }) : quota,
+      codeComplete: { status: 401, json: { error: { id: 'error.otp.expired', message: 'Expired', status: 401 } } },
+    });
+    await page.goto(accountUrl);
+    await getRecoveryCodes(page).click();
+
+    const entry = screen(page, 'recovery-by-code');
+    const resend = entry.getByRole('button', { name: 'Send a new code' });
+    await expect(resend).toBeVisible();
+    await page.clock.runFor(31_000);
+    await resend.click();
+    await expect(entry.getByRole('alert')).toHaveText("You've reached this month's limit of text messages. Try again next month.");
+    await expect(resend).toHaveCount(0);
+
+    await entry.getByRole('textbox', { name: 'Verification code' }).fill('123456');
+    await expect(entry.getByRole('alert')).toHaveText('This code no longer works.');
+    await expect(resend).toHaveCount(0);
+    await expect(entry.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+    expect(calls.filter((path) => path === paths.codeStart)).toHaveLength(2);
+  });
 });
