@@ -109,8 +109,13 @@ test.describe('invitation join flow', () => {
   });
 
   test('invitation join flow with valid token to accept invitation', async ({ page }) => {
+    // The join is answered only when the test lets it, so the in-flight state is checked while it is in flight.
+    let answerJoin = () => {};
+    const joinAnswered = new Promise<void>((resolve) => {
+      answerJoin = resolve;
+    });
     await page.route('**/user/tenant/join', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await joinAnswered;
       await route.fulfill({
         status: 401,
         json: {
@@ -147,6 +152,7 @@ test.describe('invitation join flow', () => {
     await expect(page.getByRole('button', { name: 'Switch account' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Create a new account' })).toBeDisabled();
 
+    answerJoin();
     await expect(page.getByRole('alert')).toHaveText("We couldn't accept this invitation. Try again.");
     await expect(page.getByText('Error parsing access token: token has invalid claims: token is expired.')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Accept invitation' })).toBeEnabled();

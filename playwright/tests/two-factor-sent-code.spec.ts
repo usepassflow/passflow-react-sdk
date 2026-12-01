@@ -192,6 +192,10 @@ test.describe('resend', () => {
     await page.clock.runFor(31_000);
     await expect(resend(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(resend(page)).toContainText(/\(9:\d\d\)/);
+    // And it frees up once the server's wait is over.
+    await page.clock.runFor(570_000);
+    await expect(resend(page)).toHaveAttribute('aria-disabled', 'false');
+    await expect(resend(page)).not.toContainText('(');
     expect(resends).toHaveLength(1);
   });
 

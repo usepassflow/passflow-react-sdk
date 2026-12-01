@@ -30,6 +30,9 @@ type EmailCodeResendButtonProps = LoginEmailCodeResend & {
  *
  * The step remounts it (`key`) when `restartKey` changes, which restarts the
  * cooldown for a code the server sent again.
+ *
+ * The countdown is read from a deadline on the clock, not counted in ticks: a
+ * background tab, whose timers the browser slows, still opens on time.
  */
 export const EmailCodeResendButton: FC<EmailCodeResendButtonProps> = ({
   cooldownSeconds = DEFAULT_COOLDOWN_SECONDS,
@@ -38,20 +41,24 @@ export const EmailCodeResendButton: FC<EmailCodeResendButtonProps> = ({
   locked,
   onResend,
 }) => {
-  const [remaining, setRemaining] = useState(cooldownSeconds);
+  const [deadline, setDeadline] = useState(() => Date.now() + cooldownSeconds * 1000);
+  const [now, setNow] = useState(() => Date.now());
+  const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
+  const coolingDown = remaining > 0;
 
   useEffect(() => {
-    if (remaining <= 0) return undefined;
-    const timer = setTimeout(() => setRemaining((seconds) => seconds - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [remaining]);
+    if (!coolingDown) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [coolingDown]);
 
-  const coolingDown = remaining > 0;
   const unavailable = coolingDown || busy || locked;
 
   const handleResend = () => {
     if (unavailable) return;
-    setRemaining(cooldownSeconds);
+    const pressed = Date.now();
+    setNow(pressed);
+    setDeadline(pressed + cooldownSeconds * 1000);
     onResend();
   };
 
