@@ -2,6 +2,22 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.39.0] - 2026-12-01
+
+### Breaking
+
+- `LoginSignOutState` no longer has `account` and `accountTestId`. The account is the screen's subtitle, `chrome.subtitle`.
+
+### Changed
+
+- The `SignOutFlow` confirm screen is built from the sign-in screen's components. "Signed in as …" is the header's subtitle. Sign out sits under the header, as Sign In does. On an error, a card with the sign-in error line appears above it. Cancel is the link under Sign out, not a second full-size button. "Signing you out", loading and the info error are unchanged.
+- A long address in a header subtitle wraps.
+
+### Added
+
+- `SignOutFlow` takes an optional `passflow` client. After a sign-out that succeeds, the screen ends that client's refresh token with `POST /user/logout`, deletes its stored tokens, then redirects. The revoke is given up after 3 seconds. A failed or abandoned revoke still deletes the tokens and still redirects. Without the prop nothing changes.
+- The `SignOutFlowProps` type.
+
 ## [0.38.0] - 2026-11-30
 
 ### Changed
