@@ -21,7 +21,7 @@ type RecoveryCodesByCodeProps = {
  * one first. Renders nothing before a code was asked for.
  */
 export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, recovery, onComplete }) => {
-  const { phase, sentTo, setupId, codes, busy, resending, error, start, complete, clearError, done } = recovery;
+  const { phase, sentTo, setupId, codes, busy, resending, canResend, error, start, complete, clearError, done } = recovery;
   const [code, setCode] = useState('');
   const texted = factor.via === 'sms_otp';
 
@@ -88,15 +88,17 @@ export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, reco
         alert: error ? { message: error, tone: 'error' } : undefined,
         submitLabel: 'Confirm',
         busyLabel: 'Confirming...',
-        resend: {
-          restartKey: setupId ?? undefined,
-          busy: resending,
-          label: twoFactorResendLabel,
-          onResend: () => {
-            setCode('');
-            void start();
-          },
-        },
+        resend: canResend
+          ? {
+              restartKey: setupId ?? undefined,
+              busy: resending,
+              label: twoFactorResendLabel,
+              onResend: () => {
+                setCode('');
+                void start();
+              },
+            }
+          : undefined,
         secondaryAction: { label: 'Cancel', onClick: done },
         autoFocus: true,
         testId: 'two-factor-recovery-by-code',

@@ -7,7 +7,11 @@ import {
 } from '@passflow/core';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { twoFactorSetupSmsQuotaMessage, twoFactorWrongSentCodeMessage } from '@/utils/auth-error';
+import {
+  twoFactorCodeExpiredNoResendMessage,
+  twoFactorSetupSmsQuotaMessage,
+  twoFactorWrongSentCodeMessage,
+} from '@/utils/auth-error';
 import { useRecoveryCodesByCode } from '../use-recovery-codes-by-code';
 
 vi.mock('../use-passflow', () => ({
@@ -117,5 +121,34 @@ describe('useRecoveryCodesByCode', () => {
     await act(() => result.current.start());
     expect(result.current).toMatchObject({ phase: 'offer', error: twoFactorSetupSmsQuotaMessage });
     expect(result.current.error).not.toMatch(/sign in/i);
+  });
+
+  it('the text quota on a resend in the code step takes the resend away, and an expired code then points at nothing', async () => {
+    mockPassflow.twoFactor.startRecoveryCodesByCode
+      .mockResolvedValueOnce({ setup_id: 'setup-1', method: 'recovery_codes', code_sent_to: 'x' })
+      .mockRejectedValueOnce(new PassflowSmsQuotaExceededError(body(TWO_FACTOR_SMS_QUOTA_EXCEEDED_ERROR_ID, 429)));
+    mockPassflow.twoFactor.completeRecoveryCodesByCode.mockRejectedValue(new PassflowError(body('error.otp.expired', 401)));
+    const { result } = renderHook(() => useRecoveryCodesByCode('sms_otp'));
+
+    await act(() => result.current.start());
+    expect(result.current.canResend).toBe(true);
+    await act(() => result.current.start());
+    expect(result.current).toMatchObject({ phase: 'code', canResend: false, error: twoFactorSetupSmsQuotaMessage });
+
+    await act(() => result.current.complete('123456'));
+    expect(result.current.error).toBe(twoFactorCodeExpiredNoResendMessage);
+
+    act(() => result.current.done());
+    expect(result.current.canResend).toBe(true);
+  });
+
+  it('the text quota on the first code keeps the resend for a later try', async () => {
+    mockPassflow.twoFactor.startRecoveryCodesByCode.mockRejectedValue(
+      new PassflowSmsQuotaExceededError(body(TWO_FACTOR_SMS_QUOTA_EXCEEDED_ERROR_ID, 429)),
+    );
+    const { result } = renderHook(() => useRecoveryCodesByCode('sms_otp'));
+
+    await act(() => result.current.start());
+    expect(result.current).toMatchObject({ phase: 'offer', canResend: true });
   });
 });

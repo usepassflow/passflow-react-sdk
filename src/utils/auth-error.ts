@@ -367,6 +367,7 @@ export const twoFactorSendLimitedMessage = (retryAfter?: number): string =>
 export const twoFactorCodeExpiredMessage = 'This code no longer works. Send a new code.';
 /** The code no longer works, and no new one can be sent: the month's texts are spent. */
 export const twoFactorCodeExpiredNoResendMessage = 'This code no longer works.';
+/** The code no longer works and no new one can be sent, but another way to sign in is on offer. */
 export const twoFactorCodeExpiredUseAnotherWayMessage = 'This code no longer works. Use another way to sign in.';
 /** A wrong emailed or texted code. */
 export const twoFactorWrongSentCodeMessage = "That code isn't right. Check the code we sent and try again.";
