@@ -385,6 +385,38 @@ describe('hand-off scopes', () => {
     expect(observed.context?.state.scopes).toEqual(['openid', 'phone']);
   });
 
+  it('without a hand-off, a PKCE app signs in with the settings defaults plus id and offline', async () => {
+    core.appSettings = async () => ({
+      ...appSettingsFixture,
+      pkce_enabled: true,
+      defaults: { scopes: ['openid', 'email', 'profile'] },
+    });
+
+    render(
+      <PassflowProvider appId='known-app' url='https://auth.example.com'>
+        <Probe />
+      </PassflowProvider>,
+    );
+
+    await waitFor(() => expect(observed.context?.state.appSettings).not.toBeNull());
+    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'profile', 'id', 'offline']);
+    expect((core.constructions.at(-1) as PassflowConfig).scopes).toEqual(['openid', 'email', 'profile', 'id', 'offline']);
+  });
+
+  it('on an app link, a PKCE app keeps offline out of the hand-off scopes', async () => {
+    core.appSettings = async () => ({
+      ...appSettingsFixture,
+      pkce_enabled: true,
+      defaults: { scopes: ['openid', 'email', 'profile'] },
+    });
+
+    render(<HostedProvider appId='known-app' />);
+
+    await waitFor(() => expect(observed.context?.state.appSettings).not.toBeNull());
+    expect(observed.context?.state.handOff?.scopes).toEqual(['openid', 'email', 'profile', 'id']);
+    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'profile', 'id', 'offline']);
+  });
+
   it('on an app link, settings defaults fill the hand-off scopes; an unchanged sign-in set builds no new instance', async () => {
     core.appSettings = async () => ({ ...appSettingsFixture, defaults: { scopes: ['openid', 'profile'] } });
 

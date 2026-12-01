@@ -51,7 +51,7 @@ export const useResetPassword: UseResetPasswordProps = () => {
         setIsLoading(false);
       }
     },
-    [passflow.resetPassword, emailCode.enter],
+    [passflow, emailCode.enter],
   );
 
   const reset = () => {
