@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VerifyChallengeOTPRedirect } from '@/components/form/verify-challenge/verify-challenge-otp-redirect';
 import {
   type HandOff,
+  InAppAddressContext,
   initialState,
   NavigationContext,
   PassflowContext,
@@ -249,6 +250,51 @@ describe('useSignInEnding to an external target', () => {
 
     expect(navigate).toHaveBeenCalledWith({ to: '/dashboard' });
     expect(passflow.getAppSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe('a flow that moves to its own full address in the app', () => {
+  const address = `${window.location.origin}/app/`;
+  const renderInApp = () =>
+    renderHook(() => useSignInEnding(), {
+      wrapper: ({ children }) => {
+        const Outer = Providers();
+        return (
+          <Outer>
+            <InAppAddressContext.Provider value={{ address, path: '/app/' }}>{children}</InAppAddressContext.Provider>
+          </Outer>
+        );
+      },
+    });
+
+  it('moves to its path, without a check or a page load', async () => {
+    const { result } = renderInApp();
+
+    await act(() => result.current.finishSignIn(address));
+
+    expect(navigate).toHaveBeenCalledWith({ to: '/app/' });
+    expect(passflow.checkRedirectUrl).not.toHaveBeenCalled();
+    expect(forwards).toEqual([]);
+  });
+
+  it('moves in the app too when the server answers the same address spelled otherwise', async () => {
+    const { result } = renderInApp();
+
+    await act(() => result.current.finishSignIn(`${window.location.origin.toUpperCase()}/app/`));
+
+    expect(navigate).toHaveBeenCalledWith({ to: '/app/' });
+    expect(forwards).toEqual([]);
+  });
+
+  it('leaves for another full address on this origin as before', async () => {
+    sdk();
+    const other = `${window.location.origin}/elsewhere`;
+    const { result } = renderInApp();
+
+    await act(() => result.current.finishSignIn(other));
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(passflow.checkRedirectUrl).toHaveBeenCalledWith(other);
   });
 });
 

@@ -2,7 +2,7 @@ import { SERVICE_UNAVAILABLE_ERROR_ID } from '@passflow/core';
 import { useContext, useRef, useState } from 'react';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
 import { InAppAddressContext, PassflowContext } from '@/context';
-import { getUrlWithTokens, isSafeTarget, isSameOriginPath, isSignInPage } from '@/utils';
+import { getUrlWithTokens, inAppPath, isSafeTarget, isSameOriginPath, isSignInPage } from '@/utils';
 import { useNavigation } from './use-navigation';
 import { usePassflow } from './use-passflow';
 
@@ -14,7 +14,8 @@ export type SignInEnding = 'none' | 'checking' | 'signed-in' | 'refused' | 'unav
  * How every sign-in ends once the user holds tokens, in this order:
  * 1. With no target, or a target that is the sign-in page itself, the user stays and is told they are signed in.
  * 2. A path on this page's origin is a plain navigation. It carries no tokens. So is the full address a flow names
- *    when that flow follows the address bar (see `InAppAddressContext`): it moves to its path.
+ *    when that flow follows the address bar (see `InAppAddressContext`): it moves to its path. The address is matched
+ *    by that path, so a server answer that spells it otherwise moves in the app too.
  * 3. Anything else is left for. A target that came with the request (a prop, the URL, a token or a response) is
  *    validated by the server first and the user goes to the address it returns. If the server refuses, fails, or
  *    Passflow cannot be reached at all, nothing is sent: `ending` says which, and `retry` asks again. The app's own
@@ -73,7 +74,7 @@ export const useSignInEnding = () => {
     const target = requested || appDefault;
     if (!target || isSignInPage(target, latestSignInPath.current)) {
       setEnding('signed-in');
-    } else if (target === inAppAddress?.address) {
+    } else if (inAppAddress && inAppPath(target) === inAppAddress.path) {
       navigate({ to: inAppAddress.path });
     } else if (isSameOriginPath(target)) {
       navigate({ to: target });
