@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deviceErrorOfType } from '@/utils';
 import { type DeviceUIMode, type DeviceVerifyInfo, useDeviceVerify } from '../use-device-verify';
 
+const antiBotToken = vi.fn();
+vi.mock('@/hooks/use-passflow', () => ({ usePassflow: () => ({ antiBotToken }) }));
+
 const info = (mode: DeviceUIMode): DeviceVerifyInfo => ({
   mode,
   user_code: 'WDJB-MJHT',
@@ -41,6 +44,8 @@ describe('useDeviceVerify', () => {
 
   beforeEach(() => {
     fetchMock.mockReset();
+    antiBotToken.mockReset();
+    antiBotToken.mockResolvedValue(undefined);
     vi.stubGlobal('fetch', fetchMock);
     Object.defineProperty(window, 'location', { value: { search: '?user_code=WDJB-MJHT', href: '' }, writable: true });
   });
@@ -128,5 +133,136 @@ describe('useDeviceVerify', () => {
     expect(result.current.error?.type).toBe('second_factor_invalid');
     expect(result.current.error?.message).toBe(deviceErrorOfType('second_factor_invalid').message);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  describe('on an app that only lets humans sign in', () => {
+    const builtin = { bot_mode: 'human_only', anti_bot: { provider: 'builtin' } } as const;
+    const turnstile = {
+      bot_mode: 'human_only',
+      anti_bot: { provider: 'turnstile', site_key: '1x00000000000000000000AA' },
+    } as const;
+
+    const mountHumanOnly = async (settings: Partial<DeviceVerifyInfo>) => {
+      fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), ...settings }));
+      const hook = renderHook(() => useDeviceVerify());
+      await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+      return hook;
+    };
+
+    for (const [name, settings] of [
+      ['the built-in check', builtin],
+      ['Turnstile', turnstile],
+    ] as const) {
+      it(`sends the anti-bot value with the password sign-in, for ${name}`, async () => {
+        const { result } = await mountHumanOnly(settings);
+        antiBotToken.mockResolvedValueOnce('anti-bot-value');
+        fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'ticket', email: 'jack@example.com' }));
+
+        await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+        expect(result.current.status).toBe('signed_in');
+        expect(antiBotToken).toHaveBeenCalledWith({
+          operation: 'device.authenticate',
+          settings,
+          device: { userCode: 'WDJB-MJHT', csrfToken: 'csrf-1' },
+        });
+        const authenticate = post(1);
+        expect(authenticate.url).toBe('/oidc/device/authenticate');
+        expect(authenticate.headers['X-Passflow-Anti-Bot']).toBe('anti-bot-value');
+      });
+    }
+
+    it('sends the anti-bot value with the passkey start', async () => {
+      const { result } = await mountHumanOnly(builtin);
+      vi.stubGlobal('PublicKeyCredential', class {});
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      antiBotToken.mockResolvedValueOnce('passkey-value');
+      fetchMock.mockResolvedValueOnce(reply({ error: 'access_denied', reason: 'passkey_failed' }, 400));
+
+      await act(() => result.current.signInWithPasskey());
+
+      expect(antiBotToken).toHaveBeenCalledWith(expect.objectContaining({ operation: 'device.passkey.start' }));
+      expect(post(1).url).toBe('/oidc/device/passkey/start');
+      expect(post(1).headers['X-Passflow-Anti-Bot']).toBe('passkey-value');
+    });
+
+    it('sends no anti-bot header when the check gives no value', async () => {
+      const { result } = await mountHumanOnly(builtin);
+      antiBotToken.mockResolvedValueOnce(undefined);
+      fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'ticket', email: 'jack@example.com' }));
+
+      await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+      expect(antiBotToken).toHaveBeenCalledOnce();
+      expect(post(1).headers).not.toHaveProperty('X-Passflow-Anti-Bot');
+    });
+
+    it('asks for no check on an app that lets bots in', async () => {
+      const { result } = await mountHumanOnly({ bot_mode: 'bot_friendly' });
+      fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'ticket', email: 'jack@example.com' }));
+
+      await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+      expect(antiBotToken).not.toHaveBeenCalled();
+      expect(post(1).headers).not.toHaveProperty('X-Passflow-Anti-Bot');
+    });
+
+    it('shows the human-check copy, and sends nothing, when the check cannot give a value', async () => {
+      const { result } = await mountHumanOnly(turnstile);
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      antiBotToken.mockRejectedValueOnce(new Error('The anti-bot check is not ready'));
+
+      await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+      expect(result.current.status).toBe('ready');
+      expect(result.current.error?.type).toBe('human_check_failed');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the app the page is loaded for', () => {
+    const replace = vi.fn();
+    const at = (search: string) =>
+      Object.defineProperty(window, 'location', {
+        value: { search, href: `https://auth.example.com/oidc/device${search}`, replace },
+        writable: true,
+      });
+
+    beforeEach(() => replace.mockReset());
+
+    it('reloads with the code’s app id when the address names another app or none', async () => {
+      at('?user_code=WDJB-MJHT&AppId=other-app');
+      fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), app_id: 'code-app' }));
+      const { result } = renderHook(() => useDeviceVerify());
+
+      await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+      const url = new URL(replace.mock.calls[0][0] as string);
+      expect(url.pathname).toBe('/oidc/device');
+      expect(url.searchParams.get('app_id')).toBe('code-app');
+      expect(url.searchParams.get('user_code')).toBe('WDJB-MJHT');
+      expect([...url.searchParams.keys()].filter((key) => key.toLowerCase() === 'appid')).toEqual([]);
+      expect(result.current.status).toBe('loading');
+    });
+
+    it('keeps a code typed by hand across the reload', async () => {
+      at('');
+      const { result } = renderHook(() => useDeviceVerify());
+      await waitFor(() => expect(result.current.status).toBe('code_entry'));
+      fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), app_id: 'code-app' }));
+
+      act(() => result.current.submitCode('WDJB-MJHT'));
+
+      await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+      expect(new URL(replace.mock.calls[0][0] as string).searchParams.get('user_code')).toBe('WDJB-MJHT');
+    });
+
+    it('stays when the address already names the code’s app', async () => {
+      at('?user_code=WDJB-MJHT&app_id=code-app');
+      fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), app_id: 'code-app' }));
+      const { result } = renderHook(() => useDeviceVerify());
+
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(replace).not.toHaveBeenCalled();
+    });
   });
 });

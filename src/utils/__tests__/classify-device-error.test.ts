@@ -211,3 +211,18 @@ describe('deviceErrorOfType', () => {
     );
   });
 });
+
+describe('classifyDeviceError — the human check', () => {
+  it.each([
+    ['anti_bot_required', 'human_check_failed'],
+    ['anti_bot_failed', 'human_check_failed'],
+    ['anti_bot_unavailable', 'human_check_unavailable'],
+  ] as const)('maps %s to its own copy, not the generic error', (reason, type) => {
+    const result = classifyDeviceError(new DeviceApiError({ reason, code: 'access_denied', status: 403, description: 'x' }));
+
+    expect(result.type).toBe(type);
+    expect(result.message).toBe(deviceErrorOfType(type).message);
+    expect(result.message).not.toBe(deviceErrorOfType('generic').message);
+    expect(result.isRecoverable).toBe(true);
+  });
+});

@@ -130,6 +130,31 @@ describe('getDeviceLoginScreenProps', () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
+  it('offers the passkey as a button, not a wait, when a vendor check must answer first', () => {
+    const confirm = vi.fn().mockResolvedValue(undefined);
+    const screen = getDeviceLoginScreenProps(
+      device({
+        status: 'ready',
+        confirmWithPasskey: confirm,
+        info: {
+          mode: 'passkey',
+          app_name: 'Passflow CLI',
+          csrf_token: 'csrf-token',
+          methods: { password: false, passkey: true },
+          bot_mode: 'human_only',
+          anti_bot: { provider: 'hcaptcha', site_key: 'site-key' },
+        },
+      }),
+    );
+
+    expect(screen?.state.kind).toBe('passkey-progress');
+    if (screen?.state.kind !== 'passkey-progress') throw new Error('expected passkey state');
+    expect(screen.state.working).toBe(false);
+    expect(screen.state.message).toBe('Complete the check below, then continue with your passkey.');
+    screen.state.onAction?.();
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
   it('maps refused mode to a terminal state with no retry', () => {
     const screen = getDeviceLoginScreenProps(
       device({

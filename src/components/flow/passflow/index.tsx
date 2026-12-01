@@ -12,7 +12,7 @@ import {
   VerifyChallengeMagicLink,
   VerifyChallengeOTP,
 } from '@/components/form';
-import { NavigationContext, SearchContext, type SearchSource } from '@/context';
+import { type InAppAddress, InAppAddressContext, NavigationContext, SearchContext, type SearchSource } from '@/context';
 import '@/styles/index.css';
 import { ErrorComponent } from '@/components/error';
 import { SignInEndingScreen } from '@/components/form/signed-in';
@@ -305,7 +305,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
 };
 
 const PassflowWrapper: FC<PassflowProps> = ({
-  successAuthRedirect: requestedRedirect,
+  successAuthRedirect,
   federatedDisplayMode = 'redirect',
   federatedLanding = 'app',
   error = undefined,
@@ -315,15 +315,18 @@ const PassflowWrapper: FC<PassflowProps> = ({
   location: controlledLocation,
   navigate: controlledNavigate,
 }) => {
-  const { error: errorUrlSuccess, message: messageUrlSuccess } = getUrlErrors(requestedRedirect);
+  const { error: errorUrlSuccess, message: messageUrlSuccess } = getUrlErrors(successAuthRedirect);
   // On an app's own page with the flow's browser router, a full address on this origin is a page of the same app: the
   // sign-in moves there in the app, with no new page load. A hash or memory flow, a location the app passes (offered
-  // for routers in hash or memory mode) and a hosted login page keep it as an address to load.
+  // for routers in hash or memory mode) and a hosted login page keep it as an address to load. Only the ending uses the
+  // path: the forms send the server the full address, which it checks against the app's registered redirect URLs.
   const followsAddressPath = controlledLocation === undefined && routerType === 'browser';
-  const successAuthRedirect =
-    federatedLanding === 'app' && followsAddressPath && requestedRedirect
-      ? (inAppPath(requestedRedirect) ?? requestedRedirect)
-      : requestedRedirect;
+  const appPath =
+    federatedLanding === 'app' && followsAddressPath && successAuthRedirect ? inAppPath(successAuthRedirect) : null;
+  const inAppAddress = useMemo<InAppAddress | null>(
+    () => (successAuthRedirect && appPath !== null ? { address: successAuthRedirect, path: appPath } : null),
+    [successAuthRedirect, appPath],
+  );
   const { location, navigate } = useFlowLocation(routerType, controlledLocation, controlledNavigate);
   const passflow = usePassflow();
   const { federatedLandingOutcome } = useContext(NavigationContext);
@@ -370,15 +373,17 @@ const PassflowWrapper: FC<PassflowProps> = ({
   if (!location) return null;
 
   return (
-    <PassflowRoutes
-      successAuthRedirect={successAuthRedirect}
-      federatedDisplayMode={federatedDisplayMode}
-      federatedLanding={federatedLanding}
-      relyingPartyId={relyingPartyId}
-      pathPrefix={pathPrefix}
-      location={location}
-      navigate={navigate}
-    />
+    <InAppAddressContext.Provider value={inAppAddress}>
+      <PassflowRoutes
+        successAuthRedirect={successAuthRedirect}
+        federatedDisplayMode={federatedDisplayMode}
+        federatedLanding={federatedLanding}
+        relyingPartyId={relyingPartyId}
+        pathPrefix={pathPrefix}
+        location={location}
+        navigate={navigate}
+      />
+    </InAppAddressContext.Provider>
   );
 };
 

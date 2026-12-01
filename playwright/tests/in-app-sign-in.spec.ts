@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { appOrigin, password, tokens } from './email-verification.helpers';
+import { expiresAt, setupPasswordless } from './passwordless-approval.helpers';
 import appSettings from './responses/app-settings-default.json';
 
 // The app page shows PassflowFlow while signed out and returns to a full address on its own origin after a sign-in.
@@ -92,4 +93,20 @@ test('on the memory router a full address to another page on this origin really 
 
   await expect(page.getByRole('heading', { name: 'Elsewhere' })).toBeVisible();
   await expect(page).toHaveURL(target);
+});
+
+test('an email-link sign-in sends the server the full address the app passed, not its path', async ({ page }) => {
+  await setupPasswordless(page);
+  const sent: unknown[] = [];
+  await page.route('**/auth/passwordless/start', (route) => {
+    sent.push(route.request().postDataJSON().redirect_url);
+    return route.fulfill({ json: { challenge_id: 'in-app-row', expires_at: expiresAt } });
+  });
+  await page.route('**/auth/passwordless/status', (route) => route.fulfill({ json: { status: 'pending' } }));
+  const target = `${appOrigin}/`;
+  await page.goto(`${pageUrl}?to=${encodeURIComponent(target)}`);
+  await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
+  await page.getByRole('button', { name: 'Sign In with email link', exact: true }).click();
+
+  await expect.poll(() => sent).toEqual([target]);
 });

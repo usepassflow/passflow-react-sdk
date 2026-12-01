@@ -1,7 +1,8 @@
-import type { FC } from 'react';
+import { type FC, useContext } from 'react';
 import { LoginScreen } from '@/components/ui';
+import { InAppAddressContext } from '@/context';
 import { useAppSettings, useNavigation } from '@/hooks';
-import { isSameOriginPath } from '@/utils';
+import { inAppPath, isSameOriginPath } from '@/utils';
 
 export type TError = {
   goBackRedirectTo: string;
@@ -14,8 +15,14 @@ export const ErrorComponent: FC<TError> = ({ error = defaultErrorMessage, goBack
   const { navigate } = useNavigation();
   const { currentStyles, loginAppTheme } = useAppSettings();
 
-  // The target can come from the request, so this only ever follows a path on this origin.
-  const handleGoBack = () => navigate({ to: isSameOriginPath(goBackRedirectTo) ? goBackRedirectTo : '/' });
+  const inAppAddress = useContext(InAppAddressContext);
+
+  // The target can come from the request, so this only ever follows a path on this origin. The flow's own full address
+  // counts as its path, as it does at the end of a sign-in.
+  const handleGoBack = () => {
+    const target = inAppAddress && inAppPath(goBackRedirectTo) === inAppAddress.path ? inAppAddress.path : goBackRedirectTo;
+    navigate({ to: isSameOriginPath(target) ? target : '/' });
+  };
 
   return (
     <LoginScreen

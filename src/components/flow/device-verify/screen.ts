@@ -1,8 +1,15 @@
 import type { LoginMethodConfig, LoginScreenProps } from '@/components/ui';
-import type { UseDeviceVerifyProps } from '@/hooks/use-device-verify';
+import type { DeviceVerifyInfo, UseDeviceVerifyProps } from '@/hooks/use-device-verify';
 import type { AuthUiError, DeviceError } from '@/types';
 import { deviceErrorOfType } from '@/utils';
 import { readAccessScopes, readResource, usable } from '../access-lists';
+
+/**
+ * Whether the app's human check is a vendor widget (Turnstile, hCaptcha, reCAPTCHA). Its token exists only once the
+ * widget has loaded, so a passkey cannot start on page load; the built-in check is solved on request.
+ */
+export const waitsForVendorCheck = (info: DeviceVerifyInfo): boolean =>
+  info.bot_mode === 'human_only' && (info.anti_bot?.provider ?? 'builtin') !== 'builtin';
 
 const getDeviceLoginMethods = (device: UseDeviceVerifyProps): LoginMethodConfig => ({
   identities: device.info?.methods.password
@@ -139,7 +146,9 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
   }
 
   if (device.info.mode === 'passkey') {
-    const working = (device.status === 'ready' || device.status === 'working') && !device.error;
+    // Nothing starts on its own while a vendor check must answer first: the user starts the passkey.
+    const waitsForUser = device.status === 'ready' && !device.error && waitsForVendorCheck(device.info);
+    const working = (device.status === 'ready' || device.status === 'working') && !device.error && !waitsForUser;
     return {
       chrome: {
         title: `Sign in to ${device.info.app_name}`,
@@ -148,9 +157,12 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
       state: {
         kind: 'passkey-progress',
         working,
+        ...(waitsForUser && { onAction: () => void device.confirmWithPasskey() }),
         message: device.error
           ? "Passkey sign-in couldn't continue."
-          : 'Waiting for your passkey — follow the prompt on your device.',
+          : waitsForUser
+            ? 'Complete the check below, then continue with your passkey.'
+            : 'Waiting for your passkey — follow the prompt on your device.',
         error: device.error?.message,
         recoverable: device.error?.isRecoverable,
         testId: 'device-auto-passkey',

@@ -55,6 +55,9 @@ const vendorGlobals = (): AntiBotVendorGlobals => window as unknown as AntiBotVe
 
 const scripts = new Map<AntiBotVendor, Promise<void>>();
 
+/** Forgets every script load, as a new page does. For tests, which share one page. */
+export const forgetVendorScripts = () => scripts.clear();
+
 /**
  * Loads a vendor script once per page. A global that is already present (the
  * host page or a fake put it there) means no script is added. A failed load is

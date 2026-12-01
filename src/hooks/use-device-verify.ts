@@ -1,8 +1,10 @@
+import type { AntiBotOperation, AppSettings } from '@passflow/core';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ConsentResource, ConsentScopeMetadata } from '@/hooks/use-consent';
 import type { DeviceError } from '@/types/device-errors';
 import { classifyDeviceError, DeviceApiError } from '@/utils';
+import { usePassflow } from './use-passflow';
 
 /**
  * The RFC 8628 verification flow, as a hook.
@@ -51,6 +53,11 @@ export type DeviceVerifyInfo = {
     password: boolean;
     passkey: boolean;
   };
+  /** Whether the app lets only humans sign in, and the check it asks for then; older servers send neither. */
+  bot_mode?: AppSettings['bot_mode'];
+  anti_bot?: AppSettings['anti_bot'];
+  /** The app the code belongs to; the page loads under it, so its security policy is that app's. */
+  app_id?: string;
 };
 
 /** A second factor the verification page can take. */
@@ -139,6 +146,24 @@ const toSecondFactorMethods = (methods: string[] | undefined): DeviceSecondFacto
 /** Read `user_code` off the URL — the QR encodes verification_uri_complete. */
 const readUserCodeFromURL = (): string => new URLSearchParams(window.location.search).get('user_code') ?? '';
 
+const isAppIdName = (name: string) => name.toLowerCase() === 'appid' || name.toLowerCase() === 'app_id';
+
+/** The app the address names, read as the server reads it for the page's security policy: `appid` first, then `app_id`. */
+const addressAppId = (): string => {
+  const params = [...new URLSearchParams(window.location.search)];
+  const first = (name: string) => params.find(([key]) => key.toLowerCase() === name)?.[1] ?? '';
+  return first('appid') || first('app_id');
+};
+
+/** This page under the code's app, keeping the code, so a human check's script is allowed to load. */
+const addressForApp = (appId: string, code: string): string => {
+  const url = new URL(window.location.href);
+  for (const key of [...url.searchParams.keys()]) if (isAppIdName(key)) url.searchParams.delete(key);
+  url.searchParams.set('app_id', appId);
+  url.searchParams.set('user_code', code);
+  return url.toString();
+};
+
 /**
  * Parse a device endpoint's response, turning any failure into a DeviceApiError
  * that carries the server's stable `reason`.
@@ -200,7 +225,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
    * the user_code that scopes it.
    */
   const post = useCallback(
-    async <T>(path: string, body: Record<string, unknown>): Promise<T> => {
+    async <T>(path: string, body: Record<string, unknown>, headers: Record<string, string> = {}): Promise<T> => {
       const res = await fetch(path, {
         method: 'POST',
         credentials: 'same-origin',
@@ -208,12 +233,44 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
           'Content-Type': 'application/json',
           Accept: 'application/json',
           'X-Passflow-CSRF': csrf,
+          ...headers,
         },
         body: JSON.stringify({ ...body, user_code: userCode }),
       });
       return parseDeviceResponse<T>(res);
     },
     [csrf, userCode],
+  );
+
+  /**
+   * The human check an app that only lets humans sign in asks for, as the header of the sign-in it covers. The page
+   * has no app settings of its own: the bot mode and provider come from the info. A check that cannot give a value is
+   * the server's `anti_bot_failed`, so it reads the same as one the server refused.
+   */
+  const passflow = usePassflow();
+  const botMode = info?.bot_mode;
+  const antiBotSettings = info?.anti_bot;
+  const antiBotHeaders = useCallback(
+    async (operation: AntiBotOperation): Promise<Record<string, string>> => {
+      if (botMode !== 'human_only') return {};
+      let value: string | undefined;
+      try {
+        value = await passflow.antiBotToken({
+          operation,
+          settings: { bot_mode: botMode, anti_bot: antiBotSettings },
+          device: { userCode, csrfToken: csrf },
+        });
+      } catch (err) {
+        throw new DeviceApiError({
+          reason: 'anti_bot_failed',
+          code: '',
+          status: 0,
+          description: err instanceof Error ? err.message : String(err),
+        });
+      }
+      return value ? { 'X-Passflow-Anti-Bot': value } : {};
+    },
+    [passflow, botMode, antiBotSettings, userCode, csrf],
   );
 
   /**
@@ -263,6 +320,12 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
       });
       const data = await parseDeviceResponse<DeviceVerifyInfo>(res);
       if (!activeRef.current) return;
+      // The server sets the page's security policy from the app the address names. Under another app, or none, a
+      // human check's script is refused, so the page loads again under the code's app.
+      if (data.app_id && data.app_id !== addressAppId()) {
+        window.location.replace(addressForApp(data.app_id, code));
+        return;
+      }
       setInfo(data);
       setStatus('ready');
     } catch (err) {
@@ -313,16 +376,16 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
 
   const authenticatePassword = useCallback(
     async (emailValue: string, password: string): Promise<boolean> => {
-      const res = await post<DeviceAuthenticateResponse>(DEVICE_ENDPOINTS.authenticate, {
-        method: 'password',
-        email: emailValue,
-        password,
-      });
+      const res = await post<DeviceAuthenticateResponse>(
+        DEVICE_ENDPOINTS.authenticate,
+        { method: 'password', email: emailValue, password },
+        await antiBotHeaders('device.authenticate'),
+      );
       const owesSecondFactor = holdTicket(res);
       if (activeRef.current) setEmail(res.email ?? emailValue);
       return owesSecondFactor;
     },
-    [post, holdTicket],
+    [post, holdTicket, antiBotHeaders],
   );
 
   const authenticatePasskey = useCallback(async (): Promise<boolean> => {
@@ -337,6 +400,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
     const start = await post<{ passkey_challenge_id: string; publicKey: PublicKeyCredentialRequestOptionsJSON }>(
       DEVICE_ENDPOINTS.passkeyStart,
       {},
+      await antiBotHeaders('device.passkey.start'),
     );
 
     // The SDK's existing WebAuthn primitive, not a hand-rolled base64url dance.
@@ -345,15 +409,16 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
     const { startAuthentication } = await import('@simplewebauthn/browser');
     const assertion = await startAuthentication({ optionsJSON: start.publicKey });
 
-    const res = await post<DeviceAuthenticateResponse>(DEVICE_ENDPOINTS.authenticate, {
-      method: 'passkey',
-      passkey_challenge_id: start.passkey_challenge_id,
-      passkey_data: assertion,
-    });
+    // A value is accepted once: the sign-in that follows the start needs its own.
+    const res = await post<DeviceAuthenticateResponse>(
+      DEVICE_ENDPOINTS.authenticate,
+      { method: 'passkey', passkey_challenge_id: start.passkey_challenge_id, passkey_data: assertion },
+      await antiBotHeaders('device.authenticate'),
+    );
     const owesSecondFactor = holdTicket(res);
     if (activeRef.current) setEmail(res.email ?? null);
     return owesSecondFactor;
-  }, [post, holdTicket]);
+  }, [post, holdTicket, antiBotHeaders]);
 
   // ── The act that releases tokens ──────────────────────────────────────────
   const approveWithTicket = useCallback(async (): Promise<void> => {

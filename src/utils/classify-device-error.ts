@@ -46,6 +46,8 @@ const DEVICE_ERROR_COPY: Record<DeviceErrorType, string> = {
     "We couldn't confirm your passkey. You may have cancelled it, waited too long, or there may be no passkey for this site on this device.",
   passkey_unsupported:
     "This device can't use a passkey to sign in here. Use a device you've set up a passkey on, or return to the app that asked you to sign in and start again.",
+  human_check_failed: "We couldn't confirm you're a person. Complete the check on this page, then try again.",
+  human_check_unavailable: "We can't check you're a person right now. Wait a few minutes, then try again.",
   offline: "We couldn't reach the server. Check your connection and try again.",
   generic: 'Something went wrong on our end. Refresh the page and try again.',
 };
@@ -59,6 +61,8 @@ const RECOVERABLE: ReadonlySet<DeviceErrorType> = new Set<DeviceErrorType>([
   'second_factor_invalid',
   'missing_second_factor',
   'passkey_failed',
+  'human_check_failed',
+  'human_check_unavailable',
   'offline',
   'generic',
 ]);
@@ -95,6 +99,9 @@ const REASON_TO_TYPE: Record<string, DeviceErrorType> = {
   missing_second_factor: 'missing_second_factor',
   blocked: 'account_blocked',
   passkey_failed: 'passkey_failed',
+  anti_bot_required: 'human_check_failed',
+  anti_bot_failed: 'human_check_failed',
+  anti_bot_unavailable: 'human_check_unavailable',
 };
 
 /**
