@@ -414,6 +414,7 @@ describe('hand-off scopes', () => {
 
     await waitFor(() => expect(observed.context?.state.appSettings).not.toBeNull());
     expect(observed.context?.state.handOff?.scopes).toEqual(['openid', 'email', 'profile', 'id']);
+    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'profile', 'id', 'offline']);
   });
 
   it('on an app link, settings defaults fill the hand-off scopes; an unchanged sign-in set builds no new instance', async () => {
