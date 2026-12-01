@@ -1,16 +1,10 @@
-import type { TwoFactorMethod } from '@passflow/core';
+import type { TwoFactorSendRefusalChallenge } from '@passflow/core';
 
 /**
- * What a refused code send says about the sign-in: its challenge id, which the switch to another method takes, and the
- * methods still on offer. No code is pending under it.
+ * What a refused code send says about the sign-in: its challenge id, which the switch to another method takes, the
+ * refused method (`suggested_method`) and the methods still on offer. No code is pending under it.
  */
-export type TwoFactorRefusedChallenge = {
-  challenge_id: string;
-  /** The method whose code was refused. */
-  suggested_method?: TwoFactorMethod;
-  /** The other methods; never the refused one. */
-  alternative_methods?: TwoFactorMethod[];
-};
+export type TwoFactorRefusedChallenge = TwoFactorSendRefusalChallenge;
 
 /**
  * Types of 2FA errors with different handling strategies

@@ -264,6 +264,80 @@ test('the text quota on the first code offers a recovery code instead of ending 
   expect(challenges).toEqual([{}]);
 });
 
+/** A refusal from a server that also names the sign-in's challenge and the methods still on offer. */
+const refusalNaming = (id: string, fields: Record<string, unknown>, retryAfter?: number) => {
+  const answer = refusal(id, retryAfter);
+  return { ...answer, json: { ...(answer.json as Record<string, unknown>), ...fields } };
+};
+
+test('a refused first code that names the challenge offers its other methods and switches with its id', async ({ page }) => {
+  await enrollment(page);
+  await onFactorPost(page, factorPaths.challenge, (route) =>
+    reply(
+      route,
+      refusalNaming('error.2fa.sms.quota.exceeded', {
+        challenge_id: 'login-challenge',
+        suggested_method: 'sms_otp',
+        alternative_methods: ['totp', 'email_otp'],
+      }),
+    ),
+  );
+  const switches = await recordPosts(page, factorPaths.alternative, () =>
+    ok(emailChallenge({ challenge_id: 'emailed', suggested_method: 'sms_otp' })),
+  );
+  await signInToFactor(page);
+
+  const list = screen(page, 'methods');
+  await expect(list.getByRole('alert')).toHaveText(quotaCopy);
+  await expect(options(page).getByRole('button')).toHaveText([/^Authenticator app/i, /^Email code/i]);
+  await expect(list.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
+  await expect(list.getByRole('button', { name: 'Back to sign in', exact: true })).toBeVisible();
+  await options(page).getByRole('button', { name: 'Email code' }).click();
+
+  await expect(page.getByText(emailNote, { exact: true })).toBeVisible();
+  expect(switches).toEqual([{ challenge_id: 'login-challenge', method: 'email_otp' }]);
+});
+
+test('a refused first code whose body names no usable method falls back to a recovery code', async ({ page }) => {
+  await enrollment(page);
+  await onFactorPost(page, factorPaths.challenge, (route) =>
+    reply(route, refusalNaming('error.2fa.sms.quota.exceeded', { challenge_id: 'login-challenge', suggested_method: 'sms_otp' })),
+  );
+  await signInToFactor(page);
+
+  await expect(screen(page, 'refused').getByRole('button', { name: 'Use a recovery code', exact: true })).toBeVisible();
+});
+
+test.describe('a named refusal of a resend', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+  });
+
+  test('keeps the code already sent', async ({ page }) => {
+    await enrollment(page);
+    await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(emailChallenge())));
+    await recordPosts(page, factorPaths.alternative, () =>
+      refusalNaming(
+        'error.2fa.rate_limit_exceeded',
+        { challenge_id: 'first-factor-challenge', suggested_method: 'email_otp', alternative_methods: ['sms_otp', 'totp'] },
+        60,
+      ),
+    );
+    const answer = tokens();
+    const verified = await recordPosts(page, factorPaths.passkey, () => ok(answer));
+    await signInToFactor(page);
+    await expect(code(page)).toBeVisible();
+    await page.clock.runFor(31_000);
+    await resend(page).click();
+
+    await expect(screen(page, 'sent-code').getByRole('status')).toHaveText('Too many codes were sent. Try again in 60 seconds.');
+    await expect(page.getByText(emailNote, { exact: true })).toBeVisible();
+    await code(page).fill('123456');
+    await expectSignedIn(page, answer);
+    expect(verified).toMatchObject([{ challenge_id: 'first-factor-challenge', method: 'email_otp' }]);
+  });
+});
+
 test('the send limit on the first code says when to try again, and Try again sends no resend', async ({ page }) => {
   await enrollment(page);
   const challenges = await recordPosts(page, factorPaths.challenge, (index) =>
