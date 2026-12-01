@@ -123,6 +123,17 @@ const factorStories = [
   ['Methods', 'DarkTheme', 'dark-theme', 'methods'],
   ['Account', 'RecoveryAccountHint', 'recovery-account-hint', 'code'],
   ['Account', 'SwitchRefused', 'switch-refused', 'code'],
+  ['Sent-Code', 'EmailCodeSent', 'email-code-sent', 'sent-code'],
+  ['Sent-Code', 'TextCodeSent', 'text-code-sent', 'sent-code'],
+  ['Sent-Code', 'WrongCode', 'wrong-code', 'sent-code'],
+  ['Sent-Code', 'CodeExpired', 'code-expired', 'sent-code'],
+  ['Sent-Code', 'TextQuotaReached', 'text-quota-reached', 'sent-code'],
+  ['Sent-Code', 'SendLimitReached', 'send-limit-reached', 'sent-code'],
+  ['Sent-Code', 'Verifying', 'verifying', 'sent-code'],
+  ['Sent-Code', 'MethodsAfterTextQuota', 'methods-after-text-quota', 'methods'],
+  ['Sent-Code', 'FirstCodeRefused', 'first-code-refused', 'refused'],
+  ['Sent-Code', 'DarkTheme', 'dark-theme', 'sent-code'],
+  ['Sent-Code', 'TextQuotaDarkTheme', 'text-quota-dark-theme', 'sent-code'],
 ] as const;
 
 for (const [component, story, slug, screenId] of factorStories) {

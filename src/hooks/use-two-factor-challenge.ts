@@ -7,7 +7,7 @@ import { classifyTwoFactorError } from '@/utils/classify-two-factor-error';
 import { usePassflow } from './use-passflow';
 
 /** A second factor the sign-in screen can take. */
-export type TwoFactorSignInMethod = Extract<TwoFactorMethod, 'totp' | 'passkey' | 'recovery_codes'>;
+export type TwoFactorSignInMethod = Extract<TwoFactorMethod, 'totp' | 'email_otp' | 'sms_otp' | 'passkey' | 'recovery_codes'>;
 
 /** `prompting`: the browser is asking for the passkey. `verifying`: the server is checking the answer. */
 export type TwoFactorPasskeyPhase = 'idle' | 'prompting' | 'verifying';
@@ -35,6 +35,13 @@ export type UseTwoFactorChallengeReturn = {
   /** The last `verifyPasskey` got no passkey from the browser: cancelled, timed out, or none here. */
   cancelled: boolean;
   switchMethod: (method: TwoFactorMethod) => Promise<TwoFactorChallengeResult>;
+  /**
+   * Sends a new emailed or texted code for the current method. The answer has a new challenge, and the old code stops
+   * working. Only a press calls it: asking for a challenge again without it sends nothing.
+   */
+  resend: () => Promise<TwoFactorChallengeResult>;
+  /** A `resend` is in flight. */
+  isResending: boolean;
   selectedMethod: TwoFactorMethod | null;
   /** The method the current challenge says to offer first; after a switch, the one the switch answered with. */
   suggestedMethod: TwoFactorMethod | null;
@@ -58,6 +65,8 @@ export const challengeMethods = (challenge: TwoFactorChallengeResponse | null): 
 /** Whether the sign-in screen can take the method in this browser. */
 export const isSignInMethod = (method: TwoFactorMethod): method is TwoFactorSignInMethod =>
   method === 'totp' ||
+  method === 'email_otp' ||
+  method === 'sms_otp' ||
   method === 'recovery_codes' ||
   (method === 'passkey' && typeof window !== 'undefined' && Boolean(window.PublicKeyCredential));
 
@@ -88,6 +97,7 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
   const [challenge, setChallenge] = useState<TwoFactorChallengeResponse | null>(null);
   const [selectedMethod, setSelectedMethod] = useState<TwoFactorMethod | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isResending, setIsResending] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
   const [passkeyPhase, setPasskeyPhase] = useState<TwoFactorPasskeyPhase>('idle');
   const [cancelled, setCancelled] = useState<boolean>(false);
@@ -95,6 +105,16 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
   const clearError = useCallback(() => {
     setError(null);
     setCancelled(false);
+  }, []);
+
+  /** A send refusal that carries the sign-in's live challenge replaces the one held: its other methods are on offer. */
+  const keepRefusedChallenge = useCallback((e: unknown): TwoFactorError => {
+    const classified = classifyTwoFactorError(e);
+    if (classified.challenge) {
+      setChallenge(classified.challenge);
+      setSelectedMethod(classified.challenge.method);
+    }
+    return classified;
   }, []);
 
   const requestChallenge = useCallback(
@@ -112,12 +132,12 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
       } catch (e) {
         setError(e as Error);
         setChallenge(null);
-        return { ok: false, error: classifyTwoFactorError(e) };
+        return { ok: false, error: keepRefusedChallenge(e) };
       } finally {
         setIsLoading(false);
       }
     },
-    [passflow, clearError],
+    [passflow, clearError, keepRefusedChallenge],
   );
 
   const verify = useCallback(
@@ -210,13 +230,41 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
         return { ok: true, challenge: response };
       } catch (e) {
         setError(e as Error);
-        return { ok: false, error: classifyTwoFactorError(e) };
+        return { ok: false, error: keepRefusedChallenge(e) };
       } finally {
         setIsLoading(false);
       }
     },
-    [passflow, challenge, clearError],
+    [passflow, challenge, clearError, keepRefusedChallenge],
   );
+
+  const resend = useCallback(async (): Promise<TwoFactorChallengeResult> => {
+    const method = selectedMethod ?? challenge?.method;
+    if (!challenge?.challenge_id || !method) {
+      const missing = new Error('No active challenge session');
+      setError(missing);
+      return { ok: false, error: classifyTwoFactorError(missing) };
+    }
+
+    setIsResending(true);
+    clearError();
+
+    try {
+      const response = await passflow.twoFactor.switchToAlternative({
+        challenge_id: challenge.challenge_id,
+        method,
+        resend: true,
+      });
+      setChallenge(response);
+      setSelectedMethod(response.method);
+      return { ok: true, challenge: response };
+    } catch (e) {
+      setError(e as Error);
+      return { ok: false, error: keepRefusedChallenge(e) };
+    } finally {
+      setIsResending(false);
+    }
+  }, [passflow, challenge, selectedMethod, clearError, keepRefusedChallenge]);
 
   const reset = useCallback(() => {
     setChallenge(null);
@@ -241,6 +289,8 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
     passkeyPhase,
     cancelled,
     switchMethod,
+    resend,
+    isResending,
     selectedMethod,
     // Read from the current challenge on every render: a switch replaces the challenge, and these follow it.
     suggestedMethod: challenge?.suggested_method ?? challenge?.method ?? null,

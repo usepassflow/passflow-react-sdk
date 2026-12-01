@@ -23,7 +23,7 @@ const hint = 'h***@example.com';
 const passkeyNotUsed = "The passkey wasn't used. Try again or use another way.";
 const passkeyRejected = "That passkey didn't work. Try again or use another way.";
 const switchLimited = 'Too many changes of method. This one still works, or try another way later.';
-const unsupported = ['email_otp', 'sms_otp', 'push_fcm', 'push_webpush'];
+const unsupported = ['push_fcm', 'push_webpush'];
 const useAnotherWay = (page: Page) => page.getByRole('button', { name: 'Use another way', exact: true });
 const options = (page: Page) => page.getByRole('list', { name: 'Other ways to sign in' });
 const totp = (page: Page) => page.getByRole('textbox', { name: 'Verification code', exact: true });
@@ -107,7 +107,7 @@ for (const webAuthn of [true, false]) {
       page,
       answer('totp', {
         suggested_method: 'passkey',
-        alternative_methods: ['recovery_codes', ...unsupported, 'totp', 'passkey'],
+        alternative_methods: ['recovery_codes', 'email_otp', 'sms_otp', ...unsupported, 'totp', 'passkey'],
       }),
     );
     await signInToFactor(page);
@@ -115,7 +115,9 @@ for (const webAuthn of [true, false]) {
     await useAnotherWay(page).click();
 
     await expect(options(page).getByRole('button')).toHaveText(
-      webAuthn ? [/^Passkey/i, /^Recovery code/i] : [/^Recovery code/i],
+      webAuthn
+        ? [/^Passkey/i, /^Recovery code/i, /^Email code/i, /^Text message code/i]
+        : [/^Recovery code/i, /^Email code/i, /^Text message code/i],
     );
   });
 }
@@ -263,7 +265,8 @@ for (const cancelled of [true, false]) {
 
 const ended = [
   { status: 401, id: 'error.tfa.token.invalid', copy: overCopy },
-  { status: 429, id: 'error.2fa.rate_limit_exceeded', copy: rateCopy },
+  // An untyped 429: the typed send refusals have their own spec.
+  { status: 429, id: 'error.too_many_requests', copy: rateCopy },
 ];
 
 for (const { status, id, copy } of ended) {
@@ -302,7 +305,7 @@ test('Try again requests a new challenge after a generic challenge failure', asy
 
 for (const usable of [true, false]) {
   test(`an unsupported current method opens ${usable ? 'the picker' : 'the unavailable screen'}`, async ({ page }) => {
-    await challenge(page, answer('email_otp', { alternative_methods: usable ? ['totp', 'sms_otp'] : unsupported }));
+    await challenge(page, answer('push_fcm', { alternative_methods: usable ? ['totp', 'push_webpush'] : unsupported }));
     await signInToFactor(page);
     if (usable) {
       await expect(screen(page, 'methods')).toBeVisible();

@@ -1,11 +1,17 @@
-import type { TwoFactorConfirmResponse, TwoFactorSetupResponse } from '@passflow/core';
+import type { TwoFactorCodeMethod, TwoFactorConfirmResponse, TwoFactorSetupResponse } from '@passflow/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { enrollmentFailureFrom, twoFactorRateLimitedMessage, twoFactorWrongCodeMessage } from '@/utils/auth-error';
 import { useHydrated } from './use-hydrated';
 import { usePassflow } from './use-passflow';
 
-/** `checking` reads whether a signed-in user is enrolled; `enrolled` is a user with two-factor authentication on. */
-export type TwoFactorSetupStep = 'checking' | 'idle' | 'setup' | 'complete' | 'enrolled';
+/**
+ * `checking` reads whether a signed-in user is enrolled; `enrolled` is a user with two-factor authentication on;
+ * `code_user` is a user whose second factor is an emailed or texted code and who has no authenticator app.
+ */
+export type TwoFactorSetupStep = 'checking' | 'idle' | 'setup' | 'complete' | 'enrolled' | 'code_user';
+
+/** The emailed or texted code a `code_user` signs in with, and the masked address it goes to. */
+export type TwoFactorCodeFactor = { via: TwoFactorCodeMethod; hint: string | null };
 
 export type UseTwoFactorSetupProps = () => {
   setupData: TwoFactorSetupResponse | null;
@@ -13,6 +19,8 @@ export type UseTwoFactorSetupProps = () => {
   step: TwoFactorSetupStep;
   /** The page was opened from a link that replaces the authenticator the user already has. */
   isReplacement: boolean;
+  /** Set on `code_user`. */
+  codeFactor: TwoFactorCodeFactor | null;
   beginSetup: () => Promise<TwoFactorSetupResponse | null>;
   confirmSetup: (code: string) => Promise<TwoFactorConfirmResponse | null>;
   reset: () => void;
@@ -42,6 +50,7 @@ export const useTwoFactorSetup: UseTwoFactorSetupProps = () => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isError, setIsError] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
+  const [codeFactor, setCodeFactor] = useState<TwoFactorCodeFactor | null>(null);
   const [isReplacement] = useState(() => passflow.getMagicLinkSession()?.reset === true);
   // Signed out, as in a setup link or a sign-in waiting on its second factor, there is no status to read.
   // A replacement never reads it either: its user is enrolled, and the enrolled screen has no way to begin.
@@ -53,14 +62,21 @@ export const useTwoFactorSetup: UseTwoFactorSetupProps = () => {
   useEffect(() => {
     if (step !== 'checking' || checkedRef.current) return;
     checkedRef.current = true;
+    // A setup link's page enrols an authenticator: its user is never offered codes, so the factors are not read.
+    const onLink = passflow.getMagicLinkSession() !== null;
     const read = async () => {
-      let enabled = false;
-      try {
-        enabled = (await passflow.getTwoFactorStatus()).enabled;
-      } catch {
-        // Unread, the user can still start: the server refuses a second enrolment.
-      }
-      setStep((current) => (current === 'checking' ? (enabled ? 'enrolled' : 'idle') : current));
+      const [status, registered] = await Promise.allSettled([
+        passflow.getTwoFactorStatus(),
+        onLink ? Promise.resolve([]) : (async () => passflow.twoFactor.getRegisteredMethods())(),
+      ]);
+      // Unread, the user can still start: the server refuses a second enrolment.
+      const enabled = status.status === 'fulfilled' && status.value.enabled;
+      const methods = registered.status === 'fulfilled' && Array.isArray(registered.value) ? registered.value : [];
+      const codeOnly = methods.some((item) => item.method === 'totp')
+        ? undefined
+        : methods.find((item) => item.method === 'email_otp' || item.method === 'sms_otp');
+      if (codeOnly) setCodeFactor({ via: codeOnly.method as TwoFactorCodeMethod, hint: codeOnly.code_sent_to_hint || null });
+      setStep((current) => (current === 'checking' ? (codeOnly ? 'code_user' : enabled ? 'enrolled' : 'idle') : current));
     };
     void read();
   }, [passflow, step]);
@@ -122,6 +138,7 @@ export const useTwoFactorSetup: UseTwoFactorSetupProps = () => {
     step: hydrated ? step : 'idle',
     // A link session lives in the browser's memory only, so no server render differs here.
     isReplacement,
+    codeFactor,
     beginSetup,
     confirmSetup,
     reset,

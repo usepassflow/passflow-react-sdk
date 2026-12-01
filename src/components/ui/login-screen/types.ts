@@ -259,8 +259,11 @@ export type LoginSecondFactorState = {
   onMethodChange?: () => void;
 };
 
-/** Which factor `two-factor-code` asks for: authenticator boxes, or a recovery code field. */
-export type LoginTwoFactorCodeFactor = { type: 'totp'; digits: number } | { type: 'recovery'; placeholder?: string };
+/** Which factor `two-factor-code` asks for: authenticator boxes, boxes for a code the server sent, or a recovery code field. */
+export type LoginTwoFactorCodeFactor =
+  | { type: 'totp'; digits: number }
+  | { type: 'sent'; digits: number }
+  | { type: 'recovery'; placeholder?: string };
 
 /** The message of a second-factor step. `error` marks the code invalid; `info` does not. */
 export type LoginTwoFactorCodeAlert = {
@@ -310,6 +313,8 @@ export type LoginTwoFactorCodeState = {
   submitLabel: string;
   busyLabel: string;
   alternate?: LoginTwoFactorCodeAlternate;
+  /** Sends the code again, with its countdown. For a `sent` factor only; gone when `locked`. */
+  resend?: LoginEmailCodeResend;
   /** The way out. It stays when `locked`. */
   secondaryAction?: LoginScreenAction;
   autoFocus?: boolean;
@@ -345,7 +350,7 @@ export type LoginTwoFactorPasskeyState = {
 };
 
 /** A second factor the method list can offer, named as the server names it. */
-export type LoginTwoFactorMethodId = 'totp' | 'passkey' | 'recovery_codes';
+export type LoginTwoFactorMethodId = 'totp' | 'email_otp' | 'sms_otp' | 'passkey' | 'recovery_codes';
 
 export type LoginTwoFactorMethodOption = {
   id: LoginTwoFactorMethodId;

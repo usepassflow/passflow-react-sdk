@@ -2,6 +2,7 @@ import { type FC, useEffect, useRef } from 'react';
 import { LoginScreen, type LoginScreenAction } from '@/components/ui';
 import { useTwoFactorSetup } from '@/hooks';
 import { twoFactorBackToSignInLabel } from '@/utils';
+import { RecoveryCodesByCode } from './recovery-codes-by-code';
 import {
   getTwoFactorRecoveryCodesScreen,
   getTwoFactorSetupCodeScreen,
@@ -22,8 +23,19 @@ type TwoFactorSetupFormProps = {
 };
 
 export const TwoFactorSetupForm: FC<TwoFactorSetupFormProps> = ({ onComplete, onCancel, onBackToSignIn, numInputs }) => {
-  const { setupData, recoveryCodes, step, beginSetup, confirmSetup, finish, isLoading, isError, error, isReplacement } =
-    useTwoFactorSetup();
+  const {
+    setupData,
+    recoveryCodes,
+    step,
+    beginSetup,
+    confirmSetup,
+    finish,
+    isLoading,
+    isError,
+    error,
+    isReplacement,
+    codeFactor,
+  } = useTwoFactorSetup();
   const shownError = isError ? error : null;
   const backToSignIn: LoginScreenAction | undefined = onBackToSignIn
     ? { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn }
@@ -43,6 +55,10 @@ export const TwoFactorSetupForm: FC<TwoFactorSetupFormProps> = ({ onComplete, on
   useEffect(() => {
     if (skipsCodes) skipCodesRef.current();
   }, [skipsCodes]);
+
+  if (step === 'code_user' && codeFactor) {
+    return <RecoveryCodesByCode factor={codeFactor} secondaryAction={cancel} onComplete={onComplete} />;
+  }
 
   if (step === 'enrolled' || skipsCodes) return <LoginScreen {...getTwoFactorSetupEnrolledScreen()} />;
 

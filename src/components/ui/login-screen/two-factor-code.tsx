@@ -4,14 +4,16 @@ import { cn } from '@/utils';
 import { Button } from '../button';
 import { FieldOtp } from '../fields/field-otp';
 import { FieldText } from '../fields/field-text';
+import { EmailCodeResendButton } from './email-code';
 import { LoginActionStack, LoginAlert, LoginSecondaryAction, LoginTwoFactorAlternate, useFocusAfterBusy } from './shared';
 import { LoginTwoFactorContext } from './two-factor-context';
 import type { LoginTwoFactorCodeState } from './types';
 
 /**
- * Asking for a second factor at sign-in: the trust switch above the card when the state has it, and authenticator
- * boxes or a recovery code field inside it. The account is a line of the screen's heading. The screen owns no code:
- * a submit on the last digit belongs to the caller's `onCodeChange`.
+ * Asking for a second factor at sign-in: the trust switch above the card when the state has it, and code boxes or a
+ * recovery code field inside it. A code the server sent also gets a resend button with its countdown. The account is
+ * a line of the screen's heading. The screen owns no code: a submit on the last digit belongs to the caller's
+ * `onCodeChange`.
  */
 export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
   factor,
@@ -26,6 +28,7 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
   submitLabel,
   busyLabel,
   alternate,
+  resend,
   secondaryAction,
   autoFocus = false,
   testId,
@@ -50,7 +53,7 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
       {/* Above the code: the code can submit itself on its last digit. */}
       <LoginTwoFactorContext trustDevice={trustDevice} note={note} noteId={noteId} disabled={disabled} />
       <div className='passflow-form-container'>
-        {factor.type === 'totp' ? (
+        {factor.type !== 'recovery' ? (
           <div className='passflow-verify-otp-wrapper'>
             <FieldOtp
               ref={inputRef}
@@ -97,6 +100,9 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
           <Button size='big' variant='primary' type='submit' disabled={busy || !canSubmit}>
             {busy ? busyLabel : submitLabel}
           </Button>
+          {resend && factor.type === 'sent' ? (
+            <EmailCodeResendButton key={resend.restartKey} {...resend} locked={busy} onResend={resend.onResend} />
+          ) : null}
         </LoginActionStack>
       )}
       {alternate && !locked ? <LoginTwoFactorAlternate {...alternate} disabled={busy} /> : null}

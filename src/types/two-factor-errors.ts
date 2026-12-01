@@ -1,3 +1,5 @@
+import type { TwoFactorChallengeResponse } from '@passflow/core';
+
 /**
  * Types of 2FA errors with different handling strategies
  */
@@ -6,6 +8,9 @@ export type TwoFactorErrorType =
   | 'rate_limited' // Too many attempts: the user signs in again later
   | 'not_enabled' // 2FA not enabled for user (show persistent error)
   | 'invalid_code' // Wrong code entered (allow retry)
+  | 'sms_quota' // No text was sent: the monthly quota is spent; another method still works
+  | 'send_limited' // No code was sent: try again after `retryAfter` seconds
+  | 'code_expired' // The emailed or texted code no longer works: send a new one
   | 'generic'; // Other errors (show error with retry)
 
 /**
@@ -15,4 +20,8 @@ export type TwoFactorError = {
   type: TwoFactorErrorType;
   message: string;
   isRecoverable: boolean; // Can user recover without admin intervention?
+  /** `send_limited`: seconds until a code can be sent again, when the server said. */
+  retryAfter?: number;
+  /** `sms_quota` and `send_limited`: the sign-in's live challenge, when the refusal carried it. */
+  challenge?: TwoFactorChallengeResponse;
 };

@@ -151,7 +151,7 @@ Both scripts build the demo app and Storybook and serve them on ports 5173 and 6
 2. Whoever releases runs `pnpm test:ui` and looks at these screens, in the light theme and, where the list says so, the dark one. Open a test to see its screenshot, or a step of it to see that screen:
    - `login-screen.spec.ts`, "renders and audits every catalogued state": sign-in, sign-up, email code, new password, invitation, consent, device and CLI sign-in, errors, two-factor code, setup and recovery codes (light; dark for sign-in, email code and two-factor)
    - `login-screen-sso.spec.ts`: company sign-in (light and dark)
-   - `two-factor-stories.spec.ts`: passkey and method list (light and dark), account line
+   - `two-factor-stories.spec.ts`: passkey, emailed or texted code, and method list (light and dark), account line
    - `two-factor-preferred-method.spec.ts`: preferred method (light and dark)
    - `sign-out.spec.ts`: sign-out (light and dark)
    - `sign-out-look.spec.ts`: sign-out with an app's own look (light and dark). In `pnpm storybook`, also the stories **Themed** and **ThemedDark** of `Flows/SignOutFlow`
