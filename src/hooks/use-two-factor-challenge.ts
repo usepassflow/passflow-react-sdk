@@ -107,12 +107,20 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
     setCancelled(false);
   }, []);
 
-  /** A send refusal that carries the sign-in's live challenge replaces the one held: its other methods are on offer. */
+  /** A refused first code that names the sign-in's challenge keeps its other methods on offer. */
   const keepRefusedChallenge = useCallback((e: unknown): TwoFactorError => {
     const classified = classifyTwoFactorError(e);
-    if (classified.challenge) {
-      setChallenge(classified.challenge);
-      setSelectedMethod(classified.challenge.method);
+    const refused = classified.challenge;
+    // Held as the refused method's challenge: no code is pending under it, but a switch to another method takes its id.
+    if (refused?.suggested_method) {
+      setChallenge({
+        challenge_id: refused.challenge_id,
+        method: refused.suggested_method,
+        suggested_method: refused.suggested_method,
+        alternative_methods: refused.alternative_methods,
+        expires_at: '',
+      });
+      setSelectedMethod(refused.suggested_method);
     }
     return classified;
   }, []);
@@ -230,12 +238,12 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
         return { ok: true, challenge: response };
       } catch (e) {
         setError(e as Error);
-        return { ok: false, error: keepRefusedChallenge(e) };
+        return { ok: false, error: classifyTwoFactorError(e) };
       } finally {
         setIsLoading(false);
       }
     },
-    [passflow, challenge, clearError, keepRefusedChallenge],
+    [passflow, challenge, clearError],
   );
 
   const resend = useCallback(async (): Promise<TwoFactorChallengeResult> => {
@@ -260,11 +268,11 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
       return { ok: true, challenge: response };
     } catch (e) {
       setError(e as Error);
-      return { ok: false, error: keepRefusedChallenge(e) };
+      return { ok: false, error: classifyTwoFactorError(e) };
     } finally {
       setIsResending(false);
     }
-  }, [passflow, challenge, selectedMethod, clearError, keepRefusedChallenge]);
+  }, [passflow, challenge, selectedMethod, clearError]);
 
   const reset = useCallback(() => {
     setChallenge(null);

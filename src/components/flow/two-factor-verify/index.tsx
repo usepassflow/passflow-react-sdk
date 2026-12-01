@@ -83,11 +83,12 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
       openChallenge(result.challenge);
       return;
     }
-    const { type, challenge: live } = result.error;
+    const { type, challenge: refused } = result.error;
     if (type === 'sms_quota' || type === 'send_limited') {
       // No code went out. The user's other methods still work: from the refusal when it names them, else a recovery code.
       const message = getUserFriendlyErrorMessage(result.error);
-      if (live) setStep({ kind: 'choosing', error: message, refused: live.suggested_method ?? live.method });
+      const usable = refused?.suggested_method && refused.alternative_methods?.some(isSignInMethod);
+      if (usable && refused?.suggested_method) setStep({ kind: 'choosing', error: message, refused: refused.suggested_method });
       else setStep({ kind: 'refused', message, canRetry: type === 'send_limited' });
     } else if (type === 'expired' || type === 'rate_limited') enrollment.end(type);
     else setStep({ kind: type === 'not_enabled' ? 'not_enabled' : 'failed' });
@@ -151,7 +152,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
   const refusedMethod = step.kind === 'choosing' ? step.refused : undefined;
   const canGoBack = canAnswer && challenge.method !== refusedMethod;
   const challengeProps = getTwoFactorChallengeScreenProps(step, {
-    offeredMethods,
+    offeredMethods: offeredMethods.filter((method) => method !== refusedMethod),
     onRetry: () => void requestChallenge(),
     onUseRecoveryCode: () => setStep({ kind: 'recovery' }),
     onSelect: (method) => void switchTo(method),

@@ -1,5 +1,5 @@
-import type { TwoFactorChallengeResponse } from '@passflow/core';
-import type { TwoFactorError, TwoFactorErrorType } from '@/types/two-factor-errors';
+import type { TwoFactorMethod } from '@passflow/core';
+import type { TwoFactorError, TwoFactorErrorType, TwoFactorRefusedChallenge } from '@/types/two-factor-errors';
 import {
   enrollmentFailureFrom,
   serverErrorIdFrom,
@@ -42,13 +42,20 @@ const retryAfterOf = (error: unknown): number | undefined => {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 };
 
-/** The sign-in's live challenge a send refusal carries, from servers that send it. */
-const challengeOf = (error: unknown): TwoFactorChallengeResponse | undefined => {
+/** What a send refusal says about the sign-in, from servers that send it. */
+const challengeOf = (error: unknown): TwoFactorRefusedChallenge | undefined => {
   const value = fieldOf(error, 'challenge');
   const id = fieldOf(value, 'challenge_id');
-  return typeof id === 'string' && id !== '' && typeof fieldOf(value, 'method') === 'string'
-    ? (value as TwoFactorChallengeResponse)
-    : undefined;
+  if (typeof id !== 'string' || id === '') return undefined;
+  const suggested = fieldOf(value, 'suggested_method');
+  const alternatives = fieldOf(value, 'alternative_methods');
+  return {
+    challenge_id: id,
+    ...(typeof suggested === 'string' ? { suggested_method: suggested as TwoFactorMethod } : {}),
+    ...(Array.isArray(alternatives)
+      ? { alternative_methods: alternatives.filter((m): m is TwoFactorMethod => typeof m === 'string') }
+      : {}),
+  };
 };
 
 /**

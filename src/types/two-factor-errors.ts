@@ -1,4 +1,16 @@
-import type { TwoFactorChallengeResponse } from '@passflow/core';
+import type { TwoFactorMethod } from '@passflow/core';
+
+/**
+ * What a refused code send says about the sign-in: its challenge id, which the switch to another method takes, and the
+ * methods still on offer. No code is pending under it.
+ */
+export type TwoFactorRefusedChallenge = {
+  challenge_id: string;
+  /** The method whose code was refused. */
+  suggested_method?: TwoFactorMethod;
+  /** The other methods; never the refused one. */
+  alternative_methods?: TwoFactorMethod[];
+};
 
 /**
  * Types of 2FA errors with different handling strategies
@@ -22,6 +34,6 @@ export type TwoFactorError = {
   isRecoverable: boolean; // Can user recover without admin intervention?
   /** `send_limited`: seconds until a code can be sent again, when the server said. */
   retryAfter?: number;
-  /** `sms_quota` and `send_limited`: the sign-in's live challenge, when the refusal carried it. */
-  challenge?: TwoFactorChallengeResponse;
+  /** `sms_quota` and `send_limited`: what the refusal said about the sign-in, from servers that send it. */
+  challenge?: TwoFactorRefusedChallenge;
 };

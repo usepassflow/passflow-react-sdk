@@ -72,10 +72,14 @@ describe('send refusals of emailed and texted codes', () => {
     );
   });
 
-  it('keeps a live challenge the refusal carries, and only a well-formed one', () => {
-    const live = { challenge_id: 'live', method: 'email_otp', expires_at: '' };
-    expect(classifyTwoFactorError(Object.assign(quota(), { challenge: live })).challenge).toEqual(live);
-    expect(classifyTwoFactorError(Object.assign(sendLimit(5), { challenge: live })).challenge).toEqual(live);
+  it('keeps what the refusal says about the sign-in, and only with a challenge id', () => {
+    const refused = { challenge_id: 'login', suggested_method: 'sms_otp', alternative_methods: ['totp', 'email_otp'] };
+    expect(classifyTwoFactorError(Object.assign(quota(), { challenge: refused })).challenge).toEqual(refused);
+    expect(classifyTwoFactorError(Object.assign(sendLimit(5), { challenge: refused })).challenge).toEqual(refused);
+    // alternative_methods is left out when empty.
+    expect(classifyTwoFactorError(Object.assign(quota(), { challenge: { challenge_id: 'login' } })).challenge).toEqual({
+      challenge_id: 'login',
+    });
     expect(classifyTwoFactorError(Object.assign(quota(), { challenge: { challenge_id: '' } }))).not.toHaveProperty('challenge');
     expect(classifyTwoFactorError(quota())).not.toHaveProperty('challenge');
   });

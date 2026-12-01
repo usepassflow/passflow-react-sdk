@@ -7,6 +7,7 @@ import {
 } from '@passflow/core';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TwoFactorRefusedChallenge } from '@/types/two-factor-errors';
 import { useTwoFactorChallenge } from '../use-two-factor-challenge';
 
 vi.mock('../use-passflow', () => ({
@@ -41,8 +42,9 @@ const sendLimit = (retryAfter?: number) =>
     retryAfter,
   );
 
-/** A refusal from a server that also sends the sign-in's live challenge. */
-const carrying = <E extends Error>(error: E, live: TwoFactorChallengeResponse): E => Object.assign(error, { challenge: live });
+/** A refusal from a server that also names the sign-in's challenge. */
+const carrying = <E extends Error>(error: E, refused: TwoFactorRefusedChallenge): E =>
+  Object.assign(error, { challenge: refused });
 
 describe('useTwoFactorChallenge with emailed and texted codes', () => {
   const mockPassflow = {
@@ -120,28 +122,55 @@ describe('useTwoFactorChallenge with emailed and texted codes', () => {
     expect(result.current.challenge).toBeNull();
   });
 
-  it('a refusal that carries the live challenge keeps its other methods on offer', async () => {
-    const live = challenge({
-      challenge_id: 'live',
-      method: 'sms_otp',
-      suggested_method: 'sms_otp',
-      alternative_methods: ['email_otp', 'totp'],
-    });
-    mockPassflow.twoFactor.requestChallenge.mockRejectedValue(carrying(quota(), live));
+  it('a refused first code that names the challenge keeps its other methods on offer, through its id', async () => {
+    const refused = { challenge_id: 'login', suggested_method: 'sms_otp', alternative_methods: ['email_otp', 'totp'] } as const;
+    mockPassflow.twoFactor.requestChallenge.mockRejectedValue(carrying(quota(), refused));
     const { result } = renderHook(() => useTwoFactorChallenge());
 
     await act(async () => {
       const answer = await result.current.requestChallenge();
-      expect(answer).toMatchObject({ ok: false, error: { type: 'sms_quota', challenge: live } });
+      expect(answer).toMatchObject({ ok: false, error: { type: 'sms_quota', challenge: refused } });
     });
 
-    expect(result.current.challenge).toEqual(live);
+    expect(result.current.challenge).toMatchObject({ challenge_id: 'login', method: 'sms_otp' });
     expect(result.current.offeredMethods).toEqual(['email_otp', 'totp']);
+
+    mockPassflow.twoFactor.switchToAlternative.mockResolvedValue(challenge({ challenge_id: 'emailed' }));
+    await act(async () => {
+      await result.current.switchMethod('email_otp');
+    });
+    expect(mockPassflow.twoFactor.switchToAlternative).toHaveBeenCalledWith({ challenge_id: 'login', method: 'email_otp' });
+  });
+
+  it('a refused first code without the refused method holds no challenge', async () => {
+    mockPassflow.twoFactor.requestChallenge.mockRejectedValue(carrying(quota(), { challenge_id: 'login' }));
+    const { result } = renderHook(() => useTwoFactorChallenge());
+
+    await act(async () => {
+      await result.current.requestChallenge();
+    });
+
+    expect(result.current.challenge).toBeNull();
+  });
+
+  it('a refused resend that names the challenge keeps the code already sent', async () => {
+    const result = await started();
+    mockPassflow.twoFactor.switchToAlternative.mockRejectedValue(
+      carrying(sendLimit(30), { challenge_id: 'challenge-1', suggested_method: 'email_otp', alternative_methods: ['totp'] }),
+    );
+
+    await act(async () => {
+      await result.current.resend();
+    });
+
+    expect(result.current.challenge).toMatchObject({ challenge_id: 'challenge-1', code_sent_to: 'j***@e***.com' });
   });
 
   it('switching to a texted code the quota refused keeps the current challenge', async () => {
     const result = await started();
-    mockPassflow.twoFactor.switchToAlternative.mockRejectedValue(quota());
+    mockPassflow.twoFactor.switchToAlternative.mockRejectedValue(
+      carrying(quota(), { challenge_id: 'login', suggested_method: 'email_otp', alternative_methods: ['totp'] }),
+    );
 
     await act(async () => {
       const answer = await result.current.switchMethod('sms_otp');
