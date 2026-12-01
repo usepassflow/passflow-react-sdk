@@ -6,6 +6,8 @@ import {
   getUserFriendlyErrorMessage,
   isTerminalTwoFactorError,
   twoFactorBackToSignInLabel,
+  twoFactorCodeExpiredNoResendMessage,
+  twoFactorCodeExpiredUseAnotherWayMessage,
   twoFactorCodeSentNote,
   twoFactorResendLabel,
   twoFactorSigningInAsLabel,
@@ -118,7 +120,18 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
 
   const locked = isTerminalTwoFactorError(errorType);
   const texted = challenge?.method === 'sms_otp';
-  const alert = errorDetails ? alertFor(errorDetails) : notice ? ({ message: notice, tone: 'info' } as const) : undefined;
+  // With no resend to press, an expired code points only at what is left.
+  const expiredWithoutResend: LoginTwoFactorCodeAlert = {
+    message: onUseAnotherWay ? twoFactorCodeExpiredUseAnotherWayMessage : twoFactorCodeExpiredNoResendMessage,
+    tone: 'info',
+  };
+  const alert = errorDetails
+    ? errorDetails.type === 'code_expired' && quotaSpent
+      ? expiredWithoutResend
+      : alertFor(errorDetails)
+    : notice
+      ? ({ message: notice, tone: 'info' } as const)
+      : undefined;
 
   return (
     <LoginScreen

@@ -234,6 +234,46 @@ test.describe('resend', () => {
     await expect(useAnotherWay(page)).toBeEnabled();
     expect(resends).toHaveLength(1);
   });
+
+  test('a code that expires after the text quota refused a resend points to another way, not to a hidden resend', async ({
+    page,
+  }) => {
+    await enrollment(page);
+    await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(textChallenge())));
+    await recordPosts(page, factorPaths.alternative, () => refusal('error.2fa.sms.quota.exceeded'));
+    await onFactorPost(page, factorPaths.passkey, (route) => respond(route, failure('error.otp.expired', 401)));
+    await signInToFactor(page);
+    await expect(code(page)).toBeVisible();
+    await page.clock.runFor(31_000);
+    await resend(page).click();
+    await expect(screen(page, 'sent-code').getByRole('status')).toHaveText(quotaCopy);
+
+    await code(page).fill('123456');
+    await expect(screen(page, 'sent-code').getByRole('status')).toHaveText(
+      'This code no longer works. Use another way to sign in.',
+    );
+    await expect(resend(page)).toHaveCount(0);
+    await expect(useAnotherWay(page)).toBeEnabled();
+  });
+
+  test('with no other way to sign in, such a code only says it no longer works', async ({ page }) => {
+    await enrollment(page);
+    await onFactorPost(page, factorPaths.challenge, (route) =>
+      respond(route, ok(textChallenge({ suggested_method: 'sms_otp', alternative_methods: [] }))),
+    );
+    await recordPosts(page, factorPaths.alternative, () => refusal('error.2fa.sms.quota.exceeded'));
+    await onFactorPost(page, factorPaths.passkey, (route) => respond(route, failure('error.otp.expired', 401)));
+    await signInToFactor(page);
+    await expect(code(page)).toBeVisible();
+    await expect(useAnotherWay(page)).toHaveCount(0);
+    await page.clock.runFor(31_000);
+    await resend(page).click();
+    await expect(screen(page, 'sent-code').getByRole('status')).toHaveText(quotaCopy);
+
+    await code(page).fill('123456');
+    await expect(screen(page, 'sent-code').getByRole('status')).toHaveText('This code no longer works.');
+    await expect(resend(page)).toHaveCount(0);
+  });
 });
 
 test('switching to a texted code and back goes through the alternative call without resend', async ({ page }) => {

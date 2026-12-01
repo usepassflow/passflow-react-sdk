@@ -365,6 +365,9 @@ export const twoFactorSendLimitedMessage = (retryAfter?: number): string =>
     : `Too many codes were sent. Try again in ${waitFor(retryAfter)}.`;
 /** An emailed or texted code that no longer works. */
 export const twoFactorCodeExpiredMessage = 'This code no longer works. Send a new code.';
+/** The code no longer works, and no new one can be sent: the month's texts are spent. */
+export const twoFactorCodeExpiredNoResendMessage = 'This code no longer works.';
+export const twoFactorCodeExpiredUseAnotherWayMessage = 'This code no longer works. Use another way to sign in.';
 /** A wrong emailed or texted code. */
 export const twoFactorWrongSentCodeMessage = "That code isn't right. Check the code we sent and try again.";
 export const twoFactorResendLabel = 'Send a new code';
