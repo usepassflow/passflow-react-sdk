@@ -13,6 +13,10 @@ const RESEND_HINT_ID = 'email-code-resend-hint';
 const DEFAULT_LENGTH = 6;
 const DEFAULT_COOLDOWN_SECONDS = 30;
 
+/** A wait of a minute or more reads as minutes and seconds, such as `9:59`. */
+const countdown = (seconds: number): string =>
+  seconds < 60 ? String(seconds) : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
 type EmailCodeResendButtonProps = LoginEmailCodeResend & {
   /** Locked by the step itself, while a verify is in flight. */
   locked: boolean;
@@ -62,7 +66,7 @@ export const EmailCodeResendButton: FC<EmailCodeResendButtonProps> = ({
         onClick={handleResend}
       >
         {busy ? 'Sending…' : label}
-        {coolingDown && !busy ? <span aria-hidden='true'>{`\u00A0(${remaining})`}</span> : null}
+        {coolingDown && !busy ? <span aria-hidden='true'>{`\u00A0(${countdown(remaining)})`}</span> : null}
       </Button>
       {coolingDown ? (
         <VisuallyHidden id={RESEND_HINT_ID}>A new code can be requested when the countdown ends.</VisuallyHidden>

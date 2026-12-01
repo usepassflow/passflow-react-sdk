@@ -1,4 +1,4 @@
-import type { TwoFactorSetupResponse } from '@passflow/core';
+import type { TwoFactorCodeMethod, TwoFactorSetupResponse } from '@passflow/core';
 import type { LoginScreenAction, LoginScreenProps } from '@/components/ui';
 
 const DEFAULT_DIGITS = 6;
@@ -10,6 +10,7 @@ type SetupScreenStatus = {
 
 type StartScreenProps = SetupScreenStatus & {
   secondaryAction?: LoginScreenAction;
+  otherAction?: LoginScreenAction;
   onStart: () => void;
 };
 
@@ -25,7 +26,15 @@ type CodeScreenProps = SetupScreenStatus & {
 
 type RecoveryCodesScreenProps = SetupScreenStatus & {
   codes: string[];
+  /** The emailed or texted code the codes stand in for; without it, the authenticator app. */
+  via?: TwoFactorCodeMethod;
   onContinue: () => void;
+};
+
+const recoveryCodesFor = (via?: TwoFactorCodeMethod): string => {
+  if (via === 'email_otp') return "Store these codes in a safe place. You'll need them if you can't get the code we email you.";
+  if (via === 'sms_otp') return "Store these codes in a safe place. You'll need them if you can't get the code we text you.";
+  return "Store these codes in a safe place. You'll need them if you lose access to your authenticator.";
 };
 
 /** Direct enrolment and the setup link page share these, so both look the same. */
@@ -33,6 +42,7 @@ export const getTwoFactorSetupStartScreen = ({
   busy,
   error,
   secondaryAction,
+  otherAction,
   onStart,
 }: StartScreenProps): LoginScreenProps => ({
   chrome: {
@@ -47,6 +57,7 @@ export const getTwoFactorSetupStartScreen = ({
     busy,
     error,
     secondaryAction,
+    otherAction,
     testId: 'two-factor-setup-start',
     onStart,
   },
@@ -118,13 +129,14 @@ export const getTwoFactorSetupCodeScreen = ({
 
 export const getTwoFactorRecoveryCodesScreen = ({
   codes,
+  via,
   busy,
   error,
   onContinue,
 }: RecoveryCodesScreenProps): LoginScreenProps => ({
   chrome: {
     title: 'Save Your Recovery Codes',
-    subtitle: "Store these codes in a safe place. You'll need them if you lose access to your authenticator.",
+    subtitle: recoveryCodesFor(via),
   },
   state: {
     kind: 'two-factor-recovery-codes',

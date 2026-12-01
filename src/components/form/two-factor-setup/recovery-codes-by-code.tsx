@@ -1,0 +1,108 @@
+import { type FC, useState } from 'react';
+import { LoginScreen } from '@/components/ui';
+import type { TwoFactorCodeFactor, UseRecoveryCodesByCodeReturn } from '@/hooks';
+import { twoFactorCodeSentNote, twoFactorResendLabel, twoFactorStepUpDetail, twoFactorStepUpMessage } from '@/utils';
+import { getTwoFactorRecoveryCodesScreen } from './setup-screen';
+
+const TITLE = 'Two-Factor Authentication';
+const CODE_DIGITS = 6;
+
+type RecoveryCodesByCodeProps = {
+  factor: TwoFactorCodeFactor;
+  /** The flow, from `useRecoveryCodesByCode`. Its `start` belongs to a press on the setup page. */
+  recovery: UseRecoveryCodesByCodeReturn;
+  /** The user saved the new codes. */
+  onComplete?: (recoveryCodes: string[]) => void;
+};
+
+/**
+ * Recovery codes for a user who signs in with an emailed or texted code, once a code was asked for: a code to that
+ * address proves the user, then the new codes show once. A session without a stronger factor is told to sign in with
+ * one first. Renders nothing before a code was asked for.
+ */
+export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, recovery, onComplete }) => {
+  const { phase, sentTo, setupId, codes, busy, resending, error, start, complete, clearError, done } = recovery;
+  const [code, setCode] = useState('');
+  const texted = factor.via === 'sms_otp';
+
+  // A new code was sent: the typed one no longer works.
+  const [seenSetupId, setSeenSetupId] = useState(setupId);
+  if (seenSetupId !== setupId) {
+    setSeenSetupId(setupId);
+    setCode('');
+  }
+
+  if (phase === 'codes') {
+    return (
+      <LoginScreen
+        {...getTwoFactorRecoveryCodesScreen({
+          codes,
+          via: factor.via,
+          busy: false,
+          onContinue: () => {
+            onComplete?.(codes);
+            done();
+          },
+        })}
+      />
+    );
+  }
+
+  if (phase === 'step_up') {
+    return (
+      <LoginScreen
+        chrome={{ title: TITLE }}
+        state={{
+          kind: 'status',
+          tone: 'info',
+          message: twoFactorStepUpMessage,
+          detail: twoFactorStepUpDetail,
+          testId: 'two-factor-recovery-by-code-step-up',
+          secondaryAction: { label: 'Back', onClick: done },
+        }}
+      />
+    );
+  }
+
+  if (phase !== 'code') return null;
+
+  const handleCodeChange = (value: string) => {
+    if (error) clearError();
+    setCode(value);
+    if (value.length === CODE_DIGITS) void complete(value);
+  };
+  return (
+    <LoginScreen
+      chrome={{
+        title: 'Get Recovery Codes',
+        subtitle: texted ? 'Enter the code we texted you' : 'Enter the code we emailed you',
+      }}
+      state={{
+        kind: 'two-factor-code',
+        factor: { type: 'sent', digits: CODE_DIGITS },
+        label: 'Verification code',
+        code,
+        note: twoFactorCodeSentNote(sentTo ?? undefined),
+        busy,
+        canSubmit: code.length === CODE_DIGITS,
+        alert: error ? { message: error, tone: 'error' } : undefined,
+        submitLabel: 'Confirm',
+        busyLabel: 'Confirming...',
+        resend: {
+          restartKey: setupId ?? undefined,
+          busy: resending,
+          label: twoFactorResendLabel,
+          onResend: () => {
+            setCode('');
+            void start();
+          },
+        },
+        secondaryAction: { label: 'Cancel', onClick: done },
+        autoFocus: true,
+        testId: 'two-factor-recovery-by-code',
+        onCodeChange: handleCodeChange,
+        onSubmit: () => void complete(code),
+      }}
+    />
+  );
+};

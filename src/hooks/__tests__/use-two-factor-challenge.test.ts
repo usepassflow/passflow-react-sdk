@@ -225,7 +225,9 @@ describe('useTwoFactorChallenge', () => {
       }),
     );
 
-    expect(result.current.offeredMethods).toEqual(webAuthn ? ['passkey', 'recovery_codes'] : ['recovery_codes']);
+    expect(result.current.offeredMethods).toEqual(
+      webAuthn ? ['passkey', 'recovery_codes', 'email_otp', 'sms_otp'] : ['recovery_codes', 'email_otp', 'sms_otp'],
+    );
   });
 
   it('reports a failed request through its result and both error fields', async () => {

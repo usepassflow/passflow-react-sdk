@@ -9,6 +9,8 @@ import {
   ENTERPRISE_EMAIL_INVALID_ERROR_ID,
   ENTERPRISE_NO_CONNECTION_ERROR_ID,
   ENTERPRISE_START_INPUT_ERROR_ID,
+  PassflowSendLimitError,
+  PassflowSmsQuotaExceededError,
   SERVICE_UNAVAILABLE_ERROR_ID,
   SERVICE_UNAVAILABLE_MESSAGE,
 } from '@passflow/core';
@@ -346,6 +348,40 @@ export const twoFactorPasskeyRejectedMessage = "That passkey didn't work. Try ag
 export const twoFactorPasskeySubtitle = 'Use your passkey to finish signing in';
 export const twoFactorUsePasskeyLabel = 'Use your passkey';
 export const twoFactorPasskeyPromptingLabel = 'Waiting for your passkey...';
+/** The user's monthly text quota is spent: no text was sent. */
+/** The text limit where no sign-in is going on, such as getting recovery codes. */
+export const twoFactorSetupSmsQuotaMessage = "You've reached this month's limit of text messages. Try again next month.";
+export const twoFactorSmsQuotaMessage =
+  "You've reached this month's limit of text messages. Use another way to sign in, or try again next month.";
+/** The words for a wait, in whole minutes from two minutes on. */
+const waitFor = (seconds: number): string => {
+  if (seconds < 120) return seconds === 1 ? '1 second' : `${seconds} seconds`;
+  return `${Math.ceil(seconds / 60)} minutes`;
+};
+/** No code was sent: the send limit is spent. `retryAfter` is the server's wait in seconds, when it named one. */
+export const twoFactorSendLimitedMessage = (retryAfter?: number): string =>
+  retryAfter === undefined || retryAfter <= 0
+    ? 'Too many codes were sent. Try again later.'
+    : `Too many codes were sent. Try again in ${waitFor(retryAfter)}.`;
+/** An emailed or texted code that no longer works. */
+export const twoFactorCodeExpiredMessage = 'This code no longer works. Send a new code.';
+/** A wrong emailed or texted code. */
+export const twoFactorWrongSentCodeMessage = "That code isn't right. Check the code we sent and try again.";
+export const twoFactorResendLabel = 'Send a new code';
+export const twoFactorGetRecoveryCodesLabel = 'Get recovery codes';
+
+/** Recovery codes by an emailed code need a sign-in with a stronger factor than that code. */
+export const twoFactorStepUpMessage = 'Sign in again with a stronger factor first.';
+export const twoFactorStepUpDetail =
+  'Recovery codes need a recent sign-in with a stronger factor: an authenticator app, a passkey or a texted code. If you have none, set up an authenticator app here first.';
+
+export const twoFactorUseRecoveryCodeLabel = 'Use a recovery code';
+/** Where the code went and how long it holds. */
+export const twoFactorCodeSentNote = (sentTo?: string, minutes?: number): string => {
+  const where = sentTo ? `We sent a code to ${sentTo}.` : 'We sent you a code.';
+  if (!minutes) return where;
+  return `${where} It expires in ${minutes === 1 ? '1 minute' : `${minutes} minutes`}.`;
+};
 export const twoFactorSwitchLimitedMessage = 'Too many changes of method. This one still works, or try another way later.';
 /** The sentence before the link that opens the list of the other methods. */
 export const twoFactorUseAnotherWayPrompt = "Can't use this method?";
@@ -368,6 +404,8 @@ export const twoFactorMethodLabels = {
 /** What each method the sign-in screen can take is called. */
 export const twoFactorSignInMethodLabels = {
   totp: twoFactorMethodLabels.totp,
+  email_otp: twoFactorMethodLabels.email_otp,
+  sms_otp: twoFactorMethodLabels.sms_otp,
   passkey: twoFactorMethodLabels.passkey,
   recovery_codes: 'Recovery code',
 };
@@ -375,6 +413,12 @@ export const twoFactorSignInMethodLabels = {
 export type EnrollmentFailure =
   | 'over'
   | 'rate_limited'
+  /** No code was sent: the user's monthly text quota is spent. Another method still works. */
+  | 'sms_quota'
+  /** No code was sent: the app's send limit is spent for now. */
+  | 'send_limited'
+  /** The emailed or texted code is spent, replaced or used up: a new one can be sent. */
+  | 'code_expired'
   | 'wrong_code'
   | 'setup_incomplete'
   | 'not_allowed'
@@ -412,7 +456,11 @@ export const enrollmentFailureFrom = (error: unknown): EnrollmentFailure => {
   const id = serverErrorIdFrom(error);
   const status = serverErrorStatusFrom(error);
 
+  // Core types the refusals of a code send; any other 429 stays the end of the sign-in.
+  if (error instanceof PassflowSmsQuotaExceededError) return 'sms_quota';
+  if (error instanceof PassflowSendLimitError) return 'send_limited';
   if (status === 429 || id === 'error.2fa.rate_limit_exceeded') return 'rate_limited';
+  if (id === 'error.otp.expired') return 'code_expired';
   if (id === 'error.api.request.2fa_code.invalid' || id === 'error.2fa.recovery_code.invalid') return 'wrong_code';
   if (id === 'error.2fa.verify.fail.error') return 'wrong_code';
   if (id === 'error.2fa.setup.incomplete') return 'setup_incomplete';

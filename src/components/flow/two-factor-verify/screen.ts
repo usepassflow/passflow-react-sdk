@@ -1,3 +1,4 @@
+import type { TwoFactorMethod } from '@passflow/core';
 import { SIGNED_IN_MESSAGE } from '@/components/form/signed-in';
 import {
   getTwoFactorRecoveryCodesScreen,
@@ -15,6 +16,7 @@ import {
   twoFactorNoUsableMethodMessage,
   twoFactorSignInLabel,
   twoFactorSignInMethodLabels,
+  twoFactorUseRecoveryCodeLabel,
 } from '@/utils';
 
 const TITLE = 'Two-Factor Authentication';
@@ -58,11 +60,21 @@ export type TwoFactorChallengeStep =
   /** The form of the challenge's method. `notice` says why a switch did not happen. */
   | { kind: 'answer'; notice?: string }
   /** The other methods. `busyId` is the one being switched to. */
-  | { kind: 'choosing'; busyId?: TwoFactorSignInMethod; error?: string };
+  /** `refused`: the method whose code could not be sent; Back never returns to it. */
+  | { kind: 'choosing'; busyId?: TwoFactorSignInMethod; error?: string; refused?: TwoFactorMethod }
+  /**
+   * The first code could not be sent (text quota or send limit) and the server named no other method. `canRetry` (the
+   * send limit) offers Try again; otherwise a recovery code, which needs no challenge.
+   */
+  | { kind: 'refused'; message: string; canRetry: boolean }
+  /** A recovery code, chosen from `refused`. */
+  | { kind: 'recovery' };
 
 type TwoFactorChallengeScreenOptions = {
   offeredMethods: readonly TwoFactorSignInMethod[];
   onRetry: () => void;
+  /** Opens the recovery code form from `refused`. */
+  onUseRecoveryCode: () => void;
   onSelect: (method: TwoFactorSignInMethod) => void;
   /** Back to the current method's form; absent when that method cannot be used here. */
   onBack?: () => void;
@@ -72,13 +84,30 @@ type TwoFactorChallengeScreenOptions = {
 /** The screen for the challenge step; null on `answer`, which the form of the method draws. */
 export const getTwoFactorChallengeScreenProps = (
   step: TwoFactorChallengeStep,
-  { offeredMethods, onRetry, onSelect, onBack, onBackToSignIn }: TwoFactorChallengeScreenOptions,
+  { offeredMethods, onRetry, onUseRecoveryCode, onSelect, onBack, onBackToSignIn }: TwoFactorChallengeScreenOptions,
 ): LoginScreenProps | null => {
   const backToSignIn: LoginScreenAction = { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn };
 
   switch (step.kind) {
     case 'answer':
+    case 'recovery':
       return null;
+
+    case 'refused':
+      return {
+        chrome: { title: TITLE },
+        state: {
+          kind: 'status',
+          tone: 'info',
+          message: step.message,
+          testId: 'two-factor-refused',
+          // A wait helps a spent send limit; a spent text quota holds all month, so a recovery code is the way on.
+          primaryAction: step.canRetry
+            ? { label: 'Try again', onClick: onRetry }
+            : { label: twoFactorUseRecoveryCodeLabel, onClick: onUseRecoveryCode },
+          secondaryAction: backToSignIn,
+        },
+      };
 
     case 'challenging':
       return loadingScreen;

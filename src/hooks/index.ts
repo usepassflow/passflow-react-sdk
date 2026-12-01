@@ -36,6 +36,11 @@ export { usePassflow } from './use-passflow';
 export { usePassflowStore } from './use-passflow-store';
 export { type UsePasswordlessCompleteProps, usePasswordlessComplete } from './use-passwordless-complete';
 export { type UseProviderProps, useProvider } from './use-provider';
+export {
+  type RecoveryCodesByCodePhase,
+  type UseRecoveryCodesByCodeReturn,
+  useRecoveryCodesByCode,
+} from './use-recovery-codes-by-code';
 export { type UseRefreshStatusResult, useRefreshStatus } from './use-refresh-status';
 export { type UseResetPasswordProps, useResetPassword } from './use-reset-password';
 // Session management hooks
@@ -65,7 +70,12 @@ export {
   type UseTwoFactorPreferredMethodProps,
   useTwoFactorPreferredMethod,
 } from './use-two-factor-preferred-method';
-export { type TwoFactorSetupStep, type UseTwoFactorSetupProps, useTwoFactorSetup } from './use-two-factor-setup';
+export {
+  type TwoFactorCodeFactor,
+  type TwoFactorSetupStep,
+  type UseTwoFactorSetupProps,
+  useTwoFactorSetup,
+} from './use-two-factor-setup';
 export { type UseTwoFactorSetupMagicLinkReturn, useTwoFactorSetupMagicLink } from './use-two-factor-setup-magic-link';
 // Two-Factor Authentication hooks
 export { type UseTwoFactorStatusProps, useTwoFactorStatus } from './use-two-factor-status';

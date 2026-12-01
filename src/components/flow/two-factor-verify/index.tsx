@@ -2,7 +2,12 @@ import type { TwoFactorChallengeResponse } from '@passflow/core';
 import type { FC } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
-import { TwoFactorPasskeyForm, TwoFactorRecoveryForm, TwoFactorVerifyForm } from '@/components/form/two-factor-verify';
+import {
+  TwoFactorPasskeyForm,
+  TwoFactorRecoveryForm,
+  TwoFactorSentCodeForm,
+  TwoFactorVerifyForm,
+} from '@/components/form/two-factor-verify';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
 import { LoginScreen } from '@/components/ui';
 import { routes, useSearchSource } from '@/context';
@@ -11,7 +16,13 @@ import { type TwoFactorSignInMethod, useNavigation, usePassflow, useSignInEnding
 import { isSignInMethod, useTwoFactorChallenge } from '@/hooks/use-two-factor-challenge';
 import { useTwoFactorEnrollment } from '@/hooks/use-two-factor-enrollment';
 import type { SuccessAuthRedirect } from '@/types';
-import { signInSearch, twoFactorRateLimitedMessage, twoFactorSwitchLimitedMessage, twoFactorTryAgainMessage } from '@/utils';
+import {
+  getUserFriendlyErrorMessage,
+  signInSearch,
+  twoFactorRateLimitedMessage,
+  twoFactorSwitchLimitedMessage,
+  twoFactorTryAgainMessage,
+} from '@/utils';
 import { getTwoFactorChallengeScreenProps, getTwoFactorEnrollmentScreenProps, type TwoFactorChallengeStep } from './screen';
 
 import '@/styles/index.css';
@@ -62,8 +73,13 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
     if (!pendingOnLanding) goToSignIn();
   }, [pendingOnLanding, goToSignIn]);
 
-  const openChallenge = ({ method }: TwoFactorChallengeResponse) =>
+  // The held challenge is a refused first code's: no code is pending under it, so it cannot be answered or gone back to.
+  const [noCodePending, setNoCodePending] = useState(false);
+
+  const openChallenge = ({ method }: TwoFactorChallengeResponse) => {
+    setNoCodePending(false);
     setStep(isSignInMethod(method) ? { kind: 'answer' } : { kind: 'choosing' });
+  };
 
   const requestChallenge = async () => {
     setStep({ kind: 'challenging' });
@@ -72,8 +88,16 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
       openChallenge(result.challenge);
       return;
     }
-    const { type } = result.error;
-    if (type === 'expired' || type === 'rate_limited') enrollment.end(type);
+    const { type, challenge: refused } = result.error;
+    if (type === 'sms_quota' || type === 'send_limited') {
+      // No code went out. The user's other methods still work: from the refusal when it names them, else a recovery code.
+      const message = getUserFriendlyErrorMessage(result.error);
+      const usable = refused?.suggested_method && refused.alternative_methods?.some(isSignInMethod);
+      if (usable && refused?.suggested_method) {
+        setNoCodePending(true);
+        setStep({ kind: 'choosing', error: message, refused: refused.suggested_method });
+      } else setStep({ kind: 'refused', message, canRetry: type === 'send_limited' });
+    } else if (type === 'expired' || type === 'rate_limited') enrollment.end(type);
     else setStep({ kind: type === 'not_enabled' ? 'not_enabled' : 'failed' });
   };
 
@@ -96,7 +120,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
   const enrollmentProps = getTwoFactorEnrollmentScreenProps(enrollment, goToSignIn);
   if (enrollmentProps) return <LoginScreen {...enrollmentProps} />;
 
-  const canAnswer = challenge !== null && isSignInMethod(challenge.method);
+  const canAnswer = challenge !== null && !noCodePending && isSignInMethod(challenge.method);
 
   const switchTo = async (method: TwoFactorSignInMethod) => {
     setStep({ kind: 'choosing', busyId: method });
@@ -110,6 +134,12 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
     const { type } = result.error;
     if (type === 'expired') {
       enrollment.end(type);
+    } else if (type === 'send_limited' && canAnswer && challenge.method !== method) {
+      // Nothing new was sent, and the current challenge still works.
+      setStep({ kind: 'answer', notice: getUserFriendlyErrorMessage(result.error) });
+    } else if (type === 'sms_quota' || type === 'send_limited') {
+      // No code went out for this method; the list keeps the others.
+      setStep({ kind: 'choosing', error: getUserFriendlyErrorMessage(result.error), refused: method });
     } else if (type === 'rate_limited' && canAnswer) {
       // Verify has its own limit, and the current challenge still works.
       setStep({ kind: 'answer', notice: twoFactorSwitchLimitedMessage });
@@ -126,11 +156,14 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
     setStep({ kind: 'choosing' });
   };
 
+  const refusedMethod = step.kind === 'choosing' ? step.refused : undefined;
+  const canGoBack = canAnswer && challenge.method !== refusedMethod;
   const challengeProps = getTwoFactorChallengeScreenProps(step, {
-    offeredMethods,
+    offeredMethods: offeredMethods.filter((method) => method !== refusedMethod),
     onRetry: () => void requestChallenge(),
+    onUseRecoveryCode: () => setStep({ kind: 'recovery' }),
     onSelect: (method) => void switchTo(method),
-    onBack: canAnswer ? () => setStep({ kind: 'answer' }) : undefined,
+    onBack: canGoBack ? () => setStep({ kind: 'answer' }) : undefined,
     onBackToSignIn: goToSignIn,
   });
   if (challengeProps) return <LoginScreen {...challengeProps} />;
@@ -147,9 +180,14 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
     onBackToSignIn: goToSignIn,
   };
 
+  if (step.kind === 'recovery') return <TwoFactorRecoveryForm {...formProps} onUseAnotherWay={undefined} shouldAutoFocus />;
+
   switch (challenge?.method) {
     case 'passkey':
       return <TwoFactorPasskeyForm {...formProps} challenge={twoFactor} />;
+    case 'email_otp':
+    case 'sms_otp':
+      return <TwoFactorSentCodeForm {...formProps} challenge={twoFactor} />;
     case 'recovery_codes':
       return <TwoFactorRecoveryForm {...formProps} shouldAutoFocus />;
     default:
