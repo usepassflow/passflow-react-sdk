@@ -1315,6 +1315,17 @@ export const PasswordlessApprovalNoLocation: Story = {
   args: story(approval({ location: null }), approvalChrome),
 };
 
+/** The location carries a credit: it shows under the details as a link that opens in a new tab. */
+export const PasswordlessApprovalLocationCredit: Story = {
+  args: story(
+    approval({
+      location: 'Australia',
+      locationCredit: { text: 'IP Geolocation by DB-IP', url: 'https://db-ip.com' },
+    }),
+    approvalChrome,
+  ),
+};
+
 /** The last answer failed for a reason that may pass: the form stays and the reason is announced. */
 export const PasswordlessApprovalError: Story = {
   args: story(approval({ error: "We couldn't record your answer. Try again." }), approvalChrome),

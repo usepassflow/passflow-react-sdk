@@ -16,6 +16,7 @@ export type {
   LoginGeneralErrorState,
   LoginIdentityMethod,
   LoginInvitationState,
+  LoginLocationCredit,
   LoginMethodConfig,
   LoginNewPasswordState,
   LoginPasskeyProgressState,

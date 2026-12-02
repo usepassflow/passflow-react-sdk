@@ -12,6 +12,7 @@ const LoginPasswordlessApprovalForm: FC<LoginPasswordlessApprovalFormState> = ({
   browser,
   os,
   location,
+  locationCredit,
   requestedAt,
   error,
   busy = false,
@@ -45,6 +46,18 @@ const LoginPasswordlessApprovalForm: FC<LoginPasswordlessApprovalFormState> = ({
             ) : null,
           )}
         </dl>
+        {location && locationCredit ? (
+          <p className='passflow-login-screen-details-credit'>
+            <a
+              className='passflow-link passflow-login-screen-details-credit-link'
+              href={locationCredit.url}
+              target='_blank'
+              rel='noopener noreferrer'
+            >
+              {locationCredit.text}
+            </a>
+          </p>
+        ) : null}
         <p className='passflow-login-screen-text passflow-login-screen-centered-text'>
           Choose Sign in only if you just started signing in. If you didn't, choose This wasn't me.
         </p>

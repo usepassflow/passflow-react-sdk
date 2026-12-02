@@ -2,6 +2,13 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.41.0] - 2026-12-02
+
+### Added
+
+- The passwordless approval page credits the source of the sign-in's location. When the server's `POST /auth/passwordless/approval/info` answer has `location.credit` (`{ text, url }`, for example "IP Geolocation by DB-IP" and `https://db-ip.com`), the page shows the text under the request details as a link that opens in a new tab. A server that sends no credit shows the page as before. A credit whose url is not an `https://` address is not shown.
+- UI library: `locationCredit` on the `passwordless-approval` state, the `LoginLocationCredit` type, and the `PasswordlessApprovalLocationCredit` story.
+
 ## [0.40.1] - 2026-12-02
 
 ### Fixed

@@ -149,3 +149,56 @@ for (const failure of ['network', 'server'] as const) {
     await expect(page.getByText('Lisbon', { exact: false })).toHaveCount(0);
   });
 }
+
+const CREDIT_TEXT = 'IP Geolocation by DB-IP';
+const creditLink = (page: Page) => page.getByRole('link', { name: CREDIT_TEXT });
+const openApproval = async (page: Page, body: Record<string, unknown>) => {
+  await setupPasswordless(page);
+  await page.route('**/auth/passwordless/approval/info', (route) => route.fulfill({ json: body }));
+  await page.goto(approvalUrl());
+  await expect(signIn(page)).toBeEnabled();
+};
+
+test('location credit from the server shows under the location as a link that opens in a new tab', async ({ page }) => {
+  await openApproval(
+    page,
+    info({ location: { city: '', country: 'Australia', credit: { text: CREDIT_TEXT, url: 'https://db-ip.com' } } }),
+  );
+  await expect(page.getByText('Australia', { exact: false })).toBeVisible();
+  const credit = page.getByRole('link', { name: CREDIT_TEXT, exact: true });
+  await expect(credit).toBeVisible();
+  await expect(credit).toHaveAttribute('href', 'https://db-ip.com');
+  await expect(credit).toHaveAttribute('target', '_blank');
+  await expect(credit).toHaveAttribute('rel', /(^|\s)noopener(\s|$)/);
+});
+
+test('a location without a credit shows no credit link', async ({ page }) => {
+  await openApproval(page, info());
+  await expect(page.getByText('Lisbon', { exact: false })).toBeVisible();
+  await expect(creditLink(page)).toHaveCount(0);
+  await expect(page.getByText(CREDIT_TEXT)).toHaveCount(0);
+});
+
+test('a null location shows neither a location nor a credit link', async ({ page }) => {
+  await openApproval(page, info({ location: null }));
+  await expect(page.getByText('Acme Portal', { exact: false })).toBeVisible();
+  await expect(page.getByText('Lisbon', { exact: false })).toHaveCount(0);
+  await expect(creditLink(page)).toHaveCount(0);
+  await expect(page.getByText(CREDIT_TEXT)).toHaveCount(0);
+});
+
+test('a credit with no address is not shown, while the location still is', async ({ page }) => {
+  await openApproval(page, info({ location: { city: '', country: 'Australia', credit: { text: CREDIT_TEXT } } }));
+  await expect(page.getByText('Australia', { exact: false })).toBeVisible();
+  await expect(creditLink(page)).toHaveCount(0);
+  await expect(page.getByText(CREDIT_TEXT)).toHaveCount(0);
+});
+
+for (const url of ['javascript:alert(1)', 'http://db-ip.com']) {
+  test(`a credit whose address is ${url} is not shown, while the location still is`, async ({ page }) => {
+    await openApproval(page, info({ location: { city: '', country: 'Australia', credit: { text: CREDIT_TEXT, url } } }));
+    await expect(page.getByText('Australia', { exact: false })).toBeVisible();
+    await expect(creditLink(page)).toHaveCount(0);
+    await expect(page.getByText(CREDIT_TEXT)).toHaveCount(0);
+  });
+}
