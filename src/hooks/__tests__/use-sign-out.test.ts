@@ -489,6 +489,51 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('https://acme.test/bye');
     });
 
+    it("goes to the identity provider's sign-out when the revoke answers a saml_logout_url, after the tokens are gone", async () => {
+      const client = signedIn();
+      const samlLogoutUrl = 'https://idp.test/slo?SAMLRequest=abc&RelayState=r1';
+      let hrefWhenTokensWent: string | undefined;
+      const reset = client.reset.bind(client);
+      vi.spyOn(client, 'reset').mockImplementation((...args: Parameters<Passflow['reset']>) => {
+        hrefWhenTokensWent = window.location.href;
+        return reset(...args);
+      });
+
+      const result = await confirmWith(client, () =>
+        fetchMock.mockResolvedValueOnce(reply({ status: 'ok', saml_logout_url: samlLogoutUrl })),
+      );
+
+      expect(hrefWhenTokensWent).toBe('');
+      expect(client.getToken(TokenType.refresh_token)).toBeUndefined();
+      expect(storedTokens()).toEqual([]);
+      expect(result.current.status).toBe('redirecting');
+      expect(window.location.href).toBe(samlLogoutUrl);
+    });
+
+    it.each([
+      ['an unsafe', 'javascript:alert(1)'],
+      ['an empty', ''],
+      ['a non-string', 42],
+    ])('follows the redirect_url when the revoke answers %s saml_logout_url', async (_name, samlLogoutUrl) => {
+      const client = signedIn();
+
+      const result = await confirmWith(client, () =>
+        fetchMock.mockResolvedValueOnce(reply({ status: 'ok', saml_logout_url: samlLogoutUrl })),
+      );
+
+      expect(storedTokens()).toEqual([]);
+      expect(result.current.status).toBe('redirecting');
+      expect(window.location.href).toBe('https://acme.test/bye');
+    });
+
+    it('follows the redirect_url when a failed revoke carries a saml_logout_url', async () => {
+      const client = signedIn();
+
+      await confirmWith(client, () => fetchMock.mockResolvedValueOnce(reply({ saml_logout_url: 'https://idp.test/slo' }, 500)));
+
+      expect(window.location.href).toBe('https://acme.test/bye');
+    });
+
     it('a failed sign-out leaves its tokens alone', async () => {
       const client = signedIn();
       fetchMock.mockResolvedValueOnce(reply(info));
