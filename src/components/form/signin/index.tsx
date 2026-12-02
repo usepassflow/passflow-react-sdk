@@ -326,8 +326,11 @@ const SignInFormScreen: FC<TSignIn> = ({
 
   const antiBot = useAntiBot(appSettings);
 
-  // An SSO connection starts like a social provider, so it carries the same redirect, scopes and invite token.
-  const sso = useEnterpriseSso(handleProvider);
+  // An SSO connection starts like a social provider, so it carries the same redirect, scopes and invite token, plus the
+  // email as the login hint.
+  const sso = useEnterpriseSso((provider, loginHint) =>
+    federatedWithRedirect(provider, inviteToken ?? undefined, undefined, loginHint),
+  );
   // Whether the SSO entry shows: only for an app with an SSO connection.
   const showSsoEntry = hasEnterpriseConnections(appSettings);
 

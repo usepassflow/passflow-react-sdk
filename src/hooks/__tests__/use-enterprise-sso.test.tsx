@@ -138,14 +138,14 @@ describe('useEnterpriseSso', () => {
       expect(passflow.enterpriseResolve).toHaveBeenCalledWith(email);
     });
 
-    it('starts conn_<connection_id> at once, with no picker', async () => {
+    it('starts conn_<connection_id> at once with the email as the login hint, with no picker', async () => {
       passflow.enterpriseResolve.mockResolvedValue({ available: true, connections: [okta] });
       const result = setup();
 
       await openAndSubmit(result);
 
       expect(start).toHaveBeenCalledTimes(1);
-      expect(start).toHaveBeenCalledWith('conn_okta-1');
+      expect(start).toHaveBeenCalledWith('conn_okta-1', email);
       expect(result.current.step.kind).not.toBe('picker');
     });
 
@@ -197,7 +197,7 @@ describe('useEnterpriseSso', () => {
       expect(start).not.toHaveBeenCalled();
     });
 
-    it('starts conn_<connection_id> of the chosen connection and turns busy', async () => {
+    it('starts conn_<connection_id> of the chosen connection with the email as the login hint and turns busy', async () => {
       passflow.enterpriseResolve.mockResolvedValue({ available: true, connections: [okta, entra] });
       const result = setup();
       await openAndSubmit(result);
@@ -205,7 +205,7 @@ describe('useEnterpriseSso', () => {
       act(() => result.current.choose('entra-2'));
 
       expect(start).toHaveBeenCalledTimes(1);
-      expect(start).toHaveBeenCalledWith('conn_entra-2');
+      expect(start).toHaveBeenCalledWith('conn_entra-2', email);
       expect(result.current.step).toMatchObject({ kind: 'picker', connections: [okta, entra], busy: true });
     });
   });
@@ -275,7 +275,21 @@ describe('useEnterpriseSso', () => {
 
       await submit(result);
 
-      expect(start).toHaveBeenCalledWith('conn_okta-1');
+      expect(start).toHaveBeenCalledWith('conn_okta-1', email);
+    });
+  });
+
+  describe('the login hint', () => {
+    it('is the email of the last lookup, after going back and typing another one', async () => {
+      passflow.enterpriseResolve.mockResolvedValue({ available: true, connections: [okta, entra] });
+      const result = setup();
+      await openAndSubmit(result);
+      act(() => result.current.back());
+
+      await submit(result, 'grace@acme.example');
+      act(() => result.current.choose('okta-1'));
+
+      expect(start).toHaveBeenCalledWith('conn_okta-1', 'grace@acme.example');
     });
   });
 
@@ -321,7 +335,7 @@ describe('useEnterpriseSso', () => {
 
       act(() => result.current.choose('entra-2'));
 
-      expect(start).toHaveBeenLastCalledWith('conn_entra-2');
+      expect(start).toHaveBeenLastCalledWith('conn_entra-2', email);
       expect(start).toHaveBeenCalledTimes(2);
     });
   });

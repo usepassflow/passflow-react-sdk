@@ -199,6 +199,25 @@ describe('useProvider', () => {
       expect(mockPassflow.federatedAuthWithRedirect.mock.calls[0][0].provider).toBe('conn_abc');
     });
 
+    it.each([
+      ['federatedWithPopup', 'federatedAuthWithPopup'],
+      ['federatedWithRedirect', 'federatedAuthWithRedirect'],
+    ] as const)('%s sends the login hint it is given as login_hint', (action, method) => {
+      const { result } = renderHook(() => useProvider(), { wrapper: createWrapper(mockContext) });
+
+      result.current[action]('conn_abc', undefined, undefined, 'ada@acme.example');
+
+      expect(mockPassflow[method].mock.calls[0]?.[0]).toMatchObject({ provider: 'conn_abc', login_hint: 'ada@acme.example' });
+    });
+
+    it('sends no login_hint without a login hint', () => {
+      const { result } = renderHook(() => useProvider(), { wrapper: createWrapper(mockContext) });
+
+      result.current.federatedWithRedirect('conn_abc');
+
+      expect(mockPassflow.federatedAuthWithRedirect.mock.calls[0]?.[0]).not.toHaveProperty('login_hint');
+    });
+
     it('includes redirect_url when provided', () => {
       const { result } = renderHook(() => useProvider('https://callback.example.com'), {
         wrapper: createWrapper(mockContext),
