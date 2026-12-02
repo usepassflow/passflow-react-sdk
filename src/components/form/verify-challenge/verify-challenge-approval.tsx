@@ -101,7 +101,7 @@ export const VerifyChallengeApproval: FC<VerifyChallengeApprovalProps> = ({ chal
           os: info.os,
           location: info.location ? [info.location.city, info.location.country].filter(Boolean).join(', ') : null,
           // The url goes into an `href`, so only a secure web address is shown.
-          locationCredit: credit?.url.startsWith('https://') ? credit : null,
+          locationCredit: typeof credit?.url === 'string' && credit.url.startsWith('https://') ? credit : null,
           requestedAt: new Date(info.requested_at).toLocaleString(),
           error,
           busy,

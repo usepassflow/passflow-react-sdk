@@ -187,6 +187,13 @@ test('a null location shows neither a location nor a credit link', async ({ page
   await expect(page.getByText(CREDIT_TEXT)).toHaveCount(0);
 });
 
+test('a credit with no address is not shown, while the location still is', async ({ page }) => {
+  await openApproval(page, info({ location: { city: '', country: 'Australia', credit: { text: CREDIT_TEXT } } }));
+  await expect(page.getByText('Australia', { exact: false })).toBeVisible();
+  await expect(creditLink(page)).toHaveCount(0);
+  await expect(page.getByText(CREDIT_TEXT)).toHaveCount(0);
+});
+
 for (const url of ['javascript:alert(1)', 'http://db-ip.com']) {
   test(`a credit whose address is ${url} is not shown, while the location still is`, async ({ page }) => {
     await openApproval(page, info({ location: { city: '', country: 'Australia', credit: { text: CREDIT_TEXT, url } } }));
