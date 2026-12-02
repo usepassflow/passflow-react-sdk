@@ -23,6 +23,7 @@ const messages: Record<string, string> = {
   PasswordlessApproval: 'Acme Portal',
   PasswordlessApprovalLoading: 'Loading the sign-in request…',
   PasswordlessApprovalNoLocation: 'Acme Portal',
+  PasswordlessApprovalLocationCredit: 'Acme Portal',
   PasswordlessApprovalError: "We couldn't record your answer. Try again.",
   PasswordlessApprovalConnectionError: 'Check your connection and try again.',
   PasswordlessApprovalBusy: 'Acme Portal',
@@ -39,6 +40,7 @@ const messages: Record<string, string> = {
 const approvalForms = new Set([
   'PasswordlessApproval',
   'PasswordlessApprovalNoLocation',
+  'PasswordlessApprovalLocationCredit',
   'PasswordlessApprovalError',
   'PasswordlessApprovalConnectionError',
   'PasswordlessApprovalBusy',
@@ -117,6 +119,8 @@ for (const [story, message] of Object.entries(messages)) {
       expect(Math.abs((signInBox?.width ?? 0) - (notMeBox?.width ?? -1))).toBeLessThanOrEqual(1);
       expect(Math.abs((signInBox?.height ?? 0) - (notMeBox?.height ?? -1))).toBeLessThanOrEqual(1);
       if (story === 'PasswordlessApprovalNoLocation') await expect(page.getByText('Lisbon, Portugal')).toHaveCount(0);
+      else if (story === 'PasswordlessApprovalLocationCredit')
+        await expect(page.getByText('Australia', { exact: false })).toBeVisible();
       else await expect(page.getByText('Lisbon, Portugal', { exact: false })).toBeVisible();
       if (story === 'PasswordlessApprovalBusy') {
         await expect(signIn).toBeDisabled();
@@ -140,5 +144,31 @@ for (const [story, message] of Object.entries(messages)) {
     );
     const audit = await auditStory(page);
     expect(audit.violations, `${story} accessibility`).toEqual([]);
+  });
+}
+
+const CREDIT_TEXT = 'IP Geolocation by DB-IP';
+const storyUrl = (story: string) =>
+  `http://localhost:6107/iframe.html?id=components-loginscreen--${story.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}&viewMode=story`;
+
+test('LoginScreen · PasswordlessApprovalLocationCredit · shows the location credit as a link that opens in a new tab', async ({
+  page,
+}) => {
+  await page.goto(storyUrl('PasswordlessApprovalLocationCredit'));
+  await waitForStoryRendered(page);
+  await expect(page.getByText('Australia', { exact: false })).toBeVisible();
+  const credit = page.getByRole('link', { name: CREDIT_TEXT, exact: true });
+  await expect(credit).toBeVisible();
+  await expect(credit).toHaveAttribute('href', 'https://db-ip.com');
+  await expect(credit).toHaveAttribute('target', '_blank');
+  await expect(credit).toHaveAttribute('rel', /(^|\s)noopener(\s|$)/);
+});
+
+for (const story of ['PasswordlessApproval', 'PasswordlessApprovalNoLocation']) {
+  test(`LoginScreen · ${story} · shows no location credit link without a credit`, async ({ page }) => {
+    await page.goto(storyUrl(story));
+    await waitForStoryRendered(page);
+    await expect(page.getByText('Acme Portal', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: CREDIT_TEXT })).toHaveCount(0);
   });
 }

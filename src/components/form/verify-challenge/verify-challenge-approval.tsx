@@ -16,14 +16,19 @@ type VerifyChallengeApprovalProps = {
   otp: string | null;
 };
 
+/** The server may credit the source of the location, which the core type does not declare. */
+type ApprovalInfo = Omit<PasswordlessApprovalInfo, 'location'> & {
+  location: (NonNullable<PasswordlessApprovalInfo['location']> & { credit?: { text: string; url: string } }) | null;
+};
+
 type ApprovalView =
   | { kind: 'loading' }
-  | { kind: 'form'; info: PasswordlessApprovalInfo }
+  | { kind: 'form'; info: ApprovalInfo }
   | { kind: 'decided'; message: string }
   | { kind: 'terminal'; message: string }
   | { kind: 'load-failed'; message: string };
 
-const viewFromInfo = (info: PasswordlessApprovalInfo): ApprovalView => {
+const viewFromInfo = (info: ApprovalInfo): ApprovalView => {
   if (info.state === 'pending') return { kind: 'form', info };
   if (info.state === 'expired') return { kind: 'terminal', message: passwordlessLinkExpiredMessage };
   return { kind: 'terminal', message: approvalAlreadyDecidedMessage };
@@ -88,12 +93,15 @@ export const VerifyChallengeApproval: FC<VerifyChallengeApprovalProps> = ({ chal
         return { kind: 'passwordless-approval', loading: true };
       case 'form': {
         const { info } = view;
+        const credit = info.location?.credit;
         return {
           kind: 'passwordless-approval',
           appName: info.app_name,
           browser: info.browser,
           os: info.os,
           location: info.location ? [info.location.city, info.location.country].filter(Boolean).join(', ') : null,
+          // The url goes into an `href`, so only a secure web address is shown.
+          locationCredit: credit?.url.startsWith('https://') ? credit : null,
           requestedAt: new Date(info.requested_at).toLocaleString(),
           error,
           busy,

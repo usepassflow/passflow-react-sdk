@@ -567,6 +567,12 @@ export type LoginPasswordlessWaitingState = {
   testId?: string;
 };
 
+/** Who the location came from, shown as a link. */
+export type LoginLocationCredit = {
+  text: string;
+  url: string;
+};
+
 /**
  * The device that opened the link, approving or denying the sign-in. It shows no identity, and the final messages use
  * `status`.
@@ -579,6 +585,8 @@ export type LoginPasswordlessApprovalFormState = {
   os: string;
   /** Omitted from the screen when null. */
   location: string | null;
+  /** Shown under the location as a link; ignored when `location` is null. */
+  locationCredit?: LoginLocationCredit | null;
   /** Ready to display. */
   requestedAt: string;
   /** Why the last answer failed. */
