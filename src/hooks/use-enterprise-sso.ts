@@ -37,20 +37,26 @@ export type UseEnterpriseSso = {
 
 const ERROR_EVENTS = [PassflowEvent.Error];
 
+/** The caller's federated start: `loginHint` is the email the connections were looked up for. */
+export type EnterpriseSsoStart = (provider: FederatedProvider, loginHint: string) => void;
+
 /**
  * The SSO sign-in steps: asks `passflow.enterpriseResolve` which connections serve an email and starts one through
- * `start`, the caller's federated start, as provider `conn_<connection id>`.
+ * `start`, the caller's federated start, as provider `conn_<connection id>` with that email as the login hint, which
+ * an OIDC identity provider uses to skip asking for the account again.
  *
  * A started sign-in navigates away, so the step stays busy. A start that core could not make is reported only as an
  * `Error` event with operation `federated.redirect`; it ends the busy state and shows the message in the step.
  */
-export const useEnterpriseSso = (start: (provider: FederatedProvider) => void): UseEnterpriseSso => {
+export const useEnterpriseSso = (start: EnterpriseSsoStart): UseEnterpriseSso => {
   const passflow = usePassflow();
   const [step, setStep] = useState<EnterpriseSsoStep>({ kind: 'idle' });
 
   // The step as the callbacks see it: written with the state, so two calls in one tick read the first one's result.
   const stepRef = useRef<EnterpriseSsoStep>(step);
   const startingRef = useRef(false);
+  // The email the current connections were looked up for.
+  const emailRef = useRef('');
   const startRef = useRef(start);
   startRef.current = start;
 
@@ -101,7 +107,7 @@ export const useEnterpriseSso = (start: (provider: FederatedProvider) => void): 
     (connectionId: string) => {
       startingRef.current = true;
       try {
-        startRef.current(`conn_${connectionId}`);
+        startRef.current(`conn_${connectionId}`, emailRef.current);
       } catch (error) {
         failStart(error);
       }
@@ -132,6 +138,7 @@ export const useEnterpriseSso = (start: (provider: FederatedProvider) => void): 
       const current = stepRef.current;
       if (current.kind !== 'email' || current.busy) return;
       move({ kind: 'email', busy: true, error: null });
+      emailRef.current = email;
 
       try {
         const { available, connections } = await passflow.enterpriseResolve(email);

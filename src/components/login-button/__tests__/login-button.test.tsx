@@ -118,8 +118,29 @@ describe('LoginButton', () => {
 
     await click('jane@example.com');
 
-    expect(session.passflow.logOut).toHaveBeenCalledWith({ postLogoutRedirectUri: 'https://app.example.com/bye' });
+    expect(session.passflow.logOut).toHaveBeenCalledWith({
+      postLogoutRedirectUri: 'https://app.example.com/bye',
+      followSamlLogout: true,
+    });
     expect(session.passflow.authRedirect).not.toHaveBeenCalled();
+  });
+
+  it("signed in with no redirect option, a click signs out and follows the identity provider's sign-out", async () => {
+    const session = createSession(true);
+    renderWith(session, <LoginButton />);
+
+    await click('jane@example.com');
+
+    expect(session.passflow.logOut).toHaveBeenCalledWith({ followSamlLogout: true });
+  });
+
+  it('with followSamlLogout={false}, a click signs out of the app only, not at the identity provider', async () => {
+    const session = createSession(true);
+    renderWith(session, <LoginButton followSamlLogout={false} />);
+
+    await click('jane@example.com');
+
+    expect(session.passflow.logOut).toHaveBeenCalledWith({ followSamlLogout: false });
   });
 
   it('signed in, the label comes from signedInLabel', () => {

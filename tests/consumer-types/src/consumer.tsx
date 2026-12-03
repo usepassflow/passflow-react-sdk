@@ -5,17 +5,19 @@
 import {
   FieldOtp,
   type FieldOtpProps,
-  type LogOutOptions,
   LoginButton,
   type LoginButtonProps,
   type LoginButtonRenderProps,
   LoginButtonView,
+  type LogOutOptions,
+  type LogOutResult,
+  PassflowEvent,
   PassflowFlow,
   type PassflowFlowLocation,
   type PassflowFlowNavigate,
   type PassflowProps,
-  PassflowEvent,
   PassflowProvider,
+  type PassflowUser,
   type Tokens,
   TwoFactorSetupFlow,
   TwoFactorSetupMagicLinkFlow,
@@ -23,7 +25,6 @@ import {
   useAuth,
   useLogout,
   usePassflowStore,
-  type PassflowUser,
   useUser,
 } from '@passflow/react';
 import type { ReactElement } from 'react';
@@ -117,13 +118,15 @@ export function App(): ReactElement {
       </LoginButton>
       {/* @ts-expect-error appearance is a closed union */}
       <LoginButton appearance='material' />
+      <LoginButton followSamlLogout={false} />
       <LoginButtonView state='signing-out' label='jane@example.com' onClick={() => undefined} />
     </PassflowProvider>
   );
 }
 
-// logout returns the sign-out promise, so a consumer can await it or chain .catch().
-export function useSignOut(): () => Promise<void> {
+// logout returns the sign-out promise, so a consumer can await it or chain .catch(). It answers core's result:
+// samlLogoutUrl when the session came from a SAML connection with SP-initiated logout.
+export function useSignOut(): () => Promise<LogOutResult> {
   const { logout } = useAuth();
   return logout;
 }
@@ -135,6 +138,7 @@ export function useSignOutTo(): () => Promise<void> {
   const options: LogOutOptions = { postLogoutRedirectUri: 'https://app.example.com/signed-out' };
   // @ts-expect-error postLogoutRedirectUri is a string
   void logout({ postLogoutRedirectUri: 1 });
+  void logout({ followSamlLogout: true }).then((result) => result.samlLogoutUrl?.length);
   return async () => {
     await logout(options);
     await fetch(options);
