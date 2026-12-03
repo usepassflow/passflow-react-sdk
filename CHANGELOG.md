@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+Needs `@passflow/core` 0.41.0.
+
+### Fixed
+
+- `LoginButton` and `useAuth().logout()` return to the app after a SAML sign-out when `postLogoutRedirectUri` is set to a registered redirect URL. Core now sends it to `POST /user/logout` as `post_logout_redirect_uri`, so the server sends the identity provider's answer back there. Before, only the hosted sign-out page (`SignOutFlow`) returned to the app. Needs Passflow server v0.137.1 or later; an older server ends on its own signed-out page.
+
 ## [0.42.0] - 2026-12-03
 
 Needs `@passflow/core` 0.40.0. The login hint and the return to the app after a SAML sign-out need Passflow server v0.137.1 or later; an older server ignores both.
