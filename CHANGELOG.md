@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.43.0] - 2026-12-03
 
 Needs `@passflow/core` 0.41.0.
 
