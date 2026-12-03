@@ -10,12 +10,12 @@ Needs `@passflow/core` 0.40.0. The login hint and the return to the app after a 
 
 - Enterprise SSO sign-in passes the email the user typed to the identity provider as `login_hint`, so the provider's page starts with that address. The sign-in form sends it on the connection's federated start (`/auth/federated/start/conn_<id>`), in the same redirect mode as before.
 - `useProvider().federatedWithRedirect` and `federatedWithPopup` take a fourth argument, `loginHint`, sent as `login_hint` when given.
-- The hosted sign-out (`SignOutFlow`) ends the session at the identity provider too. When `POST /user/logout` answers `saml_logout_url` (a session from a SAML connection with SP-initiated logout), the page sends the browser there after the local tokens are cleared, instead of to `redirect_url`. An empty or unsafe address (such as `javascript:` or `data:`), a failed logout or no answer keep `redirect_url`. The page also sends its `post_logout_redirect_uri` in the logout body, so the identity provider's answer comes back to the app.
-- `LoginButton` signs out at the identity provider too (core's `followSamlLogout`).
+- The hosted sign-out (`SignOutFlow`) ends the session at the identity provider too. When `POST /user/logout` answers `saml_logout_url` (a session from a SAML connection with SP-initiated logout), the page sends the browser there after the local tokens are cleared, instead of to `redirect_url`. An empty or unsafe address (such as `javascript:` or `data:`), a failed logout or no answer keep `redirect_url`. The page also sends its `post_logout_redirect_uri` in the logout body, so after the identity provider signs the user out, the server sends the browser back to the app. That return needs Passflow server v0.137.1 or later; an older server ends on its own signed-out page.
+- `LoginButton` now always follows the SAML sign-out by default: a session from a SAML connection with SP-initiated logout also ends at the identity provider (core's `followSamlLogout`). Some providers then leave the user on their own signed-out page instead of the app: Microsoft Entra ID shows Microsoft's signed-out page. The new `followSamlLogout` prop, default `true`, turns this off: `<LoginButton followSamlLogout={false} />` signs out of the app only.
 
 ### Changed
 
-- `useAuth().logout()` answers core's `LogOutResult` (`samlLogoutUrl` for a SAML session) instead of `void`.
+- `useAuth().logout()` answers core's `LogOutResult` (`samlLogoutUrl` for a SAML session) instead of `void`. Code that awaits it or chains `.catch()` works as before; code that declares it as `() => Promise<void>` needs the new type.
 
 ### Fixed
 

@@ -31,6 +31,12 @@ export type LoginButtonProps = {
   authRedirectOptions?: AuthRedirectOptions;
   /** After a hosted sign-in: where the hosted login sends the browser once signed out. */
   postLogoutRedirectUri?: string;
+  /**
+   * Whether a sign-out of a session from a SAML connection with SP-initiated logout also goes to the identity
+   * provider to end its session there. Default `true`. Some providers, such as Microsoft Entra ID, then leave the
+   * user on their own signed-out page instead of returning to the app; pass `false` to sign out of the app only.
+   */
+  followSamlLogout?: boolean;
   /** The look of the default button. Default `passflow`; `shadcn` follows the host app's shadcn/ui theme. */
   appearance?: LoginButtonAppearance;
   /**
@@ -52,7 +58,7 @@ const defaultSignedInLabel = (user: PassflowUser): ReactNode => user.email ?? us
  * One button that signs in or out. Signed out, a click starts the hosted
  * sign-in (`startHostedSignIn()`); signed in, it shows who is signed in and
  * a click signs out (`useAuth().logout()`), at the identity provider too when the session came from a SAML connection
- * with SP-initiated logout. It switches on sign-in and
+ * with SP-initiated logout (`followSamlLogout`). It switches on sign-in and
  * sign-out events.
  *
  * @example
@@ -69,6 +75,7 @@ export const LoginButton: FC<LoginButtonProps> = ({
   signOutDescription,
   authRedirectOptions,
   postLogoutRedirectUri,
+  followSamlLogout = true,
   appearance,
   children,
 }) => {
@@ -87,8 +94,7 @@ export const LoginButton: FC<LoginButtonProps> = ({
       return;
     }
     setSigningOut(true);
-    // A session from a SAML connection with SP-initiated logout also ends at its identity provider.
-    logout({ ...(postLogoutRedirectUri ? { postLogoutRedirectUri } : {}), followSamlLogout: true })
+    logout({ ...(postLogoutRedirectUri ? { postLogoutRedirectUri } : {}), followSamlLogout })
       .catch(() => undefined)
       .finally(() => setSigningOut(false));
   };

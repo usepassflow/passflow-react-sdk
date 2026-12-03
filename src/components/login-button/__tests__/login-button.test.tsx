@@ -134,6 +134,15 @@ describe('LoginButton', () => {
     expect(session.passflow.logOut).toHaveBeenCalledWith({ followSamlLogout: true });
   });
 
+  it('with followSamlLogout={false}, a click signs out of the app only, not at the identity provider', async () => {
+    const session = createSession(true);
+    renderWith(session, <LoginButton followSamlLogout={false} />);
+
+    await click('jane@example.com');
+
+    expect(session.passflow.logOut).toHaveBeenCalledWith({ followSamlLogout: false });
+  });
+
   it('signed in, the label comes from signedInLabel', () => {
     renderWith(createSession(true), <LoginButton signedInLabel={(user) => `Sign out ${user.email}`} />);
     expect(screen.getByRole('button', { name: 'Sign out jane@example.com' })).toBeInTheDocument();
