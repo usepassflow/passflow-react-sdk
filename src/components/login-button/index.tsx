@@ -51,7 +51,8 @@ const defaultSignedInLabel = (user: PassflowUser): ReactNode => user.email ?? us
 /**
  * One button that signs in or out. Signed out, a click starts the hosted
  * sign-in (`startHostedSignIn()`); signed in, it shows who is signed in and
- * a click signs out (`useAuth().logout()`). It switches on sign-in and
+ * a click signs out (`useAuth().logout()`), at the identity provider too when the session came from a SAML connection
+ * with SP-initiated logout. It switches on sign-in and
  * sign-out events.
  *
  * @example
@@ -86,7 +87,8 @@ export const LoginButton: FC<LoginButtonProps> = ({
       return;
     }
     setSigningOut(true);
-    logout(postLogoutRedirectUri ? { postLogoutRedirectUri } : undefined)
+    // A session from a SAML connection with SP-initiated logout also ends at its identity provider.
+    logout({ ...(postLogoutRedirectUri ? { postLogoutRedirectUri } : {}), followSamlLogout: true })
       .catch(() => undefined)
       .finally(() => setSigningOut(false));
   };
