@@ -377,6 +377,44 @@ test.describe('default signin flow with error', () => {
   });
 });
 
+test.describe('a refused SSO sign-in', () => {
+  const generic = "We couldn't continue this authentication request. Return to the app and try again.";
+
+  const openWith = async (page: Page, error: string, message: string) => {
+    await page.route('**/settings', async (route) => {
+      await route.fulfill({ path: path.join(__dirname, './responses/passflow-settings.json') });
+    });
+    await page.route('**/app/settings', async (route) => {
+      await route.fulfill({ path: path.join(__dirname, './responses/app-settings.json') });
+    });
+    await page.goto(`http://localhost:5173/web/signin?${new URLSearchParams({ error, message })}`);
+  };
+
+  test('shows what the identity provider did not confirm', async ({ page }) => {
+    const message = 'Your identity provider has not verified your email address.';
+    await openWith(page, 'error.federated.connection.email_not_verified', message);
+
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(page.getByText(generic, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
+  });
+
+  test('shows that the connection is unavailable', async ({ page }) => {
+    const message = 'This sign-in method is not available. Try again later.';
+    await openWith(page, 'error.federated.connection.unavailable', message);
+
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(page.getByText(generic, { exact: true })).toHaveCount(0);
+  });
+
+  test('keeps the generic text for an id it does not know', async ({ page }) => {
+    await openWith(page, 'error.federated.connection.something_new', 'Operator detail');
+
+    await expect(page.getByText(generic, { exact: true })).toBeVisible();
+    await expect(page.getByText('Operator detail', { exact: true })).toHaveCount(0);
+  });
+});
+
 test.describe('sign-in that requires a password change', () => {
   // Different from the SDK's notice, so the test can tell which one forgot-password shows.
   const serverMessage = 'Your administrator requires a new password. Use the reset link to continue.';

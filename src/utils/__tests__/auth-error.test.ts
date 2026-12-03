@@ -1,4 +1,33 @@
-import { authErrorFor, authErrorFrom, enrollmentFailureFrom, serverMessageFor } from '../auth-error';
+import {
+  authErrorFor,
+  authErrorFrom,
+  authRedirectErrorFrom,
+  authRedirectErrorMessage,
+  enrollmentFailureFrom,
+  serverMessageFor,
+} from '../auth-error';
+
+describe('a refused SSO sign-in in the redirect', () => {
+  it.each([
+    ['error.federated.connection.unavailable', 'This sign-in method is not available. Try again later.'],
+    ['error.federated.connection.upstream_refused', 'Your identity provider refused the sign-in.'],
+    ['error.federated.connection.token_invalid', 'The answer from your identity provider could not be verified.'],
+    ['error.federated.connection.email_not_verified', 'Your identity provider has not verified your email address.'],
+    ['error.federated.connection.identity_mismatch', 'This account is linked to another sign-in connection.'],
+    ['error.federated.connection.reauthentication_required', 'Your identity provider did not ask you to sign in again.'],
+  ])('shows the server text for %s', (id, message) => {
+    expect(authRedirectErrorFrom(id, message)).toBe(message);
+  });
+
+  it('keeps the generic copy for an id it does not know', () => {
+    expect(authRedirectErrorFrom('error.federated.connection.something_new', 'Operator detail')).toBe(authRedirectErrorMessage);
+  });
+
+  it('keeps the generic copy when a known id comes with no text', () => {
+    expect(authRedirectErrorFrom('error.federated.connection.email_not_verified', '  ')).toBe(authRedirectErrorMessage);
+    expect(authRedirectErrorFrom('error.federated.connection.email_not_verified', null)).toBe(authRedirectErrorMessage);
+  });
+});
 
 describe('authErrorFor', () => {
   it('scopes bad password sign-in to credentials', () => {

@@ -91,6 +91,13 @@ export const SERVER_MESSAGE_ERROR_IDS: ReadonlySet<string> = new Set([
   'error.email.verification.required',
   'error.registration.continuation.invalid',
   'error.api.plan.upgrade_required',
+  // A refused SSO sign-in: the server names why, and a failure of its own comes with its generic text instead.
+  'error.federated.connection.unavailable',
+  'error.federated.connection.upstream_refused',
+  'error.federated.connection.token_invalid',
+  'error.federated.connection.email_not_verified',
+  'error.federated.connection.identity_mismatch',
+  'error.federated.connection.reauthentication_required',
   passwordChangeRequiredErrorId,
   emailSharedUnverifiedErrorId,
 ]);
