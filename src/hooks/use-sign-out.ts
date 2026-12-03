@@ -18,7 +18,8 @@ import { isSafeTarget } from '@/utils/safe-target';
  * Given `passflow`, a sign-out that succeeds also ends the refresh token that client holds (`POST /user/logout`) and
  * deletes its stored tokens before the browser leaves. A failed revoke still deletes them and still redirects.
  * When the revoke answers a `saml_logout_url` (a session from a SAML connection with SP-initiated logout), the browser
- * goes there instead of `redirect_url`, so the identity provider ends its session too and returns to Passflow.
+ * goes there instead of `redirect_url`, so the identity provider ends its session too. The revoke carries the page's
+ * `post_logout_redirect_uri`, where the server sends the browser once the identity provider has answered.
  */
 
 /** What GET /oidc/end_session/info answers. */
@@ -101,11 +102,12 @@ const readInfo = async (clientId: string): Promise<SignOutInfo> => {
 const REVOKE_TIMEOUT_MS = 3000;
 
 /**
- * Ends the refresh token `passflow` holds, then deletes its stored tokens. Never throws.
+ * Ends the refresh token `passflow` holds, then deletes its stored tokens. Never throws. `postLogoutRedirectUri`, when
+ * there is one, is where the server sends the browser after the identity provider's sign-out.
  *
  * @returns the identity provider's sign-out address the revoke answered, when it answered a safe one
  */
-const endStoredSession = async (passflow: Passflow): Promise<string | undefined> => {
+const endStoredSession = async (passflow: Passflow, postLogoutRedirectUri: string): Promise<string | undefined> => {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), REVOKE_TIMEOUT_MS);
   try {
@@ -120,7 +122,10 @@ const endStoredSession = async (passflow: Passflow): Promise<string | undefined>
         'Content-Type': 'application/json',
         ...(passflow.appId ? { 'X-Passflow-Clientid': passflow.appId } : {}),
       },
-      body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+      body: JSON.stringify({
+        ...(refreshToken ? { refresh_token: refreshToken } : {}),
+        ...(postLogoutRedirectUri ? { post_logout_redirect_uri: postLogoutRedirectUri } : {}),
+      }),
       signal: abort.signal,
     });
     if (!res.ok) return undefined;
@@ -197,7 +202,7 @@ export const useSignOut = ({ passflow }: UseSignOutOptions = {}): UseSignOutProp
       const redirectUrl = data?.redirect_url;
       if (res.ok && typeof redirectUrl === 'string' && isSafeTarget(redirectUrl)) {
         setStatus('redirecting');
-        const samlLogoutUrl = passflow ? await endStoredSession(passflow) : undefined;
+        const samlLogoutUrl = passflow ? await endStoredSession(passflow, params.postLogoutRedirectUri) : undefined;
         window.location.href = samlLogoutUrl ?? redirectUrl;
         return;
       }

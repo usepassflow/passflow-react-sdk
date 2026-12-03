@@ -434,6 +434,18 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('https://acme.test/bye');
     });
 
+    it("sends the page's post_logout_redirect_uri with the refresh token, for the identity provider's return", async () => {
+      stubLocation('?client_id=app-1&post_logout_redirect_uri=https%3A%2F%2Facme.test%2Fbye');
+      const client = signedIn();
+
+      await confirmWith(client, () => fetchMock.mockResolvedValueOnce(reply({ status: 'ok' })));
+
+      expect(await requestTo('/user/logout')?.json()).toEqual({
+        refresh_token: tokens.refresh_token,
+        post_logout_redirect_uri: 'https://acme.test/bye',
+      });
+    });
+
     it('with only a refresh token stored, still sends it to be ended', async () => {
       passflow = new Passflow({ url: 'https://auth.test', appId: 'login-app', parseQueryParams: false });
       passflow.setTokens({ refresh_token: tokens.refresh_token } as Parameters<Passflow['setTokens']>[0]);
