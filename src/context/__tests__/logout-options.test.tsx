@@ -80,4 +80,37 @@ describe('sign-out options', () => {
     expect(passflow.logOut).toHaveBeenNthCalledWith(1, undefined);
     expect(passflow.logOut).toHaveBeenNthCalledWith(2, undefined);
   });
+
+  it("useAuth().logout passes followSamlLogout to core and answers core's result", async () => {
+    const passflow = createPassflow();
+    const samlLogoutUrl = 'https://idp.example.com/slo?SAMLRequest=abc';
+    passflow.logOut.mockResolvedValueOnce({ samlLogoutUrl } as never);
+    let answer: unknown;
+    const Probe = () => {
+      const { logout } = useAuth();
+      return (
+        <button
+          type='button'
+          onClick={async () => {
+            answer = await logout({ followSamlLogout: true });
+          }}
+        >
+          probe
+        </button>
+      );
+    };
+    const context = { state: initialState, dispatch: () => undefined, passflow } as unknown as PassflowContextType;
+    render(
+      <PassflowContext.Provider value={context}>
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      </PassflowContext.Provider>,
+    );
+
+    await act(async () => fireEvent.click(screen.getByText('probe')));
+
+    expect(passflow.logOut).toHaveBeenCalledWith({ followSamlLogout: true });
+    expect(answer).toEqual({ samlLogoutUrl });
+  });
 });

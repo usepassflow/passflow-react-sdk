@@ -1,5 +1,6 @@
 import {
   type LogOutOptions,
+  type LogOutResult,
   type ParsedTokens,
   PassflowEvent,
   type PassflowSubscriber,
@@ -22,9 +23,11 @@ export type AuthContextValue = {
   isSignedIn: boolean;
   /**
    * Signs the user out. After a hosted sign-in core then leaves the page for the hosted login's sign-out, which ends
-   * at `postLogoutRedirectUri`, so code after `await logout()` may not run.
+   * at `postLogoutRedirectUri`, so code after `await logout()` may not run. Answers core's result: `samlLogoutUrl` when
+   * the session came from a SAML connection whose identity provider should end its session too (`followSamlLogout`
+   * sends the browser there).
    */
-  logout: (options?: LogOutOptions) => Promise<void>;
+  logout: (options?: LogOutOptions) => Promise<LogOutResult>;
   isLoading: boolean;
   isSessionExpired: boolean;
   getTokens: (doRefresh: boolean) => Promise<{ tokens: Tokens | undefined; parsedTokens: ParsedTokens | undefined }>;
@@ -104,9 +107,9 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
   );
 
   const logout = useCallback(
-    async (options?: LogOutOptions) => {
+    async (options?: LogOutOptions): Promise<LogOutResult> => {
       try {
-        await passflow.logOut(options);
+        return await passflow.logOut(options);
       } finally {
         setIsSignedIn(passflow.isAuthenticated());
       }
