@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+Needs `@passflow/core` 0.42.1.
+
+### Fixed
+
+- `LoginButton` signs the user out at the identity provider after a hosted sign-in through a SAML connection with SP-initiated logout. Before, core sent the browser to `/oidc/end_session` even with `followSamlLogout`, and by then the session had already ended at the logout request, so the identity provider never received a logout request and kept its session. Core 0.42.1 sends the browser to the identity provider's `saml_logout_url` instead, and its answer returns to `postLogoutRedirectUri`. The same applies to `useAuth().logout({ followSamlLogout: true })`.
+
 ## [0.43.0] - 2026-12-03
 
 Needs `@passflow/core` 0.41.0.
