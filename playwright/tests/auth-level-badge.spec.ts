@@ -42,7 +42,7 @@ async function finishStory(page: Page, root: Locator, slug: string, theme: Theme
 }
 
 async function checkBadge(scope: Locator, strength: number, showName: boolean) {
-  const name = levels[strength];
+  const name = levels[strength] ?? '';
   const badge = scope.getByRole('img', { name: `Sign-in strength: ${name}`, exact: true });
   await expect(badge).toHaveCount(1);
   await expect(badge).toBeVisible();
@@ -69,10 +69,11 @@ async function checkBadge(scope: Locator, strength: number, showName: boolean) {
     expect(bar.fill, `bar ${i + 1} of ${name}`).toBe(String(i < strength));
     expect(bar.visibility).toBe('visible');
     expect(bar.width).toBeGreaterThan(0);
-    expect(bar.height).toBeGreaterThan(i === 0 ? 0 : geometry[i - 1].height);
-    if (i > 0) expect(bar.left).toBeGreaterThanOrEqual(geometry[i - 1].right);
+    const previous = geometry[i - 1];
+    expect(bar.height).toBeGreaterThan(previous?.height ?? 0);
+    if (previous) expect(bar.left).toBeGreaterThanOrEqual(previous.right);
   }
-  return { badge, bars, markHeight: geometry[2].height };
+  return { badge, bars, markHeight: geometry[2]?.height ?? 0 };
 }
 
 // Use the browser's CSS color parser and sRGB compositing. Two samples are enough:
@@ -113,7 +114,7 @@ async function barContrast(bar: Locator) {
     ctx.fillStyle = 'white';
     ctx.fillRect(0, 0, 2, 1);
     const pixels = ctx.getImageData(0, 0, 2, 1).data;
-    const linear = (byte: number) => {
+    const linear = (byte = 0) => {
       const s = byte / 255;
       return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
     };
