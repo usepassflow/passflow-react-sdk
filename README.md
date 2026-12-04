@@ -449,7 +449,7 @@ A user can approve a sign-in from another browser they trust. The sign-in screen
 
 - A Passflow server with web push configured: the app's settings then carry a VAPID public key (`push.webpush_vapid_public_key`).
 - The app's two-factor settings allow push approval (`push_webpush`).
-- A `@passflow/core` release with `devicePushProof` and `twoFactor.pushStatus`. Without them the approval page and the enrolment card say this browser can't be used, and the sign-in screen offers another way.
+- `@passflow/core` 0.43.0 or later, which this package depends on: it signs the approvals and reads the sign-in's push status.
 - `deviceKey` on the provider, on the page that turns approvals on and on the approval page. Core enrols the browser's device key after the user's second factor; approvals are signed with that key.
 
 **1. Turn device keys on**
