@@ -113,8 +113,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string): UsePushEnrolmentRetu
 
       let subscription: PushSubscriptionJSON;
       try {
-        await navigator.serviceWorker.register(serviceWorkerUrl);
-        const registration = await navigator.serviceWorker.ready;
+        const registration = await navigator.serviceWorker.register(serviceWorkerUrl);
         const current = await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: base64UrlToBytes(key),
