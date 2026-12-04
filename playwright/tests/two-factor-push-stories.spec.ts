@@ -8,7 +8,7 @@ for (const theme of themes) {
     ['waiting-last-minute', '0:42', 'Waiting for your approval…'],
     ['waiting-no-alternate', '1:58', 'Waiting for your approval…'],
     ['verifying', '1:27', 'Finishing sign-in…'],
-  ]) {
+  ] as const) {
     test(`REQ-7 push ${slug} ${theme}`, async ({ page }) => {
       const root = await openPushStory(
         page,
@@ -56,7 +56,7 @@ for (const theme of themes) {
     ['wrong-number', "That number doesn't match. 2 tries left."],
     ['wrong-number-last-try', "That number doesn't match. 1 try left."],
     ['answer-failed', "We couldn't send your answer. Try again."],
-  ]) {
+  ] as const) {
     test(`REQ-7 approval ${slug} ${theme}`, async ({ page }) => {
       const root = await openPushStory(page, 'components-loginscreen-push-approval--' + slug, theme, 'Approve sign-in');
       await expect(root.getByText('Acme Portal', { exact: true })).toBeVisible();

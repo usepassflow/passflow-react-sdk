@@ -28,7 +28,9 @@ async function setup(page: Page, replies: Answer[], seconds = 118) {
   return mockRoute(page, '/v2/auth/2fa/push/status', 'POST', (req, i) => {
     expect(req.postDataJSON()).toEqual({ challenge_id: id });
     expect(req.headers().authorization).toBe('Bearer ' + token);
-    return replies[Math.min(i, replies.length - 1)];
+    const reply = replies[Math.min(i, replies.length - 1)];
+    if (!reply) throw Error('Unexpected push status request');
+    return reply;
   });
 }
 for (const [name, statuses, verifyAnswers] of [

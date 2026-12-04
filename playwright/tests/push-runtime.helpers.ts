@@ -22,7 +22,9 @@ export function assertProof(value: unknown, use: string, jti: string) {
   const parts = String(value).split('.');
   expect(parts).toHaveLength(3);
   expect(parts[2]).not.toBe('');
-  expect(JSON.parse(Buffer.from(parts[1], 'base64url').toString())).toMatchObject({ use, jti });
+  const payload = parts[1];
+  if (payload === undefined) throw Error('Missing proof payload');
+  expect(JSON.parse(Buffer.from(payload, 'base64url').toString())).toMatchObject({ use, jti });
 }
 export const signed = (request: Request) => {
   expect(request.headers()['x-passflow-deviceid']).toBeTruthy();

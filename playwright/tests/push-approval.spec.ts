@@ -23,7 +23,9 @@ async function open(page: Page, infos: Answer[], decisions: Answer[] = []) {
     expect(req.headers().authorization).toBeUndefined();
     expect(body).toEqual({ challenge_id: id, proof: expect.any(String) });
     assertProof(body.proof, 'push_info', proofHash(id));
-    return infos[Math.min(i, infos.length - 1)];
+    const info = infos[Math.min(i, infos.length - 1)];
+    if (!info) throw Error('Unexpected approval info request');
+    return info;
   });
   const writes = await mockRoute(page, '/auth/push/approval/decide', 'POST', (req, i) => {
     const body = signed(req);
@@ -70,7 +72,9 @@ for (const decision of ['approve', 'deny']) {
     } else await deny(page).click();
     await expect(page.getByRole('status')).toContainText(decision === 'approve' ? approved : denied);
     expect(writes).toHaveLength(1);
-    const answer = writes[0].postDataJSON();
+    const write = writes[0];
+    if (!write) throw Error('Missing approval decision request');
+    const answer = write.postDataJSON();
     expect(answer.decision).toBe(decision);
     if (decision === 'approve') expect(answer.number).toBe('004812');
     expect(await page.evaluate(() => localStorage.getItem('access'))).toBeNull();
@@ -149,7 +153,7 @@ for (const [state, message] of [
   ['expired', expired],
   ['approved', 'This sign-in was already approved.'],
   ['denied', 'This sign-in was already refused.'],
-]) {
+] as const) {
   test('REQ-4 info already ' + state + ' does not offer a decision', async ({ page }) => {
     const { writes } = await open(page, [{ json: row(state) }]);
     await expect(page.getByText(message, { exact: true })).toBeVisible();

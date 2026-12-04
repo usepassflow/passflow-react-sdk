@@ -197,8 +197,11 @@ for (const outcome of ['enrolled', 'still-needs-step-up', 'cancelled']) {
     expect(puts).toHaveLength(outcome === 'cancelled' ? 1 : 2);
     expect(commits).toHaveLength(outcome === 'cancelled' ? 0 : 1);
     if (outcome !== 'cancelled') {
-      expect(commits[0].postData()).toContain('"123456"');
-      expect(puts[1].headers().authorization).toBe('Bearer ' + accessToken);
+      const commit = commits[0];
+      const retry = puts[1];
+      if (!commit || !retry) throw Error('Missing elevation commit or enrolment retry');
+      expect(commit.postData()).toContain('"123456"');
+      expect(retry.headers().authorization).toBe('Bearer ' + accessToken);
     }
   });
 }
