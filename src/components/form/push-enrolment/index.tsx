@@ -17,6 +17,8 @@ const viewStateOf = (status: PushEnrolmentStatus, turnOn: () => void): PushEnrol
       return { kind: 'idle', onTurnOn: turnOn };
     case 'permission-denied':
       return { kind: 'permission-denied', onRetry: turnOn };
+    case 'enrolled':
+      return { kind: 'enrolled', onTurnOnAgain: turnOn };
     case 'step-up':
       return { kind: 'step-up', onConfirm: turnOn };
     case 'error':

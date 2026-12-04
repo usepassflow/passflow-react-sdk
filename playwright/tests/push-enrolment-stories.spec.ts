@@ -11,7 +11,7 @@ for (const theme of themes) {
     ['working', null, 'Turning on…', 'Turning on…'],
     ['permission-denied', 'alert', 'Notifications are blocked for this site.', 'Try again'],
     ['step-up', null, "Confirm it's you to turn on sign-in approvals.", "Confirm it's you"],
-    ['enrolled', 'status', 'This browser gets sign-in requests.', null],
+    ['enrolled', 'status', 'This browser gets sign-in requests.', 'Turn on again'],
     ['device-limit', 'status', 'Sign-in approvals are on in 10 browsers', null],
     ['error-retry', 'alert', "We couldn't turn on sign-in approvals.", 'Try again'],
     ['error-no-retry', 'alert', "This browser can't be set up for sign-in approvals.", null],

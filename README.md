@@ -546,7 +546,7 @@ The card asks for notification permission, subscribes the browser and registers 
 
 | State | What the user sees |
 |-------|--------------------|
-| Turned on | "This browser gets sign-in requests." |
+| Turned on | "This browser gets sign-in requests." and **Turn on again** |
 | Not turned on yet | A short explanation and **Turn on** |
 | Notifications blocked | How to allow them, and **Try again** |
 | Needs a fresh second factor | **Confirm it's you**, after the step-up prompt was closed |
@@ -554,6 +554,8 @@ The card asks for notification permission, subscribes the browser and registers 
 | Off for the app | "Sign-in approvals aren't turned on for this app." |
 | Ten browsers already | Approvals are on in 10 browsers, the most allowed |
 | Email not verified | Verify the email address first |
+
+The card reads "turned on" from this browser's push subscription. If the server dropped the browser since (its key was replaced or the device removed), **Turn on again** subscribes and registers it once more; the server replaces the browser's earlier subscription.
 
 For your own UI, `PushEnrolmentView` draws the same states from a typed `state` prop.
 

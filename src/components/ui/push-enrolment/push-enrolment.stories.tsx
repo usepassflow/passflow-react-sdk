@@ -6,6 +6,7 @@ import { PushEnrolmentView } from './push-enrolment';
 const onTurnOn = fn();
 const onRetry = fn();
 const onConfirm = fn();
+const onTurnOnAgain = fn();
 
 const meta = {
   title: 'Components/PushEnrolment',
@@ -16,6 +17,7 @@ const meta = {
     onTurnOn.mockClear();
     onRetry.mockClear();
     onConfirm.mockClear();
+    onTurnOnAgain.mockClear();
   },
 } satisfies Meta<typeof PushEnrolmentView>;
 
@@ -97,12 +99,14 @@ export const StepUp: Story = {
   },
 };
 
-/** This browser gets sign-in requests. */
+/** This browser has a push subscription. Turning on again replaces it, for a browser the server no longer knows. */
 export const Enrolled: Story = {
-  args: { state: { kind: 'enrolled' } },
+  args: { state: { kind: 'enrolled', onTurnOnAgain } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('This browser gets sign-in requests.');
-    await expect(within(canvasElement).queryByRole('button')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent('This browser gets sign-in requests.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn on again' }));
+    await expect(onTurnOnAgain).toHaveBeenCalledTimes(1);
   },
 };
 

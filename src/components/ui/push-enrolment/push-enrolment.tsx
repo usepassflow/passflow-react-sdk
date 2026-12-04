@@ -15,7 +15,8 @@ export type PushEnrolmentViewState =
   | { kind: 'working' }
   | { kind: 'permission-denied'; onRetry: () => void }
   | { kind: 'step-up'; onConfirm: () => void }
-  | { kind: 'enrolled' }
+  /** `onTurnOnAgain` subscribes and registers this browser again, for when the server no longer knows it. */
+  | { kind: 'enrolled'; onTurnOnAgain: () => void }
   | { kind: 'device-limit' }
   | { kind: 'error'; message: string; onRetry?: () => void };
 
@@ -74,10 +75,15 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
       );
     case 'enrolled':
       return (
-        <div className='passflow-push-enrolment__success' role='status'>
-          <Icon size='small' id='check' type='general' decorative matchTextColor />
-          <span>{copy.enrolled}</span>
-        </div>
+        <>
+          <div className='passflow-push-enrolment__success' role='status'>
+            <Icon size='small' id='check' type='general' decorative matchTextColor />
+            <span>{copy.enrolled}</span>
+          </div>
+          <Button size='big' variant='secondary' type='button' onClick={state.onTurnOnAgain}>
+            {copy.turnOnAgain}
+          </Button>
+        </>
       );
     case 'error':
       return (

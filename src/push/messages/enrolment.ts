@@ -11,6 +11,7 @@ export const pushEnrolmentMessages = {
   stepUp: "Confirm it's you to turn on sign-in approvals.",
   confirm: "Confirm it's you",
   enrolled: 'This browser gets sign-in requests.',
+  turnOnAgain: 'Turn on again',
   deviceLimit: 'Sign-in approvals are on in 10 browsers, the most allowed. Turn them off in one, then try again.',
   tryAgain: 'Try again',
 } as const;

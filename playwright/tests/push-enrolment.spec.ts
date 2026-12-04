@@ -160,6 +160,17 @@ for (const [state, enabled, click, message] of [
     if (message === blocked) expect((await calls(page)).subscriptions).toEqual([]);
   });
 }
+test('Turn on again registers an enrolled browser once more', async ({ page }) => {
+  const { challenges, puts } = await setup(page, [{ status: 204 }], 'existing');
+  await expect(page.getByRole('status')).toContainText(enrolled);
+  expect(puts).toHaveLength(0);
+  await page.getByRole('button', { name: 'Turn on again', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText(enrolled);
+  await expect(page.getByRole('button', { name: 'Turn on again', exact: true })).toBeEnabled();
+  expect(challenges).toHaveLength(1);
+  expect(puts).toHaveLength(1);
+  expect((await calls(page)).subscriptions).toEqual([{ userVisibleOnly: true, key: vapidBytes }]);
+});
 const stepUp: Answer = {
   ...err(403, 'error.2fa.push.step_up_required'),
   headers: { 'WWW-Authenticate': 'Bearer error="insufficient_user_authentication", acr_values="2", max_age=600' },
