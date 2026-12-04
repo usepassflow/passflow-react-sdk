@@ -20,6 +20,8 @@ This is a SDK for react application.
     - [Login button](#login-button)
     - [Two-factor setup for a signed-in user](#two-factor-setup-for-a-signed-in-user)
     - [Preferred two-factor method](#preferred-two-factor-method)
+    - [Trusted devices](#trusted-devices)
+    - [User recovery (admin consoles only)](#user-recovery-admin-consoles-only)
     - [What the two-factor screens show at sign-in](#what-the-two-factor-screens-show-at-sign-in)
     - [Step-up](#step-up)
     - [Bot mode and WebMCP tools](#bot-mode-and-webmcp-tools)
@@ -403,6 +405,56 @@ const Security = () => (useAuth().isSignedIn ? <TwoFactorPreferredMethodForm onC
 The form lists **No preference** and the methods the user can present on this app, one row per method, and marks the stored choice. A press stores it at once; `onChange` gets the method, or `null` for no preference. The server puts the app's own method priority ahead of the user's choice, so the choice decides the order only among methods the app does not rank. A method the app no longer allows is refused with a message, and the choice stays as it was.
 
 For your own UI, `useTwoFactorPreferredMethod()` returns `methods`, `preferred`, `setPreferred(method)`, `clearPreferred()`, `refetch()`, `isLoading`, `isSaving`, `isError`, `errorMessage` and `saveError`.
+
+### Trusted devices
+
+A signed-in user can see the devices they trusted to skip the second factor, and revoke them:
+
+```tsx
+import '@passflow/react/dist/style.css';
+import { TrustedDevices, useAuth } from '@passflow/react';
+
+const Devices = () => (useAuth().isSignedIn ? <TrustedDevices onRevoke={(id) => console.log(id)} /> : null);
+```
+
+Each row shows the browser and the platform (read from the device's user agent), when it was last seen, **Trusted** or **Not trusted**, and **This device** for the one the page runs on. **Revoke** on a row and **Revoke all** under the list each ask for confirmation first. That device's next sign-in asks for the second factor again.
+
+| Prop | Type | Description |
+|------|------|-------------|
+| `title` | `string` | The heading over the list. Default: `'Trusted devices'` |
+| `onRevoke` | `(id: string \| 'all') => void` | Called after the server revoked one device (its id) or every device (`'all'`) |
+
+The server has no revoke-all route, so **Revoke all** revokes one device at a time. A device the server no longer knows counts as revoked. Any other failure stops it, the message says how many devices were revoked, and the list is read again.
+
+For your own UI, `useTrustedDevices()` returns `data`, `refetch()`, `revoke(id)`, `revokeAll()`, `revokingId` (a device id, `'all'` or `null`), `revokeError`, `revokeAllResult` (`{ revoked, total }` of the last revoke-all), `isLoading` (the list read only), `isError` and `errorMessage` (both for the list read).
+
+### User recovery (admin consoles only)
+
+> **Warning:** `UserRecovery` belongs only in an operator's own admin console, behind the operator's admin sign-in and with an admin token. Never put it in an end-user app: the admin token must never reach an end user's browser.
+
+`UserRecovery` lets an administrator help a user who lost their second factor. It offers three actions, each behind a confirmation step: send a reset link (24 hours) that replaces the authenticator app, clear the authenticator app and recovery codes so the user enrols again at their next sign-in, or issue a one-time bypass code (15 minutes), shown once.
+
+```tsx
+import { createUserRecoveryClient, UserRecovery } from '@passflow/react';
+
+const client = createUserRecoveryClient({
+  url: 'https://auth.example.com',
+  getAccessToken: () => adminSession.accessToken, // the operator's admin token
+});
+
+<UserRecovery userId={user.id} appId={user.appId} client={client} />;
+```
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `userId` | `string` | The user to recover. |
+| `client` | `UserRecoveryClient` | From `createUserRecoveryClient({ url, getAccessToken })`. It POSTs to `/admin/users/{id}/2fa/recovery/…` with the token as a Bearer token. A refusal throws `UserRecoveryError` with `status`, `id` and `retryAfter`. |
+| `appId` | `string?` | The app the reset link is sent through. Without it, the reset link action isn't offered. |
+| `title` | `string?` | The heading. Defaults to "Two-factor recovery". |
+| `onStepUpRequired` | `() => Promise<boolean>`? | Called when the server asks the administrator for a recent sign-in with a second factor. Resolve `true` once that is done. |
+| `onComplete` | `(action) => void`? | Called after an action succeeded on the server. |
+
+When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired()`. Without that prop, it opens the level 2 prompt of an enclosing `UpgradeProvider`. Without either, it shows a "Verify it is you first" notice. When the step-up succeeds, the action runs once more; when it fails, or the server refuses again, the notice is shown.
 
 ### What the two-factor screens show at sign-in
 

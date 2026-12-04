@@ -1,0 +1,110 @@
+/*
+ * The card surface, layout and the trusted badge. The actions are `Button`, the messages
+ * `LoginAlert` and the ring `Spinner`; their looks live in their own files.
+ * The 1px row divider is a hairline, the same width every other divider and
+ * outline in this library uses.
+ */
+
+.passflow-trusted-devices {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--passflow-spacing-3);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--passflow-spacing-4);
+  border-radius: var(--passflow-radius);
+  background-color: var(--passflow-card-color);
+  color: var(--passflow-text-color);
+  font-family: var(--passflow-font-family);
+}
+
+.passflow-trusted-devices__title {
+  margin: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-h2);
+  font-weight: var(--passflow-bold);
+  text-align: center;
+}
+
+.passflow-trusted-devices__list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passflow-trusted-devices__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-3);
+  padding: var(--passflow-spacing-3) 0;
+}
+
+.passflow-trusted-devices__item + .passflow-trusted-devices__item {
+  border-top: 1px solid var(--passflow-divider-color);
+}
+
+.passflow-trusted-devices__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--passflow-spacing-3);
+}
+
+.passflow-trusted-devices__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-1);
+  min-width: 0;
+}
+
+.passflow-trusted-devices__name {
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-body-1);
+  font-weight: var(--passflow-semibold);
+}
+
+.passflow-trusted-devices__meta {
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-body-2);
+}
+
+.passflow-trusted-devices__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--passflow-spacing-2);
+}
+
+.passflow-trusted-devices__badge {
+  padding: 0 var(--passflow-spacing-2);
+  border-radius: var(--passflow-radius);
+  background: var(--passflow-input-background-color);
+  font-size: var(--passflow-caption);
+  font-weight: var(--passflow-medium);
+}
+
+.passflow-trusted-devices__badge--trusted {
+  color: var(--passflow-success);
+}
+
+.passflow-trusted-devices__badge--not-trusted,
+.passflow-trusted-devices__badge--current {
+  color: var(--passflow-text-color);
+}
+
+.passflow-trusted-devices__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-3);
+  width: 100%;
+}
+
+.passflow-trusted-devices__confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--passflow-spacing-2);
+}
