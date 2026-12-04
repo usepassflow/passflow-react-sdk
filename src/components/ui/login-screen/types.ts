@@ -423,7 +423,8 @@ export type LoginTwoFactorRecoveryCodesState = {
   warning: string;
   codes: string[];
   copyLabel: string;
-  downloadLabel: string;
+  /** With `onDownload`, shows a Download button beside Copy. */
+  downloadLabel?: string;
   continueLabel: string;
   busyLabel: string;
   /** `onContinue` is in flight: Continue is locked, the codes can still be copied. */
@@ -431,8 +432,8 @@ export type LoginTwoFactorRecoveryCodesState = {
   error?: string | null;
   testId?: string;
   onCopy: () => void;
-  /** Saves the codes as a text file. */
-  onDownload: () => void;
+  /** Saves the codes as a text file. Without it and `downloadLabel`, Copy stands alone. */
+  onDownload?: () => void;
   onContinue: () => void;
 };
 

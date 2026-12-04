@@ -65,6 +65,7 @@ const cases: [string, Theme][] = [
   ...['TwoFactorRecoveryCodes', 'TwoFactorRecoveryCodesBusy', 'TwoFactorRecoveryCodesError'].flatMap((story) =>
     (['Light', 'Dark'] as const).map((theme): [string, Theme] => [story, theme]),
   ),
+  ['TwoFactorRecoveryCodesWithoutDownload', 'Light'],
   // The story fixes its own theme.
   ['TwoFactorRecoveryCodesDarkTheme', 'Dark'],
 ];
@@ -80,7 +81,10 @@ for (const [story, theme] of cases) {
     expect(await matches(page, '.passflow-2fa-notice-text', '--passflow-warning')).toBe(false);
 
     await expect(page.getByRole('button', { name: 'Copy to Clipboard', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+    // A state built without the download props shows Copy alone.
+    await expect(page.getByRole('button', { name: 'Download', exact: true })).toHaveCount(
+      story.endsWith('WithoutDownload') ? 0 : 1,
+    );
     if (story.endsWith('Error')) {
       await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again.');
       await expect.poll(() => matches(page, '.passflow-form-error-text', '--passflow-warning')).toBe(true);

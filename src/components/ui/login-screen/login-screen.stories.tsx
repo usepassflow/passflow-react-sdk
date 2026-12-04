@@ -66,6 +66,7 @@ import type {
   LoginSsoEmailState,
   LoginSsoPickerState,
   LoginTwoFactorCodeState,
+  LoginTwoFactorRecoveryCodesState,
 } from './types';
 
 const passwordPolicy: PassflowPasswordPolicySettings = {
@@ -1844,6 +1845,20 @@ export const TwoFactorRecoveryCodesError: Story = {
     await expect(canvas.getAllByRole('listitem')).toHaveLength(8);
     await expect(canvas.getByRole('button', { name: "I've Saved These Codes" })).toBeEnabled();
     await expect(canvas.getByRole('button', { name: 'Download' })).toBeEnabled();
+  },
+};
+
+/** A state built without `downloadLabel` and `onDownload`: Copy stands alone. */
+export const TwoFactorRecoveryCodesWithoutDownload: Story = {
+  args: (() => {
+    const screen = recoveryCodes();
+    const { downloadLabel: _label, onDownload: _download, ...state } = screen.state as LoginTwoFactorRecoveryCodesState;
+    return { ...screen, state };
+  })(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Copy to Clipboard' })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: 'Download' })).toBeNull();
   },
 };
 
