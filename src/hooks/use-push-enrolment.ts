@@ -65,19 +65,25 @@ const statusOf = (result: Exclude<PushEnrolResult, { kind: 'step-up' }>): PushEn
 /**
  * Turns on sign-in approvals in this browser: notification permission, a push subscription through the service worker
  * at `serviceWorkerUrl`, then `PUT /user/device/push` with a device proof. When the server wants a fresh second factor it
- * opens the step-up prompt and tries once more.
+ * opens the step-up prompt and tries once more. The worker registers with `serviceWorkerScope`, or with the browser's
+ * default scope (the worker's folder) when it is not given.
  */
-export const usePushEnrolment = (serviceWorkerUrl: string): UsePushEnrolmentReturn => {
+export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: string): UsePushEnrolmentReturn => {
   const passflow = usePassflow();
   const { elevate } = useUpgrade();
   const [status, setStatus] = useState<PushEnrolmentStatus>({ kind: 'checking' });
   const vapidKey = useRef<string | undefined>(undefined);
 
-  // Once per mount and per worker URL: the settings read counts against the rate limit.
-  const checked = useRef<{ passflow: unknown; serviceWorkerUrl: string } | null>(null);
+  // Once per mount and per worker: the settings read counts against the rate limit.
+  const checked = useRef<{ passflow: unknown; serviceWorkerUrl: string; serviceWorkerScope?: string } | null>(null);
   useEffect(() => {
-    if (checked.current?.passflow === passflow && checked.current.serviceWorkerUrl === serviceWorkerUrl) return;
-    const run = { passflow, serviceWorkerUrl };
+    if (
+      checked.current?.passflow === passflow &&
+      checked.current.serviceWorkerUrl === serviceWorkerUrl &&
+      checked.current.serviceWorkerScope === serviceWorkerScope
+    )
+      return;
+    const run = { passflow, serviceWorkerUrl, serviceWorkerScope };
     checked.current = run;
     const settle = (next: PushEnrolmentStatus) => {
       if (checked.current === run) setStatus(next);
@@ -91,7 +97,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string): UsePushEnrolmentRetu
       if (!key) return settle({ kind: 'unavailable' });
       if (Notification.permission === 'denied') return settle({ kind: 'permission-denied' });
       try {
-        const registration = await navigator.serviceWorker.getRegistration(serviceWorkerUrl);
+        const registration = await navigator.serviceWorker.getRegistration(serviceWorkerScope ?? serviceWorkerUrl);
         const subscription = await registration?.pushManager.getSubscription();
         settle(subscription ? { kind: 'enrolled' } : { kind: 'idle' });
       } catch {
@@ -100,7 +106,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string): UsePushEnrolmentRetu
     };
 
     void check();
-  }, [passflow, serviceWorkerUrl]);
+  }, [passflow, serviceWorkerUrl, serviceWorkerScope]);
 
   const turnOn = useCallback(() => {
     const run = async () => {
@@ -113,7 +119,10 @@ export const usePushEnrolment = (serviceWorkerUrl: string): UsePushEnrolmentRetu
 
       let subscription: PushSubscriptionJSON;
       try {
-        const registration = await navigator.serviceWorker.register(serviceWorkerUrl);
+        const registration = await navigator.serviceWorker.register(
+          serviceWorkerUrl,
+          serviceWorkerScope === undefined ? undefined : { scope: serviceWorkerScope },
+        );
         const current = await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: base64UrlToBytes(key),
@@ -135,7 +144,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string): UsePushEnrolmentRetu
     };
 
     void run().catch(() => setStatus({ kind: 'error', message: pushEnrolmentErrors.failed, canRetry: true }));
-  }, [passflow, serviceWorkerUrl, elevate]);
+  }, [passflow, serviceWorkerUrl, serviceWorkerScope, elevate]);
 
   return { status, turnOn };
 };

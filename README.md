@@ -542,6 +542,14 @@ const Security = () =>
   useAuth().isSignedIn ? <PushEnrolment serviceWorkerUrl='/passflow-push-sw.js?approval=/web/push-approval' /> : null;
 ```
 
+The worker registers with the browser's default scope, the folder it is served from: for `/passflow-push-sw.js` that is the root `/`. A browser keeps one worker per scope, so a root push worker replaces a worker your app already registers at the root, such as a PWA's. To keep both, give the push worker its own scope with `serviceWorkerScope`:
+
+```tsx
+<PushEnrolment serviceWorkerUrl='/passflow-push-sw.js?approval=/web/push-approval' serviceWorkerScope='/passflow-push/' />
+```
+
+The scope only has to sit inside the worker's folder, so the worker can stay at the root. Leave `serviceWorkerScope` out when the app has no worker of its own.
+
 The card asks for notification permission, subscribes the browser and registers it with Passflow. When the server wants a fresh second factor first, it opens the step-up prompt and then tries once more. What the user can see:
 
 | State | What the user sees |

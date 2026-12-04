@@ -8,6 +8,13 @@ export type PushEnrolmentProps = {
    * `'/passflow-push-sw.js?approval=/web/push-approval'`. Registered when the user turns approvals on.
    */
   serviceWorkerUrl: string;
+  /**
+   * The scope the service worker registers with, for example `'/passflow-push/'`. Optional: without it the browser's
+   * default applies, the folder the worker is served from, which for `/passflow-push-sw.js` is the root `/`. A root
+   * worker replaces any other worker the app registered at the root, such as a PWA's; give the push worker its own
+   * scope to keep both.
+   */
+  serviceWorkerScope?: string;
   testId?: string;
 };
 
@@ -39,9 +46,10 @@ const viewStateOf = (status: PushEnrolmentStatus, turnOn: () => void): PushEnrol
  * - push approvals configured for the app (its settings carry a VAPID key), else the card says they are off;
  * - an `UpgradeProvider` (`PassflowProvider upgrade`) for the step-up prompt when the server wants a fresh second factor;
  * - the service worker served at `serviceWorkerUrl`: copy `@passflow/react/passflow-push-sw.js` into the public folder,
- *   or serve `PASSFLOW_PUSH_SERVICE_WORKER` from a route. See "Sign-in approvals (push)" in the README.
+ *   or serve `PASSFLOW_PUSH_SERVICE_WORKER` from a route. It registers with `serviceWorkerScope`, or with the root
+ *   scope by default. See "Sign-in approvals (push)" in the README.
  */
-export const PushEnrolment: FC<PushEnrolmentProps> = ({ serviceWorkerUrl, testId }) => {
-  const { status, turnOn } = usePushEnrolment(serviceWorkerUrl);
+export const PushEnrolment: FC<PushEnrolmentProps> = ({ serviceWorkerUrl, serviceWorkerScope, testId }) => {
+  const { status, turnOn } = usePushEnrolment(serviceWorkerUrl, serviceWorkerScope);
   return <PushEnrolmentView state={viewStateOf(status, turnOn)} testId={testId} />;
 };
