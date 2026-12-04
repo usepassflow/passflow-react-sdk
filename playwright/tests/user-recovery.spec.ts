@@ -25,6 +25,8 @@ const stories = [
   'reset-link-sent',
   'cleared',
   'bypass-code',
+  'bypass-code-copied',
+  'bypass-code-copy-failed',
   'step-up',
   'error',
 ] as const;
