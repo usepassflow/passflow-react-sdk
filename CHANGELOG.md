@@ -2,6 +2,17 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.44.0] - 2026-12-04
+
+### Added
+
+- The recovery-codes screen has a Download button beside Copy to Clipboard. It saves the codes as `passflow-recovery-codes.txt`, a header line and then one code per line, made in the browser without a request. It appears at sign-in enrolment, in `TwoFactorSetupForm` and when recovery codes are got with an emailed or texted code.
+
+### Changed
+
+- The note "These codes will only be shown once. Make sure to save them!" is a neutral note with an info icon, in the secondary text colour, instead of red with a warning icon. A failed finish still shows its error in red under the codes.
+- `LoginTwoFactorRecoveryCodesState` takes optional `downloadLabel` and `onDownload`. The SDK's own screens fill both. An app that builds this state for `LoginScreen` itself keeps compiling and shows no Download button until it passes both.
+
 ## [0.43.1] - 2026-12-04
 
 Needs `@passflow/core` 0.42.1.

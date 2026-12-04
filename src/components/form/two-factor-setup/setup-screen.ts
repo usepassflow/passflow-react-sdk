@@ -37,6 +37,24 @@ const recoveryCodesFor = (via?: TwoFactorCodeMethod): string => {
   return "Store these codes in a safe place. You'll need them if you lose access to your authenticator.";
 };
 
+export const RECOVERY_CODES_FILE_NAME = 'passflow-recovery-codes.txt';
+
+/** The text file's contents: a header line, then one code per line. */
+export const recoveryCodesFileText = (codes: string[]): string =>
+  ['Passflow recovery codes. Each code can be used once to sign in.', '', ...codes, ''].join('\n');
+
+/** Saves the codes as a text file, made in the browser. */
+export const downloadRecoveryCodes = (codes: string[]): void => {
+  const url = URL.createObjectURL(new Blob([recoveryCodesFileText(codes)], { type: 'text/plain;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = RECOVERY_CODES_FILE_NAME;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+};
+
 /** Direct enrolment and the setup link page share these, so both look the same. */
 export const getTwoFactorSetupStartScreen = ({
   busy,
@@ -143,12 +161,14 @@ export const getTwoFactorRecoveryCodesScreen = ({
     warning: 'These codes will only be shown once. Make sure to save them!',
     codes,
     copyLabel: 'Copy to Clipboard',
+    downloadLabel: 'Download',
     continueLabel: "I've Saved These Codes",
     busyLabel: 'Finishing sign-in...',
     busy,
     error,
     testId: 'two-factor-recovery-codes',
     onCopy: () => void navigator.clipboard.writeText(codes.join('\n')),
+    onDownload: () => downloadRecoveryCodes(codes),
     onContinue,
   },
 });

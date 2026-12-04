@@ -66,6 +66,7 @@ import type {
   LoginSsoEmailState,
   LoginSsoPickerState,
   LoginTwoFactorCodeState,
+  LoginTwoFactorRecoveryCodesState,
 } from './types';
 
 const passwordPolicy: PassflowPasswordPolicySettings = {
@@ -1808,7 +1809,7 @@ const recoveryCodes = (overrides: Partial<Parameters<typeof getTwoFactorRecovery
     onContinue: handlers.onSavedRecoveryCodes,
     ...overrides,
   });
-  // The runtime's copy writes to the clipboard, which a story must not do.
+  // The runtime's copy writes to the clipboard, which a story must not do. Download keeps the runtime's: it only saves a file.
   return { ...screen, state: { ...screen.state, onCopy: handlers.onCopyRecoveryCodes } as LoginScreenProps['state'] };
 };
 
@@ -1817,18 +1818,21 @@ export const TwoFactorRecoveryCodes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('listitem')).toHaveLength(8);
+    await expect(canvas.getByRole('note')).toHaveTextContent('These codes will only be shown once. Make sure to save them!');
+    await expect(canvas.getByRole('button', { name: 'Download' })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: 'Copy to Clipboard' }));
     await expect(handlers.onCopyRecoveryCodes).toHaveBeenCalled();
   },
 };
 
-/** The sign-in is finishing: Continue is locked, and the codes can still be copied. */
+/** The sign-in is finishing: Continue is locked, and the codes can still be copied or downloaded. */
 export const TwoFactorRecoveryCodesBusy: Story = {
   args: recoveryCodes({ busy: true }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Finishing sign-in...' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Copy to Clipboard' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Download' })).toBeEnabled();
   },
 };
 
@@ -1840,12 +1844,32 @@ export const TwoFactorRecoveryCodesError: Story = {
     await expect(canvas.getByRole('alert')).toHaveTextContent(twoFactorTryAgainMessage);
     await expect(canvas.getAllByRole('listitem')).toHaveLength(8);
     await expect(canvas.getByRole('button', { name: "I've Saved These Codes" })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Download' })).toBeEnabled();
+  },
+};
+
+/** A state built without `downloadLabel` and `onDownload`: Copy stands alone. */
+export const TwoFactorRecoveryCodesWithoutDownload: Story = {
+  args: (() => {
+    const screen = recoveryCodes();
+    const { downloadLabel: _label, onDownload: _download, ...state } = screen.state as LoginTwoFactorRecoveryCodesState;
+    return { ...screen, state };
+  })(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Copy to Clipboard' })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: 'Download' })).toBeNull();
   },
 };
 
 export const TwoFactorRecoveryCodesDarkTheme: Story = {
   args: recoveryCodes(),
   globals: { theme: 'Dark' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Copy to Clipboard' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Download' })).toBeEnabled();
+  },
 };
 
 /** What the flow draws for an enrolment state. Only `verify` has no screen, and no story asks for it. */
