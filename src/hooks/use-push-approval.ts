@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   approvalDecide,
   approvalInfo,
@@ -91,20 +91,21 @@ export const usePushApproval = (challengeId: string | null): UsePushApprovalRetu
   const [view, setView] = useState<PushApprovalView>(challengeId ? { kind: 'loading' } : { kind: 'invalid' });
   const [loadAttempt, setLoadAttempt] = useState(0);
 
-  // `loadAttempt` only triggers a reload; `passflow` is left out so a replaced instance does not reload the request.
+  // Once per mount and per load attempt: every read spends a device proof and counts against the device rate limit.
+  // `passflow` is left out so a replaced instance does not reload the request.
+  const requested = useRef<string | null>(null);
   useEffect(() => {
     if (!challengeId) {
       setView({ kind: 'invalid' });
-      return undefined;
+      return;
     }
-    let left = false;
+    const key = `${challengeId}:${loadAttempt}`;
+    if (requested.current === key) return;
+    requested.current = key;
     setView({ kind: 'loading' });
     void approvalInfo(passflow, challengeId, sign).then((result) => {
-      if (!left) setView(viewFromInfo(result));
+      if (requested.current === key) setView(viewFromInfo(result));
     });
-    return () => {
-      left = true;
-    };
   }, [challengeId, loadAttempt]);
 
   const answer = async (decision: PushApprovalDecision) => {

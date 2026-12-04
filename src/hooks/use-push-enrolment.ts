@@ -73,15 +73,20 @@ export const usePushEnrolment = (serviceWorkerUrl: string): UsePushEnrolmentRetu
   const [status, setStatus] = useState<PushEnrolmentStatus>({ kind: 'checking' });
   const vapidKey = useRef<string | undefined>(undefined);
 
+  // Once per mount and per worker URL: the settings read counts against the rate limit.
+  const checked = useRef<{ passflow: unknown; serviceWorkerUrl: string } | null>(null);
   useEffect(() => {
-    let alive = true;
+    if (checked.current?.passflow === passflow && checked.current.serviceWorkerUrl === serviceWorkerUrl) return;
+    const run = { passflow, serviceWorkerUrl };
+    checked.current = run;
     const settle = (next: PushEnrolmentStatus) => {
-      if (alive) setStatus(next);
+      if (checked.current === run) setStatus(next);
     };
 
     const check = async () => {
       if (!isPushSupported()) return settle({ kind: 'unsupported' });
       const key = await readVapidKey(passflow);
+      if (checked.current !== run) return;
       vapidKey.current = key;
       if (!key) return settle({ kind: 'unavailable' });
       if (Notification.permission === 'denied') return settle({ kind: 'permission-denied' });
@@ -95,9 +100,6 @@ export const usePushEnrolment = (serviceWorkerUrl: string): UsePushEnrolmentRetu
     };
 
     void check();
-    return () => {
-      alive = false;
-    };
   }, [passflow, serviceWorkerUrl]);
 
   const turnOn = useCallback(() => {
