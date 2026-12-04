@@ -6,7 +6,7 @@ import { type Answer, assertProof, enrolDeviceKey, err, mockRoute, proofHash, si
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 const id = 'approval-row';
 const url = appOrigin + '/push/push-approval';
-const row = (state = 'pending') => info({ state, ip: '203.0.113.9', attempts_left: 3 });
+const row = (state = 'pending') => info({ state, ip: '203.0.113.9', attempts_left: 3, location: 'Lisbon, Portugal' });
 const number = (page: Page) => page.getByLabel('Number from the sign-in screen');
 const approve = (page: Page) => page.getByRole('button', { name: 'Approve', exact: true });
 const deny = (page: Page) => page.getByRole('button', { name: "This wasn't me", exact: true });
@@ -51,7 +51,7 @@ async function open(page: Page, infos: Answer[], decisions: Answer[] = []) {
 const approved = 'Approved. Go back to the sign-in screen to continue. You can close this tab.';
 const denied = "Sign-in refused. If you didn't try to sign in, change your password.";
 for (const decision of ['approve', 'deny']) {
-  test('' + decision + ' is explicit, proof-bound and does not sign this browser in', async ({ page }) => {
+  test(decision + ' is explicit, proof-bound and does not sign this browser in', async ({ page }) => {
     const { reads, writes } = await open(
       page,
       [{ json: row() }],
