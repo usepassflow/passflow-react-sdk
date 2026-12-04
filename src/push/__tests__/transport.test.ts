@@ -4,7 +4,7 @@ import { pushErrorId, pushRequest } from '../transport';
 
 const host = { url: 'https://auth.example.test/', appId: 'app', getDeviceId: () => 'device' } as Passflow;
 
-describe('REQ-2 push HTTP boundary', () => {
+describe('push HTTP boundary', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('sends credentialed JSON and preserves status, error id and headers for the mapper', async () => {

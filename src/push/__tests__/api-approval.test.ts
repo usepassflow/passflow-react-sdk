@@ -27,7 +27,7 @@ function server(status: number, body: object) {
   });
   return requests;
 }
-describe('REQ-4 anonymous approval transport', () => {
+describe('anonymous approval transport', () => {
   beforeEach(() => vi.stubGlobal('crypto', webcrypto));
   afterEach(() => vi.unstubAllGlobals());
   it.each([

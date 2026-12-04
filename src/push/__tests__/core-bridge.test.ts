@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getDeviceProofSigner, pushChallenge } from '../core-bridge';
 
 const core = (fields: object) => fields as Passflow;
-describe('REQ-2 public core bridge', () => {
+describe('public core bridge', () => {
   afterEach(() => vi.unstubAllGlobals());
   it.each(['482190', '000001', undefined])('binds the id and number (%s) with a newline', async (number) => {
     vi.stubGlobal('crypto', webcrypto);

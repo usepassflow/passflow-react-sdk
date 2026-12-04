@@ -38,7 +38,7 @@ for (const [name, statuses, verifyAnswers] of [
   ['temporary outage', [err(500, 'error.internal'), approved], []],
   ['approval not yet claimable', [approved], [err(409, 'error.2fa.push.pending')]],
 ] as const) {
-  test('REQ-3 signs in after ' + name, async ({ page }) => {
+  test('signs in after ' + name, async ({ page }) => {
     const polls = await setup(page, [...statuses]);
     const session = tokens();
     const verifies = await mockRoute(page, factorPaths.passkey, 'POST', (req, i) => {
@@ -71,7 +71,7 @@ for (const via of ['status', 'verify']) {
     ['denied', denied],
     ['expired', expired],
   ] as const) {
-    test('REQ-3 ' + via + ' ' + name + ' offers the matching way out', async ({ page }) => {
+    test(via + ' ' + name + ' offers the matching way out', async ({ page }) => {
       await setup(page, [via === 'status' ? reply : approved]);
       if (via === 'verify') await mockRoute(page, factorPaths.passkey, 'POST', () => reply);
       await startPushLogin(page);
@@ -88,7 +88,7 @@ for (const via of ['status', 'verify']) {
     });
   }
 }
-test('REQ-3 a local deadline stops polling and a resend shows the replacement number', async ({ page }) => {
+test('a local deadline stops polling and a resend shows the replacement number', async ({ page }) => {
   await stopClock(page);
   const polls = await setup(page, [pending], 2);
   const sends = await mockRoute(page, factorPaths.alternative, 'POST', () => ({
@@ -108,7 +108,7 @@ test('REQ-3 a local deadline stops polling and a resend shows the replacement nu
   await expect(page.getByRole('img', { name: 'Number to enter: 0 0 2 8 0 1' })).toBeVisible();
   expect(sends.map((req) => req.postDataJSON())).toEqual([{ challenge_id: id, method: 'push_webpush', resend: true }]);
 });
-test('REQ-3 server expiry can be replaced and polling follows the new request', async ({ page }) => {
+test('server expiry can be replaced and polling follows the new request', async ({ page }) => {
   const token = await factorBoundary(page);
   await mockRoute(page, factorPaths.challenge, 'POST', () => ({ json: wait() }));
   const polls = await mockRoute(page, '/v2/auth/2fa/push/status', 'POST', (req) => {
@@ -126,7 +126,7 @@ test('REQ-3 server expiry can be replaced and polling follows the new request', 
   await expect.poll(() => polls.map((r) => r.postDataJSON().challenge_id)).toContain('replacement');
 });
 
-test('REQ-3 an ended login cannot be renewed by resend', async ({ page }) => {
+test('an ended login cannot be renewed by resend', async ({ page }) => {
   await setup(page, [expired]);
   await mockRoute(page, factorPaths.alternative, 'POST', () => err(401, 'error.tfa.token.invalid'));
   await startPushLogin(page);
@@ -134,7 +134,7 @@ test('REQ-3 an ended login cannot be renewed by resend', async ({ page }) => {
   await expect(page.getByTestId('two-factor-ended')).toContainText(overCopy);
 });
 for (const unavailable of [true, false]) {
-  test('REQ-3 switches to TOTP when push is ' + (unavailable ? 'unavailable' : 'waiting'), async ({ page }) => {
+  test('switches to TOTP when push is ' + (unavailable ? 'unavailable' : 'waiting'), async ({ page }) => {
     await setup(page, [unavailable ? err(501, 'error.2fa.push.not_configured') : pending]);
     await mockRoute(page, factorPaths.alternative, 'POST', (req) => {
       expect(req.postDataJSON()).toEqual({ challenge_id: id, method: 'totp' });

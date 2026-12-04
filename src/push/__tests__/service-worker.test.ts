@@ -38,7 +38,7 @@ function worker(existing?: string, query = '?approval=/web/push-approval') {
   };
   return { notifications, visits, dispatch };
 }
-describe('REQ-8 approval notifications', () => {
+describe('approval notifications', () => {
   const payload = {
     type: 'push_approval',
     challenge_id: 'c1',

@@ -16,7 +16,7 @@ for (const theme of themes) {
     ['error-retry', 'alert', "We couldn't turn on sign-in approvals.", 'Try again'],
     ['error-no-retry', 'alert', "This browser can't be set up for sign-in approvals.", null],
   ] as const) {
-    test(`REQ-7 enrolment ${slug} ${theme}`, async ({ page }) => {
+    test(`enrolment ${slug} ${theme}`, async ({ page }) => {
       const root = await openPushStory(page, 'components-pushenrolment--' + slug, theme, 'Sign-in approvals');
       await expect(role ? root.getByRole(role) : root).toContainText(text);
       await expect(root.getByRole('button')).toHaveCount(button ? 1 : 0);

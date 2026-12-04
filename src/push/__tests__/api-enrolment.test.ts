@@ -23,7 +23,7 @@ function server(status: number, id = '', headers: Record<string, string> = {}, c
   });
   return sent;
 }
-describe('REQ-5 signed-in push registration', () => {
+describe('signed-in push registration', () => {
   afterEach(() => vi.unstubAllGlobals());
   it.each([
     [{ push: { webpush_vapid_public_key: 'vapid' } }, 'vapid'],
@@ -87,7 +87,7 @@ describe('REQ-5 signed-in push registration', () => {
   it.each([
     [www.replace('600', '90'), 90],
     ['', 600],
-  ] as const)('REQ-6 returns the parsed or default step-up challenge', async (header, maxAge) => {
+  ] as const)('returns the parsed or default step-up challenge', async (header, maxAge) => {
     server(403, 'error.2fa.push.step_up_required', header ? { 'WWW-Authenticate': header } : {});
     expect(await enrol()).toEqual({ kind: 'step-up', acrValues: '2', maxAge });
   });

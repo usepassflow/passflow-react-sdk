@@ -9,7 +9,7 @@ for (const theme of themes) {
     ['waiting-no-alternate', '1:58', 'Waiting for your approval…'],
     ['verifying', '1:27', 'Finishing sign-in…'],
   ] as const) {
-    test(`REQ-7 push ${slug} ${theme}`, async ({ page }) => {
+    test(`push ${slug} ${theme}`, async ({ page }) => {
       const root = await openPushStory(
         page,
         'components-loginscreen-two-factor-push--' + slug,
@@ -35,7 +35,7 @@ for (const theme of themes) {
     ['rate-limited', 'alert', 'Too many attempts', 'Back to sign in'],
     ['sign-in-over', 'status', 'Your sign-in has ended', 'Sign in again'],
   ] as const) {
-    test(`REQ-7 push ${slug} ${theme}`, async ({ page }) => {
+    test(`push ${slug} ${theme}`, async ({ page }) => {
       const root = await openPushStory(
         page,
         'components-loginscreen-two-factor-push--' + slug,
@@ -57,7 +57,7 @@ for (const theme of themes) {
     ['wrong-number-last-try', "That number doesn't match. 1 try left."],
     ['answer-failed', "We couldn't send your answer. Try again."],
   ] as const) {
-    test(`REQ-7 approval ${slug} ${theme}`, async ({ page }) => {
+    test(`approval ${slug} ${theme}`, async ({ page }) => {
       const root = await openPushStory(page, 'components-loginscreen-push-approval--' + slug, theme, 'Approve sign-in');
       await expect(root.getByText('Acme Portal', { exact: true })).toBeVisible();
       const location = root.getByText('Lisbon, Portugal', { exact: true });
@@ -90,7 +90,7 @@ for (const theme of themes) {
     ['load-failed', 'alert', "We couldn't load the sign-in request."],
     ['invalid', 'alert', 'This link is missing its sign-in request.'],
   ] as const) {
-    test(`REQ-7 approval ${slug} ${theme}`, async ({ page }) => {
+    test(`approval ${slug} ${theme}`, async ({ page }) => {
       const root = await openPushStory(
         page,
         'components-loginscreen-push-approval--' + slug,

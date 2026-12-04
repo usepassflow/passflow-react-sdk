@@ -102,7 +102,7 @@ async function setup(page: Page, answers: Answer[], state: BrowserState = 'suppo
   await expect(page.getByRole('heading', { name: 'Sign-in approvals' })).toBeVisible();
   return { settings, challenges, puts };
 }
-test('REQ-5 Turn on registers the worker, subscribes with the decoded VAPID key and enrols', async ({ page }) => {
+test('Turn on registers the worker, subscribes with the decoded VAPID key and enrols', async ({ page }) => {
   const { settings, challenges, puts } = await setup(page, [{ status: 204 }]);
   await expect(turnOn(page)).toBeEnabled();
   expect(settings.length).toBeGreaterThan(0);
@@ -134,7 +134,7 @@ for (const [status, id, message] of [
   [429, 'rate', 'Too many tries. Wait a minute, then try again.'],
   [500, 'unknown', generic],
 ] as const) {
-  test(`REQ-5 PUT ${status} ${id} shows its message`, async ({ page }) => {
+  test(`PUT ${status} ${id} shows its message`, async ({ page }) => {
     const { puts } = await setup(page, [err(status, id)]);
     await turnOn(page).click();
     await expect(page.getByText(message, { exact: true })).toBeVisible();
@@ -150,7 +150,7 @@ for (const [state, enabled, click, message] of [
   ['deny-permission', true, true, blocked],
   ['subscribe-fails', true, true, "Your browser couldn't turn on notifications. Try again."],
 ] as const) {
-  test(`REQ-5 ${state}, app push ${enabled}: ${message}`, async ({ page }) => {
+  test(`${state}, app push ${enabled}: ${message}`, async ({ page }) => {
     const { challenges, puts } = await setup(page, [], state, enabled);
     if (click) await turnOn(page).click();
     await expect(page.getByText(message, { exact: true })).toBeVisible();
@@ -176,7 +176,7 @@ const stepUp: Answer = {
   headers: { 'WWW-Authenticate': 'Bearer error="insufficient_user_authentication", acr_values="2", max_age=600' },
 };
 for (const outcome of ['enrolled', 'still-needs-step-up', 'cancelled']) {
-  test('REQ-6 elevation: ' + outcome, async ({ page }) => {
+  test('elevation: ' + outcome, async ({ page }) => {
     const { challenges, puts } = await setup(page, [stepUp, outcome === 'still-needs-step-up' ? stepUp : { status: 204 }]);
     const now = Math.floor(Date.now() / 1000);
     const accessToken = jwt({ type: 'access', scopes: ['openid', 'email'], acr: '2', auth_time: now });

@@ -6,7 +6,7 @@ const core = (twoFactor: object) => ({ twoFactor }) as Passflow;
 const rejects = (status: number, id: string) => async () => {
   throw new PassflowError({ id, message: 'Not for display', status, time: '', location: '' });
 };
-describe('REQ-3 sign-in responses', () => {
+describe('sign-in responses', () => {
   it('accepts exactly six digits including leading zero and a positive whole duration', () => {
     const fields = (number_match: unknown, expires_in_seconds: unknown) =>
       pushChallengeFields({

@@ -25,7 +25,7 @@ const jwt = (type: string) =>
 type Seen = { path: string; proof?: string; credentials?: boolean };
 const adapter = axios.defaults.adapter;
 
-describe('REQ-1 device key configuration on the mounted provider', () => {
+describe('device key configuration on the mounted provider', () => {
   let seen: Seen[];
   let loginRefreshToken: string;
   beforeEach(() => {

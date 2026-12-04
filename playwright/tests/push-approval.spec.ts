@@ -51,7 +51,7 @@ async function open(page: Page, infos: Answer[], decisions: Answer[] = []) {
 const approved = 'Approved. Go back to the sign-in screen to continue. You can close this tab.';
 const denied = "Sign-in refused. If you didn't try to sign in, change your password.";
 for (const decision of ['approve', 'deny']) {
-  test('REQ-4 ' + decision + ' is explicit, proof-bound and does not sign this browser in', async ({ page }) => {
+  test('' + decision + ' is explicit, proof-bound and does not sign this browser in', async ({ page }) => {
     const { reads, writes } = await open(
       page,
       [{ json: row() }],
@@ -80,7 +80,7 @@ for (const decision of ['approve', 'deny']) {
     expect(await page.evaluate(() => localStorage.getItem('access'))).toBeNull();
   });
 }
-test('REQ-4 three wrong numbers consume the two remaining retries and close the form', async ({ page }) => {
+test('three wrong numbers consume the two remaining retries and close the form', async ({ page }) => {
   const { writes } = await open(
     page,
     [{ json: row() }],
@@ -113,7 +113,7 @@ const cases = [
 ] as const;
 for (const phase of ['info', 'decide']) {
   for (const [status, error, extras, message] of cases) {
-    test(`REQ-4 ${phase} ${error} · ${message}`, async ({ page }) => {
+    test(`${phase} ${error} · ${message}`, async ({ page }) => {
       const rejection = err(status, error, extras);
       await open(page, [phase === 'info' ? rejection : { json: row() }], [rejection]);
       if (phase === 'decide') await deny(page).click();
@@ -123,7 +123,7 @@ for (const phase of ['info', 'decide']) {
   }
 }
 for (const status of [429, 501, 503]) {
-  test(`REQ-4 retry after info ${status} reads the request again`, async ({ page }) => {
+  test(`retry after info ${status} reads the request again`, async ({ page }) => {
     const { reads } = await open(page, [
       err(status, status === 501 ? 'error.2fa.push.not_configured' : 'unavailable'),
       { json: row() },
@@ -137,7 +137,7 @@ for (const status of [429, 501, 503]) {
   });
 }
 for (const status of [429, 501, 503]) {
-  test(`REQ-4 decision ${status} is not shown as an approval`, async ({ page }) => {
+  test(`decision ${status} is not shown as an approval`, async ({ page }) => {
     const { writes } = await open(
       page,
       [{ json: row() }],
@@ -154,7 +154,7 @@ for (const [state, message] of [
   ['approved', 'This sign-in was already approved.'],
   ['denied', 'This sign-in was already refused.'],
 ] as const) {
-  test('REQ-4 info already ' + state + ' does not offer a decision', async ({ page }) => {
+  test('info already ' + state + ' does not offer a decision', async ({ page }) => {
     const { writes } = await open(page, [{ json: row(state) }]);
     await expect(page.getByText(message, { exact: true })).toBeVisible();
     await expect(approve(page)).toHaveCount(0);
@@ -162,7 +162,7 @@ for (const [state, message] of [
   });
 }
 for (const missingId of [true, false]) {
-  test('REQ-4 no ' + (missingId ? 'challenge' : 'device key') + ' sends no approval request', async ({ page }) => {
+  test('no ' + (missingId ? 'challenge' : 'device key') + ' sends no approval request', async ({ page }) => {
     await setupPasswordless(page);
     const requests: string[] = [];
     await page.route('**/auth/push/approval/**', async (route) => {

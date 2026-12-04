@@ -36,7 +36,7 @@ const challenge = () =>
       headers: { 'WWW-Authenticate': 'Bearer error="insufficient_user_authentication", acr_values="2", max_age=600' },
     },
   );
-describe('REQ-6 registration across a step-up prompt', () => {
+describe('registration across a step-up prompt', () => {
   beforeEach(() => {
     harness.state = undefined;
     harness.elevate.mockReset();
