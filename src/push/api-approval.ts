@@ -67,13 +67,7 @@ const APPROVAL_STATES: ReadonlySet<string> = new Set(['pending', 'approved', 'de
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-/** The location as one line: the server sends a string; an object with city and country is read too. */
-const locationText = (value: unknown): string | null => {
-  if (typeof value === 'string') return value.trim() || null;
-  if (!value || typeof value !== 'object') return null;
-  const { city, country } = value as Record<string, unknown>;
-  return [text(city), text(country)].filter(Boolean).join(', ') || null;
-};
+const locationText = (value: unknown): string | null => text(value).trim() || null;
 
 const decidedState = (value: unknown): 'approved' | 'denied' | undefined =>
   value === 'approved' || value === 'denied' ? value : undefined;

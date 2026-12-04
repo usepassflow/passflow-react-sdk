@@ -4,12 +4,6 @@
 // The push message never carries the number to type, and the notification shows none.
 const approvalPath = new URL(self.location.href).searchParams.get('approval') || '/push-approval';
 
-const placeOf = (location) => {
-  if (typeof location === 'string') return location;
-  if (!location || typeof location !== 'object') return '';
-  return [location.city, location.country].filter(Boolean).join(', ');
-};
-
 self.addEventListener('push', (event) => {
   let data = null;
   try {
@@ -19,7 +13,7 @@ self.addEventListener('push', (event) => {
   }
   if (data?.type !== 'push_approval' || typeof data.challenge_id !== 'string') return;
   const device = [data.browser, data.os].filter(Boolean).join(' on ');
-  const body = [device, placeOf(data.location)].filter(Boolean).join(' · ');
+  const body = [device, typeof data.location === 'string' ? data.location : ''].filter(Boolean).join(' · ');
   event.waitUntil(
     self.registration.showNotification(data.app_name ? `Sign-in to ${data.app_name}` : 'Sign-in request', {
       body: body || 'Someone is signing in to your account.',

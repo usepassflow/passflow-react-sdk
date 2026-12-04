@@ -31,8 +31,8 @@ describe('REQ-4 anonymous approval transport', () => {
   beforeEach(() => vi.stubGlobal('crypto', webcrypto));
   afterEach(() => vi.unstubAllGlobals());
   it.each([
-    [{ city: 'Lisbon', country: 'Portugal' }, 'Lisbon, Portugal'],
-    ['London', 'London'],
+    ['Lisbon, Portugal', 'Lisbon, Portugal'],
+    [{ city: 'Lisbon', country: 'Portugal' }, null],
     [null, null],
   ] as const)('maps info location %j and sends an info proof only', async (location, expected) => {
     const sent = server(200, { ...raw, location });

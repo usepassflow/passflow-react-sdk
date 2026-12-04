@@ -45,7 +45,7 @@ describe('REQ-8 approval notifications', () => {
     browser: 'Chrome',
     os: 'macOS',
     app_name: 'Acme Portal',
-    location: { city: 'Lisbon', country: 'Portugal' },
+    location: 'Lisbon, Portugal',
   };
   it.each([true, false])('shows the source, not a code; focuses an existing approval tab if present (%s)', async (existing) => {
     const url = 'https://app.example/web/push-approval?challenge_id=c1';
