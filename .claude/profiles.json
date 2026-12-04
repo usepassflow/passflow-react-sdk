@@ -17,18 +17,17 @@
         "dev@magus": "latest",
         "orchestrator@magus": "latest",
         "frontend-design@claude-plugins-official": "latest",
-        "mnemex@magus": "latest",
         "claudish@magus": "latest",
         "multimodel@magus": "latest",
         "go@magus": "latest",
-        "setup@magus": "latest",
         "browser-use@magus": "latest",
         "terminal@magus": "latest",
         "gopls-lsp@claude-plugins-official": "latest",
-        "serena@claude-plugins-official": "latest"
+        "bunjs@magus": "latest",
+        "aside@magus": "latest"
       },
       "createdAt": "2026-10-23T14:41:30.499Z",
-      "updatedAt": "2026-11-02T07:26:38.150Z",
+      "updatedAt": "2026-11-19T14:19:41.404Z",
       "mcpServers": {
         "linear-mag": {
           "type": "http",
