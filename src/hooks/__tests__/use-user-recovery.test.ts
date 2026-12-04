@@ -28,7 +28,7 @@ const refusal = async (status: number, id?: string, message = 'refused') => {
 };
 const stepUpRefusal = () => refusal(403, 'error.2fa.recovery.step_up_required', 'step up');
 
-const deferred = <T,>() => {
+const deferred = <T>() => {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((r) => {
     resolve = r;
@@ -48,9 +48,7 @@ const makeClient = () => ({
 
 type Options = { appId?: string; onStepUpRequired?: () => Promise<boolean> };
 const render = (client: ReturnType<typeof makeClient>, options: Options = { appId: 'app-1' }) =>
-  renderHook(() =>
-    useUserRecovery({ userId: 'user-1', client: client as unknown as UserRecoveryClient, ...options }),
-  );
+  renderHook(() => useUserRecovery({ userId: 'user-1', client: client as unknown as UserRecoveryClient, ...options }));
 
 const run = async (result: { current: ReturnType<typeof useUserRecovery> }, action: 'reset_link' | 'clear' | 'bypass_code') => {
   act(() => result.current.ask(action));
@@ -60,7 +58,9 @@ const run = async (result: { current: ReturnType<typeof useUserRecovery> }, acti
 };
 
 const calls = (client: ReturnType<typeof makeClient>) =>
-  client.sendResetLink.mock.calls.length + client.clearSecondFactors.mock.calls.length + client.issueBypassCode.mock.calls.length;
+  client.sendResetLink.mock.calls.length +
+  client.clearSecondFactors.mock.calls.length +
+  client.issueBypassCode.mock.calls.length;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -264,9 +264,7 @@ describe('useUserRecovery step-up (REQ-UR-6)', () => {
 
     await run(result, 'reset_link');
 
-    await waitFor(() =>
-      expect(result.current.phase).toEqual({ kind: 'done', action: 'reset_link', result: resetLinkResult }),
-    );
+    await waitFor(() => expect(result.current.phase).toEqual({ kind: 'done', action: 'reset_link', result: resetLinkResult }));
     expect(elevate).toHaveBeenCalledTimes(1);
     expect(elevate).toHaveBeenCalledWith(expect.objectContaining({ acrValues: '2' }));
     expect(client.sendResetLink).toHaveBeenCalledTimes(2);

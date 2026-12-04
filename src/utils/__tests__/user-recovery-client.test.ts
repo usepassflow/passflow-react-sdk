@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  createUserRecoveryClient,
   USER_RECOVERY_AUDIT_LOG_MISSING_ERROR_ID,
   USER_RECOVERY_RATE_LIMITED_ERROR_ID,
   USER_RECOVERY_STEP_UP_REQUIRED_ERROR_ID,
-  createUserRecoveryClient,
   UserRecoveryError,
 } from '@/utils/user-recovery-client';
 
