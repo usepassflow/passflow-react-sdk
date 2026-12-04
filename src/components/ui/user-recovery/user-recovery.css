@@ -1,5 +1,5 @@
 /*
- * Layout, the heading and the code block. An action row is
+ * The card surface, layout, the heading and the code block. An action row is
  * `Button variant='option'`, whose look lives in the button library; the
  * messages are `LoginAlert`.
  */
@@ -10,6 +10,11 @@
   align-items: center;
   gap: var(--passflow-spacing-3);
   width: 100%;
+  box-sizing: border-box;
+  padding: var(--passflow-spacing-4);
+  border-radius: var(--passflow-radius);
+  background-color: var(--passflow-card-color);
+  color: var(--passflow-text-color);
 }
 
 .passflow-user-recovery__title {

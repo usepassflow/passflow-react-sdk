@@ -1,5 +1,5 @@
 /*
- * Layout plus the trusted badge. The actions are `Button`, the messages
+ * The card surface, layout and the trusted badge. The actions are `Button`, the messages
  * `LoginAlert` and the ring `Spinner`; their looks live in their own files.
  * The 1px row divider is a hairline, the same width every other divider and
  * outline in this library uses.
@@ -11,6 +11,11 @@
   align-items: center;
   gap: var(--passflow-spacing-3);
   width: 100%;
+  box-sizing: border-box;
+  padding: var(--passflow-spacing-4);
+  border-radius: var(--passflow-radius);
+  background-color: var(--passflow-card-color);
+  color: var(--passflow-text-color);
 }
 
 .passflow-trusted-devices__title {
