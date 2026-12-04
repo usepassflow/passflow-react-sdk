@@ -1,0 +1,82 @@
+/*
+ * The sign-in strength badge owns its own geometry.
+ *
+ * Bar width, gap, height and outline are computed geometry belonging to the
+ * mark, not theme values. Colour, type and spacing come from `--passflow-*`
+ * tokens. The two sizes are the only ones that exist; each declares its
+ * geometry as local custom properties so the bar rules below stay single.
+ * The component sets the bar count and each bar's step, so the heights follow
+ * the level scale without a rule per bar.
+ */
+
+.passflow-auth-level-badge {
+  --passflow-auth-level-bar-width: 4px;
+  --passflow-auth-level-bar-gap: 2px;
+  --passflow-auth-level-bar-height: 14px;
+  --passflow-auth-level-bar-border: 1px;
+  --passflow-auth-level-bar-radius: 1px;
+  --passflow-auth-level-name-gap: var(--passflow-spacing-1);
+  --passflow-auth-level-name-size: var(--passflow-body-2);
+  --passflow-auth-level-name-weight: var(--passflow-medium);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--passflow-auth-level-name-gap);
+  vertical-align: middle;
+  font-family: var(--passflow-font-family);
+}
+
+.passflow-auth-level-badge--large {
+  --passflow-auth-level-bar-width: 6px;
+  --passflow-auth-level-bar-gap: 3px;
+  --passflow-auth-level-bar-height: 24px;
+  --passflow-auth-level-bar-border: 1.5px;
+  --passflow-auth-level-bar-radius: 1.5px;
+  --passflow-auth-level-name-gap: var(--passflow-spacing-2);
+  --passflow-auth-level-name-size: var(--passflow-body-1);
+  --passflow-auth-level-name-weight: var(--passflow-semibold);
+}
+
+.passflow-auth-level-badge__bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: var(--passflow-auth-level-bar-gap);
+  height: var(--passflow-auth-level-bar-height);
+}
+
+.passflow-auth-level-badge__bar {
+  box-sizing: border-box;
+  width: var(--passflow-auth-level-bar-width);
+  height: calc(
+    var(--passflow-auth-level-bar-height) *
+    var(--passflow-auth-level-bar-step) /
+    var(--passflow-auth-level-bar-count)
+  );
+  border: var(--passflow-auth-level-bar-border) solid var(--passflow-secondary-text-color);
+  border-radius: var(--passflow-auth-level-bar-radius);
+  background: transparent;
+}
+
+.passflow-auth-level-badge__bar[data-filled="true"] {
+  border-color: var(--passflow-primary-color);
+  background: var(--passflow-primary-color);
+}
+
+.passflow-auth-level-badge__name {
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-auth-level-name-size);
+  font-weight: var(--passflow-auth-level-name-weight);
+  line-height: 1;
+}
+
+/* Without this, high-contrast mode drops the fill and every level looks like None. */
+@media (forced-colors: active) {
+  .passflow-auth-level-badge__bar[data-filled="true"] {
+    border-color: CanvasText;
+    background: CanvasText;
+  }
+
+  .passflow-auth-level-badge__bar[data-filled="false"] {
+    border-color: CanvasText;
+  }
+}

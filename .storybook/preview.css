@@ -54,3 +54,16 @@
   margin: 0 0 8px;
   font-size: 12px;
 }
+
+.storybook-surface {
+  padding: 24px;
+  background: var(--passflow-card-color);
+  color: var(--passflow-text-color);
+  font-family: var(--passflow-font-family);
+}
+
+.storybook-stack {
+  display: grid;
+  gap: 24px;
+  justify-items: start;
+}
