@@ -1,0 +1,97 @@
+import { createHash } from 'node:crypto';
+import type { Page, Request, Route } from '@playwright/test';
+import { expect } from '../fixture';
+import { expectSignedIn, tokens } from './email-verification.helpers';
+import {
+  appOrigin,
+  corsHeaders,
+  installEnrollmentBoundary,
+  factorPaths,
+  onState,
+  onFactorPost,
+} from './enrollment-contract.helpers';
+import { fillCredentials } from './passwordless-approval.helpers';
+
+export const challengePath = '/auth/device/challenge';
+export const proofHash = (id: string, number = '') =>
+  createHash('sha256')
+    .update(id + '\n' + number)
+    .digest('base64url');
+export function assertProof(value: unknown, use: string, jti: string) {
+  expect(typeof value).toBe('string');
+  const parts = String(value).split('.');
+  expect(parts).toHaveLength(3);
+  expect(parts[2]).not.toBe('');
+  expect(JSON.parse(Buffer.from(parts[1], 'base64url').toString())).toMatchObject({ use, jti });
+}
+export const signed = (request: Request) => {
+  expect(request.headers()['x-passflow-deviceid']).toBeTruthy();
+  return request.postDataJSON() as Record<string, unknown>;
+};
+export type Answer = { status?: number; json?: object; headers?: Record<string, string> };
+export const err = (status: number, id: string, fields: object = {}): Answer => ({
+  status,
+  json: { error: { status, id, message: 'Test diagnostic', time: '2030-01-01T00:00:00Z', location: '' }, ...fields },
+});
+export async function mockRoute(page: Page, path: string, method: string, answer: (req: Request, index: number) => Answer) {
+  const seen: Request[] = [];
+  await page.route(
+    (url) => url.pathname === path,
+    async (route: Route) => {
+      const req = route.request();
+      const headers = {
+        ...corsHeaders,
+        'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+        'access-control-allow-headers': req.headers()['access-control-request-headers'] ?? '*',
+        'access-control-expose-headers': 'WWW-Authenticate, retry-after',
+      };
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      expect(req.method()).toBe(method);
+      const reply = answer(req, seen.push(req) - 1);
+      await route.fulfill({ ...reply, headers: { ...headers, ...reply.headers } });
+    },
+  );
+  return seen;
+}
+export async function factorBoundary(page: Page) {
+  // Page-level fixtures take precedence. Never let a missing API fixture contact a real backend.
+  await page.context().route(
+    (url) => /^https?:$/.test(url.protocol) && url.origin !== appOrigin,
+    (route) => route.abort(),
+  );
+  const { tfaToken } = await installEnrollmentBoundary(page);
+  await onState(page, (route) => route.fulfill({ headers: corsHeaders, json: { enrollment: 'verify', totp_digits: 6 } }));
+  await mockRoute(page, challengePath, 'POST', (_req, i) => ({ json: { challenge: 'key-' + i } }));
+  await page.route(
+    (url) => url.pathname === '/user/device/key',
+    (route) =>
+      route.fulfill({
+        status: route.request().method() === 'OPTIONS' ? 204 : 201,
+        headers: {
+          ...corsHeaders,
+          'access-control-allow-methods': 'POST, PUT, OPTIONS',
+          'access-control-allow-headers': route.request().headers()['access-control-request-headers'] ?? '*',
+        },
+        ...(route.request().method() === 'OPTIONS' ? {} : { json: {} }),
+      }),
+  );
+  return tfaToken;
+}
+export async function startPushLogin(page: Page) {
+  await page.goto(appOrigin + '/push/signin');
+  await fillCredentials(page);
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/push/two-factor-verify');
+}
+export async function enrolDeviceKey(page: Page) {
+  await factorBoundary(page);
+  const answer = tokens();
+  await onFactorPost(page, factorPaths.totp, (route) => route.fulfill({ headers: corsHeaders, json: answer }));
+  const keyPath = '/user/device/key';
+  await startPushLogin(page);
+  const registered = page.waitForResponse((r) => new URL(r.url()).pathname === keyPath && r.status() === 201);
+  await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially('123456');
+  await registered;
+  await expectSignedIn(page, answer);
+  return answer;
+}
