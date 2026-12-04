@@ -19,3 +19,10 @@ export const Variants = ({ items }: { items: Record<string, ReactNode> }) => (
     ))}
   </div>
 );
+
+/** The theme's card surface behind a component that paints no background of its own. */
+export const withSurface: Decorator = (Story) => (
+  <div className='storybook-surface'>
+    <Story />
+  </div>
+);
