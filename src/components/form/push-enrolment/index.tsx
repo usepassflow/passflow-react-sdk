@@ -46,8 +46,8 @@ const viewStateOf = (status: PushEnrolmentStatus, turnOn: () => void): PushEnrol
  * - push approvals configured for the app (its settings carry a VAPID key), else the card says they are off;
  * - an `UpgradeProvider` (`PassflowProvider upgrade`) for the step-up prompt when the server wants a fresh second factor;
  * - the service worker served at `serviceWorkerUrl`: copy `@passflow/react/passflow-push-sw.js` into the public folder,
- *   or serve `PASSFLOW_PUSH_SERVICE_WORKER` from a route. It registers with `serviceWorkerScope`, or with the root
- *   scope by default. See "Sign-in approvals (push)" in the README.
+ *   or serve `PASSFLOW_PUSH_SERVICE_WORKER` from a route. It registers with `serviceWorkerScope`, or by default with
+ *   the folder the worker is served from. See "Sign-in approvals (push)" in the README.
  */
 export const PushEnrolment: FC<PushEnrolmentProps> = ({ serviceWorkerUrl, serviceWorkerScope, testId }) => {
   const { status, turnOn } = usePushEnrolment(serviceWorkerUrl, serviceWorkerScope);

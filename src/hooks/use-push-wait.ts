@@ -85,7 +85,6 @@ export const usePushWait = (challenge: TwoFactorChallengeResponse | null, onSign
     const verify = async () => {
       retryRef.current = () => undefined;
       phase = 'verifying';
-      clearTimeout(pollTimer);
       startClock();
       show();
       const result = await verifyPushChallenge(passflow, challengeId);
