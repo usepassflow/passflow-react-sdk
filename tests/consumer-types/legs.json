@@ -11,11 +11,11 @@
   },
   "configs": ["bundler", "node16", "nodenext", "node16-cjs", "nodenext-cjs"],
   "attw": {
-    "$comment": "Every attw rule is enforced under the strict profile (node10, node16 from CJS and ESM, bundler) except the ./dist/style.css entry, a CSS file with no types by design.",
-    "args": ["--profile", "strict", "--exclude-entrypoints", "./dist/style.css"]
+    "$comment": "Every attw rule is enforced under the strict profile (node10, node16 from CJS and ESM, bundler) except the ./dist/style.css entry, a CSS file, and ./passflow-push-sw.js, a service worker script the browser loads by URL: neither is imported, so neither has types.",
+    "args": ["--profile", "strict", "--exclude-entrypoints", "./dist/style.css", "./passflow-push-sw.js"]
   },
   "app": {
-    "@passflow/core": "0.42.1"
+    "@passflow/core": "0.43.0"
   },
   "variants": {
     "react19": {
