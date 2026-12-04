@@ -1,5 +1,6 @@
 import type { FC, FormEvent } from 'react';
 import { Button } from '../button';
+import { LoginRequestDetails } from './request-details';
 import { LoginActionStack, LoginAlert, LoginProgress } from './shared';
 import type { LoginPasswordlessApprovalFormState, LoginPasswordlessApprovalState } from './types';
 
@@ -36,16 +37,7 @@ const LoginPasswordlessApprovalForm: FC<LoginPasswordlessApprovalFormState> = ({
   return (
     <form className='passflow-form' data-testid={testId} aria-busy={busy} onSubmit={handleSubmit}>
       <div className='passflow-form-container passflow-login-screen-centered'>
-        <dl className='passflow-login-screen-details'>
-          {details.map(({ label, value }) =>
-            value ? (
-              <div key={label} className='passflow-login-screen-details-row'>
-                <dt className='passflow-login-screen-details-label'>{label}</dt>
-                <dd className='passflow-login-screen-details-value'>{value}</dd>
-              </div>
-            ) : null,
-          )}
-        </dl>
+        <LoginRequestDetails rows={details} />
         {location && locationCredit ? (
           <p className='passflow-login-screen-details-credit'>
             <a

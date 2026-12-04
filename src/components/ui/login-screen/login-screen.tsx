@@ -11,6 +11,7 @@ import { LoginNewPassword } from './new-password';
 import { LoginPasskeyProgress } from './passkey-progress';
 import { LoginPasswordlessApproval } from './passwordless-approval';
 import { LoginPasswordlessWaiting } from './passwordless-waiting';
+import { LoginPushApproval } from './push-approval';
 import { LoginSecondFactor } from './second-factor';
 import { LoginScreenShell } from './shell';
 import { LoginSignOut } from './sign-out';
@@ -19,6 +20,7 @@ import { LoginStatus } from './status';
 import { LoginTwoFactorCode } from './two-factor-code';
 import { LoginTwoFactorMethods } from './two-factor-methods';
 import { LoginTwoFactorPasskey } from './two-factor-passkey';
+import { LoginTwoFactorPush } from './two-factor-push';
 import { LoginTwoFactorRecoveryCodes } from './two-factor-recovery-codes';
 import { LoginTwoFactorSetup } from './two-factor-setup';
 import type { LoginScreenProps } from './types';
@@ -38,6 +40,8 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
         return <LoginPasswordlessWaiting {...state} />;
       case 'passwordless-approval':
         return <LoginPasswordlessApproval {...state} />;
+      case 'push-approval':
+        return <LoginPushApproval {...state} />;
       case 'new-password':
         return <LoginNewPassword {...state} />;
       case 'passkey-progress':
@@ -52,6 +56,8 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
         return <LoginTwoFactorMethods {...state} />;
       case 'two-factor-passkey':
         return <LoginTwoFactorPasskey {...state} />;
+      case 'two-factor-push':
+        return <LoginTwoFactorPush {...state} />;
       case 'two-factor-setup':
         return <LoginTwoFactorSetup {...state} />;
       case 'two-factor-recovery-codes':
@@ -68,7 +74,10 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
         return <LoginStatus {...state} />;
     }
   })();
-  const account = state.kind === 'two-factor-code' || state.kind === 'two-factor-passkey' ? state.account : undefined;
+  const account =
+    state.kind === 'two-factor-code' || state.kind === 'two-factor-passkey' || state.kind === 'two-factor-push'
+      ? state.account
+      : undefined;
   const isError = state.kind === 'general-error' || (state.kind === 'status' && state.tone === 'error');
   const className =
     state.kind === 'general-error'

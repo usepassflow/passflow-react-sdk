@@ -3,6 +3,7 @@
 
 export * from './forgot-password';
 export * from './invitation-join';
+export * from './push-enrolment';
 export * from './reset-password';
 export * from './signin';
 export * from './signup';

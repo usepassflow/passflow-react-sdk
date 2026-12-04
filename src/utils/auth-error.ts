@@ -418,6 +418,7 @@ export const twoFactorSignInMethodLabels = {
   email_otp: twoFactorMethodLabels.email_otp,
   sms_otp: twoFactorMethodLabels.sms_otp,
   passkey: twoFactorMethodLabels.passkey,
+  push_webpush: 'Approve on another browser',
   recovery_codes: 'Recovery code',
 };
 

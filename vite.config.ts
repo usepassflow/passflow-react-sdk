@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import cssnano from 'cssnano';
@@ -14,6 +15,18 @@ export default defineConfig({
   plugins: [
     react(),
     EnvironmentPlugin('all'),
+    // Ships the push service worker unchanged as dist/passflow-push-sw.js, for apps to copy into their public folder.
+    {
+      name: 'passflow-push-sw',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'passflow-push-sw.js',
+          source: readFileSync(path.resolve(__dirname, 'src/push/passflow-push-sw.js'), 'utf8'),
+        });
+      },
+    },
   ],
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
   build: {

@@ -22,6 +22,7 @@ This is a SDK for react application.
     - [Preferred two-factor method](#preferred-two-factor-method)
     - [What the two-factor screens show at sign-in](#what-the-two-factor-screens-show-at-sign-in)
     - [Step-up](#step-up)
+    - [Sign-in approvals (push)](#sign-in-approvals-push)
     - [Bot mode and WebMCP tools](#bot-mode-and-webmcp-tools)
     - [React Router](#react-router)
     - [Wouter](#wouter)
@@ -406,7 +407,7 @@ For your own UI, `useTwoFactorPreferredMethod()` returns `methods`, `preferred`,
 
 ### What the two-factor screens show at sign-in
 
-- The flow asks the server for a challenge and opens on the method it suggests: the authenticator app, a passkey, or a recovery code. **Use another way** lists the other methods the user can use in this browser. Email, SMS and push are not offered, and a passkey is offered only where the browser supports WebAuthn. When the suggested method is email or SMS, the server still sends that code as the screen opens, and the user starts on the list of the other methods. The passkey prompt opens only after the user presses **Use your passkey**.
+- The flow asks the server for a challenge and opens on the method it suggests: the authenticator app, a passkey, or a recovery code. **Use another way** lists the other methods the user can use in this browser. Email and SMS are not offered, push approval is offered as **Approve on another browser** (see [Sign-in approvals (push)](#sign-in-approvals-push)), and a passkey is offered only where the browser supports WebAuthn. When the suggested method is email or SMS, the server still sends that code as the screen opens, and the user starts on the list of the other methods. The passkey prompt opens only after the user presses **Use your passkey**.
 - The code and recovery-code screens show the masked account the server sends with the challenge, as "Signing in as h\*\*\*@example.com". `TwoFactorVerifyForm` and `TwoFactorRecoveryForm` take it as `accountHint`; `useTwoFactorChallenge()` returns it as `accountHint`.
 - `useTwoFactorChallenge()` also returns `suggestedMethod`, the method the server says to offer first, and `methods`, everything the challenge can be answered with, the suggestion first. After `switchMethod()` both follow the answer to the switch. `TwoFactorChallenge` lists the methods in that order.
 - For your own passkey step, `verifyPasskey({ trustDevice })` asks the browser for the challenge's passkey and verifies it. `passkeyPhase` is `idle`, `prompting` or `verifying`; `cancelled` is true when the browser gave no passkey, and nothing was sent. `offeredMethods` is what **Use another way** lists. `requestChallenge()` and `switchMethod()` resolve `{ ok: true, challenge }` or `{ ok: false, error }`.
@@ -439,6 +440,84 @@ The dialog offers the factors the server lists in `available_factors`, in its or
 ```
 
 The hosted login page never calls `onSignInRequired`. It shows the sign-in form for sign-in required and insufficient, and puts the unsatisfiable and rate-limited messages on the page in place of the form.
+
+### Sign-in approvals (push)
+
+A user can approve a sign-in from another browser they trust. The sign-in screen shows a 6-digit number and sends a notification to every browser where the user turned approvals on. The user opens it and types the number there, or answers **This wasn't me**.
+
+**What it needs**
+
+- A Passflow server with web push configured: the app's settings then carry a VAPID public key (`push.webpush_vapid_public_key`).
+- The app's two-factor settings allow push approval (`push_webpush`).
+- A `@passflow/core` release with `devicePushProof` and `twoFactor.pushStatus`. Without them the approval page and the enrolment card say this browser can't be used, and the sign-in screen offers another way.
+- `deviceKey` on the provider, on the page that turns approvals on and on the approval page. Core enrols the browser's device key after the user's second factor; approvals are signed with that key.
+
+**1. Turn device keys on**
+
+```tsx
+<PassflowProvider url={url} appId={appId} deviceKey upgrade>
+  <App />
+</PassflowProvider>
+```
+
+`upgrade` mounts the step-up prompt, which turning approvals on may need.
+
+**2. Serve the service worker**
+
+The package ships it as `@passflow/react/passflow-push-sw.js`. Copy it into your public folder:
+
+```sh
+cp node_modules/@passflow/react/dist/passflow-push-sw.js public/
+```
+
+Or serve the same code from a route, for example a Next.js route handler:
+
+```ts
+import { PASSFLOW_PUSH_SERVICE_WORKER } from '@passflow/react';
+
+export const GET = () =>
+  new Response(PASSFLOW_PUSH_SERVICE_WORKER, { headers: { 'Content-Type': 'application/javascript' } });
+```
+
+The worker shows each sign-in request as a notification: the app name as the title, the browser, OS and place as the body. It never shows the number. A click opens the approval page with the request's `challenge_id`. Name the approval page's path in the `approval` query of the worker's URL; it defaults to `/push-approval`.
+
+**3. Let users turn approvals on**
+
+```tsx
+import { PushEnrolment, useAuth } from '@passflow/react';
+
+const Security = () =>
+  useAuth().isSignedIn ? <PushEnrolment serviceWorkerUrl='/passflow-push-sw.js?approval=/web/push-approval' /> : null;
+```
+
+The card asks for notification permission, subscribes the browser and registers it with Passflow. When the server wants a fresh second factor first, it opens the step-up prompt and then tries once more. What the user can see:
+
+| State | What the user sees |
+|-------|--------------------|
+| Turned on | "This browser gets sign-in requests." |
+| Not turned on yet | A short explanation and **Turn on** |
+| Notifications blocked | How to allow them, and **Try again** |
+| Needs a fresh second factor | **Confirm it's you**, after the step-up prompt was closed |
+| Browser can't do it | "This browser can't receive sign-in requests." |
+| Off for the app | "Sign-in approvals aren't turned on for this app." |
+| Ten browsers already | Approvals are on in 10 browsers, the most allowed |
+| Email not verified | Verify the email address first |
+
+For your own UI, `PushEnrolmentView` draws the same states from a typed `state` prop.
+
+**4. The approval page**
+
+`PassflowFlow` serves it at `/push-approval` under its `pathPrefix`. To mount it yourself, use `PushApprovalFlow`. It must run on the origin where approvals were turned on, inside a provider with `deviceKey` and the same `keyStoragePrefix`. It needs no signed-in session.
+
+**5. Signing in**
+
+Nothing to add. `TwoFactorVerifyFlow` and `PassflowFlow` show the number with a countdown, wait for the answer and finish the sign-in. A refused request starts the sign-in again; an expired one offers **Send a new request** and **Use another way**.
+
+**Troubleshooting**
+
+- "Notifications are blocked": the user blocked them for the site; they must allow them in the browser's site settings.
+- "This browser can't approve sign-ins": the approval page runs on another origin or `keyStoragePrefix`, `deviceKey` is off there, or the browser's key was reset (cleared site data). Turn approvals on again in that browser.
+- A user can turn approvals on in at most ten browsers.
 
 ### Bot mode and WebMCP tools
 
@@ -919,6 +998,7 @@ The URL and the session exist only in the browser. So the server renders the flo
 | router | "default" \| "react-router" \| "wouter" \| "tanstack-router" | Router being used (optional) (default is native window navigation) |
 | navigate | (options: NavigateOptions) => void | Navigation function (optional) (default is native window navigation) |
 | antiBotWorkerUrl | string | Same-origin URL of `@passflow/core/anti-bot-worker.js`, for the built-in human check (optional). See [Bot mode and WebMCP tools](#bot-mode-and-webmcp-tools) |
+| deviceKey | boolean | Device-key proofs at sign-in and refresh, done by `@passflow/core` (optional, default false). Read once, at mount. Needed for [Sign-in approvals (push)](#sign-in-approvals-push) |
 
 ## Form Components
 

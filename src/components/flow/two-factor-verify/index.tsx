@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import {
   TwoFactorPasskeyForm,
+  TwoFactorPushForm,
   TwoFactorRecoveryForm,
   TwoFactorSentCodeForm,
   TwoFactorVerifyForm,
@@ -185,6 +186,8 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
   switch (challenge?.method) {
     case 'passkey':
       return <TwoFactorPasskeyForm {...formProps} challenge={twoFactor} />;
+    case 'push_webpush':
+      return <TwoFactorPushForm {...formProps} challenge={twoFactor} />;
     case 'email_otp':
     case 'sms_otp':
       return <TwoFactorSentCodeForm {...formProps} challenge={twoFactor} />;

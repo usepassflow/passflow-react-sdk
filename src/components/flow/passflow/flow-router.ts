@@ -35,6 +35,7 @@ export const FLOW_SCREENS = [
   'two_factor_verify',
   'two_factor_setup',
   'two_factor_setup_magic_link',
+  'push_approval',
 ] as const satisfies readonly (keyof typeof routes)[];
 
 export type FlowScreen = (typeof FLOW_SCREENS)[number];

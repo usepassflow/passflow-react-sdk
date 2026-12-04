@@ -643,3 +643,36 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--passflow-spacing-2);
 }
+
+/* Waiting for a push approval: the instruction, the number to type on the other browser, and its countdown. */
+.passflow-login-screen-push {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--passflow-spacing-4);
+}
+
+/* The number is read off this screen and typed on another, so it is large, in fixed-width digits, in two groups. */
+.passflow-login-screen-push-number {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--passflow-spacing-4);
+  display: flex;
+  justify-content: center;
+  gap: var(--passflow-spacing-4);
+  border-radius: var(--passflow-radius);
+  background-color: var(--passflow-input-background-color);
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-h1);
+  font-weight: var(--passflow-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+}
+
+.passflow-login-screen-push-countdown {
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-body-2);
+  font-weight: var(--passflow-medium);
+  font-variant-numeric: tabular-nums;
+}

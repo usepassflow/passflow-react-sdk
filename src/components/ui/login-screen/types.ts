@@ -350,7 +350,7 @@ export type LoginTwoFactorPasskeyState = {
 };
 
 /** A second factor the method list can offer, named as the server names it. */
-export type LoginTwoFactorMethodId = 'totp' | 'email_otp' | 'sms_otp' | 'passkey' | 'recovery_codes';
+export type LoginTwoFactorMethodId = 'totp' | 'email_otp' | 'sms_otp' | 'passkey' | 'push_webpush' | 'recovery_codes';
 
 export type LoginTwoFactorMethodOption = {
   id: LoginTwoFactorMethodId;
@@ -610,6 +610,61 @@ export type LoginPasswordlessApprovalLoadingState = {
 
 export type LoginPasswordlessApprovalState = LoginPasswordlessApprovalFormState | LoginPasswordlessApprovalLoadingState;
 
+/** `waiting`: the other browser has not answered yet. `verifying`: it approved and the sign-in is being finished. */
+export type LoginTwoFactorPushPhase = 'waiting' | 'verifying';
+
+/** Waiting for a push approval on the user's other browser. Outcomes use `status`. */
+export type LoginTwoFactorPushState = {
+  kind: 'two-factor-push';
+  /** The 6 digits to enter on the other browser. */
+  number: string;
+  /** Seconds until the request expires; the component formats m:ss. */
+  secondsLeft: number;
+  /** `waiting` polls; `verifying` finishes the sign-in after the approval. */
+  phase: LoginTwoFactorPushPhase;
+  /** The account this sign-in belongs to, masked by the server: a line of the heading, under the subtitle. */
+  account?: LoginTwoFactorCodeAccount;
+  alternate?: LoginTwoFactorCodeAlternate;
+  /** The way out. */
+  secondaryAction?: LoginScreenAction;
+  testId?: string;
+};
+
+/**
+ * The browser that received a push sign-in request, approving it with the number from the sign-in screen or refusing
+ * it. It shows no identity, and the final messages use `status`.
+ */
+export type LoginPushApprovalFormState = {
+  kind: 'push-approval';
+  loading?: false;
+  appName: string;
+  browser: string;
+  os: string;
+  /** Omitted from the screen when null. */
+  location: string | null;
+  ip: string;
+  /** Ready to display. */
+  requestedAt: string;
+  /** The digits typed so far; the field is controlled. */
+  number: string;
+  /** Why the last answer failed, such as a wrong number with the tries left. */
+  error?: string | null;
+  /** An answer is in flight: the field and both actions are locked. */
+  busy?: boolean;
+  testId?: string;
+  onNumberChange: (number: string) => void;
+  onApprove: () => void;
+  onDeny: () => void;
+};
+
+/** The push sign-in request is still being read: only a progress message shows. */
+export type LoginPushApprovalLoadingState = {
+  kind: 'push-approval';
+  loading: true;
+};
+
+export type LoginPushApprovalState = LoginPushApprovalFormState | LoginPushApprovalLoadingState;
+
 export type LoginScreenState =
   | LoginCredentialsState
   | LoginCodeEntryState
@@ -617,6 +672,7 @@ export type LoginScreenState =
   | LoginSsoState
   | LoginPasswordlessWaitingState
   | LoginPasswordlessApprovalState
+  | LoginPushApprovalState
   | LoginNewPasswordState
   | LoginPasskeyProgressState
   | LoginDeviceApprovalState
@@ -624,6 +680,7 @@ export type LoginScreenState =
   | LoginTwoFactorCodeState
   | LoginTwoFactorMethodsState
   | LoginTwoFactorPasskeyState
+  | LoginTwoFactorPushState
   | LoginTwoFactorSetupState
   | LoginTwoFactorRecoveryCodesState
   | LoginInvitationState
