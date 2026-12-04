@@ -1,5 +1,6 @@
 import type { TwoFactorTrustedDevice } from '@passflow/core';
 import { useCallback, useState } from 'react';
+import { serverErrorStatusFrom } from '@/utils/auth-error';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
@@ -25,9 +26,12 @@ export type UseTrustedDevicesProps = () => {
    */
   revoke: (deviceId: string) => Promise<boolean>;
   /**
-   * Revokes every device in `data`, one request per device, one after another.
-   * Each device leaves `data` as the server revokes it. Stops at the first
-   * failure and keeps its error in `revokeError`.
+   * Revokes every device in `data`, one request per device, one after another:
+   * the server has no revoke-all route. Each device leaves `data` as the server
+   * revokes it; a device the server no longer knows (404) counts as revoked.
+   * Any other failure stops the loop and keeps its error in `revokeError`.
+   * Either way the list is read again at the end, so a device removed
+   * elsewhere leaves no stale row.
    *
    * @returns true when every device was revoked
    */
@@ -106,19 +110,29 @@ export const useTrustedDevices: UseTrustedDevicesProps = () => {
   const revokeAll = useCallback(async (): Promise<boolean> => {
     setRevokingId('all');
     setRevokeError(null);
+    setRevokeAllResult(null);
     const total = data.length;
     let revoked = 0;
-    try {
-      for (const device of data) {
-        if (!(await revokeOne(device.id))) return false;
-        revoked += 1;
+    let failed = false;
+    for (const device of data) {
+      try {
+        await passflow.revokeTrustedDevice(device.id);
+      } catch (e) {
+        if (serverErrorStatusFrom(e) !== 404) {
+          setRevokeError(e);
+          failed = true;
+          break;
+        }
       }
-      return true;
-    } finally {
-      setRevokeAllResult({ revoked, total });
-      setRevokingId(null);
+      setData((devices) => devices.filter((d) => d.id !== device.id));
+      revoked += 1;
     }
-  }, [data, revokeOne]);
+    setRevokeAllResult({ revoked, total });
+    setRevokingId(null);
+    // The read touches neither `revokeError` nor `revokeAllResult`.
+    await fetch();
+    return !failed;
+  }, [data, passflow, fetch]);
 
   useIsomorphicLayoutEffect(() => {
     void fetch();

@@ -42,67 +42,60 @@ const resetLinkAnswer = {
 const clearAnswer = { email_sent: true };
 const bypassAnswer = { code: 'K7Q2-9XWD-4M8P', expires_at: '2026-12-04T10:15:00Z', email_sent: false };
 
-const setup = (answer: () => Response, options: { api?: 'admin' | 'management'; token?: string | undefined } = {}) => {
+const setup = (answer: () => Response, options: { token?: string | undefined } = {}) => {
   const fetchMock = vi.fn(async () => answer());
   const client = createUserRecoveryClient({
     url: ORIGIN,
     getAccessToken: () => ('token' in options ? options.token : 'admin-token'),
-    api: options.api,
     fetch: fetchMock as unknown as typeof fetch,
   });
   return { client, fetchMock };
 };
 
-const prefixes = [
-  { api: undefined, label: 'admin (default)', base: `${ORIGIN}/admin/users` },
-  { api: 'admin' as const, label: 'admin', base: `${ORIGIN}/admin/users` },
-  { api: 'management' as const, label: 'management', base: `${ORIGIN}/management/user` },
-];
+const base = `${ORIGIN}/admin/users`;
 
 describe('createUserRecoveryClient requests (REQ-UR-1)', () => {
-  for (const { api, label, base } of prefixes) {
-    describe(`${label} API`, () => {
-      it('sendResetLink POSTs the app id to the reset-link route with the bearer token', async () => {
-        const { client, fetchMock } = setup(() => json(200, resetLinkAnswer), { api });
+  describe('admin API', () => {
+    it('sendResetLink POSTs the app id to the reset-link route with the bearer token', async () => {
+      const { client, fetchMock } = setup(() => json(200, resetLinkAnswer));
 
-        await client.sendResetLink('user/1 ä', 'app-1');
+      await client.sendResetLink('user/1 ä', 'app-1');
 
-        expect(fetchMock).toHaveBeenCalledTimes(1);
-        const request = await sent(fetchMock);
-        expect(request.method).toBe('POST');
-        expect(request.url).toBe(`${base}/${encodeURIComponent('user/1 ä')}/2fa/recovery/reset-link`);
-        expect(request.headers.get('Authorization')).toBe('Bearer admin-token');
-        expect(request.headers.get('Content-Type')).toMatch(/^application\/json/);
-        expect(request.headers.get('Accept')).toMatch(/^application\/json/);
-        expect(JSON.parse(request.body ?? 'null')).toEqual({ app_id: 'app-1' });
-      });
-
-      it('clearSecondFactors POSTs to the clear route with no body', async () => {
-        const { client, fetchMock } = setup(() => json(200, clearAnswer), { api });
-
-        await client.clearSecondFactors('user-1');
-
-        const request = await sent(fetchMock);
-        expect(request.method).toBe('POST');
-        expect(request.url).toBe(`${base}/user-1/2fa/recovery/clear`);
-        expect(request.headers.get('Authorization')).toBe('Bearer admin-token');
-        expect(request.headers.get('Accept')).toMatch(/^application\/json/);
-        expect(request.body).toBeNull();
-      });
-
-      it('issueBypassCode POSTs to the bypass-code route with no body', async () => {
-        const { client, fetchMock } = setup(() => json(201, bypassAnswer), { api });
-
-        await client.issueBypassCode('user-1');
-
-        const request = await sent(fetchMock);
-        expect(request.method).toBe('POST');
-        expect(request.url).toBe(`${base}/user-1/2fa/recovery/bypass-code`);
-        expect(request.headers.get('Authorization')).toBe('Bearer admin-token');
-        expect(request.body).toBeNull();
-      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const request = await sent(fetchMock);
+      expect(request.method).toBe('POST');
+      expect(request.url).toBe(`${base}/${encodeURIComponent('user/1 ä')}/2fa/recovery/reset-link`);
+      expect(request.headers.get('Authorization')).toBe('Bearer admin-token');
+      expect(request.headers.get('Content-Type')).toMatch(/^application\/json/);
+      expect(request.headers.get('Accept')).toMatch(/^application\/json/);
+      expect(JSON.parse(request.body ?? 'null')).toEqual({ app_id: 'app-1' });
     });
-  }
+
+    it('clearSecondFactors POSTs to the clear route with no body', async () => {
+      const { client, fetchMock } = setup(() => json(200, clearAnswer));
+
+      await client.clearSecondFactors('user-1');
+
+      const request = await sent(fetchMock);
+      expect(request.method).toBe('POST');
+      expect(request.url).toBe(`${base}/user-1/2fa/recovery/clear`);
+      expect(request.headers.get('Authorization')).toBe('Bearer admin-token');
+      expect(request.headers.get('Accept')).toMatch(/^application\/json/);
+      expect(request.body).toBeNull();
+    });
+
+    it('issueBypassCode POSTs to the bypass-code route with no body', async () => {
+      const { client, fetchMock } = setup(() => json(201, bypassAnswer));
+
+      await client.issueBypassCode('user-1');
+
+      const request = await sent(fetchMock);
+      expect(request.method).toBe('POST');
+      expect(request.url).toBe(`${base}/user-1/2fa/recovery/bypass-code`);
+      expect(request.headers.get('Authorization')).toBe('Bearer admin-token');
+      expect(request.body).toBeNull();
+    });
+  });
 
   it('sends no Authorization header when there is no token', async () => {
     const { client, fetchMock } = setup(() => json(200, clearAnswer), { token: undefined });

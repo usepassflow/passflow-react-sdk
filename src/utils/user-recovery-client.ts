@@ -3,7 +3,12 @@
  * administrator on behalf of a user who lost their second factor.
  *
  * The administrator's token is held by the admin application, not by the SDK's
- * `Passflow` instance, so the caller supplies `getAccessToken`.
+ * `Passflow` instance, so the caller supplies `getAccessToken`. Every call is a
+ * POST to `/admin/users/{id}/2fa/recovery/...` with that token as a Bearer token.
+ *
+ * **Admin consoles only.** Use it only in an operator's own admin console,
+ * behind the operator's admin sign-in. Never put it in an end-user app: the
+ * admin token must never reach an end user's browser.
  */
 
 /** A reset link was created. The link itself is a live credential and is never handed to the UI. */
@@ -21,8 +26,6 @@ export type UserRecoveryClientOptions = {
   /** The server origin, e.g. `https://auth.example.com`. */
   url: string;
   getAccessToken: () => string | undefined | Promise<string | undefined>;
-  /** `admin` (default) calls `/admin/users/{id}/…`; `management` calls `/management/user/{id}/…`. */
-  api?: 'admin' | 'management';
   /** Defaults to `globalThis.fetch`. */
   fetch?: typeof fetch;
 };
@@ -71,9 +74,17 @@ const readErrorBody = async (response: Response): Promise<{ id?: string; message
   }
 };
 
+/**
+ * Creates the recovery client. Every call is a POST to
+ * `/admin/users/{id}/2fa/recovery/...` with `getAccessToken()` as a Bearer token.
+ *
+ * **Admin consoles only.** Use it only in an operator's own admin console,
+ * behind the operator's admin sign-in, with an admin token. Never put it in an
+ * end-user app: the admin token must never reach an end user's browser.
+ */
 export const createUserRecoveryClient = (options: UserRecoveryClientOptions): UserRecoveryClient => {
   const origin = options.url.replace(/\/+$/, '');
-  const base = options.api === 'management' ? '/management/user' : '/admin/users';
+  const base = '/admin/users';
 
   const post = async <T>(userId: string, route: RecoveryRoute, body?: Record<string, string>): Promise<T> => {
     const doFetch = options.fetch ?? globalThis.fetch;

@@ -1,4 +1,4 @@
-import { type FC, useState } from 'react';
+import type { FC } from 'react';
 import { Button } from '../button';
 import { LoginAlert } from '../login-screen';
 import './user-recovery.css';
@@ -42,8 +42,12 @@ export type UserRecoveryViewState =
       codeLabel: string;
       detail: string;
       copyLabel: string;
-      /** Replaces the copy label after a press. */
-      copiedLabel?: string;
+      /** Replaces the copy label once the caller confirms the code reached the clipboard. */
+      copiedLabel: string;
+      /** The code is on the clipboard: set by the caller after the copy resolved. */
+      copied?: boolean;
+      /** The copy failed (clipboard denied or missing): a short note under the buttons. */
+      copyError?: string | null;
       doneLabel: string;
       onCopy: () => void;
       onDone: () => void;
@@ -60,34 +64,24 @@ export type UserRecoveryViewProps = {
 
 type CodeState = Extract<UserRecoveryViewState, { kind: 'code' }>;
 
-const CodeShownOnce: FC<{ state: CodeState }> = ({ state }) => {
-  const [copied, setCopied] = useState(false);
-  return (
-    <>
-      <LoginAlert tone='info' message={state.message} />
-      <output className='passflow-user-recovery__code' aria-label={state.codeLabel}>
-        {state.code}
-      </output>
-      <LoginAlert tone='info' message={state.detail} />
-      <div className='passflow-user-recovery__buttons'>
-        <Button
-          size='big'
-          variant='secondary'
-          type='button'
-          onClick={() => {
-            setCopied(true);
-            state.onCopy();
-          }}
-        >
-          {copied && state.copiedLabel ? state.copiedLabel : state.copyLabel}
-        </Button>
-        <Button size='big' variant='primary' type='button' onClick={state.onDone}>
-          {state.doneLabel}
-        </Button>
-      </div>
-    </>
-  );
-};
+const CodeShownOnce: FC<{ state: CodeState }> = ({ state }) => (
+  <>
+    <LoginAlert tone='info' message={state.message} />
+    <output className='passflow-user-recovery__code' aria-label={state.codeLabel}>
+      {state.code}
+    </output>
+    <LoginAlert tone='info' message={state.detail} />
+    <div className='passflow-user-recovery__buttons'>
+      <Button size='big' variant='secondary' type='button' onClick={state.onCopy}>
+        {state.copied ? state.copiedLabel : state.copyLabel}
+      </Button>
+      <Button size='big' variant='primary' type='button' onClick={state.onDone}>
+        {state.doneLabel}
+      </Button>
+    </div>
+    <LoginAlert message={state.copyError} />
+  </>
+);
 
 /**
  * Lets an administrator help a user who lost their second factor: send a reset

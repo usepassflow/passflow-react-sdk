@@ -195,9 +195,49 @@ export const BypassCode: Story = {
     await expect(canvas.getByText('Shown once. It works once, until 10:15 AM.')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Copy' }));
     await expect(onCopy).toHaveBeenCalledTimes(1);
-    await expect(canvas.getByRole('button', { name: 'Copied' })).toBeVisible();
+    // The label changes only when the caller reports the copy resolved.
+    await expect(canvas.getByRole('button', { name: 'Copy' })).toBeVisible();
+    await expect(canvas.queryByRole('alert')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
     await expect(onDone).toHaveBeenCalledTimes(1);
+  },
+};
+
+const bypassCodeState = (overrides: { copied?: boolean; copyError?: string | null }): UserRecoveryViewProps => ({
+  title: TITLE,
+  state: {
+    kind: 'code',
+    message: 'Give this code to the user.',
+    code: 'K7Q2-9XWD-4M8P',
+    codeLabel: 'Bypass code',
+    detail: 'Shown once. It works once, until 10:15 AM.',
+    copyLabel: 'Copy',
+    copiedLabel: 'Copied',
+    doneLabel: 'Done',
+    onCopy,
+    onDone,
+    ...overrides,
+  },
+});
+
+/** The code reached the clipboard: the copy button says so. */
+export const BypassCodeCopied: Story = {
+  args: bypassCodeState({ copied: true }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Copied' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Copy' })).toBeNull();
+  },
+};
+
+/** The clipboard was denied or missing: the label stays and a short note says to copy by hand. */
+export const BypassCodeCopyFailed: Story = {
+  args: bypassCodeState({ copyError: 'The code could not be copied. Select it and copy it by hand.' }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Copy' })).toBeVisible();
+    await expect(canvas.getByRole('alert')).toHaveTextContent('The code could not be copied. Select it and copy it by hand.');
+    await expect(canvas.getByRole('status', { name: 'Bypass code' })).toHaveTextContent('K7Q2-9XWD-4M8P');
   },
 };
 

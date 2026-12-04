@@ -1,4 +1,4 @@
-import { type FC, useEffect, useRef } from 'react';
+import { type FC, useEffect, useRef, useState } from 'react';
 import { type UserRecoveryActionView, UserRecoveryView, type UserRecoveryViewState } from '@/components/ui';
 import { type UserRecoveryAction, type UserRecoveryPhase, useUserRecovery } from '@/hooks/use-user-recovery';
 import { twoFactorTryAgainMessage } from '@/utils/auth-error';
@@ -79,13 +79,25 @@ const failureMessage = (error: unknown): string => {
   return twoFactorTryAgainMessage;
 };
 
-const copyToClipboard = (text: string) => {
-  void navigator.clipboard?.writeText(text).catch(() => undefined);
+/** Resolves `true` only once the text is on the clipboard; a denied or missing clipboard is `false`. */
+const copyToClipboard = async (text: string): Promise<boolean> => {
+  if (!navigator.clipboard) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 /**
  * Lets an administrator help a user who lost their second factor: send a reset
  * link, clear the second factors, or issue a one-time bypass code.
+ *
+ * **Admin consoles only.** Mount it only in an operator's own admin console,
+ * behind the operator's admin sign-in, with a client that carries an admin
+ * token. Never put it in an end-user app: the admin token must never reach an
+ * end user's browser.
  */
 export const UserRecovery: FC<UserRecoveryProps> = ({
   userId,
@@ -96,6 +108,13 @@ export const UserRecovery: FC<UserRecoveryProps> = ({
   onComplete,
 }) => {
   const { phase, ask, cancel, confirm, done } = useUserRecovery({ userId, client, appId, onStepUpRequired });
+
+  const [copyResult, setCopyResult] = useState<'copied' | 'failed' | null>(null);
+  const copyCode = async (code: string) => setCopyResult((await copyToClipboard(code)) ? 'copied' : 'failed');
+  const finish = () => {
+    setCopyResult(null);
+    done();
+  };
 
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
@@ -153,9 +172,11 @@ export const UserRecovery: FC<UserRecoveryProps> = ({
           detail: `Shown once. It works once, until ${formatTime(current.result.expires_at)}.`,
           copyLabel: 'Copy',
           copiedLabel: 'Copied',
+          copied: copyResult === 'copied',
+          copyError: copyResult === 'failed' ? 'The code could not be copied. Select it and copy it by hand.' : null,
           doneLabel: 'Done',
-          onCopy: () => copyToClipboard(current.result.code),
-          onDone: done,
+          onCopy: () => void copyCode(current.result.code),
+          onDone: finish,
         };
       case 'step_up':
         return {
