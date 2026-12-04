@@ -57,7 +57,12 @@ export { useSignInEnding } from './use-sign-in-ending';
 export { type SignOutInfo, type SignOutStatus, type UseSignOutProps, useSignOut } from './use-sign-out';
 export { type SignInOutcome, type UseSignInOptions, type UseSignInProps, useSignIn } from './use-signin';
 export { type UseSignUpProps, useSignUp } from './use-signup';
-export { type UseTrustedDevicesProps, useTrustedDevices } from './use-trusted-devices';
+export {
+  type TrustedDevice,
+  type TrustedDevicesRevokeAllResult,
+  type UseTrustedDevicesProps,
+  useTrustedDevices,
+} from './use-trusted-devices';
 export {
   type TwoFactorChallengeResult,
   type TwoFactorPasskeyPhase,
@@ -85,3 +90,10 @@ export { type UseTwoFactorVerifyProps, useTwoFactorVerify } from './use-two-fact
 export { type UseUpgradeResult, useUpgrade } from './use-upgrade';
 export { type PassflowUser, useUser } from './use-user';
 export { type UseUserPasskeysProps, useUserPasskeys } from './use-user-passkeys';
+export {
+  type UserRecoveryAction,
+  type UserRecoveryPhase,
+  type UseUserRecoveryProps,
+  type UseUserRecoveryResult,
+  useUserRecovery,
+} from './use-user-recovery';

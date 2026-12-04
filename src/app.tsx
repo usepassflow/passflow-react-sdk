@@ -3,7 +3,7 @@ import type { FC, PropsWithChildren } from 'react';
 import { PassflowFlow } from '@/components/flow';
 import { PassflowProvider } from './components/provider';
 
-const passflowConfig: PassflowConfig = {
+export const passflowConfig: PassflowConfig = {
   url: process.env.PASSFLOW_URL ?? 'http://localhost:5432',
   appId: process.env.PASSFLOW_APP_ID ?? 'test_app_id',
   createTenantForNewUser: true,

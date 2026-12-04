@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.46.0] - 2026-12-05
+## [0.47.0] - 2026-12-05
 
 Needs `@passflow/core` 0.43.0.
 
@@ -17,6 +17,20 @@ Needs `@passflow/core` 0.43.0.
 ### Changed
 
 - `push_webpush` is listed with the other ways to sign in on the two-factor method list.
+
+## [0.46.0] - 2026-12-05
+
+### Added
+
+- `UserRecovery` lets an administrator help a user who lost their second factor. It offers three actions, each behind a confirmation step: send a reset link (24 hours) that replaces the authenticator app, clear the authenticator app and recovery codes so the user enrols again at their next sign-in, or issue a one-time bypass code (15 minutes), shown once. Pass `userId`, a `client`, and `appId` for the reset link (without it, that action isn't offered). Optional props are `title`, `onComplete` and `onStepUpRequired`. **Use it only in an operator's own admin console**, behind the operator's admin sign-in and with an admin token. Never put it in an end-user app: the admin token must never reach an end user's browser.
+- `createUserRecoveryClient({ url, getAccessToken })` calls the server's recovery routes, `/admin/users/{id}/2fa/recovery/…`, with the administrator's token as a Bearer token. The same admin-console-only rule applies. A refusal throws `UserRecoveryError` with `status`, `id` and `retryAfter`. The reset link itself is never returned. It only goes to the user's email.
+- When the server asks the administrator to sign in with a second factor first, `UserRecovery` calls `onStepUpRequired()`. Without that prop, it opens the `UpgradeProvider`'s level 2 prompt. If the step-up succeeds, the action runs once more. Without either, or if the step-up fails, it shows a "Verify it is you first" notice instead of an error.
+- `TrustedDevices` lists the devices the signed-in user trusted to skip the second factor. Each row shows the browser, the platform, when the device was last seen, a Trusted or Not trusted badge and "This device". The user can revoke one device or all of them, each after a confirmation. The server has no route to revoke them all at once, so Revoke all revokes them one at a time and stops at the first failure. It then says how many were revoked.
+- `useTrustedDevices()` adds `revokeAll`, `revokingId`, `revokeError` and `revokeAllResult`, and `describeUserAgent(ua)` names a browser and platform from a user agent. `UserRecoveryView` and `TrustedDevicesView` are the presentational components, with Storybook stories for every state.
+
+### Changed
+
+- `useTrustedDevices().isLoading` covers only the list read. A revoke no longer sets it, and a failed revoke sets `revokeError` instead of `isError`.
 
 ## [0.45.0] - 2026-12-04
 

@@ -7,9 +7,11 @@ export * from './push-enrolment';
 export * from './reset-password';
 export * from './signin';
 export * from './signup';
+export * from './trusted-devices';
 export * from './two-factor-challenge';
 export * from './two-factor-preferred-method';
 export * from './two-factor-setup';
 // Two-Factor Authentication forms
 export * from './two-factor-verify';
+export * from './user-recovery';
 export * from './verify-challenge';

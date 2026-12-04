@@ -8,7 +8,9 @@ import { PushApp } from './dev-push';
 import { SignOutApp } from './dev-sign-out';
 import { StepUpApp } from './dev-step-up';
 import { TanStackHostApp } from './dev-tanstack-host';
+import { TrustedDevicesApp } from './dev-trusted-devices';
 import { TwoFactorChallengeApp } from './dev-two-factor-challenge';
+import { UserRecoveryApp } from './dev-user-recovery';
 import './styles/index.css';
 import React from 'react';
 
@@ -18,7 +20,8 @@ if (!rootElement) throw new Error('Root element not found');
 // page with no flow, /step-up an app page whose API asks for a step-up, /two-factor-challenge an app page with the
 // SDK's TwoFactorChallenge, /in-app a page that swaps PassflowFlow for the LoginButton on sign-in, /preferred-method
 // an app page with the SDK's TwoFactorPreferredMethodForm, /web/signout the sign-out confirmation as the hosted login
-// app mounts it, /push the sign-in approvals host with device keys on; everything else is the plain demo.
+// app mounts it, /push the sign-in approvals host with device keys on, /user-recovery an admin page with the SDK's
+// UserRecovery, /trusted-devices an app page with the SDK's TrustedDevices; everything else is the plain demo.
 const { pathname } = window.location;
 const Host = pathname.startsWith('/tanstack')
   ? TanStackHostApp
@@ -38,7 +41,11 @@ const Host = pathname.startsWith('/tanstack')
                 ? SignOutApp
                 : pathname.startsWith('/push')
                   ? PushApp
-                  : App;
+                  : pathname.startsWith('/user-recovery')
+                    ? UserRecoveryApp
+                    : pathname.startsWith('/trusted-devices')
+                      ? TrustedDevicesApp
+                      : App;
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <Host />
