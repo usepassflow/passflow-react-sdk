@@ -1,14 +1,14 @@
 import 'fake-indexeddb/auto';
 import { createHash, webcrypto } from 'node:crypto';
 import type { Passflow } from '@passflow/core';
-import { IDBFactory } from 'fake-indexeddb';
-import axios, { AxiosHeaders } from 'axios';
-import type { PropsWithChildren } from 'react';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import axios, { AxiosHeaders } from 'axios';
+import { IDBFactory } from 'fake-indexeddb';
+import type { PropsWithChildren } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePassflow } from '@/hooks/use-passflow';
-import { PassflowProvider } from '../passflow-provider';
 import appSettings from '../../../../playwright/tests/responses/app-settings-default.json';
+import { PassflowProvider } from '../passflow-provider';
 
 const jwt = (type: string) =>
   [

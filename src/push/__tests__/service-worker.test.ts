@@ -47,21 +47,18 @@ describe('REQ-8 approval notifications', () => {
     app_name: 'Acme Portal',
     location: { city: 'Lisbon', country: 'Portugal' },
   };
-  it.each([true, false])(
-    'shows the source, not a code; focuses an existing approval tab if present (%s)',
-    async (existing) => {
-      const url = 'https://app.example/web/push-approval?challenge_id=c1';
-      const sw = worker(existing ? url : undefined);
-      await sw.dispatch('push', { data: { json: () => payload } });
-      expect(sw.notifications).toHaveLength(1);
-      const notice = sw.notifications[0];
-      expect(notice.title).toContain('Acme Portal');
-      for (const detail of ['Chrome', 'macOS', 'Lisbon', 'Portugal']) expect(notice.body).toContain(detail);
-      expect(notice.title + ' ' + notice.body).not.toMatch(/\d{6}/);
-      await sw.dispatch('notificationclick', { notification: { data: notice.data, close() {} } });
-      expect(sw.visits).toEqual([(existing ? 'focus ' : 'open ') + url]);
-    },
-  );
+  it.each([true, false])('shows the source, not a code; focuses an existing approval tab if present (%s)', async (existing) => {
+    const url = 'https://app.example/web/push-approval?challenge_id=c1';
+    const sw = worker(existing ? url : undefined);
+    await sw.dispatch('push', { data: { json: () => payload } });
+    expect(sw.notifications).toHaveLength(1);
+    const notice = sw.notifications[0];
+    expect(notice.title).toContain('Acme Portal');
+    for (const detail of ['Chrome', 'macOS', 'Lisbon', 'Portugal']) expect(notice.body).toContain(detail);
+    expect(notice.title + ' ' + notice.body).not.toMatch(/\d{6}/);
+    await sw.dispatch('notificationclick', { notification: { data: notice.data, close() {} } });
+    expect(sw.visits).toEqual([(existing ? 'focus ' : 'open ') + url]);
+  });
   it('defaults the approval path when the registration URL has no query', async () => {
     const sw = worker(undefined, '');
     await sw.dispatch('push', { data: { json: () => payload } });

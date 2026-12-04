@@ -1,7 +1,7 @@
 import { createHash, webcrypto } from 'node:crypto';
 import type { Passflow } from '@passflow/core';
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { approvalInfo, approvalDecide } from '../api-approval';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { approvalDecide, approvalInfo } from '../api-approval';
 
 const pf = { url: 'https://auth.example.test', appId: 'app', getDeviceId: () => 'device' } as Passflow;
 const sign = async (use: string, jti: string) => use + '.' + jti;

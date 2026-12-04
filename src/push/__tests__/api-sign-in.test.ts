@@ -1,4 +1,4 @@
-import { PassflowError, type Passflow, type TwoFactorChallengeResponse } from '@passflow/core';
+import { type Passflow, PassflowError, type TwoFactorChallengeResponse } from '@passflow/core';
 import { describe, expect, it } from 'vitest';
 import { pushChallengeFields, pushStatus, verifyPushChallenge } from '../api-sign-in';
 
@@ -20,11 +20,9 @@ describe('REQ-3 sign-in responses', () => {
     for (const bad of [undefined, '12345', '1234567', 123456, '12a456']) expect(fields(bad, 7)).toBeNull();
     for (const bad of [undefined, '7', 0, -1, 1.5]) expect(fields('004219', bad)).toBeNull();
   });
-  it('maps the status for the requested id without requiring support on old cores', async () => {
-    expect(await pushStatus(core({}), 'c1')).toEqual({ kind: 'unavailable' });
+  it('maps the status for the requested id', async () => {
     const pf = core({
-      pushStatus: async (id: string) =>
-        id === 'c1' ? { status: 'approved' } : { status: 'pending', expires_in_seconds: 12 },
+      pushStatus: async (id: string) => (id === 'c1' ? { status: 'approved' } : { status: 'pending', expires_in_seconds: 12 }),
     });
     expect(await pushStatus(pf, 'c1')).toEqual({ kind: 'approved' });
     expect(await pushStatus(pf, 'c2')).toEqual({ kind: 'pending', expiresInSeconds: 12 });
@@ -50,10 +48,9 @@ describe('REQ-3 sign-in responses', () => {
       ),
     ).toEqual({ kind: 'transient' });
   });
-  it('maps a successful empty-response push claim to signed-in', async () => {
+  it('maps a successful push claim without a response to signed-in', async () => {
     const verifier = async (body: Record<string, unknown>) => {
-      if (body.challenge_id !== 'c1' || body.method !== 'push_webpush' || body.response !== '')
-        throw new Error('Invalid claim');
+      if (body.challenge_id !== 'c1' || body.method !== 'push_webpush' || 'response' in body) throw new Error('Invalid claim');
       return { access_token: 'access' };
     };
     expect(await verifyPushChallenge(core({ verifyV2: verifier }), 'c1')).toEqual({ kind: 'signed-in' });

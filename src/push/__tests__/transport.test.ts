@@ -33,7 +33,13 @@ describe('REQ-2 push HTTP boundary', () => {
   });
 
   it('does not reject when the connection fails', async () => {
-    vi.stubGlobal('fetch', async () => { throw new TypeError('offline'); });
-    await expect(pushRequest(host, 'POST', '/auth/device/challenge', {})).resolves.toEqual({ status: 0, body: {}, headers: null });
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('offline');
+    });
+    await expect(pushRequest(host, 'POST', '/auth/device/challenge', {})).resolves.toEqual({
+      status: 0,
+      body: {},
+      headers: null,
+    });
   });
 });

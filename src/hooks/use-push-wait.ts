@@ -1,7 +1,6 @@
 import type { TwoFactorChallengeResponse } from '@passflow/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { pushChallengeFields, pushStatus, verifyPushChallenge } from '@/push/api-sign-in';
-import { getPushStatusReader } from '@/push/core-bridge';
 import { usePassflow } from './use-passflow';
 
 const POLL_INTERVAL_MS = 2000;
@@ -43,7 +42,7 @@ export const usePushWait = (challenge: TwoFactorChallengeResponse | null, onSign
   useEffect(() => {
     retryRef.current = () => undefined;
     const fields = challenge ? pushChallengeFields(challenge) : null;
-    if (!challenge || !fields || !getPushStatusReader(passflow)) {
+    if (!challenge || !fields) {
       setState({ kind: 'unavailable' });
       return;
     }
