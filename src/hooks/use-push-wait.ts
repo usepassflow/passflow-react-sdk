@@ -96,11 +96,6 @@ export const usePushWait = (challenge: TwoFactorChallengeResponse | null, onSign
           stopTimers();
           onSignedInRef.current();
           return;
-        case 'pending':
-          phase = 'waiting';
-          show();
-          schedulePoll();
-          return;
         case 'denied':
           end({ kind: 'refused' });
           return;

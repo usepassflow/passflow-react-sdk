@@ -56,7 +56,7 @@ describe('sign-in responses', () => {
     expect(await verifyPushChallenge(core({ verifyV2: verifier }), 'c1')).toEqual({ kind: 'signed-in' });
   });
   it.each([
-    [409, 'error.2fa.push.pending', 'pending'],
+    [409, 'error.2fa.push.pending', 'failed'],
     [403, 'error.2fa.push.denied', 'denied'],
     [401, 'error.2fa.push.expired', 'expired'],
     [401, 'error.tfa.token.invalid', 'sign-in-over'],

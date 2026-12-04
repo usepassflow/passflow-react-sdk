@@ -4,7 +4,6 @@ import { classifyTwoFactorError } from '@/utils/classify-two-factor-error';
 
 const DENIED_ID = 'error.2fa.push.denied';
 const EXPIRED_ID = 'error.2fa.push.expired';
-const PENDING_ID = 'error.2fa.push.pending';
 const NOT_CONFIGURED_ID = 'error.2fa.push.not_configured';
 
 export type PushStatusResult =
@@ -40,8 +39,6 @@ export const pushStatus = async (passflow: Passflow, challengeId: string): Promi
 
 export type PushVerifyResult =
   | { kind: 'signed-in' }
-  /** The approval is not claimable yet: go back to waiting. */
-  | { kind: 'pending' }
   | { kind: 'denied' }
   | { kind: 'expired' }
   /** The sign-in itself ended: only a new sign-in goes on. */
@@ -56,7 +53,6 @@ export const verifyPushChallenge = async (passflow: Passflow, challengeId: strin
     return { kind: 'signed-in' };
   } catch (error) {
     const id = serverErrorIdFrom(error);
-    if (id === PENDING_ID) return { kind: 'pending' };
     if (id === DENIED_ID) return { kind: 'denied' };
     if (id === EXPIRED_ID) return { kind: 'expired' };
     const { type } = classifyTwoFactorError(error);

@@ -33,19 +33,18 @@ async function setup(page: Page, replies: Answer[], seconds = 118) {
     return reply;
   });
 }
-for (const [name, statuses, verifyAnswers] of [
-  ['pending then approved', [pending, pending, approved], []],
-  ['temporary outage', [err(500, 'error.internal'), approved], []],
-  ['approval not yet claimable', [approved], [err(409, 'error.2fa.push.pending')]],
+for (const [name, statuses] of [
+  ['pending then approved', [pending, pending, approved]],
+  ['temporary outage', [err(500, 'error.internal'), approved]],
 ] as const) {
   test('signs in after ' + name, async ({ page }) => {
     const polls = await setup(page, [...statuses]);
     const session = tokens();
-    const verifies = await mockRoute(page, factorPaths.passkey, 'POST', (req, i) => {
+    const verifies = await mockRoute(page, factorPaths.passkey, 'POST', (req) => {
       const body = req.postDataJSON();
       expect(body).toMatchObject({ challenge_id: id, method: 'push_webpush' });
       expect(body.response ?? '').toBe('');
-      return verifyAnswers[i] ?? { json: session };
+      return { json: session };
     });
     await startPushLogin(page);
     if (name === 'pending then approved') {
@@ -62,10 +61,24 @@ for (const [name, statuses, verifyAnswers] of [
     // Three non-overlapping polls can exceed Playwright's default five-second assertion window.
     await expect(page.getByRole('heading', { name: 'Authentication complete' })).toBeVisible({ timeout: 15000 });
     await expectSignedIn(page, session);
-    expect(polls).toHaveLength(statuses.length + verifyAnswers.length);
-    expect(verifies).toHaveLength(1 + verifyAnswers.length);
+    expect(polls).toHaveLength(statuses.length);
+    expect(verifies).toHaveLength(1);
   });
 }
+test('a verify that does not succeed after approval shows the failed state, and Try again signs in', async ({ page }) => {
+  const polls = await setup(page, [approved]);
+  const session = tokens();
+  const verifies = await mockRoute(page, factorPaths.passkey, 'POST', (_req, i) =>
+    i === 0 ? err(409, 'error.2fa.push.pending') : { json: session },
+  );
+  await startPushLogin(page);
+  await expect(page.getByRole('alert')).toContainText("We couldn't finish your sign-in");
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Authentication complete' })).toBeVisible();
+  await expectSignedIn(page, session);
+  expect(polls).toHaveLength(1);
+  expect(verifies).toHaveLength(2);
+});
 for (const via of ['status', 'verify']) {
   for (const [name, reply] of [
     ['denied', denied],
