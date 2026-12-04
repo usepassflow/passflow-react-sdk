@@ -39,17 +39,20 @@ export const usePushWait = (challenge: TwoFactorChallengeResponse | null, onSign
   onSignedInRef.current = onSignedIn;
   const retryRef = useRef<() => void>(() => undefined);
 
+  // Keyed on the challenge's values, not its identity, so a caller's inline object does not restart the wait.
+  const fields = challenge ? pushChallengeFields(challenge) : null;
+  const challengeId = fields ? challenge?.challenge_id : undefined;
+  const number = fields?.number;
+  const expiresInSeconds = fields?.expiresInSeconds;
+
   useEffect(() => {
     retryRef.current = () => undefined;
-    const fields = challenge ? pushChallengeFields(challenge) : null;
-    if (!challenge || !fields) {
+    if (challengeId === undefined || number === undefined || expiresInSeconds === undefined) {
       setState({ kind: 'unavailable' });
       return;
     }
 
-    const challengeId = challenge.challenge_id;
-    const { number } = fields;
-    let deadline = Date.now() + fields.expiresInSeconds * 1000;
+    let deadline = Date.now() + expiresInSeconds * 1000;
     let phase: 'waiting' | 'verifying' | 'done' = 'waiting';
     let unmounted = false;
     let pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -153,7 +156,7 @@ export const usePushWait = (challenge: TwoFactorChallengeResponse | null, onSign
       retryRef.current = () => undefined;
       stopTimers();
     };
-  }, [passflow, challenge]);
+  }, [passflow, challengeId, number, expiresInSeconds]);
 
   const retry = useCallback(() => retryRef.current(), []);
 
