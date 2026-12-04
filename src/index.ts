@@ -24,3 +24,15 @@ export * from './hooks';
 export type { EmailCodeStep, EmailVerificationStep } from './types';
 export { startHostedSignIn } from './utils/hosted-sign-in';
 export { attachAuth, withAuth } from './utils/upgrade-auth';
+export {
+  createUserRecoveryClient,
+  USER_RECOVERY_AUDIT_LOG_MISSING_ERROR_ID,
+  USER_RECOVERY_RATE_LIMITED_ERROR_ID,
+  USER_RECOVERY_STEP_UP_REQUIRED_ERROR_ID,
+  type UserRecoveryBypassCode,
+  type UserRecoveryCleared,
+  type UserRecoveryClient,
+  type UserRecoveryClientOptions,
+  UserRecoveryError,
+  type UserRecoveryResetLink,
+} from './utils/user-recovery-client';

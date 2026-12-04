@@ -17,6 +17,7 @@ export * from './popover';
 export * from './providers-box';
 export { Spinner, type SpinnerProps, type SpinnerSize } from './spinner';
 export { Switch } from './switch';
+export * from './trusted-devices';
 export * from './two-factor-preferred-method';
 // Assurance-upgrade dialog (§13). `AssuranceBar`, `UpgradeFactorType` and
 // `UpgradeFactorInput` are deliberately NOT re-exported here: the package root
@@ -60,3 +61,4 @@ export {
   type UpgradeStatusState,
   upgradeDialogDismissHandler,
 } from './upgrade-dialog';
+export * from './user-recovery';

@@ -1,0 +1,57 @@
+/*
+ * Layout, the heading and the code block. An action row is
+ * `Button variant='option'`, whose look lives in the button library; the
+ * messages are `LoginAlert`.
+ */
+
+.passflow-user-recovery {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--passflow-spacing-3);
+  width: 100%;
+}
+
+.passflow-user-recovery__title {
+  margin: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-h2);
+  font-weight: var(--passflow-bold);
+  text-align: center;
+}
+
+.passflow-user-recovery__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passflow-user-recovery__action {
+  width: 100%;
+}
+
+.passflow-user-recovery__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-2);
+  width: 100%;
+}
+
+.passflow-user-recovery__code {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--passflow-spacing-4);
+  border-radius: var(--passflow-radius);
+  background-color: var(--passflow-input-background-color);
+  color: var(--passflow-text-color);
+  font-family: var(--passflow-font-family-mono);
+  font-size: var(--passflow-h2);
+  font-weight: var(--passflow-bold);
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

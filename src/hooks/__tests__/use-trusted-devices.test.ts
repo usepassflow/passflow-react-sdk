@@ -63,8 +63,9 @@ describe('useTrustedDevices', () => {
     });
 
     expect(result.current.data.map((d) => d.id)).toEqual(['d1']);
-    expect(result.current.isError).toBe(true);
-    expect(result.current.errorMessage).toBe('trusted device not found');
+    expect((result.current.revokeError as Error).message).toBe('trusted device not found');
+    expect(result.current.isError).toBe(false);
+    expect(result.current.revokingId).toBeNull();
     expect(result.current.isLoading).toBe(false);
   });
 
