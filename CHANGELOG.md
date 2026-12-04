@@ -6,6 +6,10 @@ All notable changes to `@passflow/react` are documented in this file.
 
 Needs `@passflow/core` 0.42.1.
 
+### Changed
+
+- Apps get core 0.42.0 too. It adds the opt-in `deviceKey: true` option of `PassflowConfig`, off by default: a session is bound to a key kept in the browser, and every refresh carries a proof by that key (Passflow server v0.137.0 or later). With the option off, core opens no IndexedDB database and sends no new header or request.
+
 ### Fixed
 
 - `LoginButton` signs the user out at the identity provider after a hosted sign-in through a SAML connection with SP-initiated logout. Before, core sent the browser to `/oidc/end_session` even with `followSamlLogout`, and by then the session had already ended at the logout request, so the identity provider never received a logout request and kept its session. Core 0.42.1 sends the browser to the identity provider's `saml_logout_url` instead, and its answer returns to `postLogoutRedirectUri`. The same applies to `useAuth().logout({ followSamlLogout: true })`.
