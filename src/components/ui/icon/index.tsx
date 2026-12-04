@@ -12,6 +12,7 @@ import dotsVertical from '@/assets/icons/general/dots-vertical.svg';
 import edit from '@/assets/icons/general/edit.svg';
 import eyeOff from '@/assets/icons/general/eye-off.svg';
 import eyeOn from '@/assets/icons/general/eye-on.svg';
+import infoCircle from '@/assets/icons/general/info-circle.svg';
 import key from '@/assets/icons/general/key.svg';
 import label from '@/assets/icons/general/label.svg';
 import logo from '@/assets/icons/general/logo.svg';
@@ -69,6 +70,7 @@ export const Icon = ({ type, id, size, className = '', decorative = false, match
       logo,
       'logo-red': logoRed,
       warning,
+      'info-circle': infoCircle,
       mail,
       edit,
       'eye-on': eyeOn,

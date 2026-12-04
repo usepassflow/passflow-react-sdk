@@ -614,17 +614,24 @@
   user-select: all;
 }
 
-.passflow-2fa-warning {
+.passflow-2fa-notice {
   width: 100%;
   display: flex;
   align-items: center;
   gap: var(--passflow-spacing-1);
+  color: var(--passflow-secondary-text-color);
 }
 
-.passflow-2fa-warning-text {
-  color: var(--passflow-warning);
+.passflow-2fa-notice-text {
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-medium);
+}
+
+.passflow-2fa-recovery-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--passflow-spacing-3);
 }
 
 .passflow-2fa-recovery-codes {

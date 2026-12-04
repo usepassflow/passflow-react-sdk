@@ -419,10 +419,11 @@ export type LoginTwoFactorSetupState = LoginTwoFactorSetupStartState | LoginTwoF
 /** The recovery codes, shown once after enrolment. */
 export type LoginTwoFactorRecoveryCodesState = {
   kind: 'two-factor-recovery-codes';
-  /** That the codes will not be shown again. */
+  /** A neutral note that the codes will not be shown again. */
   warning: string;
   codes: string[];
   copyLabel: string;
+  downloadLabel: string;
   continueLabel: string;
   busyLabel: string;
   /** `onContinue` is in flight: Continue is locked, the codes can still be copied. */
@@ -430,6 +431,8 @@ export type LoginTwoFactorRecoveryCodesState = {
   error?: string | null;
   testId?: string;
   onCopy: () => void;
+  /** Saves the codes as a text file. */
+  onDownload: () => void;
   onContinue: () => void;
 };
 
