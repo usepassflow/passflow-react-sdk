@@ -22,6 +22,7 @@ export {
 } from './context/upgrade-context';
 export * from './hooks';
 export type { EmailCodeStep, EmailVerificationStep } from './types';
+export { describeUserAgent } from './utils/describe-user-agent';
 export { startHostedSignIn } from './utils/hosted-sign-in';
 export { attachAuth, withAuth } from './utils/upgrade-auth';
 export {
