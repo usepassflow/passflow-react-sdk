@@ -133,7 +133,7 @@ const Devices: FC<{ state: ReadyState }> = ({ state }) => {
                   </span>
                 </div>
                 <Button
-                  size='small'
+                  size='medium'
                   variant='secondary'
                   type='button'
                   loading={loading}

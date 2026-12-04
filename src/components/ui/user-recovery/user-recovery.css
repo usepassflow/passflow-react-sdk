@@ -15,6 +15,7 @@
   border-radius: var(--passflow-radius);
   background-color: var(--passflow-card-color);
   color: var(--passflow-text-color);
+  font-family: var(--passflow-font-family);
 }
 
 .passflow-user-recovery__title {
