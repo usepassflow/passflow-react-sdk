@@ -1,4 +1,13 @@
 export * from './anti-bot';
+export {
+  type AuthLevel,
+  AuthLevelBadge,
+  type AuthLevelBadgeProps,
+  type AuthLevelBadgeSize,
+  type AuthLevelName,
+  type AuthLevelValue,
+  authLevelFromAcr,
+} from './auth-level-badge';
 export { Button } from './button';
 export { ContinuingStatus, type ContinuingStatusProps } from './continuing-status';
 export { CountryFlag, type CountryFlagProps } from './country-flag';
