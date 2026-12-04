@@ -4,12 +4,8 @@ import { serverErrorStatusFrom } from '@/utils/auth-error';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
-/**
- * A trusted device as the server sends it. Core's type has no `trusted` flag,
- * but core passes the server's object through, so the flag is there when the
- * server sends it.
- */
-export type TrustedDevice = TwoFactorTrustedDevice & { trusted?: boolean };
+/** A device of the user's on this app, as core returns it. */
+export type TrustedDevice = TwoFactorTrustedDevice;
 
 /** How far the last `revokeAll` got: `revoked` of the `total` devices it started with. */
 export type TrustedDevicesRevokeAllResult = { revoked: number; total: number };

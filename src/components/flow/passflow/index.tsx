@@ -1,4 +1,5 @@
 import { type FC, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { PushApprovalFlow } from '@/components/flow/push-approval';
 import { TwoFactorSetupFlow } from '@/components/flow/two-factor-setup';
 import { TwoFactorSetupMagicLinkFlow } from '@/components/flow/two-factor-setup-magic-link';
 import { TwoFactorVerifyFlow } from '@/components/flow/two-factor-verify';
@@ -301,6 +302,8 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
       );
     case 'two_factor_setup_magic_link':
       return <TwoFactorSetupMagicLinkFlow token={match.params.token ?? ''} signInPath={paths.signin} />;
+    case 'push_approval':
+      return <PushApprovalFlow />;
   }
 };
 

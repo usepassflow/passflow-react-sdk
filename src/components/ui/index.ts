@@ -24,6 +24,7 @@ export {
 export * from './login-screen';
 export * from './popover';
 export * from './providers-box';
+export * from './push-enrolment';
 export { Spinner, type SpinnerProps, type SpinnerSize } from './spinner';
 export { Switch } from './switch';
 export * from './trusted-devices';

@@ -100,6 +100,13 @@ type PassflowProviderProps = PassflowConfig & {
    * provider mounts.
    */
   antiBotWorkerUrl?: PassflowConfig['antiBotWorkerUrl'];
+  /**
+   * Device-key proofs at sign-in and refresh, automatic key enrolment after a second factor, and the
+   * sign-out on a reused key (all done by `@passflow/core`). Push sign-in approval needs it on the
+   * page that approves and the page that turns approvals on. Default false. Read once, when the
+   * provider mounts: changing it later has no effect. Ignored in BFF mode.
+   */
+  deviceKey?: PassflowConfig['deviceKey'];
   children: ReactNode;
   navigate?: NavigateFunction;
   router?: RouterType;
@@ -967,6 +974,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     refreshCoordination: config.refreshCoordination,
     refreshStrikes: config.refreshStrikes,
     antiBotWorkerUrl: config.antiBotWorkerUrl,
+    deviceKey: config.deviceKey,
   }));
 
   // OIDC AuthFlow integration: the interceptor injects

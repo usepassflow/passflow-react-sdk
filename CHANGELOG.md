@@ -2,6 +2,23 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.47.0] - 2026-12-05
+
+Needs `@passflow/core` 0.43.1.
+
+### Added
+
+- `deviceKey` on `PassflowProvider` reaches `@passflow/core`: proofs by a browser key at sign-in and refresh, the key enrolled after a second factor, and a sign-out when the server says the key was reused. Off by default, read once when the provider mounts. `PassflowFlow` and `TwoFactorVerifyFlow` use the provider's setting.
+- Sign-in approval by push (`push_webpush`). When the challenge asks for it, `TwoFactorVerifyFlow` (and `PassflowFlow`) shows the 6-digit number to type on the other browser, a countdown, and **Use another way**. It finishes the sign-in once the request is approved. A refused request explains it and starts the sign-in again. An expired one offers **Send a new request** or another way.
+- `PushApprovalFlow`, also at `/push-approval` in `PassflowFlow`, is the page the notification opens. It shows where the sign-in comes from, takes the number, and answers **Approve** or **This wasn't me**. It also shows a wrong number with the tries left, an expired request, and a request already answered. It needs no session; it signs with the browser's device key.
+- `PushEnrolment` turns approvals on for this browser. It asks for notification permission, subscribes with the app's VAPID key and registers the browser. When the server wants a fresh second factor, it opens the step-up prompt and tries once more. A browser that is already on offers **Turn on again**, which registers it afresh when the server no longer sends it requests. `PushEnrolmentView` draws its states for a custom UI.
+- The service worker that shows the notification and opens the approval page ships as `@passflow/react/passflow-push-sw.js` and as the `PASSFLOW_PUSH_SERVICE_WORKER` string. By default it registers with the folder it is served from, so a worker served at the root replaces an app's own root worker. Pass `serviceWorkerScope` to `PushEnrolment` to give it its own scope. See "Sign-in approvals (push)" in the README.
+
+### Changed
+
+- `push_webpush` is listed with the other ways to sign in on the two-factor method list.
+- `TrustedDevice` is core's `TwoFactorTrustedDevice`, where `trusted` is always set and `expires_at` is absent on a device without a grant. `TrustedDevices` shows `trusted` as the server sends it; it no longer counts a device without the flag as trusted.
+
 ## [0.46.0] - 2026-12-05
 
 ### Added

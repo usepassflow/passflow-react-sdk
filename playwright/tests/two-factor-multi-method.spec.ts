@@ -23,7 +23,8 @@ const hint = 'h***@example.com';
 const passkeyNotUsed = "The passkey wasn't used. Try again or use another way.";
 const passkeyRejected = "That passkey didn't work. Try again or use another way.";
 const switchLimited = 'Too many changes of method. This one still works, or try another way later.';
-const unsupported = ['push_fcm', 'push_webpush'];
+// REQ-3: Web Push is usable even when this browser has no WebAuthn support.
+const unsupported = ['push_fcm'];
 const useAnotherWay = (page: Page) => page.getByRole('button', { name: 'Use another way', exact: true });
 const options = (page: Page) => page.getByRole('list', { name: 'Other ways to sign in' });
 const totp = (page: Page) => page.getByRole('textbox', { name: 'Verification code', exact: true });
@@ -107,7 +108,7 @@ for (const webAuthn of [true, false]) {
       page,
       answer('totp', {
         suggested_method: 'passkey',
-        alternative_methods: ['recovery_codes', 'email_otp', 'sms_otp', ...unsupported, 'totp', 'passkey'],
+        alternative_methods: ['recovery_codes', 'email_otp', 'sms_otp', ...unsupported, 'push_webpush', 'totp', 'passkey'],
       }),
     );
     await signInToFactor(page);
@@ -116,8 +117,8 @@ for (const webAuthn of [true, false]) {
 
     await expect(options(page).getByRole('button')).toHaveText(
       webAuthn
-        ? [/^Passkey/i, /^Recovery code/i, /^Email code/i, /^Text message code/i]
-        : [/^Recovery code/i, /^Email code/i, /^Text message code/i],
+        ? [/^Passkey/i, /^Recovery code/i, /^Email code/i, /^Text message code/i, /^Approve on another browser/i]
+        : [/^Recovery code/i, /^Email code/i, /^Text message code/i, /^Approve on another browser/i],
     );
   });
 }
@@ -309,7 +310,7 @@ for (const usable of [true, false]) {
     await signInToFactor(page);
     if (usable) {
       await expect(screen(page, 'methods')).toBeVisible();
-      await expect(options(page).getByRole('button')).toHaveText([/^Authenticator app/i]);
+      await expect(options(page).getByRole('button')).toHaveText([/^Authenticator app/i, /^Approve on another browser/i]);
       await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
     } else {
       await expect(screen(page, 'unavailable')).toContainText(

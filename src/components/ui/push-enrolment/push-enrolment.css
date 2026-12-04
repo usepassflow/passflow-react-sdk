@@ -1,0 +1,48 @@
+/*
+ * The sign-in approvals card. Buttons are `Button`, notices are `LoginAlert`, the ring is `Spinner`; this file
+ * only lays them out on a card surface.
+ */
+
+.passflow-push-enrolment {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--passflow-spacing-3);
+  width: 100%;
+  padding: var(--passflow-spacing-4);
+  border: 1px solid var(--passflow-divider-color);
+  border-radius: var(--passflow-radius);
+  background-color: var(--passflow-card-color);
+  color: var(--passflow-text-color);
+  font-family: var(--passflow-font-family);
+}
+
+.passflow-push-enrolment__heading {
+  margin: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-body-1);
+  font-weight: var(--passflow-semibold);
+}
+
+.passflow-push-enrolment__checking {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--passflow-spacing-3);
+}
+
+.passflow-push-enrolment__text {
+  margin: 0;
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-body-2);
+}
+
+.passflow-push-enrolment__success {
+  display: flex;
+  align-items: center;
+  gap: var(--passflow-spacing-1);
+  color: var(--passflow-success);
+  font-size: var(--passflow-body-2);
+  font-weight: var(--passflow-medium);
+}

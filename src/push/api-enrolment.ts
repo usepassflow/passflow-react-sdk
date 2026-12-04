@@ -1,0 +1,118 @@
+import { type Passflow, parseUpgradeChallenge } from '@passflow/core';
+import type { DeviceProofSigner } from './core-bridge';
+import { type PushHttpAnswer, pushErrorId, pushRequest } from './transport';
+
+const DEVICE_CHALLENGE_PATH = '/auth/device/challenge';
+const PUSH_DEVICE_PATH = '/user/device/push';
+
+const ERROR_STEP_UP_REQUIRED = 'error.2fa.push.step_up_required';
+const ERROR_METHOD_NOT_ENABLED = 'error.2fa.method.not_enabled';
+const ERROR_NOT_CONFIGURED = 'error.2fa.push.not_configured';
+const ERROR_EMAIL_REQUIRED = 'error.2fa.push.email_required';
+const ERROR_SUBSCRIPTION_INVALID = 'error.2fa.push.subscription_invalid';
+const ERROR_DEVICE_LIMIT = 'error.2fa.push.device_limit';
+const ERROR_DEVICE_ID_REQUIRED = 'error.device.id.required';
+const ERROR_DEVICE_KEY_REQUIRED = 'error.device.key.required';
+const ERROR_DEVICE_PROOF_INVALID = 'error.device.proof.invalid';
+const ERROR_DEVICE_KEY_REUSED = 'error.device.key.reused';
+
+const CANNOT_ENROL_ERRORS = new Set([
+  ERROR_DEVICE_ID_REQUIRED,
+  ERROR_DEVICE_KEY_REQUIRED,
+  ERROR_DEVICE_PROOF_INVALID,
+  ERROR_DEVICE_KEY_REUSED,
+]);
+
+const DEFAULT_STEP_UP_ACR = '2';
+const DEFAULT_STEP_UP_MAX_AGE = 600;
+
+/** The app's VAPID public key, or undefined when push approvals are off for the app or settings can't be read. */
+export const readVapidKey = async (passflow: Passflow): Promise<string | undefined> => {
+  try {
+    const settings = (await passflow.getAppSettings()) as { push?: { webpush_vapid_public_key?: unknown } } | undefined;
+    const key = settings?.push?.webpush_vapid_public_key;
+    return typeof key === 'string' && key.length > 0 ? key : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+export type PushEnrolResult =
+  | { kind: 'enrolled' }
+  | { kind: 'step-up'; acrValues: string; maxAge: number }
+  | { kind: 'cannot-enrol' }
+  | { kind: 'not-enabled' }
+  | { kind: 'email-required' }
+  | { kind: 'subscription-invalid' }
+  | { kind: 'device-limit' }
+  | { kind: 'rate-limited' }
+  | { kind: 'failed' };
+
+const stepUpFrom = (answer: PushHttpAnswer): PushEnrolResult => {
+  const challenge = parseUpgradeChallenge(403, (name) => answer.headers?.get(name), answer.body);
+  return {
+    kind: 'step-up',
+    acrValues: challenge?.acrValues ?? DEFAULT_STEP_UP_ACR,
+    maxAge: challenge?.maxAge ?? DEFAULT_STEP_UP_MAX_AGE,
+  };
+};
+
+const resultOf = (answer: PushHttpAnswer): PushEnrolResult => {
+  if (answer.status === 204 || answer.status === 200) return { kind: 'enrolled' };
+  const errorId = pushErrorId(answer);
+  if (answer.status === 403 && errorId === ERROR_STEP_UP_REQUIRED) return stepUpFrom(answer);
+  if (errorId && CANNOT_ENROL_ERRORS.has(errorId)) return { kind: 'cannot-enrol' };
+  if (errorId === ERROR_METHOD_NOT_ENABLED || errorId === ERROR_NOT_CONFIGURED || answer.status === 501) {
+    return { kind: 'not-enabled' };
+  }
+  if (errorId === ERROR_EMAIL_REQUIRED) return { kind: 'email-required' };
+  if (errorId === ERROR_SUBSCRIPTION_INVALID) return { kind: 'subscription-invalid' };
+  if (errorId === ERROR_DEVICE_LIMIT) return { kind: 'device-limit' };
+  if (answer.status === 429) return { kind: 'rate-limited' };
+  return { kind: 'failed' };
+};
+
+/** A device challenge answer without a challenge: a mapped server error, or this browser can't enrol. */
+const challengeFailure = (answer: PushHttpAnswer): PushEnrolResult =>
+  answer.status >= 200 && answer.status < 300 ? { kind: 'cannot-enrol' } : resultOf(answer);
+
+/**
+ * Registers this browser's push subscription for sign-in approvals: a one-use device challenge, a `push_enrol` proof over
+ * it, then `PUT /user/device/push`. Never throws; every answer maps to a result.
+ */
+export const enrolPush = async (
+  passflow: Passflow,
+  subscription: PushSubscriptionJSON,
+  applicationServerKey: string,
+  sign: DeviceProofSigner,
+): Promise<PushEnrolResult> => {
+  const challengeAnswer = await pushRequest(passflow, 'POST', DEVICE_CHALLENGE_PATH, {});
+  const challenge = challengeAnswer.body.challenge;
+  if (typeof challenge !== 'string' || challenge.length === 0) return challengeFailure(challengeAnswer);
+
+  const proof = await sign('push_enrol', challenge);
+  if (!proof) return { kind: 'cannot-enrol' };
+
+  let accessToken: string | undefined;
+  try {
+    accessToken = (await passflow.getTokensWithRefresh())?.access_token;
+  } catch {
+    accessToken = undefined;
+  }
+
+  const answer = await pushRequest(
+    passflow,
+    'PUT',
+    PUSH_DEVICE_PATH,
+    {
+      subscription: {
+        endpoint: subscription.endpoint,
+        keys: { p256dh: subscription.keys?.p256dh, auth: subscription.keys?.auth },
+      },
+      application_server_key: applicationServerKey,
+      proof,
+    },
+    accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+  );
+  return resultOf(answer);
+};

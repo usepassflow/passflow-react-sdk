@@ -216,7 +216,7 @@ describe('useTwoFactorChallenge', () => {
       webauthn_options: webauthn_options as TwoFactorChallengeResponse['webauthn_options'],
     });
 
-  it.each([true, false])('filters offered alternatives with WebAuthn support = %s', async (webAuthn) => {
+  it.each([true, false])('REQ-3 offers web push regardless of WebAuthn support = %s', async (webAuthn) => {
     vi.stubGlobal('PublicKeyCredential', webAuthn ? class {} : undefined);
     const result = await startWith(
       challenge({
@@ -226,7 +226,9 @@ describe('useTwoFactorChallenge', () => {
     );
 
     expect(result.current.offeredMethods).toEqual(
-      webAuthn ? ['passkey', 'recovery_codes', 'email_otp', 'sms_otp'] : ['recovery_codes', 'email_otp', 'sms_otp'],
+      webAuthn
+        ? ['passkey', 'recovery_codes', 'email_otp', 'sms_otp', 'push_webpush']
+        : ['recovery_codes', 'email_otp', 'sms_otp', 'push_webpush'],
     );
   });
 

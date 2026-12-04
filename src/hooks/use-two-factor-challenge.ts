@@ -7,7 +7,10 @@ import { classifyTwoFactorError } from '@/utils/classify-two-factor-error';
 import { usePassflow } from './use-passflow';
 
 /** A second factor the sign-in screen can take. */
-export type TwoFactorSignInMethod = Extract<TwoFactorMethod, 'totp' | 'email_otp' | 'sms_otp' | 'passkey' | 'recovery_codes'>;
+export type TwoFactorSignInMethod = Extract<
+  TwoFactorMethod,
+  'totp' | 'email_otp' | 'sms_otp' | 'passkey' | 'push_webpush' | 'recovery_codes'
+>;
 
 /** `prompting`: the browser is asking for the passkey. `verifying`: the server is checking the answer. */
 export type TwoFactorPasskeyPhase = 'idle' | 'prompting' | 'verifying';
@@ -62,11 +65,15 @@ export const challengeMethods = (challenge: TwoFactorChallengeResponse | null): 
     ? [...new Set([challenge.suggested_method ?? challenge.method, challenge.method, ...(challenge.alternative_methods ?? [])])]
     : [];
 
-/** Whether the sign-in screen can take the method in this browser. */
+/**
+ * Whether the sign-in screen can take the method in this browser. A push approval needs nothing of this browser: the
+ * user answers it on another one.
+ */
 export const isSignInMethod = (method: TwoFactorMethod): method is TwoFactorSignInMethod =>
   method === 'totp' ||
   method === 'email_otp' ||
   method === 'sms_otp' ||
+  method === 'push_webpush' ||
   method === 'recovery_codes' ||
   (method === 'passkey' && typeof window !== 'undefined' && Boolean(window.PublicKeyCredential));
 

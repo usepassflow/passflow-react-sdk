@@ -20,7 +20,7 @@ const toRow = (device: TrustedDevice): TrustedDeviceRow => {
     name,
     platform,
     lastSeen: `Last seen ${dateFormat.format(new Date(device.last_used_at ?? device.created_at))}`,
-    trusted: device.trusted ?? true,
+    trusted: device.trusted,
     current: device.current,
   };
 };

@@ -38,4 +38,7 @@ export const routes = {
   two_factor_setup_magic_link: {
     path: '/two-factor-setup-magic-link/:token',
   },
+  push_approval: {
+    path: '/push-approval',
+  },
 };
