@@ -2,6 +2,13 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.45.0] - 2026-12-04
+
+### Added
+
+- `AuthLevelBadge` shows how strong the session's sign-in is: three ascending bars, the first ones filled, and the level's name. The four levels are None, Single-factor, Multi-factor and Hardware-bound, read from the access token's `acr` claim ("0" to "3"). A higher claim shows as Hardware-bound, and anything unreadable shows as None. Pass `level` (0–3) or the raw `acr`, `size` (`small` inline or `large` for a profile or security page) and `showName` (default `true`). The badge is one image named "Sign-in strength: <name>", and the name stays when `showName` is `false`.
+- `useAuthLevel()` returns the current session's level and re-renders on sign-in, sign-up, refresh (step-up included), sign-out and session expiry. `readAuthLevel(passflow)` reads it once, outside React. `authLevelFromAcr(acr)` is the mapping both use.
+
 ## [0.44.0] - 2026-12-04
 
 ### Added
