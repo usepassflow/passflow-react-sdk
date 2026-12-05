@@ -162,12 +162,14 @@ type PassflowProviderProps = PassflowConfig & {
  *   - /auth/2fa/*                      — second-factor verify
  *   - /auth/validate                   — emailed sign-up / sign-in code
  *   - /auth/federated/start            — federated start (callback is server)
+ *   - /auth/federated/native/start|complete — Google sign-in through the
+ *                                        browser's picker
  *   - /auth/session/exchange           — RFC 8693-style session exchange
  *                                        (ADR-2; activated on Leg 2 of
  *                                        OIDC two-step flows)
  */
 export const AUTH_ENDPOINT_PATTERN =
-  /\/auth\/(login|register|passwordless\/(start|complete)|passkey|2fa|validate|session\/exchange)\b|\/auth\/federated\/start\b/;
+  /\/auth\/(login|register|passwordless\/(start|complete)|passkey|2fa|validate|session\/exchange)\b|\/auth\/federated\/(start|native)\b/;
 
 /**
  * The passwordless status poll. Under a parent, the approved answer is `{ redirect_url }`, which the interceptor

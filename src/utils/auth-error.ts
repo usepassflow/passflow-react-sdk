@@ -30,6 +30,10 @@ const AUTH_ERROR_COPY: Record<AuthFlow, Record<AuthOperation, AuthUiError>> = {
       message: "We couldn't complete passkey sign-in. Try again or use another sign-in method.",
       scope: 'form',
     },
+    'google-native': {
+      message: "We couldn't sign you in with Google. Try again or use another sign-in method.",
+      scope: 'form',
+    },
   },
   'sign-up': {
     password: {
@@ -42,6 +46,10 @@ const AUTH_ERROR_COPY: Record<AuthFlow, Record<AuthOperation, AuthUiError>> = {
     },
     passkey: {
       message: "We couldn't create your account with a passkey. Try again or choose another method.",
+      scope: 'form',
+    },
+    'google-native': {
+      message: "We couldn't sign you in with Google. Try again or use another sign-in method.",
       scope: 'form',
     },
   },
@@ -98,6 +106,8 @@ export const SERVER_MESSAGE_ERROR_IDS: ReadonlySet<string> = new Set([
   'error.federated.connection.email_not_verified',
   'error.federated.connection.identity_mismatch',
   'error.federated.connection.reauthentication_required',
+  // A Google sign-in through the browser's picker that can only succeed when started again.
+  'error.federated.native.start_again',
   passwordChangeRequiredErrorId,
   emailSharedUnverifiedErrorId,
 ]);

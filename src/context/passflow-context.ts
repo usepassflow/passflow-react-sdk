@@ -32,6 +32,13 @@ export type PassflowContextType = {
   state: PassflowState;
   dispatch: Dispatch<PassflowAction>;
   passflow: Passflow;
+  /** `false` keeps the redirect for every Google click: the page's origin is not one the Google client allows. */
+  googleNative?: boolean;
+  /**
+   * The page loaded as a landing (a second-factor token, tokens or a `?code=` in its URL), read before core cleaned
+   * the URL. Fixed for the provider's life.
+   */
+  landed?: boolean;
 };
 
 export const initialState: PassflowState = {

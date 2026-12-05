@@ -51,8 +51,15 @@ export type UseProviderProps = (
   ) => void;
 };
 
-export const useProvider: UseProviderProps = (redirectUrl, createTenant, federatedLanding = 'app') => {
-  const passflow = usePassflow();
+/**
+ * Builds the body of a federated start from the provider's context and the page URL: the redirect, scopes, tenant
+ * creation, a Simple-mode state and the URL's parent challenge. The redirect and the native Google sign-in share it.
+ */
+export const useFederatedStartPayload = (
+  redirectUrl?: string,
+  createTenant?: boolean,
+  federatedLanding: FederatedLanding = 'app',
+) => {
   const context = useContext(PassflowContext);
   const appId = context?.state.appId;
   const landsOnLoginPage =
@@ -81,6 +88,13 @@ export const useProvider: UseProviderProps = (redirectUrl, createTenant, federat
       ...payload,
       ...(loginHint ? { login_hint: loginHint } : {}),
     }) as PassflowFederatedAuthPayload;
+
+  return startPayload;
+};
+
+export const useProvider: UseProviderProps = (redirectUrl, createTenant, federatedLanding = 'app') => {
+  const passflow = usePassflow();
+  const startPayload = useFederatedStartPayload(redirectUrl, createTenant, federatedLanding);
 
   const federatedWithPopup = (
     provider: FederatedProvider,

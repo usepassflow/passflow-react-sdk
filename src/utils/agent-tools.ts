@@ -50,6 +50,7 @@ export const AGENT_TOOL_TEXT = {
     `A code was sent to ${identifier}. Ask the user for it, then call complete_passwordless with challenge_id "${challengeId}" and the code.`,
   linkSent: (identifier: string) => `A sign-in link was sent to ${identifier}. The user must open it to finish.`,
   social: (provider: string) => `Opening ${provider} sign-in. The user finishes it on the provider's page.`,
+  signInInProgress: 'A sign-in is already in progress.',
   passkey: 'Ask the user to click the passkey button on the page. A passkey sign-in cannot be started by an agent.',
   statusSignedIn: 'Signed in.',
   statusSignedOut: 'Not signed in.',
