@@ -25,6 +25,8 @@ export function installPicker(net: Network, hold = false) {
     Object.defineProperty(navigator, name, { configurable: true, value });
   }
   set('userActivation', { isActive: true });
+  // The native picker is offered only from Chromium 132 on.
+  set('userAgentData', { brands: [{ brand: 'Chromium', version: '132' }] });
   set('credentials', {
     get: async ({ signal, identity }: Options) => {
       const { mode, providers } = identity;
