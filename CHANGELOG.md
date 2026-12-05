@@ -2,6 +2,12 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.48.1] - 2026-12-05
+
+### Fixed
+
+- `usePushEnrolment`, `usePushApproval` and `usePushWait` are exported from `@passflow/react`, with their types: `UsePushEnrolmentReturn`, `PushEnrolmentStatus`, `UsePushApprovalReturn`, `PushApprovalView`, `PushApprovalInfo`, `PushApprovalState`, `UsePushWaitReturn` and `PushWaitState`. Their declarations shipped in 0.47.0 and 0.48.0, but the package root did not export them, so an app could not import them.
+
 ## [0.48.0] - 2026-12-05
 
 Needs `@passflow/core` 0.46.0 and a Passflow server v0.138.0 or later.
