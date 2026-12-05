@@ -1,6 +1,6 @@
 /*
  * The sign-in approvals card. Buttons are `Button` in a `LoginActionStack`, notices are `LoginAlert`, the ring is
- * `Spinner`; this file only lays them out, centred, on a card surface.
+ * `Spinner`; this file only lays them out, centred, on a card surface, and sets the text lines.
  */
 
 .passflow-push-enrolment {
@@ -11,7 +11,6 @@
   gap: var(--passflow-spacing-3);
   width: 100%;
   padding: var(--passflow-spacing-4);
-  border: 1px solid var(--passflow-divider-color);
   border-radius: var(--passflow-radius);
   background-color: var(--passflow-card-color);
   color: var(--passflow-text-color);
@@ -63,7 +62,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--passflow-spacing-3);
-  padding: var(--passflow-spacing-2) 0;
+  padding: var(--passflow-spacing-3) 0;
 }
 
 .passflow-push-enrolment__browser + .passflow-push-enrolment__browser {
@@ -86,12 +85,12 @@
 
 .passflow-push-enrolment__browser-meta {
   color: var(--passflow-secondary-text-color);
-  font-size: var(--passflow-caption);
+  font-size: var(--passflow-body-2);
 }
 
 .passflow-push-enrolment__browser-name {
   min-width: 0;
   color: var(--passflow-text-color);
-  font-size: var(--passflow-body-2);
-  font-weight: var(--passflow-medium);
+  font-size: var(--passflow-body-1);
+  font-weight: var(--passflow-semibold);
 }

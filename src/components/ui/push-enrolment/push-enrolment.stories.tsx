@@ -155,7 +155,7 @@ export const DeviceLimit: Story = {
     );
     const list = canvas.getByRole('list', { name: 'Browsers with sign-in approvals' });
     await expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-    await expect(within(canvas.getByTestId('push-browser-d3')).getByText('Last seen Oct 2, 2026')).toBeVisible();
+    await expect(within(canvas.getByTestId('push-browser-d3')).getByText('macOS · Last seen Oct 2, 2026')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Turn off Safari, iOS, Last seen Nov 28, 2026' }));
     await expect(onTurnOff).toHaveBeenCalledTimes(1);
     await expect(onTurnOff).toHaveBeenLastCalledWith('d2');

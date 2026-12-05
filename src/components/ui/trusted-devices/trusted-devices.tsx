@@ -222,11 +222,17 @@ export const TrustedDevicesView: FC<TrustedDevicesViewProps> = ({ state, title, 
     {state.kind === 'loading' ? (
       <>
         <Spinner />
-        <LoginAlert tone='info' message={state.message} />
+        <p className='passflow-trusted-devices__text' role='status'>
+          {state.message}
+        </p>
       </>
     ) : null}
 
-    {state.kind === 'empty' ? <LoginAlert tone='info' message={state.message} /> : null}
+    {state.kind === 'empty' ? (
+      <p className='passflow-trusted-devices__text' role='status'>
+        {state.message}
+      </p>
+    ) : null}
 
     {state.kind === 'failed' ? (
       <>

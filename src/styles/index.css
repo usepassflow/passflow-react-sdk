@@ -344,10 +344,12 @@ body {
   border-color: var(--passflow-primary-color);
 }
 
+/* A disabled row fades as a whole, so it dims against any theme's surface. */
 .passflow-button--option:disabled {
   cursor: not-allowed;
   background-color: var(--passflow-card-color);
   border-color: var(--passflow-input-border-color);
+  opacity: 0.5;
 }
 
 .passflow-button__option-label {
@@ -360,11 +362,6 @@ body {
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-normal);
   color: var(--passflow-secondary-text-color);
-}
-
-.passflow-button--option:disabled .passflow-button__option-label,
-.passflow-button--option:disabled .passflow-button__option-hint {
-  color: var(--passflow-grey-two);
 }
 
 /* `link` — an action set in running text ("Lost your device? Use recovery
@@ -390,9 +387,10 @@ body {
   text-decoration: underline;
 }
 
+/* A disabled link keeps the link colour and fades, so it is dimmer than an enabled one in every theme. */
 .passflow-button--link:disabled {
   cursor: not-allowed;
-  color: var(--passflow-grey-two);
+  opacity: 0.5;
   text-decoration: none;
 }
 

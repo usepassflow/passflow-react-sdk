@@ -1,6 +1,6 @@
 /*
- * The card surface, layout and the status line. The actions are `Button`, the messages
- * `LoginAlert` and the ring `Spinner`; their looks live in their own files.
+ * The card surface, layout, the status line and the line a loading or empty list shows. The actions are
+ * `Button`, the messages `LoginAlert` and the ring `Spinner`; their looks live in their own files.
  * The 1px row divider is a hairline, the same width every other divider and
  * outline in this library uses.
  */
@@ -24,6 +24,13 @@
   color: var(--passflow-text-color);
   font-size: var(--passflow-h2);
   font-weight: var(--passflow-bold);
+  text-align: center;
+}
+
+.passflow-trusted-devices__text {
+  margin: 0;
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-body-2);
   text-align: center;
 }
 

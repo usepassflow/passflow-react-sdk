@@ -63,10 +63,10 @@ const DeviceLimit: FC<{ state: Extract<PushEnrolmentViewState, { kind: 'device-l
             return (
               <li key={browser.id} className='passflow-push-enrolment__browser' data-testid={`push-browser-${browser.id}`}>
                 <span className='passflow-push-enrolment__browser-details'>
-                  <span className='passflow-push-enrolment__browser-name'>
-                    {browser.name} · {browser.platform}
+                  <span className='passflow-push-enrolment__browser-name'>{browser.name}</span>
+                  <span className='passflow-push-enrolment__browser-meta'>
+                    {browser.platform} · {browser.lastSeen}
                   </span>
-                  <span className='passflow-push-enrolment__browser-meta'>{browser.lastSeen}</span>
                 </span>
                 <span className='passflow-push-enrolment__browser-action'>
                   <Button
@@ -96,7 +96,9 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
       return (
         <div className='passflow-push-enrolment__checking'>
           <Spinner />
-          <LoginAlert tone='info' message={copy.checking} />
+          <p className='passflow-push-enrolment__text' role='status'>
+            {copy.checking}
+          </p>
         </div>
       );
     case 'unsupported':

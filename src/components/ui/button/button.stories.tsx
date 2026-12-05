@@ -77,6 +77,7 @@ export const Link: Story = {
   ),
 };
 
+/** A link that cannot be used right now: it keeps the link colour and fades. */
 export const LinkDisabled: Story = {
   args: { variant: 'link', size: 'small', children: 'Use recovery code', disabled: true },
   render: (args) => (
@@ -84,6 +85,28 @@ export const LinkDisabled: Story = {
       Lost your device? <Button {...args} />
     </p>
   ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: 'Use recovery code' })).toBeDisabled();
+  },
+};
+
+/** The disabled link beside an enabled one on the dark theme: the disabled one is the dimmer of the two. */
+export const LinkDisabledDark: Story = {
+  args: { variant: 'link', size: 'small', children: 'Use recovery code', disabled: true },
+  globals: { theme: 'Dark' },
+  render: (args) => (
+    <p>
+      <Button {...args} disabled={false}>
+        Resend code
+      </Button>{' '}
+      <Button {...args} />
+    </p>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Resend code' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Use recovery code' })).toBeDisabled();
+  },
 };
 
 export const Dark: Story = {
