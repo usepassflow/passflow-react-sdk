@@ -68,7 +68,7 @@ describe('signed-in push registration', () => {
     [400, 'error.device.proof.invalid', 'cannot-enrol'],
     [401, 'error.device.key.reused', 'cannot-enrol'],
     [400, 'error.2fa.push.email_required', 'email-required'],
-    [400, 'error.2fa.push.subscription_invalid', 'subscription-invalid'],
+    [400, 'error.2fa.push.subscription.invalid', 'subscription-invalid'],
     [409, 'error.2fa.push.device_limit', 'device-limit'],
     [501, 'error.2fa.push.not_configured', 'not-enabled'],
     [429, 'rate', 'rate-limited'],

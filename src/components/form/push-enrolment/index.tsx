@@ -1,6 +1,8 @@
 import type { FC } from 'react';
 import { PushEnrolmentView, type PushEnrolmentViewState } from '@/components/ui';
 import { type PushEnrolmentStatus, usePushEnrolment } from '@/hooks/use-push-enrolment';
+import { describeUserAgent } from '@/utils/describe-user-agent';
+import { lastSeenLabel } from '@/utils/last-seen';
 
 export type PushEnrolmentProps = {
   /**
@@ -18,14 +20,36 @@ export type PushEnrolmentProps = {
   testId?: string;
 };
 
-const viewStateOf = (status: PushEnrolmentStatus, turnOn: () => void): PushEnrolmentViewState => {
+const viewStateOf = (
+  status: PushEnrolmentStatus,
+  turnOn: () => void,
+  turnOff: (deviceId?: string) => void,
+): PushEnrolmentViewState => {
   switch (status.kind) {
     case 'idle':
       return { kind: 'idle', onTurnOn: turnOn };
     case 'permission-denied':
       return { kind: 'permission-denied', onRetry: turnOn };
     case 'enrolled':
-      return { kind: 'enrolled', onTurnOnAgain: turnOn };
+      return {
+        kind: 'enrolled',
+        onTurnOnAgain: turnOn,
+        onTurnOff: () => turnOff(),
+        turningOff: status.turningOff,
+        error: status.error,
+      };
+    case 'device-limit':
+      return {
+        kind: 'device-limit',
+        browsers: status.browsers.map((device) => ({
+          id: device.id,
+          ...describeUserAgent(device.user_agent),
+          lastSeen: lastSeenLabel(device),
+        })),
+        onTurnOff: turnOff,
+        turningOff: status.turningOff,
+        error: status.error,
+      };
     case 'step-up':
       return { kind: 'step-up', onConfirm: turnOn };
     case 'error':
@@ -36,8 +60,9 @@ const viewStateOf = (status: PushEnrolmentStatus, turnOn: () => void): PushEnrol
 };
 
 /**
- * Lets a signed-in user turn on sign-in approvals in this browser: later sign-ins can be approved here by typing the
- * number the sign-in screen shows.
+ * Lets a signed-in user turn sign-in approvals on or off in this browser: later sign-ins can be approved here by typing
+ * the number the sign-in screen shows. When approvals are on in as many browsers as allowed, it lists them so the user
+ * can turn them off in one.
  *
  * Needs:
  * - a signed-in user;
@@ -50,6 +75,6 @@ const viewStateOf = (status: PushEnrolmentStatus, turnOn: () => void): PushEnrol
  *   the folder the worker is served from. See "Sign-in approvals (push)" in the README.
  */
 export const PushEnrolment: FC<PushEnrolmentProps> = ({ serviceWorkerUrl, serviceWorkerScope, testId }) => {
-  const { status, turnOn } = usePushEnrolment(serviceWorkerUrl, serviceWorkerScope);
-  return <PushEnrolmentView state={viewStateOf(status, turnOn)} testId={testId} />;
+  const { status, turnOn, turnOff } = usePushEnrolment(serviceWorkerUrl, serviceWorkerScope);
+  return <PushEnrolmentView state={viewStateOf(status, turnOn, turnOff)} testId={testId} />;
 };

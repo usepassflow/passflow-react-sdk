@@ -1,11 +1,16 @@
+import type { TwoFactorTrustedDevice } from '@passflow/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { enrolPush, type PushEnrolResult, readVapidKey } from '@/push/api-enrolment';
+import { enrolPush, type PushEnrolResult, readVapidKey, turnOffDevicePush } from '@/push/api-enrolment';
 import { getDeviceProofSigner } from '@/push/core-bridge';
 import { pushEnrolmentErrors } from '@/push/messages/enrolment';
+import { serverErrorStatusFrom } from '@/utils/auth-error';
 import { usePassflow } from './use-passflow';
 import { useUpgrade } from './use-upgrade';
 
-/** Where turning on sign-in approvals in this browser stands. `error` says whether trying again can help. */
+/**
+ * Where sign-in approvals in this browser stand. `error` says whether trying again can help. The `error` of `enrolled`
+ * and `device-limit` says why turning approvals off failed.
+ */
 export type PushEnrolmentStatus =
   | { kind: 'checking' }
   | { kind: 'unsupported' }
@@ -14,14 +19,20 @@ export type PushEnrolmentStatus =
   | { kind: 'working' }
   | { kind: 'permission-denied' }
   | { kind: 'step-up' }
-  | { kind: 'enrolled' }
-  | { kind: 'device-limit' }
+  | { kind: 'enrolled'; turningOff?: boolean; error?: string }
+  /** `browsers` are the user's devices with approvals on; empty when they could not be read. */
+  | { kind: 'device-limit'; browsers: readonly TwoFactorTrustedDevice[]; turningOff?: string; error?: string }
   | { kind: 'error'; message: string; canRetry: boolean };
 
 export type UsePushEnrolmentReturn = {
   status: PushEnrolmentStatus;
   /** Asks for notification permission, subscribes this browser and registers it with Passflow. */
   turnOn: () => void;
+  /**
+   * Turns sign-in approvals off: in this browser without `deviceId`, from `enrolled`; in the given browser from
+   * `device-limit`, after which this browser can be turned on.
+   */
+  turnOff: (deviceId?: string) => void;
 };
 
 const isPushSupported = (): boolean =>
@@ -42,12 +53,29 @@ const base64UrlToBytes = (value: string): Uint8Array<ArrayBuffer> => {
   return bytes;
 };
 
-const statusOf = (result: Exclude<PushEnrolResult, { kind: 'step-up' }>): PushEnrolmentStatus => {
+/** The user's devices with approvals on, or none when the list can't be read. */
+const pushBrowsers = async (passflow: ReturnType<typeof usePassflow>): Promise<TwoFactorTrustedDevice[]> => {
+  try {
+    return (await passflow.getTrustedDevices()).filter((device) => device.push_approval);
+  } catch {
+    return [];
+  }
+};
+
+/** Turns approvals off on the server; a device the server no longer knows has none. */
+const removePush = async (passflow: ReturnType<typeof usePassflow>, deviceId: string): Promise<boolean> => {
+  try {
+    await turnOffDevicePush(passflow, deviceId);
+    return true;
+  } catch (error) {
+    return serverErrorStatusFrom(error) === 404;
+  }
+};
+
+const statusOf = (result: Exclude<PushEnrolResult, { kind: 'step-up' | 'device-limit' }>): PushEnrolmentStatus => {
   switch (result.kind) {
     case 'enrolled':
       return { kind: 'enrolled' };
-    case 'device-limit':
-      return { kind: 'device-limit' };
     case 'not-enabled':
       return { kind: 'unavailable' };
     case 'cannot-enrol':
@@ -140,11 +168,57 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
         result = await enrolPush(passflow, subscription, key, sign);
         if (result.kind === 'step-up') return setStatus({ kind: 'step-up' });
       }
+      if (result.kind === 'device-limit') return setStatus({ kind: 'device-limit', browsers: await pushBrowsers(passflow) });
       setStatus(statusOf(result));
     };
 
     void run().catch(() => setStatus({ kind: 'error', message: pushEnrolmentErrors.failed, canRetry: true }));
   }, [passflow, serviceWorkerUrl, serviceWorkerScope, elevate]);
 
-  return { status, turnOn };
+  const turnOffHere = useCallback(async () => {
+    setStatus({ kind: 'enrolled', turningOff: true });
+    let current: TwoFactorTrustedDevice | undefined;
+    try {
+      current = (await passflow.getTrustedDevices()).find((device) => device.current);
+    } catch {
+      return setStatus({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed });
+    }
+    if (current?.push_approval && !(await removePush(passflow, current.id))) {
+      return setStatus({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed });
+    }
+    try {
+      const registration = await navigator.serviceWorker.getRegistration(serviceWorkerScope ?? serviceWorkerUrl);
+      await (await registration?.pushManager.getSubscription())?.unsubscribe();
+    } catch {
+      // The server no longer sends here; a subscription left behind only shows this browser as on until it is replaced.
+    }
+    setStatus({ kind: 'idle' });
+  }, [passflow, serviceWorkerUrl, serviceWorkerScope]);
+
+  const turnOffThere = useCallback(
+    async (deviceId: string, browsers: readonly TwoFactorTrustedDevice[]) => {
+      setStatus({ kind: 'device-limit', browsers, turningOff: deviceId });
+      if (await removePush(passflow, deviceId)) return setStatus({ kind: 'idle' });
+      setStatus({ kind: 'device-limit', browsers, error: pushEnrolmentErrors.turnOffFailed });
+    },
+    [passflow],
+  );
+
+  const turnOff = useCallback(
+    (deviceId?: string) => {
+      const fail = (next: PushEnrolmentStatus) => () => setStatus(next);
+      if (deviceId === undefined) {
+        void turnOffHere().catch(fail({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed }));
+        return;
+      }
+      if (status.kind !== 'device-limit') return;
+      const { browsers } = status;
+      void turnOffThere(deviceId, browsers).catch(
+        fail({ kind: 'device-limit', browsers, error: pushEnrolmentErrors.turnOffFailed }),
+      );
+    },
+    [status, turnOffHere, turnOffThere],
+  );
+
+  return { status, turnOn, turnOff };
 };
