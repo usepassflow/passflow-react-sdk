@@ -2,6 +2,38 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+Needs `@passflow/core` 0.45.0.
+
+### Added
+
+- A human check the server's attack protection asks for is answered on any app, `bot_friendly` included. When a 403 names the built-in check, every screen that renders the check shows "Checking your browser…" while core solves it. When it names Turnstile, hCaptcha or reCAPTCHA, the screen the user is on draws that widget with the site key from the 403, and the request goes again with its token. No widget within 10 seconds, or a second refusal, shows "We could not confirm you are human. Try again."
+- The session exchange on the hosted login and the device page's sign-in, which the SDK sends itself, are sent once more for a check the server names. The device page's passkey sign-in reuses the same passkey answer. Under `prompt=none` the exchange runs no check that needs a widget, and the relying party gets `interaction_required`.
+- `ContinuingStatus` takes an optional `antiBot` prop (`AntiBotCheckProps`), drawn under its line. The provider uses it to show a check the exchange is asked for. The line is the live region and the check sits outside it.
+- The resend on the passwordless code and link screens and on the password-reset confirmation renders the check too, so a resend the server challenges can pass.
+- Browser risk ids: when the app's settings list Fingerprint or Stytch under `attack_protection`, the provider loads that vendor's agent from its CDN (no npm dependency) and core sends a fresh id with each password sign-in and sign-up. The device page adds them to its sign-in. An agent that fails or takes over 3 seconds is skipped and the sign-in goes on. An app without `attack_protection` loads nothing.
+- `error.api.sign_in.refused` shows the server's message on sign-up, passwordless and passkey sign-in, the passwordless completion, an SSO start and a federated return.
+
+### Changed
+
+- `PassflowProvider` now owns core's anti-bot token function. It sets it on every instance it builds, on every app, and the mounted checks answer through it; `useAntiBot` no longer sets or clears it. A function you set with `passflow.setAntiBotTokenProvider()` replaces the provider's for that instance and then answers every token request, the SDK screens' included. Use `useAntiBot` with `AntiBotCheck` for a custom screen instead. A sign-in sent on a `human_only` vendor app with no check mounted now fails after 10 seconds instead of at once, with the same message.
+- `ContinuingStatus` wraps its line in an outer element: the outer `.passflow-continuing-status` keeps the full-page layout, and the `role="status"` line is the inner `.passflow-continuing-status-line`.
+
+### Content Security Policy
+
+A hosted login that serves these apps must allow these hosts. A vendor check can now be asked for on an app that is not `human_only`, so add its hosts for every app whose attack protection can ask for a check.
+
+| Vendor | `script-src` | `connect-src` | `frame-src` | Other |
+|--------|--------------|---------------|-------------|-------|
+| Fingerprint (any region) | `https://fpjscdn.net` | `https://api.fpjs.io`, `https://*.api.fpjs.io` | None | `worker-src blob:` |
+| Stytch | `https://elements.stytch.com` | `https://telemetry.stytch.com` | None | None |
+| Turnstile | `https://challenges.cloudflare.com` | None | `https://challenges.cloudflare.com` | None |
+| hCaptcha | `https://hcaptcha.com`, `https://*.hcaptcha.com` | Same | Same | `style-src` same |
+| reCAPTCHA v3 | `https://www.google.com/recaptcha/`, `https://www.gstatic.com/recaptcha/` | None | `https://www.google.com/recaptcha/`, `https://recaptcha.google.com/recaptcha/` | None |
+
+The Stytch hosts were read from its script, not its documentation, and can change.
+
 ## [0.47.0] - 2026-12-05
 
 Needs `@passflow/core` 0.43.1.
