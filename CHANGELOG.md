@@ -2,6 +2,24 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.51.0] - 2026-12-05
+
+The default wording of the screens below changed. Tests that match the old text need updating.
+
+### Changed
+
+- Six screens have a new layout and new default wording: the recovery codes, `TrustedDevices`, `UserRecovery`, the push approval page, the sign-in screen that waits for a push approval, and the sign-in approvals card (`PushEnrolment`). Secondary actions are text links or text buttons. A red button is left only on the confirmation that revokes a device or turns its approvals off in `TrustedDevices`, and on **This wasn't me** on the approval page.
+- `UserRecovery`: **Email a reset link** and **Create a one-time code** act on the first click. Only **Recover two-factor** asks for confirmation. A failure that trying again cannot fix shows **Back** only. A reset link that could not be emailed shows as a failure.
+- `TrustedDevices` shows a device's labels as one line of plain text joined with " · ", and the row action that turns approvals off reads **Turn off approvals**.
+- Disabled `link` and `option` buttons fade instead of turning grey.
+- The busy labels of the two-factor setup and sign-in screens end in "…" instead of three dots, for example "Verifying…".
+
+### Added
+
+- The two-factor setup and sign-in screens take the app's logo, custom CSS and powered-by setting from the app settings the provider has loaded. The forms load nothing themselves; the hosted two-factor sign-in and setup routes load the app settings, as the other hosted routes do.
+- `useUserRecovery()` returns `start(action)`, which runs an action at once, with no confirmation step.
+- `UserRecoveryViewState`: `note` and `busy` on `actions`, and `warning` on `confirm`. `tone` on `confirm`, and `retryLabel` and `onRetry` on `failed`, are now optional.
+
 ## [0.50.0] - 2026-12-05
 
 Needs `@passflow/core` 0.47.0 and Passflow server v0.145.0 for the native picker; older servers keep the redirect. Add your page's origin to the Authorised JavaScript origins of your Google client, or set `googleNative={false}`.
