@@ -43,7 +43,7 @@ export async function mockRoute(page: Page, path: string, method: string, answer
       const req = route.request();
       const headers = {
         ...corsHeaders,
-        'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+        'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
         'access-control-allow-headers': req.headers()['access-control-request-headers'] ?? '*',
         'access-control-expose-headers': 'WWW-Authenticate, retry-after',
       };

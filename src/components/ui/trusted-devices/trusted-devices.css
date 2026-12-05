@@ -92,7 +92,8 @@
 }
 
 .passflow-trusted-devices__badge--not-trusted,
-.passflow-trusted-devices__badge--current {
+.passflow-trusted-devices__badge--current,
+.passflow-trusted-devices__badge--push {
   color: var(--passflow-text-color);
 }
 
@@ -104,6 +105,12 @@
 }
 
 .passflow-trusted-devices__confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--passflow-spacing-2);
+}
+
+.passflow-trusted-devices__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--passflow-spacing-2);
