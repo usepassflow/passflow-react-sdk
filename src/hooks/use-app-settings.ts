@@ -23,8 +23,11 @@ const hasPasswordStrategy = (strategies: AppSettings['auth_strategies']): boolea
   return strategies?.some((strategy) => strategy.type === 'internal' && strategy.strategy?.challenge === 'password') ?? false;
 };
 
-/** The providers (by their dispatch) whose settings are being read: several components on one page read them once. */
-const fetchingFor = new WeakSet<Dispatch<PassflowAction>>();
+/**
+ * The settings read in flight for each provider (by its dispatch), and the app it is for: several components on one
+ * page read one app's settings once.
+ */
+const fetchingFor = new WeakMap<Dispatch<PassflowAction>, { appId: string | undefined }>();
 
 /**
  * Reads the app's settings into the provider's state once, for every component that needs them. The load status and
@@ -40,10 +43,15 @@ export const useLoadAppSettings = () => {
     if (!passflow || !dispatch) return;
     // The provider is still looking for the app id: settings read now would be the empty default.
     if (state.isDiscoveringAppId) return;
-    if (state.appSettings || state.hasSettingsError || fetchingFor.has(dispatch)) return;
+    const inFlight = fetchingFor.get(dispatch);
+    if (state.appSettings || state.hasSettingsError || (inFlight && inFlight.appId === state.appId)) return;
+
+    const read = { appId: state.appId };
+    // Each answer is applied only while the app it was read for is still the current one.
+    const forApp = (action: PassflowAction): void => dispatch({ type: 'FOR_APP', appId: read.appId, action });
 
     const fetchAllSettings = async (): Promise<void> => {
-      fetchingFor.add(dispatch);
+      fetchingFor.set(dispatch, read);
       dispatch({ type: 'SET_PASSFLOW_STATE', payload: { isLoadingSettings: true } });
       try {
         // If appId is not provided, try to discover it from /settings endpoint
@@ -81,6 +89,7 @@ export const useLoadAppSettings = () => {
               if (discoveredAppId) {
                 passflow.setAppId(discoveredAppId);
                 discovered.appId = discoveredAppId;
+                read.appId = discoveredAppId;
 
                 const discoveredScopes = settings.login_app?.scopes || settings.scopes;
                 if (state.handOff) dispatch({ type: 'SET_FOUND_SCOPES', found: discoveredScopes });
@@ -112,7 +121,7 @@ export const useLoadAppSettings = () => {
         // Under a hand-off the reducer applies the found scopes to the current state: a value discovery wrote while
         // this request was open stays.
         const defaultScopes = appSettings.defaults?.scopes;
-        if (state.handOff) dispatch({ type: 'SET_FOUND_SCOPES', found: defaultScopes });
+        if (state.handOff) forApp({ type: 'SET_FOUND_SCOPES', found: defaultScopes });
         else if (!state.scopes && defaultScopes) {
           // A code exchange returns only what was asked for: the ID token needs `id`, the refresh token `offline`.
           finalStateUpdates.scopes = appSettings.pkce_enabled
@@ -130,19 +139,19 @@ export const useLoadAppSettings = () => {
         }
         finalStateUpdates.passwordPolicy = passwordPolicy;
 
-        dispatch({ type: 'SET_PASSFLOW_STATE', payload: finalStateUpdates });
+        forApp({ type: 'SET_PASSFLOW_STATE', payload: finalStateUpdates });
       } catch (e) {
         // The error flag also stops an endless retry loop.
-        dispatch({
+        forApp({
           type: 'SET_PASSFLOW_STATE',
           payload: { isLoadingSettings: false, hasSettingsError: true, settingsErrorMessage: (e as Error).message },
         });
       } finally {
-        fetchingFor.delete(dispatch);
+        if (fetchingFor.get(dispatch) === read) fetchingFor.delete(dispatch);
       }
     };
     void fetchAllSettings();
-  }, [dispatch, state.appSettings, state.hasSettingsError, state.isDiscoveringAppId, passflow]);
+  }, [dispatch, state.appId, state.appSettings, state.hasSettingsError, state.isDiscoveringAppId, passflow]);
 
   const reset = () => {
     // Clearing the error flag allows another read.

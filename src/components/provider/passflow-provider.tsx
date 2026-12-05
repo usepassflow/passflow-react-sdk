@@ -349,13 +349,13 @@ const useOIDCInterceptor = (
     }
 
     // Match only the Passflow origin: the URL's path there, or `null` for any other origin. A relative URL resolves
-    // against the page.
+    // against the document's base URL, as the browser resolves it when sending the request.
     const passflowPathname = (url: string): string | null => {
       const passflowUrl = currentPassflow()?.url;
       if (!passflowUrl) return null;
       try {
-        const parsed = new URL(url, window.location.href);
-        return parsed.origin === new URL(passflowUrl, window.location.href).origin ? parsed.pathname : null;
+        const parsed = new URL(url, document.baseURI);
+        return parsed.origin === new URL(passflowUrl, document.baseURI).origin ? parsed.pathname : null;
       } catch {
         return null;
       }
@@ -368,8 +368,9 @@ const useOIDCInterceptor = (
       const pathname = passflowPathname(url);
       return pathname !== null && (AUTH_ENDPOINT_PATTERN.test(pathname) || PASSWORDLESS_STATUS_PATTERN.test(pathname));
     };
-    // The final response URL, after any HTTP redirect, must match only the Passflow origin too. Empty means unknown.
-    const answeredByPassflow = (responseUrl: string): boolean => !responseUrl || passflowPathname(responseUrl) !== null;
+    // The final response URL, after any HTTP redirect, must pass the same test as the request: match only the Passflow
+    // origin, at an endpoint whose answer is followed. Empty means unknown, and the request URL alone decides.
+    const answeredByPassflow = (responseUrl: string): boolean => !responseUrl || followsAnswer(responseUrl);
 
     const injectParentChallenge = (raw: string | null | undefined): string | undefined => {
       if (!raw) return undefined;
@@ -665,7 +666,6 @@ const useSessionExchangeOnMount = (
   landedWithTwoFactorToken: boolean,
   // Read at call time: the provider replaces its instance while the exchange runs, and only the current one steps up.
   currentPassflow: () => Passflow,
-  baseUrl: string | undefined,
   appId: string | undefined,
 ): { exchangeState: ExchangeState; parentMeta?: ParentChallengeMeta; stepUpFailure?: string } => {
   const [exchangeState, setExchangeState] = useState<ExchangeState>('idle');
@@ -691,8 +691,9 @@ const useSessionExchangeOnMount = (
     }
     attemptedRef.current = true;
 
-    // The Passflow URL core sends every other call to, its default included.
-    const base = baseUrl ?? currentPassflow().url;
+    // The Passflow URL core sends every other call to, normalized by core (its default included), and the origin the
+    // interceptor matches.
+    const base = currentPassflow().url;
 
     const send = (antiBotToken?: string): Promise<Response> =>
       fetch(`${base}/auth/session/exchange`, {
@@ -727,8 +728,12 @@ const useSessionExchangeOnMount = (
       try {
         const res = await fetch(`${base}/oidc/requests/${encodeURIComponent(parentChallengeId)}`);
         if (res.ok) {
-          meta = (await res.json()) as ParentChallengeMeta;
-          setParentMeta(meta);
+          // Anything but an object counts as unknown metadata.
+          const body: unknown = await res.json();
+          if (typeof body === 'object' && body !== null) {
+            meta = body as ParentChallengeMeta;
+            setParentMeta(meta);
+          }
         }
       } catch {
         // Network error fetching the parent: no relying-party answer is
@@ -810,7 +815,7 @@ const useSessionExchangeOnMount = (
     };
 
     void run();
-  }, [parentChallengeId, baseUrl, appId]);
+  }, [parentChallengeId, appId]);
 
   return { exchangeState, parentMeta, stepUpFailure };
 };
@@ -1126,6 +1131,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
         appId: config.appId,
         appSettings: initialState.appSettings,
         passwordPolicy: initialState.passwordPolicy,
+        isLoadingSettings: initialState.isLoadingSettings,
         hasSettingsError: initialState.hasSettingsError,
         settingsErrorMessage: initialState.settingsErrorMessage,
         scopes: config.scopes,
@@ -1180,7 +1186,6 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     parentChallengeId,
     landedWithTwoFactorToken,
     currentPassflow,
-    config.url,
     state.appId,
   );
 

@@ -38,8 +38,9 @@ export type UseGoogleNative = {
   /** The browser's Google picker can be used here, for a click. While it is `false`, a click redirects. */
   available: boolean;
   /**
-   * The signal for page-open effects: `available`, and under an OIDC parent only once its silent session exchange has
-   * fallen back to the sign-in form and the parent's metadata allows prompting the user.
+   * The signal for page-open effects: `available`, on a page that did not load as a sign-in landing and with no second
+   * factor pending, and under an OIDC parent only once its silent session exchange has fallen back to the sign-in form
+   * and the parent's metadata allows prompting the user.
    */
   autoAvailable: boolean;
   /** A click is running, or a page-open attempt holds a token. Every other sign-in control should be disabled. */
@@ -94,8 +95,9 @@ export const useGoogleNative = (
   const inFlightRef = useRef(false);
   const autoEndedRef = useRef(false);
 
-  // The native start carries no `state`, so an app that needs it echoed keeps the redirect. The redirect URL is read
-  // when a sign-in starts, in the browser.
+  // The native start carries no `state`, so an app that needs it echoed keeps the redirect. Only `state` and
+  // `parent_challenge_id` are used at render; a sign-in takes the payload's URLs from the latest render, and they are
+  // empty on the server.
   const { state: handOffState, parent_challenge_id } = startPayload(Providers.google);
   const oidcParent = context?.oidcParent;
   const underParent = (oidcParent !== undefined && oidcParent !== 'none') || parent_challenge_id !== undefined;
@@ -106,8 +108,13 @@ export const useGoogleNative = (
     googleNative !== false && Boolean(google?.client_id) && handOffState === undefined && !keepsRedirect(inviteTokenFromUrl);
   const gateKey = `${google?.client_id}|${google?.token_delivery}`;
   const available = gatesOpen && probe?.instance === passflow && probe.key === gateKey && probe.result;
-  // Under a parent, a page open waits for the silent session exchange to fall back to a form that may prompt.
-  const autoAvailable = available && (!underParent || oidcParent === 'sign-in-form');
+  // A sign-in landing or a pending second factor is still finishing a sign-in: nothing opens by itself. Under a parent,
+  // a page open waits for the silent session exchange to fall back to a form that may prompt.
+  const autoAvailable =
+    available &&
+    context?.landed !== true &&
+    !passflow.isTwoFactorVerificationRequired() &&
+    (!underParent || oidcParent === 'sign-in-form');
 
   useEffect(() => {
     if (!gatesOpen) return;

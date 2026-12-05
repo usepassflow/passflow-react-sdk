@@ -30,7 +30,9 @@ export type PassflowAction =
   /** Merged into the state: a dispatch carries only the fields it changes. */
   | { type: 'SET_PASSFLOW_STATE'; payload: Partial<PassflowState> }
   /** Scopes found in the app's configuration, applied under a hand-off against the current state. */
-  | { type: 'SET_FOUND_SCOPES'; found: string[] | undefined };
+  | { type: 'SET_FOUND_SCOPES'; found: string[] | undefined }
+  /** Applies `action` only while `appId` is still the current app: a settings read answers for the app it started for. */
+  | { type: 'FOR_APP'; appId: string | undefined; action: PassflowAction };
 
 /**
  * Where an OIDC parent's sign-in stands: `none` without a parent; `deciding` while its silent session exchange runs;
@@ -78,6 +80,8 @@ export const passflowReducer = (state: PassflowState, action: PassflowAction): P
       const update = handOffScopesUpdate(state, action.found);
       return Object.keys(update).length ? { ...state, ...update } : state;
     }
+    case 'FOR_APP':
+      return action.appId === state.appId ? passflowReducer(state, action.action) : state;
     default:
       return state;
   }

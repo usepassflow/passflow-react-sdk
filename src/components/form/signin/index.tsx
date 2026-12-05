@@ -11,7 +11,7 @@ import {
 import { phone } from 'phone';
 import queryString from 'query-string';
 import type { FC } from 'react';
-import { useContext, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ErrorComponent } from '@/components/error';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { hasFollowedOIDCRedirect, readParentChallengeIdFromURL } from '@/components/provider/passflow-provider';
@@ -22,7 +22,7 @@ import {
   type LoginScreenChrome,
   type LoginScreenState,
 } from '@/components/ui';
-import { PassflowContext, routes, useSearchSource } from '@/context';
+import { routes, useSearchSource } from '@/context';
 import { withError, withHydration } from '@/hocs';
 import {
   type GoogleNativeResult,
@@ -191,8 +191,6 @@ const SignInFormScreen: FC<TSignIn> = ({
   });
   const passwordlessComplete = usePasswordlessComplete();
   const google = useGoogleNative(successAuthRedirect, createTenantForNewUser, federatedLanding);
-  // A page that loaded as a sign-in landing never offers the picker on open.
-  const landed = useContext(PassflowContext)?.landed === true;
   const [googleError, setGoogleError] = useState<AuthUiError | null>(null);
 
   /** Starts every explicit sign-in action, from the screen or an agent tool. `false`: a sign-in is in progress. */
@@ -418,12 +416,7 @@ const SignInFormScreen: FC<TSignIn> = ({
     },
   });
 
-  const shown =
-    ending === 'none' &&
-    emailCode.step.kind === 'none' &&
-    sso.step.kind === 'idle' &&
-    !landed &&
-    !passflow.isTwoFactorVerificationRequired();
+  const shown = ending === 'none' && emailCode.step.kind === 'none' && sso.step.kind === 'idle';
   useGooglePageOpen(google, shown, handleGoogleResult);
 
   // The application name set in the admin panel's Login Appearance.
