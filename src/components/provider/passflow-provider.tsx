@@ -348,19 +348,28 @@ const useOIDCInterceptor = (
       return;
     }
 
-    // Match only the Passflow origin. A relative URL resolves against the page.
-    const onPassflowOrigin = (url: string): boolean => {
+    // Match only the Passflow origin: the URL's path there, or `null` for any other origin. A relative URL resolves
+    // against the page.
+    const passflowPathname = (url: string): string | null => {
       const passflowUrl = currentPassflow()?.url;
-      if (!passflowUrl) return false;
+      if (!passflowUrl) return null;
       try {
-        return new URL(url, window.location.href).origin === new URL(passflowUrl, window.location.href).origin;
+        const parsed = new URL(url, window.location.href);
+        return parsed.origin === new URL(passflowUrl, window.location.href).origin ? parsed.pathname : null;
       } catch {
-        return false;
+        return null;
       }
     };
-    const isAuthURL = (url: string): boolean => AUTH_ENDPOINT_PATTERN.test(url) && onPassflowOrigin(url);
-    const followsAnswer = (url: string): boolean =>
-      (AUTH_ENDPOINT_PATTERN.test(url) || PASSWORDLESS_STATUS_PATTERN.test(url)) && onPassflowOrigin(url);
+    const isAuthURL = (url: string): boolean => {
+      const pathname = passflowPathname(url);
+      return pathname !== null && AUTH_ENDPOINT_PATTERN.test(pathname);
+    };
+    const followsAnswer = (url: string): boolean => {
+      const pathname = passflowPathname(url);
+      return pathname !== null && (AUTH_ENDPOINT_PATTERN.test(pathname) || PASSWORDLESS_STATUS_PATTERN.test(pathname));
+    };
+    // The final response URL, after any HTTP redirect, must match only the Passflow origin too. Empty means unknown.
+    const answeredByPassflow = (responseUrl: string): boolean => !responseUrl || passflowPathname(responseUrl) !== null;
 
     const injectParentChallenge = (raw: string | null | undefined): string | undefined => {
       if (!raw) return undefined;
@@ -451,7 +460,7 @@ const useOIDCInterceptor = (
 
         const response = await next(input, outInit);
 
-        if (response.ok && followsAnswer(url)) {
+        if (response.ok && followsAnswer(url) && answeredByPassflow(response.url)) {
           try {
             const cloned = response.clone();
             const text = await cloned.text();
@@ -492,7 +501,7 @@ const useOIDCInterceptor = (
       this.addEventListener('load', () => {
         const meta = tracker.get(this);
         if (!meta?.follows) return;
-        if (this.status >= 200 && this.status < 300) {
+        if (this.status >= 200 && this.status < 300 && answeredByPassflow(this.responseURL)) {
           // Server returns 200 + JSON body { redirect_url } or
           // { form_post: { action, fields } } when an AuthFlow parent
           // (OIDC, federated) needs the SPA to navigate.
@@ -829,6 +838,7 @@ const FIRST_FACTOR_OPERATIONS: ReadonlySet<ErrorPayload['operation']> = new Set<
   'federated.native',
   'enterprise.start',
   'invitation.join',
+  'password-reset.complete',
 ]);
 
 /**
@@ -1117,6 +1127,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
         appSettings: initialState.appSettings,
         passwordPolicy: initialState.passwordPolicy,
         hasSettingsError: initialState.hasSettingsError,
+        settingsErrorMessage: initialState.settingsErrorMessage,
         scopes: config.scopes,
         createTenantForNewUser: config.createTenantForNewUser,
         handOff: mountHandOff,
@@ -1258,8 +1269,16 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     }
   }, [needsDiscovery, state.isDiscoveringAppId, config.url, passflow]);
 
+  // The form may prompt by itself only when the parent's metadata was read and does not ask for `prompt=none`.
+  const parentAllowsPrompt = parentMeta !== undefined && !parentMeta.oidc_prompt_none;
   const oidcParent: OIDCParentState =
-    parentChallengeId === undefined ? 'none' : exchangeState === 'fallback_to_login' ? 'sign-in-form' : 'deciding';
+    parentChallengeId === undefined
+      ? 'none'
+      : exchangeState !== 'fallback_to_login'
+        ? 'deciding'
+        : parentAllowsPrompt
+          ? 'sign-in-form'
+          : 'form-only';
   const passflowValue = useMemo(
     () => ({ state, dispatch, passflow, googleNative, landed, oidcParent }),
     [state, passflow, googleNative, landed, oidcParent],

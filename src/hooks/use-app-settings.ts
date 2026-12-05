@@ -1,5 +1,5 @@
 import type { AppSettings, LoginWebAppStyle, LoginWebAppTheme, PassflowPasswordPolicySettings } from '@passflow/core';
-import { type Dispatch, useContext, useState } from 'react';
+import { type Dispatch, useContext } from 'react';
 import { initialState, type PassflowAction, PassflowContext, type PassflowState } from '@/context';
 import { withScope } from '@/utils/hand-off';
 import { applyLoginThemeStyles, type CompatibleLoginWebAppStyle } from '@/utils/login-theme';
@@ -27,17 +27,14 @@ const hasPasswordStrategy = (strategies: AppSettings['auth_strategies']): boolea
 const fetchingFor = new WeakSet<Dispatch<PassflowAction>>();
 
 /**
- * Reads the app's settings into the provider's state once, for every component that needs them. Outside a provider it
- * does nothing.
+ * Reads the app's settings into the provider's state once, for every component that needs them. The load status and
+ * error live in the provider's state too, so every caller reports the same load. Outside a provider it does nothing.
  */
 export const useLoadAppSettings = () => {
   const context = useContext(PassflowContext);
   const passflow = context?.passflow;
   const state = context?.state ?? initialState;
   const dispatch = context?.dispatch;
-  const [isError, setIsError] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
 
   useIsomorphicLayoutEffect(() => {
     if (!passflow || !dispatch) return;
@@ -47,7 +44,7 @@ export const useLoadAppSettings = () => {
 
     const fetchAllSettings = async (): Promise<void> => {
       fetchingFor.add(dispatch);
-      setIsLoading(true);
+      dispatch({ type: 'SET_PASSFLOW_STATE', payload: { isLoadingSettings: true } });
       try {
         // If appId is not provided, try to discover it from /settings endpoint
         if (!passflow.appId) {
@@ -110,7 +107,7 @@ export const useLoadAppSettings = () => {
         }
 
         // Each dispatch carries only what it changes, so nothing written meanwhile is overwritten.
-        const finalStateUpdates: Partial<PassflowState> = { appSettings };
+        const finalStateUpdates: Partial<PassflowState> = { appSettings, isLoadingSettings: false };
 
         // Under a hand-off the reducer applies the found scopes to the current state: a value discovery wrote while
         // this request was open stays.
@@ -135,13 +132,12 @@ export const useLoadAppSettings = () => {
 
         dispatch({ type: 'SET_PASSFLOW_STATE', payload: finalStateUpdates });
       } catch (e) {
-        setIsError(true);
-        const error = e as Error;
-        setErrorMessage(error.message);
-        // Set error flag in context to prevent infinite retry loop
-        dispatch({ type: 'SET_PASSFLOW_STATE', payload: { hasSettingsError: true } });
+        // The error flag also stops an endless retry loop.
+        dispatch({
+          type: 'SET_PASSFLOW_STATE',
+          payload: { isLoadingSettings: false, hasSettingsError: true, settingsErrorMessage: (e as Error).message },
+        });
       } finally {
-        setIsLoading(false);
         fetchingFor.delete(dispatch);
       }
     };
@@ -149,14 +145,16 @@ export const useLoadAppSettings = () => {
   }, [dispatch, state.appSettings, state.hasSettingsError, state.isDiscoveringAppId, passflow]);
 
   const reset = () => {
-    setIsError(false);
-    setErrorMessage('');
-    setIsLoading(false);
-    // Clear error flag in context to allow retry
-    dispatch?.({ type: 'SET_PASSFLOW_STATE', payload: { hasSettingsError: false } });
+    // Clearing the error flag allows another read.
+    dispatch?.({ type: 'SET_PASSFLOW_STATE', payload: { hasSettingsError: false, settingsErrorMessage: '' } });
   };
 
-  return { isLoading, isError, errorMessage, reset };
+  return {
+    isLoading: state.isLoadingSettings ?? false,
+    isError: state.hasSettingsError ?? false,
+    errorMessage: state.settingsErrorMessage ?? '',
+    reset,
+  };
 };
 
 export const useAppSettings: UseAppSettingsProps = () => {

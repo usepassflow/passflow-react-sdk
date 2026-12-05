@@ -6,10 +6,12 @@ import { isValidUrl, readParentChallengeIdFromURL } from '@/utils';
 import { handOffScopes } from '@/utils/hand-off';
 import { usePassflow } from './use-passflow';
 
+/** A relative redirect resolves against the page, so only in the browser: on the server it is empty. */
 const getFullRedirectUrl = (redirectUrl?: string): string => {
   if (redirectUrl && isValidUrl(redirectUrl)) {
     return redirectUrl;
   }
+  if (typeof window === 'undefined') return '';
   return redirectUrl ? `${window.location.origin}${redirectUrl.startsWith('/') ? '' : '/'}${redirectUrl}` : '';
 };
 
@@ -18,6 +20,7 @@ const getFullRedirectUrl = (redirectUrl?: string): string => {
  * nothing else in the query, because the server refuses anything but this exact shape, an empty `redirectto=` too.
  */
 const getLoginPageLandingUrl = (appId: string, redirectUrl?: string): string => {
+  if (typeof window === 'undefined') return '';
   const { origin, pathname } = window.location;
   const target = getFullRedirectUrl(redirectUrl);
   const redirectTo = target ? `&redirectto=${encodeURIComponent(target)}` : '';

@@ -35,11 +35,11 @@ export type GoogleNativeResult =
 
 /** What `useGoogleNative` returns. Its functions keep their identity across renders. */
 export type UseGoogleNative = {
-  /** The browser's Google picker can be used here. While it is `false`, a click redirects. */
+  /** The browser's Google picker can be used here, for a click. While it is `false`, a click redirects. */
   available: boolean;
   /**
-   * A page-open attempt may start now: `available`, and under an OIDC parent only once its silent session exchange
-   * has fallen back to the sign-in form.
+   * The signal for page-open effects: `available`, and under an OIDC parent only once its silent session exchange has
+   * fallen back to the sign-in form and the parent's metadata allows prompting the user.
    */
   autoAvailable: boolean;
   /** A click is running, or a page-open attempt holds a token. Every other sign-in control should be disabled. */
@@ -94,8 +94,9 @@ export const useGoogleNative = (
   const inFlightRef = useRef(false);
   const autoEndedRef = useRef(false);
 
-  // The native start carries no `state`, so an app that needs it echoed keeps the redirect.
-  const { state: handOffState, redirect_url, scopes, create_tenant, parent_challenge_id } = startPayload(Providers.google);
+  // The native start carries no `state`, so an app that needs it echoed keeps the redirect. The redirect URL is read
+  // when a sign-in starts, in the browser.
+  const { state: handOffState, parent_challenge_id } = startPayload(Providers.google);
   const oidcParent = context?.oidcParent;
   const underParent = (oidcParent !== undefined && oidcParent !== 'none') || parent_challenge_id !== undefined;
   // The native answer cannot carry an invitation's destination: a standalone invitation keeps the redirect. Under a
@@ -105,7 +106,7 @@ export const useGoogleNative = (
     googleNative !== false && Boolean(google?.client_id) && handOffState === undefined && !keepsRedirect(inviteTokenFromUrl);
   const gateKey = `${google?.client_id}|${google?.token_delivery}`;
   const available = gatesOpen && probe?.instance === passflow && probe.key === gateKey && probe.result;
-  // Under a parent, a page open waits for the silent session exchange to fall back to the sign-in form.
+  // Under a parent, a page open waits for the silent session exchange to fall back to a form that may prompt.
   const autoAvailable = available && (!underParent || oidcParent === 'sign-in-form');
 
   useEffect(() => {
@@ -121,17 +122,9 @@ export const useGoogleNative = (
     };
   }, [passflow, gatesOpen, gateKey]);
 
-  const nativePayload = (inviteToken?: string) => ({
-    redirect_url,
-    scopes,
-    create_tenant,
-    invite_token: inviteToken || undefined,
-    parent_challenge_id,
-  });
-
-  const redirect = (inviteToken?: string, options?: PassflowAuthOptions): GoogleNativeResult => {
-    federatedWithRedirect(Providers.google, inviteToken, options);
-    return { status: 'fallback' };
+  const nativePayload = (inviteToken?: string) => {
+    const { redirect_url, scopes, create_tenant } = startPayload(Providers.google);
+    return { redirect_url, scopes, create_tenant, invite_token: inviteToken || undefined, parent_challenge_id };
   };
 
   const resultOf = (answer: PassflowAuthorizationResponse): GoogleNativeResult => {
@@ -143,6 +136,16 @@ export const useGoogleNative = (
   const failed = (error: unknown): GoogleNativeResult => {
     console.error('[passflow] google-native sign-in failed', error);
     return { status: 'failed', error: authErrorFrom(error, 'sign-in', 'google-native') };
+  };
+
+  // `'fallback'` only once the redirect has started: core throws at once when it cannot start it (no app id yet).
+  const redirect = (inviteToken?: string, options?: PassflowAuthOptions): GoogleNativeResult => {
+    try {
+      federatedWithRedirect(Providers.google, inviteToken, options);
+    } catch (error) {
+      return failed(error);
+    }
+    return { status: 'fallback' };
   };
 
   const isPending = useCallback(() => inFlightRef.current || autoHoldsTokenRef.current, []);

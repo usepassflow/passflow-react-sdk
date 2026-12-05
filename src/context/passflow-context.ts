@@ -18,7 +18,11 @@ export type PassflowState = {
   createTenantForNewUser?: boolean;
   parseQueryParams?: boolean;
   isDiscoveringAppId?: boolean;
+  /** The app's settings are being read. Shared, so every consumer sees the same load whichever one started it. */
+  isLoadingSettings?: boolean;
   hasSettingsError?: boolean;
+  /** Why the settings read failed, written with `hasSettingsError`. */
+  settingsErrorMessage?: string;
   handOff?: HandOff;
 };
 
@@ -30,9 +34,10 @@ export type PassflowAction =
 
 /**
  * Where an OIDC parent's sign-in stands: `none` without a parent; `deciding` while its silent session exchange runs;
- * `sign-in-form` once the exchange fell back to the sign-in form.
+ * `sign-in-form` once the exchange fell back to the sign-in form and the parent's metadata allows prompting the user;
+ * `form-only` when the form shows but the metadata is unknown or asks for `prompt=none`, so nothing opens by itself.
  */
-export type OIDCParentState = 'none' | 'deciding' | 'sign-in-form';
+export type OIDCParentState = 'none' | 'deciding' | 'sign-in-form' | 'form-only';
 
 export type PassflowContextType = {
   state: PassflowState;
@@ -57,7 +62,9 @@ export const initialState: PassflowState = {
   createTenantForNewUser: undefined,
   parseQueryParams: true,
   isDiscoveringAppId: false,
+  isLoadingSettings: false,
   hasSettingsError: false,
+  settingsErrorMessage: '',
   handOff: undefined,
 };
 
