@@ -171,6 +171,13 @@ const addressForApp = (appId: string, code: string): string => {
  * Parse a device endpoint's response, turning any failure into a DeviceApiError
  * that carries the server's stable `reason`.
  */
+/** A 403 for a missing or failed human check that names the check to pass: the one refusal a sign-in is sent again for. */
+const isForcedCheck = (err: unknown): err is DeviceApiError & { antiBot: AntiBotSettings } =>
+  err instanceof DeviceApiError &&
+  err.status === 403 &&
+  (err.reason === 'anti_bot_required' || err.reason === 'anti_bot_failed') &&
+  Boolean(err.antiBot);
+
 const parseDeviceResponse = async <T>(res: Response): Promise<T> => {
   const body: unknown = await res.json().catch(() => ({}));
   const data = (body ?? {}) as Record<string, unknown>;
@@ -297,7 +304,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
       try {
         return await send();
       } catch (err) {
-        if (!(err instanceof DeviceApiError) || !err.antiBot) throw err;
+        if (!isForcedCheck(err)) throw err;
         return send(err.antiBot);
       }
     },

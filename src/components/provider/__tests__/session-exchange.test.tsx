@@ -144,6 +144,30 @@ describe('session exchange under an OIDC parent', () => {
       expect(network!.forwards).toEqual([]);
     });
 
+    it('under prompt=none keeps the refusal of a named vendor check, draws no widget and answers interaction_required', async () => {
+      const token = vi.spyOn(Passflow.prototype, 'antiBotToken').mockResolvedValue('unused-token');
+      network = installLandingEnvironment({ pathname: '/web/signin', search: `?appid=${appId}&parent_challenge_id=parent-1` });
+      network.endpoints.set('/oidc/requests/parent-1', {
+        data: { redirect_uri: 'https://rp.example.com/cb', state: 'rp-state', oidc_prompt_none: true },
+      });
+      network.endpoints.set(
+        '/auth/session/exchange',
+        forced('error.api.anti_bot.required', { provider: 'turnstile', site_key: 'forced-site-key' }),
+      );
+      const assign = vi.spyOn(window.location, 'assign');
+      renderLanding({ observed: makeObserved(), flow: false });
+      await network.releaseSettings();
+
+      await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+      const answer = new URL(String(assign.mock.calls[0]![0]));
+      expect(answer.origin + answer.pathname).toBe('https://rp.example.com/cb');
+      expect(answer.searchParams.get('error')).toBe('interaction_required');
+      expect(answer.searchParams.get('state')).toBe('rp-state');
+      expect(token).not.toHaveBeenCalled();
+      expect(network.requests.filter((request) => request.path === '/auth/session/exchange')).toHaveLength(1);
+      expect(document.querySelector('[data-anti-bot-provider]')).toBeNull();
+    });
+
     it('keeps the refusal when no value can be made for the named check', async () => {
       const token = vi.spyOn(Passflow.prototype, 'antiBotToken').mockRejectedValue(new Error('no widget'));
       const exchanges = await runExchange(forced('error.api.anti_bot.required', { provider: 'turnstile', site_key: 'k' }));

@@ -329,6 +329,42 @@ describe('useDeviceVerify', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(result.current.error?.type).toBe('human_check_failed');
     });
+
+    for (const [name, refusal] of [
+      [
+        'a refusal for another reason',
+        () =>
+          reply(
+            { error: 'access_denied', reason: 'bad_credentials', error_description: 'x', anti_bot: { provider: 'builtin' } },
+            401,
+          ),
+      ],
+      [
+        'a 403 that is not a missing or failed check',
+        () =>
+          reply({ error: 'access_denied', reason: 'hook_denied', error_description: 'x', anti_bot: { provider: 'builtin' } }, 403),
+      ],
+      [
+        'an anti-bot reason on another status',
+        () =>
+          reply(
+            { error: 'temporarily_unavailable', reason: 'anti_bot_required', error_description: 'x', anti_bot: { provider: 'builtin' } },
+            503,
+          ),
+      ],
+    ] as const) {
+      it(`does not resend ${name}, even when it carries a check`, async () => {
+        const { result } = await mountReady('full_login');
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        fetchMock.mockResolvedValueOnce(refusal());
+
+        await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+        expect(antiBotToken).not.toHaveBeenCalled();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(result.current.status).toBe('ready');
+      });
+    }
   });
 
   describe('risk provider ids on the device sign-in', () => {
