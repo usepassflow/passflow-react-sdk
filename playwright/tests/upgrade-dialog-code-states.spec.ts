@@ -52,7 +52,7 @@ async function openDialogStory(page: Page, id: string, theme: Theme) {
 async function expectCodeNote(dialog: Locator, expected: string | undefined) {
   const note = dialog.getByTestId('upgrade-dialog-code-note');
   if (expected === undefined) {
-    await expect(note).toHaveCount(0);
+    await expect(note).toBeEmpty();
     return;
   }
   await expect(note).toBeVisible();

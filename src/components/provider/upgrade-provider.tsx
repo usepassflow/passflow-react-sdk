@@ -428,7 +428,12 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
         userCancelledRef.current = false;
         setOutcome(undefined);
         setSelectedFactor(kept?.type ?? null);
-        setCodeState(request.codeSent?.factor === active?.type && request.codeSent ? codeStateOf(request.codeSent) : null);
+        // A prompt that re-opens holds a code the user already has, so it is no longer a new one.
+        setCodeState(
+          request.codeSent?.factor === active?.type && request.codeSent
+            ? { ...codeStateOf(request.codeSent), phase: 'sent' }
+            : null,
+        );
         setResendError(null);
         setShowAlternatives(false);
         setBusy(false);

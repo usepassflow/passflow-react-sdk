@@ -8,8 +8,8 @@ Needs `@passflow/core` 0.49.1. Emailed and texted codes at step-up need Passflow
 
 ### Added
 
-- The step-up dialog takes emailed and texted codes (`email_otp`, `sms_otp`). Under the code field one line says where the code went, for example "Code sent to j\*\*\*@e\*\*\*.com". **Send a new code** asks for another one: the line then reads "New code sent to …", or "Your code is still on its way" when the server kept the code it had already sent. A refused request shows in the dialog's error line, and the code sent before still works.
-- `UpgradeDialogChallengeState`: `codeNotice` and `onResend`, both optional. A `renderDialog` override that ignores them shows no line and no **Send a new code**, and works as before.
+- The step-up dialog takes emailed and texted codes (`email_otp`, `sms_otp`). Under the code field one line says where the code went, for example "Code sent to j\*\*\*@e\*\*\*.com". **Send a new code** asks for another one: the line then reads "New code sent to …", or "Your code is still on its way" when the server kept the code it had already sent. A server before src/v0.154.0 always keeps a code that is still valid, so there **Send a new code** sends a new one only after the first has expired. A refused request shows in the dialog's error line, and the code sent before still works.
+- `UpgradeDialogChallengeState`: `codeNotice`, `onResend` and `errorAbout`, all optional. `errorAbout: 'resend'` marks `error` as a refused request for a new code, so the code field is not marked invalid. A `renderDialog` override that ignores them shows no line and no **Send a new code**, and works as before.
 - `UpgradeDialogUiState`: `codeSent` and `resendError`. `UpgradeDialogHandlers`: `onResend`. All optional.
 - New exports: the types `UpgradeDialogCodeNotice` and `UpgradeDialogCodeSent`, and the functions `upgradeCodeNoticeText` and `upgradeResendErrorMessage`.
 

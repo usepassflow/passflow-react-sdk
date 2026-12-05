@@ -194,6 +194,7 @@ export const ChallengeResendRefused: Story = {
     emailCodeChallenge({
       codeNotice: { kind: 'sent', sentTo: maskedEmail },
       error: upgradeRateLimitedMessage(300, undefined),
+      errorAbout: 'resend',
     }),
   ),
 };

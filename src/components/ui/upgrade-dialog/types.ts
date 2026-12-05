@@ -87,6 +87,8 @@ export type UpgradeDialogChallengeState = {
   reason?: string;
   busy?: boolean;
   error?: string | null;
+  /** What `error` is about. `resend`: a refused request for a new code, so the code field is not marked invalid. Default `code`. */
+  errorAbout?: 'code' | 'resend';
   showAlternatives?: boolean;
   submitLabel?: string;
   cancelLabel?: string;

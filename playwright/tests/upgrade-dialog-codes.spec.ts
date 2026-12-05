@@ -118,7 +118,7 @@ test('an authenticator-first prompt does not start delivery on open', async ({ p
 
   await expect(code(page)).toBeVisible();
   await expect(resend(page)).toHaveCount(0);
-  await expect(note(page)).toHaveCount(0);
+  await expect(note(page)).toBeEmpty();
   await page.waitForTimeout(300);
   expect(starts).toEqual([]);
 });
@@ -173,8 +173,24 @@ for (const newId of [true, false]) {
     }
     await expect(note(page)).toHaveText(newId ? `New code sent to ${email}` : 'Your code is still on its way');
     await expect(resend(page)).toHaveText('Send a new code');
+    await expect(code(page)).toBeFocused();
   });
 }
+
+test('after a wrong code the note no longer calls the resent code new', async ({ page }) => {
+  await openStepUp(page, ['email_otp', 'totp'], {
+    start: ({ method, resend: isResend }) => startReply(method, isResend ? `${method}-second` : `${method}-first`),
+    commit: wrongAnswer,
+  });
+  await resend(page).click();
+  await expect(note(page)).toHaveText(`New code sent to ${email}`);
+  await code(page).fill(digits);
+  await verify(page).click();
+
+  await expect(dialog(page).getByText(wrongCode, { exact: true })).toBeVisible();
+  await expect(note(page)).toHaveText(`Code sent to ${email}`);
+  await expect(code(page)).toHaveAttribute('aria-invalid', 'true');
+});
 
 // REQ-7
 test('a refused resend leaves the old code usable', async ({ page }) => {
@@ -189,6 +205,8 @@ test('a refused resend leaves the old code usable', async ({ page }) => {
 
   await expect(dialog(page).getByText(refusal, { exact: true })).toBeVisible();
   await expect(code(page)).toHaveValue(digits);
+  await expect(code(page)).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(code(page)).toBeFocused();
   await expect(verify(page)).toBeEnabled();
   await verify(page).click();
   await expect

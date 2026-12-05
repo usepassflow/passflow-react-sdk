@@ -67,6 +67,11 @@
   margin: 0;
 }
 
+/* The line stays in the page while it has no text, so a screen reader announces the text when it arrives. */
+.passflow-upgrade-dialog__code-note:empty {
+  margin-top: calc(-1 * var(--passflow-spacing-2));
+}
+
 .passflow-upgrade-dialog__field {
   display: flex;
   flex-direction: column;

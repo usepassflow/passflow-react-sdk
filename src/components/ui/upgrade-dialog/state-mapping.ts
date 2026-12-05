@@ -579,6 +579,7 @@ export const toDialogState = (input: ToDialogStateInput): UpgradeDialogState => 
     error:
       ui?.resendError ??
       (previousKind === 'rejected' ? errorMessage(prompt.previousError, 'That code was not accepted. Try again.') : null),
+    errorAbout: ui?.resendError ? 'resend' : 'code',
     showAlternatives: ui?.showAlternatives === true,
     testId,
     codeNotice: codeSent ? toCodeNotice(codeSent) : undefined,

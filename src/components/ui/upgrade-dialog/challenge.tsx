@@ -1,4 +1,4 @@
-import { type FC, type FormEvent, useState } from 'react';
+import { type FC, type FormEvent, useEffect, useRef, useState } from 'react';
 import { twoFactorResendLabel } from '@/utils/auth-error';
 import { Button } from '../button';
 import { FieldText } from '../fields/field-text';
@@ -27,6 +27,7 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
   selected,
   busy = false,
   error,
+  errorAbout = 'code',
   showAlternatives = false,
   submitLabel = 'Verify',
   cancelLabel = 'Cancel',
@@ -52,7 +53,16 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
   // While a code is being asked for, the answer waits: the typed code stays in the field.
   const sending = codeNotice?.kind === 'sending' || codeNotice?.kind === 'requesting';
   const note = codeNotice ? upgradeCodeNoticeText(codeNotice) : null;
-  const described = [note ? CODE_NOTE_ID : undefined, error ? CODE_ERROR_ID : undefined].filter(Boolean).join(' ');
+  // A refused request for a new code says nothing about the code in the field.
+  const codeError = Boolean(error) && errorAbout === 'code';
+  const described = [note ? CODE_NOTE_ID : undefined, codeError ? CODE_ERROR_ID : undefined].filter(Boolean).join(' ');
+
+  // When the answer about a new code arrives, typing continues in the code field.
+  const wasSending = useRef(false);
+  useEffect(() => {
+    if (wasSending.current && !sending) document.getElementById(CODE_FIELD_ID)?.focus();
+    wasSending.current = sending;
+  }, [sending]);
 
   const choose = (factor: UpgradeFactorType) => {
     setCode('');
@@ -99,22 +109,20 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
             maxLength={codeContract.maxLength}
             value={code}
             disabled={busy}
-            isError={Boolean(error)}
-            aria-invalid={Boolean(error)}
+            isError={codeError}
+            aria-invalid={codeError}
             aria-describedby={described || undefined}
             data-testid='upgrade-dialog-code'
             onChange={(event) => setCode(event.target.value)}
           />
-          {note ? (
-            <p
-              id={CODE_NOTE_ID}
-              role='status'
-              className='passflow-upgrade-dialog__code-note'
-              data-testid='upgrade-dialog-code-note'
-            >
-              {note}
-            </p>
-          ) : null}
+          <p
+            id={CODE_NOTE_ID}
+            role='status'
+            className='passflow-upgrade-dialog__code-note'
+            data-testid='upgrade-dialog-code-note'
+          >
+            {note}
+          </p>
         </div>
       ) : null}
 
