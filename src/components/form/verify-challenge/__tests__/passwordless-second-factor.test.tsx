@@ -6,6 +6,7 @@ const passflow = { isTwoFactorVerificationRequired: vi.fn() };
 const complete = vi.fn();
 
 vi.mock('@/hooks', () => ({
+  useAntiBot: () => undefined,
   usePassflow: () => passflow,
   useNavigation: () => ({ navigate }),
   useSignInEnding: () => ({ ending: 'none', retry: vi.fn(), finishSignIn: async (target: string) => navigate({ to: target }) }),

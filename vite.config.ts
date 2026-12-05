@@ -65,7 +65,8 @@ export default defineConfig({
     // The package is React client code: frameworks with server components (Next.js App Router) load it as a
     // client module, so a server layout or page can import from it directly. A preamble, not a rolldown banner:
     // terser drops the banner's directive when it minifies.
-    terserOptions: { format: { preamble: "'use client';" } },
+    // The comments on the risk agent's run-time import stay, so an app's bundler leaves that import alone.
+    terserOptions: { format: { preamble: "'use client';", comments: /webpackIgnore|@vite-ignore/ } },
     cssCodeSplit: false,
   },
   css: {

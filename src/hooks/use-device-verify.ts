@@ -1,9 +1,10 @@
-import type { AntiBotOperation, AppSettings } from '@passflow/core';
+import type { AntiBotOperation, AntiBotSettings, AppSettings, AttackProtectionSettings } from '@passflow/core';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ConsentResource, ConsentScopeMetadata } from '@/hooks/use-consent';
 import type { DeviceError } from '@/types/device-errors';
 import { classifyDeviceError, DeviceApiError } from '@/utils';
+import { riskIdHeaders, warmRiskAgents } from '@/utils/risk-ids';
 import { usePassflow } from './use-passflow';
 
 /**
@@ -55,7 +56,9 @@ export type DeviceVerifyInfo = {
   };
   /** Whether the app lets only humans sign in, and the check it asks for then; older servers send neither. */
   bot_mode?: AppSettings['bot_mode'];
-  anti_bot?: AppSettings['anti_bot'];
+  anti_bot?: AntiBotSettings;
+  /** The public values of the browser risk providers the app has on; absent when none is on. */
+  attack_protection?: AttackProtectionSettings;
   /** The app the code belongs to; the page loads under it, so its security policy is that app's. */
   app_id?: string;
 };
@@ -164,6 +167,13 @@ const addressForApp = (appId: string, code: string): string => {
   return url.toString();
 };
 
+/** A 403 for a missing or failed human check that names the check to pass: the one refusal a sign-in is sent again for. */
+const isForcedCheck = (err: unknown): err is DeviceApiError & { antiBot: AntiBotSettings } =>
+  err instanceof DeviceApiError &&
+  err.status === 403 &&
+  (err.reason === 'anti_bot_required' || err.reason === 'anti_bot_failed') &&
+  Boolean(err.antiBot);
+
 /**
  * Parse a device endpoint's response, turning any failure into a DeviceApiError
  * that carries the server's stable `reason`.
@@ -173,11 +183,13 @@ const parseDeviceResponse = async <T>(res: Response): Promise<T> => {
   const data = (body ?? {}) as Record<string, unknown>;
 
   if (!res.ok) {
+    const antiBot = data.anti_bot as Partial<AntiBotSettings> | undefined;
     throw new DeviceApiError({
       reason: typeof data.reason === 'string' ? data.reason : '',
       code: typeof data.error === 'string' ? data.error : '',
       status: res.status,
       description: typeof data.error_description === 'string' ? data.error_description : '',
+      antiBot: typeof antiBot?.provider === 'string' ? (antiBot as AntiBotSettings) : undefined,
     });
   }
   return data as T;
@@ -243,21 +255,22 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
   );
 
   /**
-   * The human check an app that only lets humans sign in asks for, as the header of the sign-in it covers. The page
-   * has no app settings of its own: the bot mode and provider come from the info. A check that cannot give a value is
-   * the server's `anti_bot_failed`, so it reads the same as one the server refused.
+   * The human check a sign-in must carry, as its header. The page has no app settings of its own: an app that only
+   * lets humans sign in names its bot mode and check in the info. A check the server's refusal named (`forced`) is
+   * run whatever the bot mode. A check that cannot give a value is the server's `anti_bot_failed`, so it reads the
+   * same as one the server refused.
    */
   const passflow = usePassflow();
   const botMode = info?.bot_mode;
   const antiBotSettings = info?.anti_bot;
   const antiBotHeaders = useCallback(
-    async (operation: AntiBotOperation): Promise<Record<string, string>> => {
-      if (botMode !== 'human_only') return {};
+    async (operation: AntiBotOperation, forced?: AntiBotSettings): Promise<Record<string, string>> => {
+      if (!forced && botMode !== 'human_only') return {};
       let value: string | undefined;
       try {
         value = await passflow.antiBotToken({
           operation,
-          settings: { bot_mode: botMode, anti_bot: antiBotSettings },
+          settings: forced ? { bot_mode: 'human_only', anti_bot: forced } : { bot_mode: botMode, anti_bot: antiBotSettings },
           device: { userCode, csrfToken: csrf },
         });
       } catch (err) {
@@ -271,6 +284,31 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
       return value ? { 'X-Passflow-Anti-Bot': value } : {};
     },
     [passflow, botMode, antiBotSettings, userCode, csrf],
+  );
+
+  // The page sends its sign-in itself, so it adds the risk providers' ids the info lists.
+  const riskSettings = info?.attack_protection;
+  useEffect(() => warmRiskAgents(riskSettings), [riskSettings]);
+
+  /**
+   * `POST /oidc/device/authenticate`, for a password or a passkey, with the risk providers' ids. When the server's
+   * attack protection refuses it for a human check it names, it goes once more with a value for that check and fresh
+   * ids; a passkey's assertion is not used up by that refusal, so the same body goes again. A second refusal is thrown.
+   */
+  const authenticate = useCallback(
+    async (body: Record<string, unknown>): Promise<DeviceAuthenticateResponse> => {
+      const send = async (forced?: AntiBotSettings) => {
+        const [antiBot, risk] = await Promise.all([antiBotHeaders('device.authenticate', forced), riskIdHeaders(riskSettings)]);
+        return post<DeviceAuthenticateResponse>(DEVICE_ENDPOINTS.authenticate, body, { ...antiBot, ...risk });
+      };
+      try {
+        return await send();
+      } catch (err) {
+        if (!isForcedCheck(err)) throw err;
+        return send(err.antiBot);
+      }
+    },
+    [post, antiBotHeaders, riskSettings],
   );
 
   /**
@@ -376,16 +414,12 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
 
   const authenticatePassword = useCallback(
     async (emailValue: string, password: string): Promise<boolean> => {
-      const res = await post<DeviceAuthenticateResponse>(
-        DEVICE_ENDPOINTS.authenticate,
-        { method: 'password', email: emailValue, password },
-        await antiBotHeaders('device.authenticate'),
-      );
+      const res = await authenticate({ method: 'password', email: emailValue, password });
       const owesSecondFactor = holdTicket(res);
       if (activeRef.current) setEmail(res.email ?? emailValue);
       return owesSecondFactor;
     },
-    [post, holdTicket, antiBotHeaders],
+    [authenticate, holdTicket],
   );
 
   const authenticatePasskey = useCallback(async (): Promise<boolean> => {
@@ -410,15 +444,15 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
     const assertion = await startAuthentication({ optionsJSON: start.publicKey });
 
     // A value is accepted once: the sign-in that follows the start needs its own.
-    const res = await post<DeviceAuthenticateResponse>(
-      DEVICE_ENDPOINTS.authenticate,
-      { method: 'passkey', passkey_challenge_id: start.passkey_challenge_id, passkey_data: assertion },
-      await antiBotHeaders('device.authenticate'),
-    );
+    const res = await authenticate({
+      method: 'passkey',
+      passkey_challenge_id: start.passkey_challenge_id,
+      passkey_data: assertion,
+    });
     const owesSecondFactor = holdTicket(res);
     if (activeRef.current) setEmail(res.email ?? null);
     return owesSecondFactor;
-  }, [post, holdTicket, antiBotHeaders]);
+  }, [post, authenticate, holdTicket, antiBotHeaders]);
 
   // ── The act that releases tokens ──────────────────────────────────────────
   const approveWithTicket = useCallback(async (): Promise<void> => {

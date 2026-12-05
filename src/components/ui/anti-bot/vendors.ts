@@ -1,4 +1,5 @@
 import { ANTI_BOT_ACTION } from '@passflow/core';
+import { forgetScriptLoad, loadScriptOnce } from '@/utils/load-script';
 
 /** The third-party human checks an app can choose instead of the built-in one. */
 export type AntiBotVendor = 'turnstile' | 'hcaptcha' | 'recaptcha';
@@ -53,37 +54,21 @@ export const recaptchaScriptSrc = (siteKey: string) =>
 
 const vendorGlobals = (): AntiBotVendorGlobals => window as unknown as AntiBotVendorGlobals;
 
-const scripts = new Map<AntiBotVendor, Promise<void>>();
+const VENDORS: readonly AntiBotVendor[] = ['turnstile', 'hcaptcha', 'recaptcha'];
+const scriptKey = (vendor: AntiBotVendor) => `anti-bot:${vendor}`;
 
 /** Forgets every script load, as a new page does. For tests, which share one page. */
-export const forgetVendorScripts = () => scripts.clear();
+export const forgetVendorScripts = () => {
+  for (const vendor of VENDORS) forgetScriptLoad(scriptKey(vendor));
+};
 
 /**
  * Loads a vendor script once per page. A global that is already present (the
  * host page or a fake put it there) means no script is added. A failed load is
  * forgotten, so the next mount tries once more.
  */
-export const loadVendorScript = (vendor: AntiBotVendor, src: string, isLoaded: () => boolean): Promise<void> => {
-  if (isLoaded()) return Promise.resolve();
-  const existing = scripts.get(vendor);
-  if (existing) return existing;
-
-  const loading = new Promise<void>((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = src;
-    script.async = true;
-    script.dataset.passflowAntiBot = vendor;
-    script.addEventListener('load', () => resolve());
-    script.addEventListener('error', () => {
-      scripts.delete(vendor);
-      script.remove();
-      reject(new Error(`The ${vendor} script did not load`));
-    });
-    document.head.appendChild(script);
-  });
-  scripts.set(vendor, loading);
-  return loading;
-};
+export const loadVendorScript = (vendor: AntiBotVendor, src: string, isLoaded: () => boolean): Promise<void> =>
+  loadScriptOnce(scriptKey(vendor), src, isLoaded, { passflowAntiBot: vendor });
 
 const loaded = <T>(api: T | undefined, vendor: AntiBotVendor): T => {
   if (!api) throw new Error(`The ${vendor} script loaded without its API`);

@@ -13,6 +13,7 @@ import {
   PassflowSmsQuotaExceededError,
   SERVICE_UNAVAILABLE_ERROR_ID,
   SERVICE_UNAVAILABLE_MESSAGE,
+  SIGN_IN_REFUSED_ERROR_ID,
 } from '@passflow/core';
 import type { AuthFlow, AuthOperation, AuthUiError } from '@/types';
 
@@ -110,6 +111,8 @@ export const SERVER_MESSAGE_ERROR_IDS: ReadonlySet<string> = new Set([
   'error.federated.native.start_again',
   passwordChangeRequiredErrorId,
   emailSharedUnverifiedErrorId,
+  // Attack protection refused the sign-in; the server's text says what to do next.
+  SIGN_IN_REFUSED_ERROR_ID,
 ]);
 
 const readField = (value: unknown, field: string): unknown =>
@@ -291,7 +294,8 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
 };
 
 /**
- * A failed passwordless completion. A row that only another device can approve has its own copy. Passflow being
+ * A failed passwordless completion. A sign-in refused by attack protection shows the server's text. A row that only
+ * another device can approve has its own copy. Passflow being
  * unavailable (core's service-unavailable id, on the completion or the exchange) shows core's message: nothing was
  * refused, so the user can try again. A failed exchange that Passflow answered comes after the row was spent, so
  * retrying cannot work (id `error.pkce.exchange`). A raw 429 on the completion itself arrives as id
@@ -300,6 +304,8 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
 export const passwordlessCompleteErrorMessage = (error: unknown): string => {
   const serverError = readServerError(error);
   const id = readField(serverError, 'id');
+  const refusedMessage = id === SIGN_IN_REFUSED_ERROR_ID ? serverMessageFor(error) : null;
+  if (refusedMessage !== null) return refusedMessage;
 
   if (id === 'error.auth.passwordless.approval.unavailable') return approvalUnavailableMessage;
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
@@ -524,8 +530,9 @@ const ENTERPRISE_ERROR_COPY: ReadonlyMap<unknown, string> = new Map([
 
 /**
  * The message for a failed SSO resolve or start: a failed anti-bot check has its one message; Passflow being
- * unavailable shows core's message; the four SSO refusals show their own copy; everything else (a rate limit, an
- * unlisted id, a network failure) shows the generic SSO failure. The server's text is never shown.
+ * unavailable shows core's message; the four SSO refusals show their own copy; a sign-in refused by attack protection
+ * shows the server's text; everything else (a rate limit, an unlisted id, a network failure) shows the generic SSO
+ * failure. No other server text is shown.
  */
 export const enterpriseErrorMessage = (error: unknown): string => {
   const antiBotMessage = antiBotErrorMessageFrom(error);
@@ -533,5 +540,6 @@ export const enterpriseErrorMessage = (error: unknown): string => {
 
   const id = serverErrorIdFrom(error);
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
+  if (id === SIGN_IN_REFUSED_ERROR_ID) return serverMessageFor(error) ?? enterpriseSsoFailedMessage;
   return ENTERPRISE_ERROR_COPY.get(id) ?? enterpriseSsoFailedMessage;
 };
