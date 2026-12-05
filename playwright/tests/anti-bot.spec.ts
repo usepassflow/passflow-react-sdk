@@ -139,6 +139,22 @@ test('REQ-8 LoginScreen · CredentialsHumanOnlyTurnstile · presents the widget 
   await audit(page);
 });
 
+test('R2 ContinuingStatus · CheckingBrowser · announces the browser check under the hand-over line', async ({ page }) => {
+  const root = await openStory(page, 'components-continuingstatus--checking-browser');
+  await expect(root.getByRole('status').filter({ hasText: 'Checking your browser…' })).toBeVisible();
+  await expect(root.getByText(/Acme Portal/)).toBeVisible();
+  await audit(page);
+});
+
+test('R2 ContinuingStatus · Turnstile · draws the widget the server named under the hand-over line', async ({ page }) => {
+  const root = await openStory(page, 'components-continuingstatus--turnstile');
+  const widget = root.locator('[data-anti-bot-provider="turnstile"]');
+  await expect(widget).toHaveCount(1);
+  await expect(widget.getByText('Turnstile (fake)', { exact: true })).toBeAttached();
+  await expect(root.getByText(/Acme Portal/)).toBeVisible();
+  await audit(page);
+});
+
 test('REQ-8 LoginScreen · EmailAndPassword · does not add a check without antiBot props', async ({ page }) => {
   const root = await openStory(page, 'components-loginscreen--email-and-password');
   await expect(root.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
