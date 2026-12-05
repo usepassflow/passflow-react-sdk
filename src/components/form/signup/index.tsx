@@ -34,6 +34,7 @@ import {
   useSignUp,
 } from '@/hooks';
 import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
+import { useFederatedStartError } from '@/hooks/use-federated-start-error';
 import type { DefaultMethod, FederatedLanding, SuccessAuthRedirect } from '@/types';
 import {
   type AuthMethods,
@@ -272,6 +273,9 @@ const SignUpFormScreen: FC<TSignUp> = ({
   };
 
   const antiBot = useAntiBot(appSettings);
+  // A social button's start: a start core could not make shows its message on the form.
+  const providerStart = useFederatedStartError();
+  const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
 
   // An agent runs the same handlers as the screen. A passwordless start stays on this page, so the code can be
   // completed through the tools registered here.
@@ -377,18 +381,30 @@ const SignUpFormScreen: FC<TSignUp> = ({
         busyLabel: 'Creating account…',
         passwordlessLabelPrefix: 'Sign Up with',
         passkeyLabel: 'Sign Up with a Passkey',
-        error: isError ? error : null,
+        error: formError,
         footer: {
           prompt: 'Already have an account?',
           label: 'Sign In',
           to: signInPath ?? routes.signin.path,
           search: searchSource.read(),
         },
-        onPassword: (values) => void handlePassword(values),
-        onPasswordless: (values) => void handlePasswordless(values),
-        onPasskey: () => void submitPasskey(),
-        onProvider: (provider) => handleProvider(provider),
-        onReset: reset,
+        onPassword: (values) => {
+          providerStart.clear();
+          void handlePassword(values);
+        },
+        onPasswordless: (values) => {
+          providerStart.clear();
+          void handlePasswordless(values);
+        },
+        onPasskey: () => {
+          providerStart.clear();
+          void submitPasskey();
+        },
+        onProvider: (provider) => providerStart.start(() => handleProvider(provider)),
+        onReset: () => {
+          providerStart.clear();
+          reset();
+        },
         onStartAgain: () => window.location.assign(urlWithoutParentChallenge(window.location.href)),
       }}
     />

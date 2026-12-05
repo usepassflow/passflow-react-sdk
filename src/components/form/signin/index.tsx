@@ -35,6 +35,7 @@ import {
 } from '@/hooks';
 import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
 import { useEnterpriseSso } from '@/hooks/use-enterprise-sso';
+import { useFederatedStartError } from '@/hooks/use-federated-start-error';
 import type { FederatedLanding, SuccessAuthRedirect } from '@/types';
 import {
   type AuthMethods,
@@ -325,6 +326,9 @@ const SignInFormScreen: FC<TSignIn> = ({
   };
 
   const antiBot = useAntiBot(appSettings);
+  // A social button's start: a start core could not make shows its message on the form.
+  const providerStart = useFederatedStartError();
+  const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
 
   // An SSO connection starts like a social provider, so it carries the same redirect, scopes and invite token, plus the
   // email as the login hint.
@@ -483,7 +487,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         busy: isLoading,
         onCancel: isLoading && pendingOperation === 'passkey' ? cancelPasskey : undefined,
         primaryLabel: isLoading && pendingOperation === 'password' ? 'Signing in…' : 'Sign In',
-        error: isError ? error : null,
+        error: formError,
         forgotPassword: {
           to: forgotPasswordPath ?? routes.forgot_password.path,
           getSearch: (method) =>
@@ -498,12 +502,24 @@ const SignInFormScreen: FC<TSignIn> = ({
           to: signUpPath ?? routes.signup.path,
           search: searchSource.read(),
         },
-        onPassword: (values) => void handlePassword(values),
-        onPasswordless: (values) => void handlePasswordless(values),
-        onPasskey: () => void handlePasskey(),
-        onProvider: (provider) => handleProvider(provider),
+        onPassword: (values) => {
+          providerStart.clear();
+          void handlePassword(values);
+        },
+        onPasswordless: (values) => {
+          providerStart.clear();
+          void handlePasswordless(values);
+        },
+        onPasskey: () => {
+          providerStart.clear();
+          void handlePasskey();
+        },
+        onProvider: (provider) => providerStart.start(() => handleProvider(provider)),
         ...(showSsoEntry && { onSso: sso.open }),
-        onReset: reset,
+        onReset: () => {
+          providerStart.clear();
+          reset();
+        },
         onStartAgain: () => window.location.assign(urlWithoutParentChallenge(window.location.href)),
       }}
     />

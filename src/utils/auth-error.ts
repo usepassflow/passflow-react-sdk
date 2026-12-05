@@ -533,3 +533,21 @@ export const enterpriseErrorMessage = (error: unknown): string => {
   if (id === SIGN_IN_REFUSED_ERROR_ID) return serverMessageFor(error) ?? enterpriseSsoFailedMessage;
   return ENTERPRISE_ERROR_COPY.get(id) ?? enterpriseSsoFailedMessage;
 };
+
+/** A social sign-in that could not be started. */
+export const federatedStartFailedMessage = "We couldn't start the sign-in. Try again.";
+
+/**
+ * The message for a social sign-in start that core could not make: a failed anti-bot check has its one message;
+ * Passflow being unavailable shows core's message; a sign-in refused by attack protection shows the server's text;
+ * everything else shows the fixed copy.
+ */
+export const federatedStartErrorMessage = (error: unknown): string => {
+  const antiBotMessage = antiBotErrorMessageFrom(error);
+  if (antiBotMessage !== null) return antiBotMessage;
+
+  const id = serverErrorIdFrom(error);
+  if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
+  if (id === SIGN_IN_REFUSED_ERROR_ID) return serverMessageFor(error) ?? federatedStartFailedMessage;
+  return federatedStartFailedMessage;
+};
