@@ -2,29 +2,32 @@
 export const pushEnrolmentMessages = {
   heading: 'Sign-in approvals',
   checking: 'Checking this browser…',
-  unsupported: "This browser can't receive sign-in requests.",
-  unavailable: "Sign-in approvals aren't turned on for this app.",
-  idle: 'Get a notification in this browser when someone signs in to your account, and approve it here.',
+  unsupported: "This browser doesn't support sign-in approvals.",
+  unavailable: 'Sign-in approvals are off for this app.',
+  idle: 'Approve your sign-ins from this browser.',
   turnOn: 'Turn on',
   turningOn: 'Turning on…',
-  permissionDenied: 'Notifications are blocked for this site. Allow them in your browser settings, then try again.',
+  permissionDenied: 'This browser blocks notifications for this site. Allow them in the browser settings, then try again.',
   stepUp: "Confirm it's you to turn on sign-in approvals.",
   confirm: "Confirm it's you",
-  enrolled: 'This browser gets sign-in requests.',
-  turnOnAgain: 'Turn on again',
+  enrolled: 'Sign-in approvals are on in this browser.',
+  turnOnAgain: 'Set up again',
   turnOff: 'Turn off',
   turningOff: 'Turning off…',
-  deviceLimit: 'Sign-in approvals are on in 10 browsers, the most allowed. Turn them off in one, then try again.',
+  deviceLimit: "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.",
   browsersLabel: 'Browsers with sign-in approvals',
   tryAgain: 'Try again',
 } as const;
 
-/** Error messages of the sign-in approvals card, one per failure. */
+/**
+ * Error messages of the sign-in approvals card, one per failure. `failed` and `subscribeFailed` show above a
+ * `Try again` button; `turnOffFailed` shows where the turn-off action is the way to try again.
+ */
 export const pushEnrolmentErrors = {
-  cannotEnrol: "This browser can't be set up for sign-in approvals. Sign out, sign in again, then try again.",
-  emailRequired: 'Verify your email address first. We email you if a sign-in is refused.',
-  failed: "We couldn't turn on sign-in approvals. Try again.",
+  cannotEnrol: "We couldn't turn on sign-in approvals in this browser. Sign out and back in, then try again.",
+  emailRequired: 'Verify your email first. We email you if you refuse a sign-in.',
+  failed: "We couldn't turn on sign-in approvals.",
   rateLimited: 'Too many tries. Wait a minute, then try again.',
-  subscribeFailed: "Your browser couldn't turn on notifications. Try again.",
+  subscribeFailed: "This browser couldn't turn on notifications.",
   turnOffFailed: "We couldn't turn off sign-in approvals. Try again.",
 } as const;

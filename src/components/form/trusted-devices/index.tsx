@@ -29,10 +29,10 @@ const revokeErrorMessage = (error: unknown, all: TrustedDevicesRevokeAllResult |
   if (error === null) return null;
   if (all !== null) {
     return all.revoked > 0
-      ? `Revoked ${all.revoked} of ${all.total} devices. The rest could not be revoked. Try again.`
+      ? `Revoked ${all.revoked} of ${all.total} devices. The rest are still in the list.`
       : twoFactorTryAgainMessage;
   }
-  return isNotFound(error) ? 'This device was already removed.' : twoFactorTryAgainMessage;
+  return isNotFound(error) ? 'This device is no longer in the list.' : twoFactorTryAgainMessage;
 };
 
 export type TrustedDevicesProps = {
@@ -87,7 +87,7 @@ export const TrustedDevices: FC<TrustedDevicesProps> = ({ title = 'Trusted devic
     return {
       target: id,
       action: 'push',
-      message: `Turn off sign-in approvals on ${name} on ${platform}? Only that browser can turn them on again.`,
+      message: `Turn off sign-in approvals for ${name} on ${platform}? You can turn them back on only in that browser.`,
       confirmLabel: 'Turn off',
       cancelLabel: 'Cancel',
       onConfirm: () => void turnOff(id),
@@ -100,7 +100,7 @@ export const TrustedDevices: FC<TrustedDevicesProps> = ({ title = 'Trusted devic
     if (target === 'all') {
       return {
         target,
-        message: 'Revoke every device? Each one asks for your second factor at its next sign-in.',
+        message: "Revoke all devices? You'll need two-factor the next time you sign in on each.",
         confirmLabel: 'Revoke all',
         ...cancel,
       };
@@ -109,25 +109,25 @@ export const TrustedDevices: FC<TrustedDevicesProps> = ({ title = 'Trusted devic
     const { name, platform } = describeUserAgent(device?.user_agent);
     return {
       target,
-      message: `Revoke ${name} on ${platform}? Its next sign-in asks for your second factor again.`,
+      message: `Revoke ${name} on ${platform}? You'll need two-factor the next time you sign in there.`,
       confirmLabel: 'Revoke',
       ...cancel,
     };
   };
 
   const state = ((): TrustedDevicesState => {
-    if (isLoading) return { kind: 'loading', message: 'Loading your trusted devices...' };
+    if (isLoading) return { kind: 'loading', message: 'Loading…' };
     if (isError) {
       return {
         kind: 'failed',
-        message: 'We could not load your trusted devices. Try again.',
+        message: "We couldn't load your devices.",
         retryLabel: 'Try again',
         onRetry: () => void refetch(),
       };
     }
     const error = revokeErrorMessage(revokeError, revokeAllResult);
     if (data.length === 0 && error === null) {
-      return { kind: 'empty', message: 'No device is trusted to skip the second factor.' };
+      return { kind: 'empty', message: 'No trusted devices yet' };
     }
     return {
       kind: 'ready',
@@ -147,7 +147,7 @@ export const TrustedDevices: FC<TrustedDevicesProps> = ({ title = 'Trusted devic
       onRevokeAll: () => setConfirming('all'),
       push: {
         badge: 'Sign-in approvals',
-        turnOff: 'Turn off sign-in approvals',
+        turnOff: 'Turn off approvals',
         onTurnOff: (id) => setConfirmingPush(id),
         busy: turningOffPushId,
       },

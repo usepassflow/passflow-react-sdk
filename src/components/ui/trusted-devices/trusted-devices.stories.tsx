@@ -25,7 +25,7 @@ const devices: readonly TrustedDeviceRow[] = [
 
 const confirmOne: TrustedDevicesConfirm = {
   target: 'd2',
-  message: 'Revoke Safari on iOS? Its next sign-in asks for your second factor again.',
+  message: "Revoke Safari on iOS? You'll need two-factor the next time you sign in there.",
   confirmLabel: 'Revoke',
   cancelLabel: 'Cancel',
   onConfirm,
@@ -34,7 +34,7 @@ const confirmOne: TrustedDevicesConfirm = {
 
 const confirmAll: TrustedDevicesConfirm = {
   target: 'all',
-  message: 'Revoke every device? Each one asks for your second factor at its next sign-in.',
+  message: "Revoke all devices? You'll need two-factor the next time you sign in on each.",
   confirmLabel: 'Revoke all',
   cancelLabel: 'Cancel',
   onConfirm,
@@ -82,20 +82,20 @@ type Story = StoryObj<typeof meta>;
 
 /** The list is being read. */
 export const Loading: Story = {
-  args: { title, state: { kind: 'loading', message: 'Loading your trusted devices...' } },
+  args: { title, state: { kind: 'loading', message: 'Loading…' } },
   play: async ({ canvasElement }) => {
     await expectHeading(canvasElement);
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Loading your trusted devices...');
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Loading…');
   },
 };
 
-/** No device is trusted. */
+/** No device is trusted yet. */
 export const Empty: Story = {
-  args: { title, state: { kind: 'empty', message: 'No device is trusted to skip the second factor.' } },
+  args: { title, state: { kind: 'empty', message: 'No trusted devices yet' } },
   play: async ({ canvasElement }) => {
     await expectHeading(canvasElement);
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent('No device is trusted to skip the second factor.');
+    await expect(canvas.getByRole('status')).toHaveTextContent('No trusted devices yet');
     await expect(canvas.queryByRole('button')).toBeNull();
   },
 };
@@ -145,7 +145,7 @@ export const Error: Story = {
     title,
     state: {
       kind: 'failed',
-      message: 'We could not load your trusted devices. Try again.',
+      message: "We couldn't load your devices.",
       retryLabel: 'Try again',
       onRetry,
     },
@@ -153,24 +153,22 @@ export const Error: Story = {
   play: async ({ canvasElement }) => {
     await expectHeading(canvasElement);
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('alert')).toHaveTextContent('We could not load your trusted devices. Try again.');
+    await expect(canvas.getByRole('alert')).toHaveTextContent("We couldn't load your devices.");
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
     await expect(onRetry).toHaveBeenCalledTimes(1);
   },
 };
 
-/** A revoke failed: the devices stay listed and the reason sits under the list. */
+/** Revoke all stopped part way: the devices that are left stay listed and the reason sits under the list. */
 export const RevokeError: Story = {
   args: ready({
     devices: devices.slice(1),
-    error: 'Revoked 1 of 3 devices. The rest could not be revoked. Try again.',
+    error: 'Revoked 1 of 3 devices. The rest are still in the list.',
   }),
   play: async ({ canvasElement }) => {
     await expectHeading(canvasElement);
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('alert')).toHaveTextContent(
-      'Revoked 1 of 3 devices. The rest could not be revoked. Try again.',
-    );
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Revoked 1 of 3 devices. The rest are still in the list.');
     await expect(canvas.getAllByRole('listitem')).toHaveLength(2);
     await expect(canvas.getByRole('button', { name: 'Revoke all' })).toBeEnabled();
   },
@@ -217,12 +215,12 @@ const pushDevices: readonly TrustedDeviceRow[] = devices.map((device) =>
   device.id === 'd3' ? device : { ...device, pushApproval: true },
 );
 
-const push = { badge: 'Sign-in approvals', turnOff: 'Turn off sign-in approvals', onTurnOff: onTurnOffPush };
+const push = { badge: 'Sign-in approvals', turnOff: 'Turn off approvals', onTurnOff: onTurnOffPush };
 
 const confirmPush: TrustedDevicesConfirm = {
   target: 'd2',
   action: 'push',
-  message: 'Turn off sign-in approvals on Safari on iOS? Only that browser can turn them on again.',
+  message: 'Turn off sign-in approvals for Safari on iOS? You can turn them back on only in that browser.',
   confirmLabel: 'Turn off',
   cancelLabel: 'Cancel',
   onConfirm,
@@ -230,7 +228,7 @@ const confirmPush: TrustedDevicesConfirm = {
 };
 
 /**
- * Two devices get sign-in approvals and show a badge. Only the other device has the action: this browser turns
+ * Two devices get sign-in approvals and show the label. Only the other device has the action: this browser turns
  * approvals off from the sign-in approvals card. The action asks for confirmation.
  */
 export const PushApprovals: Story = {
@@ -240,10 +238,10 @@ export const PushApprovals: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByText('Sign-in approvals')).toHaveLength(2);
     await expect(within(canvas.getByTestId('trusted-device-d3')).queryByText('Sign-in approvals')).toBeNull();
-    await expect(canvas.queryByRole('button', { name: 'Turn off sign-in approvals Chrome, macOS' })).toBeNull();
-    await expect(canvas.queryByRole('button', { name: 'Turn off sign-in approvals Firefox, Windows' })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Turn off approvals Chrome, macOS' })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Turn off approvals Firefox, Windows' })).toBeNull();
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Turn off sign-in approvals Safari, iOS' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn off approvals Safari, iOS' }));
     await expect(onTurnOffPush).toHaveBeenCalledTimes(1);
     await expect(onTurnOffPush).toHaveBeenLastCalledWith('d2');
     await expect(onRevoke).not.toHaveBeenCalled();
@@ -259,7 +257,7 @@ export const ConfirmPush: Story = {
     const group = within(canvas.getByTestId('trusted-device-d2')).getByRole('group', { name: confirmPush.message });
     const confirm = within(group).getByRole('button', { name: 'Turn off' });
     await expect(confirm).toHaveFocus();
-    await expect(canvas.getByRole('button', { name: 'Turn off sign-in approvals Safari, iOS' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Turn off approvals Safari, iOS' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Revoke all' })).toBeDisabled();
 
     await userEvent.click(within(group).getByRole('button', { name: 'Cancel' }));
@@ -278,7 +276,7 @@ export const PushTurningOff: Story = {
     const group = canvas.getByRole('group', { name: confirmPush.message });
     await expect(within(group).getByRole('button', { name: 'Turn off' })).toHaveAttribute('aria-busy', 'true');
     await expect(within(group).getByRole('button', { name: 'Cancel' })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Turn off sign-in approvals Safari, iOS' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Turn off approvals Safari, iOS' })).toBeDisabled();
     for (const device of devices) {
       await expect(canvas.getByRole('button', { name: `Revoke ${device.name}, ${device.platform}` })).toBeDisabled();
     }

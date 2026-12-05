@@ -32,7 +32,7 @@ export const LoginTwoFactorPush: FC<LoginTwoFactorPushState> = ({
     <div className='passflow-form passflow-login-screen-cardless' data-testid={testId} aria-busy={verifying}>
       <div className='passflow-login-screen-push'>
         <p className='passflow-login-screen-text passflow-login-screen-centered-text'>
-          We sent a sign-in request to your other browser. Enter this number there to approve it.
+          Open the notification there and enter this number.
         </p>
         <div
           className='passflow-login-screen-push-number'
@@ -45,7 +45,7 @@ export const LoginTwoFactorPush: FC<LoginTwoFactorPushState> = ({
         <div className='passflow-login-screen-push-countdown' role='timer' aria-live='off'>
           Expires in {formatCountdown(secondsLeft)}
         </div>
-        <LoginProgress message={verifying ? 'Finishing sign-in…' : 'Waiting for your approval…'} />
+        <LoginProgress message={verifying ? 'Finishing sign-in…' : 'Waiting for approval…'} />
       </div>
       {alternate ? <LoginTwoFactorAlternate {...alternate} disabled={verifying} /> : null}
       {secondaryAction ? <LoginSecondaryAction action={secondaryAction} disabled={verifying} /> : null}

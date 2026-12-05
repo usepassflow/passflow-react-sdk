@@ -1,5 +1,5 @@
 /*
- * The card surface, layout and the trusted badge. The actions are `Button`, the messages
+ * The card surface, layout and the status line. The actions are `Button`, the messages
  * `LoginAlert` and the ring `Spinner`; their looks live in their own files.
  * The 1px row divider is a hairline, the same width every other divider and
  * outline in this library uses.
@@ -49,7 +49,7 @@
 
 .passflow-trusted-devices__row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--passflow-spacing-3);
@@ -57,6 +57,7 @@
 
 .passflow-trusted-devices__details {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--passflow-spacing-1);
   min-width: 0;
@@ -73,28 +74,15 @@
   font-size: var(--passflow-body-2);
 }
 
+/* The status labels: one line of caption text that starts on the name's left edge. */
 .passflow-trusted-devices__badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--passflow-spacing-2);
-}
-
-.passflow-trusted-devices__badge {
-  padding: 0 var(--passflow-spacing-2);
-  border-radius: var(--passflow-radius);
-  background: var(--passflow-input-background-color);
+  color: var(--passflow-secondary-text-color);
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-medium);
 }
 
 .passflow-trusted-devices__badge--trusted {
   color: var(--passflow-success);
-}
-
-.passflow-trusted-devices__badge--not-trusted,
-.passflow-trusted-devices__badge--current,
-.passflow-trusted-devices__badge--push {
-  color: var(--passflow-text-color);
 }
 
 .passflow-trusted-devices__confirm {
@@ -104,14 +92,13 @@
   width: 100%;
 }
 
-.passflow-trusted-devices__confirm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--passflow-spacing-2);
-}
-
+/* The row's link actions stay on one line, to the right of the details. */
 .passflow-trusted-devices__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--passflow-spacing-2);
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--passflow-spacing-3);
+  font-size: var(--passflow-body-2);
+  white-space: nowrap;
 }

@@ -1,18 +1,19 @@
 /** Words of the page that approves a sign-in from another browser. */
 
-export const pushApprovalApprovedMessage = 'Approved. Go back to the sign-in screen to continue. You can close this tab.';
-export const pushApprovalDeniedMessage = "Sign-in refused. If you didn't try to sign in, change your password.";
-export const pushApprovalAlreadyApprovedMessage = 'This sign-in was already approved.';
-export const pushApprovalAlreadyRefusedMessage = 'This sign-in was already refused.';
-export const pushApprovalAlreadyAnsweredMessage = 'This sign-in request was already answered.';
-export const pushApprovalExpiredMessage = 'This sign-in request has expired or was replaced by a newer one.';
-export const pushApprovalLastTryMessage = 'That was the last try. This sign-in request has ended.';
-export const pushApprovalCannotApproveMessage =
-  "This browser can't approve sign-ins. Open the request on the browser where you turned on sign-in approvals.";
+export const pushApprovalApprovedMessage = 'Approved. Go back to your sign-in screen.';
+export const pushApprovalDeniedMessage = "Sign-in refused. If you didn't start it, change your password.";
+export const pushApprovalAlreadyApprovedMessage = 'Sign-in already approved.';
+export const pushApprovalAlreadyRefusedMessage = 'Sign-in already refused.';
+export const pushApprovalAlreadyAnsweredMessage = 'Sign-in request already answered.';
+export const pushApprovalExpiredMessage = 'This sign-in request has ended.';
+export const pushApprovalLastTryMessage = 'No tries left. Sign in again.';
+export const pushApprovalCannotApproveMessage = 'Open this request in the browser where you turned on sign-in approvals.';
 export const pushApprovalRateLimitedMessage = 'Too many tries. Wait a minute, then try again.';
-export const pushApprovalLoadFailedMessage = "We couldn't load the sign-in request. Try again.";
+/** Shown above a `Try again` button. */
+export const pushApprovalLoadFailedMessage = "We couldn't load the sign-in request.";
+/** Shown in the form, whose own button sends the answer again. */
 export const pushApprovalAnswerFailedMessage = "We couldn't send your answer. Try again.";
-export const pushApprovalInvalidMessage = 'This link is missing its sign-in request.';
+export const pushApprovalInvalidMessage = "This link isn't valid.";
 
 /** The form's error after a wrong number, with the tries left. */
 export const pushApprovalWrongNumberMessage = (attemptsLeft: number): string =>

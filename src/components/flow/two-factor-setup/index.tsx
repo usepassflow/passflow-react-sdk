@@ -4,6 +4,7 @@ import { TwoFactorSetupForm } from '@/components/form/two-factor-setup';
 import { routes } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useNavigation, usePassflow } from '@/hooks';
+import { useAppSettings } from '@/hooks/use-app-settings';
 import type { SuccessAuthRedirect } from '@/types';
 import { TwoFactorLoopPrevention } from '@/utils';
 
@@ -22,6 +23,8 @@ const TwoFactorSetupFlowScreen: FC<TwoFactorSetupFlowProps> = ({
   const [shouldBlockRender, setShouldBlockRender] = useState(false);
   const { navigate } = useNavigation();
   const passflow = usePassflow();
+  // A page that opens on the setup has no earlier screen to load the app's look.
+  useAppSettings();
 
   // Handle initial verification requirement check
   // User must be in partial auth state (have tfa_token) to access setup

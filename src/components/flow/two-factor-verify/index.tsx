@@ -14,6 +14,8 @@ import { LoginScreen } from '@/components/ui';
 import { routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { type TwoFactorSignInMethod, useNavigation, usePassflow, useSignInEnding } from '@/hooks';
+import { useAppSettings } from '@/hooks/use-app-settings';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { isSignInMethod, useTwoFactorChallenge } from '@/hooks/use-two-factor-challenge';
 import { useTwoFactorEnrollment } from '@/hooks/use-two-factor-enrollment';
 import type { SuccessAuthRedirect } from '@/types';
@@ -37,6 +39,9 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
   const [step, setStep] = useState<TwoFactorChallengeStep>({ kind: 'challenging' });
   const { navigate } = useNavigation();
   const passflow = usePassflow();
+  // A page that opens on the second factor has no earlier screen to load the app's look.
+  useAppSettings();
+  const appChrome = useLoginChrome();
   const { ending, retry, finishSignIn } = useSignInEnding();
   const searchSource = useSearchSource();
   // Read once: a screen must not blank when core's 5 minute pending state expires under it.
@@ -119,7 +124,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
     return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
   const enrollmentProps = getTwoFactorEnrollmentScreenProps(enrollment, goToSignIn);
-  if (enrollmentProps) return <LoginScreen {...enrollmentProps} />;
+  if (enrollmentProps) return <LoginScreen {...enrollmentProps} chrome={{ ...appChrome, ...enrollmentProps.chrome }} />;
 
   const canAnswer = challenge !== null && !noCodePending && isSignInMethod(challenge.method);
 
@@ -167,7 +172,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
     onBack: canGoBack ? () => setStep({ kind: 'answer' }) : undefined,
     onBackToSignIn: goToSignIn,
   });
-  if (challengeProps) return <LoginScreen {...challengeProps} />;
+  if (challengeProps) return <LoginScreen {...challengeProps} chrome={{ ...appChrome, ...challengeProps.chrome }} />;
 
   const { screen } = enrollment;
   const enrolled = screen.kind === 'verify' ? screen : undefined;

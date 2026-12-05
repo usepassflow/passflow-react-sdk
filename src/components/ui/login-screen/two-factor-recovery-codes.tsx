@@ -32,23 +32,19 @@ export const LoginTwoFactorRecoveryCodes: FC<LoginTwoFactorRecoveryCodesState> =
           </li>
         ))}
       </ul>
+      <div className='passflow-2fa-recovery-actions'>
+        <Button size='small' variant='link' type='button' onClick={onCopy}>
+          {copyLabel}
+        </Button>
+        {downloadLabel && onDownload ? (
+          <Button size='small' variant='link' type='button' onClick={onDownload}>
+            {downloadLabel}
+          </Button>
+        ) : null}
+      </div>
       <LoginAlert message={error} />
     </div>
     <LoginActionStack>
-      {downloadLabel && onDownload ? (
-        <div className='passflow-2fa-recovery-actions'>
-          <Button size='big' variant='secondary' type='button' onClick={onCopy}>
-            {copyLabel}
-          </Button>
-          <Button size='big' variant='secondary' type='button' onClick={onDownload}>
-            {downloadLabel}
-          </Button>
-        </div>
-      ) : (
-        <Button size='big' variant='secondary' type='button' onClick={onCopy}>
-          {copyLabel}
-        </Button>
-      )}
       <Button size='big' variant='primary' type='button' disabled={busy} onClick={onContinue}>
         {busy ? busyLabel : continueLabel}
       </Button>

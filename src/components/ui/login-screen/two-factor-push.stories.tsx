@@ -72,7 +72,7 @@ export const Waiting: Story = {
     await expect(canvasElement).toHaveTextContent('Signing in as h***@example.com');
     await expect(canvas.getByRole('img', { name: 'Number to enter: 4 8 2 1 9 0' })).toHaveTextContent('482190');
     await expect(canvas.getByRole('timer')).toHaveTextContent('Expires in 1:58');
-    await expect(canvas.getByRole('status')).toHaveTextContent('Waiting for your approval…');
+    await expect(canvas.getByRole('status')).toHaveTextContent('Waiting for approval…');
 
     await userEvent.click(canvas.getByRole('button', { name: twoFactorUseAnotherWayLabel }));
     await expect(handlers.onAlternate).toHaveBeenCalledTimes(1);

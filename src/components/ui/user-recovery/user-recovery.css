@@ -1,7 +1,7 @@
 /*
- * The card surface, layout, the heading and the code block. An action row is
- * `Button variant='option'`, whose look lives in the button library; the
- * messages are `LoginAlert`.
+ * The card surface, layout, the heading, the text lines and the code block. An
+ * action row is `Button variant='option'`, whose look lives in the button
+ * library; the messages and the button groups come from the login screen.
  */
 
 .passflow-user-recovery {
@@ -26,6 +26,26 @@
   text-align: center;
 }
 
+.passflow-user-recovery__text {
+  margin: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-body-2);
+  font-weight: var(--passflow-normal);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.passflow-user-recovery__note,
+.passflow-user-recovery__detail,
+.passflow-user-recovery__copy-status {
+  margin: 0;
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-caption);
+  font-weight: var(--passflow-medium);
+  line-height: 1.5;
+  text-align: center;
+}
+
 .passflow-user-recovery__actions {
   display: flex;
   flex-direction: column;
@@ -37,13 +57,6 @@
 }
 
 .passflow-user-recovery__action {
-  width: 100%;
-}
-
-.passflow-user-recovery__buttons {
-  display: flex;
-  flex-direction: column;
-  gap: var(--passflow-spacing-2);
   width: 100%;
 }
 
@@ -60,4 +73,21 @@
   text-align: center;
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+.passflow-user-recovery__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--passflow-spacing-1);
+  width: 100%;
+}
+
+/* One line is kept free under the copy link, so the buttons below do not move when the text arrives. */
+.passflow-user-recovery__copy-status {
+  min-height: calc(var(--passflow-caption) * 1.5);
+}
+
+.passflow-user-recovery__copy-status[data-tone="error"] {
+  color: var(--passflow-warning);
 }

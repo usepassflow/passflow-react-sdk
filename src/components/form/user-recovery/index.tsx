@@ -1,7 +1,6 @@
 import { type FC, useEffect, useRef, useState } from 'react';
 import { type UserRecoveryActionView, UserRecoveryView, type UserRecoveryViewState } from '@/components/ui';
 import { type UserRecoveryAction, type UserRecoveryPhase, useUserRecovery } from '@/hooks/use-user-recovery';
-import { twoFactorTryAgainMessage } from '@/utils/auth-error';
 import {
   USER_RECOVERY_AUDIT_LOG_MISSING_ERROR_ID,
   USER_RECOVERY_RATE_LIMITED_ERROR_ID,
@@ -22,7 +21,7 @@ export type UserRecoveryProps = {
    * Called when the server asks the administrator for a recent sign-in with a
    * second factor before a recovery action. Resolve `true` once the session is
    * strong enough and the action is retried once; resolve `false` to show the
-   * "verify it is you" notice. Without it, the step-up prompt of an enclosing
+   * "confirm it's you" notice. Without it, the step-up prompt of an enclosing
    * `UpgradeProvider` is used (level 2); without either, the notice is shown.
    */
   onStepUpRequired?: () => Promise<boolean>;
@@ -30,25 +29,18 @@ export type UserRecoveryProps = {
   onComplete?: (action: UserRecoveryAction) => void;
 };
 
-const COPY: Record<UserRecoveryAction, { label: string; description: string; confirm: string; confirmLabel: string }> = {
+const COPY: Record<UserRecoveryAction, { label: string; description: string }> = {
   reset_link: {
-    label: 'Send a reset link',
-    description: 'Emails a link that lets the user set up a new authenticator app. It works for 24 hours.',
-    confirm: 'Send the user a link to replace their authenticator app? Their trusted devices are forgotten.',
-    confirmLabel: 'Send link',
+    label: 'Email a reset link',
+    description: 'Lets the user set up a new authenticator app. Works for 24 hours and removes their trusted devices.',
   },
   clear: {
-    label: 'Clear and re-enrol',
-    description:
-      'Removes the authenticator app and recovery codes. The user sets up a new factor at their next sign-in. Passkeys stay.',
-    confirm: "Remove this user's authenticator app and recovery codes? Their trusted devices are forgotten.",
-    confirmLabel: 'Clear',
+    label: 'Recover two-factor',
+    description: 'The user will set up two-factor again at their next sign-in. Passkeys stay.',
   },
   bypass_code: {
-    label: 'Issue a one-time code',
-    description: 'A code the user types instead of their second factor, once, within 15 minutes.',
-    confirm: 'Issue a one-time bypass code? Give it to the user only after you have checked who they are.',
-    confirmLabel: 'Issue code',
+    label: 'Create a one-time code',
+    description: 'Lets the user sign in once without two-factor, within 15 minutes.',
   },
 };
 
@@ -64,19 +56,26 @@ const formatTime = (iso: string): string => {
   return new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(date);
 };
 
-const failureMessage = (error: unknown): string => {
-  if (!(error instanceof UserRecoveryError)) return twoFactorTryAgainMessage;
+/** The line for a refused action, and whether running the same action again at once can help. */
+const failure = (error: unknown): { message: string; retryable: boolean } => {
+  const generic = { message: 'Something went wrong.', retryable: true };
+  if (!(error instanceof UserRecoveryError)) return generic;
   if (error.status === 429 || error.id === USER_RECOVERY_RATE_LIMITED_ERROR_ID) {
-    if (error.retryAfter === undefined) return 'Too many recovery actions. Try again later.';
+    if (error.retryAfter === undefined) return { message: 'Too many tries. Try again later.', retryable: false };
     const minutes = Math.max(1, Math.ceil(error.retryAfter / 60));
-    return `Too many recovery actions. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+    return {
+      message: `Too many tries. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
+      retryable: false,
+    };
   }
   if (error.status === 501 || error.id === USER_RECOVERY_AUDIT_LOG_MISSING_ERROR_ID) {
-    return 'Two-factor recovery is turned off on this server.';
+    return { message: 'Two-factor recovery is off on this server.', retryable: false };
   }
-  if (error.status === 404) return 'This user no longer exists.';
-  if (error.status === 400) return error.message.trim() || 'This app cannot send a reset link.';
-  return twoFactorTryAgainMessage;
+  if (error.status === 404) return { message: "We couldn't find this user.", retryable: false };
+  if (error.status === 400) {
+    return { message: error.message.trim() || "This app can't email a reset link.", retryable: false };
+  }
+  return generic;
 };
 
 /** Resolves `true` only once the text is on the clipboard; a denied or missing clipboard is `false`. */
@@ -91,8 +90,11 @@ const copyToClipboard = async (text: string): Promise<boolean> => {
 };
 
 /**
- * Lets an administrator help a user who lost their second factor: send a reset
- * link, clear the second factors, or issue a one-time bypass code.
+ * Lets an administrator help a user who lost their second factor: email a reset
+ * link, recover two-factor, or create a one-time code. The reset link and the
+ * one-time code run on the first click. Recovering two-factor asks first,
+ * because it removes the user's authenticator app, recovery codes and trusted
+ * devices.
  *
  * **Admin consoles only.** Mount it only in an operator's own admin console,
  * behind the operator's admin sign-in, with a client that carries an admin
@@ -107,7 +109,7 @@ export const UserRecovery: FC<UserRecoveryProps> = ({
   onStepUpRequired,
   onComplete,
 }) => {
-  const { phase, ask, cancel, confirm, done } = useUserRecovery({ userId, client, appId, onStepUpRequired });
+  const { phase, ask, start, cancel, confirm, done } = useUserRecovery({ userId, client, appId, onStepUpRequired });
 
   const [copyResult, setCopyResult] = useState<'copied' | 'failed' | null>(null);
   const copyCode = async (code: string) => setCopyResult((await copyToClipboard(code)) ? 'copied' : 'failed');
@@ -123,44 +125,64 @@ export const UserRecovery: FC<UserRecoveryProps> = ({
     if (phase.kind === 'code') onCompleteRef.current?.('bypass_code');
   }, [phase]);
 
+  const actionsState = (busy: UserRecoveryAction | null): UserRecoveryViewState => {
+    const actions: UserRecoveryActionView[] = (['reset_link', 'clear', 'bypass_code'] as const)
+      .filter((action) => action !== 'reset_link' || Boolean(appId))
+      .map((action) => ({ action, ...COPY[action] }));
+    return {
+      kind: 'actions',
+      label: 'Recovery actions',
+      note: "Confirm the user's identity first.",
+      busy,
+      actions,
+      onAction: (action) => {
+        if (action === 'clear') ask(action);
+        else void start(action);
+      },
+    };
+  };
+
   const state = ((current: UserRecoveryPhase): UserRecoveryViewState => {
     switch (current.kind) {
-      case 'idle': {
-        const actions: UserRecoveryActionView[] = (['reset_link', 'clear', 'bypass_code'] as const)
-          .filter((action) => action !== 'reset_link' || Boolean(appId))
-          .map((action) => ({ action, label: COPY[action].label, description: COPY[action].description }));
-        return { kind: 'actions', label: 'Recovery actions', actions, onAction: ask };
-      }
+      case 'idle':
+        return actionsState(null);
       case 'confirm':
-      case 'working': {
-        const copy = COPY[current.action];
+      case 'working':
+        // Only recovering two-factor has a confirmation; the other two actions stay on the list while they run.
+        if (current.action !== 'clear') return actionsState(current.kind === 'working' ? current.action : null);
         return {
           kind: 'confirm',
-          message: copy.confirm,
-          confirmLabel: copy.confirmLabel,
+          message: 'Recover two-factor for this user?',
+          warning: 'This removes their authenticator app, recovery codes and trusted devices.',
+          confirmLabel: 'Recover',
           cancelLabel: 'Cancel',
-          tone: current.action === 'reset_link' ? 'default' : 'warning',
           busy: current.kind === 'working',
           onConfirm: () => void confirm(),
           onCancel: cancel,
         };
-      }
       case 'done':
-        if (current.action === 'reset_link') {
+        if (current.action === 'clear') {
           return {
             kind: 'done',
-            message: `Reset link sent. It works until ${formatDateTime(current.result.expires_at)}.`,
-            detail: current.result.email_sent
-              ? 'The user was emailed.'
-              : 'The email could not be sent, so the user has no link. Try again, or issue a one-time code.',
-            doneLabel: 'Done',
+            message: 'Recovery started for the user.',
+            detail: "They'll set up two-factor again at their next sign-in.",
+            doneLabel: 'Close',
             onDone: done,
+          };
+        }
+        if (!current.result.email_sent) {
+          return {
+            kind: 'failed',
+            message: "We couldn't email the reset link. Go back to try again or create a one-time code.",
+            backLabel: 'Back',
+            onBack: done,
           };
         }
         return {
           kind: 'done',
-          message: 'Second factors cleared. The user enrols again at their next sign-in.',
-          doneLabel: 'Done',
+          message: 'Recovery started for the user.',
+          detail: `We emailed them a reset link. It works until ${formatDateTime(current.result.expires_at)}.`,
+          doneLabel: 'Close',
           onDone: done,
         };
       case 'code':
@@ -168,34 +190,36 @@ export const UserRecovery: FC<UserRecoveryProps> = ({
           kind: 'code',
           message: 'Give this code to the user.',
           code: current.result.code,
-          codeLabel: 'Bypass code',
-          detail: `Shown once. It works once, until ${formatTime(current.result.expires_at)}.`,
+          codeLabel: 'One-time code',
+          detail: `It works once, until ${formatTime(current.result.expires_at)}. You won't see it again.`,
           copyLabel: 'Copy',
-          copiedLabel: 'Copied',
+          copiedLabel: 'Copied.',
           copied: copyResult === 'copied',
-          copyError: copyResult === 'failed' ? 'The code could not be copied. Select it and copy it by hand.' : null,
-          doneLabel: 'Done',
+          copyError: copyResult === 'failed' ? "We couldn't copy the code. Select it and copy it." : null,
+          doneLabel: 'Close',
           onCopy: () => void copyCode(current.result.code),
           onDone: finish,
         };
       case 'step_up':
         return {
           kind: 'step_up',
-          message: 'Verify it is you first.',
-          detail:
-            "Recovering a user's two-factor authentication needs a recent sign-in with a second factor. Sign in again with one, then retry.",
+          message: "Confirm it's you first.",
+          detail: 'Sign in with two-factor, then try again.',
           backLabel: 'Back',
           onBack: cancel,
         };
-      case 'failed':
+      case 'failed': {
+        const { message, retryable } = failure(current.error);
+        if (!retryable) return { kind: 'failed', message, backLabel: 'Back', onBack: cancel };
         return {
           kind: 'failed',
-          message: failureMessage(current.error),
+          message,
           retryLabel: 'Try again',
           backLabel: 'Back',
           onRetry: () => void confirm(),
           onBack: cancel,
         };
+      }
     }
   })(phase);
 

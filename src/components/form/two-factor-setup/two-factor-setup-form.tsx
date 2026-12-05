@@ -1,6 +1,7 @@
 import { type FC, useEffect, useRef } from 'react';
-import { LoginScreen, type LoginScreenAction } from '@/components/ui';
+import { LoginScreen, type LoginScreenAction, type LoginScreenProps } from '@/components/ui';
 import { useRecoveryCodesByCode, useTwoFactorSetup } from '@/hooks';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { twoFactorBackToSignInLabel, twoFactorGetRecoveryCodesLabel } from '@/utils';
 import { RecoveryCodesByCode } from './recovery-codes-by-code';
 import {
@@ -38,6 +39,9 @@ export const TwoFactorSetupForm: FC<TwoFactorSetupFormProps> = ({ onComplete, on
   } = useTwoFactorSetup();
   // Called on every render, as hooks must be; only a user with a code factor is offered it.
   const recovery = useRecoveryCodesByCode(codeFactor?.via ?? 'email_otp');
+  const appChrome = useLoginChrome();
+  // The step's own title and subtitle win over the app's look.
+  const renderScreen = (screen: LoginScreenProps) => <LoginScreen {...screen} chrome={{ ...appChrome, ...screen.chrome }} />;
   const shownError = isError ? error : null;
   const backToSignIn: LoginScreenAction | undefined = onBackToSignIn
     ? { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn }
@@ -62,51 +66,45 @@ export const TwoFactorSetupForm: FC<TwoFactorSetupFormProps> = ({ onComplete, on
     return <RecoveryCodesByCode factor={codeFactor} recovery={recovery} onComplete={onComplete} />;
   }
 
-  if (step === 'enrolled' || skipsCodes) return <LoginScreen {...getTwoFactorSetupEnrolledScreen()} />;
+  if (step === 'enrolled' || skipsCodes) return renderScreen(getTwoFactorSetupEnrolledScreen());
 
   if (step === 'idle' || step === 'checking') {
     // A link that replaces the user's authenticator has its own wording; the step itself is the same.
     const getStartScreen = isReplacement ? getTwoFactorSetupReplaceStartScreen : getTwoFactorSetupStartScreen;
-    return (
-      <LoginScreen
-        {...getStartScreen({
-          busy: isLoading || step === 'checking' || recovery.busy,
-          error: shownError ?? recovery.error,
-          secondaryAction: backToSignIn ?? cancel,
-          otherAction: codeFactor
-            ? {
-                label: recovery.busy ? 'Sending code...' : twoFactorGetRecoveryCodesLabel,
-                onClick: () => void recovery.start(),
-              }
-            : undefined,
-          onStart: () => {
-            recovery.clearError();
-            void beginSetup();
-          },
-        })}
-      />
+    return renderScreen(
+      getStartScreen({
+        busy: isLoading || step === 'checking' || recovery.busy,
+        error: shownError ?? recovery.error,
+        secondaryAction: backToSignIn ?? cancel,
+        otherAction: codeFactor
+          ? {
+              label: recovery.busy ? 'Sending code...' : twoFactorGetRecoveryCodesLabel,
+              onClick: () => void recovery.start(),
+            }
+          : undefined,
+        onStart: () => {
+          recovery.clearError();
+          void beginSetup();
+        },
+      }),
     );
   }
 
   if (step === 'setup' && setupData) {
-    return (
-      <LoginScreen
-        {...getTwoFactorSetupCodeScreen({
-          data: setupData,
-          fallbackDigits: numInputs,
-          busy: isLoading,
-          error: shownError,
-          secondaryAction: backToSignIn,
-          onSubmit: (code) => void confirmSetup(code),
-        })}
-      />
+    return renderScreen(
+      getTwoFactorSetupCodeScreen({
+        data: setupData,
+        fallbackDigits: numInputs,
+        busy: isLoading,
+        error: shownError,
+        secondaryAction: backToSignIn,
+        onSubmit: (code) => void confirmSetup(code),
+      }),
     );
   }
 
   if (step === 'complete') {
-    return (
-      <LoginScreen {...getTwoFactorRecoveryCodesScreen({ codes: recoveryCodes, busy: false, onContinue: handleComplete })} />
-    );
+    return renderScreen(getTwoFactorRecoveryCodesScreen({ codes: recoveryCodes, busy: false, onContinue: handleComplete }));
   }
 
   return null;

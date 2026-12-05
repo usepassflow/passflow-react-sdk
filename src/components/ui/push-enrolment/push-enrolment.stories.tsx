@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { pushEnrolmentErrors } from '@/push/messages/enrolment';
+import { pushEnrolmentErrors, pushEnrolmentMessages } from '@/push/messages/enrolment';
 import { type PushEnrolmentBrowser, PushEnrolmentView } from './push-enrolment';
 
 const onTurnOn = fn();
@@ -50,7 +50,9 @@ export const Unsupported: Story = {
   args: { state: { kind: 'unsupported' } },
   play: async ({ canvasElement }) => {
     await heading(canvasElement);
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent("This browser can't receive sign-in requests.");
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent(
+      "This browser doesn't support sign-in approvals.",
+    );
     await expect(within(canvasElement).queryByRole('button')).toBeNull();
   },
 };
@@ -59,9 +61,7 @@ export const Unsupported: Story = {
 export const Unavailable: Story = {
   args: { state: { kind: 'unavailable' } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent(
-      "Sign-in approvals aren't turned on for this app.",
-    );
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Sign-in approvals are off for this app.');
     await expect(within(canvasElement).queryByRole('button')).toBeNull();
   },
 };
@@ -71,6 +71,7 @@ export const Idle: Story = {
   args: { state: { kind: 'idle', onTurnOn } },
   play: async ({ canvasElement }) => {
     await heading(canvasElement);
+    await expect(within(canvasElement).getByText('Approve your sign-ins from this browser.')).toBeVisible();
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Turn on' }));
     await expect(onTurnOn).toHaveBeenCalledTimes(1);
   },
@@ -85,12 +86,12 @@ export const Working: Story = {
   },
 };
 
-/** Notifications are blocked for the site. */
+/** The browser blocks notifications for the site. */
 export const PermissionDenied: Story = {
   args: { state: { kind: 'permission-denied', onRetry } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Notifications are blocked for this site.');
+    await expect(canvas.getByRole('alert')).toHaveTextContent(pushEnrolmentMessages.permissionDenied);
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
     await expect(onRetry).toHaveBeenCalledTimes(1);
   },
@@ -108,32 +109,32 @@ export const StepUp: Story = {
 };
 
 /**
- * This browser has a push subscription. Turning on again replaces it, for a browser the server no longer knows; turning
- * off removes it here and on the server.
+ * This browser has a push subscription. Setting up again replaces it, for a browser the server no longer knows; turning
+ * off removes it here and on the server. Both are quiet actions: the state has no primary one.
  */
 export const Enrolled: Story = {
   args: { state: { kind: 'enrolled', onTurnOnAgain, onTurnOff } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent('This browser gets sign-in requests.');
-    await userEvent.click(canvas.getByRole('button', { name: 'Turn on again' }));
+    await expect(canvas.getByRole('status')).toHaveTextContent('Sign-in approvals are on in this browser.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Set up again' }));
     await expect(onTurnOnAgain).toHaveBeenCalledTimes(1);
     await userEvent.click(canvas.getByRole('button', { name: 'Turn off' }));
     await expect(onTurnOff).toHaveBeenCalledTimes(1);
   },
 };
 
-/** Turning approvals off in this browser: its button spins and turning on again waits. */
+/** Turning approvals off in this browser: its button spins and setting up again waits. */
 export const TurningOff: Story = {
   args: { state: { kind: 'enrolled', onTurnOnAgain, onTurnOff, turningOff: true } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Turning off…' })).toHaveAttribute('aria-busy', 'true');
-    await expect(canvas.getByRole('button', { name: 'Turn on again' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Set up again' })).toBeDisabled();
   },
 };
 
-/** Turning approvals off failed: this browser still gets requests, and both actions stay. */
+/** Turning approvals off failed: approvals are still on in this browser, and both actions stay. */
 export const TurnOffError: Story = {
   args: { state: { kind: 'enrolled', onTurnOnAgain, onTurnOff, error: pushEnrolmentErrors.turnOffFailed } },
   play: async ({ canvasElement }) => {
@@ -144,12 +145,14 @@ export const TurnOffError: Story = {
   },
 };
 
-/** Approvals are on in ten browsers already: each is listed with an action that turns them off there. */
+/** Approvals are on in ten browsers already: each is listed with a link that turns them off there. */
 export const DeviceLimit: Story = {
   args: { state: { kind: 'device-limit', browsers, onTurnOff } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent('Sign-in approvals are on in 10 browsers');
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.",
+    );
     const list = canvas.getByRole('list', { name: 'Browsers with sign-in approvals' });
     await expect(within(list).getAllByRole('listitem')).toHaveLength(3);
     await expect(within(canvas.getByTestId('push-browser-d3')).getByText('Last seen Oct 2, 2026')).toBeVisible();
@@ -159,15 +162,14 @@ export const DeviceLimit: Story = {
   },
 };
 
-/** Turning approvals off in one listed browser: its button spins, the others are disabled. */
+/** Turning approvals off in one listed browser: its link says so, without a spinner, and every link is disabled. */
 export const DeviceLimitTurningOff: Story = {
   args: { state: { kind: 'device-limit', browsers, onTurnOff, turningOff: 'd2' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Turn off Safari, iOS, Last seen Nov 28, 2026' })).toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
+    const turningOff = canvas.getByRole('button', { name: 'Turning off… Safari, iOS, Last seen Nov 28, 2026' });
+    await expect(turningOff).toBeDisabled();
+    await expect(turningOff).not.toHaveAttribute('aria-busy');
     await expect(canvas.getByRole('button', { name: 'Turn off Chrome, macOS, Last seen Dec 3, 2026' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Turn off Chrome, macOS, Last seen Oct 2, 2026' })).toBeDisabled();
   },
@@ -187,7 +189,7 @@ export const DeviceLimitTurnOffError: Story = {
 export const DeviceLimitNoList: Story = {
   args: { state: { kind: 'device-limit', browsers: [], onTurnOff } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Sign-in approvals are on in 10 browsers');
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent("You've reached the 10-browser limit.");
     await expect(within(canvasElement).queryByRole('button')).toBeNull();
   },
 };

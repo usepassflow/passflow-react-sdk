@@ -50,8 +50,7 @@ const LoginPushApprovalForm: FC<LoginPushApprovalFormState> = ({
       <div className='passflow-form-container passflow-login-screen-centered'>
         <LoginRequestDetails rows={details} />
         <p className='passflow-login-screen-text passflow-login-screen-centered-text'>
-          If you're signing in, enter the number shown on the sign-in screen, then approve. If you aren't, choose This wasn't
-          me.
+          Enter the number from your sign-in screen. Approve only a sign-in you started.
         </p>
         <FieldOtp
           ref={inputRef}
@@ -62,13 +61,13 @@ const LoginPushApprovalForm: FC<LoginPushApprovalFormState> = ({
           onChange={onNumberChange}
           charset='numeric'
           state={busy ? 'disabled' : error ? 'error' : 'default'}
-          label='Number from the sign-in screen'
+          label='Number'
           describedBy={error ? ERROR_ID : undefined}
           autoFocus
         />
         <LoginAlert id={ERROR_ID} message={error} />
       </div>
-      {busy ? <LoginProgress message='Sending your answer…' /> : null}
+      {busy ? <LoginProgress message='Sending…' /> : null}
       <LoginActionStack>
         <Button size='big' variant='primary' type='submit' disabled={busy || !complete}>
           Approve
@@ -85,7 +84,7 @@ export const LoginPushApproval: FC<LoginPushApprovalState> = (state) =>
   state.loading ? (
     <div className='passflow-form'>
       <div className='passflow-form-container passflow-login-screen-centered'>
-        <LoginProgress message='Loading the sign-in request…' />
+        <LoginProgress message='Loading…' />
       </div>
     </div>
   ) : (

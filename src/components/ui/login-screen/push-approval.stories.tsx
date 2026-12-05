@@ -61,7 +61,7 @@ type Story = StoryObj<typeof meta>;
 export const Loading: Story = {
   args: { chrome: { title: 'Approve sign-in' }, state: { kind: 'push-approval', loading: true } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Loading the sign-in request…');
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Loading…');
   },
 };
 
@@ -73,10 +73,10 @@ export const Form: Story = {
     for (const text of ['Acme Portal', 'Chrome 131', 'macOS', 'Lisbon, Portugal', '203.0.113.24', 'Today at 10:42']) {
       await expect(canvasElement).toHaveTextContent(text);
     }
-    await expect(canvas.getByLabelText('Number from the sign-in screen')).toBeEnabled();
+    await expect(canvas.getByLabelText('Number')).toBeEnabled();
     await expect(canvas.getByRole('button', { name: 'Approve' })).toBeDisabled();
 
-    await userEvent.type(canvas.getByLabelText('Number from the sign-in screen'), '4');
+    await userEvent.type(canvas.getByLabelText('Number'), '4');
     await expect(handlers.onNumberChange).toHaveBeenLastCalledWith('4');
     await userEvent.click(canvas.getByRole('button', { name: "This wasn't me" }));
     await expect(handlers.onDeny).toHaveBeenCalledTimes(1);
@@ -109,7 +109,7 @@ export const WrongNumber: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent("That number doesn't match. 2 tries left.");
-    await expect(canvas.getByLabelText('Number from the sign-in screen')).toHaveAttribute('aria-invalid', 'true');
+    await expect(canvas.getByLabelText('Number')).toHaveAttribute('aria-invalid', 'true');
   },
 };
 
@@ -136,8 +136,8 @@ export const Busy: Story = {
   args: form({ number: '482190', busy: true }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent('Sending your answer…');
-    await expect(canvas.getByLabelText('Number from the sign-in screen')).toBeDisabled();
+    await expect(canvas.getByRole('status')).toHaveTextContent('Sending…');
+    await expect(canvas.getByLabelText('Number')).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Approve' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: "This wasn't me" })).toBeDisabled();
   },
@@ -161,7 +161,7 @@ export const Denied: Story = {
 export const AlreadyApproved: Story = {
   args: outcome({ tone: 'info', message: pushApprovalDecidedMessage('approved'), testId: 'push-approval-decided' }),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('This sign-in was already approved.');
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Sign-in already approved.');
   },
 };
 
@@ -169,7 +169,7 @@ export const AlreadyApproved: Story = {
 export const AlreadyRefused: Story = {
   args: outcome({ tone: 'info', message: pushApprovalDecidedMessage('denied'), testId: 'push-approval-decided' }),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('This sign-in was already refused.');
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Sign-in already refused.');
   },
 };
 
@@ -177,7 +177,7 @@ export const AlreadyRefused: Story = {
 export const AlreadyAnswered: Story = {
   args: outcome({ tone: 'info', message: pushApprovalDecidedMessage(), testId: 'push-approval-decided' }),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('This sign-in request was already answered.');
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Sign-in request already answered.');
   },
 };
 

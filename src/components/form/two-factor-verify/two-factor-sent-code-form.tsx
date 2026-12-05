@@ -1,6 +1,7 @@
 import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen, type LoginTwoFactorCodeAlert } from '@/components/ui';
 import type { UseTwoFactorChallengeReturn } from '@/hooks';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import type { TwoFactorError } from '@/types/two-factor-errors';
 import {
   getUserFriendlyErrorMessage,
@@ -76,6 +77,7 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
   deviceTrustAvailable,
   accountHint,
 }) => {
+  const appChrome = useLoginChrome();
   const [code, setCode] = useState('');
   const [trustDevice, setTrustDevice] = useState(false);
   const errorType = errorDetails?.type;
@@ -135,7 +137,7 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
 
   return (
     <LoginScreen
-      chrome={{ title, subtitle: texted ? 'Enter the code we texted you' : 'Enter the code we emailed you' }}
+      chrome={{ ...appChrome, title, subtitle: texted ? 'Enter the code we texted you' : 'Enter the code we emailed you' }}
       state={{
         kind: 'two-factor-code',
         factor: { type: 'sent', digits: SENT_CODE_DIGITS },

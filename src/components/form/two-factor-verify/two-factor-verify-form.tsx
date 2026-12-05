@@ -2,6 +2,7 @@ import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen } from '@/components/ui';
 import { withHydration } from '@/hocs/with-hydration';
 import { usePassflow, useTwoFactorVerify } from '@/hooks';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import {
   getUserFriendlyErrorMessage,
   isTerminalTwoFactorError,
@@ -54,6 +55,7 @@ const TwoFactorVerifyFormScreen: FC<TwoFactorVerifyFormProps> = ({
   deviceTrustAvailable,
   accountHint,
 }) => {
+  const appChrome = useLoginChrome();
   const [code, setCode] = useState('');
   const [trustDevice, setTrustDevice] = useState(false);
   const passflow = usePassflow();
@@ -89,7 +91,7 @@ const TwoFactorVerifyFormScreen: FC<TwoFactorVerifyFormProps> = ({
 
   return (
     <LoginScreen
-      chrome={{ title, subtitle: computedSubtitle }}
+      chrome={{ ...appChrome, title, subtitle: computedSubtitle }}
       state={{
         kind: 'two-factor-code',
         factor: { type: 'totp', digits: totpDigits },

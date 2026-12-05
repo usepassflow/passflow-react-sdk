@@ -42,6 +42,7 @@ import {
 import { antiBotHostFor } from '@/hooks/anti-bot-host';
 import { useAntiBotFor } from '@/hooks/use-anti-bot';
 import { useHydrated } from '@/hooks/use-hydrated';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { authRedirectErrorMessage, passwordlessSignInFailedMessage } from '@/utils/auth-error';
 import { submitFormPost } from '@/utils/form-post';
 import { startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
@@ -56,7 +57,7 @@ export { readParentChallengeIdFromURL };
 /** A hosted sign-in return this tab refused, such as one whose state is not its sign-in. */
 const SignInReturnFailed: FC<{ onSignInAgain: () => void }> = ({ onSignInAgain }) => (
   <LoginScreen
-    chrome={{ title: 'We could not sign you in' }}
+    chrome={{ ...useLoginChrome(), title: 'We could not sign you in' }}
     state={{
       kind: 'status',
       tone: 'error',
@@ -70,14 +71,17 @@ const SignInReturnFailed: FC<{ onSignInAgain: () => void }> = ({ onSignInAgain }
 /** A parent's answer that could not be followed: the page shows this instead of a form or a status. */
 const AnswerRefused: FC = () => (
   <LoginScreen
-    chrome={{ title: 'Something went wrong' }}
+    chrome={{ ...useLoginChrome(), title: 'Something went wrong' }}
     state={{ kind: 'status', tone: 'error', message: authRedirectErrorMessage, testId: 'oidc-answer-refused' }}
   />
 );
 
 /** A hosted session the exchange could not step up, with why: the page shows it instead of the sign-in form. */
 const StepUpFailed: FC<{ message: string; testId: string }> = ({ message, testId }) => (
-  <LoginScreen chrome={{ title: 'Extra verification required' }} state={{ kind: 'status', tone: 'error', message, testId }} />
+  <LoginScreen
+    chrome={{ ...useLoginChrome(), title: 'Extra verification required' }}
+    state={{ kind: 'status', tone: 'error', message, testId }}
+  />
 );
 
 /**

@@ -1,6 +1,7 @@
 import { type FC, useState } from 'react';
 import { LoginScreen } from '@/components/ui';
 import type { TwoFactorCodeFactor, UseRecoveryCodesByCodeReturn } from '@/hooks';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { twoFactorCodeSentNote, twoFactorResendLabel, twoFactorStepUpDetail, twoFactorStepUpMessage } from '@/utils';
 import { getTwoFactorRecoveryCodesScreen } from './setup-screen';
 
@@ -23,6 +24,7 @@ type RecoveryCodesByCodeProps = {
 export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, recovery, onComplete }) => {
   const { phase, sentTo, setupId, codes, busy, resending, canResend, error, start, complete, clearError, done } = recovery;
   const [code, setCode] = useState('');
+  const appChrome = useLoginChrome();
   const texted = factor.via === 'sms_otp';
 
   // A new code was sent: the typed one no longer works.
@@ -33,25 +35,22 @@ export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, reco
   }
 
   if (phase === 'codes') {
-    return (
-      <LoginScreen
-        {...getTwoFactorRecoveryCodesScreen({
-          codes,
-          via: factor.via,
-          busy: false,
-          onContinue: () => {
-            onComplete?.(codes);
-            done();
-          },
-        })}
-      />
-    );
+    const codesScreen = getTwoFactorRecoveryCodesScreen({
+      codes,
+      via: factor.via,
+      busy: false,
+      onContinue: () => {
+        onComplete?.(codes);
+        done();
+      },
+    });
+    return <LoginScreen {...codesScreen} chrome={{ ...appChrome, ...codesScreen.chrome }} />;
   }
 
   if (phase === 'step_up') {
     return (
       <LoginScreen
-        chrome={{ title: TITLE }}
+        chrome={{ ...appChrome, title: TITLE }}
         state={{
           kind: 'status',
           tone: 'info',
@@ -74,6 +73,7 @@ export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, reco
   return (
     <LoginScreen
       chrome={{
+        ...appChrome,
         title: 'Get Recovery Codes',
         subtitle: texted ? 'Enter the code we texted you' : 'Enter the code we emailed you',
       }}

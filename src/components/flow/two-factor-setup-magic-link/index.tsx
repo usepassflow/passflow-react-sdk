@@ -5,6 +5,7 @@ import { LoginScreen, type LoginStatusState } from '@/components/ui';
 import { routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { type UseTwoFactorSetupMagicLinkReturn, useNavigation, useTwoFactorSetupMagicLink } from '@/hooks';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import {
   signInSearch,
   twoFactorBackToSignInLabel,
@@ -115,6 +116,8 @@ const TwoFactorSetupMagicLinkFlowScreen: FC<TwoFactorSetupMagicLinkFlowProps> = 
   const token = tokenProp ?? tokenFromUrl();
   const { navigate } = useNavigation();
   const searchSource = useSearchSource();
+  // The link's session allows no settings read: the app's look shows only when the context already holds it.
+  const appChrome = useLoginChrome();
 
   const { isLoading, isRetrying, isValidated, error, retry } = useTwoFactorSetupMagicLink(token);
 
@@ -134,7 +137,7 @@ const TwoFactorSetupMagicLinkFlowScreen: FC<TwoFactorSetupMagicLinkFlowProps> = 
   if (isLoading) {
     return (
       <LoginScreen
-        chrome={{ title: 'Validating Magic Link', subtitle: 'Please wait while we verify your link...' }}
+        chrome={{ ...appChrome, title: 'Validating Magic Link', subtitle: 'Please wait while we verify your link...' }}
         state={{ kind: 'status', tone: 'working', message: 'Validating your magic link...', testId: 'two-factor-link-loading' }}
       />
     );
@@ -143,7 +146,7 @@ const TwoFactorSetupMagicLinkFlowScreen: FC<TwoFactorSetupMagicLinkFlowProps> = 
   if (error) {
     return (
       <LoginScreen
-        chrome={{ title: 'We could not open this link', subtitle: ERROR_SUBTITLES[error.code] }}
+        chrome={{ ...appChrome, title: 'We could not open this link', subtitle: ERROR_SUBTITLES[error.code] }}
         state={errorState(error, { isRetrying, onRetry: () => void retry(), onSignIn: goToSignIn })}
       />
     );
