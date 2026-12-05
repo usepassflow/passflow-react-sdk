@@ -342,13 +342,21 @@ describe('useDeviceVerify', () => {
       [
         'a 403 that is not a missing or failed check',
         () =>
-          reply({ error: 'access_denied', reason: 'hook_denied', error_description: 'x', anti_bot: { provider: 'builtin' } }, 403),
+          reply(
+            { error: 'access_denied', reason: 'hook_denied', error_description: 'x', anti_bot: { provider: 'builtin' } },
+            403,
+          ),
       ],
       [
         'an anti-bot reason on another status',
         () =>
           reply(
-            { error: 'temporarily_unavailable', reason: 'anti_bot_required', error_description: 'x', anti_bot: { provider: 'builtin' } },
+            {
+              error: 'temporarily_unavailable',
+              reason: 'anti_bot_required',
+              error_description: 'x',
+              anti_bot: { provider: 'builtin' },
+            },
             503,
           ),
       ],
