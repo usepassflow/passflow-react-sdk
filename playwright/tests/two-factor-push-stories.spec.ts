@@ -63,7 +63,7 @@ for (const theme of themes) {
       const location = root.getByText('Lisbon, Portugal', { exact: true });
       if (slug === 'form-no-location') await expect(location).toHaveCount(0);
       else await expect(location).toBeVisible();
-      const input = root.getByLabel('Number', { exact: true });
+      const input = root.getByLabel('Number from the sign-in screen', { exact: true });
       await expect(input).toBeVisible();
       if (slug === 'busy') {
         await expect(input).toBeDisabled();

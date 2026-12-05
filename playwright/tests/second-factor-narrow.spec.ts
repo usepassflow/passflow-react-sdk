@@ -8,7 +8,7 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 375, height: 8
 // the label may not.
 const descriptions = [
   'Lets the user set up a new authenticator app. Works for 24 hours and removes their trusted devices.',
-  'The user will set up two-factor again at their next sign-in. Passkeys stay.',
+  'Removes their authenticator app, recovery codes and trusted devices. They set up two-factor again at their next sign-in. Passkeys stay.',
   'Lets the user sign in once without two-factor, within 15 minutes.',
 ];
 

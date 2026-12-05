@@ -7,7 +7,7 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 const id = 'approval-row';
 const url = appOrigin + '/push/push-approval';
 const row = (state = 'pending') => info({ state, ip: '203.0.113.9', attempts_left: 3, location: 'Lisbon, Portugal' });
-const number = (page: Page) => page.getByLabel('Number', { exact: true });
+const number = (page: Page) => page.getByLabel('Number from the sign-in screen', { exact: true });
 const approve = (page: Page) => page.getByRole('button', { name: 'Approve', exact: true });
 const deny = (page: Page) => page.getByRole('button', { name: "This wasn't me", exact: true });
 async function open(page: Page, infos: Answer[], decisions: Answer[] = []) {

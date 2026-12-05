@@ -15,6 +15,8 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 
 const heading = (page: Page) => page.getByRole('heading', { level: 2, name: title });
 const actionsList = (page: Page) => page.getByRole('list', { name: 'Recovery actions' });
+const emailLink = (page: Page) => page.getByRole('button', { name: 'Email link', exact: true });
+const createCode = (page: Page) => page.getByRole('button', { name: 'Create code', exact: true });
 const copyStatus = (page: Page) => page.getByTestId('user-recovery-copy-status');
 
 const stories = [
@@ -36,11 +38,15 @@ const stories = [
 ] as const;
 
 const resetLink = /Email a reset link/;
-const recover = /Recover two-factor/;
+const recover = /Reset two-factor/;
 const oneTimeCode = /Create a one-time code/;
 const recoveryStarted = 'Recovery started for the user.';
-const recoverQuestion = 'Recover two-factor for this user?';
+const recoverQuestion = 'Reset two-factor for this user?';
 const recoverWarning = 'This removes their authenticator app, recovery codes and trusted devices.';
+const resetLinkQuestion = 'Email this user a reset link?';
+const resetLinkWarning = 'This removes their trusted devices.';
+const bypassCodeQuestion = 'Create a one-time code for this user?';
+const bypassCodeWarning = 'The code signs them in once without two-factor.';
 const resetLinkNotEmailed = "We couldn't email the reset link. Go back to try again or create a one-time code.";
 
 const openStory = async (page: Page, name: string, dark = false) => {
@@ -69,7 +75,7 @@ test.describe('user recovery stories', () => {
       'Lets the user set up a new authenticator app. Works for 24 hours and removes their trusted devices.',
     );
     await expect(actionsList(page).getByRole('button', { name: recover })).toContainText(
-      'The user will set up two-factor again at their next sign-in. Passkeys stay.',
+      'Removes their authenticator app, recovery codes and trusted devices. They set up two-factor again at their next sign-in. Passkeys stay.',
     );
     await expect(actionsList(page).getByRole('button', { name: oneTimeCode })).toContainText(
       'Lets the user sign in once without two-factor, within 15 minutes.',
@@ -86,15 +92,15 @@ test.describe('user recovery stories', () => {
     await expect(actionsList(page).getByRole('button', { name: recover })).not.toHaveAttribute('aria-busy');
   });
 
-  test('REQ-UR-4 ConfirmClear asks to recover, warns what is removed, and its button is not red', async ({ page }) => {
+  test('REQ-UR-4 ConfirmClear asks to reset, warns what is removed, and its button is red', async ({ page }) => {
     await openStory(page, 'confirm-clear');
     await expect(page.getByText(recoverQuestion, { exact: true })).toBeVisible();
     await expect(page.getByRole('status')).toHaveText(recoverWarning);
-    const confirm = page.getByRole('button', { name: 'Recover', exact: true });
+    const confirm = page.getByRole('button', { name: 'Reset', exact: true });
     await expect(confirm).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeEnabled();
 
-    // The confirm button carries the primary colour, not the warning colour.
+    // The confirm button carries the warning colour, not the primary colour.
     const colours = await confirm.evaluate((element) => {
       const resolve = (name: string) => {
         const probe = document.createElement('span');
@@ -110,29 +116,29 @@ test.describe('user recovery stories', () => {
         warning: resolve('--passflow-warning'),
       };
     });
-    expect(colours.button).toBe(colours.primary);
-    expect(colours.button).not.toBe(colours.warning);
+    expect(colours.button).toBe(colours.warning);
+    expect(colours.button).not.toBe(colours.primary);
   });
 
-  test('REQ-UR-4 ConfirmResetLink and ConfirmBypassCode stay as view states with a question and a warning', async ({
+  test('REQ-UR-4 ConfirmResetLink and ConfirmBypassCode ask a question and say what the action does', async ({
     page,
   }) => {
     await openStory(page, 'confirm-reset-link');
-    await expect(page.getByText('Email this user a reset link?', { exact: true })).toBeVisible();
-    await expect(page.getByRole('status')).toHaveText('This removes their trusted devices.');
-    await expect(page.getByRole('button', { name: 'Email link' })).toBeFocused();
+    await expect(page.getByText(resetLinkQuestion, { exact: true })).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText(resetLinkWarning);
+    await expect(emailLink(page)).toBeFocused();
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeEnabled();
 
     await openStory(page, 'confirm-bypass-code');
-    await expect(page.getByText('Create a one-time code for this user?', { exact: true })).toBeVisible();
-    await expect(page.getByRole('status')).toHaveText("Confirm the user's identity before you share the code.");
-    await expect(page.getByRole('button', { name: 'Create code' })).toBeEnabled();
+    await expect(page.getByText(bypassCodeQuestion, { exact: true })).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText(bypassCodeWarning);
+    await expect(createCode(page)).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 
   test('REQ-ALL-1 Busy spins the confirm button and disables cancel', async ({ page }) => {
     await openStory(page, 'busy');
-    const confirm = page.getByRole('button', { name: 'Recover', exact: true });
+    const confirm = page.getByRole('button', { name: 'Reset', exact: true });
     await expect(confirm).toHaveAttribute('aria-busy', 'true');
     await expect(confirm).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeDisabled();
@@ -298,10 +304,15 @@ test.describe('user recovery on the demo page', () => {
     },
   });
 
-  test('REQ-UR-1 the reset link is sent on the first click, with the app id and the admin token', async ({ page }) => {
+  test('REQ-UR-1 the reset link is sent only after confirm, with the app id and the admin token', async ({ page }) => {
     const sent = await open(page, { 'reset-link': [resetLinkReply(true)] });
 
     await choose(page, resetLink);
+    await expect(page.getByText(resetLinkQuestion, { exact: true })).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText(resetLinkWarning);
+    expect(sent).toEqual([]);
+
+    await emailLink(page).click();
 
     await expect(page.getByRole('status')).toHaveText(recoveryStarted);
     await expect(
@@ -317,7 +328,7 @@ test.describe('user recovery on the demo page', () => {
     await expect(actionsList(page)).toBeVisible();
   });
 
-  test('REQ-UR-4 while a first-click action is in flight every row is locked and the chosen one is busy', async ({
+  test('REQ-UR-4 while a confirmed action is in flight the confirm button is busy and Cancel is locked', async ({
     page,
   }) => {
     let release = () => {};
@@ -327,13 +338,12 @@ test.describe('user recovery on the demo page', () => {
     const sent = await open(page, { 'reset-link': [resetLinkReply(true)] }, hold);
 
     await choose(page, resetLink);
+    await emailLink(page).click();
 
-    await expect(actionsList(page)).toHaveAttribute('aria-busy', 'true');
-    for (const name of [resetLink, recover, oneTimeCode]) {
-      await expect(actionsList(page).getByRole('button', { name })).toBeDisabled();
-    }
-    await expect(actionsList(page).getByRole('button', { name: resetLink })).toHaveAttribute('aria-busy', 'true');
-    await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+    await expect(emailLink(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(emailLink(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await expect(actionsList(page)).toHaveCount(0);
 
     release();
     await expect(page.getByRole('status')).toHaveText(recoveryStarted);
@@ -344,6 +354,7 @@ test.describe('user recovery on the demo page', () => {
     const sent = await open(page, { 'reset-link': [resetLinkReply(false)] });
 
     await choose(page, resetLink);
+    await emailLink(page).click();
 
     await expect(page.getByRole('alert')).toHaveText(resetLinkNotEmailed);
     await expect(page.getByText(recoveryStarted)).toHaveCount(0);
@@ -362,10 +373,10 @@ test.describe('user recovery on the demo page', () => {
     await choose(page, recover);
     await expect(page.getByText(recoverQuestion, { exact: true })).toBeVisible();
     await expect(page.getByRole('status')).toHaveText(recoverWarning);
-    await expect(page.getByRole('button', { name: 'Recover', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeVisible();
     expect(sent).toEqual([]);
 
-    await page.getByRole('button', { name: 'Recover', exact: true }).click();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
 
     await expect(page.getByRole('status')).toHaveText(recoveryStarted);
     await expect(page.getByText("They'll set up two-factor again at their next sign-in.", { exact: true })).toBeVisible();
@@ -375,12 +386,17 @@ test.describe('user recovery on the demo page', () => {
     await expect(actionsList(page)).toBeVisible();
   });
 
-  test('REQ-UR-7 the one-time code is shown after the first click and gone after Close', async ({ page }) => {
+  test('REQ-UR-7 the one-time code is created only after confirm and gone after Close', async ({ page }) => {
     const sent = await open(page, {
       'bypass-code': [{ status: 201, json: { code: 'K7Q2-9XWD-4M8P', expires_at: '2026-12-04T10:15:00Z', email_sent: false } }],
     });
 
     await choose(page, oneTimeCode);
+    await expect(page.getByText(bypassCodeQuestion, { exact: true })).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText(bypassCodeWarning);
+    expect(sent).toEqual([]);
+
+    await createCode(page).click();
 
     await expect(page.getByRole('status', { name: 'One-time code' })).toHaveText('K7Q2-9XWD-4M8P');
     await expect(page.getByText('Give this code to the user.', { exact: true })).toBeVisible();
@@ -413,7 +429,7 @@ test.describe('user recovery on the demo page', () => {
     });
 
     await choose(page, recover);
-    await page.getByRole('button', { name: 'Recover', exact: true }).click();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
 
     await expect(page.getByText("Confirm it's you first.", { exact: true })).toBeVisible();
     await expect(page.getByText('Sign in with two-factor, then try again.', { exact: true })).toBeVisible();
@@ -434,6 +450,7 @@ test.describe('user recovery on the demo page', () => {
     });
 
     await choose(page, oneTimeCode);
+    await createCode(page).click();
 
     await expect(page.getByRole('alert')).toHaveText('Too many tries. Try again in 5 minutes.');
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
@@ -446,7 +463,7 @@ test.describe('user recovery on the demo page', () => {
     });
 
     await choose(page, recover);
-    await page.getByRole('button', { name: 'Recover', exact: true }).click();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
 
     await expect(page.getByRole('alert')).toHaveText('Two-factor recovery is off on this server.');
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
@@ -459,7 +476,7 @@ test.describe('user recovery on the demo page', () => {
     });
 
     await choose(page, recover);
-    await page.getByRole('button', { name: 'Recover', exact: true }).click();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
 
     await expect(page.getByRole('alert')).toHaveText("We couldn't find this user.");
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
@@ -474,6 +491,7 @@ test.describe('user recovery on the demo page', () => {
     });
 
     await choose(page, resetLink);
+    await emailLink(page).click();
 
     await expect(page.getByRole('alert')).toHaveText('The app is inactive.');
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
@@ -492,7 +510,7 @@ test.describe('user recovery on the demo page', () => {
     });
 
     await choose(page, recover);
-    await page.getByRole('button', { name: 'Recover', exact: true }).click();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
 
     await expect(page.getByRole('alert')).toHaveText('Something went wrong.');
     await expect(page.getByText('Internal Server Error')).toHaveCount(0);

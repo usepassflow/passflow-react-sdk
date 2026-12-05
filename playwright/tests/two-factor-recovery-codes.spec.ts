@@ -6,7 +6,7 @@ import { waitForStoryRendered } from './storybook.helpers';
 // Never 6006 or 6007: another project's Storybook answers there.
 const storybook = process.env.STORYBOOK_URL ?? 'http://localhost:6107';
 const codes = ['A1B2-C3D4', 'E5F6-G7H8', 'I9J0-K1L2', 'M3N4-O5P6', 'Q7R8-S9T0', 'U1V2-W3X4', 'Y5Z6-A7B8', 'C9D0-E1F2'];
-const notice = "Each code works once. You won't see this list again.";
+const notice = "Save these codes. Each works once, and you won't see them again.";
 
 type Theme = 'Light' | 'Dark';
 

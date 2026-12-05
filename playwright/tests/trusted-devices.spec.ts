@@ -66,7 +66,7 @@ test.describe('trusted devices stories', () => {
 
   test('REQ-ALL-1 Empty says there are no trusted devices yet', async ({ page }) => {
     await openStory(page, 'empty');
-    await expect(page.getByRole('status')).toHaveText('No trusted devices yet');
+    await expect(page.getByRole('status')).toHaveText('No trusted devices yet.');
     await expect(page.getByRole('button')).toHaveCount(0);
   });
 
@@ -399,7 +399,7 @@ test.describe('trusted devices on an app page', () => {
 
     await group.getByRole('button', { name: 'Revoke all' }).click();
 
-    await expect(page.getByText('No trusted devices yet')).toBeVisible();
+    await expect(page.getByText('No trusted devices yet.')).toBeVisible();
     expect([...deletes].sort()).toEqual(['d1', 'd2', 'd3']);
     expect(deletes).toHaveLength(3);
   });
