@@ -1,10 +1,9 @@
 import type { AppSettings, LoginWebAppStyle, LoginWebAppTheme, PassflowPasswordPolicySettings } from '@passflow/core';
-import { useContext, useRef, useState } from 'react';
-import { PassflowContext, type PassflowState } from '@/context';
+import { type Dispatch, useContext, useState } from 'react';
+import { initialState, type PassflowAction, PassflowContext, type PassflowState } from '@/context';
 import { withScope } from '@/utils/hand-off';
 import { applyLoginThemeStyles, type CompatibleLoginWebAppStyle } from '@/utils/login-theme';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
-import { usePassflow } from './use-passflow';
 
 export type UseAppSettingsProps = () => {
   appSettings: AppSettings | null;
@@ -24,27 +23,30 @@ const hasPasswordStrategy = (strategies: AppSettings['auth_strategies']): boolea
   return strategies?.some((strategy) => strategy.type === 'internal' && strategy.strategy?.challenge === 'password') ?? false;
 };
 
-export const useAppSettings: UseAppSettingsProps = () => {
-  const passflow = usePassflow();
+/** The providers (by their dispatch) whose settings are being read: several components on one page read them once. */
+const fetchingFor = new WeakSet<Dispatch<PassflowAction>>();
+
+/**
+ * Reads the app's settings into the provider's state once, for every component that needs them. Outside a provider it
+ * does nothing.
+ */
+export const useLoadAppSettings = () => {
   const context = useContext(PassflowContext);
+  const passflow = context?.passflow;
+  const state = context?.state ?? initialState;
+  const dispatch = context?.dispatch;
   const [isError, setIsError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const isFetchingRef = useRef(false);
-
-  if (!context) {
-    throw new Error('useAppSetting must be used within an PassflowProvider');
-  }
-
-  const { state, dispatch } = context;
 
   useIsomorphicLayoutEffect(() => {
+    if (!passflow || !dispatch) return;
     // The provider is still looking for the app id: settings read now would be the empty default.
     if (state.isDiscoveringAppId) return;
-    if (state.appSettings || state.hasSettingsError || isFetchingRef.current) return;
+    if (state.appSettings || state.hasSettingsError || fetchingFor.has(dispatch)) return;
 
     const fetchAllSettings = async (): Promise<void> => {
-      isFetchingRef.current = true;
+      fetchingFor.add(dispatch);
       setIsLoading(true);
       try {
         // If appId is not provided, try to discover it from /settings endpoint
@@ -140,7 +142,7 @@ export const useAppSettings: UseAppSettingsProps = () => {
         dispatch({ type: 'SET_PASSFLOW_STATE', payload: { hasSettingsError: true } });
       } finally {
         setIsLoading(false);
-        isFetchingRef.current = false;
+        fetchingFor.delete(dispatch);
       }
     };
     void fetchAllSettings();
@@ -151,8 +153,21 @@ export const useAppSettings: UseAppSettingsProps = () => {
     setErrorMessage('');
     setIsLoading(false);
     // Clear error flag in context to allow retry
-    dispatch({ type: 'SET_PASSFLOW_STATE', payload: { hasSettingsError: false } });
+    dispatch?.({ type: 'SET_PASSFLOW_STATE', payload: { hasSettingsError: false } });
   };
+
+  return { isLoading, isError, errorMessage, reset };
+};
+
+export const useAppSettings: UseAppSettingsProps = () => {
+  const context = useContext(PassflowContext);
+  const { isLoading, isError, errorMessage, reset } = useLoadAppSettings();
+
+  if (!context) {
+    throw new Error('useAppSetting must be used within an PassflowProvider');
+  }
+
+  const { state } = context;
 
   // `custom_css` is not written here: each screen passes `currentStyles.custom_css`
   // to its shell, which renders it inline.

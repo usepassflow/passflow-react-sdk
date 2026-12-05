@@ -9,6 +9,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PassflowContext } from '@/context';
 import type { AuthUiError, FederatedLanding } from '@/types';
 import { authErrorFrom, readEmailVerificationStep, readLastSignInMethod, serverErrorIdFrom, useUrlParams } from '@/utils';
+import { useLoadAppSettings } from './use-app-settings';
 import { usePassflow } from './use-passflow';
 import { useFederatedStartPayload, useProvider } from './use-provider';
 
@@ -32,9 +33,15 @@ export type GoogleNativeResult =
   /** Nothing happened: a page-open attempt that did not run or ended before a token, or a sign-in already running. */
   | { status: 'none' };
 
+/** What `useGoogleNative` returns. Its functions keep their identity across renders. */
 export type UseGoogleNative = {
   /** The browser's Google picker can be used here. While it is `false`, a click redirects. */
   available: boolean;
+  /**
+   * A page-open attempt may start now: `available`, and under an OIDC parent only once its silent session exchange
+   * has fallen back to the sign-in form.
+   */
+  autoAvailable: boolean;
   /** A click is running, or a page-open attempt holds a token. Every other sign-in control should be disabled. */
   pending: boolean;
   /** `pending`, read synchronously: for a check at the moment an action starts. */
@@ -71,6 +78,8 @@ export const useGoogleNative = (
   const context = useContext(PassflowContext);
   const googleNative = context?.googleNative;
   const appId = context?.state.appId;
+  // Loads the settings when no form on the page has, so the hook works on its own under `PassflowProvider`.
+  useLoadAppSettings();
   const appSettings = context?.state.appSettings;
   const google = appSettings?.google;
   const { federatedWithRedirect } = useProvider(redirectUrl, createTenant, federatedLanding);
@@ -87,9 +96,17 @@ export const useGoogleNative = (
 
   // The native start carries no `state`, so an app that needs it echoed keeps the redirect.
   const { state: handOffState, redirect_url, scopes, create_tenant, parent_challenge_id } = startPayload(Providers.google);
-  const gatesOpen = googleNative !== false && Boolean(google?.client_id) && handOffState === undefined;
+  const oidcParent = context?.oidcParent;
+  const underParent = (oidcParent !== undefined && oidcParent !== 'none') || parent_challenge_id !== undefined;
+  // The native answer cannot carry an invitation's destination: a standalone invitation keeps the redirect. Under a
+  // parent, the parent decides where the user goes.
+  const keepsRedirect = (inviteToken?: string): boolean => !underParent && Boolean(inviteToken);
+  const gatesOpen =
+    googleNative !== false && Boolean(google?.client_id) && handOffState === undefined && !keepsRedirect(inviteTokenFromUrl);
   const gateKey = `${google?.client_id}|${google?.token_delivery}`;
   const available = gatesOpen && probe?.instance === passflow && probe.key === gateKey && probe.result;
+  // Under a parent, a page open waits for the silent session exchange to fall back to the sign-in form.
+  const autoAvailable = available && (!underParent || oidcParent === 'sign-in-form');
 
   useEffect(() => {
     if (!gatesOpen) return;
@@ -128,7 +145,7 @@ export const useGoogleNative = (
     return { status: 'failed', error: authErrorFrom(error, 'sign-in', 'google-native') };
   };
 
-  const isPending = () => inFlightRef.current || autoHoldsTokenRef.current;
+  const isPending = useCallback(() => inFlightRef.current || autoHoldsTokenRef.current, []);
 
   const cancelAuto = useCallback(() => {
     autoEndedRef.current = true;
@@ -136,10 +153,12 @@ export const useGoogleNative = (
     autoRef.current?.abort();
   }, []);
 
-  const signIn = async (inviteToken?: string, options?: PassflowAuthOptions): Promise<GoogleNativeResult> => {
+  const signInNow = async (inviteToken?: string, options?: PassflowAuthOptions): Promise<GoogleNativeResult> => {
     if (isPending()) return NONE;
     cancelAuto();
-    if (!available || options?.agentTool || nativeRefused) return redirect(inviteToken, options);
+    if (!available || options?.agentTool || nativeRefused || keepsRedirect(inviteToken)) {
+      return redirect(inviteToken, options);
+    }
     inFlightRef.current = true;
     setPending(true);
     try {
@@ -166,9 +185,10 @@ export const useGoogleNative = (
     }
   };
 
-  const autoSignIn = async (signal: AbortSignal): Promise<GoogleNativeResult> => {
-    if (!available || signal.aborted || autoEndedRef.current) return NONE;
-    if (isPending()) return NONE;
+  const autoSignInNow = async (signal: AbortSignal): Promise<GoogleNativeResult> => {
+    if (!autoAvailable || signal.aborted || autoEndedRef.current) return NONE;
+    // One page-open attempt at a time: an earlier one still running keeps its place.
+    if (isPending() || (autoRef.current && !autoRef.current.signal.aborted)) return NONE;
     // A page open must not spend an anti-bot solution or show a captcha.
     if (appSettings?.bot_mode === 'human_only') return NONE;
     if (readLastSignInMethod(appId) !== 'google') return NONE;
@@ -203,7 +223,16 @@ export const useGoogleNative = (
     }
   };
 
-  return { available, pending, isPending, signIn, autoSignIn, cancelAuto };
+  // Stable functions that run the latest render's attempt.
+  const latestRef = useRef({ signIn: signInNow, autoSignIn: autoSignInNow });
+  latestRef.current = { signIn: signInNow, autoSignIn: autoSignInNow };
+  const signIn = useCallback(
+    (inviteToken?: string, options?: PassflowAuthOptions) => latestRef.current.signIn(inviteToken, options),
+    [],
+  );
+  const autoSignIn = useCallback((signal: AbortSignal) => latestRef.current.autoSignIn(signal), []);
+
+  return { available, autoAvailable, pending, isPending, signIn, autoSignIn, cancelAuto };
 };
 
 /**
@@ -211,7 +240,7 @@ export const useGoogleNative = (
  * change of it starts nothing, so leaving the form and coming back does not open the picker again.
  */
 export const useGooglePageOpen = (
-  google: Pick<UseGoogleNative, 'available' | 'autoSignIn'>,
+  google: Pick<UseGoogleNative, 'autoAvailable' | 'autoSignIn'>,
   shown: boolean,
   onResult: (result: GoogleNativeResult) => void,
 ): void => {
@@ -223,9 +252,9 @@ export const useGooglePageOpen = (
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
 
-  // One attempt per mount, started when `available` turns true; the rest is read from refs.
+  // One attempt per mount, started when `autoAvailable` turns true; the rest is read from refs.
   useEffect(() => {
-    if (!google.available || !shownRef.current || settled.current) return;
+    if (!google.autoAvailable || !shownRef.current || settled.current) return;
     const controller = new AbortController();
     void autoSignInRef.current(controller.signal).then((result) => {
       // The cleanup aborted it before a token: leave `settled` unset, so the next run (StrictMode) tries again.
@@ -234,5 +263,5 @@ export const useGooglePageOpen = (
       onResultRef.current(result);
     });
     return () => controller.abort();
-  }, [google.available]);
+  }, [google.autoAvailable]);
 };

@@ -349,6 +349,8 @@ const SignInFormScreen: FC<TSignIn> = ({
       case 'dismissed':
       case 'none':
         return;
+      default:
+        return result satisfies never;
     }
   };
 

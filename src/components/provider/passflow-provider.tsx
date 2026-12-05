@@ -39,6 +39,7 @@ import {
   initialState,
   type NavigateFunction,
   NavigationContext,
+  type OIDCParentState,
   PassflowContext,
   type PassflowState,
   passflowReducer,
@@ -339,14 +340,27 @@ const useOIDCInterceptor = (
   onRefused: () => void,
   // A ref, so the interceptor is not reinstalled when discovery sets the app id.
   appIdRef: RefObject<string | undefined>,
+  // Read at request time: the provider replaces its instance, and with it the Passflow URL, without reinstalling this.
+  currentPassflow: () => Passflow | undefined,
 ): void => {
   useEffect(() => {
     if (!parentChallengeId || typeof window === 'undefined') {
       return;
     }
 
-    const isAuthURL = (url: string): boolean => AUTH_ENDPOINT_PATTERN.test(url);
-    const followsAnswer = (url: string): boolean => isAuthURL(url) || PASSWORDLESS_STATUS_PATTERN.test(url);
+    // Match only the Passflow origin. A relative URL resolves against the page.
+    const onPassflowOrigin = (url: string): boolean => {
+      const passflowUrl = currentPassflow()?.url;
+      if (!passflowUrl) return false;
+      try {
+        return new URL(url, window.location.href).origin === new URL(passflowUrl, window.location.href).origin;
+      } catch {
+        return false;
+      }
+    };
+    const isAuthURL = (url: string): boolean => AUTH_ENDPOINT_PATTERN.test(url) && onPassflowOrigin(url);
+    const followsAnswer = (url: string): boolean =>
+      (AUTH_ENDPOINT_PATTERN.test(url) || PASSWORDLESS_STATUS_PATTERN.test(url)) && onPassflowOrigin(url);
 
     const injectParentChallenge = (raw: string | null | undefined): string | undefined => {
       if (!raw) return undefined;
@@ -507,7 +521,7 @@ const useOIDCInterceptor = (
       XMLHttpRequest.prototype.open = OriginalXHROpen;
       XMLHttpRequest.prototype.send = OriginalXHRSend;
     };
-  }, [parentChallengeId, onRefused]);
+  }, [parentChallengeId, onRefused, currentPassflow]);
 };
 
 /**
@@ -668,7 +682,8 @@ const useSessionExchangeOnMount = (
     }
     attemptedRef.current = true;
 
-    const base = baseUrl ?? '';
+    // The Passflow URL core sends every other call to, its default included.
+    const base = baseUrl ?? currentPassflow().url;
 
     const send = (antiBotToken?: string): Promise<Response> =>
       fetch(`${base}/auth/session/exchange`, {
@@ -810,6 +825,7 @@ const FIRST_FACTOR_OPERATIONS: ReadonlySet<ErrorPayload['operation']> = new Set<
   'passkey.authenticate',
   'passkey.register',
   'federated.popup',
+  'federated.redirect',
   'federated.native',
   'enterprise.start',
   'invitation.join',
@@ -836,7 +852,8 @@ type SessionEventPayload = { tokens?: unknown; origin?: string; source?: string 
  * writes nothing. Landings are recorded by the landing handler, and answers under an OIDC parent by the interceptor.
  */
 const useLastSignInRecorder = (passflow: Passflow, appIdRef: RefObject<string | undefined>): void => {
-  const methodRef = useRef<LastSignInMethod | null>(null);
+  // The method and the app it was noted for: a method noted for another app is not written.
+  const methodRef = useRef<{ method: LastSignInMethod; appId: string | undefined } | null>(null);
 
   useEffect(() => {
     const subscriber: PassflowSubscriber = {
@@ -846,7 +863,10 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: RefObject<string | 
           case PassflowEvent.RegisterStart:
             methodRef.current = passflow.isAuthenticated()
               ? null
-              : lastSignInMethodOf((payload as { provider?: string } | undefined)?.provider);
+              : {
+                  method: lastSignInMethodOf((payload as { provider?: string } | undefined)?.provider),
+                  appId: appIdRef.current,
+                };
             return;
           case PassflowEvent.SignOut:
             methodRef.current = null;
@@ -857,13 +877,14 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: RefObject<string | 
           case PassflowEvent.SignIn:
           case PassflowEvent.Register:
           case PassflowEvent.TwoFactorVerified: {
-            const method = methodRef.current;
+            const noted = methodRef.current;
             const event = payload as SessionEventPayload;
-            if (!method || event?.origin === 'other-tab') return;
+            if (!noted || event?.origin === 'other-tab') return;
             if (event?.source === 'oidc-landing' || event?.source === 'federated-landing') return;
             if (!eventCarriesSession(event?.tokens)) return;
             methodRef.current = null;
-            recordLastSignInMethod(appIdRef.current, method);
+            if (noted.appId !== appIdRef.current) return;
+            recordLastSignInMethod(noted.appId, noted.method);
             return;
           }
           default:
@@ -1140,10 +1161,10 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const refuseAnswer = useCallback(() => setAnswerRefused(true), []);
   const appIdRef = useRef(state.appId);
   appIdRef.current = state.appId;
-  useOIDCInterceptor(parentChallengeId, refuseAnswer, appIdRef);
   // Assigned below in every render, before any effect reads it.
   const passflowRef = useRef<Passflow | undefined>(undefined);
   const currentPassflow = useCallback(() => passflowRef.current as Passflow, []);
+  useOIDCInterceptor(parentChallengeId, refuseAnswer, appIdRef, currentPassflow);
   const { exchangeState, parentMeta, stepUpFailure } = useSessionExchangeOnMount(
     parentChallengeId,
     landedWithTwoFactorToken,
@@ -1237,9 +1258,11 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     }
   }, [needsDiscovery, state.isDiscoveringAppId, config.url, passflow]);
 
+  const oidcParent: OIDCParentState =
+    parentChallengeId === undefined ? 'none' : exchangeState === 'fallback_to_login' ? 'sign-in-form' : 'deciding';
   const passflowValue = useMemo(
-    () => ({ state, dispatch, passflow, googleNative, landed }),
-    [state, passflow, googleNative, landed],
+    () => ({ state, dispatch, passflow, googleNative, landed, oidcParent }),
+    [state, passflow, googleNative, landed, oidcParent],
   );
 
   // A sign-in method the server noted in a cookie becomes this browser's record, and the cookie is expired.

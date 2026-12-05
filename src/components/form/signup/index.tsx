@@ -58,7 +58,7 @@ import {
   signInAnswer,
 } from '@/utils/agent-tools';
 
-const SIGN_IN_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
+const ACTION_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
 
 const getSignUpMethodConfig = (authMethods: AuthMethods): LoginMethodConfig => {
   const identities: LoginMethodConfig['identities'] = [];
@@ -290,6 +290,8 @@ const SignUpFormScreen: FC<TSignUp> = ({
       case 'dismissed':
       case 'none':
         return;
+      default:
+        return result satisfies never;
     }
   };
 
@@ -321,20 +323,20 @@ const SignUpFormScreen: FC<TSignUp> = ({
     authMethods,
     actions: {
       password: async ({ identity, password }) => {
-        if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;
+        if (!beginExplicit()) return ACTION_IN_PROGRESS;
         // The screen checks the password rules before it sends; so does the tool.
         const refusal = passwordPolicyAnswer(passwordPolicy, password);
         if (refusal) return refusal;
         return signInAnswer(await handlePassword(credentialsFromIdentity(identity, password), AGENT_TOOL_OPTIONS), readError());
       },
       startPasswordless: async ({ identity }) => {
-        if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;
+        if (!beginExplicit()) return ACTION_IN_PROGRESS;
         const values = credentialsFromIdentity(identity);
         const start = await startPasswordless(passwordlessPayloadFrom(values), values.method, AGENT_TOOL_OPTIONS);
         return passwordlessStartAnswer(identity.value, start, readError());
       },
       completePasswordless: async ({ challengeId, code }) => {
-        if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;
+        if (!beginExplicit()) return ACTION_IN_PROGRESS;
         const response = await passwordlessComplete.fetch(
           { challenge_id: challengeId, challenge_type: 'otp', otp: code },
           AGENT_TOOL_OPTIONS,
@@ -345,7 +347,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         return signInAnswer(outcome, null);
       },
       startSocial: async ({ provider }) => {
-        if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;
+        if (!beginExplicit()) return ACTION_IN_PROGRESS;
         handleProvider(provider, AGENT_TOOL_OPTIONS);
         return { text: AGENT_TOOL_TEXT.social(provider) };
       },

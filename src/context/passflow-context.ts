@@ -28,6 +28,12 @@ export type PassflowAction =
   /** Scopes found in the app's configuration, applied under a hand-off against the current state. */
   | { type: 'SET_FOUND_SCOPES'; found: string[] | undefined };
 
+/**
+ * Where an OIDC parent's sign-in stands: `none` without a parent; `deciding` while its silent session exchange runs;
+ * `sign-in-form` once the exchange fell back to the sign-in form.
+ */
+export type OIDCParentState = 'none' | 'deciding' | 'sign-in-form';
+
 export type PassflowContextType = {
   state: PassflowState;
   dispatch: Dispatch<PassflowAction>;
@@ -39,6 +45,7 @@ export type PassflowContextType = {
    * the URL. Fixed for the provider's life.
    */
   landed?: boolean;
+  oidcParent?: OIDCParentState;
 };
 
 export const initialState: PassflowState = {
