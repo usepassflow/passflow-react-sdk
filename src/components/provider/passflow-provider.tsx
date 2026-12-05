@@ -45,6 +45,7 @@ import { useHydrated } from '@/hooks/use-hydrated';
 import { authRedirectErrorMessage, passwordlessSignInFailedMessage } from '@/utils/auth-error';
 import { submitFormPost } from '@/utils/form-post';
 import { startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
+import { riskIdFor, warmRiskAgents } from '@/utils/risk-ids';
 import { isSafeTarget } from '@/utils/safe-target';
 import { signInSearch, twoFactorTokenAppId, urlCarriesAccessToken, urlCarriesTwoFactorToken } from '@/utils/second-factor';
 import { readParentChallengeIdFromURL } from '@/utils/url-params';
@@ -1034,7 +1035,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // the instance, and with it core's cached settings read.
   const scopesKey = instanceConfig.scopes?.join(' ');
   // The instance gets the function that answers anti-bot token requests before anything can send one: the widgets
-  // the screens mount answer them, on every app. A function the host app sets on the instance later replaces it.
+  // the screens mount answer them, on every app. It also gets the function that gives the browser risk providers'
+  // ids. A function the host app sets on the instance later replaces either.
   const passflow = useMemo(() => {
     const instance = new Passflow({
       ...fixedConfig,
@@ -1043,6 +1045,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
       deferFederatedLanding: true,
     });
     instance.setAntiBotTokenProvider(antiBotHostFor(instance).tokenFor);
+    // core asks it only for the risk providers the app's settings list, so an app with none loads no vendor agent.
+    instance.setRiskIdProvider(riskIdFor);
     return instance;
   }, [
     fixedConfig,
@@ -1055,6 +1059,11 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   ]);
   passflowRef.current = passflow;
   useDisposeOnReplace(passflow);
+
+  // Once a screen has read the app's settings, the risk agents they list start loading, so the first sign-in does not
+  // wait for them. Without settings the first sign-in loads them itself: core passes their public values each time.
+  const attackProtection = state.appSettings?.attack_protection;
+  useEffect(() => warmRiskAgents(attackProtection), [attackProtection]);
 
   // Auto-discover appId from /settings endpoint if not provided
   const discoveryAttemptedRef = useRef(false);

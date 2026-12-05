@@ -1,9 +1,10 @@
-import type { AntiBotOperation, AntiBotSettings, AppSettings } from '@passflow/core';
+import type { AntiBotOperation, AntiBotSettings, AppSettings, AttackProtectionSettings } from '@passflow/core';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ConsentResource, ConsentScopeMetadata } from '@/hooks/use-consent';
 import type { DeviceError } from '@/types/device-errors';
 import { classifyDeviceError, DeviceApiError } from '@/utils';
+import { riskIdHeaders, warmRiskAgents } from '@/utils/risk-ids';
 import { usePassflow } from './use-passflow';
 
 /**
@@ -56,6 +57,8 @@ export type DeviceVerifyInfo = {
   /** Whether the app lets only humans sign in, and the check it asks for then; older servers send neither. */
   bot_mode?: AppSettings['bot_mode'];
   anti_bot?: AntiBotSettings;
+  /** The public values of the browser risk providers the app has on; absent when none is on. */
+  attack_protection?: AttackProtectionSettings;
   /** The app the code belongs to; the page loads under it, so its security policy is that app's. */
   app_id?: string;
 };
@@ -276,19 +279,21 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
     [passflow, botMode, antiBotSettings, userCode, csrf],
   );
 
+  // The page sends its sign-in itself, so it adds the risk providers' ids the info lists.
+  const riskSettings = info?.attack_protection;
+  useEffect(() => warmRiskAgents(riskSettings), [riskSettings]);
+
   /**
-   * `POST /oidc/device/authenticate`, for a password or a passkey. When the server's attack protection refuses it for
-   * a human check it names, it goes once more with a value for that check; a passkey's assertion is not used up by
-   * that refusal, so the same body goes again. A second refusal is thrown.
+   * `POST /oidc/device/authenticate`, for a password or a passkey, with the risk providers' ids. When the server's
+   * attack protection refuses it for a human check it names, it goes once more with a value for that check and fresh
+   * ids; a passkey's assertion is not used up by that refusal, so the same body goes again. A second refusal is thrown.
    */
   const authenticate = useCallback(
     async (body: Record<string, unknown>): Promise<DeviceAuthenticateResponse> => {
-      const send = async (forced?: AntiBotSettings) =>
-        post<DeviceAuthenticateResponse>(
-          DEVICE_ENDPOINTS.authenticate,
-          body,
-          await antiBotHeaders('device.authenticate', forced),
-        );
+      const send = async (forced?: AntiBotSettings) => {
+        const [antiBot, risk] = await Promise.all([antiBotHeaders('device.authenticate', forced), riskIdHeaders(riskSettings)]);
+        return post<DeviceAuthenticateResponse>(DEVICE_ENDPOINTS.authenticate, body, { ...antiBot, ...risk });
+      };
       try {
         return await send();
       } catch (err) {
@@ -296,7 +301,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
         return send(err.antiBot);
       }
     },
-    [post, antiBotHeaders],
+    [post, antiBotHeaders, riskSettings],
   );
 
   /**
