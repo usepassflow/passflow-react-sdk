@@ -8,8 +8,7 @@ import {
 import { type TrustedDevice, type TrustedDevicesRevokeAllResult, useTrustedDevices } from '@/hooks';
 import { serverErrorStatusFrom, twoFactorTryAgainMessage } from '@/utils/auth-error';
 import { describeUserAgent } from '@/utils/describe-user-agent';
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+import { lastSeenLabel } from '@/utils/last-seen';
 
 const isNotFound = (error: unknown): boolean => serverErrorStatusFrom(error) === 404;
 
@@ -19,7 +18,7 @@ const toRow = (device: TrustedDevice): TrustedDeviceRow => {
     id: device.id,
     name,
     platform,
-    lastSeen: `Last seen ${dateFormat.format(new Date(device.last_used_at ?? device.created_at))}`,
+    lastSeen: lastSeenLabel(device),
     trusted: device.trusted,
     current: device.current,
     pushApproval: device.push_approval !== undefined,
@@ -46,7 +45,8 @@ export type TrustedDevicesProps = {
 /**
  * Lists the devices the signed-in user trusted to skip the second factor and
  * lets the user revoke one of them or all of them, each after a confirmation.
- * A device with sign-in approvals on can have only those turned off.
+ * Another device with sign-in approvals on can have only those turned off, after
+ * a confirmation; this browser turns them off from the sign-in approvals card.
  */
 export const TrustedDevices: FC<TrustedDevicesProps> = ({ title = 'Trusted devices', onRevoke }) => {
   const {
@@ -63,6 +63,7 @@ export const TrustedDevices: FC<TrustedDevicesProps> = ({ title = 'Trusted devic
     isError,
   } = useTrustedDevices();
   const [confirming, setConfirming] = useState<string | 'all' | null>(null);
+  const [confirmingPush, setConfirmingPush] = useState<string | null>(null);
 
   // A device someone else already removed: say so and show the list as the server has it now.
   useEffect(() => {
@@ -73,6 +74,25 @@ export const TrustedDevices: FC<TrustedDevicesProps> = ({ title = 'Trusted devic
     const revoked = target === 'all' ? await revokeAll() : await revoke(target);
     setConfirming(null);
     if (revoked) onRevoke?.(target);
+  };
+
+  const turnOff = async (id: string) => {
+    await turnOffPush(id);
+    setConfirmingPush(null);
+  };
+
+  const confirmPushFor = (id: string): TrustedDevicesConfirm => {
+    const device = data.find((d) => d.id === id);
+    const { name, platform } = describeUserAgent(device?.user_agent);
+    return {
+      target: id,
+      action: 'push',
+      message: `Turn off sign-in approvals on ${name} on ${platform}? Only that browser can turn them on again.`,
+      confirmLabel: 'Turn off',
+      cancelLabel: 'Cancel',
+      onConfirm: () => void turnOff(id),
+      onCancel: () => setConfirmingPush(null),
+    };
   };
 
   const confirmFor = (target: string | 'all'): TrustedDevicesConfirm => {
@@ -121,14 +141,14 @@ export const TrustedDevices: FC<TrustedDevicesProps> = ({ title = 'Trusted devic
         revokeAll: 'Revoke all',
       },
       busy: revokingId,
-      confirm: confirming === null ? null : confirmFor(confirming),
+      confirm: confirming !== null ? confirmFor(confirming) : confirmingPush !== null ? confirmPushFor(confirmingPush) : null,
       error,
       onRevoke: (id) => setConfirming(id),
       onRevokeAll: () => setConfirming('all'),
       push: {
         badge: 'Sign-in approvals',
         turnOff: 'Turn off sign-in approvals',
-        onTurnOff: (id) => void turnOffPush(id),
+        onTurnOff: (id) => setConfirmingPush(id),
         busy: turningOffPushId,
       },
     };

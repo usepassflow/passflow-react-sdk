@@ -10,9 +10,9 @@ const onTurnOnAgain = fn();
 const onTurnOff = fn();
 
 const browsers: readonly PushEnrolmentBrowser[] = [
-  { id: 'd1', name: 'Chrome', platform: 'macOS' },
-  { id: 'd2', name: 'Safari', platform: 'iOS' },
-  { id: 'd3', name: 'Firefox', platform: 'Windows' },
+  { id: 'd1', name: 'Chrome', platform: 'macOS', lastSeen: 'Last seen Dec 3, 2026' },
+  { id: 'd2', name: 'Safari', platform: 'iOS', lastSeen: 'Last seen Nov 28, 2026' },
+  { id: 'd3', name: 'Chrome', platform: 'macOS', lastSeen: 'Last seen Oct 2, 2026' },
 ];
 
 const meta = {
@@ -152,7 +152,8 @@ export const DeviceLimit: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent('Sign-in approvals are on in 10 browsers');
     const list = canvas.getByRole('list', { name: 'Browsers with sign-in approvals' });
     await expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-    await userEvent.click(canvas.getByRole('button', { name: 'Turn off Safari, iOS' }));
+    await expect(within(canvas.getByTestId('push-browser-d3')).getByText('Last seen Oct 2, 2026')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn off Safari, iOS, Last seen Nov 28, 2026' }));
     await expect(onTurnOff).toHaveBeenCalledTimes(1);
     await expect(onTurnOff).toHaveBeenLastCalledWith('d2');
   },
@@ -163,9 +164,12 @@ export const DeviceLimitTurningOff: Story = {
   args: { state: { kind: 'device-limit', browsers, onTurnOff, turningOff: 'd2' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Turn off Safari, iOS' })).toHaveAttribute('aria-busy', 'true');
-    await expect(canvas.getByRole('button', { name: 'Turn off Chrome, macOS' })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Turn off Firefox, Windows' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Turn off Safari, iOS, Last seen Nov 28, 2026' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    await expect(canvas.getByRole('button', { name: 'Turn off Chrome, macOS, Last seen Dec 3, 2026' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Turn off Chrome, macOS, Last seen Oct 2, 2026' })).toBeDisabled();
   },
 };
 
@@ -175,7 +179,7 @@ export const DeviceLimitTurnOffError: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent(pushEnrolmentErrors.turnOffFailed);
-    await expect(canvas.getByRole('button', { name: 'Turn off Chrome, macOS' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Turn off Chrome, macOS, Last seen Dec 3, 2026' })).toBeEnabled();
   },
 };
 

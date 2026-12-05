@@ -306,7 +306,7 @@ test('At the device limit, turning approvals off in a listed browser lets this o
   await expect(list.getByRole('listitem')).toHaveCount(2);
   await expect(page.getByRole('status')).toContainText('Sign-in approvals are on in 10 browsers');
 
-  await page.getByRole('button', { name: 'Turn off Safari, iOS', exact: true }).click();
+  await page.getByRole('button', { name: 'Turn off Safari, iOS, Last seen Nov 1, 2026', exact: true }).click();
   await expect(turnOn(page)).toBeEnabled();
   expect(offs).toEqual(['phone']);
 
@@ -324,9 +324,9 @@ test('At the device limit, a refused turn-off keeps the list and says so', async
   );
 
   await turnOn(page).click();
-  await page.getByRole('button', { name: 'Turn off Safari, iOS', exact: true }).click();
+  await page.getByRole('button', { name: 'Turn off Safari, iOS, Last seen Nov 1, 2026', exact: true }).click();
 
   await expect(page.getByRole('alert')).toHaveText(turnOffFailed);
-  await expect(page.getByRole('button', { name: 'Turn off Safari, iOS', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Turn off Safari, iOS, Last seen Nov 1, 2026', exact: true })).toBeEnabled();
   expect(offs).toEqual(['phone']);
 });

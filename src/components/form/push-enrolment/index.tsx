@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { PushEnrolmentView, type PushEnrolmentViewState } from '@/components/ui';
 import { type PushEnrolmentStatus, usePushEnrolment } from '@/hooks/use-push-enrolment';
 import { describeUserAgent } from '@/utils/describe-user-agent';
+import { lastSeenLabel } from '@/utils/last-seen';
 
 export type PushEnrolmentProps = {
   /**
@@ -40,7 +41,11 @@ const viewStateOf = (
     case 'device-limit':
       return {
         kind: 'device-limit',
-        browsers: status.browsers.map((device) => ({ id: device.id, ...describeUserAgent(device.user_agent) })),
+        browsers: status.browsers.map((device) => ({
+          id: device.id,
+          ...describeUserAgent(device.user_agent),
+          lastSeen: lastSeenLabel(device),
+        })),
         onTurnOff: turnOff,
         turningOff: status.turningOff,
         error: status.error,

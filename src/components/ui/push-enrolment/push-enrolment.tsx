@@ -14,6 +14,8 @@ export type PushEnrolmentBrowser = {
   name: string;
   /** The operating system, e.g. `macOS`. */
   platform: string;
+  /** Already formatted, e.g. `Last seen Dec 3, 2026`; tells two browsers of the same kind apart. */
+  lastSeen: string;
 };
 
 /**
@@ -30,17 +32,18 @@ export type PushEnrolmentViewState =
   | { kind: 'step-up'; onConfirm: () => void }
   /**
    * `onTurnOnAgain` subscribes and registers this browser again, for when the server no longer knows it. `onTurnOff`
-   * turns approvals off in this browser; `turningOff` spins its button and disables the other.
+   * turns approvals off in this browser, and its button shows only when it is given; `turningOff` spins that button and
+   * disables the other.
    */
-  | { kind: 'enrolled'; onTurnOnAgain: () => void; onTurnOff: () => void; turningOff?: boolean; error?: string | null }
+  | { kind: 'enrolled'; onTurnOnAgain: () => void; onTurnOff?: () => void; turningOff?: boolean; error?: string | null }
   /**
-   * Approvals are on in as many browsers as allowed. `browsers` lists them, each with a turn-off action; `turningOff` is
-   * the one being turned off, and disables the others.
+   * Approvals are on in as many browsers as allowed. `browsers` lists them, each with a turn-off action, when
+   * `onTurnOff` is given; `turningOff` is the one being turned off, and disables the others.
    */
   | {
       kind: 'device-limit';
-      browsers: readonly PushEnrolmentBrowser[];
-      onTurnOff: (id: string) => void;
+      browsers?: readonly PushEnrolmentBrowser[];
+      onTurnOff?: (id: string) => void;
       turningOff?: string | null;
       error?: string | null;
     }
@@ -49,18 +52,21 @@ export type PushEnrolmentViewState =
 export type PushEnrolmentViewProps = { state: PushEnrolmentViewState; testId?: string };
 
 const DeviceLimit: FC<{ state: Extract<PushEnrolmentViewState, { kind: 'device-limit' }> }> = ({ state }) => {
-  const { browsers, onTurnOff, turningOff = null, error = null } = state;
+  const { browsers = [], onTurnOff, turningOff = null, error = null } = state;
   return (
     <>
       <LoginAlert tone='info' message={copy.deviceLimit} />
-      {browsers.length > 0 ? (
+      {onTurnOff && browsers.length > 0 ? (
         <ul className='passflow-push-enrolment__browsers' aria-label={copy.browsersLabel}>
           {browsers.map((browser) => {
             const loading = turningOff === browser.id;
             return (
               <li key={browser.id} className='passflow-push-enrolment__browser' data-testid={`push-browser-${browser.id}`}>
-                <span className='passflow-push-enrolment__browser-name'>
-                  {browser.name} · {browser.platform}
+                <span className='passflow-push-enrolment__browser-details'>
+                  <span className='passflow-push-enrolment__browser-name'>
+                    {browser.name} · {browser.platform}
+                  </span>
+                  <span className='passflow-push-enrolment__browser-meta'>{browser.lastSeen}</span>
                 </span>
                 <Button
                   size='medium'
@@ -70,7 +76,7 @@ const DeviceLimit: FC<{ state: Extract<PushEnrolmentViewState, { kind: 'device-l
                   disabled={turningOff !== null && !loading}
                   onClick={() => onTurnOff(browser.id)}
                 >
-                  {copy.turnOff} <VisuallyHidden>{`${browser.name}, ${browser.platform}`}</VisuallyHidden>
+                  {copy.turnOff} <VisuallyHidden>{`${browser.name}, ${browser.platform}, ${browser.lastSeen}`}</VisuallyHidden>
                 </Button>
               </li>
             );
@@ -143,9 +149,11 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
           <Button size='big' variant='secondary' type='button' disabled={state.turningOff} onClick={state.onTurnOnAgain}>
             {copy.turnOnAgain}
           </Button>
-          <Button size='big' variant='clean' type='button' loading={state.turningOff} onClick={state.onTurnOff}>
-            {state.turningOff ? copy.turningOff : copy.turnOff}
-          </Button>
+          {state.onTurnOff ? (
+            <Button size='big' variant='clean' type='button' loading={state.turningOff} onClick={state.onTurnOff}>
+              {state.turningOff ? copy.turningOff : copy.turnOff}
+            </Button>
+          ) : null}
           <LoginAlert message={state.error} />
         </>
       );

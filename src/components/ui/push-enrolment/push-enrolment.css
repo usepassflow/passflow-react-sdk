@@ -68,6 +68,18 @@
   border-top: 1px solid var(--passflow-divider-color);
 }
 
+.passflow-push-enrolment__browser-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-1);
+  min-width: 0;
+}
+
+.passflow-push-enrolment__browser-meta {
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-caption);
+}
+
 .passflow-push-enrolment__browser-name {
   min-width: 0;
   color: var(--passflow-text-color);

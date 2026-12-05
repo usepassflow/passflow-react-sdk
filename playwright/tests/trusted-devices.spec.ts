@@ -31,8 +31,10 @@ const stories = [
   'confirm-one',
   'confirm-all',
   'push-approvals',
+  'confirm-push',
   'push-turning-off',
 ] as const;
+const confirmPushMessage = 'Turn off sign-in approvals on Safari on iOS? Only that browser can turn them on again.';
 const turnOffPushButton = (page: Page, name: string, platform: string) =>
   page.getByRole('button', { name: `Turn off sign-in approvals ${name}, ${platform}` });
 
@@ -134,20 +136,30 @@ test.describe('trusted devices stories', () => {
     }
   });
 
-  test('PushApprovals badges the devices with approvals on and gives only them a turn-off action', async ({ page }) => {
+  test('PushApprovals badges the devices with approvals on; only another device gets the action', async ({ page }) => {
     await openStory(page, 'push-approvals');
     await expect(rowOf(page, 'Chrome').getByText('Sign-in approvals', { exact: true })).toBeVisible();
     await expect(rowOf(page, 'Safari').getByText('Sign-in approvals', { exact: true })).toBeVisible();
     await expect(rowOf(page, 'Firefox').getByText('Sign-in approvals', { exact: true })).toHaveCount(0);
-    await expect(turnOffPushButton(page, 'Chrome', 'macOS')).toBeEnabled();
+    await expect(turnOffPushButton(page, 'Chrome', 'macOS')).toHaveCount(0);
     await expect(turnOffPushButton(page, 'Safari', 'iOS')).toBeEnabled();
     await expect(turnOffPushButton(page, 'Firefox', 'Windows')).toHaveCount(0);
   });
 
-  test('PushTurningOff spins its action and disables every other one', async ({ page }) => {
+  test('ConfirmPush puts the confirmation under its row and focuses its confirm button', async ({ page }) => {
+    await openStory(page, 'confirm-push');
+    const group = rowOf(page, 'Safari').getByRole('group', { name: confirmPushMessage });
+    await expect(group.getByRole('button', { name: 'Turn off', exact: true })).toBeFocused();
+    await expect(turnOffPushButton(page, 'Safari', 'iOS')).toBeDisabled();
+    await expect(revokeAllButton(page)).toBeDisabled();
+  });
+
+  test('PushTurningOff spins the confirm button and disables every other action', async ({ page }) => {
     await openStory(page, 'push-turning-off');
-    await expect(turnOffPushButton(page, 'Safari', 'iOS')).toHaveAttribute('aria-busy', 'true');
-    await expect(turnOffPushButton(page, 'Chrome', 'macOS')).toBeDisabled();
+    const group = page.getByRole('group', { name: confirmPushMessage });
+    await expect(group.getByRole('button', { name: 'Turn off', exact: true })).toHaveAttribute('aria-busy', 'true');
+    await expect(group.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await expect(turnOffPushButton(page, 'Safari', 'iOS')).toBeDisabled();
     for (const [name, platform] of [
       ['Chrome', 'macOS'],
       ['Safari', 'iOS'],
@@ -394,13 +406,17 @@ test.describe('trusted devices on an app page', () => {
     expect(deletes).toEqual(['d1', 'd2']);
   });
 
-  test('turning sign-in approvals off sends DELETE of its push and keeps the device', async ({ page }) => {
+  test('turning sign-in approvals off sends DELETE of its push only after confirm and keeps the device', async ({ page }) => {
     const { deletes, pushOffs } = await open(page);
     await expect(rowOf(page, 'Safari').getByText('Sign-in approvals', { exact: true })).toBeVisible();
     await expect(rowOf(page, 'Chrome').getByText('Sign-in approvals', { exact: true })).toHaveCount(0);
     await expect(turnOffPushButton(page, 'Chrome', 'macOS')).toHaveCount(0);
 
     await turnOffPushButton(page, 'Safari', 'iOS').click();
+    const group = page.getByRole('group', { name: confirmPushMessage });
+    await expect(group).toBeVisible();
+    expect(pushOffs).toEqual([]);
+    await group.getByRole('button', { name: 'Turn off', exact: true }).click();
 
     await expect(turnOffPushButton(page, 'Safari', 'iOS')).toHaveCount(0);
     await expect(rowOf(page, 'Safari').getByText('Sign-in approvals', { exact: true })).toHaveCount(0);
@@ -420,10 +436,22 @@ test.describe('trusted devices on an app page', () => {
     );
 
     await turnOffPushButton(page, 'Safari', 'iOS').click();
+    await page.getByRole('group', { name: confirmPushMessage }).getByRole('button', { name: 'Turn off', exact: true }).click();
 
     await expect(page.getByRole('alert')).toHaveText(tryAgainCopy);
     await expect(page.getByText('Private server diagnostic')).toHaveCount(0);
     await expect(turnOffPushButton(page, 'Safari', 'iOS')).toBeEnabled();
     expect(pushOffs).toEqual(['d2']);
+  });
+
+  test('cancelling a turn-off sends nothing and keeps approvals on', async ({ page }) => {
+    const { pushOffs } = await open(page);
+
+    await turnOffPushButton(page, 'Safari', 'iOS').click();
+    await page.getByRole('group', { name: confirmPushMessage }).getByRole('button', { name: 'Cancel' }).click();
+
+    await expect(page.getByRole('group')).toHaveCount(0);
+    await expect(rowOf(page, 'Safari').getByText('Sign-in approvals', { exact: true })).toBeVisible();
+    expect(pushOffs).toEqual([]);
   });
 });

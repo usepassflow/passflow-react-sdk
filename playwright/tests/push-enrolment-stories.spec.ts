@@ -2,6 +2,11 @@ import { expect, test } from '../fixture';
 import { openPushStory, themes } from './push-stories.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
+const limitButtons = [
+  'Turn off Chrome, macOS, Last seen Dec 3, 2026',
+  'Turn off Safari, iOS, Last seen Nov 28, 2026',
+  'Turn off Chrome, macOS, Last seen Oct 2, 2026',
+] as const;
 for (const theme of themes) {
   for (const [slug, role, text, buttons] of [
     ['checking', 'status', 'Checking this browser…', []],
@@ -14,24 +19,9 @@ for (const theme of themes) {
     ['enrolled', 'status', 'This browser gets sign-in requests.', ['Turn on again', 'Turn off']],
     ['turning-off', 'status', 'This browser gets sign-in requests.', ['Turn on again', 'Turning off…']],
     ['turn-off-error', 'alert', "We couldn't turn off sign-in approvals.", ['Turn on again', 'Turn off']],
-    [
-      'device-limit',
-      'status',
-      'Sign-in approvals are on in 10 browsers',
-      ['Turn off Chrome, macOS', 'Turn off Safari, iOS', 'Turn off Firefox, Windows'],
-    ],
-    [
-      'device-limit-turning-off',
-      'status',
-      'Sign-in approvals are on in 10 browsers',
-      ['Turn off Chrome, macOS', 'Turn off Safari, iOS', 'Turn off Firefox, Windows'],
-    ],
-    [
-      'device-limit-turn-off-error',
-      'alert',
-      "We couldn't turn off sign-in approvals.",
-      ['Turn off Chrome, macOS', 'Turn off Safari, iOS', 'Turn off Firefox, Windows'],
-    ],
+    ['device-limit', 'status', 'Sign-in approvals are on in 10 browsers', limitButtons],
+    ['device-limit-turning-off', 'status', 'Sign-in approvals are on in 10 browsers', limitButtons],
+    ['device-limit-turn-off-error', 'alert', "We couldn't turn off sign-in approvals.", limitButtons],
     ['device-limit-no-list', 'status', 'Sign-in approvals are on in 10 browsers', []],
     ['error-retry', 'alert', "We couldn't turn on sign-in approvals.", ['Try again']],
     ['error-no-retry', 'alert', "This browser can't be set up for sign-in approvals.", []],
@@ -42,7 +32,10 @@ for (const theme of themes) {
       await expect(root.getByRole('button')).toHaveCount(buttons.length);
       for (const name of buttons) {
         const action = root.getByRole('button', { name, exact: true });
-        if (name.endsWith('…') || (slug === 'device-limit-turning-off' && name === 'Turn off Safari, iOS')) {
+        if (
+          name.endsWith('…') ||
+          (slug === 'device-limit-turning-off' && name === 'Turn off Safari, iOS, Last seen Nov 28, 2026')
+        ) {
           await expect(action).toHaveAttribute('aria-busy', 'true');
         } else if (slug === 'turning-off' || slug === 'device-limit-turning-off') {
           await expect(action).toBeDisabled();

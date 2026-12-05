@@ -420,7 +420,7 @@ const Devices = () => (useAuth().isSignedIn ? <TrustedDevices onRevoke={(id) => 
 
 Each row shows the browser and the platform (read from the device's user agent), when it was last seen, **Trusted** or **Not trusted**, and **This device** for the one the page runs on. **Revoke** on a row and **Revoke all** under the list each ask for confirmation first. That device's next sign-in asks for the second factor again.
 
-A device with sign-in approvals on shows a **Sign-in approvals** badge and **Turn off sign-in approvals**. That turns off only the approvals; the device keeps its key and stays trusted. It needs a Passflow server v0.138.0 or later.
+A device with sign-in approvals on shows a **Sign-in approvals** badge. Every device but this one also offers **Turn off sign-in approvals**, after a confirmation, since only that browser can turn them on again. That turns off only the approvals; the device keeps its key and stays trusted. This browser turns them off from the sign-in approvals card (`PushEnrolment`), which also drops its push subscription. It needs a Passflow server v0.138.0 or later.
 
 | Prop | Type | Description |
 |------|------|-------------|
@@ -562,7 +562,7 @@ The card asks for notification permission, subscribes the browser and registers 
 | Needs a fresh second factor | **Confirm it's you**, after the step-up prompt was closed |
 | Browser can't do it | "This browser can't receive sign-in requests." |
 | Off for the app | "Sign-in approvals aren't turned on for this app." |
-| Ten browsers already | Approvals are on in 10 browsers, the most allowed, and a list of those browsers, each with **Turn off** |
+| Ten browsers already | Approvals are on in 10 browsers, the most allowed, and a list of those browsers, each with when it was last seen and **Turn off** |
 | Email not verified | Verify the email address first |
 
 The card reads "turned on" from this browser's push subscription. If the server dropped the browser since (its key was replaced or the device removed), **Turn on again** subscribes and registers it once more; the server replaces the browser's earlier subscription.

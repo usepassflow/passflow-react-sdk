@@ -219,7 +219,20 @@ const pushDevices: readonly TrustedDeviceRow[] = devices.map((device) =>
 
 const push = { badge: 'Sign-in approvals', turnOff: 'Turn off sign-in approvals', onTurnOff: onTurnOffPush };
 
-/** Two devices get sign-in approvals: each shows a badge and an action that turns only the approvals off. */
+const confirmPush: TrustedDevicesConfirm = {
+  target: 'd2',
+  action: 'push',
+  message: 'Turn off sign-in approvals on Safari on iOS? Only that browser can turn them on again.',
+  confirmLabel: 'Turn off',
+  cancelLabel: 'Cancel',
+  onConfirm,
+  onCancel,
+};
+
+/**
+ * Two devices get sign-in approvals and show a badge. Only the other device has the action: this browser turns
+ * approvals off from the sign-in approvals card. The action asks for confirmation.
+ */
 export const PushApprovals: Story = {
   args: ready({ devices: pushDevices, push }),
   play: async ({ canvasElement }) => {
@@ -227,6 +240,7 @@ export const PushApprovals: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByText('Sign-in approvals')).toHaveLength(2);
     await expect(within(canvas.getByTestId('trusted-device-d3')).queryByText('Sign-in approvals')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Turn off sign-in approvals Chrome, macOS' })).toBeNull();
     await expect(canvas.queryByRole('button', { name: 'Turn off sign-in approvals Firefox, Windows' })).toBeNull();
 
     await userEvent.click(canvas.getByRole('button', { name: 'Turn off sign-in approvals Safari, iOS' }));
@@ -236,18 +250,38 @@ export const PushApprovals: Story = {
   },
 };
 
-/** Approvals are being turned off on one device: its action spins, every other action is disabled. */
-export const PushTurningOff: Story = {
-  args: ready({ devices: pushDevices, push: { ...push, busy: 'd2' } }),
+/** Turning approvals off waits for confirmation under the row; focus is on the confirm button. */
+export const ConfirmPush: Story = {
+  args: ready({ devices: pushDevices, push, confirm: confirmPush }),
   play: async ({ canvasElement }) => {
     await expectHeading(canvasElement);
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Turn off sign-in approvals Safari, iOS' })).toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
-    await expect(canvas.getByRole('button', { name: 'Turn off sign-in approvals Chrome, macOS' })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Revoke Safari, iOS' })).toBeDisabled();
+    const group = within(canvas.getByTestId('trusted-device-d2')).getByRole('group', { name: confirmPush.message });
+    const confirm = within(group).getByRole('button', { name: 'Turn off' });
+    await expect(confirm).toHaveFocus();
+    await expect(canvas.getByRole('button', { name: 'Turn off sign-in approvals Safari, iOS' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Revoke all' })).toBeDisabled();
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Cancel' }));
+    await expect(onCancel).toHaveBeenCalledTimes(1);
+    await userEvent.click(confirm);
+    await expect(onConfirm).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** Approvals are being turned off after the confirmation: its confirm button spins, every other action is disabled. */
+export const PushTurningOff: Story = {
+  args: ready({ devices: pushDevices, push: { ...push, busy: 'd2' }, confirm: confirmPush }),
+  play: async ({ canvasElement }) => {
+    await expectHeading(canvasElement);
+    const canvas = within(canvasElement);
+    const group = canvas.getByRole('group', { name: confirmPush.message });
+    await expect(within(group).getByRole('button', { name: 'Turn off' })).toHaveAttribute('aria-busy', 'true');
+    await expect(within(group).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Turn off sign-in approvals Safari, iOS' })).toBeDisabled();
+    for (const device of devices) {
+      await expect(canvas.getByRole('button', { name: `Revoke ${device.name}, ${device.platform}` })).toBeDisabled();
+    }
     await expect(canvas.getByRole('button', { name: 'Revoke all' })).toBeDisabled();
   },
 };
