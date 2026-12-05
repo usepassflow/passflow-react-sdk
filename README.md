@@ -419,9 +419,9 @@ import { TrustedDevices, useAuth } from '@passflow/react';
 const Devices = () => (useAuth().isSignedIn ? <TrustedDevices onRevoke={(id) => console.log(id)} /> : null);
 ```
 
-Each row shows the browser and the platform (read from the device's user agent), when it was last seen, **Trusted** or **Not trusted**, and **This device** for the one the page runs on. **Revoke** on a row and **Revoke all** under the list each ask for confirmation first. That device's next sign-in asks for the second factor again.
+Each row shows the browser (read from the device's user agent), then the platform and when it was last seen, then a line of plain-text labels joined with " · ": **Trusted** or **Not trusted**, and **This device** for the one the page runs on. **Revoke** on a row and **Revoke all** under the list each ask for confirmation first. That device's next sign-in asks for the second factor again.
 
-A device with sign-in approvals on shows a **Sign-in approvals** badge. Every device but this one also offers **Turn off sign-in approvals**, after a confirmation, since only that browser can turn them on again. That turns off only the approvals; the device keeps its key and stays trusted. This browser turns them off from the sign-in approvals card (`PushEnrolment`), which also drops its push subscription. It needs a Passflow server v0.138.0 or later.
+A device with sign-in approvals on adds **Sign-in approvals** to its labels. Every such device but this one also offers **Turn off approvals**. It asks first, and the confirmation button reads **Turn off**, since only that browser can turn them on again. That turns off only the approvals; the device keeps its key and stays trusted. This browser turns them off from the sign-in approvals card (`PushEnrolment`), which also drops its push subscription. It needs a Passflow server v0.138.0 or later.
 
 | Prop | Type | Description |
 |------|------|-------------|
@@ -436,7 +436,13 @@ For your own UI, `useTrustedDevices()` returns `data`, `refetch()`, `revoke(id)`
 
 > **Warning:** `UserRecovery` belongs only in an operator's own admin console, behind the operator's admin sign-in and with an admin token. Never put it in an end-user app: the admin token must never reach an end user's browser.
 
-`UserRecovery` lets an administrator help a user who lost their second factor. It offers three actions, each behind a confirmation step: send a reset link (24 hours) that replaces the authenticator app, clear the authenticator app and recovery codes so the user enrols again at their next sign-in, or issue a one-time bypass code (15 minutes), shown once.
+`UserRecovery` lets an administrator help a user who lost their second factor. Above the actions it says "Confirm the user's identity first." It offers three actions:
+
+- **Email a reset link**. The link lets the user set up a new authenticator app, works for 24 hours and removes their trusted devices. When the link could not be emailed, the card shows a failure with **Back**.
+- **Reset two-factor**. It removes the user's authenticator app, recovery codes and trusted devices, and the user sets up two-factor again at their next sign-in. Passkeys stay.
+- **Create a one-time code**. The one-time code lets the user sign in once without two-factor, within 15 minutes. It is shown once, with **Copy**.
+
+Every action asks for confirmation first, in the same card: a question, one line on what the action does, a confirm button and **Cancel**. The confirm buttons read **Email link**, **Reset** and **Create code**; **Reset** is red. While the confirmed action runs, the confirm button shows progress and **Cancel** is disabled. A failure that trying again can fix shows **Try again** and **Back**; any other failure shows **Back** only.
 
 ```tsx
 import { createUserRecoveryClient, UserRecovery } from '@passflow/react';
@@ -458,7 +464,7 @@ const client = createUserRecoveryClient({
 | `onStepUpRequired` | `() => Promise<boolean>`? | Called when the server asks the administrator for a recent sign-in with a second factor. Resolve `true` once that is done. |
 | `onComplete` | `(action) => void`? | Called after an action succeeded on the server. |
 
-When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired()`. Without that prop, it opens the level 2 prompt of an enclosing `UpgradeProvider`. Without either, it shows a "Verify it is you first" notice. When the step-up succeeds, the action runs once more; when it fails, or the server refuses again, the notice is shown.
+When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired()`. Without that prop, it opens the level 2 prompt of an enclosing `UpgradeProvider`. Without either, it shows the notice "Confirm it's you first." with "Sign in with two-factor, then try again." and **Back**. When the step-up succeeds, the action runs once more; when it fails, or the server refuses again, the notice is shown.
 
 ### What the two-factor screens show at sign-in
 
@@ -468,6 +474,7 @@ When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired
 - For your own passkey step, `verifyPasskey({ trustDevice })` asks the browser for the challenge's passkey and verifies it. `passkeyPhase` is `idle`, `prompting` or `verifying`; `cancelled` is true when the browser gave no passkey, and nothing was sent. `offeredMethods` is what **Use another way** lists. `requestChallenge()` and `switchMethod()` resolve `{ ok: true, challenge }` or `{ ok: false, error }`.
 - The recovery-code screen also accepts a one-time code an administrator issued for the user. It has the same `XXXX-XXXX-XXXX` shape and goes in the same field. Such a code does not trust the device, and the screen says so when **Trust this device** is offered.
 - A setup link an administrator sent to replace a lost authenticator opens on **Set Up a New Authenticator**, also for a user who is signed in and already has one. Pressing **Get Started** uses the link and replaces the old authenticator: from then on only the new one works.
+- Inside a `PassflowProvider` whose app settings are loaded, the two-factor setup and sign-in screens show the app's logo, apply its custom CSS and follow its powered-by setting. They do not load the settings themselves.
 
 ### Step-up
 
@@ -557,16 +564,16 @@ The card asks for notification permission, subscribes the browser and registers 
 
 | State | What the user sees |
 |-------|--------------------|
-| Turned on | "This browser gets sign-in requests.", **Turn on again** and **Turn off** |
-| Not turned on yet | A short explanation and **Turn on** |
-| Notifications blocked | How to allow them, and **Try again** |
-| Needs a fresh second factor | **Confirm it's you**, after the step-up prompt was closed |
-| Browser can't do it | "This browser can't receive sign-in requests." |
-| Off for the app | "Sign-in approvals aren't turned on for this app." |
-| Ten browsers already | Approvals are on in 10 browsers, the most allowed, and a list of those browsers, each with when it was last seen and **Turn off** |
-| Email not verified | Verify the email address first |
+| Turned on | "Sign-in approvals are on in this browser.", **Set up again** and **Turn off** |
+| Not turned on yet | "Approve your sign-ins from this browser." and **Turn on** |
+| Notifications blocked | "This browser blocks notifications for this site. Allow them in the browser settings, then try again." and **Try again** |
+| Needs a fresh second factor | "Confirm it's you to turn on sign-in approvals." and **Confirm it's you**, after the step-up prompt was closed |
+| Browser can't do it | "This browser doesn't support sign-in approvals." |
+| Off for the app | "Sign-in approvals are off for this app." |
+| Ten browsers already | "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.", and a list of those browsers, each with its platform, when it was last seen and **Turn off** |
+| Email not verified | "Verify your email first. We email you if you refuse a sign-in." and **Try again** |
 
-The card reads "turned on" from this browser's push subscription. If the server dropped the browser since (its key was replaced or the device removed), **Turn on again** subscribes and registers it once more; the server replaces the browser's earlier subscription.
+The card reads "turned on" from this browser's push subscription. If the server dropped the browser since (its key was replaced or the device removed), **Set up again** subscribes and registers it once more; the server replaces the browser's earlier subscription.
 
 **Turn off** turns approvals off on the server for this browser and drops its push subscription. The browser keeps its device key and stays trusted. At the 10-browser limit, turning approvals off in one of the listed browsers lets this one turn on.
 
@@ -578,12 +585,12 @@ For your own UI, `PushEnrolmentView` draws the same states from a typed `state` 
 
 **5. Signing in**
 
-Nothing to add. `TwoFactorVerifyFlow` and `PassflowFlow` show the number with a countdown, wait for the answer and finish the sign-in. A refused request starts the sign-in again; an expired one offers **Send a new request** and **Use another way**.
+Nothing to add. `TwoFactorVerifyFlow` and `PassflowFlow` show the number with a countdown, wait for the answer and finish the sign-in. A refused request offers **Sign in again**; an expired one offers **Send a new request** and **Use another way**.
 
 **Troubleshooting**
 
-- "Notifications are blocked": the user blocked them for the site; they must allow them in the browser's site settings.
-- "This browser can't approve sign-ins": the approval page runs on another origin or `keyStoragePrefix`, `deviceKey` is off there, or the browser's key was reset (cleared site data). Turn approvals on again in that browser.
+- "This browser blocks notifications for this site. Allow them in the browser settings, then try again.": the user blocked them for the site; they must allow them in the browser's site settings.
+- "Open this request in the browser where you turned on sign-in approvals.": the approval page runs on another origin or `keyStoragePrefix`, `deviceKey` is off there, or the browser's key was reset (cleared site data). Turn approvals on again in that browser.
 - A user can turn approvals on in at most ten browsers.
 
 ### Google sign-in with the browser's account picker

@@ -1,6 +1,7 @@
 import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen, type LoginTwoFactorCodeAlert } from '@/components/ui';
 import type { UseTwoFactorChallengeReturn } from '@/hooks';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import {
   getUserFriendlyErrorMessage,
   isTerminalTwoFactorError,
@@ -53,6 +54,7 @@ export const TwoFactorPasskeyForm: FC<TwoFactorPasskeyFormProps> = ({
   deviceTrustAvailable,
   accountHint,
 }) => {
+  const appChrome = useLoginChrome();
   const [trustDevice, setTrustDevice] = useState(false);
   const errorType = errorDetails?.type;
 
@@ -83,7 +85,7 @@ export const TwoFactorPasskeyForm: FC<TwoFactorPasskeyFormProps> = ({
 
   return (
     <LoginScreen
-      chrome={{ title, subtitle }}
+      chrome={{ ...appChrome, title, subtitle }}
       state={{
         kind: 'two-factor-passkey',
         account: accountHint ? { prompt: twoFactorSigningInAsLabel, hint: accountHint } : undefined,
@@ -95,7 +97,7 @@ export const TwoFactorPasskeyForm: FC<TwoFactorPasskeyFormProps> = ({
         locked,
         alert,
         actionLabel: twoFactorUsePasskeyLabel,
-        busyLabel: passkeyPhase === 'verifying' ? 'Verifying...' : twoFactorPasskeyPromptingLabel,
+        busyLabel: passkeyPhase === 'verifying' ? 'Verifying…' : twoFactorPasskeyPromptingLabel,
         alternate: onUseAnotherWay
           ? { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: onUseAnotherWay }
           : undefined,

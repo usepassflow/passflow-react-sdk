@@ -61,7 +61,7 @@ type Story = StoryObj<typeof meta>;
 export const Loading: Story = {
   args: { chrome: { title: 'Approve sign-in' }, state: { kind: 'push-approval', loading: true } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Loading the sign-in request…');
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Loading…');
   },
 };
 
@@ -136,7 +136,7 @@ export const Busy: Story = {
   args: form({ number: '482190', busy: true }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent('Sending your answer…');
+    await expect(canvas.getByRole('status')).toHaveTextContent('Sending…');
     await expect(canvas.getByLabelText('Number from the sign-in screen')).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Approve' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: "This wasn't me" })).toBeDisabled();
@@ -161,7 +161,7 @@ export const Denied: Story = {
 export const AlreadyApproved: Story = {
   args: outcome({ tone: 'info', message: pushApprovalDecidedMessage('approved'), testId: 'push-approval-decided' }),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('This sign-in was already approved.');
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Sign-in already approved.');
   },
 };
 
@@ -169,7 +169,7 @@ export const AlreadyApproved: Story = {
 export const AlreadyRefused: Story = {
   args: outcome({ tone: 'info', message: pushApprovalDecidedMessage('denied'), testId: 'push-approval-decided' }),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('This sign-in was already refused.');
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Sign-in already refused.');
   },
 };
 
@@ -177,7 +177,7 @@ export const AlreadyRefused: Story = {
 export const AlreadyAnswered: Story = {
   args: outcome({ tone: 'info', message: pushApprovalDecidedMessage(), testId: 'push-approval-decided' }),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('This sign-in request was already answered.');
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Sign-in request already answered.');
   },
 };
 

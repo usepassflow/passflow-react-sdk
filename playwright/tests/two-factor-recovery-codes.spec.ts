@@ -6,7 +6,7 @@ import { waitForStoryRendered } from './storybook.helpers';
 // Never 6006 or 6007: another project's Storybook answers there.
 const storybook = process.env.STORYBOOK_URL ?? 'http://localhost:6107';
 const codes = ['A1B2-C3D4', 'E5F6-G7H8', 'I9J0-K1L2', 'M3N4-O5P6', 'Q7R8-S9T0', 'U1V2-W3X4', 'Y5Z6-A7B8', 'C9D0-E1F2'];
-const notice = 'These codes will only be shown once. Make sure to save them!';
+const notice = "Save these codes. Each works once, and you won't see them again.";
 
 type Theme = 'Light' | 'Dark';
 
@@ -80,9 +80,20 @@ for (const [story, theme] of cases) {
     await expect.poll(() => matches(page, '.passflow-2fa-notice-text', '--passflow-secondary-text-color')).toBe(true);
     expect(await matches(page, '.passflow-2fa-notice-text', '--passflow-warning')).toBe(false);
 
-    await expect(page.getByRole('button', { name: 'Copy to Clipboard', exact: true })).toBeVisible();
+    const copy = page.getByRole('button', { name: 'Copy', exact: true });
+    await expect(copy).toBeVisible();
+    const download = page.getByRole('button', { name: 'Download', exact: true });
+    // Secondary actions are text links: no border, no fill, and smaller than the primary button under them.
+    const next = page.getByRole('button', { name: story.endsWith('Busy') ? 'Finishing sign-in…' : 'Continue', exact: true });
+    await expect(next).toBeVisible();
+    const nextHeight = (await next.boundingBox())?.height ?? 0;
+    for (const link of story.endsWith('WithoutDownload') ? [copy] : [copy, download]) {
+      await expect(link).toHaveCSS('border-top-width', '0px');
+      await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      expect((await link.boundingBox())?.height ?? 0).toBeLessThan(nextHeight);
+    }
     // A state built without the download props shows Copy alone.
-    await expect(page.getByRole('button', { name: 'Download', exact: true })).toHaveCount(
+    await expect(download).toHaveCount(
       story.endsWith('WithoutDownload') ? 0 : 1,
     );
     if (story.endsWith('Error')) {

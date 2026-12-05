@@ -57,3 +57,20 @@ test('REQ-19 Button · every variant exposes its advertised accessible state', a
     });
   }
 });
+
+test('a disabled link is visibly fainter than an enabled one on the dark theme', async ({ page }) => {
+  await page.goto('http://localhost:6107/iframe.html?id=components-button--link-disabled-dark&viewMode=story');
+  await waitForStoryRendered(page);
+
+  const enabled = page.getByRole('button', { disabled: false });
+  const disabled = page.getByRole('button', { disabled: true });
+  await expect(enabled).toHaveCount(1);
+  await expect(disabled).toHaveCount(1);
+
+  const opacity = (locator: typeof enabled) => locator.evaluate((element) => Number(getComputedStyle(element).opacity));
+  expect(await opacity(enabled)).toBe(1);
+  expect(await opacity(disabled)).toBeLessThanOrEqual(0.6);
+  // Both keep the link colour: the disabled one is the same link, dimmed.
+  const colour = (locator: typeof enabled) => locator.evaluate((element) => getComputedStyle(element).color);
+  expect(await colour(disabled)).toBe(await colour(enabled));
+});

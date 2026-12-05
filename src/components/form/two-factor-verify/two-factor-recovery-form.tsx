@@ -1,6 +1,7 @@
 import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen } from '@/components/ui';
 import { useTwoFactorVerify } from '@/hooks';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import {
   getUserFriendlyErrorMessage,
   isTerminalTwoFactorError,
@@ -55,6 +56,7 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
   deviceTrustAvailable,
   accountHint,
 }) => {
+  const appChrome = useLoginChrome();
   const [code, setCode] = useState('');
   const [trustDevice, setTrustDevice] = useState(false);
   const { useRecoveryCode: redeemRecoveryCode, isLoading, isError, errorDetails, reset } = useTwoFactorVerify();
@@ -87,7 +89,7 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
 
   return (
     <LoginScreen
-      chrome={{ title, subtitle }}
+      chrome={{ ...appChrome, title, subtitle }}
       state={{
         kind: 'two-factor-code',
         factor: { type: 'recovery', placeholder: 'XXXX-XXXX-XXXX' },
@@ -109,7 +111,7 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
               ? { message: notice, tone: 'info' }
               : undefined,
         submitLabel: 'Verify',
-        busyLabel: 'Verifying...',
+        busyLabel: 'Verifying…',
         alternate: onUseAnotherWay
           ? { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: onUseAnotherWay }
           : onBack

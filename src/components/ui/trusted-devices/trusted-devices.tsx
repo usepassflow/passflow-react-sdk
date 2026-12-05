@@ -1,6 +1,7 @@
-import { type FC, useEffect, useId, useRef } from 'react';
+import { type FC, Fragment, useEffect, useId, useRef } from 'react';
 import { Button } from '../button';
 import { LoginAlert } from '../login-screen';
+import { LoginActionStack } from '../login-screen/shared';
 import { Spinner } from '../spinner';
 import { VisuallyHidden } from '../visually-hidden';
 import './trusted-devices.css';
@@ -13,7 +14,7 @@ export type TrustedDeviceRow = {
   platform: string;
   /** Already formatted, e.g. `Last seen Dec 3, 2026`. */
   lastSeen: string;
-  /** Drawn as a text badge; never a score. */
+  /** Drawn as a text label; never a score. */
   trusted: boolean;
   /** The device this page runs on. */
   current?: boolean;
@@ -22,17 +23,17 @@ export type TrustedDeviceRow = {
 };
 
 /**
- * Turning sign-in approvals off on one device: its key and trust stay. The device this page runs on gets the badge but
+ * Turning sign-in approvals off on one device: its key and trust stay. The device this page runs on gets the label but
  * no action: the sign-in approvals card turns this browser off, since it also drops the browser's own subscription.
  */
 export type TrustedDevicesPush = {
-  /** The badge on a device with approvals on, e.g. `Sign-in approvals`. */
+  /** The label on a device with approvals on, e.g. `Sign-in approvals`. */
   badge: string;
-  /** The action on a device with approvals on, e.g. `Turn off sign-in approvals`. */
+  /** The action on a device with approvals on, e.g. `Turn off approvals`. */
   turnOff: string;
   /** Asks for confirmation: the caller sets `confirm` with `action: 'push'`. */
   onTurnOff: (id: string) => void;
-  /** The device whose approvals are being turned off: its action spins, every other action is disabled. */
+  /** The device whose approvals are being turned off: its confirm button shows the spinner, every row action is disabled. */
   busy?: string | null;
 };
 
@@ -66,7 +67,7 @@ export type TrustedDevicesState =
       label: string;
       devices: readonly TrustedDeviceRow[];
       labels: TrustedDevicesLabels;
-      /** The device (or `'all'`) being revoked: its action shows the spinner, every other action is disabled. */
+      /** The device (or `'all'`) being revoked: its confirm button shows the spinner, every row action is disabled. */
       busy?: string | 'all' | null;
       /** An open confirmation for one device or for all of them. */
       confirm?: TrustedDevicesConfirm | null;
@@ -90,7 +91,7 @@ type ReadyState = Extract<TrustedDevicesState, { kind: 'ready' }>;
 
 /**
  * The open confirmation: its message names the group, and keyboard focus moves
- * to the confirm button when it appears. While the revoke runs the confirm
+ * to the confirm button when it appears. While the action runs the confirm
  * button shows the spinner and cancel is disabled.
  */
 const Confirm: FC<{ confirm: TrustedDevicesConfirm; busy: boolean }> = ({ confirm, busy }) => {
@@ -110,20 +111,30 @@ const Confirm: FC<{ confirm: TrustedDevicesConfirm; busy: boolean }> = ({ confir
       data-testid='trusted-devices-confirm'
     >
       <LoginAlert id={messageId} tone='info' message={confirm.message} />
-      <div className='passflow-trusted-devices__confirm-actions'>
-        <Button size='medium' variant='warning' type='button' loading={busy} onClick={confirm.onConfirm}>
+      <LoginActionStack>
+        <Button size='big' variant='warning' type='button' loading={busy} onClick={confirm.onConfirm}>
           {confirm.confirmLabel}
         </Button>
-        <Button size='medium' variant='clean' type='button' disabled={busy} onClick={confirm.onCancel}>
+        <Button size='big' variant='clean' type='button' disabled={busy} onClick={confirm.onCancel}>
           {confirm.cancelLabel}
         </Button>
-      </div>
+      </LoginActionStack>
     </div>
   );
 };
 
-const Badge: FC<{ tone: 'trusted' | 'not-trusted' | 'current' | 'push'; children: string }> = ({ tone, children }) => (
-  <span className={`passflow-trusted-devices__badge passflow-trusted-devices__badge--${tone}`}>{children}</span>
+type StatusLabel = { tone: 'trusted' | 'not-trusted' | 'current' | 'push'; text: string };
+
+/** The device's status labels as one line of text, separated like the line above it. */
+const StatusLine: FC<{ labels: readonly StatusLabel[] }> = ({ labels }) => (
+  <span className='passflow-trusted-devices__badges'>
+    {labels.map(({ tone, text }, index) => (
+      <Fragment key={tone}>
+        {index > 0 ? ' · ' : null}
+        <span className={`passflow-trusted-devices__badge passflow-trusted-devices__badge--${tone}`}>{text}</span>
+      </Fragment>
+    ))}
+  </span>
 );
 
 const Devices: FC<{ state: ReadyState }> = ({ state }) => {
@@ -138,8 +149,11 @@ const Devices: FC<{ state: ReadyState }> = ({ state }) => {
     <>
       <ul className='passflow-trusted-devices__list' aria-label={label}>
         {devices.map((device) => {
-          const loading = busy === device.id && confirm?.target !== device.id;
-          const pushLoading = pushBusy === device.id && confirm?.target !== device.id;
+          const statusLabels: StatusLabel[] = [
+            device.trusted ? { tone: 'trusted', text: labels.trusted } : { tone: 'not-trusted', text: labels.notTrusted },
+          ];
+          if (device.current) statusLabels.push({ tone: 'current', text: labels.current });
+          if (push && device.pushApproval) statusLabels.push({ tone: 'push', text: push.badge });
           return (
             <li key={device.id} className='passflow-trusted-devices__item' data-testid={`trusted-device-${device.id}`}>
               <div className='passflow-trusted-devices__row'>
@@ -148,35 +162,21 @@ const Devices: FC<{ state: ReadyState }> = ({ state }) => {
                   <span className='passflow-trusted-devices__meta'>
                     {device.platform} · {device.lastSeen}
                   </span>
-                  <span className='passflow-trusted-devices__badges'>
-                    <Badge tone={device.trusted ? 'trusted' : 'not-trusted'}>
-                      {device.trusted ? labels.trusted : labels.notTrusted}
-                    </Badge>
-                    {device.current ? <Badge tone='current'>{labels.current}</Badge> : null}
-                    {push && device.pushApproval ? <Badge tone='push'>{push.badge}</Badge> : null}
-                  </span>
+                  <StatusLine labels={statusLabels} />
                 </div>
                 <div className='passflow-trusted-devices__actions'>
                   {push && device.pushApproval && !device.current ? (
                     <Button
-                      size='medium'
-                      variant='secondary'
+                      size='small'
+                      variant='link'
                       type='button'
-                      loading={pushLoading}
-                      disabled={locked && !pushLoading}
+                      disabled={locked}
                       onClick={() => push.onTurnOff(device.id)}
                     >
                       {push.turnOff} <VisuallyHidden>{`${device.name}, ${device.platform}`}</VisuallyHidden>
                     </Button>
                   ) : null}
-                  <Button
-                    size='medium'
-                    variant='secondary'
-                    type='button'
-                    loading={loading}
-                    disabled={locked && !loading}
-                    onClick={() => onRevoke(device.id)}
-                  >
+                  <Button size='small' variant='link' type='button' disabled={locked} onClick={() => onRevoke(device.id)}>
                     {labels.revoke} <VisuallyHidden>{`${device.name}, ${device.platform}`}</VisuallyHidden>
                   </Button>
                 </div>
@@ -189,16 +189,18 @@ const Devices: FC<{ state: ReadyState }> = ({ state }) => {
       {confirm?.target === 'all' ? (
         <Confirm confirm={confirm} busy={confirmBusy} />
       ) : (
-        <Button
-          size='big'
-          variant='warning'
-          type='button'
-          loading={allLoading}
-          disabled={locked && !allLoading}
-          onClick={onRevokeAll}
-        >
-          {labels.revokeAll}
-        </Button>
+        <LoginActionStack>
+          <Button
+            size='big'
+            variant='clean'
+            type='button'
+            loading={allLoading}
+            disabled={locked && !allLoading}
+            onClick={onRevokeAll}
+          >
+            {labels.revokeAll}
+          </Button>
+        </LoginActionStack>
       )}
     </>
   );
@@ -206,7 +208,7 @@ const Devices: FC<{ state: ReadyState }> = ({ state }) => {
 
 /**
  * The devices a signed-in user trusted to skip the second factor, each with a
- * revoke action, and a revoke-all action under the list. With `push`, another
+ * revoke link, and a revoke-all action under the list. With `push`, another
  * device with sign-in approvals on also gets an action that turns only them off,
  * after a confirmation. Every revoke is
  * confirmed first, inline, under the row (or the list) it belongs to.
@@ -220,18 +222,26 @@ export const TrustedDevicesView: FC<TrustedDevicesViewProps> = ({ state, title, 
     {state.kind === 'loading' ? (
       <>
         <Spinner />
-        <LoginAlert tone='info' message={state.message} />
+        <p className='passflow-trusted-devices__text' role='status'>
+          {state.message}
+        </p>
       </>
     ) : null}
 
-    {state.kind === 'empty' ? <LoginAlert tone='info' message={state.message} /> : null}
+    {state.kind === 'empty' ? (
+      <p className='passflow-trusted-devices__text' role='status'>
+        {state.message}
+      </p>
+    ) : null}
 
     {state.kind === 'failed' ? (
       <>
         <LoginAlert message={state.message} />
-        <Button size='big' variant='secondary' type='button' onClick={state.onRetry}>
-          {state.retryLabel}
-        </Button>
+        <LoginActionStack>
+          <Button size='big' variant='primary' type='button' onClick={state.onRetry}>
+            {state.retryLabel}
+          </Button>
+        </LoginActionStack>
       </>
     ) : null}
 

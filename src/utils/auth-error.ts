@@ -370,7 +370,7 @@ export const twoFactorPasskeyNotUsedMessage = "The passkey wasn't used. Try agai
 export const twoFactorPasskeyRejectedMessage = "That passkey didn't work. Try again or use another way.";
 export const twoFactorPasskeySubtitle = 'Use your passkey to finish signing in';
 export const twoFactorUsePasskeyLabel = 'Use your passkey';
-export const twoFactorPasskeyPromptingLabel = 'Waiting for your passkey...';
+export const twoFactorPasskeyPromptingLabel = 'Waiting for your passkey…';
 /** The text limit where no sign-in is going on, such as getting recovery codes. */
 export const twoFactorSetupSmsQuotaMessage = "You've reached this month's limit of text messages. Try again next month.";
 /** The user's monthly text quota is spent: no text was sent. */

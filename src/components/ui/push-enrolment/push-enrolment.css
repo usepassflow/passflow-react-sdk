@@ -1,17 +1,16 @@
 /*
- * The sign-in approvals card. Buttons are `Button`, notices are `LoginAlert`, the ring is `Spinner`; this file
- * only lays them out on a card surface.
+ * The sign-in approvals card. Buttons are `Button` in a `LoginActionStack`, notices are `LoginAlert`, the ring is
+ * `Spinner`; this file only lays them out, centred, on a card surface, and sets the text lines.
  */
 
 .passflow-push-enrolment {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   gap: var(--passflow-spacing-3);
   width: 100%;
   padding: var(--passflow-spacing-4);
-  border: 1px solid var(--passflow-divider-color);
   border-radius: var(--passflow-radius);
   background-color: var(--passflow-card-color);
   color: var(--passflow-text-color);
@@ -21,8 +20,9 @@
 .passflow-push-enrolment__heading {
   margin: 0;
   color: var(--passflow-text-color);
-  font-size: var(--passflow-body-1);
-  font-weight: var(--passflow-semibold);
+  font-size: var(--passflow-h2);
+  font-weight: var(--passflow-bold);
+  text-align: center;
 }
 
 .passflow-push-enrolment__checking {
@@ -36,6 +36,7 @@
   margin: 0;
   color: var(--passflow-secondary-text-color);
   font-size: var(--passflow-body-2);
+  text-align: center;
 }
 
 .passflow-push-enrolment__success {
@@ -47,9 +48,21 @@
   font-weight: var(--passflow-medium);
 }
 
+/*
+ * Text actions one under another. A text button's box is as tall as a filled one, so the boxes touch: their labels then
+ * sit as far apart as a text action sits under a filled button.
+ */
+.passflow-push-enrolment__text-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
 .passflow-push-enrolment__browsers {
   display: flex;
   flex-direction: column;
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -57,11 +70,10 @@
 
 .passflow-push-enrolment__browser {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--passflow-spacing-3);
-  padding: var(--passflow-spacing-2) 0;
+  padding: var(--passflow-spacing-3) 0;
 }
 
 .passflow-push-enrolment__browser + .passflow-push-enrolment__browser {
@@ -75,14 +87,21 @@
   min-width: 0;
 }
 
+/* The row's link keeps its width and stays on one line; the details beside it wrap instead. */
+.passflow-push-enrolment__browser-action {
+  flex-shrink: 0;
+  font-size: var(--passflow-body-2);
+  white-space: nowrap;
+}
+
 .passflow-push-enrolment__browser-meta {
   color: var(--passflow-secondary-text-color);
-  font-size: var(--passflow-caption);
+  font-size: var(--passflow-body-2);
 }
 
 .passflow-push-enrolment__browser-name {
   min-width: 0;
   color: var(--passflow-text-color);
-  font-size: var(--passflow-body-2);
-  font-weight: var(--passflow-medium);
+  font-size: var(--passflow-body-1);
+  font-weight: var(--passflow-semibold);
 }

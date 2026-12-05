@@ -42,7 +42,7 @@ const sentCode = (fields: Partial<LoginTwoFactorCodeState> = {}): LoginTwoFactor
   note: emailNote,
   canSubmit: false,
   submitLabel: 'Verify',
-  busyLabel: 'Verifying...',
+  busyLabel: 'Verifying…',
   alternate: { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: fn() },
   resend: { restartKey: 'challenge-1', label: twoFactorResendLabel, onResend: fn() },
   autoFocus: true,
@@ -154,7 +154,7 @@ export const Verifying: Story = {
   args: { chrome: emailChrome, state: sentCode({ code: '123456', canSubmit: true, busy: true }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Verifying...' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Verifying…' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: twoFactorResendLabel })).toHaveAttribute('aria-disabled', 'true');
   },
 };

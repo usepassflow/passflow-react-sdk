@@ -32,7 +32,7 @@ const common = {
   trustDevice: { label: 'Trust this device', checked: false, onChange: fn() },
   canSubmit: false,
   submitLabel: 'Verify',
-  busyLabel: 'Verifying...',
+  busyLabel: 'Verifying…',
   testId: 'two-factor-code',
   onCodeChange: fn(),
   onSubmit: fn(),

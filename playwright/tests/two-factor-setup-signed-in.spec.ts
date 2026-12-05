@@ -104,7 +104,7 @@ test('enrolment under the optional policy runs start, QR, code and recovery code
   await expect(page.getByRole('img', { name: '2FA QR Code', exact: true })).toBeVisible();
   await enterSetupCode(page);
   await expect(screen(page, 'recovery-codes').getByRole('listitem')).toHaveText(recoveryCodes);
-  await page.getByRole('button', { name: "I've Saved These Codes", exact: true }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(screen(page, 'setup-enrolled')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Get Started', exact: true })).toHaveCount(0);
   expect(calls.filter((path) => !reads.includes(path))).toEqual([paths.begin, paths.confirm]);
@@ -178,9 +178,9 @@ test('a code user gets recovery codes by a code sent to the address', async ({ p
   await entry.getByRole('textbox', { name: 'Verification code' }).fill('123456');
 
   await expect(screen(page, 'recovery-codes').getByRole('listitem')).toHaveText(recoveryCodes);
-  await expect(page.getByText("You'll need them if you can't get the code we email you.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Use one if you can't get a code by email.", { exact: false })).toBeVisible();
   await expect(page.getByText(/authenticator/i)).toHaveCount(0);
-  await page.getByRole('button', { name: "I've Saved These Codes", exact: true }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(getStarted(page)).toBeEnabled();
 
   expect(started).toMatchObject([{ via: 'email_otp' }]);

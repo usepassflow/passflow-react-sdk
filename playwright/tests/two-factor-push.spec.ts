@@ -89,7 +89,7 @@ for (const via of ['status', 'verify']) {
       if (via === 'verify') await mockRoute(page, factorPaths.passkey, 'POST', () => reply);
       await startPushLogin(page);
       if (name === 'denied') {
-        await expect(page.getByRole('alert')).toContainText('sign-in was refused');
+        await expect(page.getByRole('alert')).toContainText('Sign-in refused in your other browser');
         await page.getByRole('button', { name: 'Sign in again' }).click();
         await expect(page).toHaveURL((url) => url.pathname === '/push/signin');
       } else {
@@ -154,7 +154,7 @@ for (const unavailable of [true, false]) {
       return { json: factorChallenge({ challenge_id: 'totp-row', alternative_methods: ['push_webpush'] }) };
     });
     await startPushLogin(page);
-    if (unavailable) await expect(page.getByText(/Push approval can't be used/)).toBeVisible();
+    if (unavailable) await expect(page.getByText(/Sign-in approvals aren't available right now/)).toBeVisible();
     await other(page).click();
     await methods(page)
       .getByRole('button', { name: /^Authenticator app/i })

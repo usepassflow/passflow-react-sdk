@@ -3,6 +3,7 @@ import { pushEnrolmentMessages as copy } from '@/push/messages/enrolment';
 import { Button } from '../button';
 import { Icon } from '../icon';
 import { LoginAlert } from '../login-screen';
+import { LoginActionStack } from '../login-screen/shared';
 import { Spinner } from '../spinner';
 import { VisuallyHidden } from '../visually-hidden';
 import './push-enrolment.css';
@@ -38,7 +39,7 @@ export type PushEnrolmentViewState =
   | { kind: 'enrolled'; onTurnOnAgain: () => void; onTurnOff?: () => void; turningOff?: boolean; error?: string | null }
   /**
    * Approvals are on in as many browsers as allowed. `browsers` lists them, each with a turn-off action, when
-   * `onTurnOff` is given; `turningOff` is the one being turned off, and disables the others.
+   * `onTurnOff` is given; `turningOff` is the one being turned off: its action says so, and every action is disabled.
    */
   | {
       kind: 'device-limit';
@@ -59,25 +60,26 @@ const DeviceLimit: FC<{ state: Extract<PushEnrolmentViewState, { kind: 'device-l
       {onTurnOff && browsers.length > 0 ? (
         <ul className='passflow-push-enrolment__browsers' aria-label={copy.browsersLabel}>
           {browsers.map((browser) => {
-            const loading = turningOff === browser.id;
             return (
               <li key={browser.id} className='passflow-push-enrolment__browser' data-testid={`push-browser-${browser.id}`}>
                 <span className='passflow-push-enrolment__browser-details'>
-                  <span className='passflow-push-enrolment__browser-name'>
-                    {browser.name} · {browser.platform}
+                  <span className='passflow-push-enrolment__browser-name'>{browser.name}</span>
+                  <span className='passflow-push-enrolment__browser-meta'>
+                    {browser.platform} · {browser.lastSeen}
                   </span>
-                  <span className='passflow-push-enrolment__browser-meta'>{browser.lastSeen}</span>
                 </span>
-                <Button
-                  size='medium'
-                  variant='secondary'
-                  type='button'
-                  loading={loading}
-                  disabled={turningOff !== null && !loading}
-                  onClick={() => onTurnOff(browser.id)}
-                >
-                  {copy.turnOff} <VisuallyHidden>{`${browser.name}, ${browser.platform}, ${browser.lastSeen}`}</VisuallyHidden>
-                </Button>
+                <span className='passflow-push-enrolment__browser-action'>
+                  <Button
+                    size='small'
+                    variant='link'
+                    type='button'
+                    disabled={turningOff !== null}
+                    onClick={() => onTurnOff(browser.id)}
+                  >
+                    {turningOff === browser.id ? copy.turningOff : copy.turnOff}{' '}
+                    <VisuallyHidden>{`${browser.name}, ${browser.platform}, ${browser.lastSeen}`}</VisuallyHidden>
+                  </Button>
+                </span>
               </li>
             );
           })}
@@ -94,7 +96,9 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
       return (
         <div className='passflow-push-enrolment__checking'>
           <Spinner />
-          <LoginAlert tone='info' message={copy.checking} />
+          <p className='passflow-push-enrolment__text' role='status'>
+            {copy.checking}
+          </p>
         </div>
       );
     case 'unsupported':
@@ -107,36 +111,44 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
       return (
         <>
           <p className='passflow-push-enrolment__text'>{copy.idle}</p>
-          <Button size='big' variant='primary' type='button' onClick={state.onTurnOn}>
-            {copy.turnOn}
-          </Button>
+          <LoginActionStack>
+            <Button size='big' variant='primary' type='button' onClick={state.onTurnOn}>
+              {copy.turnOn}
+            </Button>
+          </LoginActionStack>
         </>
       );
     case 'working':
       return (
         <>
           <p className='passflow-push-enrolment__text'>{copy.idle}</p>
-          <Button size='big' variant='primary' type='button' loading>
-            {copy.turningOn}
-          </Button>
+          <LoginActionStack>
+            <Button size='big' variant='primary' type='button' loading>
+              {copy.turningOn}
+            </Button>
+          </LoginActionStack>
         </>
       );
     case 'permission-denied':
       return (
         <>
           <LoginAlert message={copy.permissionDenied} />
-          <Button size='big' variant='secondary' type='button' onClick={state.onRetry}>
-            {copy.tryAgain}
-          </Button>
+          <LoginActionStack>
+            <Button size='big' variant='primary' type='button' onClick={state.onRetry}>
+              {copy.tryAgain}
+            </Button>
+          </LoginActionStack>
         </>
       );
     case 'step-up':
       return (
         <>
           <p className='passflow-push-enrolment__text'>{copy.stepUp}</p>
-          <Button size='big' variant='primary' type='button' onClick={state.onConfirm}>
-            {copy.confirm}
-          </Button>
+          <LoginActionStack>
+            <Button size='big' variant='primary' type='button' onClick={state.onConfirm}>
+              {copy.confirm}
+            </Button>
+          </LoginActionStack>
         </>
       );
     case 'enrolled':
@@ -146,15 +158,19 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
             <Icon size='small' id='check' type='general' decorative matchTextColor />
             <span>{copy.enrolled}</span>
           </div>
-          <Button size='big' variant='secondary' type='button' disabled={state.turningOff} onClick={state.onTurnOnAgain}>
-            {copy.turnOnAgain}
-          </Button>
-          {state.onTurnOff ? (
-            <Button size='big' variant='clean' type='button' loading={state.turningOff} onClick={state.onTurnOff}>
-              {state.turningOff ? copy.turningOff : copy.turnOff}
-            </Button>
-          ) : null}
           <LoginAlert message={state.error} />
+          <LoginActionStack>
+            <div className='passflow-push-enrolment__text-actions'>
+              <Button size='big' variant='clean' type='button' disabled={state.turningOff} onClick={state.onTurnOnAgain}>
+                {copy.turnOnAgain}
+              </Button>
+              {state.onTurnOff ? (
+                <Button size='big' variant='clean' type='button' loading={state.turningOff} onClick={state.onTurnOff}>
+                  {state.turningOff ? copy.turningOff : copy.turnOff}
+                </Button>
+              ) : null}
+            </div>
+          </LoginActionStack>
         </>
       );
     case 'error':
@@ -162,9 +178,11 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
         <>
           <LoginAlert message={state.message} />
           {state.onRetry ? (
-            <Button size='big' variant='secondary' type='button' onClick={state.onRetry}>
-              {copy.tryAgain}
-            </Button>
+            <LoginActionStack>
+              <Button size='big' variant='primary' type='button' onClick={state.onRetry}>
+                {copy.tryAgain}
+              </Button>
+            </LoginActionStack>
           ) : null}
         </>
       );

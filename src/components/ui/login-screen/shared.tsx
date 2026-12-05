@@ -133,6 +133,14 @@ export const LoginProviderStack: FC<PropsWithChildren> = ({ children }) => (
   <div className='passflow-login-screen-provider-stack'>{children}</div>
 );
 
+/** A finished step: the check and its line, announced as a status. */
+export const LoginSuccess: FC<{ message: string }> = ({ message }) => (
+  <div className='passflow-login-screen-success' role='status'>
+    <Icon size='small' id='check' type='general' className='icon-success' decorative />
+    <span className='passflow-login-screen-success-text'>{message}</span>
+  </div>
+);
+
 export const LoginProgress: FC<{ message: string }> = ({ message }) => (
   <div className='passflow-login-screen-status' role='status' aria-live='polite'>
     <div className='passflow-login-screen-spinner passflow-login-screen-spinner--small' aria-hidden='true' />

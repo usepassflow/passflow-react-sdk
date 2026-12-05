@@ -43,7 +43,7 @@ test('TEST-L2 REQ-14 REQ-15 validation has no bearer, begin/confirm use only lin
   await openLink(page);
   await showCodes(page);
   await expectCodes(page);
-  await expect(page.getByRole('button', { name: "I've Saved These Codes", exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
   await expect(screen(page, 'link-error')).toHaveCount(0);
   await expect(screen(page, 'setup-start')).toHaveCount(0);
   assertLinkRequests(requests, { phase: 'confirmed' });

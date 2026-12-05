@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import { Button } from '../button';
 import { Icon } from '../icon';
-import { LoginActionStack, LoginAlert, LoginProgress } from './shared';
+import { LoginActionStack, LoginAlert, LoginProgress, LoginSuccess } from './shared';
 import type { LoginStatusState } from './types';
 
 export const LoginStatus: FC<LoginStatusState> = ({
@@ -25,10 +25,7 @@ export const LoginStatus: FC<LoginStatusState> = ({
         {tone === 'working' ? (
           <LoginProgress message={message} />
         ) : tone === 'success' ? (
-          <div className='passflow-login-screen-success' role='status'>
-            <Icon size='small' id='check' type='general' className='icon-success' decorative />
-            <span className='passflow-login-screen-success-text'>{message}</span>
-          </div>
+          <LoginSuccess message={message} />
         ) : tone === 'info' ? (
           <div className='passflow-login-screen-info' role='status'>
             <Icon size='big' id='mail' type='general' className='passflow-login-screen-info-icon' matchTextColor decorative />

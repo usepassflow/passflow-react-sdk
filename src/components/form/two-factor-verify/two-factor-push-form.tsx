@@ -1,6 +1,7 @@
 import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen, type LoginScreenAction, type LoginScreenState } from '@/components/ui';
 import type { UseTwoFactorChallengeReturn } from '@/hooks';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { usePushWait } from '@/hooks/use-push-wait';
 import {
   pushSignInAgainLabel,
@@ -56,6 +57,7 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
   subtitle = pushSignInSubtitle,
   accountHint,
 }) => {
+  const appChrome = useLoginChrome();
   const { state, retry } = usePushWait(challenge, () => onSuccess?.());
   const [resendFailed, setResendFailed] = useState(false);
 
@@ -156,5 +158,5 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
     }
   })();
 
-  return <LoginScreen chrome={{ title, subtitle }} state={screen} />;
+  return <LoginScreen chrome={{ ...appChrome, title, subtitle }} state={screen} />;
 };

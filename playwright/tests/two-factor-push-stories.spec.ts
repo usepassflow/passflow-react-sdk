@@ -4,9 +4,9 @@ import { openPushStory, themes } from './push-stories.helpers';
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 for (const theme of themes) {
   for (const [slug, clock, progress] of [
-    ['waiting', '1:58', 'Waiting for your approval…'],
-    ['waiting-last-minute', '0:42', 'Waiting for your approval…'],
-    ['waiting-no-alternate', '1:58', 'Waiting for your approval…'],
+    ['waiting', '1:58', 'Waiting for approval…'],
+    ['waiting-last-minute', '0:42', 'Waiting for approval…'],
+    ['waiting-no-alternate', '1:58', 'Waiting for approval…'],
     ['verifying', '1:27', 'Finishing sign-in…'],
   ] as const) {
     test(`push ${slug} ${theme}`, async ({ page }) => {
@@ -26,11 +26,11 @@ for (const theme of themes) {
     });
   }
   for (const [slug, role, text, action] of [
-    ['refused', 'alert', 'sign-in was refused', 'Sign in again'],
+    ['refused', 'alert', 'Sign-in refused in your other browser', 'Sign in again'],
     ['expired', 'status', 'request expired', 'Send a new request'],
     ['expired-sending', 'status', 'request expired', 'Sending…'],
     ['expired-resend-failed', 'alert', "We couldn't send a new request", 'Send a new request'],
-    ['unavailable', null, "Push approval can't be used", 'Use another way'],
+    ['unavailable', null, "Sign-in approvals aren't available right now", 'Use another way'],
     ['failed', 'alert', "We couldn't finish your sign-in", 'Try again'],
     ['rate-limited', 'alert', 'Too many attempts', 'Back to sign in'],
     ['sign-in-over', 'status', 'Your sign-in has ended', 'Sign in again'],
@@ -63,11 +63,11 @@ for (const theme of themes) {
       const location = root.getByText('Lisbon, Portugal', { exact: true });
       if (slug === 'form-no-location') await expect(location).toHaveCount(0);
       else await expect(location).toBeVisible();
-      const input = root.getByLabel('Number from the sign-in screen');
+      const input = root.getByLabel('Number from the sign-in screen', { exact: true });
       await expect(input).toBeVisible();
       if (slug === 'busy') {
         await expect(input).toBeDisabled();
-        await expect(root.getByRole('status')).toContainText('Sending your answer');
+        await expect(root.getByRole('status')).toContainText('Sending…');
       }
       if (error) await expect(root.getByRole('alert')).toContainText(error);
       if (slug.startsWith('wrong-number')) await expect(input).toHaveAttribute('aria-invalid', 'true');
@@ -77,18 +77,18 @@ for (const theme of themes) {
     });
   }
   for (const [slug, role, text] of [
-    ['loading', 'status', 'Loading the sign-in request'],
-    ['approved', 'status', 'Approved. Go back'],
-    ['denied', 'status', 'Sign-in refused.'],
-    ['already-approved', 'status', 'already approved'],
-    ['already-refused', 'status', 'already refused'],
-    ['already-answered', 'status', 'already answered'],
-    ['expired', 'alert', 'has expired'],
-    ['last-try-spent', 'alert', 'That was the last try.'],
-    ['cannot-approve', null, "This browser can't approve sign-ins"],
+    ['loading', 'status', 'Loading…'],
+    ['approved', 'status', 'Approved. Go back to your sign-in screen.'],
+    ['denied', 'status', "Sign-in refused. If you didn't start it, change your password."],
+    ['already-approved', 'status', 'Sign-in already approved.'],
+    ['already-refused', 'status', 'Sign-in already refused.'],
+    ['already-answered', 'status', 'Sign-in request already answered.'],
+    ['expired', 'alert', 'This sign-in request has ended.'],
+    ['last-try-spent', 'alert', 'No tries left. Sign in again.'],
+    ['cannot-approve', null, 'Open this request in the browser where you turned on sign-in approvals.'],
     ['rate-limited', 'alert', 'Too many tries.'],
     ['load-failed', 'alert', "We couldn't load the sign-in request."],
-    ['invalid', 'alert', 'This link is missing its sign-in request.'],
+    ['invalid', 'alert', "This link isn't valid."],
   ] as const) {
     test(`approval ${slug} ${theme}`, async ({ page }) => {
       const root = await openPushStory(

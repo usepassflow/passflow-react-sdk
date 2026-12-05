@@ -1437,7 +1437,7 @@ const twoFactorCommon = {
   trustDevice: { label: 'Trust this device', checked: false, onChange: handlers.onTrustDevice },
   canSubmit: false,
   submitLabel: 'Verify',
-  busyLabel: 'Verifying...',
+  busyLabel: 'Verifying…',
   testId: 'two-factor-code',
   onCodeChange: handlers.onTwoFactorCodeChange,
   onSubmit: handlers.onTwoFactorSubmit,
@@ -1517,7 +1517,7 @@ export const TwoFactorCodeTotpBusy: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('textbox', { name: 'Verification code' })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Verifying...' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Verifying…' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Use recovery code' })).toBeDisabled();
   },
 };
@@ -1571,6 +1571,16 @@ export const TwoFactorCodeTotpDarkTheme: Story = {
   globals: { theme: 'Dark' },
 };
 
+/** An app's own logo, and no Passflow mark, on the two-factor code step. */
+export const TwoFactorCustomBrand: Story = {
+  args: story(totpCode(), { ...totpChrome, customLogo, customLogoAlt: 'ACME logo', removeBranding: true }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('img', { name: 'ACME logo' })).toBeVisible();
+    await expect(canvas.queryByText(/powered by/i)).toBeNull();
+  },
+};
+
 export const TwoFactorCodeRecovery: Story = {
   args: story(recoveryCode(), recoveryChrome),
   play: async ({ canvasElement }) => {
@@ -1585,7 +1595,7 @@ export const TwoFactorCodeRecoveryBusy: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('textbox', { name: 'Recovery Code' })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Verifying...' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Verifying…' })).toBeDisabled();
   },
 };
 
@@ -1678,7 +1688,7 @@ export const TwoFactorSetupStartBusy: Story = {
   args: setupStart({ busy: true }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Loading...' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Loading…' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: twoFactorBackToSignInLabel })).toBeDisabled();
   },
 };
@@ -1775,7 +1785,7 @@ export const TwoFactorSetupCodeBusy: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('textbox')).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Confirming...' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Confirming…' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: twoFactorBackToSignInLabel })).toBeDisabled();
   },
 };
@@ -1848,9 +1858,11 @@ export const TwoFactorRecoveryCodes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('listitem')).toHaveLength(8);
-    await expect(canvas.getByRole('note')).toHaveTextContent('These codes will only be shown once. Make sure to save them!');
+    await expect(canvas.getByRole('note')).toHaveTextContent(
+      "Save these codes. Each works once, and you won't see them again.",
+    );
     await expect(canvas.getByRole('button', { name: 'Download' })).toBeEnabled();
-    await userEvent.click(canvas.getByRole('button', { name: 'Copy to Clipboard' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Copy' }));
     await expect(handlers.onCopyRecoveryCodes).toHaveBeenCalled();
   },
 };
@@ -1860,8 +1872,8 @@ export const TwoFactorRecoveryCodesBusy: Story = {
   args: recoveryCodes({ busy: true }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Finishing sign-in...' })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Copy to Clipboard' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Finishing sign-in…' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Copy' })).toBeEnabled();
     await expect(canvas.getByRole('button', { name: 'Download' })).toBeEnabled();
   },
 };
@@ -1873,7 +1885,7 @@ export const TwoFactorRecoveryCodesError: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent(twoFactorTryAgainMessage);
     await expect(canvas.getAllByRole('listitem')).toHaveLength(8);
-    await expect(canvas.getByRole('button', { name: "I've Saved These Codes" })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Continue' })).toBeEnabled();
     await expect(canvas.getByRole('button', { name: 'Download' })).toBeEnabled();
   },
 };
@@ -1887,7 +1899,7 @@ export const TwoFactorRecoveryCodesWithoutDownload: Story = {
   })(),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Copy to Clipboard' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Copy' })).toBeEnabled();
     await expect(canvas.queryByRole('button', { name: 'Download' })).toBeNull();
   },
 };
@@ -1897,7 +1909,7 @@ export const TwoFactorRecoveryCodesDarkTheme: Story = {
   globals: { theme: 'Dark' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Copy to Clipboard' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Copy' })).toBeEnabled();
     await expect(canvas.getByRole('button', { name: 'Download' })).toBeEnabled();
   },
 };
@@ -1923,7 +1935,7 @@ export const StatusWorking: Story = {
   args: enrollmentScreen({ kind: 'loading' }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent('Checking your sign-in...');
+    await expect(canvas.getByRole('status')).toHaveTextContent('Checking your sign-in…');
     await expect(canvas.queryByRole('button')).toBeNull();
   },
 };
@@ -1943,7 +1955,7 @@ export const StatusBusyPrimary: Story = {
   args: enrollmentScreen({ kind: 'email_link', sent: false, sends: 1, busy: true }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Sending...' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Sending…' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: twoFactorBackToSignInLabel })).toBeDisabled();
   },
 };

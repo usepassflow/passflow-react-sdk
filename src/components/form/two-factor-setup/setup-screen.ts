@@ -32,9 +32,9 @@ type RecoveryCodesScreenProps = SetupScreenStatus & {
 };
 
 const recoveryCodesFor = (via?: TwoFactorCodeMethod): string => {
-  if (via === 'email_otp') return "Store these codes in a safe place. You'll need them if you can't get the code we email you.";
-  if (via === 'sms_otp') return "Store these codes in a safe place. You'll need them if you can't get the code we text you.";
-  return "Store these codes in a safe place. You'll need them if you lose access to your authenticator.";
+  if (via === 'email_otp') return "Use one if you can't get a code by email.";
+  if (via === 'sms_otp') return "Use one if you can't get a code by text.";
+  return 'Use one if you lose access to your authenticator app.';
 };
 
 export const RECOVERY_CODES_FILE_NAME = 'passflow-recovery-codes.txt';
@@ -71,7 +71,7 @@ export const getTwoFactorSetupStartScreen = ({
     kind: 'two-factor-setup',
     step: 'start',
     startLabel: 'Get Started',
-    busyLabel: 'Loading...',
+    busyLabel: 'Loading…',
     busy,
     error,
     secondaryAction,
@@ -135,7 +135,7 @@ export const getTwoFactorSetupCodeScreen = ({
       digits,
       codeLabel: `Enter the ${digits}-digit code from your app to confirm:`,
       submitLabel: 'Confirm & Enable',
-      busyLabel: 'Confirming...',
+      busyLabel: 'Confirming…',
       busy,
       alert: error ? { message: error, tone: 'error' } : notice ? { message: notice, tone: 'info' } : undefined,
       secondaryAction,
@@ -158,12 +158,12 @@ export const getTwoFactorRecoveryCodesScreen = ({
   },
   state: {
     kind: 'two-factor-recovery-codes',
-    warning: 'These codes will only be shown once. Make sure to save them!',
+    warning: "Save these codes. Each works once, and you won't see them again.",
     codes,
-    copyLabel: 'Copy to Clipboard',
+    copyLabel: 'Copy',
     downloadLabel: 'Download',
-    continueLabel: "I've Saved These Codes",
-    busyLabel: 'Finishing sign-in...',
+    continueLabel: 'Continue',
+    busyLabel: 'Finishing sign-in…',
     busy,
     error,
     testId: 'two-factor-recovery-codes',
