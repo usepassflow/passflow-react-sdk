@@ -7,5 +7,7 @@ export type AuthUiError = {
   startAgain?: boolean;
 };
 
-export type AuthOperation = 'password' | 'passwordless' | 'passkey';
+export type AuthOperation = 'password' | 'passwordless' | 'passkey' | 'google-native';
+/** The operations `useSignIn` and `useSignUp` run: Google's native sign-in has a hook of its own. */
+export type CredentialAuthOperation = Exclude<AuthOperation, 'google-native'>;
 export type AuthFlow = 'sign-in' | 'sign-up';

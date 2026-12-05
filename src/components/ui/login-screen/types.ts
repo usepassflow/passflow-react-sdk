@@ -96,6 +96,8 @@ export type LoginCredentialsState = {
   onPasswordless?: (values: LoginCredentialsValues) => void;
   onPasskey?: () => void;
   onProvider?: (provider: Providers) => void;
+  /** A provider sign-in is in flight: that provider's button shows the spinner and every other control is disabled. */
+  pendingProvider?: Providers;
   /** Present: the SSO entry shows under the providers. */
   onSso?: () => void;
   onReset?: () => void;

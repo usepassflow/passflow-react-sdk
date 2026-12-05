@@ -38,6 +38,9 @@ const hooks = vi.hoisted(() => ({
   complete: vi.fn(),
   social: vi.fn(),
   popup: vi.fn(),
+  googleSignIn: vi.fn(),
+  cancelAuto: vi.fn(),
+  isPending: vi.fn(),
   finish: vi.fn(),
   navigate: vi.fn(),
   readError: vi.fn(),
@@ -104,6 +107,15 @@ vi.mock('@/hooks', async (importOriginal) => ({
   usePassflow: () => hooks.core,
   useNavigation: () => ({ navigate: hooks.navigate }),
   useSignInEnding: () => ({ ending: 'none', retry: vi.fn(), finishSignIn: hooks.finish }),
+  useGoogleNative: () => ({
+    available: true,
+    autoAvailable: false,
+    pending: false,
+    isPending: hooks.isPending,
+    cancelAuto: hooks.cancelAuto,
+    signIn: hooks.googleSignIn,
+    autoSignIn: vi.fn(),
+  }),
   useProvider: () => ({ federatedWithRedirect: hooks.social, federatedWithPopup: hooks.popup }),
   useAppSettings: () => ({
     appSettings,
@@ -167,6 +179,8 @@ beforeEach(() => {
   setContext(navigator, undefined);
   hooks.signIn.mockResolvedValue('signed-in');
   hooks.signUp.mockResolvedValue('signed-in');
+  hooks.googleSignIn.mockResolvedValue({ status: 'fallback' });
+  hooks.isPending.mockReturnValue(false);
   hooks.complete.mockResolvedValue({ redirect_url: '/dashboard' });
   hooks.readError.mockReturnValue(null);
   hooks.readCompleteError.mockReturnValue('');
@@ -311,6 +325,50 @@ describe.each(forms)('$name WebMCP', ({ Form, passwordTool, fetch }) => {
     });
     expect(fetch).toHaveBeenCalledTimes(1);
     for (const log of logs) expect(log).not.toHaveBeenCalled();
+  });
+
+  it('REQ-2 refuses every action while the native completion owns the sign-in', async () => {
+    const outbound: string[] = [];
+    for (const [name, action] of [
+      ['password', fetch],
+      ['google', hooks.googleSignIn],
+      ['complete', hooks.complete],
+      ['social', hooks.social],
+      ['finish', hooks.finish],
+      ['navigate', hooks.navigate],
+    ] as const) {
+      action.mockImplementation(() => {
+        outbound.push(name);
+      });
+    }
+    const doc = modelContext();
+    setContext(document, doc);
+    render(<Form {...formProps} />);
+    hooks.isPending.mockReturnValue(true);
+    const actions = [
+      [passwordTool, credentials],
+      ['start_passwordless', { identifier: credentials.identifier }],
+      ['complete_passwordless', { challenge_id: 'row', code: '123456' }],
+      ['start_social', { provider: 'google' }],
+    ] as const;
+    for (const [tool, input] of actions) {
+      expect(await execute(doc, tool, input)).toEqual(errorAnswer('A sign-in is already in progress.'));
+    }
+    expect(outbound).toEqual([]);
+  });
+
+  it('REQ-2 before the token, an agent action cancels page open before submitting', async () => {
+    const doc = modelContext();
+    setContext(document, doc);
+    render(<Form {...formProps} />);
+    const actionOrder: string[] = [];
+    hooks.cancelAuto.mockImplementation(() => actionOrder.push('cancel'));
+    fetch.mockImplementation(async () => {
+      actionOrder.push('submit');
+      return 'signed-in';
+    });
+    expect((await execute(doc, passwordTool, credentials))?.isError).toBeUndefined();
+    expect(actionOrder).toEqual(['cancel', 'submit']);
   });
 
   it('REQ-10 advertises only discovery/status when auth methods are all disabled', async () => {
@@ -475,6 +533,11 @@ describe('sign-in WebMCP methods', () => {
   });
 
   it('REQ-10 and REQ-12 advertises enabled social providers and sends the agent option with redirect', async () => {
+    const requests: unknown[] = [];
+    hooks.googleSignIn.mockImplementation(async (invite, options) => {
+      requests.push({ invite, options });
+      return { status: 'fallback' };
+    });
     const doc = modelContext();
     setContext(document, doc);
     render(<SignInForm {...formProps} />);
@@ -490,9 +553,8 @@ describe('sign-in WebMCP methods', () => {
     expect(await execute(doc, 'start_social', { provider: 'google' })).toEqual(
       textAnswer("Opening google sign-in. The user finishes it on the provider's page."),
     );
-    expect(hooks.social).toHaveBeenCalledTimes(1);
-    expect(hooks.social.mock.calls[0][0]).toBe('google');
-    expect(hooks.social.mock.calls[0].at(-1)).toEqual({ agentTool: true });
+    expect(requests).toEqual([{ invite: undefined, options: { agentTool: true } }]);
+    expect(hooks.social).not.toHaveBeenCalled();
     expect(hooks.core.federatedAuthWithRedirect).not.toHaveBeenCalled();
   });
 

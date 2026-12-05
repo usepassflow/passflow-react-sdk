@@ -14,6 +14,8 @@ describe('passflowReducer', () => {
         parseQueryParams: true,
         isDiscoveringAppId: false,
         hasSettingsError: false,
+        isLoadingSettings: false,
+        settingsErrorMessage: '',
       });
     });
 

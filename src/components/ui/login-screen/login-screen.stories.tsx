@@ -379,6 +379,36 @@ export const SubmittingWithProviders: Story = {
   ),
 };
 
+/** A Google sign-in is in flight: the Google button spins, and every other control is disabled. */
+export const CredentialsGooglePending: Story = {
+  args: story(
+    credentials(methods({ emailPassword: true, providers: [Providers.google, Providers.facebook] }), {
+      pendingProvider: Providers.google,
+    }),
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'google' })).toHaveAttribute('aria-busy', 'true');
+    await expect(canvas.getByRole('button', { name: 'facebook' })).toBeDisabled();
+    await expect(canvas.getByLabelText('Email')).toBeDisabled();
+  },
+};
+
+/** A form with providers only still shows the form's error, above the providers. */
+export const ProvidersOnlyWithError: Story = {
+  args: story(
+    credentials(methods({ providers: [Providers.google] }), {
+      error: {
+        message: "We couldn't sign you in with Google. Try again or use another sign-in method.",
+        scope: 'form',
+      },
+    }),
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('alert')).toHaveTextContent("We couldn't sign you in with Google.");
+  },
+};
+
 /**
  * The passkey button starts a request and Cancel ends it. "Start a request without a press" stands in for a sign-in
  * the form did not start, such as an agent tool's: its spinner goes on the form's first action.

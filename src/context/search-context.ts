@@ -16,7 +16,8 @@ export type SearchSource = {
 };
 
 export const addressBarSearch: SearchSource = {
-  read: () => window.location.search,
+  // Empty on the server, where there is no address bar.
+  read: () => (typeof window === 'undefined' ? '' : window.location.search),
   write: (search, { replace }) => {
     const url = `${window.location.pathname}${search}${window.location.hash}`;
     if (replace) window.history.replaceState(null, '', url);

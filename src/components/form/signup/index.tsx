@@ -1,16 +1,16 @@
-import type {
-  PassflowAuthOptions,
-  PassflowPasskeyRegisterStartPayload,
-  PassflowPasswordlessResponse,
-  PassflowPasswordlessSignInPayload,
-  PassflowSignUpPayload,
-  PassflowUserPayload,
+import {
+  type PassflowAuthOptions,
+  type PassflowPasskeyRegisterStartPayload,
+  type PassflowPasswordlessResponse,
+  type PassflowPasswordlessSignInPayload,
+  type PassflowSignUpPayload,
+  type PassflowUserPayload,
   Providers,
 } from '@passflow/core';
 import { phone } from 'phone';
 import queryString from 'query-string';
 import type { FC } from 'react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ErrorComponent } from '@/components/error';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
@@ -24,8 +24,10 @@ import {
 import { routes, useSearchSource } from '@/context';
 import { withError, withHydration } from '@/hocs';
 import {
+  type GoogleNativeResult,
   useAntiBot,
   useAppSettings,
+  useGoogleNative,
   useNavigation,
   usePassflow,
   usePasswordlessComplete,
@@ -35,7 +37,7 @@ import {
 } from '@/hooks';
 import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
 import { useFederatedStartError } from '@/hooks/use-federated-start-error';
-import type { DefaultMethod, FederatedLanding, SuccessAuthRedirect } from '@/types';
+import type { AuthUiError, DefaultMethod, FederatedLanding, SuccessAuthRedirect } from '@/types';
 import {
   type AuthMethods,
   authRedirectErrorFrom,
@@ -56,6 +58,8 @@ import {
   passwordPolicyAnswer,
   signInAnswer,
 } from '@/utils/agent-tools';
+
+const ACTION_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
 
 const getSignUpMethodConfig = (authMethods: AuthMethods): LoginMethodConfig => {
   const identities: LoginMethodConfig['identities'] = [];
@@ -148,6 +152,20 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const invitationChrome = getInvitationAuthChrome(inviteToken, 'sign-up');
   const { fetch, isError, error, readError, reset, isLoading, emailCode } = useSignUp();
   const passwordlessComplete = usePasswordlessComplete();
+  // Sign-up offers the picker on a click only, never when the page opens.
+  const google = useGoogleNative(successAuthRedirect, createTenantForNewUser, federatedLanding);
+  // A social button's start: a start core could not make shows its message on the form.
+  const providerStart = useFederatedStartError();
+  const [googleError, setGoogleError] = useState<AuthUiError | null>(null);
+
+  /** Starts every explicit sign-up action, from the screen or an agent tool. `false`: a sign-in is in progress. */
+  const beginExplicit = (): boolean => {
+    if (google.isPending()) return false;
+    google.cancelAuto();
+    setGoogleError(null);
+    providerStart.clear();
+    return true;
+  };
 
   // The server can answer a sign-up with a 2FA token in place of tokens, as it
   // does a sign-in, so the 2FA screen comes before any success redirect.
@@ -260,8 +278,35 @@ const SignUpFormScreen: FC<TSignUp> = ({
     await submitPasswordless(passwordlessPayloadFrom(values), values.method);
   };
 
-  const handleProvider = (provider: Providers, options?: PassflowAuthOptions) =>
-    federatedWithRedirect(provider, inviteToken ?? undefined, options);
+  const handleGoogleResult = (result: GoogleNativeResult) => {
+    switch (result.status) {
+      case 'signed-in':
+      case 'two-factor-required':
+        void completeRegistration({ oidcMayOwnRedirect: true });
+        return;
+      case 'email-code-required':
+        emailCode.enter(result.answer);
+        return;
+      case 'failed':
+        setGoogleError(result.error);
+        return;
+      case 'fallback':
+      case 'dismissed':
+      case 'none':
+        return;
+      default:
+        return result satisfies never;
+    }
+  };
+
+  const handleProvider = (provider: Providers, options?: PassflowAuthOptions) => {
+    if (provider !== Providers.google) {
+      federatedWithRedirect(provider, inviteToken ?? undefined, options);
+      return;
+    }
+    reset();
+    void google.signIn(inviteToken ?? undefined, options).then(handleGoogleResult);
+  };
 
   // The emailed code answers like a sign-up: the same 2FA, OIDC and redirect path follows.
   const verifyEmailCode = async (code: string) => {
@@ -273,29 +318,30 @@ const SignUpFormScreen: FC<TSignUp> = ({
   };
 
   const antiBot = useAntiBot(appSettings);
-  // A social button's start: a start core could not make shows its message on the form.
-  const providerStart = useFederatedStartError();
   const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
 
   // An agent runs the same handlers as the screen. A passwordless start stays on this page, so the code can be
-  // completed through the tools registered here.
+  // completed through the tools registered here. Disabled controls do not stop a tool, so each action checks first.
   useAuthAgentTools({
     flow: 'sign-up',
     appSettings,
     authMethods,
     actions: {
       password: async ({ identity, password }) => {
+        if (!beginExplicit()) return ACTION_IN_PROGRESS;
         // The screen checks the password rules before it sends; so does the tool.
         const refusal = passwordPolicyAnswer(passwordPolicy, password);
         if (refusal) return refusal;
         return signInAnswer(await handlePassword(credentialsFromIdentity(identity, password), AGENT_TOOL_OPTIONS), readError());
       },
       startPasswordless: async ({ identity }) => {
+        if (!beginExplicit()) return ACTION_IN_PROGRESS;
         const values = credentialsFromIdentity(identity);
         const start = await startPasswordless(passwordlessPayloadFrom(values), values.method, AGENT_TOOL_OPTIONS);
         return passwordlessStartAnswer(identity.value, start, readError());
       },
       completePasswordless: async ({ challengeId, code }) => {
+        if (!beginExplicit()) return ACTION_IN_PROGRESS;
         const response = await passwordlessComplete.fetch(
           { challenge_id: challengeId, challenge_type: 'otp', otp: code },
           AGENT_TOOL_OPTIONS,
@@ -306,6 +352,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         return signInAnswer(outcome, null);
       },
       startSocial: async ({ provider }) => {
+        if (!beginExplicit()) return ACTION_IN_PROGRESS;
         handleProvider(provider, AGENT_TOOL_OPTIONS);
         return { text: AGENT_TOOL_TEXT.social(provider) };
       },
@@ -377,11 +424,12 @@ const SignUpFormScreen: FC<TSignUp> = ({
         forcePasskey: Boolean(appSettings?.force_passwordless_login && authMethods.passkey),
         allowPasskeyToggle: true,
         busy: isLoading,
+        pendingProvider: google.pending ? Providers.google : undefined,
         primaryLabel: isLoading ? 'Creating account…' : 'Sign Up',
         busyLabel: 'Creating account…',
         passwordlessLabelPrefix: 'Sign Up with',
         passkeyLabel: 'Sign Up with a Passkey',
-        error: formError,
+        error: googleError ?? formError,
         footer: {
           prompt: 'Already have an account?',
           label: 'Sign In',
@@ -389,21 +437,21 @@ const SignUpFormScreen: FC<TSignUp> = ({
           search: searchSource.read(),
         },
         onPassword: (values) => {
-          providerStart.clear();
-          void handlePassword(values);
+          if (beginExplicit()) void handlePassword(values);
         },
         onPasswordless: (values) => {
-          providerStart.clear();
-          void handlePasswordless(values);
+          if (beginExplicit()) void handlePasswordless(values);
         },
         onPasskey: () => {
-          providerStart.clear();
-          void submitPasskey();
+          if (beginExplicit()) void submitPasskey();
         },
-        onProvider: (provider) => providerStart.start(() => handleProvider(provider)),
+        onProvider: (provider) => {
+          if (beginExplicit()) providerStart.start(() => handleProvider(provider));
+        },
         onReset: () => {
-          providerStart.clear();
           reset();
+          setGoogleError(null);
+          providerStart.clear();
         },
         onStartAgain: () => window.location.assign(urlWithoutParentChallenge(window.location.href)),
       }}

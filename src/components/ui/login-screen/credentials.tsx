@@ -95,7 +95,8 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   const showCredentialFields = !passkeyOnly && hasIdentity;
   const showStandalonePasskey = hasPasskey && (passkeyOnly || !hasIdentity);
   const hasCredentialActions = hasPassword || hasPasswordless || hasPasskey;
-  const controlsDisabled = Boolean(state.busy || state.disabled);
+  const controlsDisabled = Boolean(state.busy || state.disabled || state.pendingProvider);
+  const inFlight = Boolean(state.busy || state.pendingProvider);
   // While busy, the button that started the request shows the spinner. A request started without a press here (an
   // agent tool, or a screen that opened busy) shows it on the form's first action.
   const primaryAction: CredentialsAction =
@@ -193,7 +194,12 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   ) : null;
   const providersBox =
     methods.providers.length > 0 && state.onProvider ? (
-      <ProvidersBox providers={methods.providers} onClick={state.onProvider} disabled={controlsDisabled} />
+      <ProvidersBox
+        providers={methods.providers}
+        onClick={state.onProvider}
+        disabled={controlsDisabled}
+        pending={state.pendingProvider}
+      />
     ) : null;
   const selectedIdentityValue = defaultMethod === 'phone' ? watch('phone') : watch('email_or_username');
   const alternateIdentity = methods.identities.find((method) => method.id !== defaultMethod);
@@ -222,13 +228,8 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
           />
         </div>
       ) : null}
-      <form
-        className='passflow-form'
-        data-testid={state.testId}
-        aria-busy={controlsDisabled && Boolean(state.busy)}
-        onSubmit={submitCurrentMethod}
-      >
-        <VisuallyHidden live>{state.busy ? (state.busyLabel ?? 'Signing in…') : ''}</VisuallyHidden>
+      <form className='passflow-form' data-testid={state.testId} aria-busy={inFlight} onSubmit={submitCurrentMethod}>
+        <VisuallyHidden live>{inFlight ? (state.busyLabel ?? 'Signing in…') : ''}</VisuallyHidden>
         {showCredentialFields ? (
           <>
             <LoginCard>
@@ -431,6 +432,8 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
             </Link>
           </LoginLinkRow>
         ) : null}
+
+        {!showCredentialFields && !showStandalonePasskey ? formAlert : null}
 
         {providersBox || state.onSso ? (
           <div className='passflow-form-providers'>
