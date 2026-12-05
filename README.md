@@ -647,6 +647,26 @@ const HumanCheck = () => {
 
 Keep it mounted while your form sends its requests. A vendor check gives core its tokens only while it is mounted.
 
+`PassflowProvider` gives each Passflow instance the function that answers core's token requests, and the mounted checks answer through it. Use `useAntiBot` and `AntiBotCheck` for a custom screen. If you call `passflow.setAntiBotTokenProvider()` yourself, your function replaces the provider's for that instance, and it then answers every token request, including the ones from the SDK's own screens.
+
+**A check the server asks for, on any app.** The server's attack protection can answer a sign-in request with a 403 that names a check, also on a `bot_friendly` app. Core sends the request once more with a value for that check:
+
+- `builtin`: core solves it. Every screen that renders `useAntiBot`'s check shows "Checking your browser…" while it does.
+- `turnstile`, `hcaptcha` or `recaptcha`: the screen the user is on draws that vendor's widget with the site key from the 403, and the request goes again with its token. When no screen draws it within 10 seconds, the request fails with the anti-bot message.
+
+A second refusal shows "We could not confirm you are human. Try again." The SDK does the same for the requests it sends itself: the session exchange on the hosted login (its "Continuing…" page draws the check) and the device page's sign-in. Under `prompt=none` the exchange does not run a check that needs a widget; the relying party gets `interaction_required`.
+
+On a hosted login, the page's CSP must allow the vendor's hosts (table above) for every app whose attack protection can ask for that check, not only for `human_only` apps.
+
+**Browser risk providers.** When the app's settings list Fingerprint or Stytch under `attack_protection`, the provider loads that vendor's browser agent from the vendor's CDN, for that app only, and core sends a fresh id with each password sign-in and sign-up (`X-Passflow-Fingerprint-Event`, `X-Passflow-Stytch-Telemetry`). The device page sends them with its sign-in too. An agent that fails or takes longer than 3 seconds is skipped, and the request goes without that id. An app without `attack_protection` loads nothing. The agents start loading as soon as a screen has read the app's settings.
+
+| Provider | Loaded from | `script-src` | `connect-src` | Other |
+|----------|-------------|--------------|---------------|-------|
+| Fingerprint | `https://fpjscdn.net/v4/<public key>` (an ES module) | `https://fpjscdn.net` | `https://api.fpjs.io`, `https://*.api.fpjs.io` | `worker-src blob:` |
+| Stytch | `https://elements.stytch.com/telemetry.js` | `https://elements.stytch.com` | `https://telemetry.stytch.com` | None |
+
+The Stytch hosts were read from its script, not from Stytch's documentation, and can change. The Fingerprint agent is imported at run time with `webpackIgnore` and `@vite-ignore` comments, so your bundler leaves the URL alone.
+
 **WebMCP tools on a `bot_friendly` app.**
 
 WebMCP is a browser draft API that lets an agent in the browser call tools a page registers. The sign-in and sign-up forms look for it at `document.modelContext`, then at `navigator.modelContext`. With neither, they register nothing and work as before.

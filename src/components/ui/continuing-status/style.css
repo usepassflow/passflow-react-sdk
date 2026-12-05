@@ -1,9 +1,15 @@
 .passflow-continuing-status {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: var(--passflow-spacing-4);
   min-height: 100vh;
   font-family: var(--passflow-font-family);
   font-size: var(--passflow-body-1);
   color: var(--passflow-secondary-text-color);
+}
+
+.passflow-continuing-status-line {
+  margin: 0;
 }

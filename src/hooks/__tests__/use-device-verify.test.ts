@@ -1,9 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deviceErrorOfType } from '@/utils';
+import { importUrl } from '@/utils/import-url';
+import { forgetRiskAgents } from '@/utils/risk-ids';
 import { type DeviceUIMode, type DeviceVerifyInfo, useDeviceVerify } from '../use-device-verify';
 
 const antiBotToken = vi.fn();
+// The Fingerprint agent's CDN module: stubbed, so nothing reaches the network.
+vi.mock('@/utils/import-url', () => ({ importUrl: vi.fn() }));
 vi.mock('@/hooks/use-passflow', () => ({ usePassflow: () => ({ antiBotToken }) }));
 
 const info = (mode: DeviceUIMode): DeviceVerifyInfo => ({
@@ -263,6 +267,199 @@ describe('useDeviceVerify', () => {
 
       await waitFor(() => expect(result.current.status).toBe('ready'));
       expect(replace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('when the server names the check the sign-in must pass', () => {
+    const forcedRefusal = (anti_bot?: unknown, reason = 'anti_bot_required') =>
+      reply({ error: 'access_denied', reason, error_description: 'operator detail', ...(anti_bot ? { anti_bot } : {}) }, 403);
+    const signedIn = () => reply({ approval_ticket: 'ticket', email: 'jack@example.com' });
+
+    for (const [name, antiBot] of [
+      ['the built-in check', { provider: 'builtin' }],
+      ['Turnstile', { provider: 'turnstile', site_key: 'forced-site-key' }],
+    ] as const) {
+      it(`gets a value for ${name} on an app that lets bots in, and sends the sign-in once more with it`, async () => {
+        const { result } = await mountReady('full_login');
+        antiBotToken.mockResolvedValueOnce('forced-value');
+        fetchMock.mockResolvedValueOnce(forcedRefusal(antiBot));
+        fetchMock.mockResolvedValueOnce(signedIn());
+
+        await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+        expect(result.current.status).toBe('signed_in');
+        expect(antiBotToken).toHaveBeenCalledTimes(1);
+        expect(antiBotToken).toHaveBeenCalledWith({
+          operation: 'device.authenticate',
+          settings: { bot_mode: 'human_only', anti_bot: antiBot },
+          device: { userCode: 'WDJB-MJHT', csrfToken: 'csrf-1' },
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+        expect(post(1).url).toBe('/oidc/device/authenticate');
+        expect(post(1).headers).not.toHaveProperty('X-Passflow-Anti-Bot');
+        expect(post(2).url).toBe('/oidc/device/authenticate');
+        expect(post(2).headers['X-Passflow-Anti-Bot']).toBe('forced-value');
+        expect(post(2).body).toEqual(post(1).body);
+      });
+    }
+
+    it('shows the human-check copy after a second refusal, without a third try', async () => {
+      const { result } = await mountReady('full_login');
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      antiBotToken.mockResolvedValue('forced-value');
+      fetchMock.mockResolvedValueOnce(forcedRefusal({ provider: 'builtin' }));
+      fetchMock.mockResolvedValueOnce(forcedRefusal({ provider: 'builtin' }, 'anti_bot_failed'));
+
+      await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+      expect(result.current.status).toBe('ready');
+      expect(result.current.error?.type).toBe('human_check_failed');
+      expect(result.current.error?.message).toBe(deviceErrorOfType('human_check_failed').message);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not resend a refusal that names no check', async () => {
+      const { result } = await mountReady('full_login');
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      fetchMock.mockResolvedValueOnce(forcedRefusal(undefined));
+
+      await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+      expect(antiBotToken).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(result.current.error?.type).toBe('human_check_failed');
+    });
+
+    for (const [name, refusal] of [
+      [
+        'a refusal for another reason',
+        () =>
+          reply(
+            { error: 'access_denied', reason: 'bad_credentials', error_description: 'x', anti_bot: { provider: 'builtin' } },
+            401,
+          ),
+      ],
+      [
+        'a 403 that is not a missing or failed check',
+        () =>
+          reply(
+            { error: 'access_denied', reason: 'hook_denied', error_description: 'x', anti_bot: { provider: 'builtin' } },
+            403,
+          ),
+      ],
+      [
+        'an anti-bot reason on another status',
+        () =>
+          reply(
+            {
+              error: 'temporarily_unavailable',
+              reason: 'anti_bot_required',
+              error_description: 'x',
+              anti_bot: { provider: 'builtin' },
+            },
+            503,
+          ),
+      ],
+    ] as const) {
+      it(`does not resend ${name}, even when it carries a check`, async () => {
+        const { result } = await mountReady('full_login');
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        fetchMock.mockResolvedValueOnce(refusal());
+
+        await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+        expect(antiBotToken).not.toHaveBeenCalled();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(result.current.status).toBe('ready');
+      });
+    }
+  });
+
+  describe('risk provider ids on the device sign-in', () => {
+    type TelemetryWindow = Window & { GetTelemetryID?: (options: { publicToken: string }) => Promise<string> };
+    const win = window as TelemetryWindow;
+    const attackProtection = {
+      fingerprint: { public_key: 'fp-public-key', region: 'eu' },
+      stytch: { public_token: 'stytch-public-token' },
+    };
+
+    beforeEach(() => {
+      forgetRiskAgents();
+      let events = 0;
+      let telemetry = 0;
+      vi.mocked(importUrl).mockReset();
+      vi.mocked(importUrl).mockResolvedValue({
+        start: () => ({ get: async () => ({ event_id: `fp-event-${++events}` }) }),
+      });
+      win.GetTelemetryID = vi.fn(async () => `stytch-telemetry-${++telemetry}`);
+    });
+
+    afterEach(() => {
+      delete win.GetTelemetryID;
+    });
+
+    const mountWith = async (extra: Partial<DeviceVerifyInfo> & Record<string, unknown>) => {
+      fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), ...extra }));
+      const hook = renderHook(() => useDeviceVerify());
+      await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+      return hook;
+    };
+
+    it('sends the Fingerprint and Stytch ids the page info lists with the password sign-in', async () => {
+      const { result } = await mountWith({ attack_protection: attackProtection });
+      fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'ticket', email: 'jack@example.com' }));
+
+      await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+      expect(result.current.status).toBe('signed_in');
+      const authenticate = post(1);
+      expect(authenticate.url).toBe('/oidc/device/authenticate');
+      expect(authenticate.headers['X-Passflow-Fingerprint-Event']).toMatch(/^fp-event-\d+$/);
+      expect(authenticate.headers['X-Passflow-Stytch-Telemetry']).toMatch(/^stytch-telemetry-\d+$/);
+      expect(win.GetTelemetryID).toHaveBeenCalledWith(expect.objectContaining({ publicToken: 'stytch-public-token' }));
+    });
+
+    it('sends fresh ids again with the resend of a forced check', async () => {
+      const { result } = await mountWith({ attack_protection: attackProtection });
+      antiBotToken.mockResolvedValueOnce('forced-value');
+      fetchMock.mockResolvedValueOnce(
+        reply({ error: 'access_denied', reason: 'anti_bot_required', anti_bot: { provider: 'builtin' } }, 403),
+      );
+      fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'ticket', email: 'jack@example.com' }));
+
+      await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+      expect(result.current.status).toBe('signed_in');
+      const [first, second] = [post(1), post(2)];
+      expect(first.headers['X-Passflow-Fingerprint-Event']).toBeTruthy();
+      expect(second.headers['X-Passflow-Fingerprint-Event']).toBeTruthy();
+      expect(second.headers['X-Passflow-Fingerprint-Event']).not.toBe(first.headers['X-Passflow-Fingerprint-Event']);
+      expect(second.headers['X-Passflow-Stytch-Telemetry']).not.toBe(first.headers['X-Passflow-Stytch-Telemetry']);
+    });
+
+    it('sends no risk headers and loads nothing when the page info has no attack protection', async () => {
+      const { result } = await mountWith({});
+      fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'ticket', email: 'jack@example.com' }));
+
+      await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+      expect(post(1).headers).not.toHaveProperty('X-Passflow-Fingerprint-Event');
+      expect(post(1).headers).not.toHaveProperty('X-Passflow-Stytch-Telemetry');
+      expect(importUrl).not.toHaveBeenCalled();
+      expect(win.GetTelemetryID).not.toHaveBeenCalled();
+    });
+
+    it('still signs in, without the header, when an agent fails', async () => {
+      vi.mocked(importUrl).mockReset();
+      vi.mocked(importUrl).mockRejectedValue(new Error('blocked'));
+      const { result } = await mountWith({ attack_protection: attackProtection });
+      fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'ticket', email: 'jack@example.com' }));
+
+      await act(() => result.current.signInWithPassword('jack@example.com', 'secret'));
+
+      expect(result.current.status).toBe('signed_in');
+      expect(post(1).headers).not.toHaveProperty('X-Passflow-Fingerprint-Event');
+      expect(post(1).headers['X-Passflow-Stytch-Telemetry']).toMatch(/^stytch-telemetry-\d+$/);
     });
   });
 });

@@ -1,3 +1,4 @@
+import type { AntiBotSettings } from '@passflow/core';
 import type { DeviceError, DeviceErrorType } from '@/types/device-errors';
 
 /**
@@ -159,8 +160,10 @@ export class DeviceApiError extends Error {
   readonly code: string;
   /** HTTP status. */
   readonly status: number;
+  /** The human check a refusal for a missing or failed check names, which the request can be sent again with. */
+  readonly antiBot?: AntiBotSettings;
 
-  constructor(params: { reason: string; code: string; status: number; description: string }) {
+  constructor(params: { reason: string; code: string; status: number; description: string; antiBot?: AntiBotSettings }) {
     // The Error message is the OPERATOR's string — it goes to the console and to
     // `detail`, never to the screen. classifyDeviceError picks the user's words.
     super(params.description || params.code || `device request failed (${params.status})`);
@@ -168,6 +171,7 @@ export class DeviceApiError extends Error {
     this.reason = params.reason;
     this.code = params.code;
     this.status = params.status;
+    this.antiBot = params.antiBot;
   }
 }
 

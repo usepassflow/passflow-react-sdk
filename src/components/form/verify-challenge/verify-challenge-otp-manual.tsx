@@ -9,8 +9,8 @@ import type {
 import { type FC, useEffect, useId, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { followParentAnswer } from '@/components/provider/passflow-provider';
-import { Button, FieldOtp, Icon } from '@/components/ui';
-import { useAppSettings, useNavigation, usePasswordlessComplete, useSignIn, useSignInEnding } from '@/hooks';
+import { AntiBotCheck, Button, FieldOtp, Icon } from '@/components/ui';
+import { useAntiBot, useAppSettings, useNavigation, usePasswordlessComplete, useSignIn, useSignInEnding } from '@/hooks';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { authRedirectErrorMessage, useUrlParams } from '@/utils';
 import { Wrapper } from '../wrapper';
@@ -49,7 +49,9 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   twoFactorVerifyPath,
 }) => {
   const routeToSecondFactor = useSecondFactorRoute(twoFactorVerifyPath);
-  const { createTenantForNewUser, currentStyles, loginAppTheme } = useAppSettings();
+  const { appSettings, createTenantForNewUser, currentStyles, loginAppTheme } = useAppSettings();
+  // The resend is a passwordless start, which the server can ask a human check for.
+  const antiBot = useAntiBot(appSettings);
   const { navigate } = useNavigation();
   const { fetch: refetch } = useSignIn();
   const { fetch: fetchPasswordlessComplete, isError, error } = usePasswordlessComplete();
@@ -162,6 +164,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
           <TimerButton totalSecond={30} onClick={() => void onClickResendHandler()} />
         </p>
       )}
+      {antiBot ? <AntiBotCheck {...antiBot} /> : null}
     </Wrapper>
   );
 };
