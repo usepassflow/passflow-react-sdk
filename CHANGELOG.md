@@ -2,6 +2,25 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.53.0] - 2026-12-06
+
+Needs `@passflow/core` 0.49.1. Emailed and texted codes at step-up need Passflow server src/v0.114.0 or later.
+
+### Added
+
+- The step-up dialog takes emailed and texted codes (`email_otp`, `sms_otp`). Under the code field one line says where the code went, for example "Code sent to j\*\*\*@e\*\*\*.com". **Send a new code** asks for another one: the line then reads "New code sent to …", or "Your code is still on its way" when the server kept the code it had already sent. A server before src/v0.154.0 always keeps a code that is still valid, so there **Send a new code** sends a new one only after the first has expired. A refused request shows in the dialog's error line, and the code sent before still works.
+- `UpgradeDialogChallengeState`: `codeNotice`, `onResend` and `errorAbout`, all optional. `errorAbout: 'resend'` marks `error` as a refused request for a new code, so the code field is not marked invalid. A `renderDialog` override that ignores them shows no line and no **Send a new code**, and works as before.
+- `UpgradeDialogUiState`: `codeSent` and `resendError`. `UpgradeDialogHandlers`: `onResend`. All optional.
+- New exports: the types `UpgradeDialogCodeNotice` and `UpgradeDialogCodeSent`, and the functions `upgradeCodeNoticeText` and `upgradeResendErrorMessage`.
+
+### Changed
+
+- When the step-up prompt opens on a factor that sends a code, `UpgradeProvider` selects that factor at once (`onFactorSelected`), so the code is sent before the user does anything. Before, the first answer asked for it. This also holds for an app that draws its own prompt through `useUpgrade()` or `renderDialog`: a code is now sent on open for a code factor.
+- A prompt that re-opens after a wrong answer stays on the factor the user was on. Before, it went back to the first factor.
+- `UpgradeChallengeView` calls `onSelectFactor` on every pick, the current factor included. Before, it skipped a factor it had already reported.
+- **Verify** is unavailable while a new code is being asked for. The typed code stays in the field.
+- The default label of `sms_otp` in the step-up dialog is "Text message code", as on the sign-in screens. It was "SMS code". The default factor labels now come from the sign-in screens' own names.
+
 ## [0.52.0] - 2026-12-06
 
 The default wording of the screens below changed. Tests that match the old text need updating.

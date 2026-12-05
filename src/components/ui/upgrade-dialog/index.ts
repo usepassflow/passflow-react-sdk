@@ -3,6 +3,7 @@ export { UpgradeFactorList } from './factor-list';
 export type {
   ToDialogStateInput,
   UpgradeChallengeSnapshot,
+  UpgradeDialogCodeSent,
   UpgradeDialogErrorKind,
   UpgradeDialogHandlers,
   UpgradeDialogLabels,
@@ -19,13 +20,16 @@ export {
   toDialogFactors,
   toDialogState,
   UPGRADE_FACTOR_CODE_CONTRACTS,
+  upgradeCodeNoticeText,
   upgradeDialogDismissHandler,
+  upgradeResendErrorMessage,
 } from './state-mapping';
 export { UPGRADE_SUCCESS_AUTO_CLOSE_MS, UpgradeStatus, type UpgradeStatusState } from './status';
 export type {
   AssuranceBar,
   UpgradeDialogCancelledState,
   UpgradeDialogChallengeState,
+  UpgradeDialogCodeNotice,
   UpgradeDialogExhaustedState,
   UpgradeDialogFactor,
   UpgradeDialogInsufficientState,

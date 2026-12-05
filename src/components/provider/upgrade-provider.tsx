@@ -45,6 +45,7 @@ import {
   type ReplayPolicy,
   requiredAcrLevel,
   type UpgradeChallenge,
+  type UpgradeCodeSent,
   type UpgradeDiagnosticSink,
   type UpgradeFacade,
   type UpgradeFactor,
@@ -56,8 +57,19 @@ import {
   type Waiter,
 } from '@passflow/core';
 import { type FC, type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { UpgradeDialogLabels, UpgradeDialogOutcome, UpgradeDialogProps } from '@/components/ui/upgrade-dialog';
-import { dialogOutcomeFromError, readAssuranceBar, toDialogState, UpgradeDialog } from '@/components/ui/upgrade-dialog';
+import type {
+  UpgradeDialogCodeSent,
+  UpgradeDialogLabels,
+  UpgradeDialogOutcome,
+  UpgradeDialogProps,
+} from '@/components/ui/upgrade-dialog';
+import {
+  dialogOutcomeFromError,
+  readAssuranceBar,
+  toDialogState,
+  UpgradeDialog,
+  upgradeResendErrorMessage,
+} from '@/components/ui/upgrade-dialog';
 import {
   UpgradeContext,
   type UpgradeContextValue,
@@ -194,6 +206,16 @@ const summaryToOutcome = (summary: UpgradeFlightSummary): UpgradeDialogOutcome =
   return { kind: 'failed', error: summaryError(summary) };
 };
 
+/** Core's own rule for a factor whose code the server sends: it is prepared, and its answer is typed. */
+const sendsCode = (factor: UpgradeFactor): boolean => factor.requiresPrepare && factor.input === 'code';
+
+/** The first code reads as sent; a code that took the place of one already held reads as new. */
+const codeStateOf = (sent: UpgradeCodeSent): UpgradeDialogCodeSent => ({
+  factor: sent.factor,
+  sentTo: sent.codeSentTo,
+  phase: sent.resent ? 'resent' : 'sent',
+});
+
 const asError = (value: unknown): Error => (value instanceof Error ? value : new Error(String(value)));
 
 const statedBar = (options?: UpgradeElevateOptions): AssuranceBar | undefined => {
@@ -279,14 +301,20 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   const [busy, setBusy] = useState(false);
   const [showAlternatives, setShowAlternatives] = useState(false);
   const [outcome, setOutcome] = useState<UpgradeDialogOutcome | undefined>(undefined);
+  const [codeState, setCodeState] = useState<UpgradeDialogCodeSent | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
   const [installed, setInstalled] = useState(false);
 
   /** The open prompt's resolver. Cleared the instant it is used — H3's "once". */
   const resolveRef = useRef<PendingResolve>(undefined);
   /** The open request, so the selection signal reaches the controller. */
   const requestRef = useRef<Parameters<UpgradePromptHandler>[0] | null>(null);
-  /** Whether this prompt already reported a selection (§13.2 T3 fires once). */
-  const reportedSelectionRef = useRef(false);
+  /**
+   * The factor last reported to the controller in this flight, so one selection
+   * is one report (§13.2 T3). It outlives a prompt: when the controller asks
+   * again after a failed answer, it names the factor the user was on.
+   */
+  const reportedFactorRef = useRef<UpgradeFactorType | null>(null);
   /** Set by `cancel()`: the user closed the dialog, so no terminal panel is shown. */
   const userCancelledRef = useRef(false);
   /**
@@ -352,7 +380,9 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
 
   const clearPromptView = useCallback(() => {
     requestRef.current = null;
-    reportedSelectionRef.current = false;
+    reportedFactorRef.current = null;
+    setCodeState(null);
+    setResendError(null);
     setPrompt(null);
     setSelectedFactor(null);
     setShowAlternatives(false);
@@ -378,12 +408,33 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
           setState({ status: 'challenged', challenge: next.challenge, factors: next.factors.map((f) => f.type) });
         };
 
+        // Every answer about a code lands here. While a new code is being asked
+        // for, that request's own answer decides the line.
+        request.onCodeSent = (sent) => {
+          if (requestRef.current !== request) return;
+          setCodeState((current) =>
+            current?.phase === 'sending' || current?.phase === 'requesting' ? current : codeStateOf(sent),
+          );
+        };
+
+        // A prompt that re-opens after a failed answer stays on the factor the
+        // user was on, when it is still offered; otherwise on the suggested one.
+        const kept = request.factors.find((factor) => factor.type === reportedFactorRef.current);
+        const active = kept ?? request.factors[0];
+
         resolveRef.current = resolve;
         requestRef.current = request;
-        reportedSelectionRef.current = false;
+        reportedFactorRef.current = null;
         userCancelledRef.current = false;
         setOutcome(undefined);
-        setSelectedFactor(null);
+        setSelectedFactor(kept?.type ?? null);
+        // A prompt that re-opens holds a code the user already has, so it is no longer a new one.
+        setCodeState(
+          request.codeSent?.factor === active?.type && request.codeSent
+            ? { ...codeStateOf(request.codeSent), phase: 'sent' }
+            : null,
+        );
+        setResendError(null);
         setShowAlternatives(false);
         setBusy(false);
         setPrompt({ challenge: request.challenge, factors: request.factors, previousError: request.previousError });
@@ -392,6 +443,15 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
           challenge: request.challenge,
           factors: request.factors.map((factor) => factor.type),
         });
+
+        // A factor that sends a code is reported as the prompt opens, so the
+        // code is on its way before the user does anything. The controller sends
+        // nothing when it already holds a code for that factor. This runs once
+        // per prompt, where an effect would run again on a remount.
+        if (active !== undefined && sendsCode(active)) {
+          reportedFactorRef.current = active.type;
+          request.onFactorSelected(active.type);
+        }
       }),
     [],
   );
@@ -530,10 +590,53 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
 
   const selectFactor = useCallback((factor: UpgradeFactorType) => {
     setSelectedFactor(factor);
+    if (reportedFactorRef.current === factor) return;
+    reportedFactorRef.current = factor;
+    const request = requestRef.current;
+    setResendError(null);
+    // The line about another factor's code would be stale once this one asks for its own.
+    if (request?.factors.some((offered) => offered.type === factor && sendsCode(offered))) {
+      setCodeState((current) => (current?.factor === factor ? current : null));
+    }
     // §13.2 T3: the selection boundary, reported before any answer is
     // submitted. `selected` is defined off this call and off nothing else.
-    requestRef.current?.onFactorSelected(factor);
-    reportedSelectionRef.current = true;
+    request?.onFactorSelected(factor);
+  }, []);
+
+  /**
+   * Asks for a new code. A refusal leaves the code sent before in force, so it
+   * only shows a message; an answer for a prompt that has since been replaced
+   * is dropped.
+   */
+  const resend = useCallback((factor: UpgradeFactorType) => {
+    const request = requestRef.current;
+    if (request === null) return;
+    setResendError(null);
+    // With a code already known the line keeps naming it; with none there is nothing to name yet.
+    setCodeState((current) =>
+      current?.factor === factor && current.phase !== 'requesting'
+        ? { ...current, phase: 'sending' }
+        : { factor, phase: 'requesting' },
+    );
+    request.resend(factor).then(
+      (sent) => {
+        if (requestRef.current !== request) return;
+        setCodeState((current) =>
+          current?.factor === factor
+            ? { factor, sentTo: sent.codeSentTo, phase: sent.resent ? 'resent' : 'unchanged' }
+            : current,
+        );
+      },
+      (error: unknown) => {
+        if (requestRef.current !== request) return;
+        setCodeState((current) => {
+          if (current?.factor !== factor) return current;
+          if (current.phase === 'requesting') return null;
+          return current.phase === 'sending' ? { ...current, phase: 'sent' } : current;
+        });
+        setResendError(upgradeResendErrorMessage(error));
+      },
+    );
   }, []);
 
   const submit = useCallback(
@@ -542,12 +645,13 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       if (request === null || resolveRef.current === undefined) return;
       const factor = selectedFactor ?? request.factors[0]?.type;
       if (factor === undefined) return;
-      if (!reportedSelectionRef.current) {
+      if (reportedFactorRef.current !== factor) {
         // A submit that skipped the picker still selected a factor — the
         // suggested one — and the controller must hear it before the ceremony.
+        reportedFactorRef.current = factor;
         request.onFactorSelected(factor);
-        reportedSelectionRef.current = true;
       }
+      setResendError(null);
       setBusy(true);
       setState({ status: 'submitting' });
       settlePrompt({ type: 'submit', factor, code });
@@ -618,7 +722,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
     prompt:
       prompt === null ? null : { challenge: prompt.challenge, factors: prompt.factors, previousError: prompt.previousError },
     outcome,
-    ui: { selected: selectedFactor, busy, showAlternatives },
+    ui: { selected: selectedFactor, busy, showAlternatives, codeSent: codeState, resendError },
     labels,
     handlers: {
       onSelectFactor: selectFactor,
@@ -626,6 +730,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       onSubmit: submit,
       onCancel: cancel,
       onDismiss: dismiss,
+      onResend: resend,
       onSignIn: signInAgain,
     },
   });

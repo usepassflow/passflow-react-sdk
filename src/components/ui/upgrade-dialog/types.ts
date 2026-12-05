@@ -68,6 +68,17 @@ export type UpgradeDialogFactor =
   | (UpgradeDialogFactorBase & { input: 'none' })
   | (UpgradeDialogFactorBase & { input: 'code'; code: UpgradeFactorCodeContract });
 
+/** What the line under the code field says about the code that was sent. */
+export type UpgradeDialogCodeNotice =
+  | { kind: 'sent'; sentTo?: string }
+  /** A code is being asked for and none is known yet: there is no line to show. */
+  | { kind: 'requesting' }
+  /** A new code is being asked for; the line reads as it did before. */
+  | { kind: 'sending'; sentTo?: string }
+  | { kind: 'resent'; sentTo?: string }
+  /** The server kept the code it had already sent. */
+  | { kind: 'unchanged' };
+
 export type UpgradeDialogChallengeState = {
   kind: 'challenge';
   /** Already ranked; index 0 is the suggested factor. */
@@ -76,14 +87,21 @@ export type UpgradeDialogChallengeState = {
   reason?: string;
   busy?: boolean;
   error?: string | null;
+  /** What `error` is about. `resend`: a refused request for a new code, so the code field is not marked invalid. Default `code`. */
+  errorAbout?: 'code' | 'resend';
   showAlternatives?: boolean;
   submitLabel?: string;
   cancelLabel?: string;
   alternativesLabel?: string;
   testId?: string;
+  /** The line under the code field. Absent: no line. */
+  codeNotice?: UpgradeDialogCodeNotice;
+  /** Asks for a new code for the selected factor. Set only for a factor that sends one; absent: no control. */
+  onResend?: () => void;
   /**
-   * Reports the user's factor choice. Called the moment a factor is picked and
-   * always before `onSubmit`, which is the late-join boundary of §13.2 (T3).
+   * Reports the user's factor choice. Called on every pick, the current factor
+   * included, and always before `onSubmit`, which is the late-join boundary of
+   * §13.2 (T3). The receiver decides whether a repeated report is news.
    */
   onSelectFactor: (factor: UpgradeFactorType) => void;
   onToggleAlternatives: () => void;

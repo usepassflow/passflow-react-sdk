@@ -59,11 +59,17 @@
 }
 
 .passflow-upgrade-dialog__factor-hint,
+.passflow-upgrade-dialog__code-note,
 .passflow-upgrade-dialog__status-detail {
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-normal);
   color: var(--passflow-secondary-text-color);
   margin: 0;
+}
+
+/* The line stays in the page while it has no text, so a screen reader announces the text when it arrives. */
+.passflow-upgrade-dialog__code-note:empty {
+  margin-top: calc(-1 * var(--passflow-spacing-2));
 }
 
 .passflow-upgrade-dialog__field {

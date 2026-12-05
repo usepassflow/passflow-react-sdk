@@ -30,6 +30,17 @@ export async function stubFedCM(page: Page, behaviour: Behaviour) {
       const probe = { probed: false, calls: [] as Call[], behaviour } as Window['__fedcm'];
       window.__fedcm = probe;
       Object.defineProperty(window, 'IdentityCredential', { configurable: true, value: class {} });
+      // The SDK offers the native picker from Chromium 132 on and reads the version
+      // once, so that read marks the moment it has decided.
+      Object.defineProperty(navigator, 'userAgentData', {
+        configurable: true,
+        value: {
+          get brands() {
+            probe.probed = true;
+            return [{ brand: 'Chromium', version: '132' }];
+          },
+        },
+      });
       const credentials = navigator.credentials;
       const original = credentials.get.bind(credentials);
       Object.defineProperty(credentials, 'get', {

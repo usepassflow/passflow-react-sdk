@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
-import { UPGRADE_FACTOR_CODE_CONTRACTS, UPGRADE_UNSATISFIABLE_DETAIL, upgradeRateLimitedMessage } from './state-mapping';
+import {
+  DEFAULT_FACTOR_LABELS,
+  UPGRADE_FACTOR_CODE_CONTRACTS,
+  UPGRADE_UNSATISFIABLE_DETAIL,
+  upgradeRateLimitedMessage,
+} from './state-mapping';
 import type { UpgradeDialogFactor, UpgradeDialogProps, UpgradeDialogState } from './types';
 import { UpgradeDialog } from './upgrade-dialog';
 
@@ -12,6 +17,7 @@ const handlers = {
   onDismiss: fn(),
   onRetry: fn(),
   onSignIn: fn(),
+  onResend: fn(),
 };
 
 const totp: UpgradeDialogFactor = {
@@ -37,6 +43,22 @@ const recovery: UpgradeDialogFactor = {
   code: UPGRADE_FACTOR_CODE_CONTRACTS.recovery_codes,
 };
 
+const emailCode: UpgradeDialogFactor = {
+  type: 'email_otp',
+  ...DEFAULT_FACTOR_LABELS.email_otp,
+  input: 'code',
+  code: UPGRADE_FACTOR_CODE_CONTRACTS.email_otp,
+};
+
+const smsCode: UpgradeDialogFactor = {
+  type: 'sms_otp',
+  ...DEFAULT_FACTOR_LABELS.sms_otp,
+  input: 'code',
+  code: UPGRADE_FACTOR_CODE_CONTRACTS.sms_otp,
+};
+
+const maskedEmail = 'j***@e***.com';
+
 const challenge = (overrides: Partial<Extract<UpgradeDialogState, { kind: 'challenge' }>> = {}) =>
   ({
     kind: 'challenge',
@@ -53,6 +75,14 @@ const challenge = (overrides: Partial<Extract<UpgradeDialogState, { kind: 'chall
     onCancel: handlers.onCancel,
     ...overrides,
   }) satisfies UpgradeDialogState;
+
+type ChallengeOverrides = Parameters<typeof challenge>[0];
+
+const emailCodeChallenge = (overrides: ChallengeOverrides = {}) =>
+  challenge({ factors: [emailCode, totp], selected: 'email_otp', onResend: handlers.onResend, ...overrides });
+
+const smsCodeChallenge = (overrides: ChallengeOverrides = {}) =>
+  challenge({ factors: [smsCode, totp], selected: 'sms_otp', onResend: handlers.onResend, ...overrides });
 
 const story = (state: UpgradeDialogState, title?: string): UpgradeDialogProps => ({
   open: true,
@@ -116,6 +146,71 @@ export const ChallengeFactorNotRegistered: Story = {
       showAlternatives: true,
       factors: [passkey, recovery],
       selected: 'passkey',
+    }),
+  ),
+};
+
+/** An emailed code: where it went, under the field, and the way to ask for a new one under Verify. */
+export const ChallengeCodeSent: Story = {
+  args: story(emailCodeChallenge({ codeNotice: { kind: 'sent', sentTo: maskedEmail } })),
+};
+
+/** A texted code the server gave no address for: the line says only that it was sent. */
+export const ChallengeCodeSentNoAddress: Story = {
+  args: story(smsCodeChallenge({ codeNotice: { kind: 'sent' } })),
+};
+
+/**
+ * A new code is being asked for: the control reads as busy and keeps focus, the line still names the code already
+ * sent, and Verify waits for the answer.
+ */
+export const ChallengeCodeSending: Story = {
+  args: story(emailCodeChallenge({ codeNotice: { kind: 'sending', sentTo: maskedEmail } })),
+};
+
+/** A code is being asked for and none is known yet: the same busy control and waiting Verify, with no line. */
+export const ChallengeCodeRequesting: Story = {
+  args: story(emailCodeChallenge({ codeNotice: { kind: 'requesting' } })),
+};
+
+/** The server sent a new code. */
+export const ChallengeNewCodeSent: Story = {
+  args: story(emailCodeChallenge({ codeNotice: { kind: 'resent', sentTo: maskedEmail } })),
+};
+
+/** A new texted code, with no address to name. */
+export const ChallengeNewCodeSentNoAddress: Story = {
+  args: story(smsCodeChallenge({ codeNotice: { kind: 'resent' } })),
+};
+
+/** The server kept the code it had already sent, so that one is still the code to type. */
+export const ChallengeCodeStillOnItsWay: Story = {
+  args: story(emailCodeChallenge({ codeNotice: { kind: 'unchanged' } })),
+};
+
+/** A refused request for a new code: the error line says how long to wait, and the code sent before still works. */
+export const ChallengeResendRefused: Story = {
+  args: story(
+    emailCodeChallenge({
+      codeNotice: { kind: 'sent', sentTo: maskedEmail },
+      error: upgradeRateLimitedMessage(300, undefined),
+      errorAbout: 'resend',
+    }),
+  ),
+};
+
+/** A factor that sends a code, before any answer about it: no line yet, and a new code can still be asked for. */
+export const ChallengeCodeNoNote: Story = {
+  args: story(emailCodeChallenge()),
+};
+
+/** The emailed and texted codes in the factor list, named as the sign-in screens name them. */
+export const ChallengeCodeFactors: Story = {
+  args: story(
+    emailCodeChallenge({
+      factors: [emailCode, smsCode, totp, recovery],
+      showAlternatives: true,
+      codeNotice: { kind: 'sent', sentTo: maskedEmail },
     }),
   ),
 };
