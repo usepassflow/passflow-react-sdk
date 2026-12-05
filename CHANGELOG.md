@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.49.0] - 2026-12-05
 
 Needs `@passflow/core` 0.47.0 and Passflow server v0.145.0 for the native picker; older servers keep the redirect. Add your page's origin to the Authorised JavaScript origins of your Google client, or set `googleNative={false}`.
 
@@ -19,6 +19,28 @@ Needs `@passflow/core` 0.47.0 and Passflow server v0.145.0 for the native picker
 - While a Google sign-in is running, every sign-in action of the forms is refused, including those started by an agent tool, which answer "A sign-in is already in progress."
 - A form with only provider buttons now shows its error.
 - `useAppSettings()` reports the provider's shared settings load: every consumer sees the same `isLoading`, `isError` and `error`, whichever component started the read, and a failed read stays failed for every consumer until `reset()`. Before, only the component that started the read saw its failure. A settings read answers only for the app it was started for: after the `appId` prop changes, the old app's answer is dropped and the new app's settings are read.
+
+## [0.48.1] - 2026-12-05
+
+### Fixed
+
+- `usePushEnrolment`, `usePushApproval` and `usePushWait` are exported from `@passflow/react`, with their types: `UsePushEnrolmentReturn`, `PushEnrolmentStatus`, `UsePushApprovalReturn`, `PushApprovalView`, `PushApprovalInfo`, `PushApprovalState`, `UsePushWaitReturn` and `PushWaitState`. Their declarations shipped in 0.47.0 and 0.48.0, but the package root did not export them, so an app could not import them.
+
+## [0.48.0] - 2026-12-05
+
+Needs `@passflow/core` 0.46.0 and a Passflow server v0.138.0 or later.
+
+### Added
+
+- Sign-in approvals can be turned off for one browser. The browser keeps its device key and stays trusted.
+- `TrustedDevices` marks each device with approvals on with a **Sign-in approvals** badge. Every device but this one also gets **Turn off sign-in approvals**, which asks for confirmation first, since only that browser can turn them on again. This browser turns them off from `PushEnrolment`, which also drops its push subscription. `TrustedDevicesView` takes the badge, the action and its busy device as an optional `push` group, and a confirmation with `action: 'push'`. `useTrustedDevices()` adds `turnOffPush(id)` and `turningOffPushId`; a failure lands in `revokeError`.
+- `PushEnrolment` offers **Turn off** on a browser that is on. It turns approvals off on the server and drops the browser's push subscription. `usePushEnrolment()` returns `turnOff()`.
+- At the 10-browser limit, `PushEnrolment` lists the browsers with approvals on, with when each was last seen and **Turn off**. Once one is off, this browser can be turned on.
+- `PushEnrolmentView` takes the new actions as optional props, so a custom card that draws its own states keeps type-checking: `enrolled` shows **Turn off** only with `onTurnOff`, and `device-limit` lists `browsers` (each with `lastSeen`) only with `onTurnOff`.
+
+### Fixed
+
+- A push subscription the server refuses (`error.2fa.push.subscription.invalid`) is recognised. The client used to look for `error.2fa.push.subscription_invalid`, which the server never sends.
 
 ## [0.47.0] - 2026-12-05
 

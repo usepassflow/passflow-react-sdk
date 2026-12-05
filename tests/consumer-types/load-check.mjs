@@ -25,7 +25,15 @@ const cjsKeys = Object.keys(cjs).sort();
 const esmKeys = Object.keys(esm)
   .filter((key) => key !== 'default')
   .sort();
-for (const name of ['PassflowProvider', 'PassflowFlow', 'FieldOtp', 'useAuth']) {
+for (const name of [
+  'PassflowProvider',
+  'PassflowFlow',
+  'FieldOtp',
+  'useAuth',
+  'usePushEnrolment',
+  'usePushApproval',
+  'usePushWait',
+]) {
   if (cjs[name] == null) fail(`require: ${name} missing`);
   if (esm[name] == null) fail(`import: ${name} missing`);
 }

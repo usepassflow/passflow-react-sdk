@@ -22,7 +22,6 @@
         "go@magus": "latest",
         "browser-use@magus": "latest",
         "terminal@magus": "latest",
-        "gopls-lsp@claude-plugins-official": "latest",
         "bunjs@magus": "latest",
         "aside@magus": "latest"
       },

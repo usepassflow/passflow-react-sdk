@@ -24,6 +24,7 @@ describe('useTrustedDevices', () => {
   const mockPassflow = {
     getTrustedDevices: vi.fn(),
     revokeTrustedDevice: vi.fn(),
+    removeTrustedDevicePush: vi.fn(),
   };
 
   beforeEach(() => {
@@ -91,6 +92,45 @@ describe('useTrustedDevices', () => {
     });
 
     expect(result.current.data.map((d) => d.id)).toEqual(['d1', 'd3']);
+  });
+
+  describe('turning sign-in approvals off', () => {
+    const pushOn = { registered_at: '2026-12-01T00:00:00Z' };
+
+    it('drops push_approval from the device and keeps the device', async () => {
+      mockPassflow.getTrustedDevices.mockResolvedValue([{ ...device('d1'), push_approval: pushOn }, device('d2')]);
+      mockPassflow.removeTrustedDevicePush.mockResolvedValue(undefined);
+      const { result } = renderHook(() => useTrustedDevices());
+      await waitFor(() => expect(result.current.data).toHaveLength(2));
+
+      await act(async () => {
+        expect(await result.current.turnOffPush('d1')).toBe(true);
+      });
+
+      expect(mockPassflow.removeTrustedDevicePush).toHaveBeenCalledWith('d1');
+      expect(mockPassflow.revokeTrustedDevice).not.toHaveBeenCalled();
+      expect(result.current.data.map((d) => [d.id, d.push_approval])).toEqual([
+        ['d1', undefined],
+        ['d2', undefined],
+      ]);
+      expect(result.current.turningOffPushId).toBeNull();
+      expect(result.current.revokeError).toBeNull();
+    });
+
+    it('keeps approvals on and reports the error when the server refuses', async () => {
+      mockPassflow.getTrustedDevices.mockResolvedValue([{ ...device('d1'), push_approval: pushOn }]);
+      mockPassflow.removeTrustedDevicePush.mockRejectedValue(notFound());
+      const { result } = renderHook(() => useTrustedDevices());
+      await waitFor(() => expect(result.current.data).toHaveLength(1));
+
+      await act(async () => {
+        expect(await result.current.turnOffPush('d1')).toBe(false);
+      });
+
+      expect(result.current.data[0].push_approval).toEqual(pushOn);
+      expect(result.current.revokeError).toBeInstanceOf(PassflowError);
+      expect(result.current.turningOffPushId).toBeNull();
+    });
   });
 
   describe('revoke and revoke all (REQ-TD-3, REQ-TD-4)', () => {

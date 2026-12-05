@@ -21,7 +21,7 @@ export {
   type UpgradeSettledState,
 } from './context/upgrade-context';
 export * from './hooks';
-export { PASSFLOW_PUSH_SERVICE_WORKER } from './push';
+export { PASSFLOW_PUSH_SERVICE_WORKER, type PushApprovalInfo, type PushApprovalState } from './push';
 export type { EmailCodeStep, EmailVerificationStep } from './types';
 export { describeUserAgent } from './utils/describe-user-agent';
 export { startHostedSignIn } from './utils/hosted-sign-in';

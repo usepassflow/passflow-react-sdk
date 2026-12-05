@@ -1,5 +1,6 @@
 import type { TwoFactorTrustedDevice } from '@passflow/core';
 import { useCallback, useState } from 'react';
+import { turnOffDevicePush } from '@/push/api-enrolment';
 import { serverErrorStatusFrom } from '@/utils/auth-error';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
@@ -32,9 +33,18 @@ export type UseTrustedDevicesProps = () => {
    * @returns true when every device was revoked
    */
   revokeAll: () => Promise<boolean>;
+  /**
+   * Turns sign-in approvals off on one device; its key and trust stay. On success the device's `push_approval` is
+   * dropped from `data` without a refetch.
+   *
+   * @returns true when the server turned them off
+   */
+  turnOffPush: (deviceId: string) => Promise<boolean>;
   /** The device being revoked, `'all'` during `revokeAll`, or null. */
   revokingId: string | 'all' | null;
-  /** Why the last revoke failed; cleared when the next one starts. */
+  /** The device whose sign-in approvals are being turned off, or null. */
+  turningOffPushId: string | null;
+  /** Why the last revoke or turn-off failed; cleared when the next one starts. */
   revokeError: unknown | null;
   /** The count of the last `revokeAll`; null after a single `revoke` and before any `revokeAll`. */
   revokeAllResult: TrustedDevicesRevokeAllResult | null;
@@ -55,6 +65,7 @@ export const useTrustedDevices: UseTrustedDevicesProps = () => {
   const [isError, setIsError] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [revokingId, setRevokingId] = useState<string | 'all' | null>(null);
+  const [turningOffPushId, setTurningOffPushId] = useState<string | null>(null);
   const [revokeError, setRevokeError] = useState<unknown | null>(null);
   const [revokeAllResult, setRevokeAllResult] = useState<TrustedDevicesRevokeAllResult | null>(null);
 
@@ -130,6 +141,27 @@ export const useTrustedDevices: UseTrustedDevicesProps = () => {
     return !failed;
   }, [data, passflow, fetch]);
 
+  const turnOffPush = useCallback(
+    async (deviceId: string): Promise<boolean> => {
+      setTurningOffPushId(deviceId);
+      setRevokeError(null);
+      setRevokeAllResult(null);
+      try {
+        await turnOffDevicePush(passflow, deviceId);
+        setData((devices) =>
+          devices.map((device) => (device.id === deviceId ? { ...device, push_approval: undefined } : device)),
+        );
+        return true;
+      } catch (e) {
+        setRevokeError(e);
+        return false;
+      } finally {
+        setTurningOffPushId(null);
+      }
+    },
+    [passflow],
+  );
+
   useIsomorphicLayoutEffect(() => {
     void fetch();
   }, [fetch]);
@@ -139,7 +171,9 @@ export const useTrustedDevices: UseTrustedDevicesProps = () => {
     refetch: fetch,
     revoke,
     revokeAll,
+    turnOffPush,
     revokingId,
+    turningOffPushId,
     revokeError,
     revokeAllResult,
     isLoading,

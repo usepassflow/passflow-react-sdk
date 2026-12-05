@@ -38,6 +38,10 @@ export { usePassflow } from './use-passflow';
 export { usePassflowStore } from './use-passflow-store';
 export { type UsePasswordlessCompleteProps, usePasswordlessComplete } from './use-passwordless-complete';
 export { type UseProviderProps, useProvider } from './use-provider';
+// Sign-in approval by push: the approval page, turning approvals on in this browser, and the wait at sign-in.
+export { type PushApprovalView, type UsePushApprovalReturn, usePushApproval } from './use-push-approval';
+export { type PushEnrolmentStatus, type UsePushEnrolmentReturn, usePushEnrolment } from './use-push-enrolment';
+export { type PushWaitState, type UsePushWaitReturn, usePushWait } from './use-push-wait';
 export {
   type RecoveryCodesByCodePhase,
   type UseRecoveryCodesByCodeReturn,

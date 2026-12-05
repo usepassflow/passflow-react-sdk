@@ -9,7 +9,7 @@ const ERROR_STEP_UP_REQUIRED = 'error.2fa.push.step_up_required';
 const ERROR_METHOD_NOT_ENABLED = 'error.2fa.method.not_enabled';
 const ERROR_NOT_CONFIGURED = 'error.2fa.push.not_configured';
 const ERROR_EMAIL_REQUIRED = 'error.2fa.push.email_required';
-const ERROR_SUBSCRIPTION_INVALID = 'error.2fa.push.subscription_invalid';
+const ERROR_SUBSCRIPTION_INVALID = 'error.2fa.push.subscription.invalid';
 const ERROR_DEVICE_LIMIT = 'error.2fa.push.device_limit';
 const ERROR_DEVICE_ID_REQUIRED = 'error.device.id.required';
 const ERROR_DEVICE_KEY_REQUIRED = 'error.device.key.required';
@@ -70,6 +70,14 @@ const resultOf = (answer: PushHttpAnswer): PushEnrolResult => {
   if (errorId === ERROR_DEVICE_LIMIT) return { kind: 'device-limit' };
   if (answer.status === 429) return { kind: 'rate-limited' };
   return { kind: 'failed' };
+};
+
+/**
+ * Turns sign-in approvals off on one of the user's devices: the server drops its push subscription, its device key and
+ * trust stay. Rejects with the server's error.
+ */
+export const turnOffDevicePush = async (passflow: Passflow, deviceId: string): Promise<void> => {
+  await passflow.removeTrustedDevicePush(deviceId);
 };
 
 /** A device challenge answer without a challenge: a mapped server error, or this browser can't enrol. */

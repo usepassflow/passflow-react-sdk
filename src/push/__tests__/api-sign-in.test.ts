@@ -31,7 +31,7 @@ describe('sign-in responses', () => {
     [403, 'error.2fa.push.denied', 'denied'],
     [401, 'error.2fa.push.expired', 'expired'],
     [501, 'error.2fa.push.not_configured', 'unavailable'],
-    [429, 'error.2fa.rate_limit', 'transient'],
+    [429, 'error.2fa.rate_limit_exceeded', 'transient'],
     [503, 'unknown', 'transient'],
   ] as const)('poll %i %s becomes %s', async (status, id, kind) => {
     expect(await pushStatus(core({ pushStatus: rejects(status, id) }), 'c1')).toEqual({ kind });
@@ -60,7 +60,7 @@ describe('sign-in responses', () => {
     [403, 'error.2fa.push.denied', 'denied'],
     [401, 'error.2fa.push.expired', 'expired'],
     [401, 'error.tfa.token.invalid', 'sign-in-over'],
-    [429, 'error.2fa.rate_limit', 'rate-limited'],
+    [429, 'error.2fa.rate_limit_exceeded', 'rate-limited'],
     [500, 'unknown', 'failed'],
   ] as const)('verify %i %s becomes %s', async (status, id, kind) => {
     expect(await verifyPushChallenge(core({ verifyV2: rejects(status, id) }), 'c1')).toEqual({ kind });

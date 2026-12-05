@@ -1,12 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { pushEnrolmentErrors } from '@/push/messages/enrolment';
-import { PushEnrolmentView } from './push-enrolment';
+import { type PushEnrolmentBrowser, PushEnrolmentView } from './push-enrolment';
 
 const onTurnOn = fn();
 const onRetry = fn();
 const onConfirm = fn();
 const onTurnOnAgain = fn();
+const onTurnOff = fn();
+
+const browsers: readonly PushEnrolmentBrowser[] = [
+  { id: 'd1', name: 'Chrome', platform: 'macOS', lastSeen: 'Last seen Dec 3, 2026' },
+  { id: 'd2', name: 'Safari', platform: 'iOS', lastSeen: 'Last seen Nov 28, 2026' },
+  { id: 'd3', name: 'Chrome', platform: 'macOS', lastSeen: 'Last seen Oct 2, 2026' },
+];
 
 const meta = {
   title: 'Components/PushEnrolment',
@@ -18,6 +25,7 @@ const meta = {
     onRetry.mockClear();
     onConfirm.mockClear();
     onTurnOnAgain.mockClear();
+    onTurnOff.mockClear();
   },
 } satisfies Meta<typeof PushEnrolmentView>;
 
@@ -99,20 +107,85 @@ export const StepUp: Story = {
   },
 };
 
-/** This browser has a push subscription. Turning on again replaces it, for a browser the server no longer knows. */
+/**
+ * This browser has a push subscription. Turning on again replaces it, for a browser the server no longer knows; turning
+ * off removes it here and on the server.
+ */
 export const Enrolled: Story = {
-  args: { state: { kind: 'enrolled', onTurnOnAgain } },
+  args: { state: { kind: 'enrolled', onTurnOnAgain, onTurnOff } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('status')).toHaveTextContent('This browser gets sign-in requests.');
     await userEvent.click(canvas.getByRole('button', { name: 'Turn on again' }));
     await expect(onTurnOnAgain).toHaveBeenCalledTimes(1);
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn off' }));
+    await expect(onTurnOff).toHaveBeenCalledTimes(1);
   },
 };
 
-/** Approvals are on in ten browsers already. */
+/** Turning approvals off in this browser: its button spins and turning on again waits. */
+export const TurningOff: Story = {
+  args: { state: { kind: 'enrolled', onTurnOnAgain, onTurnOff, turningOff: true } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Turning off…' })).toHaveAttribute('aria-busy', 'true');
+    await expect(canvas.getByRole('button', { name: 'Turn on again' })).toBeDisabled();
+  },
+};
+
+/** Turning approvals off failed: this browser still gets requests, and both actions stay. */
+export const TurnOffError: Story = {
+  args: { state: { kind: 'enrolled', onTurnOnAgain, onTurnOff, error: pushEnrolmentErrors.turnOffFailed } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent(pushEnrolmentErrors.turnOffFailed);
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn off' }));
+    await expect(onTurnOff).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** Approvals are on in ten browsers already: each is listed with an action that turns them off there. */
 export const DeviceLimit: Story = {
-  args: { state: { kind: 'device-limit' } },
+  args: { state: { kind: 'device-limit', browsers, onTurnOff } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent('Sign-in approvals are on in 10 browsers');
+    const list = canvas.getByRole('list', { name: 'Browsers with sign-in approvals' });
+    await expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    await expect(within(canvas.getByTestId('push-browser-d3')).getByText('Last seen Oct 2, 2026')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn off Safari, iOS, Last seen Nov 28, 2026' }));
+    await expect(onTurnOff).toHaveBeenCalledTimes(1);
+    await expect(onTurnOff).toHaveBeenLastCalledWith('d2');
+  },
+};
+
+/** Turning approvals off in one listed browser: its button spins, the others are disabled. */
+export const DeviceLimitTurningOff: Story = {
+  args: { state: { kind: 'device-limit', browsers, onTurnOff, turningOff: 'd2' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Turn off Safari, iOS, Last seen Nov 28, 2026' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    await expect(canvas.getByRole('button', { name: 'Turn off Chrome, macOS, Last seen Dec 3, 2026' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Turn off Chrome, macOS, Last seen Oct 2, 2026' })).toBeDisabled();
+  },
+};
+
+/** Turning approvals off in a listed browser failed: the list stays and says why. */
+export const DeviceLimitTurnOffError: Story = {
+  args: { state: { kind: 'device-limit', browsers, onTurnOff, error: pushEnrolmentErrors.turnOffFailed } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent(pushEnrolmentErrors.turnOffFailed);
+    await expect(canvas.getByRole('button', { name: 'Turn off Chrome, macOS, Last seen Dec 3, 2026' })).toBeEnabled();
+  },
+};
+
+/** The limit is reached but the list of browsers could not be read: only the message shows. */
+export const DeviceLimitNoList: Story = {
+  args: { state: { kind: 'device-limit', browsers: [], onTurnOff } },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Sign-in approvals are on in 10 browsers');
     await expect(within(canvasElement).queryByRole('button')).toBeNull();

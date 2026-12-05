@@ -4,9 +4,24 @@ import { Button } from '../button';
 import { Icon } from '../icon';
 import { LoginAlert } from '../login-screen';
 import { Spinner } from '../spinner';
+import { VisuallyHidden } from '../visually-hidden';
 import './push-enrolment.css';
 
-/** What the sign-in approvals card shows. Each kind owns its words; `error` carries its own message. */
+/** A browser with sign-in approvals on, as the device-limit list shows it. */
+export type PushEnrolmentBrowser = {
+  id: string;
+  /** The browser, e.g. `Chrome`. */
+  name: string;
+  /** The operating system, e.g. `macOS`. */
+  platform: string;
+  /** Already formatted, e.g. `Last seen Dec 3, 2026`; tells two browsers of the same kind apart. */
+  lastSeen: string;
+};
+
+/**
+ * What the sign-in approvals card shows. Each kind owns its words; `error` carries its own message, and the `error` of
+ * `enrolled` and `device-limit` says why turning approvals off failed.
+ */
 export type PushEnrolmentViewState =
   | { kind: 'checking' }
   | { kind: 'unsupported' }
@@ -15,12 +30,63 @@ export type PushEnrolmentViewState =
   | { kind: 'working' }
   | { kind: 'permission-denied'; onRetry: () => void }
   | { kind: 'step-up'; onConfirm: () => void }
-  /** `onTurnOnAgain` subscribes and registers this browser again, for when the server no longer knows it. */
-  | { kind: 'enrolled'; onTurnOnAgain: () => void }
-  | { kind: 'device-limit' }
+  /**
+   * `onTurnOnAgain` subscribes and registers this browser again, for when the server no longer knows it. `onTurnOff`
+   * turns approvals off in this browser, and its button shows only when it is given; `turningOff` spins that button and
+   * disables the other.
+   */
+  | { kind: 'enrolled'; onTurnOnAgain: () => void; onTurnOff?: () => void; turningOff?: boolean; error?: string | null }
+  /**
+   * Approvals are on in as many browsers as allowed. `browsers` lists them, each with a turn-off action, when
+   * `onTurnOff` is given; `turningOff` is the one being turned off, and disables the others.
+   */
+  | {
+      kind: 'device-limit';
+      browsers?: readonly PushEnrolmentBrowser[];
+      onTurnOff?: (id: string) => void;
+      turningOff?: string | null;
+      error?: string | null;
+    }
   | { kind: 'error'; message: string; onRetry?: () => void };
 
 export type PushEnrolmentViewProps = { state: PushEnrolmentViewState; testId?: string };
+
+const DeviceLimit: FC<{ state: Extract<PushEnrolmentViewState, { kind: 'device-limit' }> }> = ({ state }) => {
+  const { browsers = [], onTurnOff, turningOff = null, error = null } = state;
+  return (
+    <>
+      <LoginAlert tone='info' message={copy.deviceLimit} />
+      {onTurnOff && browsers.length > 0 ? (
+        <ul className='passflow-push-enrolment__browsers' aria-label={copy.browsersLabel}>
+          {browsers.map((browser) => {
+            const loading = turningOff === browser.id;
+            return (
+              <li key={browser.id} className='passflow-push-enrolment__browser' data-testid={`push-browser-${browser.id}`}>
+                <span className='passflow-push-enrolment__browser-details'>
+                  <span className='passflow-push-enrolment__browser-name'>
+                    {browser.name} · {browser.platform}
+                  </span>
+                  <span className='passflow-push-enrolment__browser-meta'>{browser.lastSeen}</span>
+                </span>
+                <Button
+                  size='medium'
+                  variant='secondary'
+                  type='button'
+                  loading={loading}
+                  disabled={turningOff !== null && !loading}
+                  onClick={() => onTurnOff(browser.id)}
+                >
+                  {copy.turnOff} <VisuallyHidden>{`${browser.name}, ${browser.platform}, ${browser.lastSeen}`}</VisuallyHidden>
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      <LoginAlert message={error} />
+    </>
+  );
+};
 
 const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
   switch (state.kind) {
@@ -36,7 +102,7 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
     case 'unavailable':
       return <LoginAlert tone='info' message={copy.unavailable} />;
     case 'device-limit':
-      return <LoginAlert tone='info' message={copy.deviceLimit} />;
+      return <DeviceLimit state={state} />;
     case 'idle':
       return (
         <>
@@ -80,9 +146,15 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
             <Icon size='small' id='check' type='general' decorative matchTextColor />
             <span>{copy.enrolled}</span>
           </div>
-          <Button size='big' variant='secondary' type='button' onClick={state.onTurnOnAgain}>
+          <Button size='big' variant='secondary' type='button' disabled={state.turningOff} onClick={state.onTurnOnAgain}>
             {copy.turnOnAgain}
           </Button>
+          {state.onTurnOff ? (
+            <Button size='big' variant='clean' type='button' loading={state.turningOff} onClick={state.onTurnOff}>
+              {state.turningOff ? copy.turningOff : copy.turnOff}
+            </Button>
+          ) : null}
+          <LoginAlert message={state.error} />
         </>
       );
     case 'error':
@@ -100,7 +172,8 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
 };
 
 /**
- * The sign-in approvals card on a signed-in page: lets the user turn on push approvals in this browser.
+ * The sign-in approvals card on a signed-in page: lets the user turn push approvals on or off in this browser, and turn
+ * them off in another browser when the limit is reached.
  *
  * It draws one typed state and loads nothing: the caller maps the browser's and the server's answers to `state` and
  * handles the callbacks.

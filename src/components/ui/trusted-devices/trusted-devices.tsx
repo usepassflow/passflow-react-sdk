@@ -17,11 +17,30 @@ export type TrustedDeviceRow = {
   trusted: boolean;
   /** The device this page runs on. */
   current?: boolean;
+  /** Sign-in approvals (push) are on for the device. */
+  pushApproval?: boolean;
+};
+
+/**
+ * Turning sign-in approvals off on one device: its key and trust stay. The device this page runs on gets the badge but
+ * no action: the sign-in approvals card turns this browser off, since it also drops the browser's own subscription.
+ */
+export type TrustedDevicesPush = {
+  /** The badge on a device with approvals on, e.g. `Sign-in approvals`. */
+  badge: string;
+  /** The action on a device with approvals on, e.g. `Turn off sign-in approvals`. */
+  turnOff: string;
+  /** Asks for confirmation: the caller sets `confirm` with `action: 'push'`. */
+  onTurnOff: (id: string) => void;
+  /** The device whose approvals are being turned off: its action spins, every other action is disabled. */
+  busy?: string | null;
 };
 
 export type TrustedDevicesConfirm = {
   /** The device id the confirmation is for, or `'all'`. */
   target: string;
+  /** What is confirmed: a revoke (the default) or turning the device's sign-in approvals off. */
+  action?: 'revoke' | 'push';
   message: string;
   confirmLabel: string;
   cancelLabel: string;
@@ -56,6 +75,8 @@ export type TrustedDevicesState =
       onRevoke: (id: string) => void;
       /** Asks for confirmation: the caller sets `confirm`. */
       onRevokeAll: () => void;
+      /** Shows which devices have sign-in approvals on, each with an action to turn them off. */
+      push?: TrustedDevicesPush;
     };
 
 export type TrustedDevicesViewProps = {
@@ -101,15 +122,16 @@ const Confirm: FC<{ confirm: TrustedDevicesConfirm; busy: boolean }> = ({ confir
   );
 };
 
-const Badge: FC<{ tone: 'trusted' | 'not-trusted' | 'current'; children: string }> = ({ tone, children }) => (
+const Badge: FC<{ tone: 'trusted' | 'not-trusted' | 'current' | 'push'; children: string }> = ({ tone, children }) => (
   <span className={`passflow-trusted-devices__badge passflow-trusted-devices__badge--${tone}`}>{children}</span>
 );
 
 const Devices: FC<{ state: ReadyState }> = ({ state }) => {
-  const { label, devices, labels, busy = null, confirm = null, onRevoke, onRevokeAll } = state;
-  // Any revoke in flight or any open confirmation locks every other action.
-  const locked = busy !== null || confirm !== null;
-  const confirmBusy = confirm !== null && busy === confirm.target;
+  const { label, devices, labels, busy = null, confirm = null, onRevoke, onRevokeAll, push } = state;
+  const pushBusy = push?.busy ?? null;
+  // Any revoke or turn-off in flight, or any open confirmation, locks every other action.
+  const locked = busy !== null || confirm !== null || pushBusy !== null;
+  const confirmBusy = confirm !== null && (confirm.action === 'push' ? pushBusy : busy) === confirm.target;
   const allLoading = busy === 'all' && confirm?.target !== 'all';
 
   return (
@@ -117,6 +139,7 @@ const Devices: FC<{ state: ReadyState }> = ({ state }) => {
       <ul className='passflow-trusted-devices__list' aria-label={label}>
         {devices.map((device) => {
           const loading = busy === device.id && confirm?.target !== device.id;
+          const pushLoading = pushBusy === device.id && confirm?.target !== device.id;
           return (
             <li key={device.id} className='passflow-trusted-devices__item' data-testid={`trusted-device-${device.id}`}>
               <div className='passflow-trusted-devices__row'>
@@ -130,18 +153,33 @@ const Devices: FC<{ state: ReadyState }> = ({ state }) => {
                       {device.trusted ? labels.trusted : labels.notTrusted}
                     </Badge>
                     {device.current ? <Badge tone='current'>{labels.current}</Badge> : null}
+                    {push && device.pushApproval ? <Badge tone='push'>{push.badge}</Badge> : null}
                   </span>
                 </div>
-                <Button
-                  size='medium'
-                  variant='secondary'
-                  type='button'
-                  loading={loading}
-                  disabled={locked && !loading}
-                  onClick={() => onRevoke(device.id)}
-                >
-                  {labels.revoke} <VisuallyHidden>{`${device.name}, ${device.platform}`}</VisuallyHidden>
-                </Button>
+                <div className='passflow-trusted-devices__actions'>
+                  {push && device.pushApproval && !device.current ? (
+                    <Button
+                      size='medium'
+                      variant='secondary'
+                      type='button'
+                      loading={pushLoading}
+                      disabled={locked && !pushLoading}
+                      onClick={() => push.onTurnOff(device.id)}
+                    >
+                      {push.turnOff} <VisuallyHidden>{`${device.name}, ${device.platform}`}</VisuallyHidden>
+                    </Button>
+                  ) : null}
+                  <Button
+                    size='medium'
+                    variant='secondary'
+                    type='button'
+                    loading={loading}
+                    disabled={locked && !loading}
+                    onClick={() => onRevoke(device.id)}
+                  >
+                    {labels.revoke} <VisuallyHidden>{`${device.name}, ${device.platform}`}</VisuallyHidden>
+                  </Button>
+                </div>
               </div>
               {confirm?.target === device.id ? <Confirm confirm={confirm} busy={confirmBusy} /> : null}
             </li>
@@ -168,7 +206,9 @@ const Devices: FC<{ state: ReadyState }> = ({ state }) => {
 
 /**
  * The devices a signed-in user trusted to skip the second factor, each with a
- * revoke action, and a revoke-all action under the list. Every revoke is
+ * revoke action, and a revoke-all action under the list. With `push`, another
+ * device with sign-in approvals on also gets an action that turns only them off,
+ * after a confirmation. Every revoke is
  * confirmed first, inline, under the row (or the list) it belongs to.
  *
  * It draws one typed state and owns no copy and no data: the caller maps what
