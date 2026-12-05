@@ -42,7 +42,7 @@ export const VerifyChallengeOTPRedirect = ({
       if (response) {
         // The link completed the first factor only: no tokens yet.
         if (routeToSecondFactor()) return;
-        const parentAnswer = followParentAnswer(response);
+        const parentAnswer = followParentAnswer(response, appId);
         if (parentAnswer === 'refused') setParamsError(authRedirectErrorMessage);
         if (parentAnswer !== 'none') return;
         await finishSignIn(response.redirect_url);

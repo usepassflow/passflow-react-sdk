@@ -31,6 +31,15 @@ vi.mock('@/hooks', () => ({
   usePassflow: () => passflow,
   useNavigation: () => ({ navigate }),
   useSignInEnding: () => ({ ending: 'none', retry: vi.fn(), finishSignIn: async (target: string) => navigate({ to: target }) }),
+  useGoogleNative: () => ({
+    available: false,
+    autoAvailable: false,
+    pending: false,
+    isPending: () => false,
+    cancelAuto: vi.fn(),
+    autoSignIn: vi.fn(),
+    signIn: vi.fn(),
+  }),
   useProvider: () => ({ federatedWithRedirect: vi.fn(), federatedWithPopup: vi.fn() }),
   useAppSettings: () => ({
     appSettings: { auth_strategies: [], defaults: { redirect: '/dashboard' } },

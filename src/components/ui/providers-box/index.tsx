@@ -10,30 +10,39 @@ type TProvidersBox = {
   onClick: (provider: Providers) => void;
   className?: string;
   disabled?: boolean;
+  /** A sign-in with this provider is in flight: its button shows the spinner and every other button is disabled. */
+  pending?: Providers;
 };
 
-export const ProvidersBox: FC<TProvidersBox> = ({ providers, onClick, className = '', disabled = false }) => {
+export const ProvidersBox: FC<TProvidersBox> = ({ providers, onClick, className = '', disabled = false, pending }) => {
   const styles = {
     'passflow-providers-box--grid': providers.length > 1,
   };
+  // With more than two providers the buttons show icons alone, so the button carries the provider's name.
+  const iconsOnly = providers.length > 2;
 
   return (
     <div className={cn('passflow-providers-box', styles, className)}>
-      {providers.map((provider) => (
-        <Button
-          onClick={() => onClick(provider)}
-          size='big'
-          variant='provider'
-          type='button'
-          key={provider}
-          withIcon
-          disabled={disabled}
-          className='passflow-provider-item'
-        >
-          <Icon size='small' type='providers' id={provider} decorative={providers.length <= 2} />
-          {providers.length <= 2 && <p className='passflow-provider-text'>{provider}</p>}
-        </Button>
-      ))}
+      {providers.map((provider) => {
+        const isPending = pending === provider;
+        return (
+          <Button
+            onClick={() => onClick(provider)}
+            size='big'
+            variant='provider'
+            type='button'
+            key={provider}
+            withIcon
+            loading={isPending}
+            disabled={(disabled || pending !== undefined) && !isPending}
+            aria-label={iconsOnly ? provider : undefined}
+            className='passflow-provider-item'
+          >
+            {isPending ? null : <Icon size='small' type='providers' id={provider} decorative />}
+            {iconsOnly ? null : <p className='passflow-provider-text'>{provider}</p>}
+          </Button>
+        );
+      })}
     </div>
   );
 };

@@ -460,3 +460,67 @@ describe('hand-off scopes', () => {
     expect(observed.context?.state.appId).toBe('known-app');
   });
 });
+
+describe('REQ-4 shared app settings load', () => {
+  it.each([true, false])('reports one held request to an original and a late consumer (success=%s)', async (success) => {
+    const held = deferred<void>();
+    core.appSettings = async () => {
+      await held.promise;
+      if (!success) throw new Error('Settings unavailable');
+      return appSettingsFixture;
+    };
+    const values = new Map<string, ReturnType<typeof useAppSettings>>();
+    function Consumer({ id }: { id: string }) {
+      values.set(id, useAppSettings());
+      return null;
+    }
+    const tree = (late: boolean) => (
+      <PassflowProvider url='https://auth.example.com' appId='shared'>
+        <Consumer id='first' />
+        {late && <Consumer id='late' />}
+      </PassflowProvider>
+    );
+    const view = render(tree(false));
+    await waitFor(() => expect(values.get('first')?.isLoading).toBe(true));
+    view.rerender(tree(true));
+    expect(values.get('late')?.isLoading).toBe(true);
+    await act(async () => held.resolve());
+    await waitFor(() => expect(values.get('late')?.isLoading).toBe(false));
+    for (const value of values.values()) {
+      expect(value.isLoading).toBe(false);
+      expect(value.isError).toBe(!success);
+      if (success) expect(value.appSettings).toEqual(appSettingsFixture);
+      else expect(value.error).not.toBe('');
+    }
+    expect(values.get('late')?.error).toBe(values.get('first')?.error);
+    expect(core.settingsCalls).toEqual(['shared']);
+    if (!success) {
+      act(() => values.get('late')!.reset());
+      expect(values.get('first')?.isError).toBe(false);
+      expect(values.get('first')?.error).toBe('');
+    }
+  });
+
+  it('an old settings failure cannot replace the new app’s successful load', async () => {
+    const old = deferred<void>();
+    core.appSettings = async (id) => {
+      if (id === 'a') {
+        await old.promise;
+        throw new Error('old app failed');
+      }
+      return { ...appSettingsFixture, id };
+    };
+    render(
+      <PassflowProvider appId='a' url='https://auth.example.com'>
+        <Probe />
+      </PassflowProvider>,
+    );
+    await waitFor(() => expect(core.settingsCalls).toEqual(['a']));
+    act(() => observed.context!.dispatch({ type: 'SET_PASSFLOW_STATE', payload: { appId: 'b' } }));
+    await waitFor(() => expect(observed.context?.state.appSettings?.id).toBe('b'));
+    await act(async () => old.resolve());
+    expect(observed.context?.state.appSettings?.id).toBe('b');
+    expect(observed.context?.state.hasSettingsError).toBe(false);
+    expect(observed.context?.state.isLoadingSettings).toBe(false);
+  });
+});

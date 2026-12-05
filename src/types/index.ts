@@ -17,7 +17,7 @@ export type {
   TwoFactorVerifyResponseV2,
 } from '@passflow/core';
 export type { UseTwoFactorChallengeReturn } from '@/hooks/use-two-factor-challenge';
-export type { AuthErrorScope, AuthFlow, AuthOperation, AuthUiError } from './auth-errors';
+export type { AuthErrorScope, AuthFlow, AuthOperation, AuthUiError, CredentialAuthOperation } from './auth-errors';
 export type { DeviceError, DeviceErrorType } from './device-errors';
 export type { EmailCodeStep, EmailVerificationStep } from './email-verification';
 export type { TwoFactorError, TwoFactorErrorType } from './two-factor-errors';

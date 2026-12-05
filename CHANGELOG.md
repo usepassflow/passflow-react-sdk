@@ -2,6 +2,24 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.50.0] - 2026-12-05
+
+Needs `@passflow/core` 0.47.0 and Passflow server v0.145.0 for the native picker; older servers keep the redirect. Add your page's origin to the Authorised JavaScript origins of your Google client, or set `googleNative={false}`.
+
+### Added
+
+- Google sign-in through the browser's own account picker (FedCM). A click on the Google button on the sign-in and sign-up forms opens the picker and signs the user in without leaving the page. Where the browser has no picker, the picker cannot be used, or the user closed it once, the click redirects to Google as before. A refusal by the server shows on the form and does not redirect.
+- A user whose last sign-in on this browser was with Google is offered the picker when the sign-in form opens. It does not open on sign-up, after a sign-in landing, on an app that asks for a human check (`bot_mode: human_only`), or once the user has started another sign-in. The browser remembers the last method per app under `passflow_last_sign_in_method_<appId>`.
+- `googleNative` on `PassflowProvider`, default `true`. `false` keeps the redirect for every Google click, for a page whose origin is not one of the Google client's Authorised JavaScript origins.
+- `useGoogleNative(redirectUrl?, createTenant?, federatedLanding?)` for a custom form: `available`, `autoAvailable`, `pending`, `isPending()`, `signIn(inviteToken?, options?)`, `autoSignIn(signal)` and `cancelAuto()`. `signIn` and `autoSignIn` resolve a `GoogleNativeResult`: `signed-in`, `two-factor-required`, `email-code-required`, `failed` (with the error to show), `fallback` (the redirect has started), `dismissed` or `none`. Gate the click path on `available`, and page-open effects (`autoSignIn`) on `autoAvailable`: it stays false after a sign-in landing and while a second factor is pending, and under an OIDC parent it turns true only once the silent session exchange has fallen back to the sign-in form and the parent allows prompting the user. While `isPending()` is true, start no other sign-in.
+- `ProvidersBox` takes `pending`: that provider's button shows the loading state and every other button is disabled. `LoginScreen` credentials state takes `pendingProvider` the same way, and disables the form's other controls.
+
+### Changed
+
+- While a Google sign-in is running, every sign-in action of the forms is refused, including those started by an agent tool, which answer "A sign-in is already in progress."
+- A form with only provider buttons now shows its error.
+- `useAppSettings()` reports the provider's shared settings load: every consumer sees the same `isLoading`, `isError` and `error`, whichever component started the read, and a failed read stays failed for every consumer until `reset()`. Before, only the component that started the read saw its failure. A settings read answers only for the app it was started for: after the `appId` prop changes, the old app's answer is dropped and the new app's settings are read.
+
 ## [0.49.0] - 2026-12-05
 
 Needs `@passflow/core` 0.46.0.

@@ -1,16 +1,17 @@
-import type {
-  InternalStrategyChallenge,
-  PassflowAuthOptions,
-  PassflowFederatedAuthPayload,
-  PassflowPasskeyAuthenticateStartPayload,
-  PassflowPasswordlessResponse,
-  PassflowPasswordlessSignInPayload,
-  PassflowSignInPayload,
+import {
+  type InternalStrategyChallenge,
+  type PassflowAuthOptions,
+  type PassflowFederatedAuthPayload,
+  type PassflowPasskeyAuthenticateStartPayload,
+  type PassflowPasswordlessResponse,
+  type PassflowPasswordlessSignInPayload,
+  type PassflowSignInPayload,
+  Providers,
 } from '@passflow/core';
 import { phone } from 'phone';
 import queryString from 'query-string';
 import type { FC } from 'react';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ErrorComponent } from '@/components/error';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { hasFollowedOIDCRedirect, readParentChallengeIdFromURL } from '@/components/provider/passflow-provider';
@@ -24,8 +25,10 @@ import {
 import { routes, useSearchSource } from '@/context';
 import { withError, withHydration } from '@/hocs';
 import {
+  type GoogleNativeResult,
   useAntiBot,
   useAppSettings,
+  useGoogleNative,
   useNavigation,
   usePassflow,
   usePasswordlessComplete,
@@ -35,7 +38,8 @@ import {
 } from '@/hooks';
 import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
 import { useEnterpriseSso } from '@/hooks/use-enterprise-sso';
-import type { FederatedLanding, SuccessAuthRedirect } from '@/types';
+import { useGooglePageOpen } from '@/hooks/use-google-native';
+import type { AuthUiError, FederatedLanding, SuccessAuthRedirect } from '@/types';
 import {
   type AuthMethods,
   authRedirectErrorFrom,
@@ -69,6 +73,8 @@ import {
   twoFactorBackToSignInLabel,
 } from '@/utils/auth-error';
 import { hasEnterpriseConnections } from '@/utils/enterprise-connections';
+
+const SIGN_IN_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
 
 const getLoginMethodConfig = (authMethods: AuthMethods): LoginMethodConfig => {
   const identities: LoginMethodConfig['identities'] = [];
@@ -184,6 +190,16 @@ const SignInFormScreen: FC<TSignIn> = ({
     onEmailSharedUnverified: authMethods.internal.email.magicLink ? sendEmailLink : undefined,
   });
   const passwordlessComplete = usePasswordlessComplete();
+  const google = useGoogleNative(successAuthRedirect, createTenantForNewUser, federatedLanding);
+  const [googleError, setGoogleError] = useState<AuthUiError | null>(null);
+
+  /** Starts every explicit sign-in action, from the screen or an agent tool. `false`: a sign-in is in progress. */
+  const beginExplicit = (): boolean => {
+    if (google.isPending()) return false;
+    google.cancelAuto();
+    setGoogleError(null);
+    return true;
+  };
 
   const oidcLayerOwnsRedirect = (): boolean => {
     if (hasFollowedOIDCRedirect()) return true;
@@ -312,8 +328,38 @@ const SignInFormScreen: FC<TSignIn> = ({
     await submitPasskey({ relying_party_id: relyingPartyId, scopes });
   };
 
-  const handleProvider = (provider: PassflowFederatedAuthPayload['provider'], options?: PassflowAuthOptions) =>
-    federatedWithRedirect(provider, inviteToken ?? undefined, options);
+  // A click and a page-open attempt end the same way for the same answer.
+  const handleGoogleResult = (result: GoogleNativeResult) => {
+    switch (result.status) {
+      // Under an OIDC parent the interceptor has already followed the answer, and this stops there.
+      case 'signed-in':
+      // The second factor is routed to first.
+      case 'two-factor-required':
+        void completeAuthentication();
+        return;
+      case 'email-code-required':
+        emailCode.enter(result.answer);
+        return;
+      case 'failed':
+        setGoogleError(result.error);
+        return;
+      case 'fallback':
+      case 'dismissed':
+      case 'none':
+        return;
+      default:
+        return result satisfies never;
+    }
+  };
+
+  const handleProvider = (provider: PassflowFederatedAuthPayload['provider'], options?: PassflowAuthOptions) => {
+    if (provider !== Providers.google) {
+      federatedWithRedirect(provider, inviteToken ?? undefined, options);
+      return;
+    }
+    reset();
+    void google.signIn(inviteToken ?? undefined, options).then(handleGoogleResult);
+  };
 
   // The emailed code answers like a sign-in: the same 2FA, OIDC and redirect path follows.
   const verifyEmailCode = async (code: string) => {
@@ -335,20 +381,24 @@ const SignInFormScreen: FC<TSignIn> = ({
   const showSsoEntry = hasEnterpriseConnections(appSettings);
 
   // An agent runs the same handlers as the screen. A passwordless start stays on this page, so the code can be
-  // completed through the tools registered here.
+  // completed through the tools registered here. Disabled controls do not stop a tool, so each action checks first.
   useAuthAgentTools({
     flow: 'sign-in',
     appSettings,
     authMethods,
     actions: {
-      password: async ({ identity, password }) =>
-        signInAnswer(await handlePassword(credentialsFromIdentity(identity, password), AGENT_TOOL_OPTIONS), readError()),
+      password: async ({ identity, password }) => {
+        if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;
+        return signInAnswer(await handlePassword(credentialsFromIdentity(identity, password), AGENT_TOOL_OPTIONS), readError());
+      },
       startPasswordless: async ({ identity }) => {
+        if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;
         const values = credentialsFromIdentity(identity);
         const start = await startPasswordless(passwordlessPayloadFrom(values), values.method, AGENT_TOOL_OPTIONS);
         return passwordlessStartAnswer(identity.value, start, readError());
       },
       completePasswordless: async ({ challengeId, code }) => {
+        if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;
         const response = await passwordlessComplete.fetch(
           { challenge_id: challengeId, challenge_type: 'otp', otp: code },
           AGENT_TOOL_OPTIONS,
@@ -359,11 +409,15 @@ const SignInFormScreen: FC<TSignIn> = ({
         return signInAnswer(outcome, null);
       },
       startSocial: async ({ provider }) => {
+        if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;
         handleProvider(provider, AGENT_TOOL_OPTIONS);
         return { text: AGENT_TOOL_TEXT.social(provider) };
       },
     },
   });
+
+  const shown = ending === 'none' && emailCode.step.kind === 'none' && sso.step.kind === 'idle';
+  useGooglePageOpen(google, shown, handleGoogleResult);
 
   // The application name set in the admin panel's Login Appearance.
   const appName = loginAppTheme?.application_name?.trim();
@@ -481,9 +535,10 @@ const SignInFormScreen: FC<TSignIn> = ({
         forcePasskey: Boolean(appSettings?.force_passwordless_login && authMethods.passkey),
         allowPasskeyToggle: true,
         busy: isLoading,
+        pendingProvider: google.pending ? Providers.google : undefined,
         onCancel: isLoading && pendingOperation === 'passkey' ? cancelPasskey : undefined,
         primaryLabel: isLoading && pendingOperation === 'password' ? 'Signing in…' : 'Sign In',
-        error: isError ? error : null,
+        error: googleError ?? (isError ? error : null),
         forgotPassword: {
           to: forgotPasswordPath ?? routes.forgot_password.path,
           getSearch: (method) =>
@@ -498,12 +553,27 @@ const SignInFormScreen: FC<TSignIn> = ({
           to: signUpPath ?? routes.signup.path,
           search: searchSource.read(),
         },
-        onPassword: (values) => void handlePassword(values),
-        onPasswordless: (values) => void handlePasswordless(values),
-        onPasskey: () => void handlePasskey(),
-        onProvider: (provider) => handleProvider(provider),
-        ...(showSsoEntry && { onSso: sso.open }),
-        onReset: reset,
+        onPassword: (values) => {
+          if (beginExplicit()) void handlePassword(values);
+        },
+        onPasswordless: (values) => {
+          if (beginExplicit()) void handlePasswordless(values);
+        },
+        onPasskey: () => {
+          if (beginExplicit()) void handlePasskey();
+        },
+        onProvider: (provider) => {
+          if (beginExplicit()) handleProvider(provider);
+        },
+        ...(showSsoEntry && {
+          onSso: () => {
+            if (beginExplicit()) sso.open();
+          },
+        }),
+        onReset: () => {
+          reset();
+          setGoogleError(null);
+        },
         onStartAgain: () => window.location.assign(urlWithoutParentChallenge(window.location.href)),
       }}
     />

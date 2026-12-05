@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { routeToSecondFactor, twoFactorTokenAppId, urlCarriesAccessToken, urlCarriesTwoFactorToken } from '../second-factor';
+import {
+  routeToSecondFactor,
+  twoFactorTokenAppId,
+  urlCarriesAccessToken,
+  urlCarriesCode,
+  urlCarriesTwoFactorToken,
+} from '../second-factor';
 
 describe('urlCarriesAccessToken', () => {
   afterEach(() => window.history.replaceState(null, '', '/'));
@@ -17,6 +23,23 @@ describe('urlCarriesAccessToken', () => {
   it('ignores a fragment with only a 2FA token', () => {
     window.history.replaceState(null, '', '/web/signin#tfa_token=a.b.c');
     expect(urlCarriesAccessToken()).toBe(false);
+  });
+});
+
+describe('REQ-4 urlCarriesCode', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, '', '/');
+  });
+  it('is false without window', () => {
+    vi.stubGlobal('window', undefined);
+    expect(urlCarriesCode()).toBe(false);
+  });
+  it('only the code query marks a landing', () => {
+    window.history.replaceState(null, '', '/web/signin?state=x');
+    expect(urlCarriesCode()).toBe(false);
+    window.history.replaceState(null, '', '/web/signin?code=x');
+    expect(urlCarriesCode()).toBe(true);
   });
 });
 

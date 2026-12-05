@@ -6,7 +6,7 @@ import type {
   PassflowSignInPayload,
 } from '@passflow/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AuthOperation, AuthUiError } from '@/types';
+import type { AuthUiError, CredentialAuthOperation } from '@/types';
 import {
   authErrorFor,
   authErrorFrom,
@@ -49,7 +49,7 @@ export type UseSignInProps = (options?: UseSignInOptions) => {
    */
   fetch: (
     payload: PassflowPasskeyAuthenticateStartPayload | PassflowSignInPayload | PassflowPasswordlessSignInPayload,
-    type: AuthOperation,
+    type: CredentialAuthOperation,
     options?: PassflowAuthOptions,
   ) => Promise<false | SignInOutcome | PassflowPasswordlessResponse>;
   isLoading: boolean;
@@ -61,7 +61,7 @@ export type UseSignInProps = (options?: UseSignInOptions) => {
   /** Abandons the passkey request in flight: the form returns with a cancelled error, and this hook ignores the request's late result. core may still finish a sign-in that completes later. */
   cancelPasskey: () => void;
   /** The sign-in method whose request is in flight, `null` when none is. */
-  pendingOperation: AuthOperation | null;
+  pendingOperation: CredentialAuthOperation | null;
   /**
    * The emailed-code step. A password request the server answers with a code (or a link) enters it, and `fetch`
    * resolves `false`: there is no session yet.
@@ -105,13 +105,13 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
   const readError = useCallback(() => errorRef.current, []);
   const [isError, setIsError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [pendingOperation, setPendingOperation] = useState<AuthOperation | null>(null);
+  const [pendingOperation, setPendingOperation] = useState<CredentialAuthOperation | null>(null);
   const attemptRef = useRef(0);
 
   const fetch = useCallback(
     async (
       payload: PassflowPasskeyAuthenticateStartPayload | PassflowSignInPayload | PassflowPasswordlessSignInPayload,
-      type: AuthOperation,
+      type: CredentialAuthOperation,
       options?: PassflowAuthOptions,
     ): Promise<false | SignInOutcome | PassflowPasswordlessResponse> => {
       attemptRef.current += 1;
