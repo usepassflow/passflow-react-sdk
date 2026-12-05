@@ -6,6 +6,8 @@ All notable changes to `@passflow/react` are documented in this file.
 
 Needs `@passflow/core` 0.46.0.
 
+The forced checks, the risk provider ids and the device page's resend need a Passflow server that sends them (attack protection). Against an earlier Passflow server the SDK sends what it sent before.
+
 ### Added
 
 - A human check the server's attack protection asks for is answered on any app, `bot_friendly` included. When a 403 names the built-in check, every screen that renders the check shows "Checking your browser…" while core solves it. When it names Turnstile, hCaptcha or reCAPTCHA, the screen the user is on draws that widget with the site key from the 403, and the request goes again with its token. No widget within 10 seconds, or a second refusal, shows "We could not confirm you are human. Try again."

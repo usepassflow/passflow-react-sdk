@@ -649,6 +649,13 @@ const useSessionExchangeOnMount = (
         if (promptNone && named.provider !== 'builtin') return res;
         request = { operation: 'session.exchange', settings: { bot_mode: 'human_only', anti_bot: named } };
       } else if (id === ANTI_BOT_REQUIRED_ERROR_ID) {
+        if (promptNone) {
+          const own = await currentPassflow()
+            .getAppSettings()
+            .then((settings) => settings.anti_bot?.provider ?? 'builtin')
+            .catch(() => undefined);
+          if (own !== 'builtin') return res;
+        }
         request = { operation: 'session.exchange' };
       }
       if (!request) return res;
