@@ -10,6 +10,9 @@ describe('AUTH_ENDPOINT_PATTERN', () => {
     '/auth/2fa/verify',
     '/auth/session/exchange',
     '/auth/federated/start/google',
+    // REQ-8: both native steps can carry the hosted sign-in parent.
+    '/auth/federated/native/start/google',
+    '/auth/federated/native/complete/google',
   ])('names %s, so a parent reaches it', (path) => {
     expect(AUTH_ENDPOINT_PATTERN.test(`https://auth.example.com${path}`)).toBe(true);
   });

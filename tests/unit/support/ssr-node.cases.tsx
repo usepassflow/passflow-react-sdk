@@ -104,6 +104,17 @@ export function ssrNodeCases(engine: 'default' | '18.3.1') {
       expect(typeof document).toBe('undefined');
     });
 
+    it('REQ-4 renders the Google-enabled provider without a window', () => {
+      expect(typeof window).toBe('undefined');
+      expect(() =>
+        renderToString(
+          <PassflowProvider appId='app_test' url='https://auth.example.test' googleNative>
+            <SignInForm />
+          </PassflowProvider>,
+        ),
+      ).not.toThrow();
+    });
+
     // These cover the server render of the flow at each path; the screens themselves render after hydration.
     it.each(flowPaths)('PassflowFlow with the app location at %s renders', (pathname) => {
       expectQuietServerRender(<PassflowFlow location={{ pathname, search: '' }} navigate={() => undefined} />);
