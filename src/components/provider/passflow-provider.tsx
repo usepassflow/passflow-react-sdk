@@ -10,7 +10,17 @@ import {
   parseUpgradeChallenge,
   registerFetchMiddleware,
 } from '@passflow/core';
-import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import React, {
+  type FC,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { UpgradeProvider, type UpgradeProviderProps } from '@/components/provider/upgrade-provider';
 import { useDisposeOnReplace } from '@/components/provider/use-dispose-on-replace';
 import { ContinuingStatus } from '@/components/ui/continuing-status';
@@ -39,8 +49,20 @@ import { useHydrated } from '@/hooks/use-hydrated';
 import { authRedirectErrorMessage, passwordlessSignInFailedMessage } from '@/utils/auth-error';
 import { submitFormPost } from '@/utils/form-post';
 import { startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
+import {
+  adoptServerLastSignInMethod,
+  type LastSignInMethod,
+  lastSignInMethodOf,
+  recordLastSignInMethod,
+} from '@/utils/last-sign-in-method';
 import { isSafeTarget } from '@/utils/safe-target';
-import { signInSearch, twoFactorTokenAppId, urlCarriesAccessToken, urlCarriesTwoFactorToken } from '@/utils/second-factor';
+import {
+  signInSearch,
+  twoFactorTokenAppId,
+  urlCarriesAccessToken,
+  urlCarriesCode,
+  urlCarriesTwoFactorToken,
+} from '@/utils/second-factor';
 import { readParentChallengeIdFromURL } from '@/utils/url-params';
 import '@/styles/index.css';
 
@@ -143,6 +165,12 @@ type PassflowProviderProps = PassflowConfig & {
    * Read once, when the provider mounts. Leave unset when the flow is embedded in the app itself.
    */
   handOff?: HandOff;
+  /**
+   * Google sign-in through the browser's own account picker, where the browser and the app's settings allow it.
+   * Default `true`. `false` keeps the redirect to Google for every click: set it on a page whose origin is not among
+   * the Authorised JavaScript origins of the app's Google client.
+   */
+  googleNative?: boolean;
 };
 
 /**
@@ -231,6 +259,14 @@ let oidcRedirectFollowed = false;
  */
 export const hasFollowedOIDCRedirect = (): boolean => oidcRedirectFollowed;
 
+/**
+ * Records how a sign-in under an OIDC parent was made, from the answer the server gave it. Only an answer that
+ * completed the sign-in names the method; any other answer leaves the record as it is.
+ */
+const recordAnswerSignInMethod = (appId: string | undefined, signInMethod: unknown): void => {
+  if (signInMethod === 'google' || signInMethod === 'other') recordLastSignInMethod(appId, signInMethod);
+};
+
 /** What became of a completed sign-in's answer: followed for the parent, refused as a parent's answer, or not one. */
 export type ParentAnswer = 'followed' | 'refused' | 'none';
 
@@ -242,9 +278,14 @@ export type ParentAnswer = 'followed' | 'refused' | 'none';
  * nothing is done twice. A parent's answer that cannot be posted, or whose address is not safe, is `refused`: there is
  * no session to end in, so the caller shows an error.
  */
-export const followParentAnswer = (answer: unknown): ParentAnswer => {
+export const followParentAnswer = (answer: unknown, appId?: string): ParentAnswer => {
   if (typeof answer !== 'object' || answer === null) return 'none';
-  const { form_post: formPost, redirect_url: redirectUrl, ...rest } = answer as Record<string, unknown>;
+  const {
+    form_post: formPost,
+    redirect_url: redirectUrl,
+    sign_in_method: signInMethod,
+    ...rest
+  } = answer as Record<string, unknown>;
   // Anything that makes a session of its own (tokens in the body or in cookies, a code, a pending factor) is not a
   // parent's answer: its `redirect_url` is a target the server has to check first.
   const ownSession = ['access_token', 'id_token', 'refresh_token', 'code', 'tfa_token', 'token_delivery'].some((key) =>
@@ -254,12 +295,18 @@ export const followParentAnswer = (answer: unknown): ParentAnswer => {
   if (typeof formPost === 'object' && formPost !== null) {
     const { action, fields } = formPost as { action?: unknown; fields?: unknown };
     if (typeof action !== 'string' || !isSafeTarget(action) || typeof fields !== 'object' || fields === null) return 'refused';
-    if (!oidcRedirectFollowed) submitFormPost(action, fields as Record<string, string>);
+    if (!oidcRedirectFollowed) {
+      recordAnswerSignInMethod(appId, signInMethod);
+      submitFormPost(action, fields as Record<string, string>);
+    }
     return 'followed';
   }
   if (typeof redirectUrl !== 'string' || !redirectUrl) return 'none';
   if (!isSafeTarget(redirectUrl)) return 'refused';
-  if (!oidcRedirectFollowed) window.location.assign(redirectUrl);
+  if (!oidcRedirectFollowed) {
+    recordAnswerSignInMethod(appId, signInMethod);
+    window.location.assign(redirectUrl);
+  }
   return 'followed';
 };
 
@@ -287,7 +334,12 @@ export const followParentAnswer = (answer: unknown): ParentAnswer => {
  * Moved into the SDK so any Passflow consumer that mounts
  * `<PassflowProvider>` gets full OIDC RP integration automatically.
  */
-const useOIDCInterceptor = (parentChallengeId: string | undefined, onRefused: () => void): void => {
+const useOIDCInterceptor = (
+  parentChallengeId: string | undefined,
+  onRefused: () => void,
+  // A ref, so the interceptor is not reinstalled when discovery sets the app id.
+  appIdRef: RefObject<string | undefined>,
+): void => {
   useEffect(() => {
     if (!parentChallengeId || typeof window === 'undefined') {
       return;
@@ -314,6 +366,7 @@ const useOIDCInterceptor = (parentChallengeId: string | undefined, onRefused: ()
         const obj = JSON.parse(raw) as {
           redirect_url?: unknown;
           form_post?: { action?: unknown; fields?: unknown } | null;
+          sign_in_method?: unknown;
         };
         // Claim the navigation BEFORE starting it. `assign` and `submit` do not
         // stop JavaScript: the credential form's own success handler runs right
@@ -334,6 +387,7 @@ const useOIDCInterceptor = (parentChallengeId: string | undefined, onRefused: ()
           }
           // response_mode=form_post: the RP takes the code as a POST body.
           oidcRedirectFollowed = true;
+          recordAnswerSignInMethod(appIdRef.current, obj.sign_in_method);
           submitFormPost(action, fields as Record<string, string>);
           return;
         }
@@ -343,6 +397,7 @@ const useOIDCInterceptor = (parentChallengeId: string | undefined, onRefused: ()
             return;
           }
           oidcRedirectFollowed = true;
+          recordAnswerSignInMethod(appIdRef.current, obj.sign_in_method);
           window.location.assign(obj.redirect_url);
         }
       } catch {
@@ -746,6 +801,90 @@ export type OIDCExchangeContextValue = {
   exchangeState: ExchangeState;
 };
 
+/** The operations whose failure ends a first-factor attempt. A second-factor failure is not one: the user may retry. */
+const FIRST_FACTOR_OPERATIONS: ReadonlySet<ErrorPayload['operation']> = new Set<ErrorPayload['operation']>([
+  'sign-in',
+  'sign-up',
+  'passwordless.start',
+  'passwordless.complete',
+  'passkey.authenticate',
+  'passkey.register',
+  'federated.popup',
+  'federated.native',
+  'enterprise.start',
+  'invitation.join',
+]);
+
+/**
+ * Whether a sign-in event itself carries a session: tokens, or tokens the server delivered as cookies. An answer that
+ * only continues the sign-in elsewhere (an OIDC parent's `redirect_url`) carries none.
+ */
+const eventCarriesSession = (tokens: unknown): boolean => {
+  if (typeof tokens !== 'object' || tokens === null) return false;
+  const { access_token: accessToken, id_token: idToken, token_delivery: tokenDelivery } = tokens as Record<string, unknown>;
+  return Boolean(accessToken || idToken || tokenDelivery);
+};
+
+type SessionEventPayload = { tokens?: unknown; origin?: string; source?: string } | undefined;
+
+/**
+ * Remembers which method this browser signs in with, so the next visit can offer it first.
+ *
+ * The method is noted when an attempt starts on a page with no session (a start while signed in is a step-up, and
+ * forgets it), and written once that attempt ends in a session on this page: a first sign-in, a sign-up, or a second
+ * factor completed after it. A failed first-factor attempt or a sign-out forgets it, so a later unrelated sign-in
+ * writes nothing. Landings are recorded by the landing handler, and answers under an OIDC parent by the interceptor.
+ */
+const useLastSignInRecorder = (passflow: Passflow, appIdRef: RefObject<string | undefined>): void => {
+  const methodRef = useRef<LastSignInMethod | null>(null);
+
+  useEffect(() => {
+    const subscriber: PassflowSubscriber = {
+      onAuthChange: (eventType, payload) => {
+        switch (eventType) {
+          case PassflowEvent.SignInStart:
+          case PassflowEvent.RegisterStart:
+            methodRef.current = passflow.isAuthenticated()
+              ? null
+              : lastSignInMethodOf((payload as { provider?: string } | undefined)?.provider);
+            return;
+          case PassflowEvent.SignOut:
+            methodRef.current = null;
+            return;
+          case PassflowEvent.Error:
+            if (FIRST_FACTOR_OPERATIONS.has((payload as ErrorPayload | undefined)?.operation)) methodRef.current = null;
+            return;
+          case PassflowEvent.SignIn:
+          case PassflowEvent.Register:
+          case PassflowEvent.TwoFactorVerified: {
+            const method = methodRef.current;
+            const event = payload as SessionEventPayload;
+            if (!method || event?.origin === 'other-tab') return;
+            if (event?.source === 'oidc-landing' || event?.source === 'federated-landing') return;
+            if (!eventCarriesSession(event?.tokens)) return;
+            methodRef.current = null;
+            recordLastSignInMethod(appIdRef.current, method);
+            return;
+          }
+          default:
+            return;
+        }
+      },
+    };
+
+    passflow.subscribe(subscriber, [
+      PassflowEvent.SignInStart,
+      PassflowEvent.RegisterStart,
+      PassflowEvent.SignIn,
+      PassflowEvent.Register,
+      PassflowEvent.TwoFactorVerified,
+      PassflowEvent.SignOut,
+      PassflowEvent.Error,
+    ]);
+    return () => passflow.unsubscribe(subscriber);
+  }, [passflow]);
+};
+
 /**
  * Sends a landing that owes its second factor to the 2FA screen.
  *
@@ -789,6 +928,7 @@ const useSecondFactorLanding = (
   takeTokensFromUrl: boolean,
   isDiscoveringAppId: boolean,
   parentChallengeId: string | undefined,
+  appId: string | undefined,
 ): { federatedLandingOutcome?: FederatedLandingOutcome; signInReturnFailed: boolean } => {
   const [pending, setPending] = useState(false);
   const [federatedLandingOutcome, setFederatedLandingOutcome] = useState<FederatedLandingOutcome>();
@@ -818,6 +958,8 @@ const useSecondFactorLanding = (
   // the landing. The listener removes itself on its first outcome.
   useEffect(() => {
     if (takenRef.current) return;
+    // The app of the instance that takes the landing: the app id may change while its exchange runs.
+    const landingAppId = appId;
 
     const subscriber: PassflowSubscriber = {
       onAuthChange: (eventType, payload) => {
@@ -839,6 +981,9 @@ const useSecondFactorLanding = (
           // read storage before these tokens existed.
           const current = currentPassflowRef.current;
           if (current !== passflow && signIn.tokens) current.setTokens(signIn.tokens);
+          if (signIn.source === 'federated-landing' && signIn.provider) {
+            recordLastSignInMethod(landingAppId, lastSignInMethodOf(signIn.provider));
+          }
           setFederatedLandingOutcome('signed-in');
           if (signIn.source === 'oidc-landing') returnToStartPage();
         }
@@ -915,9 +1060,11 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   backend,
   upgrade,
   twoFactorVerifyPath,
+  googleNative = true,
   // `backend` and `upgrade` are destructured out on purpose: they are
   // interception policy, not client-wide configuration, and §13.5 keeps them
   // off `PassflowConfig` — which is what `config` is spread into below.
+  // `googleNative` is too: it stays live through the context instead of seeding the state once.
   ...config
 }) => {
   // Read before core is constructed: core adopts `#tfa_token=` and strips it.
@@ -966,6 +1113,10 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // Read before core is constructed: core adopts `#tfa_token=` and strips it.
   const [landedWithTwoFactorToken] = useState(urlCarriesTwoFactorToken);
   const [landedWithAccessToken] = useState(urlCarriesAccessToken);
+  // Read before core is constructed: core takes `?code=` and strips it.
+  const [landedWithCode] = useState(urlCarriesCode);
+  // This page loaded as a sign-in landing; fixed for the life of the provider.
+  const landed = landedWithTwoFactorToken || landedWithAccessToken || landedWithCode;
   const takeTokensFromUrl = landedWithAccessToken && config.parseQueryParams !== false;
 
   // Read once, at mount, like every other prop that seeds the reducer.
@@ -987,7 +1138,9 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // A parent's answer the interceptor could not follow: the page says so in place of whatever was showing.
   const [answerRefused, setAnswerRefused] = useState(false);
   const refuseAnswer = useCallback(() => setAnswerRefused(true), []);
-  useOIDCInterceptor(parentChallengeId, refuseAnswer);
+  const appIdRef = useRef(state.appId);
+  appIdRef.current = state.appId;
+  useOIDCInterceptor(parentChallengeId, refuseAnswer, appIdRef);
   // Assigned below in every render, before any effect reads it.
   const passflowRef = useRef<Passflow | undefined>(undefined);
   const currentPassflow = useCallback(() => passflowRef.current as Passflow, []);
@@ -1084,7 +1237,15 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     }
   }, [needsDiscovery, state.isDiscoveringAppId, config.url, passflow]);
 
-  const passflowValue = useMemo(() => ({ state, dispatch, passflow }), [state, passflow]);
+  const passflowValue = useMemo(
+    () => ({ state, dispatch, passflow, googleNative, landed }),
+    [state, passflow, googleNative, landed],
+  );
+
+  // A sign-in method the server noted in a cookie becomes this browser's record, and the cookie is expired.
+  useEffect(() => {
+    adoptServerLastSignInMethod(state.appId);
+  }, [state.appId]);
 
   const handleSetNavigate = useCallback((newNavigate: NavigateFunction | null) => {
     setNavigate(() => newNavigate || defaultNavigate);
@@ -1093,6 +1254,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const [flowTwoFactorVerifyPath, setFlowTwoFactorVerifyPath] = useState<string | null>(null);
   const resolvedTwoFactorVerifyPath = flowTwoFactorVerifyPath ?? twoFactorVerifyPath ?? routes.two_factor_verify.path;
   const [flowSignInPath, setFlowSignInPath] = useState<string | null>(null);
+  useLastSignInRecorder(passflow, appIdRef);
   const { federatedLandingOutcome, signInReturnFailed } = useSecondFactorLanding(
     landedWithTwoFactorToken,
     passflow,
@@ -1102,6 +1264,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     takeTokensFromUrl,
     state.isDiscoveringAppId === true,
     parentChallengeId,
+    state.appId,
   );
 
   const navigationValue = useMemo(

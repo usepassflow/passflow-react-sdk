@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { followParentAnswer } from '@/components/provider/passflow-provider';
+import { PassflowContext } from '@/context';
 import { usePasswordlessComplete, useSignInEnding } from '@/hooks';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { authRedirectErrorMessage, verificationLinkErrorMessage, verificationRequestErrorMessage } from '@/utils';
@@ -23,6 +24,7 @@ export const VerifyChallengeOTPRedirect = ({
   const { ending, retry, finishSignIn } = useSignInEnding();
   const { fetch, isError, error } = usePasswordlessComplete();
   const requested = useRef(false);
+  const context = useContext(PassflowContext);
 
   // Once per opened link: the code is single use, so StrictMode's second effect must not send it again.
   useEffect(() => {
@@ -42,7 +44,7 @@ export const VerifyChallengeOTPRedirect = ({
       if (response) {
         // The link completed the first factor only: no tokens yet.
         if (routeToSecondFactor()) return;
-        const parentAnswer = followParentAnswer(response);
+        const parentAnswer = followParentAnswer(response, appId ?? context?.state.appId);
         if (parentAnswer === 'refused') setParamsError(authRedirectErrorMessage);
         if (parentAnswer !== 'none') return;
         await finishSignIn(response.redirect_url);
