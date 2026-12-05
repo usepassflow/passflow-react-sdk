@@ -14,17 +14,7 @@ import {
   parseUpgradeChallenge,
   registerFetchMiddleware,
 } from '@passflow/core';
-import React, {
-  type FC,
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from 'react';
+import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { UpgradeProvider, type UpgradeProviderProps } from '@/components/provider/upgrade-provider';
 import { useDisposeOnReplace } from '@/components/provider/use-dispose-on-replace';
 import { ContinuingStatus } from '@/components/ui/continuing-status';
@@ -346,7 +336,7 @@ const useOIDCInterceptor = (
   parentChallengeId: string | undefined,
   onRefused: () => void,
   // A ref, so the interceptor is not reinstalled when discovery sets the app id.
-  appIdRef: RefObject<string | undefined>,
+  appIdRef: { readonly current: string | undefined },
   // Read at request time: the provider replaces its instance, and with it the Passflow URL, without reinstalling this.
   currentPassflow: () => Passflow | undefined,
 ): void => {
@@ -893,7 +883,7 @@ type SessionEventPayload = { tokens?: unknown; origin?: string; source?: string 
  * factor completed after it. A failed first-factor attempt or a sign-out forgets it, so a later unrelated sign-in
  * writes nothing. Landings are recorded by the landing handler, and answers under an OIDC parent by the interceptor.
  */
-const useLastSignInRecorder = (passflow: Passflow, appIdRef: RefObject<string | undefined>): void => {
+const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current: string | undefined }): void => {
   // The method and the app it was noted for: a method noted for another app is not written.
   const methodRef = useRef<{ method: LastSignInMethod; appId: string | undefined } | null>(null);
 
@@ -1203,7 +1193,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // A parent's answer the interceptor could not follow: the page says so in place of whatever was showing.
   const [answerRefused, setAnswerRefused] = useState(false);
   const refuseAnswer = useCallback(() => setAnswerRefused(true), []);
-  const appIdRef = useRef(state.appId);
+  const appIdRef = useRef<string | undefined>(state.appId);
   appIdRef.current = state.appId;
   // Assigned below in every render, before any effect reads it.
   const passflowRef = useRef<Passflow | undefined>(undefined);

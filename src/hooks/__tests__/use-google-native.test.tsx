@@ -283,10 +283,13 @@ describe('REQ-1 REQ-9 native result switch', () => {
 
 describe('REQ-2 REQ-3 REQ-4 page-open eligibility and token cut point', () => {
   beforeEach(() => localStorage.setItem(key, 'google'));
-  it.each(['no key', 'other', 'human_only', 'opt-out'])('does not start on %s', async (gate) => {
+  it.each(['no key', 'other', 'human_only', 'opt-out', 'unsupported'])('does not start on %s', async (gate) => {
     if (gate === 'no key') localStorage.removeItem(key);
     if (gate === 'other') localStorage.setItem(key, 'other');
+    const instance = core();
+    if (gate === 'unsupported') instance.googleNativeAvailable.mockResolvedValue(false);
     const h = mount({
+      instance,
       settings: { bot_mode: gate === 'human_only' ? gate : 'bot_friendly' },
       override: { googleNative: gate !== 'opt-out' },
     });

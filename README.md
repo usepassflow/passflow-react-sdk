@@ -50,6 +50,7 @@ This is a SDK for react application.
     - [useSignUp](#usesignup)
     - [useNavigation](#usenavigation)
     - [useProvider](#useprovider)
+    - [useGoogleNative](#usegooglenative)
     - [useResetPassword](#useresetpassword)
     - [useUserPasskeys](#useuserpasskeys)
     - [useAppSettings](#useappsettings)
@@ -585,6 +586,23 @@ Nothing to add. `TwoFactorVerifyFlow` and `PassflowFlow` show the number with a 
 - "This browser can't approve sign-ins": the approval page runs on another origin or `keyStoragePrefix`, `deviceKey` is off there, or the browser's key was reset (cleared site data). Turn approvals on again in that browser.
 - A user can turn approvals on in at most ten browsers.
 
+### Google sign-in with the browser's account picker
+
+Since 0.50.0 (with `@passflow/core` 0.47.0 and a Passflow server v0.145.0 or later), the Google button on the sign-in and sign-up forms opens the browser's own Google account picker (FedCM) and signs the user in without leaving the page. Older servers keep the redirect.
+
+- Add your page's origin to the **Authorised JavaScript origins** of the app's Google client. On an origin that is not listed, Google shows its own error instead of signing the user in. Set `googleNative={false}` on `PassflowProvider` for such a page: every Google click then redirects, as before 0.50.0.
+- Where the browser has no picker, or the user closed it once, the click redirects to Google.
+- A user whose last sign-in on this browser was with Google is offered the picker when the sign-in form opens. It never opens on its own after a sign-in landing, on an app with `bot_mode: human_only`, or once the user has started another sign-in. The last method is kept per app under `passflow_last_sign_in_method_<appId>` in `localStorage`.
+- While a Google sign-in completes, the form's other sign-in actions are refused, agent tools included.
+
+```tsx
+<PassflowProvider url={url} appId={appId} googleNative={false}>
+  {children}
+</PassflowProvider>
+```
+
+A custom form uses [useGoogleNative](#usegooglenative).
+
 ### Bot mode and WebMCP tools
 
 Since 0.30.0 (with `@passflow/core` 0.34.0 or later), the forms follow the app's bot mode from its settings:
@@ -1085,6 +1103,7 @@ The URL and the session exist only in the browser. So the server renders the flo
 | navigate | (options: NavigateOptions) => void | Navigation function (optional) (default is native window navigation) |
 | antiBotWorkerUrl | string | Same-origin URL of `@passflow/core/anti-bot-worker.js`, for the built-in human check (optional). See [Bot mode and WebMCP tools](#bot-mode-and-webmcp-tools) |
 | deviceKey | boolean | Device-key proofs at sign-in and refresh, done by `@passflow/core` (optional, default false). Read once, at mount. Needed for [Sign-in approvals (push)](#sign-in-approvals-push) |
+| googleNative | boolean | Google sign-in through the browser's account picker (optional, default true). `false` keeps the redirect for every Google click. See [Google sign-in with the browser's account picker](#google-sign-in-with-the-browsers-account-picker) |
 
 ## Form Components
 
@@ -1361,6 +1380,32 @@ const { federatedWithPopup, federatedWithRedirect } = useProvider(redirectUrl);
 |----------|------|-------------|
 | federatedWithPopup | ``(provider: Providers \| `conn_${string}`, inviteToken?: string, options?: PassflowAuthOptions) => void`` | Popup authentication function |
 | federatedWithRedirect | ``(provider: Providers \| `conn_${string}`, inviteToken?: string, options?: PassflowAuthOptions) => void`` | Redirect authentication function |
+
+### useGoogleNative
+Hook for Google sign-in through the browser's account picker in a custom form. It falls back to the Google redirect on its own after a click. See [Google sign-in with the browser's account picker](#google-sign-in-with-the-browsers-account-picker).
+
+```typescript
+const { available, autoAvailable, pending, isPending, signIn, autoSignIn, cancelAuto } = useGoogleNative(redirectUrl, createTenant);
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| redirectUrl | `string` | URL to redirect after authentication (optional) |
+| createTenant | `boolean` | Whether to create a tenant for a new user (optional) |
+
+**Returns:**
+
+| Property | Type | Description |
+|----------|------|-------------|
+| available | `boolean` | A click opens the picker. When false, `signIn` redirects |
+| autoAvailable | `boolean` | A page-open attempt may start now. Gate `autoSignIn` effects on it, not on `available` |
+| pending | `boolean` | Google has answered and the sign-in is completing; disable the form |
+| isPending | `() => boolean` | The same, read at call time; start no other sign-in while it is true |
+| signIn | `(inviteToken?: string, options?: PassflowAuthOptions) => Promise<GoogleNativeResult>` | Click path: picker, or the redirect |
+| autoSignIn | `(signal: AbortSignal) => Promise<GoogleNativeResult>` | Page-open path; never redirects |
+| cancelAuto | `() => void` | Cancels a page-open attempt that has no answer from Google yet |
+
+`GoogleNativeResult` is `signed-in`, `two-factor-required`, `email-code-required`, `failed` (with the error to show), `fallback` (the redirect has started), `dismissed` or `none`.
 
 ### useResetPassword
 Hook for resetting user password.
