@@ -420,6 +420,8 @@ const Devices = () => (useAuth().isSignedIn ? <TrustedDevices onRevoke={(id) => 
 
 Each row shows the browser and the platform (read from the device's user agent), when it was last seen, **Trusted** or **Not trusted**, and **This device** for the one the page runs on. **Revoke** on a row and **Revoke all** under the list each ask for confirmation first. That device's next sign-in asks for the second factor again.
 
+A device with sign-in approvals on shows a **Sign-in approvals** badge and **Turn off sign-in approvals**. That turns off only the approvals; the device keeps its key and stays trusted. It needs a Passflow server v0.138.0 or later.
+
 | Prop | Type | Description |
 |------|------|-------------|
 | `title` | `string` | The heading over the list. Default: `'Trusted devices'` |
@@ -427,7 +429,7 @@ Each row shows the browser and the platform (read from the device's user agent),
 
 The server has no revoke-all route, so **Revoke all** revokes one device at a time. A device the server no longer knows counts as revoked. Any other failure stops it, the message says how many devices were revoked, and the list is read again.
 
-For your own UI, `useTrustedDevices()` returns `data`, `refetch()`, `revoke(id)`, `revokeAll()`, `revokingId` (a device id, `'all'` or `null`), `revokeError`, `revokeAllResult` (`{ revoked, total }` of the last revoke-all), `isLoading` (the list read only), `isError` and `errorMessage` (both for the list read).
+For your own UI, `useTrustedDevices()` returns `data`, `refetch()`, `revoke(id)`, `revokeAll()`, `turnOffPush(id)`, `revokingId` (a device id, `'all'` or `null`), `turningOffPushId`, `revokeError` (a failed revoke or turn-off), `revokeAllResult` (`{ revoked, total }` of the last revoke-all), `isLoading` (the list read only), `isError` and `errorMessage` (both for the list read).
 
 ### User recovery (admin consoles only)
 
@@ -501,7 +503,7 @@ A user can approve a sign-in from another browser they trust. The sign-in screen
 
 - A Passflow server with web push configured: the app's settings then carry a VAPID public key (`push.webpush_vapid_public_key`).
 - The app's two-factor settings allow push approval (`push_webpush`).
-- `@passflow/core` 0.43.1 or later, which this package depends on: it signs the approvals and reads the sign-in's push status.
+- `@passflow/core` 0.46.0 or later, which this package depends on: it signs the approvals, reads the sign-in's push status and turns approvals off for a browser. Turning them off needs a Passflow server v0.138.0 or later.
 - `deviceKey` on the provider, on the page that turns approvals on and on the approval page. Core enrols the browser's device key after the user's second factor; approvals are signed with that key.
 
 **1. Turn device keys on**
@@ -554,16 +556,18 @@ The card asks for notification permission, subscribes the browser and registers 
 
 | State | What the user sees |
 |-------|--------------------|
-| Turned on | "This browser gets sign-in requests." and **Turn on again** |
+| Turned on | "This browser gets sign-in requests.", **Turn on again** and **Turn off** |
 | Not turned on yet | A short explanation and **Turn on** |
 | Notifications blocked | How to allow them, and **Try again** |
 | Needs a fresh second factor | **Confirm it's you**, after the step-up prompt was closed |
 | Browser can't do it | "This browser can't receive sign-in requests." |
 | Off for the app | "Sign-in approvals aren't turned on for this app." |
-| Ten browsers already | Approvals are on in 10 browsers, the most allowed |
+| Ten browsers already | Approvals are on in 10 browsers, the most allowed, and a list of those browsers, each with **Turn off** |
 | Email not verified | Verify the email address first |
 
 The card reads "turned on" from this browser's push subscription. If the server dropped the browser since (its key was replaced or the device removed), **Turn on again** subscribes and registers it once more; the server replaces the browser's earlier subscription.
+
+**Turn off** turns approvals off on the server for this browser and drops its push subscription. The browser keeps its device key and stays trusted. At the 10-browser limit, turning approvals off in one of the listed browsers lets this one turn on.
 
 For your own UI, `PushEnrolmentView` draws the same states from a typed `state` prop.
 

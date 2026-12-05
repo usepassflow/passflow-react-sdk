@@ -2,6 +2,21 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.48.0] - 2026-12-05
+
+Needs `@passflow/core` 0.46.0 and a Passflow server v0.138.0 or later.
+
+### Added
+
+- Sign-in approvals can be turned off for one browser. The browser keeps its device key and stays trusted.
+- `TrustedDevices` marks each device with approvals on with a **Sign-in approvals** badge and gives it **Turn off sign-in approvals**. `TrustedDevicesView` takes the badge, the action and its busy device as an optional `push` group. `useTrustedDevices()` adds `turnOffPush(id)` and `turningOffPushId`; a failure lands in `revokeError`.
+- `PushEnrolment` offers **Turn off** on a browser that is on. It turns approvals off on the server and drops the browser's push subscription. `usePushEnrolment()` returns `turnOff()`.
+- At the 10-browser limit, `PushEnrolment` lists the browsers with approvals on, each with **Turn off**. Once one is off, this browser can be turned on. `PushEnrolmentView`'s `enrolled` and `device-limit` states carry the new actions.
+
+### Fixed
+
+- A push subscription the server refuses (`error.2fa.push.subscription.invalid`) is recognised. The client used to look for `error.2fa.push.subscription_invalid`, which the server never sends.
+
 ## [0.47.0] - 2026-12-05
 
 Needs `@passflow/core` 0.43.1.
