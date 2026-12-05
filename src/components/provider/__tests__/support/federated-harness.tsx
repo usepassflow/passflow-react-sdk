@@ -126,11 +126,14 @@ export function installLandingEnvironment(options: { pathname?: string; search?:
   const exchange = deferred<HttpReply>();
   const settingsData = { ...appSettingsFixture, id: appId, pkce_enabled: true, defaults: { redirect: target } };
   // A test's own answers win over the defaults below. A promise holds the answer back until the test settles it.
-  const endpoints = new Map<string, HttpReply | Promise<HttpReply>>();
+  const endpoints = new Map<string, HttpReply | Promise<HttpReply> | ((request: HttpRequest) => HttpReply)>();
   const originalAdapter = axios.defaults.adapter;
   const reply = async (request: HttpRequest): Promise<HttpReply> => {
     requests.push(request);
-    if (endpoints.has(request.path)) return endpoints.get(request.path)!;
+    if (endpoints.has(request.path)) {
+      const answer = endpoints.get(request.path)!;
+      return typeof answer === 'function' ? answer(request) : answer;
+    }
     if (request.path === '/app/settings') return settings.promise;
     if (request.path === '/auth/pkce_exchange') return exchange.promise;
     if (request.path === '/auth/redirect/check') return { data: { redirect_url: request.body.redirect_url } };
@@ -142,7 +145,13 @@ export function installLandingEnvironment(options: { pathname?: string; search?:
   axios.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const url = new URL(config.url ?? '/', config.baseURL ?? 'https://auth.example.com');
     const body = typeof config.data === 'string' ? parseBody(config.data) : (config.data ?? {});
-    const result = await reply({ path: url.pathname, method: config.method ?? 'get', body });
+    const headers = Object.fromEntries(
+      Object.entries(config.headers?.toJSON?.() ?? config.headers ?? {}).map(([name, value]) => [
+        name.toLowerCase(),
+        String(value),
+      ]),
+    );
+    const result = await reply({ path: url.pathname, method: config.method ?? 'get', body, headers });
     const response: AxiosResponse = {
       data: result.data,
       status: result.status ?? 200,

@@ -38,6 +38,7 @@ import {
 } from '@/hooks';
 import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
 import { useEnterpriseSso } from '@/hooks/use-enterprise-sso';
+import { useFederatedStartError } from '@/hooks/use-federated-start-error';
 import { useGooglePageOpen } from '@/hooks/use-google-native';
 import type { AuthUiError, FederatedLanding, SuccessAuthRedirect } from '@/types';
 import {
@@ -191,6 +192,8 @@ const SignInFormScreen: FC<TSignIn> = ({
   });
   const passwordlessComplete = usePasswordlessComplete();
   const google = useGoogleNative(successAuthRedirect, createTenantForNewUser, federatedLanding);
+  // A social button's start: a start core could not make shows its message on the form.
+  const providerStart = useFederatedStartError();
   const [googleError, setGoogleError] = useState<AuthUiError | null>(null);
 
   /** Starts every explicit sign-in action, from the screen or an agent tool. `false`: a sign-in is in progress. */
@@ -198,6 +201,7 @@ const SignInFormScreen: FC<TSignIn> = ({
     if (google.isPending()) return false;
     google.cancelAuto();
     setGoogleError(null);
+    providerStart.clear();
     return true;
   };
 
@@ -371,6 +375,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   };
 
   const antiBot = useAntiBot(appSettings);
+  const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
 
   // An SSO connection starts like a social provider, so it carries the same redirect, scopes and invite token, plus the
   // email as the login hint.
@@ -538,7 +543,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         pendingProvider: google.pending ? Providers.google : undefined,
         onCancel: isLoading && pendingOperation === 'passkey' ? cancelPasskey : undefined,
         primaryLabel: isLoading && pendingOperation === 'password' ? 'Signing in…' : 'Sign In',
-        error: googleError ?? (isError ? error : null),
+        error: googleError ?? formError,
         forgotPassword: {
           to: forgotPasswordPath ?? routes.forgot_password.path,
           getSearch: (method) =>
@@ -563,7 +568,7 @@ const SignInFormScreen: FC<TSignIn> = ({
           if (beginExplicit()) void handlePasskey();
         },
         onProvider: (provider) => {
-          if (beginExplicit()) handleProvider(provider);
+          if (beginExplicit()) providerStart.start(() => handleProvider(provider));
         },
         ...(showSsoEntry && {
           onSso: () => {
@@ -573,6 +578,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         onReset: () => {
           reset();
           setGoogleError(null);
+          providerStart.clear();
         },
         onStartAgain: () => window.location.assign(urlWithoutParentChallenge(window.location.href)),
       }}
