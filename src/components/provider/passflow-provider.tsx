@@ -1,5 +1,9 @@
 import {
+  ANTI_BOT_FAILED_ERROR_ID,
   ANTI_BOT_HEADER_KEY,
+  ANTI_BOT_REQUIRED_ERROR_ID,
+  type AntiBotSettings,
+  type AntiBotTokenRequest,
   type ErrorPayload,
   FETCH_PRIORITY_OIDC,
   Passflow,
@@ -36,6 +40,7 @@ import {
   routes,
 } from '@/context';
 import { antiBotHostFor } from '@/hooks/anti-bot-host';
+import { useAntiBotFor } from '@/hooks/use-anti-bot';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { authRedirectErrorMessage, passwordlessSignInFailedMessage } from '@/utils/auth-error';
 import { submitFormPost } from '@/utils/form-post';
@@ -628,13 +633,26 @@ const useSessionExchangeOnMount = (
         body: JSON.stringify({ parent_challenge_id: parentChallengeId }),
       });
 
-    // A human_only app guards the exchange too: it answers 403 `anti_bot.required`, and the exchange goes once more
-    // with a token. Without one, that refusal takes the usual path.
-    const exchange = async (): Promise<Response> => {
+    // The exchange can be refused for a missing or failed human check (403 `anti_bot.required` or `anti_bot.failed`),
+    // and it goes once more with a value. A refusal that names the check (`anti_bot`) is answered for that check,
+    // whatever the app's bot mode; one that names none is a human_only app's own check. Under `prompt=none` nothing
+    // may ask the user for anything, so a check that needs a widget is not run and the refusal takes the usual path.
+    const exchange = async (promptNone: boolean): Promise<Response> => {
       const res = await send();
-      if (res.status !== 403 || !(await res.clone().text()).includes('anti_bot.required')) return res;
+      if (res.status !== 403) return res;
+      const body = (await readBody(res.clone())) as { error?: { id?: unknown }; anti_bot?: AntiBotSettings } | undefined;
+      const id = body?.error?.id;
+      const named = typeof body?.anti_bot?.provider === 'string' ? body.anti_bot : undefined;
+      let request: AntiBotTokenRequest | undefined;
+      if (named && (id === ANTI_BOT_REQUIRED_ERROR_ID || id === ANTI_BOT_FAILED_ERROR_ID)) {
+        if (promptNone && named.provider !== 'builtin') return res;
+        request = { operation: 'session.exchange', settings: { bot_mode: 'human_only', anti_bot: named } };
+      } else if (id === ANTI_BOT_REQUIRED_ERROR_ID) {
+        request = { operation: 'session.exchange' };
+      }
+      if (!request) return res;
       const antiBotToken = await currentPassflow()
-        .antiBotToken({ operation: 'session.exchange' })
+        .antiBotToken(request)
         .catch(() => undefined);
       return antiBotToken ? send(antiBotToken) : res;
     };
@@ -662,7 +680,7 @@ const useSessionExchangeOnMount = (
 
       setExchangeState('exchanging');
       try {
-        const res = await exchange();
+        const res = await exchange(meta?.oidc_prompt_none === true);
         if (res.ok) {
           if (!(await carriesAnswer(res))) showForm();
           return;
@@ -714,7 +732,7 @@ const useSessionExchangeOnMount = (
         }
 
         setExchangeState('exchanging');
-        const retry = await exchange();
+        const retry = await exchange(meta?.oidc_prompt_none === true);
         if (retry.ok) {
           if (!(await carriesAnswer(retry))) showForm();
           return;
@@ -1149,6 +1167,12 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // step-up dialog is open over it. Once it resolves (either via navigation
   // or by falling through), children mount as normal.
   const showContinuing = exchangeState === 'exchanging' || exchangeState === 'upgrade_required';
+  // While the exchange runs no form is mounted, so this is where a check the server asks of it draws. The app's
+  // settings are not needed: only a check the server names and the built-in status can appear here. Under
+  // `prompt=none` only the built-in status shows; a widget would ask the user for something.
+  const exchangeAntiBot = useAntiBotFor(passflow, null);
+  const continuingAntiBot =
+    parentMeta?.oidc_prompt_none && exchangeAntiBot?.provider !== 'builtin' ? undefined : exchangeAntiBot;
   return (
     <PassflowContext.Provider value={passflowValue}>
       <NavigationContext.Provider value={navigationValue}>
@@ -1172,7 +1196,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
               ) : (exchangeState === 'unsatisfiable' || exchangeState === 'rate_limited') && stepUpFailure ? (
                 <StepUpFailed message={stepUpFailure} testId={`exchange-${exchangeState.replace('_', '-')}`} />
               ) : showContinuing ? (
-                <ContinuingStatus appName={parentMeta?.app_name} />
+                <ContinuingStatus appName={parentMeta?.app_name} antiBot={continuingAntiBot} />
               ) : (
                 children
               )}

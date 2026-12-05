@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { type FC, type ReactNode, useState } from 'react';
+import { fn } from 'storybook/test';
+import { installFakeAntiBotVendors } from '../anti-bot/fake-vendors';
 import { ContinuingStatus } from './index';
 
 const meta = {
@@ -10,6 +13,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Installs fake vendor globals once, before the check below it mounts its widget: the catalog makes no vendor request. */
+const FakeAntiBotVendors: FC<{ children: ReactNode }> = ({ children }) => {
+  useState(() => installFakeAntiBotVendors());
+  return children;
+};
+
 /** The parent challenge named the app the user came from. */
 export const WithAppName: Story = {
   args: { appName: 'Acme Portal' },
@@ -18,4 +27,24 @@ export const WithAppName: Story = {
 /** The app name is not known yet, or the parent has none. */
 export const Generic: Story = {
   args: {},
+};
+
+/** The server asked the hand-over for the built-in check, and core is solving it. */
+export const CheckingBrowser: Story = {
+  args: { appName: 'Acme Portal', antiBot: { provider: 'builtin', solving: true } },
+};
+
+/** The server asked the hand-over for a Turnstile check: its widget draws under the line (a fake Turnstile here). */
+export const Turnstile: Story = {
+  args: {
+    appName: 'Acme Portal',
+    antiBot: { provider: 'turnstile', siteKey: 'turnstile-site-key', onReady: fn() },
+  },
+  decorators: [
+    (Story) => (
+      <FakeAntiBotVendors>
+        <Story />
+      </FakeAntiBotVendors>
+    ),
+  ],
 };
