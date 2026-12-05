@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.51.0] - 2026-12-05
+## [0.52.0] - 2026-12-06
 
 The default wording of the screens below changed. Tests that match the old text need updating.
 
@@ -24,6 +24,18 @@ The default wording of the screens below changed. Tests that match the old text 
 
 - The two-factor setup and sign-in screens take the app's logo, custom CSS and powered-by setting from the app settings the provider has loaded. The forms load nothing themselves; the hosted two-factor sign-in and setup routes load the app settings, as the other hosted routes do.
 - `UserRecoveryViewState`: `note` and `busy` on `actions`, and `warning` on `confirm`.
+
+## [0.51.0] - 2026-12-06
+
+Needs `@passflow/core` 0.48.0.
+
+### Added
+
+- Social sign-in and enterprise SSO starts pass a forced check when the app's settings carry `attack_protection.challenge: true`, which https://github.com/usepassflow/passflow/pull/693 sends. Core then POSTs the start, so a 403 that names the built-in check shows "Checking your browser…" and the start goes again once. A second refusal shows "We could not confirm you are human. Try again." Without the flag nothing changes: the start is the same GET navigation as before.
+
+### Fixed
+
+- A social start that core could not make now shows its error on the sign-in and sign-up form. Before, the user stayed on the form with no message. A failed check shows the anti-bot message, a sign-in refused by attack protection shows the server's message, and anything else shows "We couldn't start the sign-in. Try again."
 
 ## [0.50.0] - 2026-12-05
 

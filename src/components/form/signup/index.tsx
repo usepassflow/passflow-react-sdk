@@ -36,6 +36,7 @@ import {
   useSignUp,
 } from '@/hooks';
 import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
+import { useFederatedStartError } from '@/hooks/use-federated-start-error';
 import type { AuthUiError, DefaultMethod, FederatedLanding, SuccessAuthRedirect } from '@/types';
 import {
   type AuthMethods,
@@ -153,6 +154,8 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const passwordlessComplete = usePasswordlessComplete();
   // Sign-up offers the picker on a click only, never when the page opens.
   const google = useGoogleNative(successAuthRedirect, createTenantForNewUser, federatedLanding);
+  // A social button's start: a start core could not make shows its message on the form.
+  const providerStart = useFederatedStartError();
   const [googleError, setGoogleError] = useState<AuthUiError | null>(null);
 
   /** Starts every explicit sign-up action, from the screen or an agent tool. `false`: a sign-in is in progress. */
@@ -160,6 +163,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
     if (google.isPending()) return false;
     google.cancelAuto();
     setGoogleError(null);
+    providerStart.clear();
     return true;
   };
 
@@ -314,6 +318,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
   };
 
   const antiBot = useAntiBot(appSettings);
+  const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
 
   // An agent runs the same handlers as the screen. A passwordless start stays on this page, so the code can be
   // completed through the tools registered here. Disabled controls do not stop a tool, so each action checks first.
@@ -424,7 +429,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         busyLabel: 'Creating account…',
         passwordlessLabelPrefix: 'Sign Up with',
         passkeyLabel: 'Sign Up with a Passkey',
-        error: googleError ?? (isError ? error : null),
+        error: googleError ?? formError,
         footer: {
           prompt: 'Already have an account?',
           label: 'Sign In',
@@ -441,11 +446,12 @@ const SignUpFormScreen: FC<TSignUp> = ({
           if (beginExplicit()) void submitPasskey();
         },
         onProvider: (provider) => {
-          if (beginExplicit()) handleProvider(provider);
+          if (beginExplicit()) providerStart.start(() => handleProvider(provider));
         },
         onReset: () => {
           reset();
           setGoogleError(null);
+          providerStart.clear();
         },
         onStartAgain: () => window.location.assign(urlWithoutParentChallenge(window.location.href)),
       }}
