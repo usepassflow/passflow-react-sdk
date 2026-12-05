@@ -35,6 +35,7 @@ import {
   type RouterType,
   routes,
 } from '@/context';
+import { antiBotHostFor } from '@/hooks/anti-bot-host';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { authRedirectErrorMessage, passwordlessSignInFailedMessage } from '@/utils/auth-error';
 import { submitFormPost } from '@/utils/form-post';
@@ -1014,24 +1015,26 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // Rebuilt only when a field core reads changes. Settings arriving, discovery ending or an equal scopes array keep
   // the instance, and with it core's cached settings read.
   const scopesKey = instanceConfig.scopes?.join(' ');
-  const passflow = useMemo(
-    () =>
-      new Passflow({
-        ...fixedConfig,
-        ...instanceConfig,
-        parseQueryParams: landedWithAccessToken ? false : instanceConfig.parseQueryParams,
-        deferFederatedLanding: true,
-      }),
-    [
-      fixedConfig,
-      instanceConfig.url,
-      instanceConfig.appId,
-      scopesKey,
-      instanceConfig.createTenantForNewUser,
-      instanceConfig.parseQueryParams,
-      landedWithAccessToken,
-    ],
-  );
+  // The instance gets the function that answers anti-bot token requests before anything can send one: the widgets
+  // the screens mount answer them, on every app. A function the host app sets on the instance later replaces it.
+  const passflow = useMemo(() => {
+    const instance = new Passflow({
+      ...fixedConfig,
+      ...instanceConfig,
+      parseQueryParams: landedWithAccessToken ? false : instanceConfig.parseQueryParams,
+      deferFederatedLanding: true,
+    });
+    instance.setAntiBotTokenProvider(antiBotHostFor(instance).tokenFor);
+    return instance;
+  }, [
+    fixedConfig,
+    instanceConfig.url,
+    instanceConfig.appId,
+    scopesKey,
+    instanceConfig.createTenantForNewUser,
+    instanceConfig.parseQueryParams,
+    landedWithAccessToken,
+  ]);
   passflowRef.current = passflow;
   useDisposeOnReplace(passflow);
 

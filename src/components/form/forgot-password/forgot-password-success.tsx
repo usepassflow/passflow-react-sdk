@@ -1,9 +1,9 @@
 /* eslint-disable no-nested-ternary */
 /* eslint-disable complexity */
 import * as Yup from 'yup';
-import { Button } from '@/components/ui';
+import { AntiBotCheck, Button } from '@/components/ui';
 import { withHydration } from '@/hocs/with-hydration';
-import { useAppSettings, useForgotPassword } from '@/hooks';
+import { useAntiBot, useAppSettings, useForgotPassword } from '@/hooks';
 import { Wrapper } from '../wrapper';
 import '@/styles/index.css';
 import type { PassflowSendPasswordResetEmailPayload } from '@passflow/core';
@@ -16,8 +16,10 @@ const searchParamsForgotPasswordSuccessSchema = Yup.object().shape({
 });
 
 const ForgotPasswordSuccessScreen = () => {
-  const { currentStyles, loginAppTheme } = useAppSettings();
+  const { appSettings, currentStyles, loginAppTheme } = useAppSettings();
   const { fetch: refetch } = useForgotPassword();
+  // The resend sends the reset email again, which the server can ask a human check for.
+  const antiBot = useAntiBot(appSettings);
   const { get } = useUrlParams();
 
   const params = {
@@ -73,6 +75,7 @@ const ForgotPasswordSuccessScreen = () => {
         >
           Resend {params.identity === 'phone' ? 'SMS' : 'email'}
         </Button>
+        {antiBot ? <AntiBotCheck {...antiBot} /> : null}
       </div>
     </Wrapper>
   );

@@ -2,10 +2,10 @@
 import type { PassflowPasswordlessResponse, PassflowPasswordlessSignInPayload } from '@passflow/core';
 import { type FC, useEffect, useMemo, useRef, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
-import { Button, LoginScreen } from '@/components/ui';
+import { AntiBotCheck, Button, LoginScreen } from '@/components/ui';
 import { routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
-import { useAppSettings, useNavigation, usePassflow, useSignIn, useSignInEnding } from '@/hooks';
+import { useAntiBot, useAppSettings, useNavigation, usePassflow, useSignIn, useSignInEnding } from '@/hooks';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { Wrapper } from '../wrapper';
 import '@/styles/index.css';
@@ -62,8 +62,10 @@ const useResendPayload = () => {
 
 /** A link was sent and this tab has nothing to wait for: the user follows it. */
 const MagicLinkSent: FC = () => {
-  const { currentStyles, loginAppTheme } = useAppSettings();
+  const { appSettings, currentStyles, loginAppTheme } = useAppSettings();
   const { fetch: refetch } = useSignIn();
+  // The resend is a passwordless start, which the server can ask a human check for.
+  const antiBot = useAntiBot(appSettings);
   const { identity, identityValue, type, resendPayload } = useResendPayload();
 
   const onClickResendHandler = async () => {
@@ -96,6 +98,7 @@ const MagicLinkSent: FC = () => {
             Resend email
           </Button>
         )}
+        {antiBot ? <AntiBotCheck {...antiBot} /> : null}
       </div>
     </Wrapper>
   );
@@ -121,6 +124,8 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
   const { redirectUrl, type, resendPayload } = useResendPayload();
   const { ending, retry, finishSignIn } = useSignInEnding();
   const [failure, setFailure] = useState<string | null>(null);
+  // The resend is a passwordless start, which the server can ask a human check for.
+  const antiBot = useAntiBot(appSettings);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -191,6 +196,7 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
           type === 'passwordless' ? { restartKey: challengeId, busy: isResending, onResend: () => void resend() } : undefined,
         testId: 'passwordless-waiting',
       }}
+      antiBot={antiBot}
     />
   );
 };
