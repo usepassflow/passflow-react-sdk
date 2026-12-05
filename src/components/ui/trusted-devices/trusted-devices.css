@@ -109,3 +109,9 @@
   flex-wrap: wrap;
   gap: var(--passflow-spacing-2);
 }
+
+.passflow-trusted-devices__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--passflow-spacing-2);
+}

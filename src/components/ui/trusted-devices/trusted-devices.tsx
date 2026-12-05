@@ -149,28 +149,30 @@ const Devices: FC<{ state: ReadyState }> = ({ state }) => {
                     {push && device.pushApproval ? <Badge tone='push'>{push.badge}</Badge> : null}
                   </span>
                 </div>
-                {push && device.pushApproval ? (
+                <div className='passflow-trusted-devices__actions'>
+                  {push && device.pushApproval ? (
+                    <Button
+                      size='medium'
+                      variant='secondary'
+                      type='button'
+                      loading={pushBusy === device.id}
+                      disabled={locked && pushBusy !== device.id}
+                      onClick={() => push.onTurnOff(device.id)}
+                    >
+                      {push.turnOff} <VisuallyHidden>{`${device.name}, ${device.platform}`}</VisuallyHidden>
+                    </Button>
+                  ) : null}
                   <Button
                     size='medium'
-                    variant='clean'
+                    variant='secondary'
                     type='button'
-                    loading={pushBusy === device.id}
-                    disabled={locked && pushBusy !== device.id}
-                    onClick={() => push.onTurnOff(device.id)}
+                    loading={loading}
+                    disabled={locked && !loading}
+                    onClick={() => onRevoke(device.id)}
                   >
-                    {push.turnOff} <VisuallyHidden>{`${device.name}, ${device.platform}`}</VisuallyHidden>
+                    {labels.revoke} <VisuallyHidden>{`${device.name}, ${device.platform}`}</VisuallyHidden>
                   </Button>
-                ) : null}
-                <Button
-                  size='medium'
-                  variant='secondary'
-                  type='button'
-                  loading={loading}
-                  disabled={locked && !loading}
-                  onClick={() => onRevoke(device.id)}
-                >
-                  {labels.revoke} <VisuallyHidden>{`${device.name}, ${device.platform}`}</VisuallyHidden>
-                </Button>
+                </div>
               </div>
               {confirm?.target === device.id ? <Confirm confirm={confirm} busy={confirmBusy} /> : null}
             </li>

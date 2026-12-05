@@ -210,8 +210,11 @@ body {
 }
 
 .passflow-button--medium {
-  max-width: 66px;
-  width: 100%;
+  flex-shrink: 0;
+  min-width: 66px;
+  width: auto;
+  max-width: none;
+  white-space: nowrap;
   height: 32px;
   padding: 7px var(--passflow-spacing-3);
   font-size: var(--passflow-body-2);
