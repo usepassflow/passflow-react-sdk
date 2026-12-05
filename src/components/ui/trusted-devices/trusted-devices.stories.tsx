@@ -15,6 +15,7 @@ const onRevokeAll = fn();
 const onRetry = fn();
 const onConfirm = fn();
 const onCancel = fn();
+const onTurnOffPush = fn();
 
 const devices: readonly TrustedDeviceRow[] = [
   { id: 'd1', name: 'Chrome', platform: 'macOS', lastSeen: 'Last seen Dec 3, 2026', trusted: true, current: true },
@@ -72,7 +73,7 @@ const meta = {
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
   beforeEach: () => {
-    for (const mock of [onRevoke, onRevokeAll, onRetry, onConfirm, onCancel]) mock.mockClear();
+    for (const mock of [onRevoke, onRevokeAll, onRetry, onConfirm, onCancel, onTurnOffPush]) mock.mockClear();
   },
 } satisfies Meta<typeof TrustedDevicesView>;
 
@@ -209,5 +210,44 @@ export const ConfirmAll: Story = {
 
     await userEvent.click(confirm);
     await expect(onConfirm).toHaveBeenCalledTimes(1);
+  },
+};
+
+const pushDevices: readonly TrustedDeviceRow[] = devices.map((device) =>
+  device.id === 'd3' ? device : { ...device, pushApproval: true },
+);
+
+const push = { badge: 'Sign-in approvals', turnOff: 'Turn off sign-in approvals', onTurnOff: onTurnOffPush };
+
+/** Two devices get sign-in approvals: each shows a badge and an action that turns only the approvals off. */
+export const PushApprovals: Story = {
+  args: ready({ devices: pushDevices, push }),
+  play: async ({ canvasElement }) => {
+    await expectHeading(canvasElement);
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByText('Sign-in approvals')).toHaveLength(2);
+    await expect(within(canvas.getByTestId('trusted-device-d3')).queryByText('Sign-in approvals')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Turn off sign-in approvals Firefox, Windows' })).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn off sign-in approvals Safari, iOS' }));
+    await expect(onTurnOffPush).toHaveBeenCalledTimes(1);
+    await expect(onTurnOffPush).toHaveBeenLastCalledWith('d2');
+    await expect(onRevoke).not.toHaveBeenCalled();
+  },
+};
+
+/** Approvals are being turned off on one device: its action spins, every other action is disabled. */
+export const PushTurningOff: Story = {
+  args: ready({ devices: pushDevices, push: { ...push, busy: 'd2' } }),
+  play: async ({ canvasElement }) => {
+    await expectHeading(canvasElement);
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Turn off sign-in approvals Safari, iOS' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    await expect(canvas.getByRole('button', { name: 'Turn off sign-in approvals Chrome, macOS' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Revoke Safari, iOS' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Revoke all' })).toBeDisabled();
   },
 };

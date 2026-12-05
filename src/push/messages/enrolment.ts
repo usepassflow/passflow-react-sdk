@@ -12,7 +12,10 @@ export const pushEnrolmentMessages = {
   confirm: "Confirm it's you",
   enrolled: 'This browser gets sign-in requests.',
   turnOnAgain: 'Turn on again',
+  turnOff: 'Turn off',
+  turningOff: 'Turning off…',
   deviceLimit: 'Sign-in approvals are on in 10 browsers, the most allowed. Turn them off in one, then try again.',
+  browsersLabel: 'Browsers with sign-in approvals',
   tryAgain: 'Try again',
 } as const;
 
@@ -23,4 +26,5 @@ export const pushEnrolmentErrors = {
   failed: "We couldn't turn on sign-in approvals. Try again.",
   rateLimited: 'Too many tries. Wait a minute, then try again.',
   subscribeFailed: "Your browser couldn't turn on notifications. Try again.",
+  turnOffFailed: "We couldn't turn off sign-in approvals. Try again.",
 } as const;

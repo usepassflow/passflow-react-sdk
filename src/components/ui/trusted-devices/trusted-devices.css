@@ -92,7 +92,8 @@
 }
 
 .passflow-trusted-devices__badge--not-trusted,
-.passflow-trusted-devices__badge--current {
+.passflow-trusted-devices__badge--current,
+.passflow-trusted-devices__badge--push {
   color: var(--passflow-text-color);
 }
 

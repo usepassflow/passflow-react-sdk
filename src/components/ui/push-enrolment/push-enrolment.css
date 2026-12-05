@@ -46,3 +46,31 @@
   font-size: var(--passflow-body-2);
   font-weight: var(--passflow-medium);
 }
+
+.passflow-push-enrolment__browsers {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passflow-push-enrolment__browser {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--passflow-spacing-3);
+  padding: var(--passflow-spacing-2) 0;
+}
+
+.passflow-push-enrolment__browser + .passflow-push-enrolment__browser {
+  border-top: 1px solid var(--passflow-divider-color);
+}
+
+.passflow-push-enrolment__browser-name {
+  min-width: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-body-2);
+  font-weight: var(--passflow-medium);
+}

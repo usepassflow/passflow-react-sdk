@@ -22,6 +22,7 @@ const toRow = (device: TrustedDevice): TrustedDeviceRow => {
     lastSeen: `Last seen ${dateFormat.format(new Date(device.last_used_at ?? device.created_at))}`,
     trusted: device.trusted,
     current: device.current,
+    pushApproval: device.push_approval !== undefined,
   };
 };
 
@@ -45,10 +46,22 @@ export type TrustedDevicesProps = {
 /**
  * Lists the devices the signed-in user trusted to skip the second factor and
  * lets the user revoke one of them or all of them, each after a confirmation.
+ * A device with sign-in approvals on can have only those turned off.
  */
 export const TrustedDevices: FC<TrustedDevicesProps> = ({ title = 'Trusted devices', onRevoke }) => {
-  const { data, refetch, revoke, revokeAll, revokingId, revokeError, revokeAllResult, isLoading, isError } =
-    useTrustedDevices();
+  const {
+    data,
+    refetch,
+    revoke,
+    revokeAll,
+    turnOffPush,
+    revokingId,
+    turningOffPushId,
+    revokeError,
+    revokeAllResult,
+    isLoading,
+    isError,
+  } = useTrustedDevices();
   const [confirming, setConfirming] = useState<string | 'all' | null>(null);
 
   // A device someone else already removed: say so and show the list as the server has it now.
@@ -112,6 +125,12 @@ export const TrustedDevices: FC<TrustedDevicesProps> = ({ title = 'Trusted devic
       error,
       onRevoke: (id) => setConfirming(id),
       onRevokeAll: () => setConfirming('all'),
+      push: {
+        badge: 'Sign-in approvals',
+        turnOff: 'Turn off sign-in approvals',
+        onTurnOff: (id) => void turnOffPush(id),
+        busy: turningOffPushId,
+      },
     };
   })();
 

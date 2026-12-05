@@ -17,13 +17,14 @@ const turnOn = (page: Page) => page.getByRole('button', { name: 'Turn on', exact
 type BrowserState = 'supported' | 'no-push' | 'blocked' | 'deny-permission' | 'existing' | 'subscribe-fails';
 type BrowserCalls = {
   permission: number;
+  unsubscribed: number;
   registered: string[];
   subscriptions: { userVisibleOnly: boolean; key: number[] }[];
 };
 async function stubBrowser(page: Page, state: BrowserState) {
   await page.addInitScript(
     ({ state, sub }) => {
-      const calls: BrowserCalls = { permission: 0, registered: [], subscriptions: [] };
+      const calls: BrowserCalls = { permission: 0, unsubscribed: 0, registered: [], subscriptions: [] };
       Object.assign(window, { pushBrowserCalls: calls });
       if (state === 'no-push') {
         Reflect.deleteProperty(window, 'PushManager');
@@ -44,16 +45,26 @@ async function stubBrowser(page: Page, state: BrowserState) {
         },
       });
       Object.defineProperty(window, 'PushManager', { configurable: true, value: class {} });
-      const subscription = { ...sub, toJSON: () => sub };
+      let subscribed = state === 'existing';
+      const subscription = {
+        ...sub,
+        toJSON: () => sub,
+        unsubscribe: async () => {
+          calls.unsubscribed++;
+          subscribed = false;
+          return true;
+        },
+      };
       const registration = {
         pushManager: {
-          getSubscription: async () => (state === 'existing' ? subscription : null),
+          getSubscription: async () => (subscribed ? subscription : null),
           subscribe: async (options: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => {
             calls.subscriptions.push({
               userVisibleOnly: options.userVisibleOnly,
               key: Array.from(new Uint8Array(options.applicationServerKey)),
             });
             if (state === 'subscribe-fails') throw new Error('subscription refused');
+            subscribed = true;
             return subscription;
           },
         },
@@ -73,8 +84,7 @@ async function stubBrowser(page: Page, state: BrowserState) {
     { state, sub },
   );
 }
-const calls = (page: Page) =>
-  page.evaluate(() => (window as unknown as { pushBrowserCalls: BrowserCalls }).pushBrowserCalls);
+const calls = (page: Page) => page.evaluate(() => (window as unknown as { pushBrowserCalls: BrowserCalls }).pushBrowserCalls);
 async function setup(page: Page, answers: Answer[], state: BrowserState = 'supported', pushEnabled = true) {
   const session = await enrolDeviceKey(page);
   await stubBrowser(page, state);
@@ -113,6 +123,7 @@ test('Turn on registers the worker, subscribes with the decoded VAPID key and en
   expect(puts).toHaveLength(1);
   expect(await calls(page)).toEqual({
     permission: 1,
+    unsubscribed: 0,
     registered: ['/passflow-push-sw.js?approval=/push/push-approval'],
     subscriptions: [{ userVisibleOnly: true, key: vapidBytes }],
   });
@@ -124,7 +135,7 @@ for (const [status, id, message] of [
   [400, 'error.device.proof.invalid', cannot],
   [401, 'error.device.key.reused', cannot],
   [400, 'error.2fa.push.email_required', 'Verify your email address first. We email you if a sign-in is refused.'],
-  [400, 'error.2fa.push.subscription_invalid', generic],
+  [400, 'error.2fa.push.subscription.invalid', generic],
   [
     409,
     'error.2fa.push.device_limit',
@@ -216,3 +227,106 @@ for (const outcome of ['enrolled', 'still-needs-step-up', 'cancelled']) {
     }
   });
 }
+
+const devicesPath = '/v2/user/2fa/trusted-devices';
+const chromeMac =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const safariIos =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+const pushOn = { registered_at: '2026-12-01T00:00:00Z' };
+const turnOffFailed = "We couldn't turn off sign-in approvals. Try again.";
+const serverDevice = (id: string, userAgent: string, extra: object = {}) => ({
+  id,
+  user_agent: userAgent,
+  trusted: true,
+  created_at: '2026-11-01T00:00:00Z',
+  expires_at: '2027-01-01T00:00:00Z',
+  current: false,
+  ...extra,
+});
+
+/** Serves the trusted-device list and answers each push turn-off with `offAnswer`. */
+async function devicesApi(page: Page, devices: object[], offAnswer: Answer = { status: 204 }) {
+  const lists = await mockRoute(page, devicesPath, 'GET', () => ({ json: { devices } }));
+  const offs: string[] = [];
+  for (const device of devices as { id: string }[]) {
+    await mockRoute(page, `${devicesPath}/${device.id}/push`, 'DELETE', () => {
+      offs.push(device.id);
+      return offAnswer;
+    });
+  }
+  return { lists, offs };
+}
+
+test('Turn off turns approvals off for this browser on the server and unsubscribes it', async ({ page }) => {
+  const { puts } = await setup(page, [], 'existing');
+  const { offs } = await devicesApi(page, [
+    serverDevice('elsewhere', safariIos, { push_approval: pushOn }),
+    serverDevice('here', chromeMac, { current: true, push_approval: pushOn }),
+  ]);
+  await expect(page.getByRole('status')).toContainText(enrolled);
+  expect(offs).toEqual([]);
+
+  await page.getByRole('button', { name: 'Turn off', exact: true }).click();
+
+  await expect(turnOn(page)).toBeEnabled();
+  await expect(page.getByText(enrolled, { exact: true })).toHaveCount(0);
+  expect(offs).toEqual(['here']);
+  expect((await calls(page)).unsubscribed).toBe(1);
+  expect(puts).toEqual([]);
+});
+
+test('Turn off that the server refuses keeps this browser on and says so', async ({ page }) => {
+  await setup(page, [], 'existing');
+  const { offs } = await devicesApi(
+    page,
+    [serverDevice('here', chromeMac, { current: true, push_approval: pushOn })],
+    err(500, 'error.server'),
+  );
+
+  await page.getByRole('button', { name: 'Turn off', exact: true }).click();
+
+  await expect(page.getByRole('alert')).toHaveText(turnOffFailed);
+  await expect(page.getByRole('status')).toContainText(enrolled);
+  await expect(page.getByText('Test diagnostic')).toHaveCount(0);
+  expect(offs).toEqual(['here']);
+  expect((await calls(page)).unsubscribed).toBe(0);
+});
+
+test('At the device limit, turning approvals off in a listed browser lets this one turn on', async ({ page }) => {
+  const { puts } = await setup(page, [err(409, 'error.2fa.push.device_limit'), { status: 204 }]);
+  const { offs } = await devicesApi(page, [
+    serverDevice('mac', chromeMac, { push_approval: pushOn }),
+    serverDevice('phone', safariIos, { push_approval: pushOn }),
+    serverDevice('plain', chromeMac),
+  ]);
+
+  await turnOn(page).click();
+  const list = page.getByRole('list', { name: 'Browsers with sign-in approvals' });
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('status')).toContainText('Sign-in approvals are on in 10 browsers');
+
+  await page.getByRole('button', { name: 'Turn off Safari, iOS', exact: true }).click();
+  await expect(turnOn(page)).toBeEnabled();
+  expect(offs).toEqual(['phone']);
+
+  await turnOn(page).click();
+  await expect(page.getByRole('status')).toContainText(enrolled);
+  expect(puts).toHaveLength(2);
+});
+
+test('At the device limit, a refused turn-off keeps the list and says so', async ({ page }) => {
+  await setup(page, [err(409, 'error.2fa.push.device_limit')]);
+  const { offs } = await devicesApi(
+    page,
+    [serverDevice('phone', safariIos, { push_approval: pushOn })],
+    err(500, 'error.server'),
+  );
+
+  await turnOn(page).click();
+  await page.getByRole('button', { name: 'Turn off Safari, iOS', exact: true }).click();
+
+  await expect(page.getByRole('alert')).toHaveText(turnOffFailed);
+  await expect(page.getByRole('button', { name: 'Turn off Safari, iOS', exact: true })).toBeEnabled();
+  expect(offs).toEqual(['phone']);
+});

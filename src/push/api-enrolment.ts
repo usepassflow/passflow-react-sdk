@@ -72,6 +72,14 @@ const resultOf = (answer: PushHttpAnswer): PushEnrolResult => {
   return { kind: 'failed' };
 };
 
+/**
+ * Turns sign-in approvals off on one of the user's devices: the server drops its push subscription, its device key and
+ * trust stay. Rejects with the server's error.
+ */
+export const turnOffDevicePush = async (passflow: Passflow, deviceId: string): Promise<void> => {
+  await passflow.removeTrustedDevicePush(deviceId);
+};
+
 /** A device challenge answer without a challenge: a mapped server error, or this browser can't enrol. */
 const challengeFailure = (answer: PushHttpAnswer): PushEnrolResult =>
   answer.status >= 200 && answer.status < 300 ? { kind: 'cannot-enrol' } : resultOf(answer);

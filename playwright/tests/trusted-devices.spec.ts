@@ -21,7 +21,20 @@ const revokeButton = (page: Page, name: string, platform: string) =>
   page.getByRole('button', { name: `Revoke ${name}, ${platform}` });
 const revokeAllButton = (page: Page) => page.getByRole('button', { name: 'Revoke all', exact: true });
 
-const stories = ['loading', 'empty', 'list', 'busy', 'error', 'revoke-error', 'confirm-one', 'confirm-all'] as const;
+const stories = [
+  'loading',
+  'empty',
+  'list',
+  'busy',
+  'error',
+  'revoke-error',
+  'confirm-one',
+  'confirm-all',
+  'push-approvals',
+  'push-turning-off',
+] as const;
+const turnOffPushButton = (page: Page, name: string, platform: string) =>
+  page.getByRole('button', { name: `Turn off sign-in approvals ${name}, ${platform}` });
 
 const openStory = async (page: Page, name: string, dark = false) => {
   const globals = dark ? 'a11y.manual:!true;theme:Dark' : 'a11y.manual:!true';
@@ -61,7 +74,11 @@ test.describe('trusted devices stories', () => {
     await expect(rowOf(page, 'Chrome').getByText('This device')).toBeVisible();
     await expect(rowOf(page, 'Chrome').getByText('Trusted', { exact: true })).toBeVisible();
     await expect(rowOf(page, 'Firefox').getByText('Not trusted')).toBeVisible();
-    for (const [name, platform] of [['Chrome', 'macOS'], ['Safari', 'iOS'], ['Firefox', 'Windows']] as const) {
+    for (const [name, platform] of [
+      ['Chrome', 'macOS'],
+      ['Safari', 'iOS'],
+      ['Firefox', 'Windows'],
+    ] as const) {
       await expect(revokeButton(page, name, platform)).toBeEnabled();
     }
     await expect(revokeAllButton(page)).toBeEnabled();
@@ -108,9 +125,37 @@ test.describe('trusted devices stories', () => {
       name: 'Revoke every device? Each one asks for your second factor at its next sign-in.',
     });
     await expect(group.getByRole('button', { name: 'Revoke all' })).toBeFocused();
-    for (const [name, platform] of [['Chrome', 'macOS'], ['Safari', 'iOS'], ['Firefox', 'Windows']] as const) {
+    for (const [name, platform] of [
+      ['Chrome', 'macOS'],
+      ['Safari', 'iOS'],
+      ['Firefox', 'Windows'],
+    ] as const) {
       await expect(revokeButton(page, name, platform)).toBeDisabled();
     }
+  });
+
+  test('PushApprovals badges the devices with approvals on and gives only them a turn-off action', async ({ page }) => {
+    await openStory(page, 'push-approvals');
+    await expect(rowOf(page, 'Chrome').getByText('Sign-in approvals', { exact: true })).toBeVisible();
+    await expect(rowOf(page, 'Safari').getByText('Sign-in approvals', { exact: true })).toBeVisible();
+    await expect(rowOf(page, 'Firefox').getByText('Sign-in approvals', { exact: true })).toHaveCount(0);
+    await expect(turnOffPushButton(page, 'Chrome', 'macOS')).toBeEnabled();
+    await expect(turnOffPushButton(page, 'Safari', 'iOS')).toBeEnabled();
+    await expect(turnOffPushButton(page, 'Firefox', 'Windows')).toHaveCount(0);
+  });
+
+  test('PushTurningOff spins its action and disables every other one', async ({ page }) => {
+    await openStory(page, 'push-turning-off');
+    await expect(turnOffPushButton(page, 'Safari', 'iOS')).toHaveAttribute('aria-busy', 'true');
+    await expect(turnOffPushButton(page, 'Chrome', 'macOS')).toBeDisabled();
+    for (const [name, platform] of [
+      ['Chrome', 'macOS'],
+      ['Safari', 'iOS'],
+      ['Firefox', 'Windows'],
+    ] as const) {
+      await expect(revokeButton(page, name, platform)).toBeDisabled();
+    }
+    await expect(revokeAllButton(page)).toBeDisabled();
   });
 });
 
@@ -121,7 +166,7 @@ test.describe('trusted devices on an app page', () => {
     'access-control-expose-headers': 'retry-after',
     'access-control-allow-methods': 'GET, DELETE, OPTIONS',
   };
-  type Reply = { status: number; json: unknown };
+  type Reply = { status: number; json?: unknown };
 
   const chromeMac =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -145,6 +190,7 @@ test.describe('trusted devices on an app page', () => {
       trusted: true,
       created_at: '2026-11-28T08:00:00Z',
       current: false,
+      push_approval: { registered_at: '2026-12-01T00:00:00Z' },
     },
     {
       id: 'd3',
@@ -170,9 +216,13 @@ test.describe('trusted devices on an app page', () => {
       ] as const,
     );
 
-  /** Serves the device list; a DELETE answer per id overrides the default `{deleted: true}`. */
-  const devicesApi = async (page: Page, deleteReplies: Record<string, Reply> = {}) => {
+  /**
+   * Serves the device list; a DELETE answer per id overrides the default `{deleted: true}`. A DELETE of a device's
+   * `/push` turns its approvals off with 204, or answers `pushReply`.
+   */
+  const devicesApi = async (page: Page, deleteReplies: Record<string, Reply> = {}, pushReply?: Reply) => {
     const deletes: string[] = [];
+    const pushOffs: string[] = [];
     const devices = serverDevices();
     await page.route(`**${devicesPath}**`, async (route: Route) => {
       const request = route.request();
@@ -184,6 +234,18 @@ test.describe('trusted devices on an app page', () => {
       const path = new URL(request.url()).pathname;
       if (path === devicesPath && request.method() === 'GET') {
         await route.fulfill({ status: 200, headers, json: { devices } });
+        return;
+      }
+      if (path.startsWith(`${devicesPath}/`) && path.endsWith('/push') && request.method() === 'DELETE') {
+        const id = decodeURIComponent(path.slice(devicesPath.length + 1, -'/push'.length));
+        pushOffs.push(id);
+        if (!pushReply) {
+          const device = devices.find((d) => d.id === id);
+          if (device) Reflect.deleteProperty(device, 'push_approval');
+          await route.fulfill({ status: 204, headers });
+          return;
+        }
+        await route.fulfill({ status: pushReply.status, headers, json: pushReply.json });
         return;
       }
       if (path.startsWith(`${devicesPath}/`) && request.method() === 'DELETE') {
@@ -199,12 +261,12 @@ test.describe('trusted devices on an app page', () => {
       }
       await route.fulfill({ status: 501, headers, json: errorBody('error.not.mocked', 'Not mocked', 501, path) });
     });
-    return { deletes };
+    return { deletes, pushOffs };
   };
 
-  const open = async (page: Page, deleteReplies?: Record<string, Reply>) => {
+  const open = async (page: Page, deleteReplies?: Record<string, Reply>, pushReply?: Reply) => {
     await signedIn(page);
-    const recorded = await devicesApi(page, deleteReplies);
+    const recorded = await devicesApi(page, deleteReplies, pushReply);
     await page.goto(pageUrl);
     await expect(rows(page)).toHaveCount(3);
     return recorded;
@@ -236,7 +298,9 @@ test.describe('trusted devices on an app page', () => {
     const { deletes } = await open(page);
 
     await revokeButton(page, 'Safari', 'iOS').click();
-    const group = page.getByRole('group', { name: 'Revoke Safari on iOS? Its next sign-in asks for your second factor again.' });
+    const group = page.getByRole('group', {
+      name: 'Revoke Safari on iOS? Its next sign-in asks for your second factor again.',
+    });
     await expect(group).toBeVisible();
     expect(deletes).toEqual([]);
 
@@ -251,7 +315,10 @@ test.describe('trusted devices on an app page', () => {
     const { deletes } = await open(page);
 
     await revokeButton(page, 'Firefox', 'Windows').click();
-    await page.getByRole('group', { name: /^Revoke Firefox on Windows\?/ }).getByRole('button', { name: 'Cancel' }).click();
+    await page
+      .getByRole('group', { name: /^Revoke Firefox on Windows\?/ })
+      .getByRole('button', { name: 'Cancel' })
+      .click();
 
     await expect(page.getByRole('group')).toHaveCount(0);
     await expect(rows(page)).toHaveCount(3);
@@ -260,11 +327,17 @@ test.describe('trusted devices on an app page', () => {
 
   test('REQ-TD-3 a 404 answer says the device was already removed', async ({ page }) => {
     const { deletes } = await open(page, {
-      d3: { status: 404, json: errorBody('error.2fa.trusted_device.not_found', 'trusted device not found', 404, `${devicesPath}/d3`) },
+      d3: {
+        status: 404,
+        json: errorBody('error.2fa.trusted_device.not_found', 'trusted device not found', 404, `${devicesPath}/d3`),
+      },
     });
 
     await revokeButton(page, 'Firefox', 'Windows').click();
-    await page.getByRole('group', { name: /^Revoke Firefox on Windows\?/ }).getByRole('button', { name: 'Revoke', exact: true }).click();
+    await page
+      .getByRole('group', { name: /^Revoke Firefox on Windows\?/ })
+      .getByRole('button', { name: 'Revoke', exact: true })
+      .click();
 
     await expect(page.getByRole('alert')).toHaveText('This device was already removed.');
     await expect(page.getByText('trusted device not found')).toHaveCount(0);
@@ -277,7 +350,10 @@ test.describe('trusted devices on an app page', () => {
     });
 
     await revokeButton(page, 'Safari', 'iOS').click();
-    await page.getByRole('group', { name: /^Revoke Safari on iOS\?/ }).getByRole('button', { name: 'Revoke', exact: true }).click();
+    await page
+      .getByRole('group', { name: /^Revoke Safari on iOS\?/ })
+      .getByRole('button', { name: 'Revoke', exact: true })
+      .click();
 
     await expect(page.getByRole('alert')).toHaveText(tryAgainCopy);
     await expect(page.getByText('Private server diagnostic')).toHaveCount(0);
@@ -307,11 +383,47 @@ test.describe('trusted devices on an app page', () => {
     });
 
     await revokeAllButton(page).click();
-    await page.getByRole('group', { name: /^Revoke every device\?/ }).getByRole('button', { name: 'Revoke all' }).click();
+    await page
+      .getByRole('group', { name: /^Revoke every device\?/ })
+      .getByRole('button', { name: 'Revoke all' })
+      .click();
 
     await expect(page.getByRole('alert')).toHaveText('Revoked 1 of 3 devices. The rest could not be revoked. Try again.');
     await expect(rows(page)).toHaveCount(2);
     await expect(rowOf(page, 'Chrome')).toHaveCount(0);
     expect(deletes).toEqual(['d1', 'd2']);
+  });
+
+  test('turning sign-in approvals off sends DELETE of its push and keeps the device', async ({ page }) => {
+    const { deletes, pushOffs } = await open(page);
+    await expect(rowOf(page, 'Safari').getByText('Sign-in approvals', { exact: true })).toBeVisible();
+    await expect(rowOf(page, 'Chrome').getByText('Sign-in approvals', { exact: true })).toHaveCount(0);
+    await expect(turnOffPushButton(page, 'Chrome', 'macOS')).toHaveCount(0);
+
+    await turnOffPushButton(page, 'Safari', 'iOS').click();
+
+    await expect(turnOffPushButton(page, 'Safari', 'iOS')).toHaveCount(0);
+    await expect(rowOf(page, 'Safari').getByText('Sign-in approvals', { exact: true })).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(3);
+    expect(pushOffs).toEqual(['d2']);
+    expect(deletes).toEqual([]);
+  });
+
+  test('a refused turn-off asks to try again and keeps approvals on', async ({ page }) => {
+    const { pushOffs } = await open(
+      page,
+      {},
+      {
+        status: 500,
+        json: errorBody('error.server', 'Private server diagnostic', 500, `${devicesPath}/d2/push`),
+      },
+    );
+
+    await turnOffPushButton(page, 'Safari', 'iOS').click();
+
+    await expect(page.getByRole('alert')).toHaveText(tryAgainCopy);
+    await expect(page.getByText('Private server diagnostic')).toHaveCount(0);
+    await expect(turnOffPushButton(page, 'Safari', 'iOS')).toBeEnabled();
+    expect(pushOffs).toEqual(['d2']);
   });
 });
