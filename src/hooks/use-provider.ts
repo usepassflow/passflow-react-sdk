@@ -6,10 +6,12 @@ import { isValidUrl, readParentChallengeIdFromURL } from '@/utils';
 import { handOffScopes } from '@/utils/hand-off';
 import { usePassflow } from './use-passflow';
 
+/** A relative redirect resolves against the page, so only in the browser: on the server it is empty. */
 const getFullRedirectUrl = (redirectUrl?: string): string => {
   if (redirectUrl && isValidUrl(redirectUrl)) {
     return redirectUrl;
   }
+  if (typeof window === 'undefined') return '';
   return redirectUrl ? `${window.location.origin}${redirectUrl.startsWith('/') ? '' : '/'}${redirectUrl}` : '';
 };
 
@@ -18,6 +20,7 @@ const getFullRedirectUrl = (redirectUrl?: string): string => {
  * nothing else in the query, because the server refuses anything but this exact shape, an empty `redirectto=` too.
  */
 const getLoginPageLandingUrl = (appId: string, redirectUrl?: string): string => {
+  if (typeof window === 'undefined') return '';
   const { origin, pathname } = window.location;
   const target = getFullRedirectUrl(redirectUrl);
   const redirectTo = target ? `&redirectto=${encodeURIComponent(target)}` : '';
@@ -51,8 +54,15 @@ export type UseProviderProps = (
   ) => void;
 };
 
-export const useProvider: UseProviderProps = (redirectUrl, createTenant, federatedLanding = 'app') => {
-  const passflow = usePassflow();
+/**
+ * Builds the body of a federated start from the provider's context and the page URL: the redirect, scopes, tenant
+ * creation, a Simple-mode state and the URL's parent challenge. The redirect and the native Google sign-in share it.
+ */
+export const useFederatedStartPayload = (
+  redirectUrl?: string,
+  createTenant?: boolean,
+  federatedLanding: FederatedLanding = 'app',
+) => {
   const context = useContext(PassflowContext);
   const appId = context?.state.appId;
   const landsOnLoginPage =
@@ -81,6 +91,13 @@ export const useProvider: UseProviderProps = (redirectUrl, createTenant, federat
       ...payload,
       ...(loginHint ? { login_hint: loginHint } : {}),
     }) as PassflowFederatedAuthPayload;
+
+  return startPayload;
+};
+
+export const useProvider: UseProviderProps = (redirectUrl, createTenant, federatedLanding = 'app') => {
+  const passflow = usePassflow();
+  const startPayload = useFederatedStartPayload(redirectUrl, createTenant, federatedLanding);
 
   const federatedWithPopup = (
     provider: FederatedProvider,

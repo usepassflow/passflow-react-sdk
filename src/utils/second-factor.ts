@@ -55,6 +55,13 @@ export const urlCarriesAccessToken = (): boolean =>
     new URLSearchParams(window.location.hash.substring(1)).has('access_token'));
 
 /**
+ * Whether the current URL is a return with an authorization code (`?code=`), such as a federated or hosted sign-in
+ * landing. Read it before `@passflow/core` is constructed, because core takes the code and strips it.
+ */
+export const urlCarriesCode = (): boolean =>
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('code');
+
+/**
  * The app a `#tfa_token=` landing belongs to: the one the token names in `aud`. A federated return carries no `appid`,
  * and the server takes the token only under that app, so discovery (which answers with the default login app) would be
  * wrong. Read for routing only: the server checks the signature and refuses any other pairing.

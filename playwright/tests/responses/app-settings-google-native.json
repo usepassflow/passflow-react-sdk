@@ -1,0 +1,98 @@
+{
+  "id": "2uocaf41S7tOXb14wrhGTFiSErt",
+  "secret": "",
+  "active": false,
+  "name": "New App",
+  "description": "The new app",
+  "offline": true,
+  "type": "web",
+  "redirect_urls": null,
+  "origins": null,
+  "login_app_settings": null,
+  "login_app_theme": {
+    "template_type": "default",
+    "application_name": "Passflow",
+    "remove_passflow_logo": false,
+    "description": "",
+    "color_scheme": "system",
+    "light_style": {
+      "primary_color": "#0C59DD",
+      "content_color": "#1E1E1E",
+      "background_color": "#FFFFFF",
+      "background_image": "",
+      "logo_url": ""
+    },
+    "dark_style": {
+      "primary_color": "#0C59DD",
+      "content_color": "#1E1E1E",
+      "background_color": "#FFFFFF",
+      "background_image": "",
+      "logo_url": ""
+    }
+  },
+  "custom_email_templates": false,
+  "auth_strategies": [
+    {
+      "strategy": {
+        "fim_type": "google"
+      },
+      "type": "fim"
+    },
+    {
+      "strategy": {
+        "identity": "email",
+        "challenge": "password",
+        "transport": "none"
+      },
+      "type": "internal"
+    },
+    {
+      "strategy": {
+        "identity": "phone",
+        "challenge": "password",
+        "transport": "none"
+      },
+      "type": "internal"
+    },
+    {
+      "strategy": {
+        "identity": "phone",
+        "challenge": "otp",
+        "transport": "sms"
+      },
+      "type": "internal"
+    },
+    {
+      "strategy": {
+        "identity": "email",
+        "challenge": "magic_link",
+        "transport": "email"
+      },
+      "type": "internal"
+    },
+    {
+      "strategy": {},
+      "type": "passkey"
+    }
+  ],
+  "force_passwordless_login": true,
+  "pkce_enabled": false,
+  "custom_sms_messages": null,
+  "registration_allowed": true,
+  "invite_only_registration": false,
+  "passwordless_registration_allowed": true,
+  "anonymous_registration_allowed": false,
+  "create_tenant_on_registration": "",
+  "fim_merge_by_email_allowed": true,
+  "debug_otp_code_allowed": false,
+  "debug_otp_code_for_registration": "",
+  "defaults": {
+    "redirect": "http://localhost:5173/email-verification-complete"
+  },
+  "google": {
+    "client_id": "client.apps.googleusercontent.com",
+    "fedcm_active_config_url": "https://accounts.google.com/gsi/fedcm.json",
+    "fedcm_passive_config_url": "https://accounts.google.com/gsi/fedcm/passive.json",
+    "token_delivery": "json_body"
+  }
+}

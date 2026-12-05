@@ -6,10 +6,11 @@ import type {
 } from '@passflow/core';
 /* eslint-disable no-void */
 /* eslint-disable complexity */
-import { type FC, useEffect, useId, useState } from 'react';
+import { type FC, useContext, useEffect, useId, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { followParentAnswer } from '@/components/provider/passflow-provider';
 import { AntiBotCheck, Button, FieldOtp, Icon } from '@/components/ui';
+import { PassflowContext } from '@/context';
 import { useAntiBot, useAppSettings, useNavigation, usePasswordlessComplete, useSignIn, useSignInEnding } from '@/hooks';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { authRedirectErrorMessage, useUrlParams } from '@/utils';
@@ -60,6 +61,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   const { ending, retry, finishSignIn } = useSignInEnding();
   const { get, set } = useUrlParams();
   const otpId = useId();
+  const context = useContext(PassflowContext);
   const otpErrorId = `${otpId}-error`;
 
   const onChangeOTP = (value: string) => setValueOTP(value);
@@ -96,7 +98,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
         if (response) {
           // The code completed the first factor only: no tokens yet.
           if (routeToSecondFactor()) return;
-          const parentAnswer = followParentAnswer(response);
+          const parentAnswer = followParentAnswer(response, context?.state.appId);
           if (parentAnswer === 'refused') setParamsError(authRedirectErrorMessage);
           if (parentAnswer !== 'none') return;
           await finishSignIn(response.redirect_url);

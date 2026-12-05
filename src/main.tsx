@@ -1,6 +1,7 @@
 import ReactDOM from 'react-dom/client';
 import { App } from './app';
 import { AccountApp } from './dev-account';
+import { GoogleRedirectApp } from './dev-google-redirect';
 import { HostedLogin } from './dev-hosted-login';
 import { InAppSignInApp } from './dev-in-app-sign-in';
 import { PreferredMethodApp } from './dev-preferred-method';
@@ -21,7 +22,8 @@ if (!rootElement) throw new Error('Root element not found');
 // SDK's TwoFactorChallenge, /in-app a page that swaps PassflowFlow for the LoginButton on sign-in, /preferred-method
 // an app page with the SDK's TwoFactorPreferredMethodForm, /web/signout the sign-out confirmation as the hosted login
 // app mounts it, /push the sign-in approvals host with device keys on, /user-recovery an admin page with the SDK's
-// UserRecovery, /trusted-devices an app page with the SDK's TrustedDevices; everything else is the plain demo.
+// UserRecovery, /trusted-devices an app page with the SDK's TrustedDevices, /google-redirect the plain demo with the
+// browser's Google picker turned off; everything else is the plain demo.
 const { pathname } = window.location;
 const Host = pathname.startsWith('/tanstack')
   ? TanStackHostApp
@@ -45,7 +47,9 @@ const Host = pathname.startsWith('/tanstack')
                     ? UserRecoveryApp
                     : pathname.startsWith('/trusted-devices')
                       ? TrustedDevicesApp
-                      : App;
+                      : pathname.startsWith('/google-redirect')
+                        ? GoogleRedirectApp
+                        : App;
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <Host />

@@ -6,7 +6,7 @@ import type {
   PassflowSignUpPayload,
 } from '@passflow/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AuthOperation, AuthUiError } from '@/types';
+import type { AuthUiError, CredentialAuthOperation } from '@/types';
 import { authErrorFrom } from '@/utils';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
@@ -20,7 +20,7 @@ export type UseSignUpProps = () => {
    */
   fetch: (
     payload: PassflowPasskeyRegisterStartPayload | PassflowSignUpPayload | PassflowPasswordlessSignInPayload,
-    type: AuthOperation,
+    type: CredentialAuthOperation,
     options?: PassflowAuthOptions,
   ) => Promise<false | SignInOutcome | PassflowPasswordlessResponse>;
   isLoading: boolean;
@@ -72,7 +72,7 @@ export const useSignUp: UseSignUpProps = () => {
   const fetch = useCallback(
     async (
       payload: PassflowPasskeyRegisterStartPayload | PassflowSignUpPayload | PassflowPasswordlessSignInPayload,
-      type: AuthOperation,
+      type: CredentialAuthOperation,
       options?: PassflowAuthOptions,
     ): Promise<false | SignInOutcome | PassflowPasswordlessResponse> => {
       setIsLoading(true);
