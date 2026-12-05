@@ -16,11 +16,14 @@ const antiBotRequired = {
   status: 403,
 };
 
-/** Runs the exchange; the first answer is `firstAnswer`, every later one forwards to `destination`. */
-async function runExchange(firstAnswer: { data: unknown; status?: number }) {
+/** Runs the exchange; the first answers are `firstAnswer` and `later`, every later one forwards to `destination`. */
+async function runExchange(
+  firstAnswer: { data: unknown; status?: number },
+  ...later: Array<{ data: unknown; status?: number }>
+) {
   network = installLandingEnvironment({ pathname: '/web/signin', search: `?appid=${appId}&parent_challenge_id=parent-1` });
   network.endpoints.set('/oidc/requests/parent-1', { data: {}, status: 404 });
-  const answers = [firstAnswer];
+  const answers = [firstAnswer, ...later];
   const endpoints = network.endpoints;
   const get = endpoints.get.bind(endpoints);
   vi.spyOn(endpoints, 'get').mockImplementation((path: string) =>
@@ -92,5 +95,63 @@ describe('session exchange under an OIDC parent', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(exchanges()).toHaveLength(1);
     expect(network!.forwards).toEqual([]);
+  });
+
+  describe('when the server names the check to pass', () => {
+    const forced = (id: string, anti_bot?: unknown) => ({
+      data: { error: { id, message: 'Anti-bot check required', status: 403 }, ...(anti_bot ? { anti_bot } : {}) },
+      status: 403,
+    });
+
+    it.each([
+      ['required', 'error.api.anti_bot.required', { provider: 'builtin' }],
+      ['failed', 'error.api.anti_bot.failed', { provider: 'turnstile', site_key: 'forced-site-key' }],
+    ])('gets a value for the named check (%s) and sends the exchange once more with it', async (_, id, antiBot) => {
+      const token = vi.spyOn(Passflow.prototype, 'antiBotToken').mockResolvedValue('forced-token');
+      const exchanges = await runExchange(forced(id, antiBot));
+      await waitFor(() => expect(network!.forwards).toEqual([destination]));
+
+      expect(token).toHaveBeenCalledTimes(1);
+      expect(token).toHaveBeenCalledWith({
+        operation: 'session.exchange',
+        settings: { bot_mode: 'human_only', anti_bot: antiBot },
+      });
+      expect(exchanges()).toHaveLength(2);
+      expect(new Headers(exchanges()[0]!.headers).has(ANTI_BOT_HEADER_KEY)).toBe(false);
+      expect(new Headers(exchanges()[1]!.headers).get(ANTI_BOT_HEADER_KEY)).toBe('forced-token');
+      expect(exchanges()[1]!.body).toEqual(exchanges()[0]!.body);
+    });
+
+    it('stops after one resend when the server refuses the named check again', async () => {
+      const token = vi.spyOn(Passflow.prototype, 'antiBotToken').mockResolvedValue('forced-token');
+      const refusal = forced('error.api.anti_bot.failed', { provider: 'builtin' });
+      const exchanges = await runExchange(refusal, refusal);
+      await waitFor(() => expect(exchanges()).toHaveLength(2));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(exchanges()).toHaveLength(2);
+      expect(token).toHaveBeenCalledTimes(1);
+      expect(network!.forwards).toEqual([]);
+    });
+
+    it('does not resend a failed check that names nothing', async () => {
+      const token = vi.spyOn(Passflow.prototype, 'antiBotToken').mockResolvedValue('unused-token');
+      const exchanges = await runExchange(forced('error.api.anti_bot.failed'));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(token).not.toHaveBeenCalled();
+      expect(exchanges()).toHaveLength(1);
+      expect(network!.forwards).toEqual([]);
+    });
+
+    it('keeps the refusal when no value can be made for the named check', async () => {
+      const token = vi.spyOn(Passflow.prototype, 'antiBotToken').mockRejectedValue(new Error('no widget'));
+      const exchanges = await runExchange(forced('error.api.anti_bot.required', { provider: 'turnstile', site_key: 'k' }));
+      await waitFor(() => expect(token).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(exchanges()).toHaveLength(1);
+      expect(network!.forwards).toEqual([]);
+    });
   });
 });
