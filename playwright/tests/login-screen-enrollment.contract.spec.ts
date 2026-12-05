@@ -241,10 +241,10 @@ for (const story of [
     await openStory(page, story);
     const codes = ['A1B2-C3D4', 'E5F6-G7H8', 'I9J0-K1L2', 'M3N4-O5P6', 'Q7R8-S9T0', 'U1V2-W3X4', 'Y5Z6-A7B8', 'C9D0-E1F2'];
     await expect(page.getByRole('listitem')).toHaveText(codes);
-    await expect(page.getByRole('button', { name: 'Copy to Clipboard', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Copy', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeEnabled();
     const busy = story.endsWith('Busy');
-    const next = page.getByRole('button', { name: busy ? 'Finishing sign-in...' : "I've Saved These Codes", exact: true });
+    const next = page.getByRole('button', { name: busy ? 'Finishing sign-in…' : 'Continue', exact: true });
     if (busy) await expect(next).toBeDisabled();
     else await expect(next).toBeEnabled();
     await expect(page.getByRole('textbox')).toHaveCount(0);

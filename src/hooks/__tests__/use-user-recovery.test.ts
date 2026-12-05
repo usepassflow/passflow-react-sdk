@@ -323,3 +323,143 @@ describe('useUserRecovery step-up (REQ-UR-6)', () => {
     expect(onStepUpRequired).not.toHaveBeenCalled();
   });
 });
+
+describe('useUserRecovery start (REQ-UR-4)', () => {
+  it('start(reset_link) from idle sends the link at once, with no confirmation phase', async () => {
+    const client = makeClient();
+    const held = deferred<typeof resetLinkResult>();
+    client.sendResetLink.mockReturnValue(held.promise);
+    const kinds: string[] = [];
+    const { result } = renderHook(() => {
+      const recovery = useUserRecovery({ userId: 'user-1', client: client as unknown as UserRecoveryClient, appId: 'app-1' });
+      kinds.push(recovery.phase.kind);
+      return recovery;
+    });
+
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.start('reset_link');
+    });
+    await waitFor(() => expect(result.current.phase).toEqual({ kind: 'working', action: 'reset_link' }));
+    await act(async () => {
+      held.resolve(resetLinkResult);
+      await pending;
+    });
+
+    expect(result.current.phase).toEqual({ kind: 'done', action: 'reset_link', result: resetLinkResult });
+    expect(kinds).not.toContain('confirm');
+    expect(client.sendResetLink).toHaveBeenCalledTimes(1);
+    expect(client.sendResetLink).toHaveBeenCalledWith('user-1', 'app-1');
+  });
+
+  it('start(bypass_code) from idle shows the code after one request', async () => {
+    const client = makeClient();
+    const { result } = render(client);
+
+    await act(async () => {
+      await result.current.start('bypass_code');
+    });
+
+    expect(client.issueBypassCode).toHaveBeenCalledWith('user-1');
+    expect(calls(client)).toBe(1);
+    expect(result.current.phase).toEqual({ kind: 'code', result: codeResult });
+  });
+
+  it('start(clear) from idle clears after one request', async () => {
+    const client = makeClient();
+    const { result } = render(client);
+
+    await act(async () => {
+      await result.current.start('clear');
+    });
+
+    expect(calls(client)).toBe(1);
+    expect(result.current.phase).toEqual({ kind: 'done', action: 'clear', result: clearResult });
+  });
+
+  it('a refused start is failed with the error, and confirm() retries it', async () => {
+    const client = makeClient();
+    const error = await refusal(500);
+    client.issueBypassCode.mockRejectedValueOnce(error);
+    const { result } = render(client);
+
+    await act(async () => {
+      await result.current.start('bypass_code');
+    });
+    expect(result.current.phase).toEqual({ kind: 'failed', action: 'bypass_code', error });
+
+    await act(async () => {
+      await result.current.confirm();
+    });
+    expect(client.issueBypassCode).toHaveBeenCalledTimes(2);
+    expect(result.current.phase).toEqual({ kind: 'code', result: codeResult });
+  });
+
+  it('start does nothing while a confirmation is open', async () => {
+    const client = makeClient();
+    const { result } = render(client);
+    act(() => result.current.ask('clear'));
+
+    await act(async () => {
+      await result.current.start('bypass_code');
+    });
+
+    expect(calls(client)).toBe(0);
+    expect(result.current.phase).toEqual({ kind: 'confirm', action: 'clear' });
+  });
+
+  it('start does nothing while another action is in flight', async () => {
+    const client = makeClient();
+    const held = deferred<typeof resetLinkResult>();
+    client.sendResetLink.mockReturnValue(held.promise);
+    const { result } = render(client);
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.start('reset_link');
+    });
+    await waitFor(() => expect(result.current.phase.kind).toBe('working'));
+
+    await act(async () => {
+      await result.current.start('bypass_code');
+    });
+
+    expect(client.issueBypassCode).not.toHaveBeenCalled();
+    expect(result.current.phase).toEqual({ kind: 'working', action: 'reset_link' });
+    await act(async () => {
+      held.resolve(resetLinkResult);
+      await pending;
+    });
+    expect(calls(client)).toBe(1);
+  });
+
+  it('start does nothing on a result that has not been closed', async () => {
+    const client = makeClient();
+    const { result } = render(client);
+    await act(async () => {
+      await result.current.start('bypass_code');
+    });
+    expect(result.current.phase.kind).toBe('code');
+
+    await act(async () => {
+      await result.current.start('reset_link');
+    });
+
+    expect(client.sendResetLink).not.toHaveBeenCalled();
+    expect(result.current.phase).toEqual({ kind: 'code', result: codeResult });
+  });
+
+  it('ask then confirm still works after a started action was closed', async () => {
+    const client = makeClient();
+    const { result } = render(client);
+    await act(async () => {
+      await result.current.start('reset_link');
+    });
+    act(() => result.current.done());
+    expect(result.current.phase).toEqual({ kind: 'idle' });
+
+    await run(result, 'clear');
+
+    expect(client.clearSecondFactors).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(result.current.phase).toEqual({ kind: 'done', action: 'clear', result: clearResult }));
+  });
+});

@@ -7,24 +7,35 @@ const limitButtons = [
   'Turn off Safari, iOS, Last seen Nov 28, 2026',
   'Turn off Chrome, macOS, Last seen Oct 2, 2026',
 ] as const;
+// The row being turned off says so in its link; the link is locked and carries no spinner.
+const limitButtonsTurningOff = [
+  limitButtons[0],
+  'Turning off… Safari, iOS, Last seen Nov 28, 2026',
+  limitButtons[2],
+] as const;
 for (const theme of themes) {
   for (const [slug, role, text, buttons] of [
     ['checking', 'status', 'Checking this browser…', []],
-    ['unsupported', 'status', "This browser can't receive sign-in requests.", []],
-    ['unavailable', 'status', "Sign-in approvals aren't turned on for this app.", []],
-    ['idle', null, 'Get a notification in this browser', ['Turn on']],
+    ['unsupported', 'status', "This browser doesn't support sign-in approvals.", []],
+    ['unavailable', 'status', 'Sign-in approvals are off for this app.', []],
+    ['idle', null, 'Approve your sign-ins from this browser.', ['Turn on']],
     ['working', null, 'Turning on…', ['Turning on…']],
-    ['permission-denied', 'alert', 'Notifications are blocked for this site.', ['Try again']],
+    ['permission-denied', 'alert', 'This browser blocks notifications for this site.', ['Try again']],
     ['step-up', null, "Confirm it's you to turn on sign-in approvals.", ["Confirm it's you"]],
-    ['enrolled', 'status', 'This browser gets sign-in requests.', ['Turn on again', 'Turn off']],
-    ['turning-off', 'status', 'This browser gets sign-in requests.', ['Turn on again', 'Turning off…']],
-    ['turn-off-error', 'alert', "We couldn't turn off sign-in approvals.", ['Turn on again', 'Turn off']],
-    ['device-limit', 'status', 'Sign-in approvals are on in 10 browsers', limitButtons],
-    ['device-limit-turning-off', 'status', 'Sign-in approvals are on in 10 browsers', limitButtons],
+    ['enrolled', 'status', 'Sign-in approvals are on in this browser.', ['Set up again', 'Turn off']],
+    ['turning-off', 'status', 'Sign-in approvals are on in this browser.', ['Set up again', 'Turning off…']],
+    ['turn-off-error', 'alert', "We couldn't turn off sign-in approvals.", ['Set up again', 'Turn off']],
+    [
+      'device-limit',
+      'status',
+      "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.",
+      limitButtons,
+    ],
+    ['device-limit-turning-off', 'status', "You've reached the 10-browser limit.", limitButtonsTurningOff],
     ['device-limit-turn-off-error', 'alert', "We couldn't turn off sign-in approvals.", limitButtons],
-    ['device-limit-no-list', 'status', 'Sign-in approvals are on in 10 browsers', []],
+    ['device-limit-no-list', 'status', "You've reached the 10-browser limit.", []],
     ['error-retry', 'alert', "We couldn't turn on sign-in approvals.", ['Try again']],
-    ['error-no-retry', 'alert', "This browser can't be set up for sign-in approvals.", []],
+    ['error-no-retry', 'alert', "We couldn't turn on sign-in approvals in this browser.", []],
   ] as const) {
     test(`enrolment ${slug} ${theme}`, async ({ page }) => {
       const root = await openPushStory(page, 'components-pushenrolment--' + slug, theme, 'Sign-in approvals');
@@ -32,12 +43,12 @@ for (const theme of themes) {
       await expect(root.getByRole('button')).toHaveCount(buttons.length);
       for (const name of buttons) {
         const action = root.getByRole('button', { name, exact: true });
-        if (
-          name.endsWith('…') ||
-          (slug === 'device-limit-turning-off' && name === 'Turn off Safari, iOS, Last seen Nov 28, 2026')
-        ) {
+        if (slug === 'device-limit-turning-off') {
+          await expect(action).toBeDisabled();
+          await expect(action).not.toHaveAttribute('aria-busy');
+        } else if (name.endsWith('…')) {
           await expect(action).toHaveAttribute('aria-busy', 'true');
-        } else if (slug === 'turning-off' || slug === 'device-limit-turning-off') {
+        } else if (slug === 'turning-off') {
           await expect(action).toBeDisabled();
         } else {
           await expect(action).toBeEnabled();

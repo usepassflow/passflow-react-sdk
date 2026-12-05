@@ -8,11 +8,11 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 const sub = { endpoint: 'https://push.example.test/subscriptions/42', keys: { p256dh: 'p256dh-key', auth: 'auth-key' } };
 const vapidBytes = [4, ...Array.from({ length: 64 }, (_, i) => i + 128)];
 const vapid = Buffer.from(vapidBytes).toString('base64url');
-const enrolled = 'This browser gets sign-in requests.';
-const off = "Sign-in approvals aren't turned on for this app.";
-const cannot = "This browser can't be set up for sign-in approvals. Sign out, sign in again, then try again.";
-const blocked = 'Notifications are blocked for this site. Allow them in your browser settings, then try again.';
-const generic = "We couldn't turn on sign-in approvals. Try again.";
+const enrolled = 'Sign-in approvals are on in this browser.';
+const off = 'Sign-in approvals are off for this app.';
+const cannot = "We couldn't turn on sign-in approvals in this browser. Sign out and back in, then try again.";
+const blocked = 'This browser blocks notifications for this site. Allow them in the browser settings, then try again.';
+const generic = "We couldn't turn on sign-in approvals.";
 const turnOn = (page: Page) => page.getByRole('button', { name: 'Turn on', exact: true });
 type BrowserState = 'supported' | 'no-push' | 'blocked' | 'deny-permission' | 'existing' | 'subscribe-fails';
 type BrowserCalls = {
@@ -134,12 +134,12 @@ for (const [status, id, message] of [
   [400, 'error.device.key.required', cannot],
   [400, 'error.device.proof.invalid', cannot],
   [401, 'error.device.key.reused', cannot],
-  [400, 'error.2fa.push.email_required', 'Verify your email address first. We email you if a sign-in is refused.'],
+  [400, 'error.2fa.push.email_required', 'Verify your email first. We email you if you refuse a sign-in.'],
   [400, 'error.2fa.push.subscription.invalid', generic],
   [
     409,
     'error.2fa.push.device_limit',
-    'Sign-in approvals are on in 10 browsers, the most allowed. Turn them off in one, then try again.',
+    "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.",
   ],
   [501, 'error.2fa.push.not_configured', off],
   [429, 'rate', 'Too many tries. Wait a minute, then try again.'],
@@ -154,12 +154,12 @@ for (const [status, id, message] of [
   });
 }
 for (const [state, enabled, click, message] of [
-  ['no-push', true, false, "This browser can't receive sign-in requests."],
+  ['no-push', true, false, "This browser doesn't support sign-in approvals."],
   ['supported', false, false, off],
   ['existing', true, false, enrolled],
   ['blocked', true, false, blocked],
   ['deny-permission', true, true, blocked],
-  ['subscribe-fails', true, true, "Your browser couldn't turn on notifications. Try again."],
+  ['subscribe-fails', true, true, "This browser couldn't turn on notifications."],
 ] as const) {
   test(`${state}, app push ${enabled}: ${message}`, async ({ page }) => {
     const { challenges, puts } = await setup(page, [], state, enabled);
@@ -171,13 +171,13 @@ for (const [state, enabled, click, message] of [
     if (message === blocked) expect((await calls(page)).subscriptions).toEqual([]);
   });
 }
-test('Turn on again registers an enrolled browser once more', async ({ page }) => {
+test('Set up again registers an enrolled browser once more', async ({ page }) => {
   const { challenges, puts } = await setup(page, [{ status: 204 }], 'existing');
   await expect(page.getByRole('status')).toContainText(enrolled);
   expect(puts).toHaveLength(0);
-  await page.getByRole('button', { name: 'Turn on again', exact: true }).click();
+  await page.getByRole('button', { name: 'Set up again', exact: true }).click();
   await expect(page.getByRole('status')).toContainText(enrolled);
-  await expect(page.getByRole('button', { name: 'Turn on again', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Set up again', exact: true })).toBeEnabled();
   expect(challenges).toHaveLength(1);
   expect(puts).toHaveLength(1);
   expect((await calls(page)).subscriptions).toEqual([{ userVisibleOnly: true, key: vapidBytes }]);
@@ -304,7 +304,7 @@ test('At the device limit, turning approvals off in a listed browser lets this o
   await turnOn(page).click();
   const list = page.getByRole('list', { name: 'Browsers with sign-in approvals' });
   await expect(list.getByRole('listitem')).toHaveCount(2);
-  await expect(page.getByRole('status')).toContainText('Sign-in approvals are on in 10 browsers');
+  await expect(page.getByRole('status')).toContainText("You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.");
 
   await page.getByRole('button', { name: 'Turn off Safari, iOS, Last seen Nov 1, 2026', exact: true }).click();
   await expect(turnOn(page)).toBeEnabled();

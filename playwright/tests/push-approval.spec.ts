@@ -7,7 +7,7 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 const id = 'approval-row';
 const url = appOrigin + '/push/push-approval';
 const row = (state = 'pending') => info({ state, ip: '203.0.113.9', attempts_left: 3, location: 'Lisbon, Portugal' });
-const number = (page: Page) => page.getByLabel('Number from the sign-in screen');
+const number = (page: Page) => page.getByLabel('Number', { exact: true });
 const approve = (page: Page) => page.getByRole('button', { name: 'Approve', exact: true });
 const deny = (page: Page) => page.getByRole('button', { name: "This wasn't me", exact: true });
 async function open(page: Page, infos: Answer[], decisions: Answer[] = []) {
@@ -48,8 +48,8 @@ async function open(page: Page, infos: Answer[], decisions: Answer[] = []) {
   await page.goto(url + '?challenge_id=' + id);
   return { reads, writes };
 }
-const approved = 'Approved. Go back to the sign-in screen to continue. You can close this tab.';
-const denied = "Sign-in refused. If you didn't try to sign in, change your password.";
+const approved = 'Approved. Go back to your sign-in screen.';
+const denied = "Sign-in refused. If you didn't start it, change your password.";
 for (const decision of ['approve', 'deny']) {
   test(decision + ' is explicit, proof-bound and does not sign this browser in', async ({ page }) => {
     const { reads, writes } = await open(
@@ -97,17 +97,17 @@ test('three wrong numbers consume the two remaining retries and close the form',
       await expect(approve(page)).toBeDisabled();
     }
   }
-  await expect(page.getByRole('alert')).toHaveText('That was the last try. This sign-in request has ended.');
+  await expect(page.getByRole('alert')).toHaveText('No tries left. Sign in again.');
   await expect(number(page)).toHaveCount(0);
   expect(writes).toHaveLength(3);
 });
-const expired = 'This sign-in request has expired or was replaced by a newer one.';
-const cannot = "This browser can't approve sign-ins. Open the request on the browser where you turned on sign-in approvals.";
+const expired = 'This sign-in request has ended.';
+const cannot = 'Open this request in the browser where you turned on sign-in approvals.';
 const cases = [
   [410, 'error.2fa.push.expired', {}, expired],
-  [409, 'error.2fa.push.decided', { state: 'approved' }, 'This sign-in was already approved.'],
-  [409, 'error.2fa.push.decided', { state: 'denied' }, 'This sign-in was already refused.'],
-  [409, 'error.2fa.push.decided', {}, 'This sign-in request was already answered.'],
+  [409, 'error.2fa.push.decided', { state: 'approved' }, 'Sign-in already approved.'],
+  [409, 'error.2fa.push.decided', { state: 'denied' }, 'Sign-in already refused.'],
+  [409, 'error.2fa.push.decided', {}, 'Sign-in request already answered.'],
   [400, 'error.device.proof.invalid', {}, cannot],
   [401, 'error.device.key.reused', {}, cannot],
 ] as const;
@@ -151,8 +151,8 @@ for (const status of [429, 501, 503]) {
 }
 for (const [state, message] of [
   ['expired', expired],
-  ['approved', 'This sign-in was already approved.'],
-  ['denied', 'This sign-in was already refused.'],
+  ['approved', 'Sign-in already approved.'],
+  ['denied', 'Sign-in already refused.'],
 ] as const) {
   test('info already ' + state + ' does not offer a decision', async ({ page }) => {
     const { writes } = await open(page, [{ json: row(state) }]);
@@ -171,7 +171,7 @@ for (const missingId of [true, false]) {
     });
     await page.goto(url + (missingId ? '' : '?challenge_id=c1'));
     await expect(
-      page.getByText(missingId ? 'This link is missing its sign-in request.' : cannot, { exact: true }),
+      page.getByText(missingId ? "This link isn't valid." : cannot, { exact: true }),
     ).toBeVisible();
     expect(requests).toEqual([]);
   });

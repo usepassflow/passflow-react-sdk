@@ -106,7 +106,7 @@ export async function expectCodes(page: Page) {
   await expect(screen(page, 'recovery-codes')).toBeVisible();
   await expect(screen(page, 'recovery-codes').getByRole('listitem')).toHaveText(recoveryCodes);
 }
-export const finish = (page: Page) => page.getByRole('button', { name: "I've Saved These Codes", exact: true }).click();
+export const finish = (page: Page) => page.getByRole('button', { name: 'Continue', exact: true }).click();
 export async function noSetupLink(page: Page) {
   await expect(page.getByRole('link', { name: /^Set Up 2FA$/i })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Set Up 2FA$/i })).toHaveCount(0);

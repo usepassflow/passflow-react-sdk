@@ -34,9 +34,11 @@ const stories = [
   'confirm-push',
   'push-turning-off',
 ] as const;
-const confirmPushMessage = 'Turn off sign-in approvals on Safari on iOS? Only that browser can turn them on again.';
+const confirmOneMessage = "Revoke Safari on iOS? You'll need two-factor the next time you sign in there.";
+const confirmAllMessage = "Revoke all devices? You'll need two-factor the next time you sign in on each.";
+const confirmPushMessage = 'Turn off sign-in approvals for Safari on iOS? You can turn them back on only in that browser.';
 const turnOffPushButton = (page: Page, name: string, platform: string) =>
-  page.getByRole('button', { name: `Turn off sign-in approvals ${name}, ${platform}` });
+  page.getByRole('button', { name: `Turn off approvals ${name}, ${platform}` });
 
 const openStory = async (page: Page, name: string, dark = false) => {
   const globals = dark ? 'a11y.manual:!true;theme:Dark' : 'a11y.manual:!true';
@@ -58,13 +60,13 @@ test.describe('trusted devices stories', () => {
 
   test('REQ-ALL-1 Loading announces the read and offers no action', async ({ page }) => {
     await openStory(page, 'loading');
-    await expect(page.getByRole('status')).toHaveText('Loading your trusted devices...');
+    await expect(page.getByRole('status')).toHaveText('Loading…');
     await expect(page.getByRole('button')).toHaveCount(0);
   });
 
-  test('REQ-ALL-1 Empty says no device is trusted', async ({ page }) => {
+  test('REQ-ALL-1 Empty says there are no trusted devices yet', async ({ page }) => {
     await openStory(page, 'empty');
-    await expect(page.getByRole('status')).toHaveText('No device is trusted to skip the second factor.');
+    await expect(page.getByRole('status')).toHaveText('No trusted devices yet');
     await expect(page.getByRole('button')).toHaveCount(0);
   });
 
@@ -76,6 +78,19 @@ test.describe('trusted devices stories', () => {
     await expect(rowOf(page, 'Chrome').getByText('This device')).toBeVisible();
     await expect(rowOf(page, 'Chrome').getByText('Trusted', { exact: true })).toBeVisible();
     await expect(rowOf(page, 'Firefox').getByText('Not trusted')).toBeVisible();
+    // The status labels read as one line of text joined with a middle dot, not as separate badges.
+    await expect(rowOf(page, 'Chrome')).toContainText(/Trusted\s·\sThis device|This device\s·\sTrusted/);
+    const current = await rowOf(page, 'Chrome').getByText('This device').boundingBox();
+    const trusted = await rowOf(page, 'Chrome').getByText('Trusted', { exact: true }).boundingBox();
+    expect(Math.abs((current?.y ?? 0) - (trusted?.y ?? -100))).toBeLessThan(2);
+    for (const label of [
+      rowOf(page, 'Chrome').getByText('Trusted', { exact: true }),
+      rowOf(page, 'Firefox').getByText('Not trusted'),
+    ]) {
+      await expect(label).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(label).toHaveCSS('border-top-width', '0px');
+      await expect(label).toHaveCSS('padding-left', '0px');
+    }
     for (const [name, platform] of [
       ['Chrome', 'macOS'],
       ['Safari', 'iOS'],
@@ -99,14 +114,14 @@ test.describe('trusted devices stories', () => {
 
   test('REQ-ALL-1 Error shows the read failure and a retry', async ({ page }) => {
     await openStory(page, 'error');
-    await expect(page.getByRole('alert')).toHaveText('We could not load your trusted devices. Try again.');
+    await expect(page.getByRole('alert')).toHaveText("We couldn't load your devices.");
     await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled();
     await expect(list(page)).toHaveCount(0);
   });
 
   test('REQ-TD-4 RevokeError keeps the remaining devices and shows the reason', async ({ page }) => {
     await openStory(page, 'revoke-error');
-    await expect(page.getByRole('alert')).toHaveText('Revoked 1 of 3 devices. The rest could not be revoked. Try again.');
+    await expect(page.getByRole('alert')).toHaveText('Revoked 1 of 3 devices. The rest are still in the list.');
     await expect(rows(page)).toHaveCount(2);
     await expect(revokeAllButton(page)).toBeEnabled();
   });
@@ -115,7 +130,7 @@ test.describe('trusted devices stories', () => {
     await openStory(page, 'confirm-one');
     const group = page
       .getByTestId('trusted-device-d2')
-      .getByRole('group', { name: 'Revoke Safari on iOS? Its next sign-in asks for your second factor again.' });
+      .getByRole('group', { name: confirmOneMessage });
     await expect(group.getByRole('button', { name: 'Revoke', exact: true })).toBeVisible();
     await expect(group.getByRole('button', { name: 'Cancel' })).toBeVisible();
     await expect(revokeAllButton(page)).toBeDisabled();
@@ -124,7 +139,7 @@ test.describe('trusted devices stories', () => {
   test('REQ-TD-4 ConfirmAll focuses its confirm button and locks every row', async ({ page }) => {
     await openStory(page, 'confirm-all');
     const group = page.getByRole('group', {
-      name: 'Revoke every device? Each one asks for your second factor at its next sign-in.',
+      name: confirmAllMessage,
     });
     await expect(group.getByRole('button', { name: 'Revoke all' })).toBeFocused();
     for (const [name, platform] of [
@@ -311,7 +326,7 @@ test.describe('trusted devices on an app page', () => {
 
     await revokeButton(page, 'Safari', 'iOS').click();
     const group = page.getByRole('group', {
-      name: 'Revoke Safari on iOS? Its next sign-in asks for your second factor again.',
+      name: confirmOneMessage,
     });
     await expect(group).toBeVisible();
     expect(deletes).toEqual([]);
@@ -337,7 +352,7 @@ test.describe('trusted devices on an app page', () => {
     expect(deletes).toEqual([]);
   });
 
-  test('REQ-TD-3 a 404 answer says the device was already removed', async ({ page }) => {
+  test('REQ-TD-3 a 404 answer says the device is no longer in the list', async ({ page }) => {
     const { deletes } = await open(page, {
       d3: {
         status: 404,
@@ -351,7 +366,7 @@ test.describe('trusted devices on an app page', () => {
       .getByRole('button', { name: 'Revoke', exact: true })
       .click();
 
-    await expect(page.getByRole('alert')).toHaveText('This device was already removed.');
+    await expect(page.getByRole('alert')).toHaveText('This device is no longer in the list.');
     await expect(page.getByText('trusted device not found')).toHaveCount(0);
     expect(deletes).toEqual(['d3']);
   });
@@ -377,14 +392,14 @@ test.describe('trusted devices on an app page', () => {
 
     await revokeAllButton(page).click();
     const group = page.getByRole('group', {
-      name: 'Revoke every device? Each one asks for your second factor at its next sign-in.',
+      name: confirmAllMessage,
     });
     await expect(group).toBeVisible();
     expect(deletes).toEqual([]);
 
     await group.getByRole('button', { name: 'Revoke all' }).click();
 
-    await expect(page.getByText('No device is trusted to skip the second factor.')).toBeVisible();
+    await expect(page.getByText('No trusted devices yet')).toBeVisible();
     expect([...deletes].sort()).toEqual(['d1', 'd2', 'd3']);
     expect(deletes).toHaveLength(3);
   });
@@ -396,11 +411,11 @@ test.describe('trusted devices on an app page', () => {
 
     await revokeAllButton(page).click();
     await page
-      .getByRole('group', { name: /^Revoke every device\?/ })
+      .getByRole('group', { name: /^Revoke all devices\?/ })
       .getByRole('button', { name: 'Revoke all' })
       .click();
 
-    await expect(page.getByRole('alert')).toHaveText('Revoked 1 of 3 devices. The rest could not be revoked. Try again.');
+    await expect(page.getByRole('alert')).toHaveText('Revoked 1 of 3 devices. The rest are still in the list.');
     await expect(rows(page)).toHaveCount(2);
     await expect(rowOf(page, 'Chrome')).toHaveCount(0);
     expect(deletes).toEqual(['d1', 'd2']);

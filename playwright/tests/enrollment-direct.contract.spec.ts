@@ -100,7 +100,7 @@ test('TEST-D7 REQ-3 recovery codes are shown before any finishing verify request
   await land(page, 'direct');
   await showCodes(page);
   await expect(page.getByRole('textbox')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: "I've Saved These Codes", exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
   expect(http.count(paths.confirm)).toBe(1);
   expect(http.count(paths.verify)).toBe(0);
   expectReadOnly(http.requests.filter((r) => r.path !== paths.begin && r.path !== paths.confirm), 1);
@@ -160,7 +160,7 @@ test('TEST-D11 REQ-3 generic finishing failure leaves every recovery code availa
   await finish(page);
   await expectCodes(page);
   await expect(page.getByRole('alert')).toHaveText(genericCopy);
-  await expect(page.getByRole('button', { name: "I've Saved These Codes", exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
   expect(http.count(paths.verify)).toBe(1);
 });
 
