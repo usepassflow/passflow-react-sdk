@@ -1,20 +1,26 @@
-import { type FC, type FormEvent, useRef, useState } from 'react';
+import { type FC, type FormEvent, useState } from 'react';
+import { twoFactorResendLabel } from '@/utils/auth-error';
 import { Button } from '../button';
 import { FieldText } from '../fields/field-text';
 import { LoginAlert } from '../login-screen';
 import { UpgradeFactorList } from './factor-list';
+import { upgradeCodeNoticeText } from './state-mapping';
 import type { UpgradeDialogChallengeState, UpgradeFactorType } from './types';
 
 const CODE_FIELD_ID = 'passflow-upgrade-code';
 const CODE_ERROR_ID = 'passflow-upgrade-code-error';
+const CODE_NOTE_ID = 'passflow-upgrade-code-note';
 
 /**
- * The collecting view: the suggested factor, its input affordance, the
- * alternatives toggle, and the two terminal controls.
+ * The collecting view: the suggested factor, its input affordance, the line
+ * about the code that was sent, the alternatives toggle, and the terminal
+ * controls.
  *
  * Selection is reported through `onSelectFactor` before `onSubmit` ever fires —
  * architecture §13.2's late-join boundary is factor selection, not submission,
  * so the controller must learn of the choice while the user is still typing.
+ * Every pick is reported; this view keeps no record of what it reported, so a
+ * row is never a dead click.
  */
 export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
   factors,
@@ -26,13 +32,14 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
   cancelLabel = 'Cancel',
   alternativesLabel = 'Use another way',
   testId,
+  codeNotice,
+  onResend,
   onSelectFactor,
   onToggleAlternatives,
   onSubmit,
   onCancel,
 }) => {
   const [code, setCode] = useState('');
-  const reported = useRef<UpgradeFactorType | null>(null);
 
   const active = factors.find((factor) => factor.type === selected) ?? factors[0];
   // The code contract travels WITH the factor (§H12): length, charset and
@@ -42,25 +49,28 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
   const codeContract = active?.input === 'code' ? active.code : undefined;
   const needsCode = codeContract !== undefined;
   const hasAlternatives = factors.length > 1;
-
-  const report = (factor: UpgradeFactorType) => {
-    if (reported.current === factor) return;
-    reported.current = factor;
-    onSelectFactor(factor);
-  };
+  // While a code is being asked for, the answer waits: the typed code stays in the field.
+  const sending = codeNotice?.kind === 'sending' || codeNotice?.kind === 'requesting';
+  const note = codeNotice ? upgradeCodeNoticeText(codeNotice) : null;
+  const described = [note ? CODE_NOTE_ID : undefined, error ? CODE_ERROR_ID : undefined].filter(Boolean).join(' ');
 
   const choose = (factor: UpgradeFactorType) => {
     setCode('');
-    report(factor);
+    onSelectFactor(factor);
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!active) return;
+    if (!active || sending) return;
     const trimmed = code.trim();
     if (needsCode && trimmed.length === 0) return;
-    report(active.type);
+    onSelectFactor(active.type);
     onSubmit(needsCode ? trimmed : undefined);
+  };
+
+  const handleResend = () => {
+    if (busy || sending) return;
+    onResend?.();
   };
 
   return (
@@ -91,10 +101,20 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
             disabled={busy}
             isError={Boolean(error)}
             aria-invalid={Boolean(error)}
-            aria-describedby={error ? CODE_ERROR_ID : undefined}
+            aria-describedby={described || undefined}
             data-testid='upgrade-dialog-code'
             onChange={(event) => setCode(event.target.value)}
           />
+          {note ? (
+            <p
+              id={CODE_NOTE_ID}
+              role='status'
+              className='passflow-upgrade-dialog__code-note'
+              data-testid='upgrade-dialog-code-note'
+            >
+              {note}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -105,11 +125,23 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
           size='big'
           variant='primary'
           type='submit'
-          disabled={busy || !active || (needsCode && code.trim().length === 0)}
+          disabled={busy || sending || !active || (needsCode && code.trim().length === 0)}
           data-testid='upgrade-dialog-submit'
         >
           {busy ? 'Verifying…' : submitLabel}
         </Button>
+        {needsCode && onResend ? (
+          <Button
+            size='big'
+            variant='clean'
+            type='button'
+            aria-disabled={busy || sending}
+            data-testid='upgrade-dialog-resend'
+            onClick={handleResend}
+          >
+            {sending ? 'Sending…' : twoFactorResendLabel}
+          </Button>
+        ) : null}
         {hasAlternatives ? (
           <Button
             size='big'

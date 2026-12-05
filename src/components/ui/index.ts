@@ -48,6 +48,8 @@ export {
   UpgradeDialog,
   type UpgradeDialogCancelledState,
   type UpgradeDialogChallengeState,
+  type UpgradeDialogCodeNotice,
+  type UpgradeDialogCodeSent,
   type UpgradeDialogErrorKind,
   type UpgradeDialogExhaustedState,
   type UpgradeDialogFactor,
@@ -69,6 +71,8 @@ export {
   type UpgradePromptSnapshot,
   UpgradeStatus,
   type UpgradeStatusState,
+  upgradeCodeNoticeText,
   upgradeDialogDismissHandler,
+  upgradeResendErrorMessage,
 } from './upgrade-dialog';
 export * from './user-recovery';

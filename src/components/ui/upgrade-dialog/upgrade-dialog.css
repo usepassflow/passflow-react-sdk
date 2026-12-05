@@ -59,6 +59,7 @@
 }
 
 .passflow-upgrade-dialog__factor-hint,
+.passflow-upgrade-dialog__code-note,
 .passflow-upgrade-dialog__status-detail {
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-normal);

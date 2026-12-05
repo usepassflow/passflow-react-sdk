@@ -11,8 +11,10 @@
  */
 
 import { classifyUpgradeError, type UpgradeErrorKind } from '@passflow/core';
+import { twoFactorSignInMethodLabels } from '@/utils/auth-error';
 import type {
   AssuranceBar,
+  UpgradeDialogCodeNotice,
   UpgradeDialogFactor,
   UpgradeDialogState,
   UpgradeFactorCodeContract,
@@ -47,10 +49,22 @@ export type UpgradeDialogOutcome =
   | { kind: 'cancelled' }
   | { kind: 'failed'; error: unknown };
 
+/** The code last asked for, and for which factor. `phase` is the notice it reads as. */
+export type UpgradeDialogCodeSent = {
+  factor: UpgradeFactorType;
+  /** Masked address the code went to, e.g. `j***@e***.com`. */
+  sentTo?: string;
+  phase: UpgradeDialogCodeNotice['kind'];
+};
+
 export type UpgradeDialogUiState = {
   selected?: UpgradeFactorType | null;
   busy?: boolean;
   showAlternatives?: boolean;
+  /** Shown as the line under the code field while its factor is the selected one. */
+  codeSent?: UpgradeDialogCodeSent | null;
+  /** Why the last request for a new code was refused. Shown in place of the previous answer's error. */
+  resendError?: string | null;
 };
 
 export type UpgradeDialogHandlers = {
@@ -59,6 +73,8 @@ export type UpgradeDialogHandlers = {
   onSubmit: (code?: string) => void;
   onCancel: () => void;
   onDismiss: () => void;
+  /** Asks for a new code for the factor. Offered only for a factor that sends one. */
+  onResend?: (factor: UpgradeFactorType) => void;
   onRetry?: () => void;
   /** Sends the user to sign in again, from a state that offers it. */
   onSignIn?: () => void;
@@ -89,12 +105,16 @@ export type UpgradeDialogErrorKind =
   | 'rate-limited'
   | 'sign-in-required';
 
+/** Each factor is named as the sign-in screens name it. */
 export const DEFAULT_FACTOR_LABELS: Record<UpgradeFactorType, { label: string; hint?: string }> = {
-  totp: { label: 'Authenticator app', hint: 'Enter the code from your authenticator app' },
-  passkey: { label: 'Passkey', hint: 'Confirm with your device' },
-  recovery_codes: { label: 'Recovery code', hint: 'Enter one of your single-use recovery codes' },
-  email_otp: { label: 'Email code', hint: 'Enter the code we emailed you' },
-  sms_otp: { label: 'SMS code', hint: 'Enter the code we texted you' },
+  totp: { label: twoFactorSignInMethodLabels.totp, hint: 'Enter the code from your authenticator app' },
+  passkey: { label: twoFactorSignInMethodLabels.passkey, hint: 'Confirm with your device' },
+  recovery_codes: {
+    label: twoFactorSignInMethodLabels.recovery_codes,
+    hint: 'Enter one of your single-use recovery codes',
+  },
+  email_otp: { label: twoFactorSignInMethodLabels.email_otp, hint: 'Enter the code we emailed you' },
+  sms_otp: { label: twoFactorSignInMethodLabels.sms_otp, hint: 'Enter the code we texted you' },
 };
 
 const CHALLENGE_REASON = 'This action needs extra verification';
@@ -123,6 +143,32 @@ export const upgradeRateLimitedMessage = (retryAfter: number | undefined, server
   retryAfter !== undefined
     ? `Too many attempts. Try again in ${waitDuration(retryAfter)}.`
     : (serverText ?? 'Too many attempts. Try again later.');
+
+const sentTo = (line: string, address: string | undefined): string => (address ? `${line} to ${address}` : line);
+
+/**
+ * The line under the code field, or `null` when there is nothing to say yet. While a new code is being asked for it
+ * still names the code already sent.
+ */
+export const upgradeCodeNoticeText = (notice: UpgradeDialogCodeNotice): string | null => {
+  switch (notice.kind) {
+    case 'requesting':
+      return null;
+    case 'sent':
+    case 'sending':
+      return sentTo('Code sent', notice.sentTo);
+    case 'resent':
+      return sentTo('New code sent', notice.sentTo);
+    case 'unchanged':
+      return 'Your code is still on its way';
+  }
+};
+
+/** The factors whose code the server sends, so a new one can be asked for. */
+const sendsCode = (type: UpgradeFactorType): boolean => type === 'email_otp' || type === 'sms_otp';
+
+const toCodeNotice = (sent: UpgradeDialogCodeSent): UpgradeDialogCodeNotice =>
+  sent.phase === 'unchanged' || sent.phase === 'requesting' ? { kind: sent.phase } : { kind: sent.phase, sentTo: sent.sentTo };
 
 /** A six-digit numeric one-time code — the two OTP transports. */
 const OTP_CODE_CONTRACT: UpgradeFactorCodeContract = Object.freeze({
@@ -333,6 +379,19 @@ const errorMessage = (error: unknown, fallback: string): string => {
   return readString(record?.message) ?? fallback;
 };
 
+/**
+ * Why a new code was not sent. A rate limit says how long to wait; every other
+ * failure reads as one sentence, so transport text never reaches the dialog.
+ */
+export const upgradeResendErrorMessage = (error: unknown): string => {
+  const record = readRecord(error);
+  if (record && upgradeKindOf(error, record) === 'rate_limited') {
+    const retryAfter = typeof record.retryAfter === 'number' ? record.retryAfter : undefined;
+    return upgradeRateLimitedMessage(retryAfter, readString(record.message));
+  }
+  return "We couldn't send a new code. Try again later.";
+};
+
 const terminalFromError = (input: ToDialogStateInput, error: unknown): UpgradeDialogState => {
   const { handlers, testId } = input;
   switch (dialogOutcomeFromError(error)) {
@@ -498,6 +557,8 @@ export const toDialogState = (input: ToDialogStateInput): UpgradeDialogState => 
   const selected = factors.find((factor) => factor.type === ui?.selected)?.type ?? suggested.type;
   const active = factors.find((factor) => factor.type === selected);
   const busy = ui?.busy === true;
+  const codeSent = ui?.codeSent?.factor === selected ? ui.codeSent : undefined;
+  const { onResend } = handlers;
 
   if (busy && active?.input === 'none') {
     return {
@@ -515,9 +576,13 @@ export const toDialogState = (input: ToDialogStateInput): UpgradeDialogState => 
     selected,
     reason: CHALLENGE_REASON,
     busy,
-    error: previousKind === 'rejected' ? errorMessage(prompt.previousError, 'That code was not accepted. Try again.') : null,
+    error:
+      ui?.resendError ??
+      (previousKind === 'rejected' ? errorMessage(prompt.previousError, 'That code was not accepted. Try again.') : null),
     showAlternatives: ui?.showAlternatives === true,
     testId,
+    codeNotice: codeSent ? toCodeNotice(codeSent) : undefined,
+    onResend: onResend && sendsCode(selected) ? () => onResend(selected) : undefined,
     onSelectFactor: handlers.onSelectFactor,
     onToggleAlternatives: handlers.onToggleAlternatives,
     onSubmit: handlers.onSubmit,
