@@ -13,6 +13,17 @@ const stories = [
   ['ChallengeRecoveryCodeContract', 'challenge-recovery-code-contract'],
   ['ChallengeWrongCode', 'challenge-wrong-code'],
   ['ChallengeFactorNotRegistered', 'challenge-factor-not-registered'],
+  // REQ-8: delivery-code states join the catalog and accessibility audit.
+  ['ChallengeCodeSent', 'challenge-code-sent'],
+  ['ChallengeCodeSentNoAddress', 'challenge-code-sent-no-address'],
+  ['ChallengeCodeSending', 'challenge-code-sending'],
+  ['ChallengeCodeRequesting', 'challenge-code-requesting'],
+  ['ChallengeNewCodeSent', 'challenge-new-code-sent'],
+  ['ChallengeNewCodeSentNoAddress', 'challenge-new-code-sent-no-address'],
+  ['ChallengeCodeStillOnItsWay', 'challenge-code-still-on-its-way'],
+  ['ChallengeResendRefused', 'challenge-resend-refused'],
+  ['ChallengeCodeNoNote', 'challenge-code-no-note'],
+  ['ChallengeCodeFactors', 'challenge-code-factors'],
   ['ChallengeSubmitting', 'challenge-submitting'],
   ['ChallengeSingleFactor', 'challenge-single-factor'],
   ['PasskeySuggested', 'passkey-suggested'],
@@ -48,11 +59,14 @@ async function auditStory(page: Page) {
       const audit = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
       // Reject both an empty render and an audit that evaluated no passing nodes.
       await expect(page.getByRole('dialog')).toBeVisible();
-      expect(audit.passes.some(result => result.nodes.length > 0),
-        'The accessibility audit must evaluate the rendered dialog').toBe(true);
+      expect(
+        audit.passes.some((result) => result.nodes.length > 0),
+        'The accessibility audit must evaluate the rendered dialog',
+      ).toBe(true);
       return audit;
     } catch (error) {
-      const reload = error instanceof Error &&
+      const reload =
+        error instanceof Error &&
         (error.message.includes('Axe is already running') || error.message.includes('Execution context was destroyed'));
       if (!reload || attempt === 4) throw error;
       await expect(page.getByRole('dialog')).toBeVisible();
@@ -63,15 +77,18 @@ async function auditStory(page: Page) {
 
 test.describe('REQ-FR5 UpgradeDialog public story states', () => {
   for (const [name, id] of stories) {
-    test(`REQ-FR5 UpgradeDialog · ${name} · catalogued state is accessible without runtime errors`, async ({ page, request }) => {
+    test(`REQ-FR5 UpgradeDialog · ${name} · catalogued state is accessible without runtime errors`, async ({
+      page,
+      request,
+    }) => {
       const response = await request.get(`${storybookUrl}/index.json`);
       expect(response.ok()).toBe(true);
-      const index = await response.json() as {
+      const index = (await response.json()) as {
         entries: Record<string, { id: string; title: string; type: string }>;
       };
       expect(index.entries[`components-upgradedialog--${id}`]).toMatchObject({ title: storyTitle, type: 'story' });
       const errors: string[] = [];
-      page.on('pageerror', error => errors.push(error.message));
+      page.on('pageerror', (error) => errors.push(error.message));
       await openStory(page, id);
       const audit = await auditStory(page);
       expect(audit.violations, name).toEqual([]);
@@ -83,7 +100,7 @@ test.describe('REQ-FR5 UpgradeDialog public story states', () => {
     // §10.2 requires a challenge with onCancel, not the terminal Cancelled panel
     // (which has onDismiss). Audit the supported challenge without inventing a URL.
     const errors: string[] = [];
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', (error) => errors.push(error.message));
     await openStory(page, 'challenge');
     const audit = await auditStory(page);
     expect(audit.violations, 'Challenge cancel-action state').toEqual([]);
@@ -91,12 +108,13 @@ test.describe('REQ-FR5 UpgradeDialog public story states', () => {
 
     const response = await request.get(`${storybookUrl}/index.json`);
     expect(response.ok()).toBe(true);
-    const index = await response.json() as {
+    const index = (await response.json()) as {
       entries: Record<string, { title: string; type: string; name: string }>;
     };
     expect(
-      Object.values(index.entries).some(entry =>
-        entry.title === storyTitle && entry.type === 'story' && entry.name === 'Challenge Cancel'),
+      Object.values(index.entries).some(
+        (entry) => entry.title === storyTitle && entry.type === 'story' && entry.name === 'Challenge Cancel',
+      ),
       'Catalog gap (§10.2): ChallengeCancel — onCancel is a fn() spy; cancel resolves the caller cleanly. Cancelled is a different terminal state.',
     ).toBe(true);
   });
