@@ -160,14 +160,16 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
           </div>
           <LoginAlert message={state.error} />
           <LoginActionStack>
-            <Button size='big' variant='clean' type='button' disabled={state.turningOff} onClick={state.onTurnOnAgain}>
-              {copy.turnOnAgain}
-            </Button>
-            {state.onTurnOff ? (
-              <Button size='big' variant='clean' type='button' loading={state.turningOff} onClick={state.onTurnOff}>
-                {state.turningOff ? copy.turningOff : copy.turnOff}
+            <div className='passflow-push-enrolment__text-actions'>
+              <Button size='big' variant='clean' type='button' disabled={state.turningOff} onClick={state.onTurnOnAgain}>
+                {copy.turnOnAgain}
               </Button>
-            ) : null}
+              {state.onTurnOff ? (
+                <Button size='big' variant='clean' type='button' loading={state.turningOff} onClick={state.onTurnOff}>
+                  {state.turningOff ? copy.turningOff : copy.turnOff}
+                </Button>
+              ) : null}
+            </div>
           </LoginActionStack>
         </>
       );

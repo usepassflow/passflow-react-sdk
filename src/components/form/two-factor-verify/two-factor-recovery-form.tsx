@@ -111,7 +111,7 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
               ? { message: notice, tone: 'info' }
               : undefined,
         submitLabel: 'Verify',
-        busyLabel: 'Verifying...',
+        busyLabel: 'Verifying…',
         alternate: onUseAnotherWay
           ? { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: onUseAnotherWay }
           : onBack

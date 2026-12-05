@@ -48,6 +48,17 @@
   font-weight: var(--passflow-medium);
 }
 
+/*
+ * Text actions one under another. A text button's box is as tall as a filled one, so the boxes touch: their labels then
+ * sit as far apart as a text action sits under a filled button.
+ */
+.passflow-push-enrolment__text-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
 .passflow-push-enrolment__browsers {
   display: flex;
   flex-direction: column;

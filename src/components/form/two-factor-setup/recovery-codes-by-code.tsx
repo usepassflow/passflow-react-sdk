@@ -87,7 +87,7 @@ export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, reco
         canSubmit: code.length === CODE_DIGITS,
         alert: error ? { message: error, tone: 'error' } : undefined,
         submitLabel: 'Confirm',
-        busyLabel: 'Confirming...',
+        busyLabel: 'Confirming…',
         resend: canResend
           ? {
               restartKey: setupId ?? undefined,

@@ -78,7 +78,7 @@ export const TwoFactorSetupForm: FC<TwoFactorSetupFormProps> = ({ onComplete, on
         secondaryAction: backToSignIn ?? cancel,
         otherAction: codeFactor
           ? {
-              label: recovery.busy ? 'Sending code...' : twoFactorGetRecoveryCodesLabel,
+              label: recovery.busy ? 'Sending code…' : twoFactorGetRecoveryCodesLabel,
               onClick: () => void recovery.start(),
             }
           : undefined,

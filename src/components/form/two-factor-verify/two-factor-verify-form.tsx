@@ -112,7 +112,7 @@ const TwoFactorVerifyFormScreen: FC<TwoFactorVerifyFormProps> = ({
               ? { message: notice, tone: 'info' }
               : undefined,
         submitLabel: 'Verify',
-        busyLabel: 'Verifying...',
+        busyLabel: 'Verifying…',
         alternate: onUseAnotherWay
           ? { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: onUseAnotherWay }
           : onUseRecovery

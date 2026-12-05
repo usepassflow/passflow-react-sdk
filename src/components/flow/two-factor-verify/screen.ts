@@ -23,7 +23,7 @@ const TITLE = 'Two-Factor Authentication';
 
 const loadingScreen: LoginScreenProps = {
   chrome: { title: TITLE },
-  state: { kind: 'status', tone: 'working', message: 'Checking your sign-in...', testId: 'two-factor-loading' },
+  state: { kind: 'status', tone: 'working', message: 'Checking your sign-in…', testId: 'two-factor-loading' },
 };
 
 const SETUP_UNAVAILABLE = 'Two-factor authentication cannot be set up for your account here. Contact your administrator.';
@@ -175,7 +175,7 @@ export const getTwoFactorEnrollmentScreenProps = (
           primaryAction:
             screen.busy || screen.sends < TWO_FACTOR_LINK_MAX_SENDS
               ? {
-                  label: screen.busy ? 'Sending...' : screen.sent ? 'Send again' : 'Email me a setup link',
+                  label: screen.busy ? 'Sending…' : screen.sent ? 'Send again' : 'Email me a setup link',
                   busy: screen.busy,
                   onClick: () => void enrollment.sendLink(),
                 }

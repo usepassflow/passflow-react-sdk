@@ -97,7 +97,7 @@ export const TwoFactorPasskeyForm: FC<TwoFactorPasskeyFormProps> = ({
         locked,
         alert,
         actionLabel: twoFactorUsePasskeyLabel,
-        busyLabel: passkeyPhase === 'verifying' ? 'Verifying...' : twoFactorPasskeyPromptingLabel,
+        busyLabel: passkeyPhase === 'verifying' ? 'Verifying…' : twoFactorPasskeyPromptingLabel,
         alternate: onUseAnotherWay
           ? { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: onUseAnotherWay }
           : undefined,

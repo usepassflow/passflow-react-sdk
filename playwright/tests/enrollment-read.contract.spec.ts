@@ -17,7 +17,7 @@ test('TEST-B1 REQ-1 REQ-13 StrictMode waits for state before showing code or spe
   try {
     await signInToFactor(page);
     await expect(screen(page, 'loading')).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('Checking your sign-in...');
+    await expect(page.getByRole('status')).toContainText('Checking your sign-in…');
     await expect(page.getByRole('textbox', { name: /code/i })).toHaveCount(0);
     expectReadOnly(requests, 1);
     release();

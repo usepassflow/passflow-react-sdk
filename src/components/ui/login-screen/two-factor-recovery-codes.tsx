@@ -1,7 +1,7 @@
 import type { FC } from 'react';
 import { Button } from '../button';
 import { Icon } from '../icon';
-import { LoginActionStack, LoginAlert } from './shared';
+import { LoginActionStack, LoginAlert, LoginCard } from './shared';
 import type { LoginTwoFactorRecoveryCodesState } from './types';
 
 /** The recovery codes, shown once. They stay on screen through a failed `onContinue`, so they are not lost. */
@@ -20,7 +20,7 @@ export const LoginTwoFactorRecoveryCodes: FC<LoginTwoFactorRecoveryCodesState> =
   onContinue,
 }) => (
   <div className='passflow-form' data-testid={testId} aria-busy={busy}>
-    <div className='passflow-form-container'>
+    <LoginCard centered>
       <div className='passflow-2fa-notice' role='note'>
         <Icon size='small' id='info-circle' type='general' matchTextColor decorative />
         <span className='passflow-2fa-notice-text'>{warning}</span>
@@ -43,7 +43,7 @@ export const LoginTwoFactorRecoveryCodes: FC<LoginTwoFactorRecoveryCodesState> =
         ) : null}
       </div>
       <LoginAlert message={error} />
-    </div>
+    </LoginCard>
     <LoginActionStack>
       <Button size='big' variant='primary' type='button' disabled={busy} onClick={onContinue}>
         {busy ? busyLabel : continueLabel}

@@ -154,7 +154,7 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
         locked,
         alert,
         submitLabel: 'Verify',
-        busyLabel: 'Verifying...',
+        busyLabel: 'Verifying…',
         alternate: onUseAnotherWay
           ? { prompt: twoFactorUseAnotherWayPrompt, label: twoFactorUseAnotherWayLabel, onClick: onUseAnotherWay }
           : undefined,

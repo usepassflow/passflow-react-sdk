@@ -20,7 +20,7 @@ const passkey = (overrides: Partial<LoginTwoFactorPasskeyState> = {}): LoginScre
     trustDevice: { label: 'Trust this device', checked: false, onChange: handlers.onTrustDevice },
     phase: 'idle',
     actionLabel: 'Use your passkey',
-    busyLabel: 'Waiting for your passkey...',
+    busyLabel: 'Waiting for your passkey…',
     alternate: { prompt: "Can't use this method?", label: 'Use another way', onClick: handlers.onAlternate },
     testId: 'two-factor-passkey',
     onAction: handlers.onAction,
@@ -64,7 +64,7 @@ export const Prompting: Story = {
   args: passkey({ phase: 'prompting' }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const action = canvas.getByRole('button', { name: 'Waiting for your passkey...' });
+    const action = canvas.getByRole('button', { name: 'Waiting for your passkey…' });
     await expect(action).toHaveAttribute('aria-busy', 'true');
     action.focus();
     await userEvent.keyboard('{Enter}');
@@ -77,10 +77,10 @@ export const Prompting: Story = {
 
 /** The server is checking the passkey: everything stays locked. */
 export const Verifying: Story = {
-  args: passkey({ phase: 'verifying', busyLabel: 'Verifying...' }),
+  args: passkey({ phase: 'verifying', busyLabel: 'Verifying…' }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Verifying...' })).toHaveAttribute('aria-disabled', 'true');
+    await expect(canvas.getByRole('button', { name: 'Verifying…' })).toHaveAttribute('aria-disabled', 'true');
     await expect(canvas.getByRole('switch', { name: 'Trust this device' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Use another way' })).toBeDisabled();
   },

@@ -91,7 +91,7 @@ for (const story of codeStories) {
     } else if (busy) {
       await expect(code).toBeDisabled();
       await expect(trust).toBeDisabled();
-      await expect(page.getByRole('button', { name: 'Verifying...', exact: true })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Verifying…', exact: true })).toBeDisabled();
       await expect(alternate).toBeDisabled();
     } else {
       await expect(code).toBeEnabled();
@@ -149,7 +149,7 @@ for (const story of [
   test(`TEST-S1 REQ-3 REQ-19 LoginScreen · ${story} · requests setup only through its start action`, async ({ page }) => {
     await openStory(page, story);
     const busy = story.endsWith('Busy');
-    const start = page.getByRole('button', { name: busy ? 'Loading...' : 'Get Started', exact: true });
+    const start = page.getByRole('button', { name: busy ? 'Loading…' : 'Get Started', exact: true });
     const back = page.getByRole('button', { name: story.endsWith('Cancel') ? 'Cancel' : 'Back to sign in', exact: true });
     await expect(start).toBeVisible();
     await expect(back).toBeVisible();
@@ -209,7 +209,7 @@ for (const story of [
     }
     if (story.endsWith('Busy')) {
       await expect(code).toBeDisabled();
-      await expect(page.getByRole('button', { name: 'Confirming...', exact: true })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Confirming…', exact: true })).toBeDisabled();
       await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeDisabled();
     } else {
       await expect(code).toBeEnabled();
@@ -260,7 +260,7 @@ for (const story of [
     await openStory(page, story);
     await expect(page.getByRole('textbox')).toHaveCount(0);
     if (story === 'StatusWorking') {
-      await expect(page.getByRole('status').filter({ hasText: 'Checking your sign-in...' })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Checking your sign-in…' })).toBeVisible();
       await expect(page.getByRole('button')).toHaveCount(0);
     } else if (story === 'StatusSignedIn') {
       await expect(page.getByText("You're signed in", { exact: true })).toBeVisible();
@@ -268,7 +268,7 @@ for (const story of [
     } else {
       const back = page.getByRole('button', { name: 'Back to sign in', exact: true });
       if (story === 'StatusBusyPrimary') {
-        await expect(page.getByRole('button', { name: 'Sending...', exact: true })).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Sending…', exact: true })).toBeDisabled();
         await expect(back).toBeDisabled();
       } else {
         await expect(back).toBeEnabled();

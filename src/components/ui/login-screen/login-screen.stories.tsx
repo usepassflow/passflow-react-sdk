@@ -1437,7 +1437,7 @@ const twoFactorCommon = {
   trustDevice: { label: 'Trust this device', checked: false, onChange: handlers.onTrustDevice },
   canSubmit: false,
   submitLabel: 'Verify',
-  busyLabel: 'Verifying...',
+  busyLabel: 'Verifying…',
   testId: 'two-factor-code',
   onCodeChange: handlers.onTwoFactorCodeChange,
   onSubmit: handlers.onTwoFactorSubmit,
@@ -1517,7 +1517,7 @@ export const TwoFactorCodeTotpBusy: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('textbox', { name: 'Verification code' })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Verifying...' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Verifying…' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Use recovery code' })).toBeDisabled();
   },
 };
@@ -1595,7 +1595,7 @@ export const TwoFactorCodeRecoveryBusy: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('textbox', { name: 'Recovery Code' })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Verifying...' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Verifying…' })).toBeDisabled();
   },
 };
 
@@ -1688,7 +1688,7 @@ export const TwoFactorSetupStartBusy: Story = {
   args: setupStart({ busy: true }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Loading...' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Loading…' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: twoFactorBackToSignInLabel })).toBeDisabled();
   },
 };
@@ -1785,7 +1785,7 @@ export const TwoFactorSetupCodeBusy: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('textbox')).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Confirming...' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Confirming…' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: twoFactorBackToSignInLabel })).toBeDisabled();
   },
 };
@@ -1933,7 +1933,7 @@ export const StatusWorking: Story = {
   args: enrollmentScreen({ kind: 'loading' }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent('Checking your sign-in...');
+    await expect(canvas.getByRole('status')).toHaveTextContent('Checking your sign-in…');
     await expect(canvas.queryByRole('button')).toBeNull();
   },
 };
@@ -1953,7 +1953,7 @@ export const StatusBusyPrimary: Story = {
   args: enrollmentScreen({ kind: 'email_link', sent: false, sends: 1, busy: true }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Sending...' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Sending…' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: twoFactorBackToSignInLabel })).toBeDisabled();
   },
 };
