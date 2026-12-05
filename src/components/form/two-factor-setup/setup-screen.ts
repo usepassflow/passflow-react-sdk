@@ -158,7 +158,7 @@ export const getTwoFactorRecoveryCodesScreen = ({
   },
   state: {
     kind: 'two-factor-recovery-codes',
-    warning: "Each code works once. You won't see this list again.",
+    warning: "Save these codes. Each works once, and you won't see them again.",
     codes,
     copyLabel: 'Copy',
     downloadLabel: 'Download',

@@ -35,12 +35,36 @@ const COPY: Record<UserRecoveryAction, { label: string; description: string }> =
     description: 'Lets the user set up a new authenticator app. Works for 24 hours and removes their trusted devices.',
   },
   clear: {
-    label: 'Recover two-factor',
-    description: 'The user will set up two-factor again at their next sign-in. Passkeys stay.',
+    label: 'Reset two-factor',
+    description:
+      'Removes their authenticator app, recovery codes and trusted devices. They set up two-factor again at their next sign-in. Passkeys stay.',
   },
   bypass_code: {
     label: 'Create a one-time code',
     description: 'Lets the user sign in once without two-factor, within 15 minutes.',
+  },
+};
+
+type Confirmation = { message: string; warning: string; confirmLabel: string; tone: 'warning' | 'default' };
+
+const CONFIRM: Record<UserRecoveryAction, Confirmation> = {
+  reset_link: {
+    message: 'Email this user a reset link?',
+    warning: 'This removes their trusted devices.',
+    confirmLabel: 'Email link',
+    tone: 'default',
+  },
+  clear: {
+    message: 'Reset two-factor for this user?',
+    warning: 'This removes their authenticator app, recovery codes and trusted devices.',
+    confirmLabel: 'Reset',
+    tone: 'warning',
+  },
+  bypass_code: {
+    message: 'Create a one-time code for this user?',
+    warning: 'The code signs them in once without two-factor.',
+    confirmLabel: 'Create code',
+    tone: 'default',
   },
 };
 
@@ -91,10 +115,10 @@ const copyToClipboard = async (text: string): Promise<boolean> => {
 
 /**
  * Lets an administrator help a user who lost their second factor: email a reset
- * link, recover two-factor, or create a one-time code. The reset link and the
- * one-time code run on the first click. Recovering two-factor asks first,
- * because it removes the user's authenticator app, recovery codes and trusted
- * devices.
+ * link, reset two-factor, or create a one-time code. Every action asks for
+ * confirmation in place before it runs. Resetting two-factor confirms with a
+ * red button, because it removes the user's authenticator app, recovery codes
+ * and trusted devices.
  *
  * **Admin consoles only.** Mount it only in an operator's own admin console,
  * behind the operator's admin sign-in, with a client that carries an admin
@@ -109,7 +133,7 @@ export const UserRecovery: FC<UserRecoveryProps> = ({
   onStepUpRequired,
   onComplete,
 }) => {
-  const { phase, ask, start, cancel, confirm, done } = useUserRecovery({ userId, client, appId, onStepUpRequired });
+  const { phase, ask, cancel, confirm, done } = useUserRecovery({ userId, client, appId, onStepUpRequired });
 
   const [copyResult, setCopyResult] = useState<'copied' | 'failed' | null>(null);
   const copyCode = async (code: string) => setCopyResult((await copyToClipboard(code)) ? 'copied' : 'failed');
@@ -125,7 +149,7 @@ export const UserRecovery: FC<UserRecoveryProps> = ({
     if (phase.kind === 'code') onCompleteRef.current?.('bypass_code');
   }, [phase]);
 
-  const actionsState = (busy: UserRecoveryAction | null): UserRecoveryViewState => {
+  const actionsState = (): UserRecoveryViewState => {
     const actions: UserRecoveryActionView[] = (['reset_link', 'clear', 'bypass_code'] as const)
       .filter((action) => action !== 'reset_link' || Boolean(appId))
       .map((action) => ({ action, ...COPY[action] }));
@@ -133,28 +157,20 @@ export const UserRecovery: FC<UserRecoveryProps> = ({
       kind: 'actions',
       label: 'Recovery actions',
       note: "Confirm the user's identity first.",
-      busy,
       actions,
-      onAction: (action) => {
-        if (action === 'clear') ask(action);
-        else void start(action);
-      },
+      onAction: ask,
     };
   };
 
   const state = ((current: UserRecoveryPhase): UserRecoveryViewState => {
     switch (current.kind) {
       case 'idle':
-        return actionsState(null);
+        return actionsState();
       case 'confirm':
       case 'working':
-        // Only recovering two-factor has a confirmation; the other two actions stay on the list while they run.
-        if (current.action !== 'clear') return actionsState(current.kind === 'working' ? current.action : null);
         return {
           kind: 'confirm',
-          message: 'Recover two-factor for this user?',
-          warning: 'This removes their authenticator app, recovery codes and trusted devices.',
-          confirmLabel: 'Recover',
+          ...CONFIRM[current.action],
           cancelLabel: 'Cancel',
           busy: current.kind === 'working',
           onConfirm: () => void confirm(),

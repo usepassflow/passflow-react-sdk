@@ -438,11 +438,11 @@ For your own UI, `useTrustedDevices()` returns `data`, `refetch()`, `revoke(id)`
 
 `UserRecovery` lets an administrator help a user who lost their second factor. Above the actions it says "Confirm the user's identity first." It offers three actions:
 
-- **Email a reset link** acts on the first click. The link lets the user set up a new authenticator app, works for 24 hours and removes their trusted devices. When the link could not be emailed, the card shows a failure with **Back**.
-- **Recover two-factor** asks first. It removes the user's authenticator app, recovery codes and trusted devices, and the user sets up two-factor again at their next sign-in. Passkeys stay.
-- **Create a one-time code** acts on the first click. The one-time code lets the user sign in once without two-factor, within 15 minutes. It is shown once, with **Copy**.
+- **Email a reset link**. The link lets the user set up a new authenticator app, works for 24 hours and removes their trusted devices. When the link could not be emailed, the card shows a failure with **Back**.
+- **Reset two-factor**. It removes the user's authenticator app, recovery codes and trusted devices, and the user sets up two-factor again at their next sign-in. Passkeys stay.
+- **Create a one-time code**. The one-time code lets the user sign in once without two-factor, within 15 minutes. It is shown once, with **Copy**.
 
-While an action runs, every action is disabled. A failure that trying again can fix shows **Try again** and **Back**; any other failure shows **Back** only.
+Every action asks for confirmation first, in the same card: a question, one line on what the action does, a confirm button and **Cancel**. The confirm buttons read **Email link**, **Reset** and **Create code**; **Reset** is red. While the confirmed action runs, the confirm button shows progress and **Cancel** is disabled. A failure that trying again can fix shows **Try again** and **Back**; any other failure shows **Back** only.
 
 ```tsx
 import { createUserRecoveryClient, UserRecovery } from '@passflow/react';

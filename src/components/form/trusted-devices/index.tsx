@@ -127,7 +127,7 @@ export const TrustedDevices: FC<TrustedDevicesProps> = ({ title = 'Trusted devic
     }
     const error = revokeErrorMessage(revokeError, revokeAllResult);
     if (data.length === 0 && error === null) {
-      return { kind: 'empty', message: 'No trusted devices yet' };
+      return { kind: 'empty', message: 'No trusted devices yet.' };
     }
     return {
       kind: 'ready',

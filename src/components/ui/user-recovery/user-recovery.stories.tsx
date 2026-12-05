@@ -28,8 +28,9 @@ const actions = (busy: UserRecoveryActionKind | null = null): UserRecoveryViewPr
       },
       {
         action: 'clear',
-        label: 'Recover two-factor',
-        description: 'The user will set up two-factor again at their next sign-in. Passkeys stay.',
+        label: 'Reset two-factor',
+        description:
+          'Removes their authenticator app, recovery codes and trusted devices. They set up two-factor again at their next sign-in. Passkeys stay.',
       },
       {
         action: 'bypass_code',
@@ -41,13 +42,28 @@ const actions = (busy: UserRecoveryActionKind | null = null): UserRecoveryViewPr
   },
 });
 
-const confirm = (message: string, warning: string, confirmLabel: string, busy = false): UserRecoveryViewProps => ({
+const confirm = (
+  message: string,
+  warning: string,
+  confirmLabel: string,
+  options: { busy?: boolean; tone?: 'warning' | 'default' } = {},
+): UserRecoveryViewProps => ({
   title: TITLE,
-  state: { kind: 'confirm', message, warning, confirmLabel, cancelLabel: 'Cancel', busy, onConfirm, onCancel },
+  state: {
+    kind: 'confirm',
+    message,
+    warning,
+    confirmLabel,
+    cancelLabel: 'Cancel',
+    busy: options.busy ?? false,
+    tone: options.tone ?? 'default',
+    onConfirm,
+    onCancel,
+  },
 });
 
-const RECOVER_MESSAGE = 'Recover two-factor for this user?';
-const RECOVER_WARNING = 'This removes their authenticator app, recovery codes and trusted devices.';
+const RESET_MESSAGE = 'Reset two-factor for this user?';
+const RESET_WARNING = 'This removes their authenticator app, recovery codes and trusted devices.';
 
 const RESULT_MESSAGE = 'Recovery started for the user.';
 
@@ -89,7 +105,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The three recovery actions under one line of advice. Choosing a row reports it; the caller runs it or asks first. */
+/** The three recovery actions under one line of advice. Choosing a row reports it; the caller asks before it runs. */
 export const Actions: Story = {
   args: actions(),
   play: async ({ canvasElement }) => {
@@ -98,13 +114,13 @@ export const Actions: Story = {
     await expect(canvas.getByText(NOTE)).toBeVisible();
     const list = canvas.getByRole('list', { name: 'Recovery actions' });
     await expect(within(list).getAllByRole('button')).toHaveLength(3);
-    await userEvent.click(within(list).getByRole('button', { name: /Recover two-factor/ }));
+    await userEvent.click(within(list).getByRole('button', { name: /Reset two-factor/ }));
     await expect(onAction).toHaveBeenCalledTimes(1);
     await expect(onAction).toHaveBeenLastCalledWith('clear');
   },
 };
 
-/** An action that needs no confirmation is in flight: every row is locked, and the chosen one is marked busy. */
+/** An action run straight from the list is in flight: every row is locked, and the chosen one is marked busy. */
 export const ActionsBusy: Story = {
   args: actions('reset_link'),
   play: async ({ canvasElement }) => {
@@ -113,11 +129,11 @@ export const ActionsBusy: Story = {
     await expect(list).toHaveAttribute('aria-busy', 'true');
     for (const button of within(list).getAllByRole('button')) await expect(button).toBeDisabled();
     await expect(within(list).getByRole('button', { name: /Email a reset link/ })).toHaveAttribute('aria-busy', 'true');
-    await expect(within(list).getByRole('button', { name: /Recover two-factor/ })).not.toHaveAttribute('aria-busy');
+    await expect(within(list).getByRole('button', { name: /Reset two-factor/ })).not.toHaveAttribute('aria-busy');
   },
 };
 
-/** Asking before a reset link is emailed: a view state for callers that confirm this action. */
+/** Asking before a reset link is emailed: the question, what it removes, and a primary confirm button. */
 export const ConfirmResetLink: Story = {
   args: confirm('Email this user a reset link?', 'This removes their trusted devices.', 'Email link'),
   play: async ({ canvasElement }) => {
@@ -126,50 +142,52 @@ export const ConfirmResetLink: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent('This removes their trusted devices.');
     const send = canvas.getByRole('button', { name: 'Email link' });
     await expect(send).toHaveFocus();
+    await expect(send).toHaveClass('passflow-button--primary');
     await userEvent.click(send);
     await expect(onConfirm).toHaveBeenCalledTimes(1);
   },
 };
 
-/** Asking before two-factor is recovered: the question, what it removes, and a cancel that makes no call. */
+/** Asking before two-factor is reset: the question, what it removes, a red confirm button, and a cancel that makes no call. */
 export const ConfirmClear: Story = {
-  args: confirm(RECOVER_MESSAGE, RECOVER_WARNING, 'Recover'),
+  args: confirm(RESET_MESSAGE, RESET_WARNING, 'Reset', { tone: 'warning' }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(RECOVER_MESSAGE)).toBeVisible();
-    await expect(canvas.getByRole('status')).toHaveTextContent(RECOVER_WARNING);
-    await expect(canvas.getByRole('button', { name: 'Recover' })).toHaveFocus();
+    await expect(canvas.getByText(RESET_MESSAGE)).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent(RESET_WARNING);
+    const reset = canvas.getByRole('button', { name: 'Reset' });
+    await expect(reset).toHaveFocus();
+    await expect(reset).toHaveClass('passflow-button--warning');
     await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
     await expect(onCancel).toHaveBeenCalledTimes(1);
     await expect(onConfirm).not.toHaveBeenCalled();
   },
 };
 
-/** Asking before a one-time code is created: a view state for callers that confirm this action. */
+/** Asking before a one-time code is created: the question, what the code does, and a primary confirm button. */
 export const ConfirmBypassCode: Story = {
-  args: confirm(
-    'Create a one-time code for this user?',
-    "Confirm the user's identity before you share the code.",
-    'Create code',
-  ),
+  args: confirm('Create a one-time code for this user?', 'The code signs them in once without two-factor.', 'Create code'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent("Confirm the user's identity before you share the code.");
-    await userEvent.click(canvas.getByRole('button', { name: 'Create code' }));
+    await expect(canvas.getByText('Create a one-time code for this user?')).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent('The code signs them in once without two-factor.');
+    const create = canvas.getByRole('button', { name: 'Create code' });
+    await expect(create).toHaveClass('passflow-button--primary');
+    await userEvent.click(create);
     await expect(onConfirm).toHaveBeenCalledTimes(1);
   },
 };
 
 /** The confirmed action is in flight: confirm spins and ignores presses, cancel is disabled. */
 export const Busy: Story = {
-  args: confirm(RECOVER_MESSAGE, RECOVER_WARNING, 'Recover', true),
+  args: confirm(RESET_MESSAGE, RESET_WARNING, 'Reset', { busy: true, tone: 'warning' }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const recover = canvas.getByRole('button', { name: 'Recover' });
-    await expect(recover).toHaveAttribute('aria-busy', 'true');
-    await expect(recover).toHaveAttribute('aria-disabled', 'true');
+    const reset = canvas.getByRole('button', { name: 'Reset' });
+    await expect(reset).toHaveAttribute('aria-busy', 'true');
+    await expect(reset).toHaveAttribute('aria-disabled', 'true');
     await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-    await userEvent.click(recover);
+    await userEvent.click(reset);
     await expect(onConfirm).not.toHaveBeenCalled();
   },
 };
@@ -217,7 +235,7 @@ export const ResetLinkNotSent: Story = {
   },
 };
 
-/** Two-factor was recovered: the user sets it up again at their next sign-in. */
+/** Two-factor was reset: the user sets it up again at their next sign-in. */
 export const Cleared: Story = {
   args: {
     title: TITLE,

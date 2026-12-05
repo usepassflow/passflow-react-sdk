@@ -91,11 +91,11 @@ export const Loading: Story = {
 
 /** No device is trusted yet. */
 export const Empty: Story = {
-  args: { title, state: { kind: 'empty', message: 'No trusted devices yet' } },
+  args: { title, state: { kind: 'empty', message: 'No trusted devices yet.' } },
   play: async ({ canvasElement }) => {
     await expectHeading(canvasElement);
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent('No trusted devices yet');
+    await expect(canvas.getByRole('status')).toHaveTextContent('No trusted devices yet.');
     await expect(canvas.queryByRole('button')).toBeNull();
   },
 };

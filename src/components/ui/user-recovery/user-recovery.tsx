@@ -143,11 +143,11 @@ const CodeShownOnce: FC<{ state: CodeState }> = ({ state }) => {
 
 /**
  * Lets an administrator help a user who lost their second factor: email a reset
- * link, recover two-factor, or create a one-time code.
+ * link, reset two-factor, or create a one-time code.
  *
  * The view asks for no confirmation by itself: `onAction` reports the chosen
- * row, and the caller either runs the action at once (marking the row with
- * `busy`) or shows the `confirm` state first.
+ * row, and the caller shows the `confirm` state before it runs the action. A
+ * caller that runs an action straight from the list marks the row with `busy`.
  *
  * It draws one typed state and owns no copy and no data: the caller maps its
  * recovery phase to `state` and handles the callbacks.

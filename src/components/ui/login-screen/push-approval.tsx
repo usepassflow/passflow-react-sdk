@@ -61,7 +61,7 @@ const LoginPushApprovalForm: FC<LoginPushApprovalFormState> = ({
           onChange={onNumberChange}
           charset='numeric'
           state={busy ? 'disabled' : error ? 'error' : 'default'}
-          label='Number'
+          label='Number from the sign-in screen'
           describedBy={error ? ERROR_ID : undefined}
           autoFocus
         />

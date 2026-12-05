@@ -1858,7 +1858,9 @@ export const TwoFactorRecoveryCodes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('listitem')).toHaveLength(8);
-    await expect(canvas.getByRole('note')).toHaveTextContent("Each code works once. You won't see this list again.");
+    await expect(canvas.getByRole('note')).toHaveTextContent(
+      "Save these codes. Each works once, and you won't see them again.",
+    );
     await expect(canvas.getByRole('button', { name: 'Download' })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: 'Copy' }));
     await expect(handlers.onCopyRecoveryCodes).toHaveBeenCalled();

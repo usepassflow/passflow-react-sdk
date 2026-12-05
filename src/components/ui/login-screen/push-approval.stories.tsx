@@ -73,10 +73,10 @@ export const Form: Story = {
     for (const text of ['Acme Portal', 'Chrome 131', 'macOS', 'Lisbon, Portugal', '203.0.113.24', 'Today at 10:42']) {
       await expect(canvasElement).toHaveTextContent(text);
     }
-    await expect(canvas.getByLabelText('Number')).toBeEnabled();
+    await expect(canvas.getByLabelText('Number from the sign-in screen')).toBeEnabled();
     await expect(canvas.getByRole('button', { name: 'Approve' })).toBeDisabled();
 
-    await userEvent.type(canvas.getByLabelText('Number'), '4');
+    await userEvent.type(canvas.getByLabelText('Number from the sign-in screen'), '4');
     await expect(handlers.onNumberChange).toHaveBeenLastCalledWith('4');
     await userEvent.click(canvas.getByRole('button', { name: "This wasn't me" }));
     await expect(handlers.onDeny).toHaveBeenCalledTimes(1);
@@ -109,7 +109,7 @@ export const WrongNumber: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent("That number doesn't match. 2 tries left.");
-    await expect(canvas.getByLabelText('Number')).toHaveAttribute('aria-invalid', 'true');
+    await expect(canvas.getByLabelText('Number from the sign-in screen')).toHaveAttribute('aria-invalid', 'true');
   },
 };
 
@@ -137,7 +137,7 @@ export const Busy: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('status')).toHaveTextContent('Sending…');
-    await expect(canvas.getByLabelText('Number')).toBeDisabled();
+    await expect(canvas.getByLabelText('Number from the sign-in screen')).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Approve' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: "This wasn't me" })).toBeDisabled();
   },

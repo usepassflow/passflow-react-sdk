@@ -40,8 +40,6 @@ export type UseUserRecoveryResult = {
   phase: UserRecoveryPhase;
   /** Opens the confirmation step for an action. */
   ask: (action: UserRecoveryAction) => void;
-  /** Runs an action from the actions list at once, with no confirmation step. */
-  start: (action: UserRecoveryAction) => Promise<void>;
   /** Leaves the confirmation (or a notice) without doing anything. */
   cancel: () => void;
   /** Runs the confirmed action. */
@@ -122,13 +120,5 @@ export const useUserRecovery = ({ userId, client, appId, onStepUpRequired }: Use
     await execute(phase.action);
   }, [execute, phase]);
 
-  const start = useCallback(
-    async (action: UserRecoveryAction) => {
-      if (phase.kind !== 'idle') return;
-      await execute(action);
-    },
-    [execute, phase],
-  );
-
-  return { phase, ask, start, cancel, confirm, done };
+  return { phase, ask, cancel, confirm, done };
 };

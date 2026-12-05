@@ -171,6 +171,17 @@ body {
   box-shadow: 0 5px 9px 0 rgba(216, 93, 93, 0.25);
 }
 
+/*
+ * A dark theme lightens --passflow-warning so that it reads as text on a dark
+ * surface, which is too pale a fill for the button's label. Under a dark
+ * colour scheme the fill is the darker red.
+ */
+@supports (color: light-dark(black, white)) {
+  .passflow-button--warning {
+    background-color: light-dark(var(--passflow-warning), var(--passflow-warning-dark));
+  }
+}
+
 .passflow-button--warning:hover,
 .passflow-button--warning:focus-visible {
   background-color: var(--passflow-warning-dark);

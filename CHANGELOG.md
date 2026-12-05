@@ -8,17 +8,22 @@ The default wording of the screens below changed. Tests that match the old text 
 
 ### Changed
 
-- Six screens have a new layout and new default wording: the recovery codes, `TrustedDevices`, `UserRecovery`, the push approval page, the sign-in screen that waits for a push approval, and the sign-in approvals card (`PushEnrolment`). Secondary actions are text links or text buttons. A red button is left only on the confirmation that revokes a device or turns its approvals off in `TrustedDevices`, and on **This wasn't me** on the approval page.
-- `UserRecovery`: **Email a reset link** and **Create a one-time code** act on the first click. Only **Recover two-factor** asks for confirmation. A failure that trying again cannot fix shows **Back** only. A reset link that could not be emailed shows as a failure.
+- Six screens have a new layout and new default wording: the recovery codes, `TrustedDevices`, `UserRecovery`, the push approval page, the sign-in screen that waits for a push approval, and the sign-in approvals card (`PushEnrolment`). Secondary actions are text links or text buttons. A red button is left only on the confirmation that revokes a device or turns its approvals off in `TrustedDevices`, on the confirmation that resets two-factor in `UserRecovery`, and on **This wasn't me** on the approval page.
+- `UserRecovery`: all three actions still ask for confirmation, now in place in the same card. **Recover two-factor** is now **Reset two-factor**, and its confirmation has a red **Reset** button. A failure that trying again cannot fix shows **Back** only. A reset link that could not be emailed shows as a failure.
 - `TrustedDevices` shows a device's labels as one line of plain text joined with " · ", and the row action that turns approvals off reads **Turn off approvals**.
 - Disabled `link` and `option` buttons fade instead of turning grey.
 - The busy labels of the two-factor setup and sign-in screens end in "…" instead of three dots, for example "Verifying…".
+- `UserRecoveryViewState`: `tone` on `confirm`, and `retryLabel` and `onRetry` on `failed`, are now optional. A custom renderer that calls `state.onRetry()` must now check that it is set.
+- Under a dark colour scheme (`color-scheme: dark`), the red `warning` button is filled with `--passflow-warning-dark` instead of `--passflow-warning`, so its label stays readable when a dark theme lightens `--passflow-warning`.
+
+### Removed
+
+- The stylesheet no longer has rules for these class names: `passflow-user-recovery__buttons`, `passflow-trusted-devices__confirm-actions`, `passflow-trusted-devices__badge`, `passflow-trusted-devices__badge--not-trusted`, `passflow-trusted-devices__badge--current` and `passflow-trusted-devices__badge--push`. The first two are no longer rendered. The badge class names stay on the device's labels, which are now plain text.
 
 ### Added
 
 - The two-factor setup and sign-in screens take the app's logo, custom CSS and powered-by setting from the app settings the provider has loaded. The forms load nothing themselves; the hosted two-factor sign-in and setup routes load the app settings, as the other hosted routes do.
-- `useUserRecovery()` returns `start(action)`, which runs an action at once, with no confirmation step.
-- `UserRecoveryViewState`: `note` and `busy` on `actions`, and `warning` on `confirm`. `tone` on `confirm`, and `retryLabel` and `onRetry` on `failed`, are now optional.
+- `UserRecoveryViewState`: `note` and `busy` on `actions`, and `warning` on `confirm`.
 
 ## [0.50.0] - 2026-12-05
 
