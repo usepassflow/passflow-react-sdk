@@ -96,11 +96,20 @@ const passkeyOptionsFrom = (raw: unknown): PublicKeyCredentialRequestOptionsJSON
   }
 };
 
+export type UseTwoFactorChallengeOptions = {
+  /**
+   * The relying party a passkey second factor is checked against, the value the first factor's passkey takes. Sent with
+   * every challenge request and switch when it has a value; without it the server uses the request's origin.
+   */
+  relyingPartyId?: string;
+};
+
 /**
  * Hook to manage the v2 two-factor challenge flow with multi-method support
  */
-export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
+export const useTwoFactorChallenge = ({ relyingPartyId }: UseTwoFactorChallengeOptions = {}): UseTwoFactorChallengeReturn => {
   const passflow = usePassflow();
+  const relyingParty = relyingPartyId ? { relying_party_id: relyingPartyId } : {};
   const [challenge, setChallenge] = useState<TwoFactorChallengeResponse | null>(null);
   const [selectedMethod, setSelectedMethod] = useState<TwoFactorMethod | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -140,6 +149,7 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
       try {
         const response = await passflow.twoFactor.requestChallenge({
           first_factor_method: firstFactorMethod,
+          ...relyingParty,
         });
         setChallenge(response);
         setSelectedMethod(response.method);
@@ -152,7 +162,7 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
         setIsLoading(false);
       }
     },
-    [passflow, clearError, keepRefusedChallenge],
+    [passflow, clearError, keepRefusedChallenge, relyingPartyId],
   );
 
   const verify = useCallback(
@@ -239,6 +249,7 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
         const response = await passflow.twoFactor.switchToAlternative({
           challenge_id: challenge.challenge_id,
           method,
+          ...relyingParty,
         });
         setChallenge(response);
         setSelectedMethod(method);
@@ -250,7 +261,7 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
         setIsLoading(false);
       }
     },
-    [passflow, challenge, clearError],
+    [passflow, challenge, clearError, relyingPartyId],
   );
 
   const resend = useCallback(async (): Promise<TwoFactorChallengeResult> => {
@@ -269,6 +280,7 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
         challenge_id: challenge.challenge_id,
         method,
         resend: true,
+        ...relyingParty,
       });
       setChallenge(response);
       setSelectedMethod(response.method);
@@ -279,7 +291,7 @@ export const useTwoFactorChallenge = (): UseTwoFactorChallengeReturn => {
     } finally {
       setIsResending(false);
     }
-  }, [passflow, challenge, selectedMethod, clearError]);
+  }, [passflow, challenge, selectedMethod, clearError, relyingPartyId]);
 
   const reset = useCallback(() => {
     setChallenge(null);

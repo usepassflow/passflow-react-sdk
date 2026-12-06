@@ -33,9 +33,15 @@ import '@/styles/index.css';
 export type TwoFactorVerifyFlowProps = {
   successAuthRedirect?: SuccessAuthRedirect;
   signInPath?: string;
+  /** The relying party a passkey second factor is checked against: the one the first factor's passkey uses. */
+  relyingPartyId?: string;
 };
 
-const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRedirect, signInPath = routes.signin.path }) => {
+const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
+  successAuthRedirect,
+  signInPath = routes.signin.path,
+  relyingPartyId,
+}) => {
   const [step, setStep] = useState<TwoFactorChallengeStep>({ kind: 'challenging' });
   const { navigate } = useNavigation();
   const passflow = usePassflow();
@@ -71,7 +77,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({ successAuthRe
   };
 
   const enrollment = useTwoFactorEnrollment({ onFinished: () => void continueSignIn() });
-  const twoFactor = useTwoFactorChallenge();
+  const twoFactor = useTwoFactorChallenge({ relyingPartyId });
   const { challenge, offeredMethods } = twoFactor;
 
   // This cannot loop: the sign-in screen sends the user back here only with a pending sign-in.
