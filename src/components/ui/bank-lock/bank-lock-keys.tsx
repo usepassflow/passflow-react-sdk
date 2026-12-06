@@ -1,4 +1,4 @@
-import { type FC, type SubmitEvent, useId, useState } from 'react';
+import { type FC, type FormEvent, useId, useState } from 'react';
 import { Button } from '../button';
 import { FieldText } from '../fields';
 import { LoginAlert } from '../login-screen';
@@ -16,7 +16,7 @@ const Keys: FC<{ state: KeysState }> = ({ state }) => {
   const nameId = useId();
   const [name, setName] = useState('');
 
-  const add = (event: SubmitEvent<HTMLFormElement>) => {
+  const add = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     state.onAdd(name);
   };
