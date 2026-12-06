@@ -2,6 +2,19 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.53.1] - 2026-12-06
+
+Needs `@passflow/core` 0.49.3. A join on a PKCE app needs Passflow server src/v0.156.0 or later.
+
+### Fixed
+
+- Accepting an invitation works on a PKCE app. The join sends a code challenge and exchanges the code it answers with. Before, every PKCE app's join failed with `error.api.pkce.code.challenge.empty`.
+- When the join answers with an emailed-code step (an account whose address the server has not verified), the invitation screen asks for the code, as on reset-password, and continues to the invitation's redirect once the code is right. **Back to the invitation** leaves the step. Before, the screen went on to the redirect without the code, and the join never finished.
+
+### Changed
+
+- `useJoinInvite().fetch` resolves the join's answer, or `null` on a failure. It resolved `true` or `false`. A caller that only tests the result for truth works as before.
+
 ## [0.53.0] - 2026-12-06
 
 Needs `@passflow/core` 0.49.1. Emailed and texted codes at step-up need Passflow server src/v0.114.0 or later.
