@@ -1504,13 +1504,20 @@ Hook for accepting organization invitations.
 
 ```typescript
 const { fetch, isLoading, isError, error } = useJoinInvite();
+const emailCode = useEmailCodeStep();
+
+const answer = await fetch(invitationToken);
+if (!answer) return; // the join failed; `error` says why
+// An account whose address the server has not verified gets an emailed code first.
+if (emailCode.enter(answer)) return; // ask for the code, then call emailCode.verify(code)
+// The join is finished and the user is signed in to the tenant.
 ```
 
 **Returns:**
 
 | Property | Type | Description |
 |----------|------|-------------|
-| fetch | `(token: string) => Promise<boolean>` | Join invitation function |
+| fetch | `(token: string) => Promise<PassflowAuthorizationResponse \| null>` | Joins the tenant. Resolves the join's answer: the auth response, or an emailed-code step to finish with `useEmailCodeStep`. Resolves `null` on a failure, shown in `error` |
 | isLoading | `boolean` | Loading state |
 | isError | `boolean` | Error state |
 | error | `string` | Error message |
