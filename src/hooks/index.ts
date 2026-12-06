@@ -75,6 +75,7 @@ export {
   type TwoFactorChallengeResult,
   type TwoFactorPasskeyPhase,
   type TwoFactorSignInMethod,
+  type UseTwoFactorChallengeOptions,
   type UseTwoFactorChallengeReturn,
   useTwoFactorChallenge,
 } from './use-two-factor-challenge';

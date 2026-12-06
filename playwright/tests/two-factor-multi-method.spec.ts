@@ -96,7 +96,8 @@ for (const method of ['totp', 'passkey', 'recovery_codes'] as const) {
 
     await expect(controls[method](page)).toBeVisible();
     await expect(page.getByText(`Signing in as ${hint}`, { exact: true })).toBeVisible();
-    expect(challengeBodies).toEqual([{}]);
+    // The demo passes no relying party: the flow sends the page's host, as the first factor's passkey does.
+    expect(challengeBodies).toEqual([{ relying_party_id: 'localhost' }]);
     if (method === 'passkey') expect(await passkeyPrompts(page)).toBe(0);
   });
 }
@@ -173,8 +174,8 @@ for (const prior of ['partial code', 'wrong-code alert'] as const) {
     await expect(totp(page)).toHaveValue('');
     await expect(page.getByText(wrongCopy, { exact: true })).toHaveCount(0);
     expect(switches).toEqual([
-      { challenge_id: 'first-factor-challenge', method: 'passkey' },
-      { challenge_id: 'second-challenge', method: 'totp' },
+      { challenge_id: 'first-factor-challenge', method: 'passkey', relying_party_id: 'localhost' },
+      { challenge_id: 'second-challenge', method: 'totp', relying_party_id: 'localhost' },
     ]);
   });
 }

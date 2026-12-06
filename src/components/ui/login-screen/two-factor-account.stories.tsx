@@ -115,6 +115,25 @@ export const LongAccountHint: Story = {
   },
 };
 
+/** A setup screen at sign-in names the account through the chrome: the state itself carries no account. */
+export const SetupAccountHint: Story = {
+  args: {
+    chrome: { title: 'Set Up Two-Factor Authentication', account: emailAccount },
+    state: {
+      kind: 'status',
+      tone: 'info',
+      message: 'Your account needs two-factor authentication. We can email you a link to set it up.',
+      testId: 'two-factor-email-link',
+      primaryAction: { label: 'Email me a setup link', onClick: fn() },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('h***@example.com')).toBeVisible();
+    await expect(canvasElement).toHaveTextContent('Signing in as h***@example.com');
+  },
+};
+
 /** An account known by its phone number: the server leaves the last four digits. */
 export const PhoneAccountHint: Story = {
   args: { chrome: totpChrome, state: totpCode(phoneAccount) },

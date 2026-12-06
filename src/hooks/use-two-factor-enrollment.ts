@@ -51,6 +51,8 @@ export type UseTwoFactorEnrollmentProps = {
 
 export type UseTwoFactorEnrollmentReturn = {
   screen: TwoFactorEnrollmentScreen;
+  /** The state read's masked account name for this sign-in; absent until it is read, or when the server sends none. */
+  accountHint?: string;
   /** Reads the state. It has no guard, so Try again and the `not_allowed` re-read work. */
   read: () => Promise<void>;
   sendLink: () => Promise<void>;
@@ -237,5 +239,15 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
     else endSignIn();
   };
 
-  return { screen, read, sendLink, begin: () => beginEnrollment(), confirm, finish, end, complete };
+  return {
+    screen,
+    accountHint: accountHint.current,
+    read,
+    sendLink,
+    begin: () => beginEnrollment(),
+    confirm,
+    finish,
+    end,
+    complete,
+  };
 };

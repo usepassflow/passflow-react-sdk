@@ -16,6 +16,7 @@ import {
   twoFactorNoUsableMethodMessage,
   twoFactorSignInLabel,
   twoFactorSignInMethodLabels,
+  twoFactorSigningInAsLabel,
   twoFactorUseRecoveryCodeLabel,
 } from '@/utils';
 
@@ -146,8 +147,21 @@ export const getTwoFactorChallengeScreenProps = (
   }
 };
 
-/** The screen for the enrolment state; null on `verify`, which the challenge step decides. */
+/**
+ * The screen for the enrolment state; null on `verify`, which the challenge step decides. The setup screens name the
+ * account being set up when the server sends its masked name.
+ */
 export const getTwoFactorEnrollmentScreenProps = (
+  enrollment: UseTwoFactorEnrollmentReturn,
+  onBackToSignIn: () => void,
+): LoginScreenProps | null => {
+  const props = enrollmentScreenProps(enrollment, onBackToSignIn);
+  const { screen, accountHint } = enrollment;
+  if (!props || !accountHint || (screen.kind !== 'email_link' && screen.kind !== 'direct')) return props;
+  return { ...props, chrome: { ...props.chrome, account: { prompt: twoFactorSigningInAsLabel, hint: accountHint } } };
+};
+
+const enrollmentScreenProps = (
   enrollment: UseTwoFactorEnrollmentReturn,
   onBackToSignIn: () => void,
 ): LoginScreenProps | null => {

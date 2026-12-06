@@ -2,6 +2,19 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.55.0] - 2026-12-06
+
+Needs `@passflow/core` 0.50.1. Works with every Passflow server: one that does not read `relying_party_id` on a 2FA challenge uses the request's origin, as before.
+
+### Added
+
+- A passkey second factor is checked against the same relying party as the first factor's passkey. `PassflowFlow` passes its `relyingPartyId` (the hosted login's `?rpid=`, or the page's host) to the second-factor screen, which sends it as `relying_party_id` with the challenge request, a method switch and a resend. New optional props and options carry it where the second factor is used on its own: `TwoFactorVerifyFlow` and `TwoFactorChallenge` take `relyingPartyId`, and `useTwoFactorChallenge({ relyingPartyId })` takes it as an option (new export `UseTwoFactorChallengeOptions`). Without a value no field is sent, and the server uses the request's origin.
+- The setup screens at sign-in (the email link, and the authenticator start, code and recovery-code steps) name the account being set up, **Signing in as h\*\*\*@example.com**, when the server's enrolment answer carries `account_hint`. The verify screens already did. `LoginScreen`'s `chrome` takes an optional `account` for this; a two-factor state's own `account` still wins. `useTwoFactorEnrollment` returns the hint as `accountHint`.
+
+### Fixed
+
+- `TwoFactorChallenge`: **Use Passkey** runs the browser's passkey prompt and verifies its answer. Before, it sent an empty answer and never asked the browser, so a passkey challenge could not be passed there. A passkey the server refuses shows the error under the button, as a refused code does, and the button works again.
+
 ## [0.54.0] - 2026-12-06
 
 Needs `@passflow/core` 0.50.0. The bank-lock pages need a Passflow server v0.159.1 or later with the bank lock configured; on any other server they say "Bank lock is not available on this server."
