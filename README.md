@@ -21,6 +21,7 @@ This is a SDK for react application.
     - [Two-factor setup for a signed-in user](#two-factor-setup-for-a-signed-in-user)
     - [Preferred two-factor method](#preferred-two-factor-method)
     - [Trusted devices](#trusted-devices)
+    - [Bank lock](#bank-lock)
     - [User recovery (admin consoles only)](#user-recovery-admin-consoles-only)
     - [What the two-factor screens show at sign-in](#what-the-two-factor-screens-show-at-sign-in)
     - [Step-up](#step-up)
@@ -161,6 +162,8 @@ Both scripts build the demo app and Storybook and serve them on ports 5173 and 6
    - `sign-out-look.spec.ts`: sign-out with an app's own look (light and dark). In `pnpm storybook`, also the stories **Themed** and **ThemedDark** of `Flows/SignOutFlow`
    - `passwordless-waiting.spec.ts` (light)
    - `button-contract.spec.ts`: all buttons on one page. The dark options are the **… Dark** stories of `Components/Button` in `pnpm storybook`
+   - `bank-lock-request.spec.ts`: a locked change in every state, the hash before signing, the veto and withdraw questions (light and dark)
+   - `bank-lock-keys.spec.ts`: the bank-lock keys list, adding and removing a key (light and dark)
    - `consent-url-client.spec.ts` (light). Looks wrong on purpose: a client names itself with HTML, and the screen shows it as plain text
    - Also wrong on purpose: states with an error, a locked or limited code, and very long names. Look only at whether the message and layout hold
    - For a screen without a dark test, switch the theme in `pnpm storybook`.
@@ -432,6 +435,72 @@ The server has no revoke-all route, so **Revoke all** revokes one device at a ti
 
 For your own UI, `useTrustedDevices()` returns `data`, `refetch()`, `revoke(id)`, `revokeAll()`, `turnOffPush(id)`, `revokingId` (a device id, `'all'` or `null`), `turningOffPushId`, `revokeError` (a failed revoke or turn-off), `revokeAllResult` (`{ revoked, total }` of the last revoke-all), `isLoading` (the list read only), `isError` and `errorMessage` (both for the list read).
 
+### Bank lock
+
+The bank lock holds a sensitive change on the server until people sign it with security keys. Two pages let a signed-in user act on it. `BankLockRequestPage` shows one held change. `BankLockKeysPage` lists the user's bank-lock security keys, adds one and removes one.
+
+Mount each at a route you choose, inside `PassflowProvider`, and pass the ids from your own route:
+
+```tsx
+import '@passflow/react/dist/style.css';
+import { BankLockKeysPage, BankLockRequestPage, PassflowProvider, useAuth } from '@passflow/react';
+import type { ReactNode } from 'react';
+
+// Your route, for example /locked-changes/:tenantId/:requestId
+const LockedChange = ({ tenantId, requestId }: { tenantId: string; requestId: string }) =>
+  useAuth().isSignedIn ? <BankLockRequestPage tenantId={tenantId} requestId={requestId} /> : null;
+
+// Your route, for example /security-keys
+const SecurityKeys = () => (useAuth().isSignedIn ? <BankLockKeysPage /> : null);
+
+export const App = ({ children }: { children: ReactNode }) => (
+  <PassflowProvider url='https://auth.example.com' appId='your-app-id'>
+    {children}
+  </PassflowProvider>
+);
+```
+
+| Component | Prop | Type | Description |
+| --- | --- | --- | --- |
+| `BankLockRequestPage` | `tenantId` | `string` | The tenant the change belongs to. |
+| `BankLockRequestPage` | `requestId` | `string` | The held change to show. |
+
+`BankLockKeysPage` takes no props.
+
+**What the request page shows.** The state of the change in words, who asked for it, when it expires or runs, who signed, the change itself and its hash. The hash is always the string the server sent; the page computes and checks nothing. It offers up to three buttons, and only those the server's `viewer` field allows:
+
+| Button | Shown when | What it does |
+| --- | --- | --- |
+| **Sign with security key** | `viewer.can_sign` | Shows the hash to sign, with **Use security key** and **Back**. The browser's key prompt opens only after **Use security key**. |
+| **Veto** | `viewer.can_veto` | Asks first, then vetoes the change. It never runs. |
+| **Withdraw** | `viewer.can_cancel` | Asks first, then cancels the request. It never runs. |
+
+A request without `viewer` shows no button. The pages read from the server when they open, never on a timer: reload to see a change someone else made.
+
+**Requirements.** `@passflow/core` 0.50.0 and a Passflow server v0.159.1 or later with the bank lock configured. On any other server both pages say "Bank lock is not available on this server."
+
+**Step-up.** A veto and a key add need a recent sign-in with two-factor. When the server asks for one, the provider's [step-up dialog](#step-up) opens, and the action is sent once more after it succeeds. When the user closes the dialog, or the step-up fails, the page returns to the request or the key list and adds no message: the dialog already said why.
+
+In token-exchange mode without `backend` there is no dialog. The request page then says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert: "This app can't confirm it's you. (error.banklock.key.step_up_required)".
+
+**Allowed origins.** The server accepts security-key ceremonies (signing, adding a key) only from the origins it allows. On any other origin the request page says "Approve on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`. The keys page says "Add the key on the Passflow page." and has no link, because the server gives no address for that page.
+
+For your own UI, the views `BankLockRequestView` and `BankLockKeysView` take `{ state, title }`, with the state types `BankLockRequestViewState` and `BankLockKeysViewState`. The hooks give the data and actions:
+
+```tsx
+import { useBankLockKeys, useBankLockRequest } from '@passflow/react';
+
+const { request, phase, signStarting, reload, startSign, finishSign, ask, confirm, back } = useBankLockRequest(
+  tenantId,
+  requestId,
+);
+// phase.kind: 'loading' | 'load_failed' | 'ready' | 'sign' | 'confirm' | 'step_up' | 'origin'
+// startSign() fetches the hash to show; finishSign() opens the key prompt. Call finishSign() from a click.
+
+const keys = useBankLockKeys();
+// keys.keys, keys.phase, keys.reload(), keys.add(name?), keys.askRemove(keyId), keys.confirmRemove(), keys.back()
+```
+
 ### User recovery (admin consoles only)
 
 > **Warning:** `UserRecovery` belongs only in an operator's own admin console, behind the operator's admin sign-in and with an admin token. Never put it in an end-user app: the admin token must never reach an end user's browser.
@@ -464,7 +533,7 @@ const client = createUserRecoveryClient({
 | `onStepUpRequired` | `() => Promise<boolean>`? | Called when the server asks the administrator for a recent sign-in with a second factor. Resolve `true` once that is done. |
 | `onComplete` | `(action) => void`? | Called after an action succeeded on the server. |
 
-When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired()`. Without that prop, it opens the level 2 prompt of an enclosing `UpgradeProvider`. Without either, it shows the notice "Confirm it's you first." with "Sign in with two-factor, then try again." and **Back**. When the step-up succeeds, the action runs once more; when it fails, or the server refuses again, the notice is shown.
+When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired()`. Without that prop, it opens the provider's level 2 step-up dialog. Where there is no dialog (outside a `PassflowProvider`, or in token-exchange mode without `backend`), it shows the notice "Confirm it's you first." with "Sign in with two-factor, then try again." and **Back**. When the step-up succeeds, the action runs once more; when it fails, or the server refuses again, the notice is shown.
 
 ### What the two-factor screens show at sign-in
 
@@ -478,7 +547,13 @@ When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired
 
 ### Step-up
 
-When your own API answers `403 upgrade_required`, the provider can ask the signed-in user to verify again and then repeat the call. Name the API in `backend` and turn the fetch interceptor on:
+The step-up dialog is always on for Passflow's own API. It needs no prop, and no prop turns it off. When the Passflow server answers a call with a step-up challenge (a 401 or 403 that asks for a stronger or more recent sign-in), `PassflowProvider` opens the dialog, and the call is sent once more after the user verifies. When no challenge arrives, nothing happens. A call the user does not confirm rejects with one of core's `Upgrade…Error` classes, for example `UpgradeCancelledError`.
+
+`upgrade={true}` and `upgrade={false}` are deprecated and ignored. An `upgrade` options object still configures the dialog.
+
+The dialog stays off in one case: token-exchange mode (`tokenExchange.enabled`) without `backend`. There the tokens live on your server, so the SDK cannot store the stronger session a step-up gives.
+
+To cover your own API too, name it in `backend` and turn the fetch interceptor on. The provider then handles its `403 upgrade_required` the same way:
 
 ```tsx
 <PassflowProvider url={url} appId={appId} backend='https://api.example.com' upgrade={{ interceptFetch: true }}>
@@ -517,12 +592,10 @@ A user can approve a sign-in from another browser they trust. The sign-in screen
 **1. Turn device keys on**
 
 ```tsx
-<PassflowProvider url={url} appId={appId} deviceKey upgrade>
+<PassflowProvider url={url} appId={appId} deviceKey>
   <App />
 </PassflowProvider>
 ```
-
-`upgrade` mounts the step-up prompt, which turning approvals on may need.
 
 **2. Serve the service worker**
 

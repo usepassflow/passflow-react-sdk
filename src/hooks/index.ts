@@ -3,6 +3,9 @@ export { type UseAppSettingsProps, useAppSettings } from './use-app-settings';
 export { useAuth } from './use-auth';
 export { useAuthCloudRedirect } from './use-auth-cloud-redirect';
 export { readAuthLevel, useAuthLevel } from './use-auth-level';
+// Bank lock: one held request, and the user's own bank-lock keys.
+export { type BankLockKeysPhase, type UseBankLockKeysResult, useBankLockKeys } from './use-bank-lock-keys';
+export { type BankLockRequestPhase, type UseBankLockRequestResult, useBankLockRequest } from './use-bank-lock-request';
 // OIDC consent screen
 export {
   type ConsentError,

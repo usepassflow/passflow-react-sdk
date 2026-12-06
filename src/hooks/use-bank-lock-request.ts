@@ -1,0 +1,166 @@
+import type { BankLockRequest, BankLockSignStart } from '@passflow/core';
+import { useCallback, useRef, useState } from 'react';
+import { type BankLockFailure, bankLockFailureFrom, withBankLockStepUp } from '@/utils/bank-lock';
+import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
+import { usePassflow } from './use-passflow';
+import { useUpgrade } from './use-upgrade';
+
+/** Where the page of one bank-lock request stands. */
+export type BankLockRequestPhase =
+  | { kind: 'loading' }
+  | { kind: 'load_failed'; failure: BankLockFailure }
+  /** The request is shown. `done` names the action that just succeeded, `failure` why the last one did not. */
+  | { kind: 'ready'; done?: 'signed' | 'vetoed' | 'withdrawn'; failure?: BankLockFailure }
+  /** The sign start answered: its hash is shown and the key is not touched until `finishSign`. `busy` while it is. */
+  | { kind: 'sign'; start: BankLockSignStart; busy: boolean }
+  | { kind: 'confirm'; action: 'veto' | 'withdraw'; busy: boolean }
+  /** The server wants a stronger sign-in and this app has no step-up prompt: the request's `approval_url` asks for one. */
+  | { kind: 'step_up' }
+  /** This page's origin may not sign: the request's `approval_url` can. */
+  | { kind: 'origin' };
+
+export type UseBankLockRequestResult = {
+  /** The request as the server sent it; null until it is read. */
+  request: BankLockRequest | null;
+  phase: BankLockRequestPhase;
+  /** True between pressing Sign and the sign start's answer. */
+  signStarting: boolean;
+  /** Reads the request again. */
+  reload: () => void;
+  /** Asks the server for a sign start and moves to the `sign` phase. The security key is not touched. */
+  startSign: () => Promise<void>;
+  /** Has the security key sign the start of the `sign` phase. Call it from a click: the browser's key prompt needs one. */
+  finishSign: () => Promise<void>;
+  /** Opens the confirmation of a veto or a withdrawal. */
+  ask: (action: 'veto' | 'withdraw') => void;
+  /** Runs the confirmed action. */
+  confirm: () => Promise<void>;
+  /** Back to the request, dropping `done`, `failure` and a sign start. */
+  back: () => void;
+};
+
+/**
+ * Where a failed action leaves the page. A step-up that did not succeed shows nothing here when the step-up prompt ran:
+ * the prompt already told the user why. Where the app has no prompt, the page points at the Passflow page.
+ */
+const phaseAfter = (failure: BankLockFailure, hasPrompt: boolean): BankLockRequestPhase => {
+  switch (failure.kind) {
+    case 'not_configured':
+      return { kind: 'load_failed', failure };
+    case 'origin':
+      return { kind: 'origin' };
+    case 'step_up':
+      return hasPrompt ? { kind: 'ready' } : { kind: 'step_up' };
+    default:
+      return { kind: 'ready', failure };
+  }
+};
+
+/**
+ * One held bank-lock request of a tenant for the signed-in user: reads it, signs it with a security key in two steps
+ * (the hash first, the key second), vetoes it and withdraws it. A veto the server refuses for a weak sign-in opens the
+ * step-up prompt and is sent once more.
+ *
+ * The request is read on mount and when an id changes, never on a timer. A successful action replaces it with the
+ * server's answer. An action the server refused reads the request once more, so the page shows what can still be done.
+ * Any other failure leaves the request as it was.
+ */
+export const useBankLockRequest = (tenantId: string, requestId: string): UseBankLockRequestResult => {
+  const passflow = usePassflow();
+  const { enabled, elevate } = useUpgrade();
+  const [request, setRequest] = useState<BankLockRequest | null>(null);
+  const [phase, setPhase] = useState<BankLockRequestPhase>({ kind: 'loading' });
+  const [signStarting, setSignStarting] = useState<boolean>(false);
+
+  // The read whose answer still counts: one for other ids, or an earlier one, is dropped.
+  const reading = useRef<object | null>(null);
+
+  const reload = useCallback(() => {
+    const read = {};
+    reading.current = read;
+    setRequest(null);
+    setPhase({ kind: 'loading' });
+    passflow.bankLock.getRequest(tenantId, requestId).then(
+      (loaded) => {
+        if (reading.current !== read) return;
+        setRequest(loaded);
+        setPhase({ kind: 'ready' });
+      },
+      (error: unknown) => {
+        if (reading.current !== read) return;
+        setPhase({ kind: 'load_failed', failure: bankLockFailureFrom(error) });
+      },
+    );
+  }, [passflow, tenantId, requestId]);
+
+  useIsomorphicLayoutEffect(() => {
+    reload();
+    return () => {
+      reading.current = null;
+    };
+  }, [reload]);
+
+  // A 4xx answer is the server refusing the action: its copy of the request may have moved on, so it is read once
+  // more. The failure stays on screen either way, and a failed read keeps the request that is shown.
+  const failed = useCallback(
+    async (error: unknown) => {
+      const failure = bankLockFailureFrom(error);
+      setPhase(phaseAfter(failure, enabled));
+      if (failure.kind !== 'error' || failure.status === null || failure.status < 400 || failure.status >= 500) return;
+      try {
+        setRequest(await passflow.bankLock.getRequest(tenantId, requestId));
+      } catch {
+        // The request on screen stays.
+      }
+    },
+    [passflow, tenantId, requestId, enabled],
+  );
+
+  const startSign = useCallback(async () => {
+    setSignStarting(true);
+    setPhase({ kind: 'ready' });
+    try {
+      const start = await passflow.bankLock.startSign(tenantId, requestId);
+      setPhase({ kind: 'sign', start, busy: false });
+    } catch (error) {
+      void failed(error);
+    } finally {
+      setSignStarting(false);
+    }
+  }, [passflow, tenantId, requestId, failed]);
+
+  const finishSign = useCallback(async () => {
+    if (phase.kind !== 'sign' || phase.busy) return;
+    const { start } = phase;
+    setPhase({ kind: 'sign', start, busy: true });
+    try {
+      setRequest(await passflow.bankLock.finishSign(tenantId, requestId, start));
+      setPhase({ kind: 'ready', done: 'signed' });
+    } catch (error) {
+      void failed(error);
+    }
+  }, [passflow, tenantId, requestId, phase, failed]);
+
+  const ask = useCallback((action: 'veto' | 'withdraw') => setPhase({ kind: 'confirm', action, busy: false }), []);
+
+  const confirm = useCallback(async () => {
+    if (phase.kind !== 'confirm' || phase.busy) return;
+    const { action } = phase;
+    setPhase({ kind: 'confirm', action, busy: true });
+    try {
+      if (action === 'veto') {
+        setRequest(await withBankLockStepUp(() => passflow.bankLock.veto(tenantId, requestId), elevate));
+        setPhase({ kind: 'ready', done: 'vetoed' });
+      } else {
+        setRequest(await passflow.bankLock.cancelRequest(tenantId, requestId));
+        setPhase({ kind: 'ready', done: 'withdrawn' });
+      }
+    } catch (error) {
+      void failed(error);
+    }
+  }, [passflow, tenantId, requestId, phase, elevate, failed]);
+
+  const back = useCallback(() => setPhase({ kind: 'ready' }), []);
+
+  return { request, phase, signStarting, reload, startSign, finishSign, ask, confirm, back };
+};

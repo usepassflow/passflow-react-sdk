@@ -1,0 +1,245 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useBankLockRequest } from '@/hooks/use-bank-lock-request';
+import { usePassflow } from '@/hooks/use-passflow';
+import { useUpgrade } from '@/hooks/use-upgrade';
+import { challengeError, elevated, refusal } from '@/test/bank-lock-errors';
+import {
+  closed,
+  deferred,
+  notConfigured,
+  origin,
+  requestFixture,
+  requestId,
+  rights,
+  signStart,
+  tenantId,
+} from '@/test/bank-lock-fixtures';
+
+vi.mock('@/hooks/use-passflow', () => ({ usePassflow: vi.fn() }));
+vi.mock('@/hooks/use-upgrade', () => ({ useUpgrade: vi.fn() }));
+
+const bankLock = { getRequest: vi.fn(), startSign: vi.fn(), finishSign: vi.fn(), veto: vi.fn(), cancelRequest: vi.fn() };
+const elevate = vi.fn();
+const setUpgrade = (enabled: boolean) =>
+  vi.mocked(useUpgrade).mockReturnValue({ enabled, elevate } as ReturnType<typeof useUpgrade>);
+const original = () => requestFixture({ viewer: rights({ can_sign: true, can_cancel: true, can_veto: true }) });
+const mount = () => renderHook(({ id }) => useBankLockRequest(tenantId, id), { initialProps: { id: requestId } });
+const ready = async () => {
+  const hook = mount();
+  await waitFor(() => expect(hook.result.current.phase.kind).toBe('ready'));
+  return hook.result;
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(usePassflow).mockReturnValue({ bankLock } as unknown as ReturnType<typeof usePassflow>);
+  bankLock.getRequest.mockImplementation(async () => original());
+  setUpgrade(true);
+});
+
+describe('useBankLockRequest', () => {
+  it('REQ-1 goes from loading to ready and reads again when the request ID changes', async () => {
+    const first = deferred<ReturnType<typeof original>>();
+    const next = requestFixture({ id: 'request-2', state: 'executed' });
+    bankLock.getRequest.mockReturnValueOnce(first.promise).mockResolvedValueOnce(next);
+    const { result, rerender } = mount();
+
+    expect(result.current.phase.kind).toBe('loading');
+    expect(result.current.request).toBeNull();
+    await act(async () => first.resolve(original()));
+    expect(result.current.request).toEqual(original());
+
+    rerender({ id: 'request-2' });
+    await waitFor(() => expect(result.current.request).toEqual(next));
+    expect(bankLock.getRequest.mock.calls).toEqual([
+      [tenantId, requestId],
+      [tenantId, 'request-2'],
+    ]);
+  });
+
+  it('REQ-10 publishes a failed load then recovers on explicit reload', async () => {
+    bankLock.getRequest.mockRejectedValueOnce(refusal(notConfigured, 501));
+    const { result } = mount();
+    await waitFor(() =>
+      expect(result.current.phase).toMatchObject({
+        kind: 'load_failed',
+        failure: { kind: 'not_configured' },
+      }),
+    );
+
+    act(() => result.current.reload());
+
+    await waitFor(() => expect(result.current.request).toEqual(original()));
+    expect(result.current.phase.kind).toBe('ready');
+    expect(bankLock.getRequest).toHaveBeenCalledTimes(2);
+  });
+
+  for (const outcome of ['back', 'complete'] as const) {
+    it(`REQ-4 REQ-6 preserves the sign start without touching the key; then ${outcome}`, async () => {
+      const result = await ready();
+      const pending = deferred<ReturnType<typeof signStart>>();
+      const start = signStart();
+      bankLock.startSign.mockReturnValueOnce(pending.promise);
+      let signing!: Promise<void>;
+      act(() => {
+        signing = result.current.startSign();
+      });
+      expect(result.current.signStarting).toBe(true);
+      expect(result.current.phase.kind).toBe('ready');
+      expect(bankLock.finishSign).not.toHaveBeenCalled();
+
+      await act(async () => {
+        pending.resolve(start);
+        await signing;
+      });
+      expect(result.current.phase).toMatchObject({ kind: 'sign', busy: false, start });
+      expect(result.current.signStarting).toBe(false);
+      expect(bankLock.startSign.mock.calls).toEqual([[tenantId, requestId]]);
+      expect(bankLock.finishSign).not.toHaveBeenCalled();
+
+      if (outcome === 'back') {
+        act(() => result.current.back());
+        expect(result.current.phase.kind).toBe('ready');
+        expect(result.current.request).toEqual(original());
+        expect(bankLock.finishSign).not.toHaveBeenCalled();
+      } else {
+        const done = deferred<ReturnType<typeof original>>();
+        const updated = requestFixture({ state: 'signing', viewer: rights({ signed: true }) });
+        bankLock.finishSign.mockReturnValueOnce(done.promise);
+        let finishing!: Promise<void>;
+        act(() => {
+          finishing = result.current.finishSign();
+        });
+        expect(result.current.phase).toMatchObject({ kind: 'sign', busy: true });
+
+        await act(async () => {
+          done.resolve(updated);
+          await finishing;
+        });
+        expect(bankLock.finishSign.mock.calls).toEqual([[tenantId, requestId, start]]);
+        expect(result.current.request).toEqual(updated);
+        expect(result.current.phase).toMatchObject({ kind: 'ready', done: 'signed' });
+      }
+      expect(bankLock.getRequest).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('REQ-5 sends withdrawal only after confirmation and publishes the server answer', async () => {
+    const result = await ready();
+    const done = deferred<ReturnType<typeof original>>();
+    const updated = requestFixture({ state: 'cancelled' });
+    bankLock.cancelRequest.mockReturnValueOnce(done.promise);
+
+    act(() => result.current.ask('withdraw'));
+    expect(result.current.phase).toMatchObject({ kind: 'confirm', action: 'withdraw', busy: false });
+    expect(bankLock.cancelRequest).not.toHaveBeenCalled();
+    let confirming!: Promise<void>;
+    act(() => {
+      confirming = result.current.confirm();
+    });
+    expect(result.current.phase).toMatchObject({ kind: 'confirm', busy: true });
+    await act(async () => {
+      done.resolve(updated);
+      await confirming;
+    });
+
+    expect(result.current.phase).toMatchObject({ kind: 'ready', done: 'withdrawn' });
+    expect(result.current.request).toEqual(updated);
+    expect(bankLock.cancelRequest.mock.calls).toEqual([[tenantId, requestId]]);
+    expect(bankLock.getRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['start', 'finish', 'withdraw', 'veto', 'failed reread'] as const)(
+    'REQ-7 REQ-12 an identified 409 during %s rereads once and keeps the action failure',
+    async (operation) => {
+      const result = await ready();
+      const updated = requestFixture({ state: 'expired', viewer: rights() });
+      if (operation === 'failed reread') bankLock.getRequest.mockRejectedValueOnce(new TypeError('Network failure'));
+      else bankLock.getRequest.mockResolvedValueOnce(updated);
+      const failure = refusal(closed, 409);
+      if (operation === 'start') {
+        bankLock.startSign.mockRejectedValueOnce(failure);
+        await act(() => result.current.startSign());
+      } else if (operation === 'finish') {
+        bankLock.startSign.mockResolvedValueOnce(signStart());
+        await act(() => result.current.startSign());
+        bankLock.finishSign.mockRejectedValueOnce(failure);
+        await act(() => result.current.finishSign());
+      } else {
+        const action = operation === 'veto' ? 'veto' : 'withdraw';
+        (action === 'veto' ? bankLock.veto : bankLock.cancelRequest).mockRejectedValueOnce(failure);
+        act(() => result.current.ask(action));
+        await act(() => result.current.confirm());
+      }
+
+      const expected = operation === 'failed reread' ? original() : updated;
+      await waitFor(() => expect(result.current.request).toEqual(expected));
+      expect(bankLock.getRequest.mock.calls).toEqual([
+        [tenantId, requestId],
+        [tenantId, requestId],
+      ]);
+      expect(result.current.phase).toMatchObject({ kind: 'ready', failure: { kind: 'error', id: closed, status: 409 } });
+    },
+  );
+
+  it.each([
+    ['origin', refusal(origin, 400)],
+    ['server error', refusal('server_failure', 500)],
+    ['network error', new TypeError('Failed to fetch')],
+    ['unconfigured', refusal(notConfigured, 501)],
+  ] as const)('REQ-7 REQ-10 REQ-11 REQ-12 %s does not reread the request', async (name, failure) => {
+    const result = await ready();
+    bankLock.startSign.mockRejectedValueOnce(failure);
+
+    await act(() => result.current.startSign());
+
+    expect(bankLock.getRequest).toHaveBeenCalledTimes(1);
+    if (name === 'origin') {
+      expect(result.current.phase.kind).toBe('origin');
+      act(() => result.current.back());
+      expect(result.current.phase.kind).toBe('ready');
+    } else if (name === 'unconfigured') {
+      expect(result.current.phase).toMatchObject({ failure: { kind: 'not_configured' } });
+    } else {
+      expect(result.current.phase).toMatchObject({ kind: 'ready', failure: { kind: 'error' } });
+      expect(result.current.request).toEqual(original());
+    }
+  });
+
+  it.each(['success', 'cancelled', 'failed', 'disabled'] as const)(
+    'REQ-16 REQ-17 REQ-18 veto after a challenge: %s',
+    async (outcome) => {
+      setUpgrade(outcome !== 'disabled');
+      const result = await ready();
+      const updated = requestFixture({ state: 'vetoed', viewer: rights({ vetoed: true }) });
+      bankLock.veto
+        .mockRejectedValueOnce(challengeError('error.banklock.veto.step_up_required', 401))
+        .mockResolvedValueOnce(updated);
+      elevate.mockResolvedValue(
+        outcome === 'cancelled' || outcome === 'disabled' ? null : elevated(outcome === 'success' ? 'success' : 'error'),
+      );
+
+      act(() => result.current.ask('veto'));
+      expect(bankLock.veto).not.toHaveBeenCalled();
+      await act(() => result.current.confirm());
+
+      expect(bankLock.getRequest).toHaveBeenCalledTimes(1);
+      expect(bankLock.veto.mock.calls).toEqual(
+        Array.from({ length: outcome === 'success' ? 2 : 1 }, () => [tenantId, requestId]),
+      );
+      expect(result.current.request).toEqual(outcome === 'success' ? updated : original());
+      if (outcome === 'success') expect(result.current.phase).toMatchObject({ kind: 'ready', done: 'vetoed' });
+      else if (outcome === 'disabled') {
+        expect(result.current.phase.kind).toBe('step_up');
+        act(() => result.current.back());
+        expect(result.current.phase).toEqual({ kind: 'ready' });
+      } else {
+        expect(result.current.phase).toMatchObject({ kind: 'ready' });
+        if (result.current.phase.kind !== 'ready') throw new Error('Expected ready after the dialog');
+        expect(result.current.phase.failure).toBeUndefined();
+        expect(result.current.phase.done).toBeUndefined();
+      }
+    },
+  );
+});

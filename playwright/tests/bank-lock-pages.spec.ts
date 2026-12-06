@@ -1,0 +1,354 @@
+import type { BankLockKeysPageProps, BankLockRequestPageProps } from '@/components/form/bank-lock';
+import { expect, test } from '../fixture';
+import {
+  approvalUrl, closed, deferred, keyBlocked, keyFixture, notConfigured, origin, requestFixture, requestHash,
+  rights, signHash, signStart,
+} from '../../src/test/bank-lock-fixtures';
+import {
+  bankLockApi, button, cancelUpgrade, dialog, keysPath, keysRegion, keysUrl, mockTotpCommit,
+  requestPath, requestRegion, requestsPath, requestUrl, stepUpReply, submitTotp,
+} from './bank-lock.helpers';
+import { type Answer, err } from './push-runtime.helpers';
+
+// REQ-19: the build's TypeScript check rejects a sign-in callback on either page.
+type OffersSignInCallback<Props> = 'onSignInRequired' extends keyof Props
+  ? (() => void) extends Props['onSignInRequired'] ? true : false
+  : false;
+type AssertBothFalse<T extends [false, false]> = T;
+export type BankLockPageSignInContract = AssertBothFalse<[
+  OffersSignInCallback<BankLockRequestPageProps>,
+  OffersSignInCallback<BankLockKeysPageProps>,
+]>;
+
+test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
+
+const read = `GET ${requestPath}`;
+const listRequests = `GET ${requestsPath}`;
+const listKeys = `GET ${keysPath}`;
+// The development demo runs each mount effect twice under React StrictMode.
+const mountReplies = <T>(answer: T) => [answer, answer];
+const requestMountTraffic = [read, read, listRequests, listRequests];
+const keysMountTraffic = [listKeys, listKeys];
+const start = `POST ${requestPath}/sign/start`;
+const withdraw = `POST ${requestPath}/cancel`;
+const veto = `POST ${requestPath}/veto`;
+const add = `POST ${keysPath}/add/start`;
+const remove = `DELETE ${keysPath}/desk-key`;
+const sign = 'Sign with security key';
+const unavailable = 'Bank lock is not available on this server.';
+const requestList = { json: { requests: [], next_cursor: null } };
+const deskList = { json: { keys: [keyFixture()] } };
+const withdrawQuestion = 'Withdraw this request? It will never run.';
+const vetoQuestion = 'Veto this change? It will never run.';
+
+test('REQ-1 REQ-6 REQ-7 shows loading, then request details after two demo mount reads with no timed calls', async ({ page }) => {
+  await page.clock.install();
+  const gate = deferred<Answer>();
+  const api = await bankLockApi(page, { [read]: mountReplies(() => gate.promise), [listRequests]: mountReplies(requestList) });
+  const region = requestRegion(page);
+
+  await page.goto(requestUrl);
+  try {
+    await expect(region.getByRole('heading', { name: 'Locked change', level: 2 })).toBeVisible();
+    await expect(region.getByRole('status')).toHaveText('Loading…');
+    await expect(region.getByRole('button')).toHaveCount(0);
+  } finally {
+    gate.resolve({ json: requestFixture() });
+  }
+
+  await expect(region.getByRole('heading', { name: 'Delete the tenant', level: 2 })).toBeVisible();
+  for (const text of ['Waiting for signatures', 'Asked by', 'owner@example.test', 'Expires', 'Dec 7, 2026, 10:00 AM']) {
+    await expect(region.getByText(text, { exact: true })).toBeVisible();
+  }
+  await expect(region.getByTestId('bank-lock-change')).toContainText('tenant-1');
+  expect(await region.getByTestId('bank-lock-hash').textContent()).toBe(requestHash);
+  await expect(page.getByTestId('bank-lock-dev-requests')).toHaveText('Dev: 0 open requests');
+
+  await page.clock.fastForward(5 * 60_000);
+  expect(api.routes().sort()).toEqual([...requestMountTraffic].sort());
+});
+
+for (const [status, id, message] of [
+  [404, 'error.banklock.request.not_found', 'Request not found.'],
+  [501, notConfigured, unavailable],
+] as const) {
+  test(`REQ-1 REQ-10 request read ${status} shows its message without a button`, async ({ page }) => {
+    await bankLockApi(page, { [read]: mountReplies(err(status, id)), [listRequests]: mountReplies(requestList) });
+
+    await page.goto(requestUrl);
+
+    const region = requestRegion(page);
+    await expect(region).toHaveAttribute('data-state', 'failed');
+    await expect(region.getByRole('heading', { level: 2, name: 'Locked change' })).toBeVisible();
+    await expect(region.getByRole('alert')).toHaveText(message);
+    await expect(region.getByRole('button')).toHaveCount(0);
+  });
+}
+
+for (const [name, viewer, allowed] of [
+  ['only sign', rights({ can_sign: true }), [sign]],
+  ['only veto', rights({ can_veto: true }), ['Veto']],
+  ['only withdraw', rights({ can_cancel: true }), ['Withdraw']],
+  ['all denied', rights(), []],
+  ['no viewer', undefined, []],
+] as const) {
+  test(`REQ-3 the request offers ${name} according to viewer rights`, async ({ page }) => {
+    const request = viewer ? requestFixture({ viewer }) : requestFixture();
+    await bankLockApi(page, { [read]: mountReplies({ json: request }), [listRequests]: mountReplies(requestList) });
+
+    await page.goto(requestUrl);
+
+    const region = requestRegion(page);
+    await expect(region).toHaveAttribute('data-state', 'request');
+    await expect(region.getByRole('button')).toHaveCount(allowed.length);
+    for (const action of allowed) await expect(button(region, action)).toBeEnabled();
+  });
+}
+
+test('REQ-4 REQ-6 Sign shows the start hash without touching a key and Back sends nothing', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.credentials, 'get', {
+      value: () => {
+        document.documentElement.setAttribute('data-key-prompt-called', 'true');
+        return Promise.reject(new DOMException('Test refuses the ceremony', 'NotAllowedError'));
+      },
+    });
+  });
+  const api = await bankLockApi(page, {
+    [read]: mountReplies({ json: requestFixture({ viewer: rights({ can_sign: true }) }) }),
+    [listRequests]: mountReplies(requestList),
+    [start]: [{ json: signStart() }],
+  });
+  await page.goto(requestUrl);
+  const region = requestRegion(page);
+  await button(region, sign).click();
+
+  await expect(button(region, 'Use security key')).toBeEnabled();
+  expect(await region.getByTestId('bank-lock-hash').textContent()).toBe(signHash);
+  await expect(page.getByText('Touch your security key.', { exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-key-prompt-called]')).toHaveCount(0);
+  expect(api.traffic.filter((entry) => entry.route === start)).toEqual([{ route: start, body: {} }]);
+
+  await button(region, 'Back').click();
+
+  await expect(region).toHaveAttribute('data-state', 'request');
+  expect(await region.getByTestId('bank-lock-hash').textContent()).toBe(requestHash);
+  await expect(page.locator('[data-key-prompt-called]')).toHaveCount(0);
+  expect(api.routes().sort()).toEqual([...requestMountTraffic, start].sort());
+});
+
+test('REQ-7 REQ-11 sign origin refusal opens the server approval URL and Back restores the request', async ({ page }) => {
+  const api = await bankLockApi(page, {
+    [read]: mountReplies({ json: requestFixture({ viewer: rights({ can_sign: true }) }) }),
+    [listRequests]: mountReplies(requestList),
+    [start]: [err(400, origin)],
+  });
+  await page.goto(requestUrl);
+  const region = requestRegion(page);
+  await button(region, sign).click();
+
+  await expect(region).toHaveAttribute('data-state', 'origin');
+  await expect(region.getByText('Approve on the Passflow page.', { exact: true })).toBeVisible();
+  await expect(region.getByRole('link', { name: 'Open the Passflow page' })).toHaveAttribute('href', approvalUrl);
+  await button(region, 'Back').click();
+  await expect(button(region, sign)).toBeEnabled();
+  expect(api.routes().sort()).toEqual([...requestMountTraffic, start].sort());
+});
+
+for (const result of ['cancelled', 'closed'] as const) {
+  test(`REQ-5 REQ-7 REQ-12 withdrawal outcome: ${result}`, async ({ page }) => {
+    const original = requestFixture({ viewer: rights({ can_cancel: true }) });
+    const api = await bankLockApi(page, {
+      [read]: [
+        ...mountReplies({ json: original }),
+        ...(result === 'closed' ? [{ json: requestFixture({ state: 'expired', viewer: rights() }) }] : []),
+      ],
+      [listRequests]: mountReplies(requestList),
+      [withdraw]: [result === 'closed' ? err(409, closed) : { json: requestFixture({ state: 'cancelled' }) }],
+    });
+    await page.goto(requestUrl);
+    const region = requestRegion(page);
+    await button(region, 'Withdraw').click();
+    const group = region.getByRole('group', { name: withdrawQuestion });
+    const confirm = button(group, 'Withdraw');
+    await expect(confirm).toBeFocused();
+    expect(api.routes()).not.toContain(withdraw);
+
+    await confirm.click();
+
+    await expect(region.getByText(result === 'closed' ? 'Expired' : 'Cancelled', { exact: true })).toBeVisible();
+    await expect(region.getByRole('button', { name: 'Withdraw' })).toHaveCount(0);
+    if (result === 'closed') await expect(region.getByRole('alert')).toHaveText('This request is closed.');
+    else await expect(region.getByRole('alert')).toHaveCount(0);
+    expect(api.traffic.filter((entry) => entry.route === withdraw)).toEqual([{ route: withdraw, body: {} }]);
+    expect(api.routes().sort()).toEqual([...requestMountTraffic, withdraw, ...(result === 'closed' ? [read] : [])].sort());
+  });
+}
+
+test('REQ-7 REQ-10 withdrawal refused with 501 shows unavailability rather than request controls', async ({ page }) => {
+  const api = await bankLockApi(page, {
+    [read]: mountReplies({ json: requestFixture({ viewer: rights({ can_cancel: true }) }) }),
+    [listRequests]: mountReplies(requestList),
+    [withdraw]: [err(501, notConfigured)],
+  });
+  await page.goto(requestUrl);
+  const region = requestRegion(page);
+  await button(region, 'Withdraw').click();
+  await button(region.getByRole('group', { name: withdrawQuestion }), 'Withdraw').click();
+
+  await expect(region.getByRole('alert')).toHaveText(unavailable);
+  await expect(region.getByRole('button')).toHaveCount(0);
+  expect(api.routes().sort()).toEqual([...requestMountTraffic, withdraw].sort());
+});
+
+for (const outcome of ['success', 'cancel'] as const) {
+  test(`REQ-13 REQ-16 REQ-17 REQ-19 a challenged veto uses the provider dialog: ${outcome}`, async ({ page }) => {
+    const api = await bankLockApi(page, {
+      [read]: mountReplies({ json: requestFixture({ state: 'waiting', viewer: rights({ can_veto: true }) }) }),
+      [listRequests]: mountReplies(requestList),
+      [veto]: [stepUpReply(401, 'error.banklock.veto.step_up_required'), { json: requestFixture({
+        state: 'vetoed', vetoes: [{ user_id: 'vetoer', at: '2026-12-06T10:00:00Z' }],
+      }) }],
+    });
+    const commits = await mockTotpCommit(page);
+    await page.goto(requestUrl);
+    const region = requestRegion(page);
+    await button(region, 'Veto').click();
+    const confirm = button(region.getByRole('group', { name: vetoQuestion }), 'Veto');
+    await expect(confirm).toBeFocused();
+    expect(api.routes()).not.toContain(veto);
+
+    await confirm.click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(region.getByTestId('upgrade-dialog')).toHaveCount(0);
+    expect(api.routes().filter((route) => route === veto)).toHaveLength(1);
+
+    if (outcome === 'success') {
+      await submitTotp(page);
+      await expect(region.getByRole('status')).toHaveText('Vetoed.');
+      await expect(region.getByText('Vetoed', { exact: true })).toBeVisible();
+      expect(commits).toHaveLength(1);
+      expect(commits[0]?.postData()).toContain('"123456"');
+    } else {
+      await cancelUpgrade(page);
+      await expect(region.getByText('Signed, waiting to run', { exact: true })).toBeVisible();
+      await expect(region.getByRole('status')).toHaveCount(0);
+      expect(commits).toHaveLength(0);
+    }
+
+    await expect(region).toHaveAttribute('data-state', 'request');
+    await expect(region.getByRole('alert')).toHaveCount(0);
+    const attempts = outcome === 'success' ? [veto, veto] : [veto];
+    expect(api.routes().sort()).toEqual([...requestMountTraffic, ...attempts].sort());
+    expect(api.traffic.filter((entry) => entry.route === veto)).toEqual(attempts.map((route) => ({ route, body: {} })));
+  });
+}
+
+for (const [kind, answer] of [
+  ['listed', deskList], ['empty', { json: { keys: [] } }], ['unavailable', err(501, notConfigured)],
+] as const) {
+  test(`REQ-8 REQ-10 keys read: ${kind}`, async ({ page }) => {
+    const api = await bankLockApi(page, { [listKeys]: mountReplies(answer) });
+
+    await page.goto(keysUrl);
+
+    const region = keysRegion(page);
+    await expect(region.getByRole('heading', { name: 'Bank-lock keys', level: 2 })).toBeVisible();
+    if (kind === 'unavailable') {
+      await expect(region.getByRole('alert')).toHaveText(unavailable);
+      await expect(region.getByRole('button')).toHaveCount(0);
+    } else {
+      await expect(button(region, 'Add a key')).toBeEnabled();
+      if (kind === 'listed') await expect(region.getByRole('list', { name: 'Bank-lock keys' }).getByRole('listitem')).toContainText('Desk key');
+      else {
+        await expect(region.getByRole('status')).toHaveText('No bank-lock keys yet.');
+        await expect(region.getByRole('list')).toHaveCount(0);
+      }
+    }
+    expect(api.routes()).toEqual(keysMountTraffic);
+  });
+}
+
+test('REQ-8 REQ-9 removing a key requires confirmation and updates the list', async ({ page }) => {
+  const api = await bankLockApi(page, { [listKeys]: mountReplies(deskList), [remove]: [{ status: 204 }] });
+  await page.goto(keysUrl);
+  const region = keysRegion(page);
+  const removeDesk = button(region, 'Remove Desk key');
+  const group = region.getByRole('group', { name: 'Remove Desk key? It can no longer sign.' });
+
+  await removeDesk.click();
+  await expect(button(group, 'Remove')).toBeFocused();
+  expect(api.routes()).toEqual(keysMountTraffic);
+  await button(group, 'Back').click();
+  await expect(removeDesk).toBeEnabled();
+  expect(api.routes()).toEqual(keysMountTraffic);
+
+  await removeDesk.click();
+  await button(group, 'Remove').click();
+  await expect(region.getByText('Key removed.', { exact: true })).toBeVisible();
+  await expect(region.getByTestId('bank-lock-key-desk-key')).toHaveCount(0);
+  expect(api.routes()).toEqual([...keysMountTraffic, remove]);
+});
+
+for (const outcome of ['cancel-step-up', 'wrong-origin', 'not-configured'] as const) {
+  test(`REQ-8 REQ-10 REQ-11 REQ-16 REQ-17 key add outcome: ${outcome}`, async ({ page }) => {
+    const answer = outcome === 'cancel-step-up' ? stepUpReply(403, keyBlocked)
+      : outcome === 'wrong-origin' ? err(400, origin) : err(501, notConfigured);
+    const api = await bankLockApi(page, { [listKeys]: mountReplies(deskList), [add]: [answer] });
+    await page.goto(keysUrl);
+    const region = keysRegion(page);
+    await region.getByRole('textbox', { name: 'Key name (optional)' }).fill('  Travel key  ');
+    await button(region, 'Add a key').click();
+
+    if (outcome === 'cancel-step-up') {
+      await expect(dialog(page)).toBeVisible();
+      await expect(region).toHaveAttribute('data-state', 'loading');
+      await expect(region.getByRole('status', { includeHidden: true })).toHaveText('Loading…');
+      await cancelUpgrade(page);
+    } else if (outcome === 'wrong-origin') {
+      await expect(region).toHaveAttribute('data-state', 'origin');
+      await expect(region.getByText('Add the key on the Passflow page.', { exact: true })).toBeVisible();
+      await expect(region.getByRole('link')).toHaveCount(0);
+      await button(region, 'Back').click();
+    } else {
+      await expect(region.getByRole('alert')).toHaveText(unavailable);
+      await expect(region.getByRole('button')).toHaveCount(0);
+    }
+
+    if (outcome !== 'not-configured') {
+      await expect(region).toHaveAttribute('data-state', 'keys');
+      await expect(region.getByRole('listitem')).toContainText('Desk key');
+      await expect(region.getByRole('alert')).toHaveCount(0);
+      await expect(region.getByRole('status')).toHaveCount(0);
+    }
+    expect(api.routes()).toEqual([...keysMountTraffic, add]);
+    expect(api.traffic.find((entry) => entry.route === add)?.body).toEqual({ name: 'Travel key' });
+  });
+}
+
+test('REQ-12 a refused key answer leaves the list with one alert', async ({ page }) => {
+  const api = await bankLockApi(page, {
+    [listKeys]: mountReplies(deskList),
+    [add]: [err(400, 'error.banklock.key.invalid')],
+  });
+  await page.goto(keysUrl);
+  const region = keysRegion(page);
+  await region.getByRole('textbox', { name: 'Key name (optional)' }).fill('   ');
+  await button(region, 'Add a key').click();
+
+  await expect(region).toHaveAttribute('data-state', 'keys');
+  await expect(region.getByRole('listitem')).toContainText('Desk key');
+  await expect(region.getByRole('alert')).toHaveText("The key's answer was refused. Try again.");
+  expect(api.routes()).toEqual([...keysMountTraffic, add]);
+  expect(api.traffic.find((entry) => entry.route === add)?.body).toEqual({});
+});
+
+for (const url of [requestUrl, keysUrl]) {
+  test(`REQ-1 REQ-8 signed-out demo sends no bank-lock request at ${new URL(url).pathname}`, async ({ page }) => {
+    const api = await bankLockApi(page, {}, false);
+    await page.goto(url);
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await expect(page.getByRole('button')).toHaveCount(1);
+    expect(api.routes()).toEqual([]);
+  });
+}
