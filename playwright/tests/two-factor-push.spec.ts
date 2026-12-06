@@ -119,7 +119,7 @@ test('a local deadline stops polling and a resend shows the replacement number',
   expect(polls).toHaveLength(count);
   await resend.click();
   await expect(page.getByRole('img', { name: 'Number to enter: 0 0 2 8 0 1' })).toBeVisible();
-  expect(sends.map((req) => req.postDataJSON())).toEqual([{ challenge_id: id, method: 'push_webpush', resend: true }]);
+  expect(sends.map((req) => req.postDataJSON())).toEqual([{ challenge_id: id, method: 'push_webpush', resend: true, relying_party_id: 'localhost' }]);
 });
 test('server expiry can be replaced and polling follows the new request', async ({ page }) => {
   const token = await factorBoundary(page);
@@ -135,7 +135,7 @@ test('server expiry can be replaced and polling follows the new request', async 
   await expect(page.getByRole('status')).toContainText('request expired');
   await page.getByRole('button', { name: 'Send a new request' }).click();
   await expect(page.getByRole('img', { name: 'Number to enter: 0 0 9 4 8 1' })).toBeVisible();
-  expect(sends.map((r) => r.postDataJSON())).toEqual([{ challenge_id: id, method: 'push_webpush', resend: true }]);
+  expect(sends.map((r) => r.postDataJSON())).toEqual([{ challenge_id: id, method: 'push_webpush', resend: true, relying_party_id: 'localhost' }]);
   await expect.poll(() => polls.map((r) => r.postDataJSON().challenge_id)).toContain('replacement');
 });
 
@@ -150,7 +150,7 @@ for (const unavailable of [true, false]) {
   test('switches to TOTP when push is ' + (unavailable ? 'unavailable' : 'waiting'), async ({ page }) => {
     await setup(page, [unavailable ? err(501, 'error.2fa.push.not_configured') : pending]);
     await mockRoute(page, factorPaths.alternative, 'POST', (req) => {
-      expect(req.postDataJSON()).toEqual({ challenge_id: id, method: 'totp' });
+      expect(req.postDataJSON()).toEqual({ challenge_id: id, method: 'totp', relying_party_id: 'localhost' });
       return { json: factorChallenge({ challenge_id: 'totp-row', alternative_methods: ['push_webpush'] }) };
     });
     await startPushLogin(page);

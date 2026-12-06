@@ -83,7 +83,7 @@ test('an emailed code says where it went and how long it holds, and opening it s
   await expect(code(page)).toHaveAccessibleDescription(emailNote);
   // The resend counts down before it can be pressed.
   await expect(resend(page)).toHaveAttribute('aria-disabled', 'true');
-  expect(challenges).toEqual([{}]);
+  expect(challenges).toEqual([{ relying_party_id: 'localhost' }]);
 });
 
 test('a reload asks for the challenge again without resend', async ({ page }) => {
@@ -151,7 +151,7 @@ test.describe('resend', () => {
     await expect(code(page)).toHaveValue('');
     // The countdown starts again for the new code.
     await expect(resend(page)).toHaveAttribute('aria-disabled', 'true');
-    expect(resends).toEqual([{ challenge_id: 'first-factor-challenge', method: 'email_otp', resend: true }]);
+    expect(resends).toEqual([{ challenge_id: 'first-factor-challenge', method: 'email_otp', resend: true, relying_party_id: 'localhost' }]);
 
     await code(page).fill('654321');
     await expectSignedIn(page, answer);
@@ -294,8 +294,8 @@ test('switching to a texted code and back goes through the alternative call with
   await expect(page.getByText('Enter the 6-digit code from your authenticator app')).toBeVisible();
 
   expect(switches).toEqual([
-    { challenge_id: 'first-factor-challenge', method: 'sms_otp' },
-    { challenge_id: 'texted', method: 'totp' },
+    { challenge_id: 'first-factor-challenge', method: 'sms_otp', relying_party_id: 'localhost' },
+    { challenge_id: 'texted', method: 'totp', relying_party_id: 'localhost' },
   ]);
 });
 
@@ -344,7 +344,7 @@ test('the text quota on the first code offers a recovery code instead of ending 
 
   await expectSignedIn(page, answer);
   expect(recovered).toMatchObject([{ recovery_code: 'ABCD-EFGH-IJKL' }]);
-  expect(challenges).toEqual([{}]);
+  expect(challenges).toEqual([{ relying_party_id: 'localhost' }]);
 });
 
 /** A refusal from a server that also names the sign-in's challenge and the methods still on offer. */
@@ -378,7 +378,7 @@ test('a refused first code that names the challenge offers its other methods and
   await options(page).getByRole('button', { name: 'Email code' }).click();
 
   await expect(page.getByText(emailNote, { exact: true })).toBeVisible();
-  expect(switches).toEqual([{ challenge_id: 'login-challenge', method: 'email_otp' }]);
+  expect(switches).toEqual([{ challenge_id: 'login-challenge', method: 'email_otp', relying_party_id: 'localhost' }]);
 });
 
 test('after a refused first code, a refused switch offers no Back to the code that was never sent', async ({ page }) => {
@@ -458,5 +458,5 @@ test('the send limit on the first code says when to try again, and Try again sen
   await expect(refused).toContainText('Too many codes were sent. Try again in 45 seconds.');
   await refused.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(page.getByText(emailNote, { exact: true })).toBeVisible();
-  expect(challenges).toEqual([{}, {}]);
+  expect(challenges).toEqual([{ relying_party_id: 'localhost' }, { relying_party_id: 'localhost' }]);
 });
