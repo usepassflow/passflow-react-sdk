@@ -1,7 +1,8 @@
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '../fixture';
-import { jwt } from './email-verification.helpers';
+import { codeStep, jwt, prompt, tokens } from './email-verification.helpers';
+import appSettings from './responses/app-settings.json';
 
 // The demo app's id (src/app.tsx): core keeps only stored tokens whose `aud` names the app.
 const DEV_APP_ID = 'test_app_id';
@@ -179,6 +180,74 @@ test.describe('invitation join flow', () => {
     await expect(page.getByRole('alert')).toHaveText(message);
     await expect(page.getByRole('button', { name: 'Accept invitation' })).toBeEnabled();
     await expect(page).toHaveURL(/\/web\/invitation\?/);
+  });
+
+  test('a PKCE app joins with a code challenge, exchanges the code and continues to the invitation redirect', async ({
+    page,
+  }) => {
+    const response = tokens();
+    await page.route('**/app/settings', (route) => route.fulfill({ json: { ...appSettings, pkce_enabled: true } }));
+    await page.route('**/auth/redirect/check', (route) =>
+      route.fulfill({ json: { redirect_url: route.request().postDataJSON().redirect_url } }),
+    );
+    await page.route('**/user/tenant/join', (route) => {
+      const body = route.request().postDataJSON();
+      if (!body.code_challenge) {
+        return route.fulfill({
+          status: 400,
+          json: { error: { id: 'error.api.pkce.code.challenge.empty', message: 'empty', status: 400 } },
+        });
+      }
+      return route.fulfill({ json: { code: 'join-code' } });
+    });
+    await page.route('**/auth/pkce_exchange', (route) => route.fulfill({ json: response }));
+    await page.route('https://jwt.io/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>Invitation redirect</h1>' }),
+    );
+
+    await page.goto(`http://localhost:5173/web/invitation?appId=${APP_ID}&invite_token=${VALID_INVITE_TOKEN}`);
+    const join = page.waitForRequest('**/user/tenant/join');
+    const exchange = page.waitForRequest('**/auth/pkce_exchange');
+    await page.getByRole('button', { name: 'Accept invitation' }).click();
+
+    expect((await join).postDataJSON()).toMatchObject({ invite_token: VALID_INVITE_TOKEN, code_challenge: expect.any(String) });
+    expect((await exchange).postDataJSON()).toMatchObject({ authz_code: 'join-code' });
+    await expect(page).toHaveURL(/^https:\/\/jwt\.io\//);
+    await expect(page.getByRole('heading', { name: 'Invitation redirect' })).toBeVisible();
+  });
+
+  test('a join that answers an emailed-code step asks for the code, verifies it and continues', async ({ page }) => {
+    const response = tokens();
+    await page.route('**/auth/redirect/check', (route) =>
+      route.fulfill({ json: { redirect_url: route.request().postDataJSON().redirect_url } }),
+    );
+    await page.route('**/user/tenant/join', (route) => route.fulfill({ json: codeStep('join-challenge') }));
+    await page.route('**/auth/validate', (route) => route.fulfill({ json: response }));
+    await page.route('https://jwt.io/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>Invitation redirect</h1>' }),
+    );
+
+    await page.goto(`http://localhost:5173/web/invitation?appId=${APP_ID}&invite_token=${VALID_INVITE_TOKEN}`);
+    await page.getByRole('button', { name: 'Accept invitation' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
+    const code = page.getByRole('textbox', { name: prompt, exact: true });
+    await expect(code).toBeVisible();
+    await expect(page.getByRole('button', { name: /Resend code/ })).toHaveCount(0);
+    const validate = page.waitForRequest('**/auth/validate');
+    await code.fill('123456');
+    expect((await validate).postDataJSON()).toMatchObject({ challenge_id: 'join-challenge', otp: '123456' });
+    await expect(page).toHaveURL(/^https:\/\/jwt\.io\//);
+    await expect(page.getByRole('heading', { name: 'Invitation redirect' })).toBeVisible();
+  });
+
+  test('the emailed-code step of a join goes back to the invitation', async ({ page }) => {
+    await page.route('**/user/tenant/join', (route) => route.fulfill({ json: codeStep('join-challenge') }));
+    await page.goto(`http://localhost:5173/web/invitation?appId=${APP_ID}&invite_token=${VALID_INVITE_TOKEN}`);
+    await page.getByRole('button', { name: 'Accept invitation' }).click();
+    await expect(page.getByRole('textbox', { name: prompt, exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to the invitation' }).click();
+    await expect(page.getByRole('button', { name: 'Accept invitation' })).toBeEnabled();
   });
 
   test('invitation join flow with valid token to switch account', async ({ page }) => {

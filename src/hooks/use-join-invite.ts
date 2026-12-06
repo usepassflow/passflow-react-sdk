@@ -1,9 +1,14 @@
+import type { PassflowAuthorizationResponse } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import { invitationJoinErrorFrom } from '@/utils';
 import { usePassflow } from './use-passflow';
 
 export type UseJoinInviteProps = () => {
-  fetch: (token: string) => Promise<boolean>;
+  /**
+   * Joins the tenant. Resolves the join's answer: the session, or an emailed-code step the caller asks the code for.
+   * Resolves `null` on a failure, shown in `error`.
+   */
+  fetch: (token: string) => Promise<PassflowAuthorizationResponse | null>;
   isLoading: boolean;
   isError: boolean;
   error: string;
@@ -16,19 +21,18 @@ export const useJoinInvite: UseJoinInviteProps = () => {
   const [isLoading, setIsLoading] = useState(false);
 
   const fetch = useCallback(
-    async (token: string): Promise<boolean> => {
+    async (token: string): Promise<PassflowAuthorizationResponse | null> => {
       setIsLoading(true);
       setIsError(false);
       setErrorMessage('');
 
       try {
-        await passflow.joinInvitation(token);
-        return true;
+        return await passflow.joinInvitation(token);
       } catch (error) {
         console.error('[passflow] accepting invitation failed', error);
         setIsError(true);
         setErrorMessage(invitationJoinErrorFrom(error));
-        return false;
+        return null;
       } finally {
         setIsLoading(false);
       }
