@@ -1,0 +1,179 @@
+/*
+ * The card surface, layout, the heading, the text lines, the hash and change
+ * blocks, the key rows and the link to another origin. The actions are
+ * `Button`, the messages `LoginAlert`, the ring `Spinner` and the labelled
+ * values the login screen's details list; their looks live in their own files.
+ * The 1px row divider is a hairline, the same width every other divider and
+ * outline in this library uses.
+ */
+
+/* On a wide page the card keeps to one centred column, as wide inside its padding as the buttons. */
+.passflow-bank-lock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--passflow-spacing-3);
+  width: 100%;
+  max-width: calc(var(--passflow-surface-width) - 2 * var(--passflow-spacing-6) + 2 * var(--passflow-spacing-4));
+  margin-inline: auto;
+  box-sizing: border-box;
+  padding: var(--passflow-spacing-4);
+  border-radius: var(--passflow-radius);
+  background-color: var(--passflow-card-color);
+  color: var(--passflow-text-color);
+  font-family: var(--passflow-font-family);
+}
+
+.passflow-bank-lock__title {
+  margin: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-h2);
+  font-weight: var(--passflow-bold);
+  text-align: center;
+}
+
+/* The request's state in words, under the heading. */
+.passflow-bank-lock__state {
+  margin: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-body-1);
+  font-weight: var(--passflow-semibold);
+  text-align: center;
+}
+
+.passflow-bank-lock__text {
+  margin: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-body-2);
+  font-weight: var(--passflow-normal);
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* The line a read in flight, a key being touched or an empty list shows. */
+.passflow-bank-lock__status {
+  margin: 0;
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-body-2);
+  text-align: center;
+}
+
+.passflow-bank-lock__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-3);
+  width: 100%;
+}
+
+/* A label over a block of monospace text: the change and the hash. */
+.passflow-bank-lock__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-1);
+  width: 100%;
+}
+
+.passflow-bank-lock__block-label {
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-caption);
+  font-weight: var(--passflow-medium);
+}
+
+/* The text wraps inside the block at any character, so a hash never widens the card or scrolls. */
+.passflow-bank-lock__code {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: var(--passflow-spacing-3);
+  border-radius: var(--passflow-radius);
+  background-color: var(--passflow-input-background-color);
+  color: var(--passflow-text-color);
+  font-family: var(--passflow-font-family-mono);
+  font-size: var(--passflow-caption);
+  font-weight: var(--passflow-normal);
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.passflow-bank-lock__link {
+  color: var(--passflow-link-color);
+  font-size: var(--passflow-body-2);
+  font-weight: var(--passflow-semibold);
+  text-decoration: none;
+}
+
+.passflow-bank-lock__link:hover,
+.passflow-bank-lock__link:focus-visible {
+  text-decoration: underline;
+}
+
+.passflow-bank-lock__link:focus-visible {
+  outline: 2px solid var(--passflow-focus-color);
+  outline-offset: 2px;
+}
+
+.passflow-bank-lock__list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passflow-bank-lock__item {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--passflow-spacing-3);
+  padding: var(--passflow-spacing-3) 0;
+}
+
+.passflow-bank-lock__item + .passflow-bank-lock__item {
+  border-top: 1px solid var(--passflow-divider-color);
+}
+
+.passflow-bank-lock__key {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--passflow-spacing-1);
+  min-width: 0;
+}
+
+.passflow-bank-lock__key-name {
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-body-1);
+  font-weight: var(--passflow-semibold);
+  overflow-wrap: anywhere;
+}
+
+.passflow-bank-lock__key-detail {
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-body-2);
+}
+
+/* The row's link action stays on one line, to the right of the name. */
+.passflow-bank-lock__key-action {
+  flex: none;
+  font-size: var(--passflow-body-2);
+  white-space: nowrap;
+}
+
+.passflow-bank-lock__add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-3);
+  width: 100%;
+}
+
+.passflow-bank-lock__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-1);
+  width: 100%;
+}

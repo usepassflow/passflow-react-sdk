@@ -3,6 +3,9 @@
 // import silently resolves to `any`, so a leg cannot pass vacuously.
 // No router is installed in any leg: the package must not need one.
 import {
+  BankLockKeysPage,
+  BankLockRequestPage,
+  type BankLockRequestViewState,
   FieldOtp,
   type FieldOtpProps,
   LoginButton,
@@ -22,6 +25,7 @@ import {
   TwoFactorSetupFlow,
   TwoFactorSetupMagicLinkFlow,
   TwoFactorVerifyFlow,
+  type UseBankLockRequestResult,
   useAuth,
   useLogout,
   usePassflowStore,
@@ -56,6 +60,11 @@ export type Canaries = [
   ExpectFalse<IsAny<LoginButtonRenderProps>>,
   ExpectFalse<IsAny<LoginButtonRenderProps['busy']>>,
   ExpectFalse<IsAny<typeof LoginButtonView>>,
+  ExpectFalse<IsAny<typeof BankLockRequestPage>>,
+  ExpectFalse<IsAny<typeof BankLockKeysPage>>,
+  ExpectFalse<IsAny<BankLockRequestViewState>>,
+  ExpectFalse<IsAny<UseBankLockRequestResult>>,
+  ExpectFalse<IsAny<UseBankLockRequestResult['phase']>>,
 ];
 
 const flowProps: PassflowProps = { pathPrefix: '/web', routerType: 'memory' };
@@ -120,6 +129,10 @@ export function App(): ReactElement {
       <LoginButton appearance='material' />
       <LoginButton followSamlLogout={false} />
       <LoginButtonView state='signing-out' label='jane@example.com' onClick={() => undefined} />
+      <BankLockRequestPage tenantId='tenant-1' requestId='request-1' />
+      {/* @ts-expect-error requestId is required */}
+      <BankLockRequestPage tenantId='tenant-1' />
+      <BankLockKeysPage />
     </PassflowProvider>
   );
 }
@@ -177,3 +190,17 @@ export function useSignedInEmail(): string | undefined {
   void notANumber;
   return user.email;
 }
+
+// The request view's state is a closed union keyed by `kind`.
+export const bankLockLoading: BankLockRequestViewState = { kind: 'loading', message: 'Loading…' };
+
+// @ts-expect-error kind is a closed union
+export const bankLockBadState: BankLockRequestViewState = { kind: 'approved', message: 'Loading…' };
+
+// The request hook's phase kind is a string union, never a number.
+export const bankLockPhaseKind = (result: UseBankLockRequestResult): string => {
+  // @ts-expect-error kind is a string
+  const notANumber: number = result.phase.kind;
+  void notANumber;
+  return result.phase.kind;
+};

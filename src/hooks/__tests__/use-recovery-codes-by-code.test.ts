@@ -4,6 +4,8 @@ import {
   PassflowSmsQuotaExceededError,
   RECOVERY_CODES_STEP_UP_REQUIRED_ERROR_ID,
   TWO_FACTOR_SMS_QUOTA_EXCEEDED_ERROR_ID,
+  UpgradeCancelledError,
+  UpgradeInsufficientError,
 } from '@passflow/core';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,6 +95,49 @@ describe('useRecoveryCodesByCode', () => {
       if (call === 'complete') await act(() => result.current.complete('123456'));
       expect(result.current.phase).toBe('step_up');
       expect(result.current.error).toBeNull();
+    },
+  );
+
+  it.each(['start', 'resend', 'complete'] as const)(
+    'REQ-21 cancellation during %s leaves the phase and pending code unchanged',
+    async (operation) => {
+      const { startRecoveryCodesByCode: start, completeRecoveryCodesByCode: complete } = mockPassflow.twoFactor;
+      const cancelled = Object.create(UpgradeCancelledError.prototype);
+      const { result } = renderHook(() => useRecoveryCodesByCode('email_otp'));
+      if (operation !== 'start') {
+        start.mockResolvedValueOnce({ setup_id: 's', method: 'recovery_codes', code_sent_to: 'm***@example.test' });
+        await act(() => result.current.start());
+        expect(result.current.phase).toBe('code');
+      }
+      const { phase, setupId, sentTo } = result.current;
+      if (operation === 'complete') {
+        complete.mockRejectedValueOnce(cancelled);
+        await act(() => result.current.complete('123456'));
+      } else {
+        start.mockRejectedValueOnce(cancelled);
+        await act(() => result.current.start());
+      }
+      expect(result.current).toMatchObject({ phase, setupId, sentTo, error: null, busy: false, resending: false });
+    },
+  );
+
+  it.each(['start', 'complete'] as const)(
+    'REQ-21 insufficient elevation during %s shows the step-up phase without an error',
+    async (operation) => {
+      const { startRecoveryCodesByCode: start, completeRecoveryCodesByCode: complete } = mockPassflow.twoFactor;
+      const insufficient = Object.create(UpgradeInsufficientError.prototype);
+      const { result } = renderHook(() => useRecoveryCodesByCode('email_otp'));
+      if (operation === 'complete') {
+        start.mockResolvedValueOnce({ setup_id: 's', method: 'recovery_codes', code_sent_to: 'm***@example.test' });
+        await act(() => result.current.start());
+        expect(result.current.phase).toBe('code');
+        complete.mockRejectedValueOnce(insufficient);
+        await act(() => result.current.complete('123456'));
+      } else {
+        start.mockRejectedValueOnce(insufficient);
+        await act(() => result.current.start());
+      }
+      expect(result.current).toMatchObject({ phase: 'step_up', error: null });
     },
   );
 

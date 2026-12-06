@@ -1,0 +1,82 @@
+import type { BankLockKey } from '@passflow/core';
+import type { BankLockKeysViewState } from '@/components/ui';
+import type { BankLockKeysPhase } from '@/hooks/use-bank-lock-keys';
+import {
+  bankLockFailureMessage,
+  bankLockKeyAddedLabel,
+  bankLockKeyLastUsedLabel,
+  bankLockKeysLoadFailure,
+  bankLockLoadingMessage,
+  bankLockRemoveKeyQuestion,
+  bankLockTouchKeyMessage,
+  bankLockTryAgainLabel,
+  bankLockKeysWords as words,
+} from './labels';
+
+export type BankLockKeysScreenInput = {
+  /** The user's keys as the server sent them. */
+  keys: readonly BankLockKey[];
+  phase: BankLockKeysPhase;
+  /** Formats one of a key's RFC 3339 times for reading. */
+  formatTime: (time: string) => string;
+  onReload: () => void;
+  /** Receives the name field's text as typed. */
+  onAdd: (name: string) => void;
+  onAskRemove: (keyId: string) => void;
+  onConfirmRemove: () => void;
+  onBack: () => void;
+};
+
+const keyDetail = (key: BankLockKey, formatTime: (time: string) => string): string => {
+  if (!key.usable) return words.unusable;
+  return key.last_used_at
+    ? bankLockKeyLastUsedLabel(formatTime(key.last_used_at))
+    : bankLockKeyAddedLabel(formatTime(key.created_at));
+};
+
+const NOTES = { added: words.added, removed: words.removed } as const;
+
+/** What the keys page draws for a phase. */
+export const bankLockKeysScreen = (input: BankLockKeysScreenInput): BankLockKeysViewState => {
+  const { keys, phase, formatTime } = input;
+
+  switch (phase.kind) {
+    case 'loading':
+      return { kind: 'loading', message: bankLockLoadingMessage };
+    case 'load_failed': {
+      const { message, canRetry } = bankLockKeysLoadFailure(phase.failure);
+      return {
+        kind: 'failed',
+        message,
+        retry: canRetry ? { label: bankLockTryAgainLabel, onClick: input.onReload } : undefined,
+      };
+    }
+    case 'ready':
+      return {
+        kind: 'keys',
+        label: words.listLabel,
+        emptyMessage: words.empty,
+        keys: keys.map((key) => ({ id: key.id, name: key.name, detail: keyDetail(key, formatTime) })),
+        removeLabel: words.removeLabel,
+        nameLabel: words.nameLabel,
+        addLabel: words.addLabel,
+        note: phase.done ? NOTES[phase.done] : null,
+        error: phase.failure ? bankLockFailureMessage(phase.failure) : null,
+        onAdd: input.onAdd,
+        onRemove: input.onAskRemove,
+      };
+    case 'adding':
+      return { kind: 'loading', message: bankLockTouchKeyMessage };
+    case 'confirm_remove':
+      return {
+        kind: 'confirm',
+        message: bankLockRemoveKeyQuestion(keys.find((key) => key.id === phase.keyId)?.name ?? ''),
+        ...words.remove,
+        busy: phase.busy,
+        onConfirm: input.onConfirmRemove,
+        onCancel: input.onBack,
+      };
+    case 'origin':
+      return { kind: 'origin', ...words.origin, onBack: input.onBack };
+  }
+};

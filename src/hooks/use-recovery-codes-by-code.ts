@@ -1,4 +1,4 @@
-import { PassflowRecoveryCodesStepUpRequiredError, type TwoFactorCodeMethod } from '@passflow/core';
+import { PassflowRecoveryCodesStepUpRequiredError, type TwoFactorCodeMethod, UpgradeCancelledError } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import {
   twoFactorCodeExpiredNoResendMessage,
@@ -6,6 +6,7 @@ import {
   twoFactorWrongSentCodeMessage,
 } from '@/utils/auth-error';
 import { classifyTwoFactorError, getUserFriendlyErrorMessage } from '@/utils/classify-two-factor-error';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { usePassflow } from './use-passflow';
 
 /**
@@ -38,6 +39,9 @@ export type UseRecoveryCodesByCodeReturn = {
 };
 
 /** With no new code to ask for, an expired code does not point at one. */
+/** The server asked for a stronger sign-in, or the step-up prompt ran for the call and did not get one. */
+const needsStepUp = (e: unknown): boolean => e instanceof PassflowRecoveryCodesStepUpRequiredError || isUpgradeFailure(e);
+
 const messageFor = (e: unknown, canResend: boolean): string => {
   const error = classifyTwoFactorError(e);
   if (error.type === 'invalid_code') return twoFactorWrongSentCodeMessage;
@@ -68,7 +72,9 @@ export const useRecoveryCodesByCode = (via: TwoFactorCodeMethod): UseRecoveryCod
       setSentTo(answer.code_sent_to);
       setPhase('code');
     } catch (e) {
-      if (e instanceof PassflowRecoveryCodesStepUpRequiredError) setPhase('step_up');
+      // A step-up prompt the user closed: nothing to say, the user chose to stop.
+      if (e instanceof UpgradeCancelledError) return;
+      if (needsStepUp(e)) setPhase('step_up');
       else {
         // Only a code step has a resend to take away; on the offer, the user can try again next month.
         if (again && classifyTwoFactorError(e).type === 'sms_quota') setQuotaSpent(true);
@@ -89,7 +95,8 @@ export const useRecoveryCodesByCode = (via: TwoFactorCodeMethod): UseRecoveryCod
         setCodes(answer.recovery_codes);
         setPhase('codes');
       } catch (e) {
-        if (e instanceof PassflowRecoveryCodesStepUpRequiredError) setPhase('step_up');
+        if (e instanceof UpgradeCancelledError) return;
+        if (needsStepUp(e)) setPhase('step_up');
         else setError(messageFor(e, !quotaSpent));
       } finally {
         setBusy(false);

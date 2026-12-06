@@ -8,6 +8,7 @@ export {
   type AuthLevelValue,
   authLevelFromAcr,
 } from './auth-level-badge';
+export * from './bank-lock';
 export { Button } from './button';
 export { ContinuingStatus, type ContinuingStatusProps } from './continuing-status';
 export { CountryFlag, type CountryFlagProps } from './country-flag';

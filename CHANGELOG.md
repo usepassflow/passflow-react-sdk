@@ -2,6 +2,23 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.54.0] - 2026-12-06
+
+Needs `@passflow/core` 0.50.0. The bank-lock pages need a Passflow server v0.159.1 or later with the bank lock configured; on any other server they say "Bank lock is not available on this server."
+
+### Changed
+
+- **The step-up dialog is always on.** `upgrade={true}` and `upgrade={false}` are deprecated and ignored; an options object still configures the dialog. A boolean logs one warning outside production. What an existing app will notice: any call the Passflow server answers with a step-up challenge now opens the dialog, and the call is sent once more after the user verifies. Nothing changes when no challenge arrives. Before, this happened only with `upgrade` or `backend` set, and otherwise the call failed with the server's error. A call the user does not confirm now rejects with one of core's `Upgrade…Error` classes instead of a `PassflowError`. The one exception is token-exchange mode without `backend`: the dialog stays off there, because the SDK cannot store the stronger session.
+- `useRecoveryCodesByCode`: a step-up dialog the user closes leaves the phase as it was and sets no error. A step-up that fails gives the `step_up` phase, as a refused call did before.
+
+### Added
+
+- `BankLockRequestPage` (`tenantId`, `requestId`): one held change for a signed-in user. It shows the tenant, the change and its hash as the server sent them, the wait before the change runs, and offers **Sign with security key**, **Veto** and **Withdraw** as the server's `viewer` field allows. The hash to sign is on screen before the security key is touched.
+- `BankLockKeysPage` (no props): the user's bank-lock security keys, with add and remove.
+- A veto and a key add need a recent sign-in with two-factor. The step-up dialog opens and the action is sent once more. A closed or failed step-up returns to the request or the key list with no message. In token-exchange mode without `backend`, the request page links to the Passflow page for that request, and the keys page shows one alert with the server's error id.
+- On an origin the server does not allow for security-key ceremonies, the request page links to the request's `approval_url`.
+- New exports: the components `BankLockRequestPage` and `BankLockKeysPage` with `BankLockRequestPageProps` and `BankLockKeysPageProps`; the views `BankLockRequestView` and `BankLockKeysView` with `BankLockRequestViewProps`, `BankLockRequestViewState`, `BankLockKeysViewProps`, `BankLockKeysViewState`, `BankLockKeyRow`, `BankLockDetailRow`, `BankLockViewAction`, `BankLockLoadingState`, `BankLockFailedState`, `BankLockConfirmState` and `BankLockOriginState`; the hooks `useBankLockRequest` and `useBankLockKeys` with `UseBankLockRequestResult`, `BankLockRequestPhase`, `UseBankLockKeysResult` and `BankLockKeysPhase`.
+
 ## [0.53.1] - 2026-12-06
 
 Needs `@passflow/core` 0.49.3. Works with every Passflow server. On a PKCE app the join's tokens come from the code exchange; from Passflow server v0.156.0 that exchange continues the session, and on an older server it starts a new one (new `sid`).

@@ -1,6 +1,7 @@
 // Login-like consumers use LoginScreen. The lower-level shell stays internal so
 // SDK clients cannot fork the canonical state composition through the root API.
 
+export * from './bank-lock';
 export * from './forgot-password';
 export * from './invitation-join';
 export * from './push-enrolment';

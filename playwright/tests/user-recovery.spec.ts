@@ -423,18 +423,32 @@ test.describe('user recovery on the demo page', () => {
     expect(sent).toEqual([]);
   });
 
-  test('REQ-UR-6 a 403 step-up refusal shows the step-up notice, not an error', async ({ page }) => {
+  test('REQ-20 a 403 opens the step-up dialog first and cancelling shows the notice without replay', async ({ page }) => {
     const sent = await open(page, {
-      clear: [{ status: 403, json: errorBody('error.2fa.recovery.step_up_required', 'Step up', 403, `${routeBase}/clear`) }],
+      clear: [{
+        status: 403,
+        json: errorBody('error.2fa.recovery.step_up_required', 'Step up', 403, `${routeBase}/clear`),
+        headers: {
+          'WWW-Authenticate': 'Bearer error="insufficient_user_authentication", acr_values="2"',
+          'access-control-expose-headers': 'WWW-Authenticate, retry-after',
+        },
+      }],
     });
 
     await choose(page, recover);
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
 
-    await expect(page.getByText("Confirm it's you first.", { exact: true })).toBeVisible();
+    const dialog = page.getByTestId('upgrade-dialog');
+    const notice = page.getByText("Confirm it's you first.", { exact: true });
+    await expect(dialog).toBeVisible();
+    await expect(notice).toBeHidden();
+    expect(sent).toHaveLength(1);
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(notice).toBeVisible();
     await expect(page.getByText('Sign in with two-factor, then try again.', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeEnabled();
     expect(sent).toHaveLength(1);
   });
 
