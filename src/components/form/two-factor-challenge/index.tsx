@@ -12,6 +12,8 @@ type TwoFactorChallengeProps = {
   onSuccess?: () => void;
   onError?: (error: Error) => void;
   trustDevice?: boolean;
+  /** The relying party a passkey second factor is checked against: the one the first factor's passkey uses. */
+  relyingPartyId?: string;
 };
 
 export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
@@ -19,10 +21,21 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
   onSuccess,
   onError,
   trustDevice = false,
+  relyingPartyId,
 }) => {
   const passflow = usePassflow();
-  const { challenge, isLoading, error, requestChallenge, verify, switchMethod, selectedMethod, methods, accountHint } =
-    useTwoFactorChallenge();
+  const {
+    challenge,
+    isLoading,
+    error,
+    requestChallenge,
+    verify,
+    verifyPasskey,
+    switchMethod,
+    selectedMethod,
+    methods,
+    accountHint,
+  } = useTwoFactorChallenge({ relyingPartyId });
 
   const [otpValue, setOtpValue] = useState('');
   const [isMethodSelectorOpen, setIsMethodSelectorOpen] = useState(false);
@@ -52,6 +65,13 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
     }
 
     const result = await verify(otpValue, trustDevice);
+    if (result) {
+      onSuccess?.();
+    }
+  };
+
+  const handlePasskey = async () => {
+    const result = await verifyPasskey({ trustDevice });
     if (result) {
       onSuccess?.();
     }
@@ -138,7 +158,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
       case 'passkey':
         return (
           <div className='pf-challenge-input-wrapper'>
-            <button type='button' onClick={handleVerify} disabled={isLoading} className='pf-button pf-button-primary'>
+            <button type='button' onClick={handlePasskey} disabled={isLoading} className='pf-button pf-button-primary'>
               {isLoading ? 'Verifying...' : 'Use Passkey'}
             </button>
           </div>
