@@ -97,6 +97,8 @@ const StepUpFailed: FC<{ message: string; testId: string }> = ({ message, testId
   />
 );
 
+let booleanUpgradeWarned = false;
+
 /**
  * The assurance-upgrade options a consumer may set on `PassflowProvider`.
  *
@@ -1380,6 +1382,16 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     () => (typeof upgrade === 'object' && upgrade !== null ? upgrade : {}),
     [upgrade],
   );
+  // An app that passes a boolean gets the dialog either way, so development says so once.
+  const upgradeIsBoolean = typeof upgrade === 'boolean';
+  useEffect(() => {
+    if (!upgradeIsBoolean || booleanUpgradeWarned) return;
+    if (typeof process !== 'undefined' && process.env.NODE_ENV === 'production') return;
+    booleanUpgradeWarned = true;
+    console.warn(
+      '[passflow] `upgrade={true}` and `upgrade={false}` are deprecated and ignored: the step-up dialog is always on. Remove the prop, or pass an options object to configure the dialog.',
+    );
+  }, [upgradeIsBoolean]);
   // A step-up only a fresh sign-in can meet: the app's own sign-in route when a mounted flow registered one, else the
   // hosted login. The hosted login page itself shows its sign-in form from the exchange instead.
   const signInForStepUp = useCallback(() => {

@@ -32,8 +32,10 @@ export const bankLockRequestWords = {
   loadFailed: "We couldn't load this request.",
   notFound: 'Request not found.',
   rows: {
+    tenant: 'Tenant',
     askedBy: 'Asked by',
     expires: 'Expires',
+    wait: 'Wait before it runs',
     runs: 'Runs',
     signedBy: 'Signed by',
     vetoes: 'Vetoes',
@@ -183,6 +185,26 @@ export const bankLockSignersLabel = (signatures: BankLockRequest['signatures']):
 
 /** The Vetoes row. */
 export const bankLockVetoCountLabel = (cast: number, threshold: number): string => `${cast} of ${threshold}`;
+
+const WAIT_UNITS = [
+  [86_400, 'day'],
+  [3600, 'hour'],
+  [60, 'minute'],
+  [1, 'second'],
+] as const;
+
+/** The wait between the last signature and the run, in its two largest units: "1 day 2 hours". */
+export const bankLockWaitLabel = (seconds: number): string => {
+  if (seconds <= 0) return 'None';
+  const parts: string[] = [];
+  let rest = Math.floor(seconds);
+  for (const [size, unit] of WAIT_UNITS) {
+    const count = Math.floor(rest / size);
+    rest -= count * size;
+    if (count > 0 && parts.length < 2) parts.push(`${count} ${unit}${count === 1 ? '' : 's'}`);
+  }
+  return parts.join(' ');
+};
 
 /** A key's detail line, from an already formatted time. */
 export const bankLockKeyLastUsedLabel = (time: string): string => `Last used ${time}`;

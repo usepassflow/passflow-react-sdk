@@ -127,3 +127,23 @@ describe('bank-lock request screen mapping', () => {
     });
   });
 });
+
+describe('bank-lock request rows from the review of the approver view', () => {
+  const rowsOf = (state: 'created' | 'signing' | 'waiting') => {
+    const view = screen({ request: requestFixture({ state, tenant_id: 'tenant-from-server', wait_seconds: 90_000 }) });
+    return view.kind === 'request' ? view.rows : [];
+  };
+
+  it('shows the tenant the server sent as the first row in every state', () => {
+    for (const state of ['created', 'signing', 'waiting'] as const) {
+      expect(rowsOf(state)[0]).toEqual({ label: 'Tenant', value: 'tenant-from-server' });
+    }
+  });
+
+  it('shows the wait before the run while the request is created or signing, not once it waits', () => {
+    const wait = { label: 'Wait before it runs', value: '1 day 1 hour' };
+    expect(rowsOf('created')).toContainEqual(wait);
+    expect(rowsOf('signing')).toContainEqual(wait);
+    expect(rowsOf('waiting').map((row) => row.label)).not.toContain('Wait before it runs');
+  });
+});

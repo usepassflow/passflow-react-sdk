@@ -9,6 +9,7 @@ import {
   bankLockSignersLabel,
   bankLockStateLabel,
   bankLockVetoCountLabel,
+  bankLockWaitLabel,
   formatBankLockTime,
 } from '@/components/form/bank-lock/labels';
 import type { BankLockFailure } from '@/utils/bank-lock';
@@ -84,5 +85,20 @@ describe('bank-lock labels', () => {
     [{ kind: 'error', id: null, status: null }, 'Something went wrong. Try again.'],
   ])('REQ-12 maps failure %j to a single readable alert', (failure, message) => {
     expect(bankLockFailureMessage(failure)).toBe(message);
+  });
+});
+
+describe('bank-lock wait label', () => {
+  it.each([
+    [0, 'None'],
+    [45, '45 seconds'],
+    [60, '1 minute'],
+    [3600, '1 hour'],
+    [5400, '1 hour 30 minutes'],
+    [86_400, '1 day'],
+    [90_061, '1 day 1 hour'],
+    [172_800, '2 days'],
+  ])('%i seconds reads %s', (seconds, text) => {
+    expect(bankLockWaitLabel(seconds)).toBe(text);
   });
 });

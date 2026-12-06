@@ -14,6 +14,7 @@ import {
   bankLockStateLabel,
   bankLockTryAgainLabel,
   bankLockVetoCountLabel,
+  bankLockWaitLabel,
   bankLockRequestWords as words,
 } from './labels';
 
@@ -33,12 +34,12 @@ export type BankLockRequestScreenInput = {
   onBack: () => void;
 };
 
-type RowKey = 'expires' | 'runs' | 'signedBy' | 'vetoes' | 'result';
+type RowKey = 'expires' | 'wait' | 'runs' | 'signedBy' | 'vetoes' | 'result';
 
-/** The rows a state adds under Asked by, in the order they are drawn. */
+/** The rows a state adds under Tenant and Asked by, in the order they are drawn. */
 const STATE_ROWS: Readonly<Record<BankLockState, readonly RowKey[]>> = {
-  created: ['expires'],
-  signing: ['expires', 'signedBy'],
+  created: ['expires', 'wait'],
+  signing: ['expires', 'wait', 'signedBy'],
   waiting: ['runs', 'signedBy', 'vetoes'],
   executing: ['signedBy'],
   executed: ['result'],
@@ -60,6 +61,8 @@ const rowValue = (key: RowKey, request: BankLockRequest, formatTime: (time: stri
   switch (key) {
     case 'expires':
       return request.expires_at ? formatTime(request.expires_at) : '';
+    case 'wait':
+      return bankLockWaitLabel(request.wait_seconds);
     case 'runs':
       return request.execute_at ? formatTime(request.execute_at) : '';
     case 'signedBy':
@@ -73,6 +76,7 @@ const rowValue = (key: RowKey, request: BankLockRequest, formatTime: (time: stri
 
 const rowsOf = (request: BankLockRequest, formatTime: (time: string) => string): BankLockDetailRow[] =>
   [
+    { label: words.rows.tenant, value: request.tenant_id },
     { label: words.rows.askedBy, value: bankLockActorLabel(request.requested_by) },
     ...(STATE_ROWS[request.state] ?? []).map((key) => ({
       label: words.rows[key],
