@@ -13,7 +13,7 @@ Needs `@passflow/core` 0.49.3. A join on a PKCE app needs Passflow server src/v0
 
 ### Changed
 
-- `useJoinInvite().fetch` resolves the join's answer, or `null` on a failure. It resolved `true` or `false`. A caller that only tests the result for truth works as before.
+- **Type change:** `useJoinInvite().fetch` now resolves `Promise<PassflowAuthorizationResponse | null>`: the join's answer (the session, or an emailed-code step to finish with `useEmailCodeStep`), or `null` on a failure. It resolved `Promise<boolean>`. Code that types the result as `boolean` or compares it with `=== true` / `=== false` must change. A caller that only tests it for truth (`if (await fetch(token))`) works as before, but must now check for an emailed-code step before it treats the join as finished.
 
 ## [0.53.0] - 2026-12-06
 
