@@ -14,6 +14,11 @@ export type LoginScreenChrome = {
   customLogo?: string;
   customLogoAlt?: string;
   removeBranding?: boolean;
+  /**
+   * The account the screen is for, masked by the server: a line of the heading, under the subtitle. A two-factor
+   * state's own `account` wins over it.
+   */
+  account?: LoginTwoFactorCodeAccount;
 };
 
 export type LoginCredentialsValues = {

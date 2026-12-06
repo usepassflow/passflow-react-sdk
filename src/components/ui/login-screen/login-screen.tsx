@@ -76,8 +76,8 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
   })();
   const account =
     state.kind === 'two-factor-code' || state.kind === 'two-factor-passkey' || state.kind === 'two-factor-push'
-      ? state.account
-      : undefined;
+      ? (state.account ?? chrome.account)
+      : chrome.account;
   const isError = state.kind === 'general-error' || (state.kind === 'status' && state.tone === 'error');
   const className =
     state.kind === 'general-error'
