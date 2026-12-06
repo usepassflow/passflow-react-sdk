@@ -4,7 +4,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ## [0.53.1] - 2026-12-06
 
-Needs `@passflow/core` 0.49.3. A join on a PKCE app needs Passflow server src/v0.156.0 or later.
+Needs `@passflow/core` 0.49.3. Works with every Passflow server. On a PKCE app the join's tokens come from the code exchange; from Passflow server v0.156.0 that exchange continues the session, and on an older server it starts a new one (new `sid`).
 
 ### Fixed
 
