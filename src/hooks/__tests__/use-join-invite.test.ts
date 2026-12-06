@@ -18,12 +18,13 @@ describe('useJoinInvite', () => {
     vi.mocked(usePassflow).mockReturnValue(mockPassflow as ReturnType<typeof usePassflow>);
   });
 
-  it('accepts an invitation and clears loading state', async () => {
-    mockPassflow.joinInvitation.mockResolvedValue(undefined);
+  it('accepts an invitation, returns its answer and clears loading state', async () => {
+    const answer = { access_token: 'access', refresh_token: 'refresh' };
+    mockPassflow.joinInvitation.mockResolvedValue(answer);
     const { result } = renderHook(() => useJoinInvite());
 
     await act(async () => {
-      expect(await result.current.fetch('invite-token')).toBe(true);
+      expect(await result.current.fetch('invite-token')).toBe(answer);
     });
 
     expect(mockPassflow.joinInvitation).toHaveBeenCalledWith('invite-token');
@@ -32,13 +33,23 @@ describe('useJoinInvite', () => {
     expect(result.current.error).toBe('');
   });
 
+  it('returns an emailed-code step as it is, for the caller to ask for the code', async () => {
+    const step = { challenge_id: 'join-challenge', email_verification_required: true, message: 'We sent a code.' };
+    mockPassflow.joinInvitation.mockResolvedValue(step);
+    const { result } = renderHook(() => useJoinInvite());
+
+    await act(async () => {
+      expect(await result.current.fetch('invite-token')).toBe(step);
+    });
+  });
+
   it('exposes safe copy and restores actions after a failure', async () => {
     mockPassflow.joinInvitation.mockRejectedValue(new Error('token has invalid claims'));
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { result } = renderHook(() => useJoinInvite());
 
     await act(async () => {
-      expect(await result.current.fetch('invite-token')).toBe(false);
+      expect(await result.current.fetch('invite-token')).toBeNull();
     });
 
     expect(consoleError).toHaveBeenCalledWith('[passflow] accepting invitation failed', expect.any(Error));
@@ -58,7 +69,7 @@ describe('useJoinInvite', () => {
     );
     const { result } = renderHook(() => useJoinInvite());
 
-    let request: Promise<boolean>;
+    let request: Promise<unknown>;
     act(() => {
       request = result.current.fetch('invite-token');
     });
