@@ -21,8 +21,9 @@ export type UserRecoveryProps = {
    * Called when the server asks the administrator for a recent sign-in with a
    * second factor before a recovery action. Resolve `true` once the session is
    * strong enough and the action is retried once; resolve `false` to show the
-   * "confirm it's you" notice. Without it, the step-up prompt of an enclosing
-   * `UpgradeProvider` is used (level 2); without either, the notice is shown.
+   * "confirm it's you" notice. Without it, the step-up dialog of the enclosing
+   * `PassflowProvider` is used (level 2). Where no dialog is installed (outside
+   * a provider, or in token-exchange mode without `backend`), the notice is shown.
    */
   onStepUpRequired?: () => Promise<boolean>;
   /** Called after an action succeeded on the server. */

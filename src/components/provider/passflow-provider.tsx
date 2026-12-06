@@ -102,8 +102,8 @@ const StepUpFailed: FC<{ message: string; testId: string }> = ({ message, testId
  *
  * `children`, `enabled` and `backend` are owned by `PassflowProvider` itself:
  * `backend` is a top-level prop (§13.5 — "where your API is" is the headline
- * act, not a nested detail) and `enabled` is derived from `upgrade`/`backend`
- * below, so there is exactly one source for each.
+ * act, not a nested detail) and `enabled` is decided by the provider, so
+ * there is exactly one source for each.
  */
 export type PassflowUpgradeOptions = Omit<UpgradeProviderProps, 'children' | 'enabled' | 'backend' | 'failures'>;
 
@@ -142,15 +142,19 @@ type PassflowProviderProps = PassflowConfig & {
    */
   backend?: string | string[];
   /**
-   * Automatic assurance upgrade (step-up). `undefined` ⇒ **off**, so no
-   * existing consumer changes behaviour on upgrade. `true` ⇒ on with
-   * defaults; an object ⇒ on with those options; `false` ⇒ off even when
-   * `backend` is declared.
+   * Options for the step-up dialog (automatic assurance upgrade). The dialog
+   * is always on and needs no prop: a call the server answers with a step-up
+   * challenge opens it, and the call is sent once more after it.
    *
-   * Declaring `backend` also turns it on: naming where your API is has no
-   * other meaning, and §13.5's acceptance configuration is `backend` plus one
-   * attached client. The global `window.fetch` patch is a separate, explicit
-   * act (`upgrade={{ interceptFetch: true }}`) and stays off by default.
+   * A boolean is deprecated and ignored: `true` and `false` both behave as if
+   * the prop were not given. (A member of a union type cannot carry
+   * `@deprecated`, so the editor does not strike it through.)
+   *
+   * The dialog is not installed in token-exchange (BFF) mode without
+   * `backend`, where a step-up cannot be committed.
+   *
+   * The global `window.fetch` patch is a separate, explicit act
+   * (`upgrade={{ interceptFetch: true }}`) and stays off by default.
    */
   upgrade?: boolean | PassflowUpgradeOptions;
   /**
@@ -1364,16 +1368,14 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     [parentChallengeId, parentMeta, exchangeState],
   );
 
-  // `undefined` ⇒ off, so no existing consumer changes behaviour. `false`
-  // forces it off even when a `backend` is declared; declaring a `backend` is
-  // itself an opt-in, since naming where your API is has no other meaning.
+  // The step-up dialog is always installed, and a boolean `upgrade` is not read. The one exception is token-exchange
+  // (BFF) mode, where core cannot commit a step-up: there it is installed only for an app that declares a `backend`.
   //
-  // Under a parent challenge (the hosted login) it is on, through
-  // `passflow.hostedUpgrade`: the exchange-on-mount probe steps the hosted
-  // session up through that facade. The facade is chosen once, from mount, and
-  // the global fetch is never patched there — the exchange reads its own 403.
+  // Under a parent challenge (the hosted login) it goes through `passflow.hostedUpgrade`: the exchange-on-mount probe
+  // steps the hosted session up through that facade. The facade is chosen once, from mount, and the global fetch is
+  // never patched there — the exchange reads its own 403.
   const hosted = parentChallengeId !== undefined;
-  const upgradeEnabled = upgrade === false ? false : upgrade !== undefined || backend !== undefined || hosted;
+  const upgradeEnabled = hosted || !fixedConfig.tokenExchange?.enabled || backend !== undefined;
   const upgradeOptions = useMemo<PassflowUpgradeOptions>(
     () => (typeof upgrade === 'object' && upgrade !== null ? upgrade : {}),
     [upgrade],

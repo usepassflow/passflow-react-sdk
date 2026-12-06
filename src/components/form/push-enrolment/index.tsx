@@ -69,7 +69,8 @@ const viewStateOf = (
  * - a `PassflowProvider` with `deviceKey` on. Core enrols the browser's device key after the user's second factor, and
  *   approvals are signed with that key, so the approval page must run on this origin with the same `keyStoragePrefix`;
  * - push approvals configured for the app (its settings carry a VAPID key), else the card says they are off;
- * - an `UpgradeProvider` (`PassflowProvider upgrade`) for the step-up prompt when the server wants a fresh second factor;
+ * - when the server wants a fresh second factor, the provider's step-up dialog asks for it. In token-exchange mode
+ *   without `backend` there is no dialog, and the card shows a "Confirm it's you" notice instead;
  * - the service worker served at `serviceWorkerUrl`: copy `@passflow/react/passflow-push-sw.js` into the public folder,
  *   or serve `PASSFLOW_PUSH_SERVICE_WORKER` from a route. It registers with `serviceWorkerScope`, or by default with
  *   the folder the worker is served from. See "Sign-in approvals (push)" in the README.
