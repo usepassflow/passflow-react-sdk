@@ -158,9 +158,20 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
       case 'passkey':
         return (
           <div className='pf-challenge-input-wrapper'>
-            <button type='button' onClick={handlePasskey} disabled={isLoading} className='pf-button pf-button-primary'>
+            <button
+              type='button'
+              onClick={handlePasskey}
+              disabled={isLoading}
+              aria-describedby={error ? otpErrorId : undefined}
+              className='pf-button pf-button-primary'
+            >
               {isLoading ? 'Verifying...' : 'Use Passkey'}
             </button>
+            {error && (
+              <div id={otpErrorId} className='pf-otp-error'>
+                {error.message}
+              </div>
+            )}
           </div>
         );
 

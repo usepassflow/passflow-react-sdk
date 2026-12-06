@@ -13,7 +13,7 @@ Needs `@passflow/core` 0.50.1. Works with every Passflow server: one that does n
 
 ### Fixed
 
-- `TwoFactorChallenge`: **Use Passkey** runs the browser's passkey prompt and verifies its answer. Before, it sent an empty answer and never asked the browser, so a passkey challenge could not be passed there.
+- `TwoFactorChallenge`: **Use Passkey** runs the browser's passkey prompt and verifies its answer. Before, it sent an empty answer and never asked the browser, so a passkey challenge could not be passed there. A passkey the server refuses shows the error under the button, as a refused code does, and the button works again.
 
 ## [0.54.0] - 2026-12-06
 

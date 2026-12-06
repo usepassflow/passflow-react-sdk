@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { tokens } from './email-verification.helpers';
+import { errorBody, tokens } from './email-verification.helpers';
 import {
   appOrigin,
   chooseRecoveryMethod,
@@ -57,7 +57,7 @@ test.describe('challenge on an app page', () => {
     webauthn_options: publicKeyOptions,
   });
 
-  const challengeApi = async (page: Page) => {
+  const challengeApi = async (page: Page, verifyRefused = false) => {
     const bodies: Array<{ path: string; body: Body }> = [];
     await page.route('**/v2/auth/2fa/**', async (route: Route) => {
       const request = route.request();
@@ -75,7 +75,15 @@ test.describe('challenge on an app page', () => {
         return;
       }
       if (path === factorPaths.passkey) {
-        await route.fulfill({ headers: corsHeaders, json: tokens() });
+        await route.fulfill(
+          verifyRefused
+            ? {
+                status: 401,
+                headers: corsHeaders,
+                json: errorBody('error.api.request.2fa_code.invalid', 'Passkey not accepted', 401, path),
+              }
+            : { headers: corsHeaders, json: tokens() },
+        );
         return;
       }
       await route.fulfill({ status: 501, headers: corsHeaders, json: { error: 'Not mocked' } });
@@ -96,6 +104,22 @@ test.describe('challenge on an app page', () => {
     expect(bodies[0]?.body).toMatchObject({ first_factor_method: 'password', relying_party_id: 'login.example.com' });
     expect(bodies[1]?.body).toMatchObject({ challenge_id: 'passkey-challenge', method: 'passkey' });
     expect(JSON.parse(bodies[1]?.body.response as string)).toMatchObject(expectedAssertion);
+  });
+
+  test('a passkey the server refuses shows its error under the button, which works again', async ({ page }) => {
+    await stubPasskey(page);
+    const bodies = await challengeApi(page, true);
+    await page.goto(`${appOrigin}/two-factor-challenge`);
+
+    const button = page.getByRole('button', { name: 'Use Passkey', exact: true });
+    await button.click();
+
+    await expect(page.locator('.pf-otp-error')).toBeVisible();
+    await expect(page.locator('.pf-otp-error')).not.toBeEmpty();
+    await expect(button).toBeEnabled();
+    await expect(button).toHaveAccessibleDescription((await page.locator('.pf-otp-error').textContent()) ?? '');
+    await expect(page.getByText('Signed in', { exact: true })).toHaveCount(0);
+    expect(bodies.map(({ path }) => path)).toEqual([factorPaths.challenge, factorPaths.passkey]);
   });
 
   test('a closed passkey prompt sends nothing to verify, and no relying party goes without one', async ({ page }) => {
