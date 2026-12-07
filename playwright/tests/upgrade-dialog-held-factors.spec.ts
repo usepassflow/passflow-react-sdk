@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { jwt } from './email-verification.helpers';
 import { appOrigin, setupPasswordless } from './passwordless-approval.helpers';
-import { err } from './push-runtime.helpers';
+import { type Answer, err } from './push-runtime.helpers';
 import { waitForStoryRendered } from './storybook.helpers';
 import {
   heldTotp,
@@ -188,3 +188,33 @@ test('REQ-5 a failed read of the methods shows the factors-unavailable message',
   expect(app.calls()).toBe(1);
   expect(app.upgradeStarts).toEqual([]);
 });
+
+const olderServers: [string, Answer][] = [
+  [
+    'answers the methods without levels',
+    {
+      json: {
+        registered_methods: [{ method: 'totp', requires_prepare: false, code_sent_to_hint: '', recommended: true }],
+        total_count: 1,
+      },
+    },
+  ],
+  ['has no methods route (404)', err(404, 'error.api.not_found')],
+];
+
+for (const [name, answer] of olderServers) {
+  test(`a Passflow server that ${name} keeps the factors offered as before`, async ({ page }) => {
+    const methods = await stubRegisteredMethods(page, answer);
+    const app = await signedInOnStepUp(page, [listless]);
+    await loadProtected(page);
+
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).getByTestId('upgrade-dialog-code')).toBeVisible();
+    await expect(dialog(page).getByText(noFactorCopy, { exact: true })).toHaveCount(0);
+    await showEveryFactor(page);
+    await expect(dialog(page).getByTestId('upgrade-dialog-factor-totp')).toBeVisible();
+    await expect(dialog(page).getByTestId('upgrade-dialog-factor-passkey')).toBeVisible();
+    expect(methods).toHaveLength(1);
+    expect(app.upgradeStarts).toEqual([]);
+  });
+}

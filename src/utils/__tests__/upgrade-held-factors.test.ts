@@ -1,6 +1,6 @@
 import type { RegisteredTwoFactorMethod, UpgradeFactor } from '@passflow/core';
 import { describe, expect, it } from 'vitest';
-import { heldUpgradeFactors } from '@/utils/upgrade-held-factors';
+import { heldUpgradeFactors, isMethodsReadUnsupported } from '@/utils/upgrade-held-factors';
 
 // The step-up dialog offers only the factors the user holds, as the Passflow server's
 // `GET /v2/user/2fa/methods?purpose=upgrade` lists them, and only those that reach the challenge's level.
@@ -104,5 +104,29 @@ describe('heldUpgradeFactors', () => {
     const list = offered('totp', 'passkey');
     heldUpgradeFactors(list, [method('totp', '2')], level2);
     expect(types(list)).toEqual(['totp', 'passkey']);
+  });
+
+  it('keeps the offered factors when the server answers without levels (it does not know purpose=upgrade)', () => {
+    const held = heldUpgradeFactors(everyFactor, [method('totp', undefined), method('recovery_codes', undefined)], level2);
+    expect(held).toBe(everyFactor);
+  });
+
+  it('narrows as soon as one method carries a level', () => {
+    const held = heldUpgradeFactors(everyFactor, [method('totp', '2'), method('passkey', undefined)], level2);
+    expect(types(held)).toEqual(['totp']);
+  });
+});
+
+describe('isMethodsReadUnsupported', () => {
+  it('is true for a 404, as a Passflow error or an HTTP response', () => {
+    expect(isMethodsReadUnsupported({ status: 404 })).toBe(true);
+    expect(isMethodsReadUnsupported({ response: { status: 404 } })).toBe(true);
+  });
+
+  it('is false for any other failure', () => {
+    expect(isMethodsReadUnsupported({ status: 500 })).toBe(false);
+    expect(isMethodsReadUnsupported({ response: { status: 401 } })).toBe(false);
+    expect(isMethodsReadUnsupported(new Error('offline'))).toBe(false);
+    expect(isMethodsReadUnsupported(null)).toBe(false);
   });
 });

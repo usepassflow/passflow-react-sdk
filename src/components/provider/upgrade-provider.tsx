@@ -42,7 +42,9 @@
  * complete. The provider narrows that list to the Passflow server's answer of
  * `GET /v2/user/2fa/methods?purpose=upgrade`, read once per flight: a user who
  * holds nothing that reaches the level sees `no-factor`, and a failed read ends
- * the step-up with a message to try again later.
+ * the step-up with a message to try again later. A Passflow server that does
+ * not answer with levels, or has no such route (404), leaves the list as core
+ * offers it.
  *
  * **Token-exchange (BFF) mode steps up on the hosted sign-in.** The page holds
  * no tokens, so the dialog asks the user to continue there, with the
@@ -97,7 +99,7 @@ import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect'
 import { usePassflow } from '@/hooks/use-passflow';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
 import { registerUpgradeAuthInstance, upgradeAuthInstance } from '@/utils/upgrade-auth';
-import { heldUpgradeFactors, UpgradeFactorsUnavailableError } from '@/utils/upgrade-held-factors';
+import { heldUpgradeFactors, isMethodsReadUnsupported, UpgradeFactorsUnavailableError } from '@/utils/upgrade-held-factors';
 import { startStepUpRedirect, stepsUpByRedirect, UpgradeRedirectFailedError } from '@/utils/upgrade-redirect';
 
 export type UpgradeProviderProps = {
@@ -536,7 +538,9 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
               if (current()) show(heldUpgradeFactors(factors, methods, challenge));
             },
             (error: unknown) => {
-              if (current()) failPrompt(new UpgradeFactorsUnavailableError(error));
+              if (!current()) return;
+              if (isMethodsReadUnsupported(error)) show(factors);
+              else failPrompt(new UpgradeFactorsUnavailableError(error));
             },
           );
         };
