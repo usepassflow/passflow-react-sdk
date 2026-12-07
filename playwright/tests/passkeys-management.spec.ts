@@ -40,3 +40,29 @@ for (const setting of ['off', 'sign_in', 'second_factor', undefined] as const) {
     expect(reads.some((path) => path.endsWith('/user/passkey'))).toBe(true);
   });
 }
+
+test('/passkeys hides Security keys when the server has no security key list', async ({ page }) => {
+  await setupKeyApp(page, undefined);
+  await page.addInitScript(({ access, refresh, id }) => {
+    localStorage.setItem('access', access);
+    localStorage.setItem('refresh', refresh);
+    localStorage.setItem('id_token', id);
+  }, {
+    access: jwt({ type: 'access', aud: ['test_app_id'], email: 'owner@example.com' }),
+    refresh: jwt({ type: 'refresh' }),
+    id: jwt({ type: 'id_token', email: 'owner@example.com' }),
+  });
+  let webauthnRead = false;
+  await page.route(/\/user\/passkey(?:\?.*)?$/, (route) => route.fulfill({ json: [] }));
+  // An older server has no such route and answers with its router's plain-text 404.
+  await page.route(/\/user\/webauthn(?:\?.*)?$/, (route) => {
+    webauthnRead = true;
+    return route.fulfill({ status: 404, contentType: 'text/plain', body: '404 page not found' });
+  });
+  await page.goto(appOrigin + '/passkeys');
+  await expect(page.getByRole('button', { name: 'Create a Passkey' })).toBeVisible();
+  await expect.poll(() => webauthnRead).toBe(true);
+  await expect(page.getByRole('heading', { name: 'Security keys', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add a Security Key' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

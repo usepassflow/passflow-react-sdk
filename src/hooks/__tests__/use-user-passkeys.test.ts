@@ -1,3 +1,4 @@
+import { PassflowError } from '@passflow/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useUserPasskeys, useUserSecurityKeys } from '@/hooks';
@@ -130,3 +131,27 @@ for (const [kind, useList] of [
     });
   });
 }
+
+const refusedRead = (status: number) =>
+  new PassflowError({ id: `error.http.${status}`, message: 'Request failed', status, location: '/user/webauthn', time: '' });
+
+describe('security key list read on a server without security keys', () => {
+  it('reports a 404 as unavailable, not as an error', async () => {
+    const { securityKeys } = setup();
+    securityKeys.list.mockRejectedValueOnce(refusedRead(404));
+    const { result } = renderHook(useUserSecurityKeys);
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isUnavailable).toBe(true);
+    expect(result.current.isError).toBe(false);
+    expect(result.current.failedAction).toBeNull();
+  });
+
+  it('still reports any other failed read as an error', async () => {
+    const { securityKeys } = setup();
+    securityKeys.list.mockRejectedValueOnce(refusedRead(500));
+    const { result } = renderHook(useUserSecurityKeys);
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isUnavailable).toBe(false);
+    expect(result.current.failedAction).toBe('list');
+  });
+});

@@ -51,11 +51,14 @@ type KeySectionProps = {
 /** One kind of key: reads and changes it through the shared hook and maps the result to `KeyList`. */
 export const KeySection: FC<KeySectionProps> = ({ kind, relyingPartyId, withHeading }) => {
   const text = copy[kind];
-  const { data, createUserPasskey, editUserPasskey, deleteUserPasskey, isLoading, isBusy, failedAction } =
+  const { data, createUserPasskey, editUserPasskey, deleteUserPasskey, isLoading, isBusy, failedAction, isUnavailable } =
     useUserWebAuthnKeys(kind);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const rows = data.map((key) => toRow(key, text.fallbackName));
   const renaming = rows.find((row) => row.id === renamingId);
+
+  // A server older than security keys has no list to read: show nothing rather than an error.
+  if (kind === 'security-key' && isUnavailable) return null;
 
   const rename: KeyListRename | null = renaming
     ? {

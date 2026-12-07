@@ -23,6 +23,8 @@ export type UseUserPasskeysProps = () => {
   /** Which read or action failed, or null. */
   failedAction: UserKeyAction | null;
   errorMessage: string;
+  /** The server has no list of this kind: the first read answered 404. Not an error. */
+  isUnavailable: boolean;
 };
 
 export type UseUserSecurityKeysProps = () => {
@@ -39,6 +41,8 @@ export type UseUserSecurityKeysProps = () => {
   /** Which read or action failed, or null. */
   failedAction: UserKeyAction | null;
   errorMessage: string;
+  /** The server has no security key list: the first read answered 404. Not an error. */
+  isUnavailable: boolean;
 };
 
 type KeyCalls = {
@@ -65,6 +69,8 @@ const coreCallsFor = (passflow: Passflow, kind: WebAuthnKeyKind): KeyCalls =>
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
+const isNotFound = (e: unknown): boolean => typeof e === 'object' && e !== null && (e as { status?: unknown }).status === 404;
+
 /**
  * Lists the signed-in user's passkeys or security keys and adds, renames and removes them. The list is read on mount
  * and again after every action that succeeds. A failed action keeps the list and reports which action failed.
@@ -76,6 +82,7 @@ export const useUserWebAuthnKeys = (kind: WebAuthnKeyKind): ReturnType<UseUserPa
   const [isBusy, setIsBusy] = useState<boolean>(false);
   const [failedAction, setFailedAction] = useState<UserKeyAction | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [isUnavailable, setIsUnavailable] = useState<boolean>(false);
   const calls = coreCallsFor(passflow, kind);
 
   const fail = (action: UserKeyAction, e: unknown) => {
@@ -88,10 +95,12 @@ export const useUserWebAuthnKeys = (kind: WebAuthnKeyKind): ReturnType<UseUserPa
       setIsLoading(true);
       setFailedAction(null);
       setErrorMessage('');
+      setIsUnavailable(false);
       try {
         setData(await coreCallsFor(passflow, kind).list());
       } catch (e) {
-        fail('list', e);
+        if (isNotFound(e)) setIsUnavailable(true);
+        else fail('list', e);
       } finally {
         setIsLoading(false);
       }
@@ -123,6 +132,7 @@ export const useUserWebAuthnKeys = (kind: WebAuthnKeyKind): ReturnType<UseUserPa
     isError: failedAction !== null,
     failedAction,
     errorMessage,
+    isUnavailable,
   };
 };
 
