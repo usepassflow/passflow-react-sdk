@@ -34,17 +34,17 @@ export type UseBankLockKeysResult = {
 };
 
 /**
- * Where a failed action leaves the page. A step-up that did not succeed shows nothing here when the step-up prompt ran:
- * the prompt already told the user why. Where the app has no prompt, the list says so.
+ * Where a failed action leaves the page. A step-up that did not succeed shows nothing here: the prompt already told the
+ * user why. Where no step-up can run in this app, the list says so.
  */
-const phaseAfter = (failure: BankLockFailure, hasPrompt: boolean): BankLockKeysPhase => {
+const phaseAfter = (failure: BankLockFailure): BankLockKeysPhase => {
   switch (failure.kind) {
     case 'not_configured':
       return { kind: 'load_failed', failure };
     case 'origin':
       return { kind: 'origin' };
     case 'step_up':
-      return hasPrompt ? { kind: 'ready' } : { kind: 'ready', failure };
+      return { kind: 'ready' };
     default:
       return { kind: 'ready', failure };
   }
@@ -58,7 +58,7 @@ const phaseAfter = (failure: BankLockFailure, hasPrompt: boolean): BankLockKeysP
  */
 export const useBankLockKeys = (): UseBankLockKeysResult => {
   const passflow = usePassflow();
-  const { enabled, elevate } = useUpgrade();
+  const { elevate } = useUpgrade();
   const [keys, setKeys] = useState<BankLockKey[]>([]);
   const [phase, setPhase] = useState<BankLockKeysPhase>({ kind: 'loading' });
 
@@ -98,10 +98,10 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
         setKeys((current) => [...current, key]);
         setPhase({ kind: 'ready', done: 'added' });
       } catch (error) {
-        setPhase(phaseAfter(bankLockFailureFrom(error), enabled));
+        setPhase(phaseAfter(bankLockFailureFrom(error)));
       }
     },
-    [passflow, enabled, elevate],
+    [passflow, elevate],
   );
 
   const askRemove = useCallback((keyId: string) => setPhase({ kind: 'confirm_remove', keyId, busy: false }), []);
@@ -115,9 +115,9 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
       setKeys((current) => current.filter((key) => key.id !== keyId));
       setPhase({ kind: 'ready', done: 'removed' });
     } catch (error) {
-      setPhase(phaseAfter(bankLockFailureFrom(error), enabled));
+      setPhase(phaseAfter(bankLockFailureFrom(error)));
     }
-  }, [passflow, phase, enabled]);
+  }, [passflow, phase]);
 
   const back = useCallback(() => setPhase({ kind: 'ready' }), []);
 

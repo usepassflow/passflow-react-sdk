@@ -2,14 +2,18 @@ import { UpgradeTransportError } from '@passflow/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_FACTOR_LABELS,
+  dialogOutcomeFromError,
   type ToDialogStateInput,
   toDialogState,
+  UPGRADE_NO_FACTOR_MESSAGE,
+  UPGRADE_REDIRECT_FAILED_DETAIL,
   type UpgradeDialogCodeNotice,
   type UpgradeFactorType,
   upgradeCodeNoticeText,
   upgradeResendErrorMessage,
 } from '@/components/ui/upgrade-dialog';
 import { twoFactorSignInMethodLabels } from '@/utils/auth-error';
+import { UpgradeRedirectFailedError } from '@/utils/upgrade-redirect';
 import { toDialogFactors, UPGRADE_FACTOR_CODE_CONTRACTS, upgradeRateLimitedMessage } from '../state-mapping';
 
 const codeLength = (type: 'totp' | 'email_otp' | 'sms_otp' | 'recovery_codes') => {
@@ -193,5 +197,89 @@ describe('mapping a delivery-code challenge', () => {
   ] as const)('uses the sign-in label for %s', (factor, label) => {
     expect(DEFAULT_FACTOR_LABELS[factor].label).toBe(label);
     expect(DEFAULT_FACTOR_LABELS[factor].label).toBe(twoFactorSignInMethodLabels[factor]);
+  });
+});
+
+// REQ-4: a user with no factor that reaches the level gets a short message and Close, which cancels the step-up.
+describe('mapping an open prompt with no factor', () => {
+  const noFactorInput = () => {
+    const input = challengeInput('totp');
+    return { ...input, prompt: { ...input.prompt, factors: [] } } satisfies ToDialogStateInput;
+  };
+
+  it('shows the no-factor state with its message', () => {
+    const state = toDialogState(noFactorInput());
+    expect(state).toMatchObject({ kind: 'no-factor', message: UPGRADE_NO_FACTOR_MESSAGE });
+    expect(UPGRADE_NO_FACTOR_MESSAGE).toBe('To continue, set up a second factor for your account first.');
+  });
+
+  it('closes by cancelling the pending step-up', () => {
+    const input = noFactorInput();
+    const state = toDialogState(input);
+    if (state?.kind !== 'no-factor') throw new Error('Expected the no-factor state');
+    state.onDismiss();
+    expect(input.handlers.onCancel).toHaveBeenCalledTimes(1);
+    expect(input.handlers.onDismiss).not.toHaveBeenCalled();
+  });
+});
+
+// REQ-1: token-exchange (BFF) mode asks before it leaves for the hosted sign-in.
+describe('mapping a step-up that continues on the hosted sign-in', () => {
+  const redirectInput = (busy: boolean, withHandler = true) => {
+    const input = challengeInput('totp');
+    const onRedirect = vi.fn();
+    return {
+      onRedirect,
+      input: {
+        ...input,
+        ui: { ...input.ui, redirect: { busy } },
+        handlers: withHandler ? { ...input.handlers, onRedirect } : input.handlers,
+      } satisfies ToDialogStateInput,
+    };
+  };
+
+  it.each([false, true])('shows the redirect state, busy: %s', (busy) => {
+    const state = toDialogState(redirectInput(busy).input);
+    expect(state?.kind).toBe('redirect');
+    if (state?.kind !== 'redirect') throw new Error('Expected the redirect state');
+    expect(Boolean(state.busy)).toBe(busy);
+  });
+
+  it('Continue starts the redirect and Cancel cancels the step-up', () => {
+    const { input, onRedirect } = redirectInput(false);
+    const state = toDialogState(input);
+    if (state?.kind !== 'redirect') throw new Error('Expected the redirect state');
+    state.onContinue();
+    expect(onRedirect).toHaveBeenCalledTimes(1);
+    expect(input.handlers.onCancel).not.toHaveBeenCalled();
+    state.onCancel();
+    expect(input.handlers.onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no factor to choose', () => {
+    expect(toDialogState(redirectInput(false).input)).not.toHaveProperty('factors');
+  });
+
+  it('without a redirect handler stays on the factor challenge', () => {
+    expect(toDialogState(redirectInput(false, false).input)?.kind).toBe('challenge');
+  });
+});
+
+// REQ-2: a redirect the app could not start ends the step-up as unavailable, not as a plain cancel.
+describe('reading a redirect that did not start', () => {
+  const cancelledWith = (cause?: unknown) =>
+    Object.assign(new Error('The step-up was cancelled'), { name: 'UpgradeCancelledError', cause });
+
+  it('carries the user-facing sentence', () => {
+    expect(new UpgradeRedirectFailedError(new Error('STEP_UP_NEEDS_PKCE')).message).toBe(UPGRADE_REDIRECT_FAILED_DETAIL);
+    expect(UPGRADE_REDIRECT_FAILED_DETAIL).toBe("This app can't open the sign-in page for extra verification.");
+  });
+
+  it('maps a cancelled step-up caused by the failed redirect to unavailable', () => {
+    expect(dialogOutcomeFromError(cancelledWith(new UpgradeRedirectFailedError(new Error('refused'))))).toBe('unavailable');
+  });
+
+  it('keeps a cancelled step-up with no such cause as cancelled', () => {
+    expect(dialogOutcomeFromError(cancelledWith())).toBe('cancelled');
   });
 });

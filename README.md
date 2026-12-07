@@ -483,7 +483,7 @@ A request without `viewer` shows no button. The pages read from the server when 
 
 **Step-up.** A veto and a key add need a recent sign-in with two-factor. When the server asks for one, the provider's [step-up dialog](#step-up) opens, and the action is sent once more after it succeeds. When the user closes the dialog, or the step-up fails, the page returns to the request or the key list and adds no message: the dialog already said why.
 
-In token-exchange mode without `backend` there is no dialog. The request page then says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert: "This app can't confirm it's you. (error.banklock.key.step_up_required)".
+When no step-up can run in the app (outside a `PassflowProvider`, or in token-exchange mode for an app whose hosted sign-in cannot ask for a level), the request page says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert: "This app can't confirm it's you. (error.banklock.key.step_up_required)".
 
 **Allowed origins.** The server accepts security-key ceremonies (signing, adding a key) only from the origins it allows. On any other origin the request page says "Approve on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`. The keys page says "Add the key on the Passflow page." and has no link, because the server gives no address for that page.
 
@@ -535,7 +535,7 @@ const client = createUserRecoveryClient({
 | `onStepUpRequired` | `() => Promise<boolean>`? | Called when the server asks the administrator for a recent sign-in with a second factor. Resolve `true` once that is done. |
 | `onComplete` | `(action) => void`? | Called after an action succeeded on the server. |
 
-When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired()`. Without that prop, it opens the provider's level 2 step-up dialog. Where there is no dialog (outside a `PassflowProvider`, or in token-exchange mode without `backend`), it shows the notice "Confirm it's you first." with "Sign in with two-factor, then try again." and **Back**. When the step-up succeeds, the action runs once more; when it fails, or the server refuses again, the notice is shown.
+When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired()`. Without that prop, it opens the provider's level 2 step-up dialog. Where there is no dialog (outside a `PassflowProvider`), it shows the notice "Confirm it's you first." with "Sign in with two-factor, then try again." and **Back**. When the step-up succeeds, the action runs once more; when it fails, or the server refuses again, the notice is shown.
 
 ### What the two-factor screens show at sign-in
 
@@ -554,7 +554,13 @@ The step-up dialog is always on for Passflow's own API. It needs no prop, and no
 
 `upgrade={true}` and `upgrade={false}` are deprecated and ignored. An `upgrade` options object still configures the dialog.
 
-The dialog stays off in one case: token-exchange mode (`tokenExchange.enabled`) without `backend`. There the tokens live on your server, so the SDK cannot store the stronger session a step-up gives.
+In token-exchange mode (`tokenExchange.enabled`) the tokens live on your server, so the step-up runs on the hosted sign-in. The dialog says "Confirm it's you on the sign-in page" with **Continue** and **Cancel**. **Continue** sends the browser to the hosted login with the challenge's level and age (`acr_values`, `max_age`). Core's landing then hands the new tokens to `tokenExchange.callbackUrl`, as after a sign-in, and the provider opens the page the user was on. The user repeats the action; nothing is sent again by itself. This needs the app in SDK mode (PKCE on). For an app with PKCE off the dialog shows "Verification is unavailable" with "This app can't open the sign-in page for extra verification.", and nothing navigates.
+
+The step-up comes back to where the hosted sign-in does, the origin root, `${origin}/`. That URL must be one of the app's registered redirect URLs. An app served under a sub-path sets `upgrade.stepUpRedirectUrl`:
+
+```tsx
+<PassflowProvider {...config} tokenExchange={{ enabled: true, callbackUrl: '/api/auth/callback' }} upgrade={{ stepUpRedirectUrl: `${window.location.origin}/app/` }}>
+```
 
 To cover your own API too, name it in `backend` and turn the fetch interceptor on. The provider then handles its `403 upgrade_required` the same way:
 
@@ -564,7 +570,9 @@ To cover your own API too, name it in `backend` and turn the fetch interceptor o
 </PassflowProvider>
 ```
 
-The dialog offers the factors the server lists in `available_factors`, in its order, with the first one selected. When the step-up cannot go ahead, it ends in one of four ways:
+The dialog offers the factors the server lists in `available_factors`, in its order, with the first one selected. A challenge without that list (for example a 401 from your own API) offers only the factors the user holds that reach the level: the provider asks the Passflow server (`GET /v2/user/2fa/methods?purpose=upgrade`) once per step-up. A user with none sees "To continue, set up a second factor for your account first." with **Close**, and no choices. When that list cannot be read, the dialog says "We couldn't load your verification methods. Try again later." A Passflow server that answers without `reaches_acr_max`, or has no such route (404), leaves the factors as core offers them.
+
+When the step-up cannot go ahead, it ends in one of four ways:
 
 | Outcome | What the user sees |
 |---------|--------------------|

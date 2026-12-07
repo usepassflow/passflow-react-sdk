@@ -9,6 +9,7 @@ import {
   requestPath, requestRegion, requestsPath, requestUrl, stepUpReply, submitTotp,
 } from './bank-lock.helpers';
 import { type Answer, err } from './push-runtime.helpers';
+import { stubRegisteredMethods } from './upgrade-held-factors.helpers';
 
 // REQ-19: the build's TypeScript check rejects a sign-in callback on either page.
 type OffersSignInCallback<Props> = 'onSignInRequired' extends keyof Props
@@ -211,6 +212,8 @@ for (const outcome of ['success', 'cancel'] as const) {
       }) }],
     });
     const commits = await mockTotpCommit(page);
+    // The challenge names no factors, so the dialog offers the ones the server lists for the user.
+    await stubRegisteredMethods(page);
     await page.goto(requestUrl);
     const region = requestRegion(page);
     await button(region, 'Veto').click();
@@ -295,6 +298,8 @@ for (const outcome of ['cancel-step-up', 'wrong-origin', 'not-configured'] as co
     const answer = outcome === 'cancel-step-up' ? stepUpReply(403, keyBlocked)
       : outcome === 'wrong-origin' ? err(400, origin) : err(501, notConfigured);
     const api = await bankLockApi(page, { [listKeys]: mountReplies(deskList), [add]: [answer] });
+    // The step-up challenge names no factors, so the dialog offers the ones the server lists for the user.
+    if (outcome === 'cancel-step-up') await stubRegisteredMethods(page);
     await page.goto(keysUrl);
     const region = keysRegion(page);
     await region.getByRole('textbox', { name: 'Key name (optional)' }).fill('  Travel key  ');

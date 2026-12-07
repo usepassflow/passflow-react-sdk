@@ -207,18 +207,29 @@ describe('useBankLockRequest', () => {
     }
   });
 
-  it.each(['success', 'cancelled', 'failed', 'disabled'] as const)(
+  // What `elevate` answered decides the fallback: an `unavailable` error or the inert `idle` answer means no step-up
+  // can run in this app, so the page offers the request's approval link (`step_up`); `null` (the user closed the
+  // dialog) shows nothing. `enabled` is not read: `closed-while-disabled` answers `null` with the flag off.
+  const answers = {
+    success: () => elevated('success'),
+    cancelled: () => null,
+    'closed-while-disabled': () => null,
+    failed: () => elevated('error'),
+    unavailable: () => ({ status: 'error', kind: 'unavailable' }),
+    idle: () => ({ status: 'idle' }),
+  } as const;
+  const elsewhere = new Set<keyof typeof answers>(['unavailable', 'idle']);
+
+  it.each(Object.keys(answers) as (keyof typeof answers)[])(
     'REQ-16 REQ-17 REQ-18 veto after a challenge: %s',
     async (outcome) => {
-      setUpgrade(outcome !== 'disabled');
+      setUpgrade(outcome !== 'closed-while-disabled');
       const result = await ready();
       const updated = requestFixture({ state: 'vetoed', viewer: rights({ vetoed: true }) });
       bankLock.veto
         .mockRejectedValueOnce(challengeError('error.banklock.veto.step_up_required', 401))
         .mockResolvedValueOnce(updated);
-      elevate.mockResolvedValue(
-        outcome === 'cancelled' || outcome === 'disabled' ? null : elevated(outcome === 'success' ? 'success' : 'error'),
-      );
+      elevate.mockResolvedValue(answers[outcome]());
 
       act(() => result.current.ask('veto'));
       expect(bankLock.veto).not.toHaveBeenCalled();
@@ -230,7 +241,7 @@ describe('useBankLockRequest', () => {
       );
       expect(result.current.request).toEqual(outcome === 'success' ? updated : original());
       if (outcome === 'success') expect(result.current.phase).toMatchObject({ kind: 'ready', done: 'vetoed' });
-      else if (outcome === 'disabled') {
+      else if (elsewhere.has(outcome)) {
         expect(result.current.phase.kind).toBe('step_up');
         act(() => result.current.back());
         expect(result.current.phase).toEqual({ kind: 'ready' });

@@ -14,7 +14,7 @@ export type BankLockRequestPhase =
   /** The sign start answered: its hash is shown and the key is not touched until `finishSign`. `busy` while it is. */
   | { kind: 'sign'; start: BankLockSignStart; busy: boolean }
   | { kind: 'confirm'; action: 'veto' | 'withdraw'; busy: boolean }
-  /** The server wants a stronger sign-in and this app has no step-up prompt: the request's `approval_url` asks for one. */
+  /** The server wants a stronger sign-in and no step-up can run in this app: the request's `approval_url` asks for one. */
   | { kind: 'step_up' }
   /** This page's origin may not sign: the request's `approval_url` can. */
   | { kind: 'origin' };
@@ -40,17 +40,19 @@ export type UseBankLockRequestResult = {
 };
 
 /**
- * Where a failed action leaves the page. A step-up that did not succeed shows nothing here when the step-up prompt ran:
- * the prompt already told the user why. Where the app has no prompt, the page points at the Passflow page.
+ * Where a failed action leaves the page. A step-up that did not succeed shows nothing here: the prompt already told the
+ * user why. Where no step-up can run in this app, the page points at the Passflow page.
  */
-const phaseAfter = (failure: BankLockFailure, hasPrompt: boolean): BankLockRequestPhase => {
+const phaseAfter = (failure: BankLockFailure): BankLockRequestPhase => {
   switch (failure.kind) {
     case 'not_configured':
       return { kind: 'load_failed', failure };
     case 'origin':
       return { kind: 'origin' };
     case 'step_up':
-      return hasPrompt ? { kind: 'ready' } : { kind: 'step_up' };
+      return { kind: 'ready' };
+    case 'step_up_elsewhere':
+      return { kind: 'step_up' };
     default:
       return { kind: 'ready', failure };
   }
@@ -67,7 +69,7 @@ const phaseAfter = (failure: BankLockFailure, hasPrompt: boolean): BankLockReque
  */
 export const useBankLockRequest = (tenantId: string, requestId: string): UseBankLockRequestResult => {
   const passflow = usePassflow();
-  const { enabled, elevate } = useUpgrade();
+  const { elevate } = useUpgrade();
   const [request, setRequest] = useState<BankLockRequest | null>(null);
   const [phase, setPhase] = useState<BankLockRequestPhase>({ kind: 'loading' });
   const [signStarting, setSignStarting] = useState<boolean>(false);
@@ -105,7 +107,7 @@ export const useBankLockRequest = (tenantId: string, requestId: string): UseBank
   const failed = useCallback(
     async (error: unknown) => {
       const failure = bankLockFailureFrom(error);
-      setPhase(phaseAfter(failure, enabled));
+      setPhase(phaseAfter(failure));
       if (failure.kind !== 'error' || failure.status === null || failure.status < 400 || failure.status >= 500) return;
       try {
         setRequest(await passflow.bankLock.getRequest(tenantId, requestId));
@@ -113,7 +115,7 @@ export const useBankLockRequest = (tenantId: string, requestId: string): UseBank
         // The request on screen stays.
       }
     },
-    [passflow, tenantId, requestId, enabled],
+    [passflow, tenantId, requestId],
   );
 
   const startSign = useCallback(async () => {

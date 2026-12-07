@@ -3,6 +3,7 @@ import { expect, test } from '../fixture';
 import { appOrigin, jwt, successUrl } from './email-verification.helpers';
 import appSettings from './responses/app-settings-default.json';
 import { type Answer, assertProof, challengePath, enrolDeviceKey, err, mockRoute, signed } from './push-runtime.helpers';
+import { stubRegisteredMethods } from './upgrade-held-factors.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 const sub = { endpoint: 'https://push.example.test/subscriptions/42', keys: { p256dh: 'p256dh-key', auth: 'auth-key' } };
@@ -194,6 +195,8 @@ for (const outcome of ['enrolled', 'still-needs-step-up', 'cancelled']) {
     const commits = await mockRoute(page, '/auth/refresh', 'POST', () => ({
       json: { access_token: accessToken, refresh_token: jwt({ type: 'refresh', iat: now }) },
     }));
+    // The challenge names no factors, so the dialog offers the ones the server lists for the user.
+    await stubRegisteredMethods(page);
     await turnOn(page).click();
     const dialog = page.getByTestId('upgrade-dialog');
     await expect(dialog).toBeVisible();

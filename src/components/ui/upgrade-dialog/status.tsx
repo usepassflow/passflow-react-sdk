@@ -15,6 +15,8 @@ const TONE: Record<UpgradeStatusState['kind'], Tone> = {
   success: 'success',
   insufficient: 'problem',
   unsatisfiable: 'problem',
+  'no-factor': 'problem',
+  redirect: 'neutral',
   unavailable: 'problem',
   exhausted: 'problem',
   transport: 'problem',
@@ -36,8 +38,9 @@ const BarRow: FC<{ term: string; bar: AssuranceBar }> = ({ term, bar }) => (
 );
 
 /**
- * The non-collecting views: `working`, `success` and the six terminal outcomes
- * of §13.3's settlement table.
+ * The non-collecting views: `working`, `success`, the six terminal outcomes
+ * of §13.3's settlement table, `no-factor` (nothing to choose, so only Close)
+ * and `redirect` (the step-up continues on the hosted sign-in page).
  *
  * `insufficient` is deliberately rendered in the problem tone with both bars
  * shown: the elevation succeeded and the action still did not, and the dialog
@@ -100,12 +103,36 @@ export const UpgradeStatus: FC<UpgradeStatusState> = (state) => {
             {state.retryLabel ?? 'Try again'}
           </Button>
         ) : null}
+        {state.kind === 'redirect' ? (
+          <>
+            <Button
+              size='big'
+              variant='primary'
+              type='button'
+              data-testid='upgrade-dialog-continue'
+              loading={state.busy === true}
+              onClick={state.onContinue}
+            >
+              {state.continueLabel ?? 'Continue'}
+            </Button>
+            <Button
+              size='big'
+              variant='clean'
+              type='button'
+              data-testid='upgrade-dialog-cancel'
+              disabled={state.busy === true}
+              onClick={state.onCancel}
+            >
+              {state.cancelLabel ?? 'Cancel'}
+            </Button>
+          </>
+        ) : null}
         {state.kind === 'working' && state.onCancel ? (
           <Button size='big' variant='clean' type='button' data-testid='upgrade-dialog-cancel' onClick={state.onCancel}>
             Cancel
           </Button>
         ) : null}
-        {state.kind !== 'working' ? (
+        {state.kind !== 'working' && state.kind !== 'redirect' ? (
           <Button size='big' variant='clean' type='button' data-testid='upgrade-dialog-dismiss' onClick={state.onDismiss}>
             {state.dismissLabel ?? (state.kind === 'success' ? 'Done' : 'Close')}
           </Button>

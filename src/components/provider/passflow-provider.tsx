@@ -152,8 +152,13 @@ type PassflowProviderProps = PassflowConfig & {
    * the prop were not given. (A member of a union type cannot carry
    * `@deprecated`, so the editor does not strike it through.)
    *
-   * The dialog is not installed in token-exchange (BFF) mode without
-   * `backend`, where a step-up cannot be committed.
+   * In token-exchange (BFF) mode the page holds no tokens, so the dialog's
+   * step-up is the hosted sign-in: Continue sends the browser there with the
+   * challenge's level and age, and it comes back to
+   * `upgrade.stepUpRedirectUrl` (default: the origin root, as for sign-in).
+   * The user repeats the action after coming back; nothing is sent again.
+   * An app whose hosted sign-in cannot ask for a level (PKCE off) gets
+   * "Verification is unavailable" instead.
    *
    * The global `window.fetch` patch is a separate, explicit act
    * (`upgrade={{ interceptFetch: true }}`) and stays off by default.
@@ -1374,14 +1379,13 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     [parentChallengeId, parentMeta, exchangeState],
   );
 
-  // The step-up dialog is always installed, and a boolean `upgrade` is not read. The one exception is token-exchange
-  // (BFF) mode, where core cannot commit a step-up: there it is installed only for an app that declares a `backend`.
+  // The step-up dialog is always installed, and a boolean `upgrade` is not read. In token-exchange (BFF) mode it steps
+  // up through the hosted sign-in instead of committing here.
   //
   // Under a parent challenge (the hosted login) it goes through `passflow.hostedUpgrade`: the exchange-on-mount probe
   // steps the hosted session up through that facade. The facade is chosen once, from mount, and the global fetch is
   // never patched there — the exchange reads its own 403.
   const hosted = parentChallengeId !== undefined;
-  const upgradeEnabled = hosted || !fixedConfig.tokenExchange?.enabled || backend !== undefined;
   const upgradeOptions = useMemo<PassflowUpgradeOptions>(
     () => (typeof upgrade === 'object' && upgrade !== null ? upgrade : {}),
     [upgrade],
@@ -1426,7 +1430,6 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
               interceptFetch={hosted ? false : upgradeOptions.interceptFetch}
               onSignInRequired={upgradeOptions.onSignInRequired ?? signInForStepUp}
               failures={hosted ? 'caller' : 'dialog'}
-              enabled={upgradeEnabled}
               backend={backend}
             >
               {signInReturnFailed ? (

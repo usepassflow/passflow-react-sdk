@@ -3,6 +3,9 @@ import { fn } from 'storybook/test';
 import {
   DEFAULT_FACTOR_LABELS,
   UPGRADE_FACTOR_CODE_CONTRACTS,
+  UPGRADE_FACTORS_UNAVAILABLE_DETAIL,
+  UPGRADE_NO_FACTOR_MESSAGE,
+  UPGRADE_REDIRECT_FAILED_DETAIL,
   UPGRADE_UNSATISFIABLE_DETAIL,
   upgradeRateLimitedMessage,
 } from './state-mapping';
@@ -18,6 +21,7 @@ const handlers = {
   onRetry: fn(),
   onSignIn: fn(),
   onResend: fn(),
+  onContinue: fn(),
 };
 
 const totp: UpgradeDialogFactor = {
@@ -362,6 +366,59 @@ export const NoUsableFactor: Story = {
     detail: UPGRADE_UNSATISFIABLE_DETAIL,
     required: { acrValues: '3', level: 3 },
     testId: 'upgrade-dialog-unsatisfiable',
+    onDismiss: handlers.onDismiss,
+  }),
+};
+
+/** The user holds no verification method that reaches the level: nothing to choose, only Close. */
+export const NoFactor: Story = {
+  args: story({
+    kind: 'no-factor',
+    message: UPGRADE_NO_FACTOR_MESSAGE,
+    testId: 'upgrade-dialog-no-factor',
+    onDismiss: handlers.onCancel,
+  }),
+};
+
+/** The user's verification methods could not be read: the step-up ends with a message to try again later. */
+export const FactorsUnavailable: Story = {
+  args: story({
+    kind: 'transport',
+    message: 'Verification could not be completed',
+    detail: UPGRADE_FACTORS_UNAVAILABLE_DETAIL,
+    retryable: false,
+    testId: 'upgrade-dialog-factors-unavailable',
+    onDismiss: handlers.onDismiss,
+  }),
+};
+
+const redirect = (busy: boolean): UpgradeDialogState => ({
+  kind: 'redirect',
+  message: "Confirm it's you on the sign-in page",
+  detail: "You'll come back here afterwards. Then try the action again.",
+  busy,
+  testId: 'upgrade-dialog-redirect',
+  onContinue: handlers.onContinue,
+  onCancel: handlers.onCancel,
+});
+
+/** Token-exchange (BFF) mode: the step-up runs on the hosted sign-in page, and Continue goes there. */
+export const StepUpRedirect: Story = {
+  args: story(redirect(false)),
+};
+
+/** Continue was pressed and the browser is on its way to the hosted sign-in page. */
+export const StepUpRedirecting: Story = {
+  args: story(redirect(true)),
+};
+
+/** Token-exchange (BFF) mode, and the hosted sign-in could not be opened for a step-up (PKCE off for the app). */
+export const StepUpRedirectUnavailable: Story = {
+  args: story({
+    kind: 'unavailable',
+    message: 'Verification is unavailable',
+    detail: UPGRADE_REDIRECT_FAILED_DETAIL,
+    testId: 'upgrade-dialog-redirect-unavailable',
     onDismiss: handlers.onDismiss,
   }),
 };

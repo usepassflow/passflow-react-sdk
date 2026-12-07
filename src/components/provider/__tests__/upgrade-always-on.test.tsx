@@ -83,10 +83,11 @@ describe('step-up on the mounted PassflowProvider', () => {
     await expect(response.json()).resolves.toEqual({ ok: true });
   });
 
-  it('REQ-15 disables the hook in token-exchange mode outside hosted login without a backend', async () => {
+  it('REQ-15 enables the hook in token-exchange mode outside hosted login without a backend', async () => {
+    // In token-exchange (BFF) mode the dialog is installed too: its step-up continues on the hosted sign-in.
     const { result } = mount({ tokenExchange: { enabled: true } });
     await act(async () => {});
-    expect(result.current.enabled).toBe(false);
+    await waitFor(() => expect(result.current.enabled).toBe(true));
   });
 
   it('REQ-14 REQ-15 keeps the hook enabled in token-exchange mode with a backend', async () => {

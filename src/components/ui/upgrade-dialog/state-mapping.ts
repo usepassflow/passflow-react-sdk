@@ -65,6 +65,8 @@ export type UpgradeDialogUiState = {
   codeSent?: UpgradeDialogCodeSent | null;
   /** Why the last request for a new code was refused. Shown in place of the previous answer's error. */
   resendError?: string | null;
+  /** The step-up runs on the hosted sign-in page (token-exchange mode). `busy` once the redirect has started. */
+  redirect?: { busy: boolean };
 };
 
 export type UpgradeDialogHandlers = {
@@ -78,6 +80,8 @@ export type UpgradeDialogHandlers = {
   onRetry?: () => void;
   /** Sends the user to sign in again, from a state that offers it. */
   onSignIn?: () => void;
+  /** Starts the hosted step-up, from the `redirect` state. */
+  onRedirect?: () => void;
 };
 
 export type ToDialogStateInput = {
@@ -118,6 +122,15 @@ export const DEFAULT_FACTOR_LABELS: Record<UpgradeFactorType, { label: string; h
 };
 
 const CHALLENGE_REASON = 'This action needs extra verification';
+
+/** The user holds no method that reaches what the action asks for. */
+export const UPGRADE_NO_FACTOR_MESSAGE = 'To continue, set up a second factor for your account first.';
+
+/** Token-exchange mode, and the redirect to the hosted sign-in did not start. */
+export const UPGRADE_REDIRECT_FAILED_DETAIL = "This app can't open the sign-in page for extra verification.";
+
+/** The user's verification methods could not be read, so there is nothing to offer. */
+export const UPGRADE_FACTORS_UNAVAILABLE_DETAIL = "We couldn't load your verification methods. Try again later.";
 
 /** No factor of this account reaches the bar. A fresh sign-in would not either, so nothing offers one. */
 export const UPGRADE_UNSATISFIABLE_DETAIL =
@@ -280,6 +293,23 @@ const DIALOG_KIND_BY_UPGRADE_KIND: Readonly<Record<UpgradeErrorKind, UpgradeDial
   network: 'transport',
 });
 
+/**
+ * Failures the prompt reports by rejecting. Core settles such a flight as `UpgradeCancelledError` with the failure on
+ * `cause`, and each of these reads as its own panel rather than as a cancellation. Matched by name, so a duplicated
+ * bundle still matches.
+ */
+const PROMPT_FAILURE_OUTCOMES: Readonly<Record<string, UpgradeDialogErrorKind>> = Object.freeze({
+  UpgradeRedirectFailedError: 'unavailable',
+  UpgradeFactorsUnavailableError: 'transport',
+});
+
+/** The failure the prompt rejected with, when `record` is the cancellation that carries one. */
+const promptFailureOf = (record: Record<string, unknown>): Record<string, unknown> | undefined => {
+  const cause = readRecord(record.cause);
+  const name = readString(cause?.name);
+  return name !== undefined && Object.hasOwn(PROMPT_FAILURE_OUTCOMES, name) ? cause : undefined;
+};
+
 const isUpgradeErrorKind = (value: string | undefined): value is UpgradeErrorKind =>
   value !== undefined && Object.hasOwn(DIALOG_KIND_BY_UPGRADE_KIND, value);
 
@@ -333,6 +363,8 @@ export const dialogOutcomeFromError = (error: unknown): UpgradeDialogErrorKind =
   const code = readString(record.code);
   const name = readString(record.name);
 
+  const failure = readString(promptFailureOf(record)?.name);
+  if (failure !== undefined) return PROMPT_FAILURE_OUTCOMES[failure] ?? 'transport';
   if (code === 'upgrade_cancelled' || name === 'UpgradeCancelledError' || record.cancelled === true) return 'cancelled';
   if (code === 'upgrade_sign_in_required' || name === 'UpgradeSignInRequiredError') return 'sign-in-required';
   if (code === 'upgrade_unsatisfiable' || name === 'UpgradeUnsatisfiableError') return 'unsatisfiable';
@@ -374,9 +406,11 @@ const challengeBar = (challenge: UpgradeChallengeSnapshot): AssuranceBar | undef
     maxAge: challenge.maxAge,
   });
 
+/** The error's own sentence; for a failure the prompt reported, that failure's sentence. */
 const errorMessage = (error: unknown, fallback: string): string => {
   const record = readRecord(error);
-  return readString(record?.message) ?? fallback;
+  const shown = record === undefined ? undefined : (promptFailureOf(record) ?? record);
+  return readString(shown?.message) ?? fallback;
 };
 
 /**
@@ -482,7 +516,8 @@ const terminalFromError = (input: ToDialogStateInput, error: unknown): UpgradeDi
 
 /**
  * The single projection. A terminal `outcome` always wins over an open prompt;
- * an empty offered factor list is the `no usable factor` outcome; a `busy`
+ * a prompt in redirect mode asks to continue on the hosted sign-in page;
+ * an empty offered factor list is `no-factor`; a `busy`
  * ceremony with no code to type is `working`; everything else is the challenge.
  */
 export const toDialogState = (input: ToDialogStateInput): UpgradeDialogState => {
@@ -539,18 +574,28 @@ export const toDialogState = (input: ToDialogStateInput): UpgradeDialogState => 
     return terminalFromError(input, prompt.previousError);
   }
 
+  if (ui?.redirect && handlers.onRedirect) {
+    return {
+      kind: 'redirect',
+      message: "Confirm it's you on the sign-in page",
+      detail: "You'll come back here afterwards. Then try the action again.",
+      busy: ui.redirect.busy,
+      testId,
+      onContinue: handlers.onRedirect,
+      onCancel: handlers.onCancel,
+    };
+  }
+
   const factors = toDialogFactors(prompt.factors, labels);
-  const required = challengeBar(prompt.challenge);
   const suggested = factors[0];
 
+  // Nothing the user holds can answer the prompt. Close answers it as a cancellation, so the caller is not left waiting.
   if (suggested === undefined) {
     return {
-      kind: 'unsatisfiable',
-      message: 'No usable verification method',
-      detail: UPGRADE_UNSATISFIABLE_DETAIL,
-      required,
+      kind: 'no-factor',
+      message: UPGRADE_NO_FACTOR_MESSAGE,
       testId,
-      onDismiss: handlers.onDismiss,
+      onDismiss: handlers.onCancel,
     };
   }
 
@@ -604,6 +649,8 @@ export const upgradeDialogDismissHandler = (state: UpgradeDialogState): (() => v
       return state.onCancel;
     case 'working':
       return state.onCancel;
+    case 'redirect':
+      return state.busy ? undefined : state.onCancel;
     default:
       return state.onDismiss;
   }

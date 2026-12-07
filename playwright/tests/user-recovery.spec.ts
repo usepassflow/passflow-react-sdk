@@ -3,6 +3,7 @@ import { expect, test } from '../fixture';
 import { errorBody } from './email-verification.helpers';
 import { appOrigin } from './enrollment-contract.helpers';
 import { auditStory, waitForStoryRendered } from './storybook.helpers';
+import { stubRegisteredMethods } from './upgrade-held-factors.helpers';
 
 // Never 6006 or 6007: another project's Storybook answers there.
 const storybookUrl = process.env.STORYBOOK_URL ?? 'http://localhost:6107';
@@ -424,6 +425,8 @@ test.describe('user recovery on the demo page', () => {
   });
 
   test('REQ-20 a 403 opens the step-up dialog first and cancelling shows the notice without replay', async ({ page }) => {
+    // The challenge names no factors, so the dialog offers the ones the server lists for the user.
+    await stubRegisteredMethods(page);
     const sent = await open(page, {
       clear: [{
         status: 403,

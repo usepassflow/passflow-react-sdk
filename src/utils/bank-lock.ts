@@ -6,6 +6,7 @@ import {
 import type { UseUpgradeResult } from '@/hooks/use-upgrade';
 import { serverErrorIdFrom, serverErrorStatusFrom } from './auth-error';
 import { isUpgradeFailure } from './upgrade-failure';
+import { isStepUpUnavailableHere } from './upgrade-redirect';
 
 /** Why a bank-lock call did not give its answer. */
 export type BankLockFailure =
@@ -15,6 +16,8 @@ export type BankLockFailure =
   | { kind: 'origin' }
   /** The server wants a stronger or fresher sign-in and the step-up prompt did not get one, or the user closed it. */
   | { kind: 'step_up' }
+  /** The server wants a stronger or fresher sign-in and no step-up can run in this app: the Passflow page can. */
+  | { kind: 'step_up_elsewhere' }
   /** The key prompt closed or returned nothing. */
   | { kind: 'ceremony' }
   /** This browser cannot use a security key. */
@@ -34,7 +37,16 @@ const UNSUPPORTED_MESSAGE = 'Passkeys are not supported on this platform';
 const isCeremonyFailure = (error: unknown): boolean =>
   error instanceof Error && (error.name === 'NotAllowedError' || CEREMONY_MESSAGES.has(error.message));
 
+/** The step-up prompt answered that no step-up can run in this app: none is installed, or its redirect did not start. */
+class BankLockStepUpElsewhereError extends Error {
+  constructor() {
+    super('No step-up can run in this app');
+    this.name = 'BankLockStepUpElsewhereError';
+  }
+}
+
 export const bankLockFailureFrom = (error: unknown): BankLockFailure => {
+  if (error instanceof BankLockStepUpElsewhereError || isStepUpUnavailableHere(error)) return { kind: 'step_up_elsewhere' };
   if (error instanceof PassflowBankLockStepUpRequiredError || isUpgradeFailure(error)) return { kind: 'step_up' };
 
   const id = serverErrorIdFrom(error);
@@ -55,7 +67,8 @@ export const bankLockFailureFrom = (error: unknown): BankLockFailure => {
  * Runs `call`. When it rejects with `PassflowBankLockStepUpRequiredError`, asks the step-up prompt for the error's own
  * challenge and runs `call` once more.
  *
- * Rejects with the step-up error itself when the prompt was closed or did not succeed, and with whatever the second
+ * Rejects with the step-up error itself when the prompt was closed or did not succeed; with an error that
+ * `bankLockFailureFrom` reads as `step_up_elsewhere` when no step-up can run in this app; and with whatever the second
  * run rejects with.
  */
 export const withBankLockStepUp = async <T>(call: () => Promise<T>, elevate: UseUpgradeResult['elevate']): Promise<T> => {
@@ -64,6 +77,9 @@ export const withBankLockStepUp = async <T>(call: () => Promise<T>, elevate: Use
   } catch (error) {
     if (!(error instanceof PassflowBankLockStepUpRequiredError)) throw error;
     const settled = await elevate({ acrValues: error.challenge.acrValues, maxAge: error.challenge.maxAge });
+    if (settled?.status === 'idle' || (settled?.status === 'error' && settled.kind === 'unavailable')) {
+      throw new BankLockStepUpElsewhereError();
+    }
     if (settled?.status !== 'success') throw error;
   }
   return call();

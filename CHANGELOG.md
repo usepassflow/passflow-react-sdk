@@ -2,6 +2,21 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.57.0] - 2026-12-07
+
+Needs `@passflow/core` 0.52.0. Narrowing the step-up factors needs a Passflow server that answers `GET /v2/user/2fa/methods?purpose=upgrade` with `reaches_acr_max`; with an older server the dialog offers the factors as before.
+
+### Added
+
+- **Step-up in token-exchange (BFF) mode.** The step-up dialog is now installed in token-exchange mode too, with or without `backend`. It says "Confirm it's you on the sign-in page" with **Continue** and **Cancel**; **Continue** starts the hosted sign-in with the challenge's `acr_values` and `max_age`, and the user repeats the action after coming back. An app with PKCE off gets "Verification is unavailable" with "This app can't open the sign-in page for extra verification." New optional `upgrade.stepUpRedirectUrl` (also `UpgradeProvider`'s `stepUpRedirectUrl`) sets where that step-up comes back to; default `${origin}/`, as for the hosted sign-in.
+- Dialog states `no-factor` (`UpgradeDialogNoFactorState`) and `redirect` (`UpgradeDialogRedirectState`), with their Storybook stories. `UpgradeDialogUiState` takes an optional `redirect`, and `UpgradeDialogHandlers` an optional `onRedirect`. A `renderDialog` override with an exhaustive `switch (state.kind)` sees the two new kinds.
+
+### Changed
+
+- **The step-up dialog offers only factors the user holds.** A challenge without `available_factors` (such as a 401 from the app's own API or a bank-lock action) used to offer every factor the SDK supports, so a user without an authenticator app was offered one. The provider now asks the Passflow server for the user's methods once per step-up and offers those that reach the level. A user with none sees "To continue, set up a second factor for your account first." with **Close**. When the list cannot be read, the dialog says "We couldn't load your verification methods. Try again later." A Passflow server that answers the methods without `reaches_acr_max`, or has no methods route (404), leaves the factors as before.
+- `renderDialog`: an empty factor list used to reach an override as the `unsatisfiable` state; it now arrives as `no-factor`.
+- Bank-lock pages: the link to the request's `approval_url` (and the keys page's alert) now shows when the step-up answers that none can run in the app, not when the dialog is absent.
+
 ## [0.56.0] - 2026-12-07
 
 Needs `@passflow/core` 0.51.1. Security keys need a Passflow server v0.159.1 or later; on an older server the app setting is absent, which reads as `second_factor`, and nothing new shows at sign-in.
