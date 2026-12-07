@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.57.2] - 2026-12-08
+
+Needs `@passflow/core` 0.52.0.
+
+### Fixed
+
+- **The first "turn on sign-in approvals" in a browser always failed.** In a browser that had never registered the push service worker, `PushEnrolment` showed "This browser couldn't turn on notifications." and only **Try again** worked: the subscription was requested while the new worker was still installing, and the browser refuses a subscription until the worker is active. `usePushEnrolment` now waits for the worker it registered to activate before it subscribes; a worker that fails to install still shows the same error.
+
 ## [0.57.1] - 2026-12-07
 
 Needs `@passflow/core` 0.52.0.
