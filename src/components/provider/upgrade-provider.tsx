@@ -36,12 +36,26 @@
  * happen is reported as though it had. The hosted step-up
  * (`passflow.hostedUpgrade`) is bound to the hosted session cookie instead, so
  * the instance's `SignIn` / `SignOut` leave its prompt open.
+ *
+ * **Only factors the user holds are offered.** A challenge from the app's own
+ * API carries no factor list, and core then offers every factor it can
+ * complete. The provider narrows that list to the Passflow server's answer of
+ * `GET /v2/user/2fa/methods?purpose=upgrade`, read once per flight: a user who
+ * holds nothing that reaches the level sees `no-factor`, and a failed read ends
+ * the step-up with a message to try again later.
+ *
+ * **Token-exchange (BFF) mode steps up on the hosted sign-in.** The page holds
+ * no tokens, so the dialog asks the user to continue there, with the
+ * challenge's level and age. The user repeats the action after coming back;
+ * nothing is replayed. A redirect that cannot start (the app has PKCE off)
+ * shows `unavailable`.
  */
 
 import {
   type AssuranceBar,
   PassflowEvent,
   type PassflowSubscriber,
+  type RegisteredTwoFactorMethod,
   type ReplayPolicy,
   requiredAcrLevel,
   type UpgradeChallenge,
@@ -83,6 +97,8 @@ import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect'
 import { usePassflow } from '@/hooks/use-passflow';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
 import { registerUpgradeAuthInstance, upgradeAuthInstance } from '@/utils/upgrade-auth';
+import { heldUpgradeFactors, UpgradeFactorsUnavailableError } from '@/utils/upgrade-held-factors';
+import { startStepUpRedirect, stepsUpByRedirect, UpgradeRedirectFailedError } from '@/utils/upgrade-redirect';
 
 export type UpgradeProviderProps = {
   children?: ReactNode;
@@ -126,6 +142,12 @@ export type UpgradeProviderProps = {
    */
   onSignInRequired?: () => void;
   /**
+   * Token-exchange (BFF) mode: where the hosted step-up sends the browser back. It must be one of the app's registered
+   * redirect URLs. Default: where the hosted sign-in lands, `${origin}/`, and the page the user was on is opened again
+   * after it. Set it when the app is served under a sub-path, such as `${origin}/app/`.
+   */
+  stepUpRedirectUrl?: string;
+  /**
    * Who shows how a failed step-up ended. `'dialog'` (default): the dialog's own panels, and sign-in required calls
    * `onSignInRequired`. `'caller'`: the dialog closes and the caller of `elevate` shows it from the rejection, as the
    * hosted login page does.
@@ -146,7 +168,9 @@ export type UpgradeProviderProps = {
   renderDialog?: (props: UpgradeDialogProps) => ReactElement | null;
 };
 
-type PendingResolve = ((result: UpgradePromptResult) => void) | undefined;
+type PendingPrompt = { resolve: (result: UpgradePromptResult) => void; reject: (error: unknown) => void } | undefined;
+
+type PromptRequest = Parameters<UpgradePromptHandler>[0];
 
 /** §13.3's settlement table, hook column, for a flight that produced no proof. */
 const errorStateOf = (error: Error): UpgradeSettledState => {
@@ -289,6 +313,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   labels,
   title,
   onSignInRequired,
+  stepUpRedirectUrl,
   failures = 'dialog',
   renderDialog,
 }) => {
@@ -304,11 +329,19 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   const [codeState, setCodeState] = useState<UpgradeDialogCodeSent | null>(null);
   const [resendError, setResendError] = useState<string | null>(null);
   const [installed, setInstalled] = useState(false);
+  /** The open prompt continues on the hosted sign-in page (token-exchange mode). */
+  const [redirectMode, setRedirectMode] = useState(false);
+  /** Continue was pressed and the redirect has not answered yet. */
+  const [redirectBusy, setRedirectBusy] = useState(false);
 
-  /** The open prompt's resolver. Cleared the instant it is used — H3's "once". */
-  const resolveRef = useRef<PendingResolve>(undefined);
+  /** The open prompt's resolver and rejecter. Cleared the instant either is used — H3's "once". */
+  const pendingRef = useRef<PendingPrompt>(undefined);
   /** The open request, so the selection signal reaches the controller. */
-  const requestRef = useRef<Parameters<UpgradePromptHandler>[0] | null>(null);
+  const requestRef = useRef<PromptRequest | null>(null);
+  /** The factors the open prompt offers: the request's own, or those of them the user holds. */
+  const offeredRef = useRef<readonly UpgradeFactor[]>([]);
+  /** The Passflow server's list of the user's methods, read once per flight. */
+  const heldRef = useRef<Promise<RegisteredTwoFactorMethod[]> | null>(null);
   /**
    * The factor last reported to the controller in this flight, so one selection
    * is one report (§13.2 T3). It outlives a prompt: when the controller asks
@@ -347,6 +380,11 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   signInRef.current = onSignInRequired ?? (() => void startHostedSignIn(passflow).catch(() => undefined));
   const failuresRef = useRef(failures);
   failuresRef.current = failures;
+  const stepUpRedirectRef = useRef(stepUpRedirectUrl);
+  stepUpRedirectRef.current = stepUpRedirectUrl;
+  // Narrowing and the redirect both act on the instance's own session, so neither applies to a facade passed in.
+  const usesDefaultFacadeRef = useRef(facade === undefined);
+  usesDefaultFacadeRef.current = facade === undefined;
 
   // H13: `factors` and `replay` are compared by VALUE in the install effect's
   // dependencies (see `factorsSignature` / `replaySignature`) and read through
@@ -371,16 +409,42 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
 
   /** Resolves a pending prompt exactly once. The anti-leak primitive. */
   const settlePrompt = useCallback((result: UpgradePromptResult): boolean => {
-    const resolve = resolveRef.current;
-    if (resolve === undefined) return false;
-    resolveRef.current = undefined;
-    resolve(result);
+    const pending = pendingRef.current;
+    if (pending === undefined) return false;
+    pendingRef.current = undefined;
+    pending.resolve(result);
     return true;
   }, []);
 
+  /**
+   * Rejects a pending prompt exactly once. Core settles the flight as `UpgradeCancelledError` with `error` on `cause`,
+   * and the dialog shows the panel that failure reads as.
+   */
+  const failPrompt = useCallback((error: unknown): void => {
+    const pending = pendingRef.current;
+    if (pending === undefined) return;
+    pendingRef.current = undefined;
+    pending.reject(error);
+  }, []);
+
+  /** The user's methods, read once per flight; a failed read is read again by the next flight. */
+  const heldFactors = useCallback((): Promise<RegisteredTwoFactorMethod[]> => {
+    if (heldRef.current === null) {
+      const read = passflow.twoFactor.getRegisteredMethods({ purpose: 'upgrade' });
+      heldRef.current = read;
+      read.catch(() => {
+        if (heldRef.current === read) heldRef.current = null;
+      });
+    }
+    return heldRef.current;
+  }, [passflow]);
+
   const clearPromptView = useCallback(() => {
     requestRef.current = null;
+    offeredRef.current = [];
     reportedFactorRef.current = null;
+    setRedirectMode(false);
+    setRedirectBusy(false);
     setCodeState(null);
     setResendError(null);
     setPrompt(null);
@@ -389,9 +453,46 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
     setBusy(false);
   }, []);
 
+  /**
+   * Shows `request` offering `offered`. Synchronous, so a prompt with nothing to wait for opens in the same call.
+   * `redirect`: the step-up continues on the hosted sign-in page, so no factor is reported and no code is sent.
+   */
+  const openPrompt = useCallback((request: PromptRequest, offered: readonly UpgradeFactor[], redirect = false) => {
+    // A prompt that re-opens after a failed answer stays on the factor the
+    // user was on, when it is still offered; otherwise on the suggested one.
+    const kept = offered.find((factor) => factor.type === reportedFactorRef.current);
+    const active = kept ?? offered[0];
+
+    offeredRef.current = offered;
+    reportedFactorRef.current = null;
+    setRedirectMode(redirect);
+    setRedirectBusy(false);
+    setSelectedFactor(kept?.type ?? null);
+    // A prompt that re-opens holds a code the user already has, so it is no longer a new one.
+    setCodeState(
+      request.codeSent?.factor === active?.type && request.codeSent
+        ? { ...codeStateOf(request.codeSent), phase: 'sent' }
+        : null,
+    );
+    setResendError(null);
+    setShowAlternatives(false);
+    setBusy(false);
+    setPrompt({ challenge: request.challenge, factors: offered, previousError: request.previousError });
+    setState({ status: 'challenged', challenge: request.challenge, factors: offered.map((factor) => factor.type) });
+
+    // A factor that sends a code is reported as the prompt opens, so the
+    // code is on its way before the user does anything. The controller sends
+    // nothing when it already holds a code for that factor. This runs once
+    // per prompt, where an effect would run again on a remount.
+    if (!redirect && active !== undefined && sendsCode(active)) {
+      reportedFactorRef.current = active.type;
+      request.onFactorSelected(active.type);
+    }
+  }, []);
+
   const promptHandler = useCallback<UpgradePromptHandler>(
     (request) =>
-      new Promise<UpgradePromptResult>((resolve) => {
+      new Promise<UpgradePromptResult>((resolve, reject) => {
         // H11: the user cancelled after submitting and the controller came back
         // for another answer. Answer the cancellation instead of re-opening a
         // dialog they already closed.
@@ -400,13 +501,12 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
           return;
         }
 
-        // Branch 2's channel (§13.2 T2): the controller pushes a raised bar and
-        // a re-ranked list into the OPEN prompt, which updates without
-        // resolving. Subscribed synchronously, before anything is awaited.
-        request.onRequirementRaised = (next) => {
-          setPrompt({ challenge: next.challenge, factors: next.factors, previousError: request.previousError });
-          setState({ status: 'challenged', challenge: next.challenge, factors: next.factors.map((f) => f.type) });
-        };
+        // Set synchronously, so a cancel, an unmount or a session change answers this prompt even while the user's
+        // methods are still being read.
+        pendingRef.current = { resolve, reject };
+        requestRef.current = request;
+        userCancelledRef.current = false;
+        setOutcome(undefined);
 
         // Every answer about a code lands here. While a new code is being asked
         // for, that request's own answer decides the line.
@@ -417,48 +517,53 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
           );
         };
 
-        // A prompt that re-opens after a failed answer stays on the factor the
-        // user was on, when it is still offered; otherwise on the suggested one.
-        const kept = request.factors.find((factor) => factor.type === reportedFactorRef.current);
-        const active = kept ?? request.factors[0];
-
-        resolveRef.current = resolve;
-        requestRef.current = request;
-        reportedFactorRef.current = null;
-        userCancelledRef.current = false;
-        setOutcome(undefined);
-        setSelectedFactor(kept?.type ?? null);
-        // A prompt that re-opens holds a code the user already has, so it is no longer a new one.
-        setCodeState(
-          request.codeSent?.factor === active?.type && request.codeSent
-            ? { ...codeStateOf(request.codeSent), phase: 'sent' }
-            : null,
-        );
-        setResendError(null);
-        setShowAlternatives(false);
-        setBusy(false);
-        setPrompt({ challenge: request.challenge, factors: request.factors, previousError: request.previousError });
-        setState({
-          status: 'challenged',
-          challenge: request.challenge,
-          factors: request.factors.map((factor) => factor.type),
-        });
-
-        // A factor that sends a code is reported as the prompt opens, so the
-        // code is on its way before the user does anything. The controller sends
-        // nothing when it already holds a code for that factor. This runs once
-        // per prompt, where an effect would run again on a remount.
-        if (active !== undefined && sendsCode(active)) {
-          reportedFactorRef.current = active.type;
-          request.onFactorSelected(active.type);
+        const ownSession = usesDefaultFacadeRef.current;
+        if (ownSession && stepsUpByRedirect(passflow)) {
+          openPrompt(request, request.factors, true);
+          return;
         }
+
+        // A challenge with no factor list of its own: offer only what the user holds.
+        const narrow = ownSession && request.challenge.availableFactors === undefined;
+        const current = () => requestRef.current === request && pendingRef.current !== undefined;
+        const showHeld = (
+          factors: readonly UpgradeFactor[],
+          challenge: UpgradeChallenge,
+          show: (held: readonly UpgradeFactor[]) => void,
+        ) => {
+          heldFactors().then(
+            (methods) => {
+              if (current()) show(heldUpgradeFactors(factors, methods, challenge));
+            },
+            (error: unknown) => {
+              if (current()) failPrompt(new UpgradeFactorsUnavailableError(error));
+            },
+          );
+        };
+
+        // Branch 2's channel (§13.2 T2): the controller pushes a raised bar and
+        // a re-ranked list into the OPEN prompt, which updates without
+        // resolving. Subscribed synchronously, before anything is awaited.
+        request.onRequirementRaised = (next) => {
+          const update = (offered: readonly UpgradeFactor[]) => {
+            offeredRef.current = offered;
+            setPrompt({ challenge: next.challenge, factors: offered, previousError: request.previousError });
+            setState({ status: 'challenged', challenge: next.challenge, factors: offered.map((f) => f.type) });
+          };
+          if (narrow) showHeld(next.factors, next.challenge, update);
+          else update(next.factors);
+        };
+
+        if (narrow) showHeld(request.factors, request.challenge, (held) => openPrompt(request, held));
+        else openPrompt(request, request.factors);
       }),
-    [],
+    [passflow, openPrompt, heldFactors, failPrompt],
   );
 
   const handleFlightSettled = useCallback(
     (summary: UpgradeFlightSummary) => {
       cancelRequestedRef.current = false;
+      heldRef.current = null;
       setState(summaryToState(summary));
       clearPromptView();
       const signInRequired =
@@ -577,6 +682,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
     const subscriber: PassflowSubscriber = {
       onAuthChange: () => {
         cancelRequestedRef.current = false;
+        heldRef.current = null;
         settlePrompt({ type: 'cancel' });
         clearPromptView();
         setOutcome(undefined);
@@ -595,7 +701,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
     const request = requestRef.current;
     setResendError(null);
     // The line about another factor's code would be stale once this one asks for its own.
-    if (request?.factors.some((offered) => offered.type === factor && sendsCode(offered))) {
+    if (offeredRef.current.some((offered) => offered.type === factor && sendsCode(offered))) {
       setCodeState((current) => (current?.factor === factor ? current : null));
     }
     // §13.2 T3: the selection boundary, reported before any answer is
@@ -642,8 +748,8 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   const submit = useCallback(
     (code?: string) => {
       const request = requestRef.current;
-      if (request === null || resolveRef.current === undefined) return;
-      const factor = selectedFactor ?? request.factors[0]?.type;
+      if (request === null || pendingRef.current === undefined) return;
+      const factor = selectedFactor ?? offeredRef.current[0]?.type;
       if (factor === undefined) return;
       if (reportedFactorRef.current !== factor) {
         // A submit that skipped the picker still selected a factor — the
@@ -676,6 +782,21 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   const dismiss = useCallback(() => {
     setOutcome(undefined);
   }, []);
+
+  /**
+   * Token-exchange mode: sends the browser to the hosted sign-in for the step-up. Once it navigates, the page unloads
+   * and nothing is replayed. A redirect that does not start fails the prompt, which shows `unavailable`.
+   */
+  const redirectStepUp = useCallback(() => {
+    const request = requestRef.current;
+    if (request === null || pendingRef.current === undefined) return;
+    setRedirectBusy(true);
+    startStepUpRedirect(passflow, request.challenge, stepUpRedirectRef.current).catch((error: unknown) => {
+      if (requestRef.current !== request) return;
+      setRedirectBusy(false);
+      failPrompt(new UpgradeRedirectFailedError(error));
+    });
+  }, [passflow, failPrompt]);
 
   const signInAgain = useCallback(() => {
     setOutcome(undefined);
@@ -722,7 +843,14 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
     prompt:
       prompt === null ? null : { challenge: prompt.challenge, factors: prompt.factors, previousError: prompt.previousError },
     outcome,
-    ui: { selected: selectedFactor, busy, showAlternatives, codeSent: codeState, resendError },
+    ui: {
+      selected: selectedFactor,
+      busy,
+      showAlternatives,
+      codeSent: codeState,
+      resendError,
+      redirect: redirectMode ? { busy: redirectBusy } : undefined,
+    },
     labels,
     handlers: {
       onSelectFactor: selectFactor,
@@ -732,6 +860,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       onDismiss: dismiss,
       onResend: resend,
       onSignIn: signInAgain,
+      onRedirect: redirectStepUp,
     },
   });
 

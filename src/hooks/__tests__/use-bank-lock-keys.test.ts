@@ -144,15 +144,26 @@ describe('useBankLockKeys', () => {
     expect(bankLock.listKeys).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['success', 'cancelled', 'failed', 'disabled'] as const)(
+  // What `elevate` answered decides the fallback: an `unavailable` error or the inert `idle` answer means no step-up
+  // can run in this app, so the add reports `step_up_elsewhere`; `null` (the user closed the dialog) reports nothing.
+  // `enabled` is not read: `closed-while-disabled` answers `null` with the flag off and still shows nothing.
+  const answers = {
+    success: () => elevated('success'),
+    cancelled: () => null,
+    'closed-while-disabled': () => null,
+    failed: () => elevated('error'),
+    unavailable: () => ({ status: 'error', kind: 'unavailable' }),
+    idle: () => ({ status: 'idle' }),
+  } as const;
+  const elsewhere = new Set<keyof typeof answers>(['unavailable', 'idle']);
+
+  it.each(Object.keys(answers) as (keyof typeof answers)[])(
     'REQ-16 REQ-17 REQ-18 adding after a challenge: %s',
     async (outcome) => {
-      setUpgrade(outcome !== 'disabled');
+      setUpgrade(outcome !== 'closed-while-disabled');
       const result = await ready();
       bankLock.addKey.mockRejectedValueOnce(challengeError(keyBlocked, 403, { maxAge: 600 })).mockResolvedValueOnce(travel);
-      elevate.mockResolvedValue(
-        outcome === 'cancelled' || outcome === 'disabled' ? null : elevated(outcome === 'success' ? 'success' : 'error'),
-      );
+      elevate.mockResolvedValue(answers[outcome]());
 
       await act(() => result.current.add('  Travel key  '));
 
@@ -168,7 +179,7 @@ describe('useBankLockKeys', () => {
       } else {
         expect(keys).toEqual([desk]);
         expect(phase.done).toBeUndefined();
-        expect(phase.failure).toEqual(outcome === 'disabled' ? { kind: 'step_up' } : undefined);
+        expect(phase.failure).toEqual(elsewhere.has(outcome) ? { kind: 'step_up_elsewhere' } : undefined);
       }
     },
   );

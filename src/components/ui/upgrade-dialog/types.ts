@@ -170,6 +170,36 @@ export type UpgradeDialogUnsatisfiableState = {
   onDismiss: () => void;
 };
 
+/**
+ * The user holds no verification method that reaches what the action asks for. There is nothing to choose, so the one
+ * way out is Close, which cancels the step-up.
+ */
+export type UpgradeDialogNoFactorState = {
+  kind: 'no-factor';
+  message: string;
+  detail?: string;
+  dismissLabel?: string;
+  testId?: string;
+  onDismiss: () => void;
+};
+
+/**
+ * Token-exchange (BFF) mode: the step-up runs on the hosted sign-in page. Continue leaves this page; Cancel ends the
+ * step-up here.
+ */
+export type UpgradeDialogRedirectState = {
+  kind: 'redirect';
+  message: string;
+  detail?: string;
+  continueLabel?: string;
+  cancelLabel?: string;
+  /** The redirect has started: Continue shows it is working and both actions are disabled. */
+  busy?: boolean;
+  testId?: string;
+  onContinue: () => void;
+  onCancel: () => void;
+};
+
 /** 501 / BFF — the deployment cannot elevate at all. */
 export type UpgradeDialogUnavailableState = {
   kind: 'unavailable';
@@ -219,6 +249,8 @@ export type UpgradeDialogState =
   | UpgradeDialogSuccessState
   | UpgradeDialogInsufficientState
   | UpgradeDialogUnsatisfiableState
+  | UpgradeDialogNoFactorState
+  | UpgradeDialogRedirectState
   | UpgradeDialogUnavailableState
   | UpgradeDialogExhaustedState
   | UpgradeDialogTransportState

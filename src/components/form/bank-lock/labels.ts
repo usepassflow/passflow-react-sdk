@@ -235,7 +235,7 @@ const ERRORS: Readonly<Record<string, string>> = {
 
 export const bankLockKeyPromptClosedMessage = 'The key prompt closed. Try again.';
 export const bankLockUnsupportedMessage = 'Security keys are not supported in this browser.';
-/** Shown under the key list where a key add needs a stronger sign-in and the app has no step-up prompt. */
+/** Shown under the key list where a key add needs a stronger sign-in and no step-up can run in this app. */
 export const bankLockKeyStepUpMessage = `This app can't confirm it's you. (${BANK_LOCK_KEY_STEP_UP_REQUIRED_ERROR_ID})`;
 
 /** The one sentence shown under the request or the key list after a failed action. */
@@ -248,6 +248,7 @@ export const bankLockFailureMessage = (failure: BankLockFailure): string => {
     case 'unsupported':
       return bankLockUnsupportedMessage;
     case 'step_up':
+    case 'step_up_elsewhere':
       return bankLockKeyStepUpMessage;
     case 'error':
       return (failure.id !== null ? ERRORS[failure.id] : undefined) ?? twoFactorTryAgainMessage;

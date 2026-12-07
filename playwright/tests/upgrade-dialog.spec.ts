@@ -37,6 +37,12 @@ const stories = [
   ['TransportFailureRetryable', 'transport-failure-retryable'],
   ['TransportFailureFinal', 'transport-failure-final'],
   ['NoUsableFactor', 'no-usable-factor'],
+  // REQ-6: the held-factor and hosted step-up states join the catalog and accessibility audit.
+  ['NoFactor', 'no-factor'],
+  ['FactorsUnavailable', 'factors-unavailable'],
+  ['StepUpRedirect', 'step-up-redirect'],
+  ['StepUpRedirecting', 'step-up-redirecting'],
+  ['StepUpRedirectUnavailable', 'step-up-redirect-unavailable'],
   ['Unavailable', 'unavailable'],
   ['Exhausted', 'exhausted'],
   ['RateLimited', 'rate-limited'],
@@ -159,6 +165,61 @@ test.describe('REQ-FR5 UpgradeDialog public story states', () => {
     ).toBeVisible();
     await expect(page.locator('[data-testid^="upgrade-dialog-factor-"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Sign in again', exact: true })).toHaveCount(0);
+  });
+
+  test('REQ-6 NoFactor · says to set up a second factor and offers only Close', async ({ page }) => {
+    await openStory(page, 'no-factor');
+    const shown = page.getByRole('dialog');
+    await expect(shown.getByText('To continue, set up a second factor for your account first.', { exact: true })).toBeVisible();
+    await expect(shown.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+    await expect(shown.getByRole('button', { name: 'Close', exact: true })).toHaveCount(1);
+    await expect(shown.locator('[data-testid^="upgrade-dialog-factor-"]')).toHaveCount(0);
+    await expect(shown.getByRole('textbox')).toHaveCount(0);
+    await expect(shown.getByRole('button', { name: 'Verify', exact: true })).toHaveCount(0);
+    await expect(shown.getByRole('button', { name: /use another way/i })).toHaveCount(0);
+  });
+
+  test('REQ-6 FactorsUnavailable · ends with a message and Close, with no factor or retry', async ({ page }) => {
+    await openStory(page, 'factors-unavailable');
+    const shown = page.getByRole('dialog');
+    await expect(shown.getByText('Verification could not be completed', { exact: true })).toBeVisible();
+    await expect(shown.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+    await expect(shown.locator('[data-testid^="upgrade-dialog-factor-"]')).toHaveCount(0);
+    await expect(shown.getByRole('textbox')).toHaveCount(0);
+  });
+
+  test('REQ-6 StepUpRedirect · asks before leaving, with Continue and Cancel and no factor', async ({ page }) => {
+    await openStory(page, 'step-up-redirect');
+    const shown = page.getByRole('dialog');
+    await expect(shown.getByText("Confirm it's you on the sign-in page", { exact: true })).toBeVisible();
+    await expect(shown.getByTestId('upgrade-dialog-continue')).toBeEnabled();
+    await expect(shown.getByTestId('upgrade-dialog-continue')).toHaveText('Continue');
+    await expect(shown.getByTestId('upgrade-dialog-cancel')).toBeEnabled();
+    await expect(shown.getByTestId('upgrade-dialog-cancel')).toHaveText('Cancel');
+    await expect(shown.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
+    await expect(shown.locator('[data-testid^="upgrade-dialog-factor-"]')).toHaveCount(0);
+    await expect(shown.getByRole('textbox')).toHaveCount(0);
+    await expect(shown.getByRole('link')).toHaveCount(0);
+  });
+
+  test('REQ-6 StepUpRedirecting · both actions are disabled while the browser leaves', async ({ page }) => {
+    await openStory(page, 'step-up-redirecting');
+    const shown = page.getByRole('dialog');
+    await expect(shown.getByTestId('upgrade-dialog-continue')).toBeDisabled();
+    await expect(shown.getByTestId('upgrade-dialog-cancel')).toBeDisabled();
+    await expect(shown.locator('[data-testid^="upgrade-dialog-factor-"]')).toHaveCount(0);
+  });
+
+  test('REQ-6 StepUpRedirectUnavailable · says the sign-in page cannot be opened, with Close', async ({ page }) => {
+    await openStory(page, 'step-up-redirect-unavailable');
+    const shown = page.getByRole('dialog');
+    await expect(shown.getByText('Verification is unavailable', { exact: true })).toBeVisible();
+    await expect(
+      shown.getByText("This app can't open the sign-in page for extra verification.", { exact: true }),
+    ).toBeVisible();
+    await expect(shown.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+    await expect(shown.getByTestId('upgrade-dialog-continue')).toHaveCount(0);
+    await expect(shown.getByRole('link')).toHaveCount(0);
   });
 
   test('REQ-FR5 ChallengeWrongCode · keeps the rejected-code prompt open', async ({ page }) => {
