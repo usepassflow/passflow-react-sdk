@@ -5,6 +5,7 @@ import { BankLockApp } from './dev-bank-lock';
 import { GoogleRedirectApp } from './dev-google-redirect';
 import { HostedLogin } from './dev-hosted-login';
 import { InAppSignInApp } from './dev-in-app-sign-in';
+import { PasskeysApp } from './dev-passkeys';
 import { PreferredMethodApp } from './dev-preferred-method';
 import { PushApp } from './dev-push';
 import { SignOutApp } from './dev-sign-out';
@@ -24,7 +25,7 @@ if (!rootElement) throw new Error('Root element not found');
 // an app page with the SDK's TwoFactorPreferredMethodForm, /web/signout the sign-out confirmation as the hosted login
 // app mounts it, /push the sign-in approvals host with device keys on, /user-recovery an admin page with the SDK's
 // UserRecovery, /trusted-devices an app page with the SDK's TrustedDevices, /bank-lock app pages with the SDK's
-// BankLockRequestPage and BankLockKeysPage, /google-redirect the plain demo with the browser's Google picker turned
+// BankLockRequestPage and BankLockKeysPage, /passkeys an app page with the SDK's Passkey, /google-redirect the plain demo with the browser's Google picker turned
 // off; everything else is the plain demo.
 const { pathname } = window.location;
 const Host = pathname.startsWith('/tanstack')
@@ -53,7 +54,9 @@ const Host = pathname.startsWith('/tanstack')
                         ? BankLockApp
                         : pathname.startsWith('/google-redirect')
                           ? GoogleRedirectApp
-                          : App;
+                          : pathname.startsWith('/passkeys')
+                            ? PasskeysApp
+                            : App;
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <Host />

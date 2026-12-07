@@ -54,6 +54,7 @@ This is a SDK for react application.
     - [useGoogleNative](#usegooglenative)
     - [useResetPassword](#useresetpassword)
     - [useUserPasskeys](#useuserpasskeys)
+    - [useUserSecurityKeys](#useusersecuritykeys)
     - [useAppSettings](#useappsettings)
     - [useAuthCloudRedirect](#useauthcloudredirect)
     - [useForgotPassword](#useforgotpassword)
@@ -249,7 +250,8 @@ the provider:
    `parent_challenge_id` on every outbound Passflow auth POST body
    and follows server-returned `{redirect_url}` JSON responses with
    `window.location.assign`. Covers `/auth/login`,
-   `/auth/passwordless/*`, `/auth/passkey/*`, `/auth/2fa/*`,
+   `/auth/passwordless/*`, `/auth/passkey/*`,
+   `/auth/webauthn/register/*`, `/auth/webauthn/authenticate/*`, `/auth/2fa/*`,
    `/auth/federated/start`, and `/auth/session/exchange`.
 
 2. **Runs an exchange-on-mount probe.** If the SDK has existing
@@ -1402,7 +1404,7 @@ The bundled `SignIn` form does this for you: it opens `ForgotPassword` with the 
 
 | Property | Type | Description |
 |----------|------|-------------|
-| fetch | `(payload: PassflowPasskeyAuthenticateStartPayload \| PassflowSignInPayload \| PassflowPasswordlessSignInPayload, type: 'passkey' \| 'password' \| 'passwordless', options?: PassflowAuthOptions) => Promise<false \| SignInOutcome \| PassflowPasswordlessResponse>` | Sign in function. `options` goes to core as the request's last argument |
+| fetch | `(payload: PassflowPasskeyAuthenticateStartPayload \| PassflowSecurityKeyAuthenticateStartPayload \| PassflowSignInPayload \| PassflowPasswordlessSignInPayload, type: 'passkey' \| 'security-key' \| 'password' \| 'passwordless', options?: PassflowAuthOptions) => Promise<false \| SignInOutcome \| PassflowPasswordlessResponse>` | Sign in function. `options` goes to core as the request's last argument. A passkey or security-key answer that asks for an emailed code enters the emailed-code step, without Resend |
 | isLoading | `boolean` | Loading state |
 | isError | `boolean` | Error state |
 | error | `string` | Error message |
@@ -1430,7 +1432,7 @@ const { fetch, isLoading, isError, error } = useSignUp();
 
 | Property | Type | Description |
 |----------|------|-------------|
-| fetch | `(payload: PassflowPasskeyRegisterStartPayload \| PassflowSignUpPayload \| PassflowPasswordlessSignInPayload, type: 'passkey' \| 'password' \| 'passwordless', options?: PassflowAuthOptions) => Promise<false \| SignInOutcome \| PassflowPasswordlessResponse>` | Sign up function. `options` goes to core as the request's last argument |
+| fetch | `(payload: PassflowPasskeyRegisterStartPayload \| PassflowSecurityKeyRegisterStartPayload \| PassflowSignUpPayload \| PassflowPasswordlessSignInPayload, type: 'passkey' \| 'security-key' \| 'password' \| 'passwordless', options?: PassflowAuthOptions) => Promise<false \| SignInOutcome \| PassflowPasswordlessResponse>` | Sign up function. `options` goes to core as the request's last argument |
 | isLoading | `boolean` | Loading state |
 | isError | `boolean` | Error state |
 | error | `string` | Error message |
@@ -1524,12 +1526,29 @@ const { data, createUserPasskey, editUserPasskey, deleteUserPasskey } = useUserP
 | Property | Type | Description |
 |----------|------|-------------|
 | data | `PassflowUserPasskey[]` | List of user passkeys |
-| createUserPasskey | `(relyingPartyId: string) => Promise<void>` | Create passkey function |
-| editUserPasskey | `(newName: string, passkeyId: string) => Promise<void>` | Edit passkey function |
-| deleteUserPasskey | `(passkeyId: string) => Promise<void>` | Delete passkey function |
-| isLoading | `boolean` | Loading state |
-| isError | `boolean` | Error state |
-| errorMessage | `string` | Error message |
+| createUserPasskey | `(relyingPartyId?: string) => Promise<void>` | Adds a passkey, then reads the list again |
+| editUserPasskey | `(newName: string, passkeyId: string) => Promise<void>` | Renames a passkey, then reads the list again |
+| deleteUserPasskey | `(passkeyId: string) => Promise<void>` | Removes a passkey, then reads the list again |
+| isLoading | `boolean` | The list is being read for the first time |
+| isBusy | `boolean` | An add, rename or remove is in flight; the list stays |
+| isError | `boolean` | The last read or action failed; a failed action keeps the list |
+| failedAction | `'list' \| 'add' \| 'rename' \| 'remove' \| null` | Which read or action failed |
+| errorMessage | `string` | The error's own message |
+
+### useUserSecurityKeys
+The same for security keys: WebAuthn credentials the user picks after typing an email, phone or username. Adding one needs the app's `security_keys` setting to be `second_factor` or `sign_in`.
+
+```typescript
+const { data, createUserSecurityKey, editUserSecurityKey, deleteUserSecurityKey } = useUserSecurityKeys();
+```
+
+It returns the members of `useUserPasskeys`, with `createUserSecurityKey`, `editUserSecurityKey` and `deleteUserSecurityKey` in place of the passkey calls.
+
+`Passkey` renders both lists for a signed-in user: passkeys, and security keys unless the setting is `off`. It takes `relyingPartyId` (default: the page's host name).
+
+```tsx
+<Passkey relyingPartyId='example.com' />
+```
 
 ### useAppSettings
 Hook for retrieving application settings and password policies.

@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.56.0] - 2026-12-07
+## [0.57.0] - 2026-12-07
 
 Needs `@passflow/core` 0.52.0. Narrowing the step-up factors needs a Passflow server that answers `GET /v2/user/2fa/methods?purpose=upgrade`.
 
@@ -15,6 +15,24 @@ Needs `@passflow/core` 0.52.0. Narrowing the step-up factors needs a Passflow se
 
 - **The step-up dialog offers only factors the user holds.** A challenge without `available_factors` (such as a 401 from the app's own API or a bank-lock action) used to offer every factor the SDK supports, so a user without an authenticator app was offered one. The provider now asks the Passflow server for the user's methods once per step-up and offers those that reach the level. A user with none sees "To continue, set up a second factor for your account first." with **Close**. When the list cannot be read, the dialog says "We couldn't load your verification methods. Try again later."
 - Bank-lock pages: the link to the request's `approval_url` (and the keys page's alert) now shows when the step-up answers that none can run in the app, not when the dialog is absent.
+
+## [0.56.0] - 2026-12-07
+
+Needs `@passflow/core` 0.51.1. Security keys need a Passflow server v0.159.1 or later; on an older server the app setting is absent, which reads as `second_factor`, and nothing new shows at sign-in.
+
+### Added
+
+- **Sign in and sign up with a security key.** When the app's `security_keys` setting is `sign_in` and the passkey strategy is on, the sign-in and sign-up screens offer **Sign In with a Security Key** / **Sign Up with a Security Key**. The user types the email, phone or username the screen asks for, then picks the key. A second factor, the emailed code step and PKCE go through the usual flows. With `off`, `second_factor` or no setting, nothing new shows. `useSignIn().fetch` and `useSignUp().fetch` take the operation `'security-key'` with core's security-key payloads.
+- **Security keys in passkey management.** `Passkey` is now exported. It lists the user's security keys beside their passkeys, with add, rename and remove, unless the setting is `off`. New `useUserSecurityKeys` and `KeyList`. `Passkey` takes `relyingPartyId` (default: the page's host name); the misspelt `relaingPartyId` still works and is deprecated.
+- The hosted-login parent covers security keys: `/auth/webauthn/register/*` and `/auth/webauthn/authenticate/*` get `parent_challenge_id`, and their redirect is followed.
+
+### Changed
+
+- `useUserPasskeys`: `isLoading` is true only while the list is first read. An add, rename or remove sets the new `isBusy` instead, and `failedAction` says which one failed. The list is read again after each action, and a failed action keeps the list.
+
+### Fixed
+
+- A passkey sign-in or sign-up the server answers with an emailed code now shows the email code step. Before, the screen acted as signed in with no session. The step has no **Resend**, because repeating a passkey request would prompt again; the Google sign-in's code step hides it for the same reason.
 
 ## [0.55.0] - 2026-12-06
 

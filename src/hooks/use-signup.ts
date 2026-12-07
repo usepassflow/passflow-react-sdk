@@ -3,6 +3,7 @@ import type {
   PassflowPasskeyRegisterStartPayload,
   PassflowPasswordlessResponse,
   PassflowPasswordlessSignInPayload,
+  PassflowSecurityKeyRegisterStartPayload,
   PassflowSignUpPayload,
 } from '@passflow/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -12,14 +13,20 @@ import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
 import type { SignInOutcome } from './use-signin';
 
+type SignUpPayload =
+  | PassflowPasskeyRegisterStartPayload
+  | PassflowSecurityKeyRegisterStartPayload
+  | PassflowSignUpPayload
+  | PassflowPasswordlessSignInPayload;
+
 export type UseSignUpProps = () => {
   /**
-   * Resolves a {@link SignInOutcome} for a password or passkey sign-up, the server's answer for a passwordless one,
-   * and `false` when the request failed or entered the emailed-code step. `options` is passed to core as the
-   * request's last argument.
+   * Resolves a {@link SignInOutcome} for a password, passkey or security-key sign-up, the server's answer for a
+   * passwordless one, and `false` when the request failed or entered the emailed-code step. `options` is passed to
+   * core as the request's last argument.
    */
   fetch: (
-    payload: PassflowPasskeyRegisterStartPayload | PassflowSignUpPayload | PassflowPasswordlessSignInPayload,
+    payload: SignUpPayload,
     type: CredentialAuthOperation,
     options?: PassflowAuthOptions,
   ) => Promise<false | SignInOutcome | PassflowPasswordlessResponse>;
@@ -30,8 +37,8 @@ export type UseSignUpProps = () => {
   readError: () => AuthUiError | null;
   reset: () => void;
   /**
-   * The emailed-code step. A password request the server answers with a code (or a link) enters it, and `fetch`
-   * resolves `false`: there is no session yet.
+   * The emailed-code step. A password, passkey or security-key request the server answers with a code (or a link)
+   * enters it, and `fetch` resolves `false`: there is no session yet. Only a password step can resend its code.
    */
   emailCode: UseEmailCodeStep;
 };
@@ -71,7 +78,7 @@ export const useSignUp: UseSignUpProps = () => {
 
   const fetch = useCallback(
     async (
-      payload: PassflowPasskeyRegisterStartPayload | PassflowSignUpPayload | PassflowPasswordlessSignInPayload,
+      payload: SignUpPayload,
       type: CredentialAuthOperation,
       options?: PassflowAuthOptions,
     ): Promise<false | SignInOutcome | PassflowPasswordlessResponse> => {
@@ -87,8 +94,14 @@ export const useSignUp: UseSignUpProps = () => {
           lastPasswordPayloadRef.current = payload as PassflowSignUpPayload;
           if (emailCode.enter(answer)) return false;
           lastPasswordPayloadRef.current = null;
-        } else if (type === 'passkey') {
-          await passflow.passkeyRegister(payload as PassflowPasskeyRegisterStartPayload, options);
+        } else if (type === 'passkey' || type === 'security-key') {
+          const answer =
+            type === 'passkey'
+              ? await passflow.passkeyRegister(payload as PassflowPasskeyRegisterStartPayload, options)
+              : await passflow.securityKeyRegister(payload as PassflowSecurityKeyRegisterStartPayload, options);
+          // Repeating the request would open another browser prompt and create another credential, so this step
+          // cannot resend.
+          if (emailCode.enter(answer, { canResend: false })) return false;
         } else {
           const passwordlessResponse = await passflow.passwordlessSignIn(payload as PassflowPasswordlessSignInPayload, options);
           cleanup();

@@ -99,6 +99,12 @@ export {
 } from './last-sign-in-method';
 export { isSafeTarget } from './safe-target';
 export { routeToSecondFactor, signInSearch, urlCarriesTwoFactorToken } from './second-factor';
+export {
+  canManageSecurityKeys,
+  canSignInWithSecurityKey,
+  securityKeyIdentifierFrom,
+  securityKeysSettingOf,
+} from './security-keys';
 export { TwoFactorLoopPrevention } from './two-factor-loop-prevention';
 export { undefinedOnCatch } from './undefined-on-catch';
 export {
