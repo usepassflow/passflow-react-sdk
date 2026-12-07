@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.57.1] - 2026-12-07
+
+Needs `@passflow/core` 0.52.0.
+
+### Fixed
+
+- **Passkey management on a Passflow server older than v0.159.1.** Such a server has no security key list, and its app settings leave out `security_keys`, which reads as `second_factor`, so the screen showed a Security keys section with "Could not load your keys. Try again later." under the passkeys. A 404 from the security key list now hides the Security keys section; any other failed read still shows the error. `useUserSecurityKeys` (and `useUserPasskeys`) return a new `isUnavailable`, true when the first read of the list answered 404; that read is not reported as an error.
+
 ## [0.57.0] - 2026-12-07
 
 Needs `@passflow/core` 0.52.0. Narrowing the step-up factors needs a Passflow server that answers `GET /v2/user/2fa/methods?purpose=upgrade` with `reaches_acr_max`; with an older server the dialog offers the factors as before.
