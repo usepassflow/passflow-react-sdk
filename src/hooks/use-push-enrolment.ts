@@ -72,6 +72,18 @@ const removePush = async (passflow: ReturnType<typeof usePassflow>, deviceId: st
   }
 };
 
+/** Settles once `registration` has an active worker; rejects when its new worker becomes redundant instead. */
+const untilActive = (registration: ServiceWorkerRegistration): Promise<void> => {
+  const worker = registration.installing ?? registration.waiting;
+  if (registration.active || !worker) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'activated') resolve();
+      else if (worker.state === 'redundant') reject(new Error('The service worker did not activate.'));
+    });
+  });
+};
+
 const statusOf = (result: Exclude<PushEnrolResult, { kind: 'step-up' | 'device-limit' }>): PushEnrolmentStatus => {
   switch (result.kind) {
     case 'enrolled':
@@ -151,6 +163,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
           serviceWorkerUrl,
           serviceWorkerScope === undefined ? undefined : { scope: serviceWorkerScope },
         );
+        await untilActive(registration);
         const current = await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: base64UrlToBytes(key),
