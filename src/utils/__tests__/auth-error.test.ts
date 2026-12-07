@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   authErrorFor,
   authErrorFrom,
@@ -41,6 +42,21 @@ describe('authErrorFor', () => {
     expect(authErrorFor('sign-in', 'passwordless').scope).toBe('form');
     expect(authErrorFor('sign-up', 'password').scope).toBe('form');
     expect(authErrorFor('sign-up', 'passkey').message).not.toMatch(/status code|request failed|exception/i);
+  });
+});
+
+describe.each([
+  ['sign-in', "We couldn't complete security key sign-in. Try again or use another sign-in method."],
+  ['sign-up', "We couldn't create your account with a security key. Try again or choose another method."],
+] as const)('REQ-2 security-key errors on %s', (flow, message) => {
+  it.each([
+    new Error('Security key operation was not completed'),
+    { status: 403, id: 'error.api.passkey.app.not.support.non.discoverable.passkey', message: 'Private diagnostics' },
+    { status: 409, id: 'error.passkey.user.id.is.already.registered', message: 'Private diagnostics' },
+    { status: 400, id: 'error.passkey.security_key.assertion.invalid', message: 'Private diagnostics' },
+    { status: 403, id: 'error.passkey.security_key.user_verification.required', message: 'Private diagnostics' },
+  ])('uses safe form copy for %j', (error) => {
+    expect(authErrorFrom(error, flow, 'security-key')).toEqual({ message, scope: 'form' });
   });
 });
 

@@ -1,5 +1,5 @@
 /*
- * The key list's surface, rows, row menu and rename dialog. The actions are `Button`, the message `LoginAlert`,
+ * The key list's card surface, rows, row menu and rename dialog. The actions are `Button`, the message `LoginAlert`,
  * the ring `Spinner` and the field `FieldText`; their looks live in their own files. The dialog chrome (overlay,
  * position, title) is `.passflow-dialog-*` in src/styles/index.css. The 1px row divider is the hairline every
  * other divider in this library uses.
@@ -19,6 +19,7 @@
   gap: var(--passflow-spacing-3);
   width: 100%;
   box-sizing: border-box;
+  background-color: var(--passflow-card-color);
   color: var(--passflow-text-color);
   font-family: var(--passflow-font-family);
 }
