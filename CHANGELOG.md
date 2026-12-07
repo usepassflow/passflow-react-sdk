@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.56.0] - 2026-12-07
 
 Needs `@passflow/core` 0.52.0. Narrowing the step-up factors needs a Passflow server that answers `GET /v2/user/2fa/methods?purpose=upgrade`.
 
