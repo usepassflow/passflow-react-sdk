@@ -35,7 +35,7 @@ describe('REQ-2 exactly one active security-key identifier', () => {
     ['phone', email, '123', true, null],
     ['phone', email, '', false, null],
   ] as const)('uses %s (text=%j, phone=%j, username allowed=%s)', (method, emailOrUsername, number, allow, expected) => {
-    const values: LoginCredentialsValues = { method, emailOrUsername, phone: number, password: 'not-an-identifier' };
+    const values: LoginCredentialsValues = { method, emailOrUsername, phone: number, password: '' };
     expect(securityKeyIdentifierFrom(values, allow)).toStrictEqual(expected);
   });
 });
