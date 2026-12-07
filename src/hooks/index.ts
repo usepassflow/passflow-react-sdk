@@ -27,6 +27,7 @@ export {
   useDeviceVerify,
 } from './use-device-verify';
 export {
+  type EmailCodeStepEnterOptions,
   type UseEmailCodeStep,
   type UseEmailCodeStepOptions,
   useEmailCodeStep,
@@ -98,7 +99,13 @@ export { type UseTwoFactorVerifyProps, useTwoFactorVerify } from './use-two-fact
 // Assurance upgrade (step-up) — reads UpgradeContext, installs nothing
 export { type UseUpgradeResult, useUpgrade } from './use-upgrade';
 export { type PassflowUser, useUser } from './use-user';
-export { type UseUserPasskeysProps, useUserPasskeys } from './use-user-passkeys';
+export {
+  type UserKeyAction,
+  type UseUserPasskeysProps,
+  type UseUserSecurityKeysProps,
+  useUserPasskeys,
+  useUserSecurityKeys,
+} from './use-user-passkeys';
 export {
   type UserRecoveryAction,
   type UserRecoveryPhase,

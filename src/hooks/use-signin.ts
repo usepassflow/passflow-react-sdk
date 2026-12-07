@@ -3,6 +3,7 @@ import type {
   PassflowPasskeyAuthenticateStartPayload,
   PassflowPasswordlessResponse,
   PassflowPasswordlessSignInPayload,
+  PassflowSecurityKeyAuthenticateStartPayload,
   PassflowSignInPayload,
 } from '@passflow/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -19,8 +20,14 @@ import {
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
 
+type SignInPayload =
+  | PassflowPasskeyAuthenticateStartPayload
+  | PassflowSecurityKeyAuthenticateStartPayload
+  | PassflowSignInPayload
+  | PassflowPasswordlessSignInPayload;
+
 /**
- * How a password or passkey sign-in ended. `'two-factor-required'` means core holds a pending sign-in that still owes
+ * How a password, passkey or security-key sign-in ended. `'two-factor-required'` means core holds a pending sign-in that still owes
  * a second factor: there is no session yet.
  */
 export type SignInOutcome = 'signed-in' | 'two-factor-required';
@@ -43,12 +50,12 @@ export type UseSignInOptions = {
 
 export type UseSignInProps = (options?: UseSignInOptions) => {
   /**
-   * Resolves a {@link SignInOutcome} for a password or passkey sign-in, the server's answer for a passwordless one,
-   * and `false` when the request failed, was superseded, or entered the emailed-code step. `options` is passed to
-   * core as the request's last argument.
+   * Resolves a {@link SignInOutcome} for a password, passkey or security-key sign-in, the server's answer for a
+   * passwordless one, and `false` when the request failed, was superseded, or entered the emailed-code step. `options`
+   * is passed to core as the request's last argument.
    */
   fetch: (
-    payload: PassflowPasskeyAuthenticateStartPayload | PassflowSignInPayload | PassflowPasswordlessSignInPayload,
+    payload: SignInPayload,
     type: CredentialAuthOperation,
     options?: PassflowAuthOptions,
   ) => Promise<false | SignInOutcome | PassflowPasswordlessResponse>;
@@ -63,8 +70,8 @@ export type UseSignInProps = (options?: UseSignInOptions) => {
   /** The sign-in method whose request is in flight, `null` when none is. */
   pendingOperation: CredentialAuthOperation | null;
   /**
-   * The emailed-code step. A password request the server answers with a code (or a link) enters it, and `fetch`
-   * resolves `false`: there is no session yet.
+   * The emailed-code step. A password, passkey or security-key request the server answers with a code (or a link)
+   * enters it, and `fetch` resolves `false`: there is no session yet. Only a password step can resend its code.
    */
   emailCode: UseEmailCodeStep;
 };
@@ -110,7 +117,7 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
 
   const fetch = useCallback(
     async (
-      payload: PassflowPasskeyAuthenticateStartPayload | PassflowSignInPayload | PassflowPasswordlessSignInPayload,
+      payload: SignInPayload,
       type: CredentialAuthOperation,
       options?: PassflowAuthOptions,
     ): Promise<false | SignInOutcome | PassflowPasswordlessResponse> => {
@@ -130,8 +137,14 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
           lastPasswordPayloadRef.current = payload as PassflowSignInPayload;
           if (emailCode.enter(answer)) return false;
           lastPasswordPayloadRef.current = null;
-        } else if (type === 'passkey') {
-          await passflow.passkeyAuthenticate(payload as PassflowPasskeyAuthenticateStartPayload, options);
+        } else if (type === 'passkey' || type === 'security-key') {
+          const answer =
+            type === 'passkey'
+              ? await passflow.passkeyAuthenticate(payload as PassflowPasskeyAuthenticateStartPayload, options)
+              : await passflow.securityKeyAuthenticate(payload as PassflowSecurityKeyAuthenticateStartPayload, options);
+          if (!isCurrent()) return false;
+          // Repeating the request would open another browser prompt, so this step cannot resend.
+          if (emailCode.enter(answer, { canResend: false })) return false;
         } else {
           const answer = await passflow.passwordlessSignIn(payload as PassflowPasswordlessSignInPayload, options);
           return isCurrent() ? answer : false;

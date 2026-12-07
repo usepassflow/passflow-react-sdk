@@ -90,6 +90,7 @@ const handlers = {
   onPassword: fn(),
   onPasswordless: fn(),
   onPasskey: fn(),
+  onSecurityKey: fn(),
   onProvider: fn(),
   onReset: fn(),
   onApprove: fn(),
@@ -447,6 +448,78 @@ export const SubmittingPasskey: Story = {
       busy: true,
       primaryLabel: 'Signing in…',
       onCancel: handlers.onCancel,
+    }),
+  ),
+};
+
+/** The security-key button: disabled until an identifier is typed, then it checks the field and calls back. */
+export const SecurityKeySignIn: Story = {
+  args: story(credentials(methods({ emailPassword: true, passkey: true }), { onSecurityKey: handlers.onSecurityKey })),
+};
+
+export const SecurityKeyReady: Story = {
+  args: story(credentials(methods({ emailPassword: true, passkey: true }), { onSecurityKey: handlers.onSecurityKey })),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole('button', { name: 'Sign In with a Security Key' });
+    await expect(button).toBeDisabled();
+    await userEvent.type(canvas.getByLabelText('Email'), 'jack@example.com');
+    await expect(button).toBeEnabled();
+  },
+};
+
+export const SecurityKeyPhone: Story = {
+  args: story(credentials(methods({ phonePassword: true, passkey: true }), { onSecurityKey: handlers.onSecurityKey })),
+};
+
+export const SecurityKeySignUp: Story = {
+  args: story(
+    credentials(methods({ emailPassword: true, emailMagicLink: true, passkey: true }), {
+      credentialPurpose: 'sign-up',
+      primaryLabel: 'Sign Up',
+      passwordlessLabelPrefix: 'Sign Up with',
+      passkeyLabel: 'Sign Up with a Passkey',
+      securityKeyLabel: 'Sign Up with a Security Key',
+      onSecurityKey: handlers.onSecurityKey,
+      allowPasskeyToggle: true,
+      forgotPassword: undefined,
+      footer: { prompt: 'Already have an account?', label: 'Sign In', to: '/signin' },
+    }),
+    { title: 'Create your account', subtitle: 'For Passflow by Madappgang', variant: 'sign-in' },
+  ),
+};
+
+/** Pressing the security-key button starts a request: its spinner shows and every other control is disabled. */
+const SecurityKeyBusyPlayground: FC = () => {
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <LoginScreen
+      chrome={chrome}
+      state={credentials(methods({ emailPassword: true, passkey: true }), {
+        busy,
+        onSecurityKey: () => setBusy(true),
+      })}
+    />
+  );
+};
+
+export const SubmittingSecurityKey: Story = {
+  args: story(credentials(methods({ emailPassword: true, passkey: true }))),
+  render: () => <SecurityKeyBusyPlayground />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByLabelText('Email'), 'jack@example.com');
+    await userEvent.click(canvas.getByRole('button', { name: 'Sign In with a Security Key' }));
+    await expect(canvas.getByRole('button', { name: 'Sign In with a Passkey' })).toBeDisabled();
+  },
+};
+
+export const SecurityKeyError: Story = {
+  args: story(
+    credentials(methods({ emailPassword: true, passkey: true }), {
+      onSecurityKey: handlers.onSecurityKey,
+      error: authErrorFrom(new Error('The operation either timed out or was not allowed.'), 'sign-in', 'security-key'),
     }),
   ),
 };

@@ -100,6 +100,13 @@ export type LoginCredentialsState = {
   onPassword?: (values: LoginCredentialsValues) => void;
   onPasswordless?: (values: LoginCredentialsValues) => void;
   onPasskey?: () => void;
+  /**
+   * Present: a security-key button shows under the passkey button while an identifier field is shown. It checks the
+   * identifier field first, then calls back with the typed values.
+   */
+  onSecurityKey?: (values: LoginCredentialsValues) => void;
+  /** Default `Sign In with a Security Key`. */
+  securityKeyLabel?: string;
   onProvider?: (provider: Providers) => void;
   /** A provider sign-in is in flight: that provider's button shows the spinner and every other control is disabled. */
   pendingProvider?: Providers;

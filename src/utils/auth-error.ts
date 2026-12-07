@@ -31,6 +31,10 @@ const AUTH_ERROR_COPY: Record<AuthFlow, Record<AuthOperation, AuthUiError>> = {
       message: "We couldn't complete passkey sign-in. Try again or use another sign-in method.",
       scope: 'form',
     },
+    'security-key': {
+      message: "We couldn't complete security key sign-in. Try again or use another sign-in method.",
+      scope: 'form',
+    },
     'google-native': {
       message: "We couldn't sign you in with Google. Try again or use another sign-in method.",
       scope: 'form',
@@ -47,6 +51,10 @@ const AUTH_ERROR_COPY: Record<AuthFlow, Record<AuthOperation, AuthUiError>> = {
     },
     passkey: {
       message: "We couldn't create your account with a passkey. Try again or choose another method.",
+      scope: 'form',
+    },
+    'security-key': {
+      message: "We couldn't create your account with a security key. Try again or choose another method.",
       scope: 'form',
     },
     'google-native': {

@@ -25,7 +25,7 @@ import {
 } from './shared';
 import type { LoginCredentialsState, LoginCredentialsValues } from './types';
 
-type CredentialsAction = 'password' | 'passwordless' | 'passkey';
+type CredentialsAction = 'password' | 'passwordless' | 'passkey' | 'security-key';
 
 type LoginFormValues = {
   email_or_username: string;
@@ -157,12 +157,19 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     }
   });
 
+  const identityField = defaultMethod === 'phone' ? 'phone' : 'email_or_username';
+
   const submitPasswordless = async () => {
     if (!defaultMethod || !state.onPasswordless) return;
-    const identityField = defaultMethod === 'phone' ? 'phone' : 'email_or_username';
     if (!(await trigger(identityField))) return;
     setPressedAction('passwordless');
     state.onPasswordless(toCredentials(getValues()));
+  };
+  const submitSecurityKey = async () => {
+    if (!defaultMethod || !state.onSecurityKey) return;
+    if (!(await trigger(identityField))) return;
+    setPressedAction('security-key');
+    state.onSecurityKey(toCredentials(getValues()));
   };
   const startPasskey = () => {
     setPressedAction('passkey');
@@ -413,6 +420,18 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
                 </Button>
               ) : null}
               {hasPasskey ? passkeyAction : null}
+              {state.onSecurityKey ? (
+                <Button
+                  size='big'
+                  variant='outlined'
+                  type='button'
+                  loading={loadingAction === 'security-key'}
+                  disabled={loadingAction !== 'security-key' && (controlsDisabled || selectedIdentityValue.trim().length === 0)}
+                  onClick={() => void submitSecurityKey()}
+                >
+                  {state.securityKeyLabel ?? 'Sign In with a Security Key'}
+                </Button>
+              ) : null}
             </LoginActionStack>
           </>
         ) : null}
