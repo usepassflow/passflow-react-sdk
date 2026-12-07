@@ -5,6 +5,7 @@ import {
   type PassflowPasskeyAuthenticateStartPayload,
   type PassflowPasswordlessResponse,
   type PassflowPasswordlessSignInPayload,
+  type PassflowSecurityKeyAuthenticateStartPayload,
   type PassflowSignInPayload,
   Providers,
 } from '@passflow/core';
@@ -44,6 +45,7 @@ import type { AuthUiError, FederatedLanding, SuccessAuthRedirect } from '@/types
 import {
   type AuthMethods,
   authRedirectErrorFrom,
+  canSignInWithSecurityKey,
   emailRegex,
   getAuthMethods,
   getIdentityLabel,
@@ -52,6 +54,7 @@ import {
   getUrlErrors,
   passwordChangeRequiredReason,
   routeToSecondFactor,
+  securityKeyIdentifierFrom,
   urlWithoutParentChallenge,
   useUrlParams,
 } from '@/utils';
@@ -332,6 +335,20 @@ const SignInFormScreen: FC<TSignIn> = ({
     await submitPasskey({ relying_party_id: relyingPartyId, scopes });
   };
 
+  const handleSecurityKey = async (values: LoginCredentialsValues) => {
+    const identifier = securityKeyIdentifierFrom(values, authMethods.hasSignInUsernameMethods);
+    if (!identifier) return;
+    const payload = {
+      ...identifier,
+      relying_party_id: relyingPartyId,
+      scopes,
+      ...(inviteToken && { invite_token: inviteToken }),
+    } as PassflowSecurityKeyAuthenticateStartPayload;
+
+    passwordIdentityRef.current = {};
+    if (await fetch(payload, 'security-key')) await completeAuthentication();
+  };
+
   // A click and a page-open attempt end the same way for the same answer.
   const handleGoogleResult = (result: GoogleNativeResult) => {
     switch (result.status) {
@@ -342,7 +359,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         void completeAuthentication();
         return;
       case 'email-code-required':
-        emailCode.enter(result.answer);
+        emailCode.enter(result.answer, { canResend: false });
         return;
       case 'failed':
         setGoogleError(result.error);
@@ -449,11 +466,13 @@ const SignInFormScreen: FC<TSignIn> = ({
             message: step.message,
             error: emailCode.error,
             busy: emailCode.isVerifying,
-            resend: {
-              restartKey: step.challengeId,
-              busy: emailCode.isResending,
-              onResend: () => void resendEmailCode(),
-            },
+            resend: emailCode.canResend
+              ? {
+                  restartKey: step.challengeId,
+                  busy: emailCode.isResending,
+                  onResend: () => void resendEmailCode(),
+                }
+              : undefined,
             secondaryAction: { label: 'Use a different account', onClick: emailCode.cancel },
             onSubmit: (code) => void verifyEmailCode(code),
           }
@@ -567,6 +586,11 @@ const SignInFormScreen: FC<TSignIn> = ({
         onPasskey: () => {
           if (beginExplicit()) void handlePasskey();
         },
+        ...(canSignInWithSecurityKey(appSettings, authMethods.passkey) && {
+          onSecurityKey: (values: LoginCredentialsValues) => {
+            if (beginExplicit()) void handleSecurityKey(values);
+          },
+        }),
         onProvider: (provider) => {
           if (beginExplicit()) providerStart.start(() => handleProvider(provider));
         },

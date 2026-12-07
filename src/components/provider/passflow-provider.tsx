@@ -195,6 +195,10 @@ type PassflowProviderProps = PassflowConfig & {
  *   - /auth/passwordless/start|complete — OTP / magic-link; the status and
  *                                        approval calls take no parent
  *   - /auth/passkey/*                  — passkey registration/auth
+ *   - /auth/webauthn/register|authenticate/* — security-key sign-up and
+ *                                        sign-in; key management at
+ *                                        /user/webauthn takes no parent
+ *                                        and is not matched
  *   - /auth/2fa/*                      — second-factor verify
  *   - /auth/validate                   — emailed sign-up / sign-in code
  *   - /auth/federated/start            — federated start (callback is server)
@@ -205,7 +209,7 @@ type PassflowProviderProps = PassflowConfig & {
  *                                        OIDC two-step flows)
  */
 export const AUTH_ENDPOINT_PATTERN =
-  /\/auth\/(login|register|passwordless\/(start|complete)|passkey|2fa|validate|session\/exchange)\b|\/auth\/federated\/(start|native)\b/;
+  /\/auth\/(login|register|passwordless\/(start|complete)|passkey|webauthn\/(register|authenticate)|2fa|validate|session\/exchange)\b|\/auth\/federated\/(start|native)\b/;
 
 /**
  * The passwordless status poll. Under a parent, the approved answer is `{ redirect_url }`, which the interceptor

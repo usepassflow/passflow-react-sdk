@@ -5,6 +5,53 @@ import {
   setupEmailFlow, stopClock, submitCredentials, successUrl, tokens, waitForResend,
 } from './email-verification.helpers';
 
+import { keyButton, mailbox, mockCeremony, openKeyForm, setupKeyApp, stubKeyBrowser } from './security-keys.helpers';
+
+for (const flow of ['signin', 'signup'] as const) {
+  for (const kind of ['passkey', 'webauthn'] as const) {
+    const challenge = flow + '-' + kind + '-email';
+    for (const pkce of [false, true]) {
+      test(`REQ-4 ${flow}/${kind}, PKCE=${pkce}: verifies the email challenge without Resend`, async ({ page }) => {
+        const response = tokens();
+        await setupKeyApp(page, 'sign_in', { pkce });
+        await stubKeyBrowser(page, flow);
+        await mockCeremony(page, flow, codeStep(challenge), kind);
+        await page.route('**/auth/redirect/check', (route) => route.fulfill({
+          json: { redirect_url: route.request().postDataJSON().redirect_url },
+        }));
+        await page.route('**/auth/validate', (route) => route.fulfill({ json: pkce ? { code: 'email-complete-code' } : response }));
+        await page.route('**/auth/pkce_exchange', (route) => route.fulfill({ json: response }));
+        await (await openKeyForm(page, flow)).fill(mailbox);
+        await keyButton(page, flow, kind).click();
+
+        await expect(codeInput(page)).toBeVisible();
+        await expect(page.getByRole('button', { name: /resend/i })).toHaveCount(0);
+        await expect(page).toHaveURL(`${appOrigin}/web/${flow}`);
+        const validation = page.waitForRequest('**/auth/validate');
+        await codeInput(page).fill('391482');
+        expect((await validation).postDataJSON()).toMatchObject({ challenge_id: challenge, otp: '391482' });
+        if (pkce) {
+          await expect(page.getByRole('heading', { name: 'Authentication complete' })).toBeVisible();
+        } else {
+          await expectSignedIn(page, response);
+        }
+      });
+    }
+
+    test(`REQ-4 ${flow}/${kind}: leaving the code step restores the credentials form`, async ({ page }) => {
+      await setupKeyApp(page, 'sign_in');
+      await stubKeyBrowser(page, flow);
+      await mockCeremony(page, flow, codeStep(challenge), kind);
+      await (await openKeyForm(page, flow)).fill(mailbox);
+      await keyButton(page, flow, kind).click();
+      await expect(codeInput(page)).toBeVisible();
+      await page.getByRole('button', { name: flow === 'signup' ? 'Use a different email' : 'Use a different account' }).click();
+      await expect(keyButton(page, flow, kind)).toBeVisible();
+      await expect(codeInput(page)).toHaveCount(0);
+    });
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await setupEmailFlow(page);
 });

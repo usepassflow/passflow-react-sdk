@@ -15,12 +15,16 @@ describe('useSignUp', () => {
   const mockPassflow = {
     signUp: vi.fn(),
     passkeyRegister: vi.fn(),
+    securityKeyRegister: vi.fn(),
+    verifyEmailCode: vi.fn(),
+    getAppSettings: vi.fn(),
     passwordlessSignIn: vi.fn(),
     isTwoFactorVerificationRequired: vi.fn(),
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPassflow.getAppSettings.mockReset();
     mockPassflow.isTwoFactorVerificationRequired.mockReturnValue(false);
     (usePassflow as any).mockReturnValue(mockPassflow);
   });
@@ -28,11 +32,21 @@ describe('useSignUp', () => {
   it.each([
     ['password', 'signUp'],
     ['passkey', 'passkeyRegister'],
+    ['security-key', 'securityKeyRegister'],
     ['passwordless', 'passwordlessSignIn'],
   ] as const)('REQ-13 passes the agent option to core for %s', async (type, method) => {
     mockPassflow[method].mockResolvedValueOnce(undefined);
     const { result } = renderHook(() => useSignUp());
-    const payload = { email: 'test@example.com', password: 'test-secret' };
+    const payload =
+      type === 'security-key'
+        ? {
+            email: 'test@example.com',
+            relying_party_id: 'example.com',
+            redirect_url: 'https://example.com/done',
+            scopes: ['openid'],
+            invite_token: 'invite',
+          }
+        : { email: 'test@example.com', password: 'test-secret' };
 
     await act(async () => {
       await result.current.fetch(payload, type, { agentTool: true });
@@ -89,6 +103,65 @@ describe('useSignUp', () => {
       expect(await fetch(payload, 'password')).toBe('signed-in');
       expect(readError()).toBeNull();
     });
+  });
+
+  describe('REQ-2 security-key operation', () => {
+    const payload = { email: 'mailbox@example.com', relying_party_id: 'example.com', redirect_url: 'https://example.com/done' };
+
+    it('reports loading during registration and a form error on cancellation', async () => {
+      let reject!: (reason: Error) => void;
+      mockPassflow.securityKeyRegister.mockReturnValueOnce(
+        new Promise((_resolve, fail) => {
+          reject = fail;
+        }),
+      );
+      const { result } = renderHook(() => useSignUp());
+      let pending!: ReturnType<typeof result.current.fetch>;
+      act(() => {
+        pending = result.current.fetch(payload, 'security-key');
+      });
+      expect(result.current.isLoading).toBe(true);
+
+      await act(async () => {
+        reject(new Error('Security key operation was not completed'));
+        expect(await pending).toBe(false);
+      });
+      expect(result.current.error).toEqual(authErrorFor('sign-up', 'security-key'));
+      expect(result.current.isLoading).toBe(false);
+    });
+  });
+
+  it.each([
+    ['passkey', 'passkeyRegister'],
+    ['security-key', 'securityKeyRegister'],
+  ] as const)('REQ-4 forwards the %s email challenge in a PKCE app without replaying the ceremony', async (type, method) => {
+    const challenge = 'up-' + type;
+    mockPassflow[method].mockResolvedValueOnce({
+      email_verification_required: true,
+      challenge_id: challenge,
+      message: 'Check your email',
+    });
+    // React owns challenge routing. The PKCE exchange itself runs against real core in the browser spec.
+    mockPassflow.getAppSettings.mockResolvedValue({ pkce_enabled: true });
+    mockPassflow.verifyEmailCode.mockResolvedValueOnce({ code: 'verified-email-code' });
+    const { result } = renderHook(() => useSignUp());
+    const payload = { email: 'mailbox@example.com', relying_party_id: 'example.com', redirect_url: 'https://example.com/done' };
+    await act(async () => {
+      expect(await result.current.fetch(payload, type)).toBe(false);
+    });
+    expect(result.current.emailCode.step).toMatchObject({ kind: 'code', challengeId: challenge });
+    expect(result.current.emailCode.canResend).toBe(false);
+    await act(async () => {
+      expect(await result.current.emailCode.resend()).toBeNull();
+    });
+    expect(mockPassflow[method]).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await result.current.emailCode.verify('654321');
+    });
+    expect(mockPassflow.verifyEmailCode).toHaveBeenCalledTimes(1);
+    const verification = JSON.stringify(mockPassflow.verifyEmailCode.mock.calls[0]);
+    expect(verification).toContain(JSON.stringify(challenge));
+    expect(verification).toContain('"654321"');
   });
 
   describe('password sign up', () => {
@@ -307,6 +380,11 @@ describe('useSignUp', () => {
     for (const [type, payload, call] of [
       ['password', passwordPayload, 'signUp'],
       ['passkey', passkeyPayload, 'passkeyRegister'],
+      [
+        'security-key',
+        { email: 'test@example.com', relying_party_id: 'example.com', redirect_url: 'https://example.com/done' },
+        'securityKeyRegister',
+      ],
     ] as const) {
       it(`resolves 'two-factor-required' when a ${type} sign-up still owes a second factor`, async () => {
         mockPassflow[call].mockResolvedValue(undefined);

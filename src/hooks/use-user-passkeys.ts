@@ -1,101 +1,139 @@
-import type { PassflowUserPasskey } from '@passflow/core';
+import type { Passflow, PassflowUserPasskey } from '@passflow/core';
 import { useState } from 'react';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
+/** The two kinds of WebAuthn credential a user manages. */
+export type WebAuthnKeyKind = 'passkey' | 'security-key';
+
+/** What the hook was doing when it failed: reading the list, or one of the three actions. */
+export type UserKeyAction = 'list' | 'add' | 'rename' | 'remove';
+
 export type UseUserPasskeysProps = () => {
   data: PassflowUserPasskey[];
-  createUserPasskey: (relaingPartyId: string) => Promise<void>;
+  createUserPasskey: (relaingPartyId?: string) => Promise<void>;
   editUserPasskey: (newName: string, passkeyId: string) => Promise<void>;
   deleteUserPasskey: (passkeyId: string) => Promise<void>;
+  /** The first read of the list is in flight. */
   isLoading: boolean;
+  /** An add, rename or remove is in flight. The list stays. */
+  isBusy: boolean;
+  /** The last read or action failed. Cleared when the next action starts. */
   isError: boolean;
+  /** Which read or action failed, or null. */
+  failedAction: UserKeyAction | null;
   errorMessage: string;
 };
 
-export const useUserPasskeys: UseUserPasskeysProps = () => {
+export type UseUserSecurityKeysProps = () => {
+  data: PassflowUserPasskey[];
+  createUserSecurityKey: (relyingPartyId?: string) => Promise<void>;
+  editUserSecurityKey: (newName: string, securityKeyId: string) => Promise<void>;
+  deleteUserSecurityKey: (securityKeyId: string) => Promise<void>;
+  /** The first read of the list is in flight. */
+  isLoading: boolean;
+  /** An add, rename or remove is in flight. The list stays. */
+  isBusy: boolean;
+  /** The last read or action failed. Cleared when the next action starts. */
+  isError: boolean;
+  /** Which read or action failed, or null. */
+  failedAction: UserKeyAction | null;
+  errorMessage: string;
+};
+
+type KeyCalls = {
+  list: () => Promise<PassflowUserPasskey[]>;
+  add: (relyingPartyId?: string) => Promise<void>;
+  rename: (name: string, id: string) => Promise<unknown>;
+  remove: (id: string) => Promise<unknown>;
+};
+
+const coreCallsFor = (passflow: Passflow, kind: WebAuthnKeyKind): KeyCalls =>
+  kind === 'passkey'
+    ? {
+        list: () => passflow.getUserPasskeys(),
+        add: (relyingPartyId) => passflow.addUserPasskey({ relyingPartyId }),
+        rename: (name, id) => passflow.renameUserPasskey(name, id),
+        remove: (id) => passflow.deleteUserPasskey(id),
+      }
+    : {
+        list: () => passflow.getUserSecurityKeys(),
+        add: (relyingPartyId) => passflow.addUserSecurityKey({ relyingPartyId }),
+        rename: (name, id) => passflow.renameUserSecurityKey(name, id),
+        remove: (id) => passflow.deleteUserSecurityKey(id),
+      };
+
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/**
+ * Lists the signed-in user's passkeys or security keys and adds, renames and removes them. The list is read on mount
+ * and again after every action that succeeds. A failed action keeps the list and reports which action failed.
+ */
+export const useUserWebAuthnKeys = (kind: WebAuthnKeyKind): ReturnType<UseUserPasskeysProps> => {
   const passflow = usePassflow();
   const [data, setData] = useState<PassflowUserPasskey[]>([]);
-  const [isError, setIsError] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isBusy, setIsBusy] = useState<boolean>(false);
+  const [failedAction, setFailedAction] = useState<UserKeyAction | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const calls = coreCallsFor(passflow, kind);
+
+  const fail = (action: UserKeyAction, e: unknown) => {
+    setFailedAction(action);
+    setErrorMessage(messageOf(e));
+  };
 
   useIsomorphicLayoutEffect(() => {
-    const fetch = async (): Promise<void> => {
+    const read = async (): Promise<void> => {
       setIsLoading(true);
+      setFailedAction(null);
+      setErrorMessage('');
       try {
-        const response = await passflow.getUserPasskeys();
-        setData(response as unknown as PassflowUserPasskey[]);
+        setData(await coreCallsFor(passflow, kind).list());
       } catch (e) {
-        setIsError(true);
-        const error = e as Error;
-        setErrorMessage(error.message);
+        fail('list', e);
       } finally {
         setIsLoading(false);
       }
     };
+    void read();
+  }, [passflow, kind]);
 
-    void fetch();
-  }, [passflow]);
-
-  const createUserPasskey = async (
-    relyingPartyId: string,
-    passkeyUsername?: string,
-    passkeyDisplayName?: string,
-  ): Promise<void> => {
-    setIsLoading(true);
+  const run = async (action: Exclude<UserKeyAction, 'list'>, call: () => Promise<unknown>): Promise<void> => {
+    setIsBusy(true);
+    setFailedAction(null);
+    setErrorMessage('');
     try {
-      await passflow.addUserPasskey({ relyingPartyId, passkeyUsername, passkeyDisplayName });
+      await call();
+      setData(await calls.list());
     } catch (e) {
-      setIsError(true);
-      const error = e as Error;
-      setErrorMessage(error.message);
+      fail(action, e);
     } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const editUserPasskey = async (newName: string, passkeyId: string): Promise<void> => {
-    setIsLoading(true);
-    try {
-      const editUserPasskeyStatus = await passflow.renameUserPasskey(newName, passkeyId);
-      if (editUserPasskeyStatus) {
-        const userPasskeys = await passflow.getUserPasskeys();
-        setData(userPasskeys as unknown as PassflowUserPasskey[]);
-      }
-    } catch (e) {
-      setIsError(true);
-      const error = e as Error;
-      setErrorMessage(error.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const deleteUserPasskey = async (passkeyId: string): Promise<void> => {
-    setIsLoading(true);
-    try {
-      const deleteUserPasskeyStatus = await passflow.deleteUserPasskey(passkeyId);
-      if (deleteUserPasskeyStatus) {
-        const userPasskeys = await passflow.getUserPasskeys();
-        setData(userPasskeys as unknown as PassflowUserPasskey[]);
-      }
-    } catch (e) {
-      setIsError(true);
-      const error = e as Error;
-      setErrorMessage(error.message);
-    } finally {
-      setIsLoading(false);
+      setIsBusy(false);
     }
   };
 
   return {
     data,
-    createUserPasskey,
-    editUserPasskey,
-    deleteUserPasskey,
+    createUserPasskey: (relyingPartyId) => run('add', () => calls.add(relyingPartyId)),
+    editUserPasskey: (newName, id) => run('rename', () => calls.rename(newName, id)),
+    deleteUserPasskey: (id) => run('remove', () => calls.remove(id)),
     isLoading,
-    isError,
+    isBusy,
+    isError: failedAction !== null,
+    failedAction,
     errorMessage,
+  };
+};
+
+export const useUserPasskeys: UseUserPasskeysProps = () => useUserWebAuthnKeys('passkey');
+
+export const useUserSecurityKeys: UseUserSecurityKeysProps = () => {
+  const { createUserPasskey, editUserPasskey, deleteUserPasskey, ...rest } = useUserWebAuthnKeys('security-key');
+  return {
+    ...rest,
+    createUserSecurityKey: createUserPasskey,
+    editUserSecurityKey: editUserPasskey,
+    deleteUserSecurityKey: deleteUserPasskey,
   };
 };

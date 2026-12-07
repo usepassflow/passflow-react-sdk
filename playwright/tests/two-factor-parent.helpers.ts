@@ -18,6 +18,27 @@ export const callback = 'https://rp.example.test/callback';
 
 type Landing = { method: string; url: string; body: string | null };
 
+export async function mockHostedParent(page: Page) {
+  await page.route('**/oidc/requests/**', (route) =>
+    route.fulfill({ headers: corsHeaders, json: { request_id: parent, redirect_uri: callback, state: 'rp-state' } }),
+  );
+  await page.route('**/auth/session/exchange', (route) =>
+    route.request().method() === 'OPTIONS'
+      ? route.fulfill({ status: 204, headers: corsHeaders })
+      : route.fulfill({
+          status: 401,
+          headers: corsHeaders,
+          json: errorBody('error.session.none', 'No hosted session', 401, '/auth/session/exchange'),
+        }),
+  );
+  const landings: Landing[] = [];
+  await page.route(`${callback}**`, async (route) => {
+    landings.push({ method: route.request().method(), url: route.request().url(), body: route.request().postData() });
+    await route.fulfill({ contentType: 'text/html', body: '<h1>Relying party</h1>' });
+  });
+  return landings;
+}
+
 export const underParent = async (
   page: Page,
   path: typeof factorPaths.totp | typeof factorPaths.recovery | typeof factorPaths.passkey,
@@ -35,27 +56,11 @@ export const underParent = async (
     );
   }
   await onState(page, (route) => route.fulfill({ headers: corsHeaders, json: { enrollment: 'verify', totp_digits: 6 } }));
-  await page.route('**/oidc/requests/**', (route) =>
-    route.fulfill({ headers: corsHeaders, json: { request_id: parent, redirect_uri: callback, state: 'rp-state' } }),
-  );
-  await page.route('**/auth/session/exchange', (route) =>
-    route.request().method() === 'OPTIONS'
-      ? route.fulfill({ status: 204, headers: corsHeaders })
-      : route.fulfill({
-          status: 401,
-          headers: corsHeaders,
-          json: errorBody('error.session.none', 'No hosted session', 401, '/auth/session/exchange'),
-        }),
-  );
+  const landings = await mockHostedParent(page);
   const factorBodies: Array<Record<string, unknown>> = [];
   await onFactorPost(page, path, async (route) => {
     factorBodies.push(route.request().postDataJSON() as Record<string, unknown>);
     await route.fulfill({ headers: corsHeaders, json: answer });
-  });
-  const landings: Landing[] = [];
-  await page.route(`${callback}**`, async (route) => {
-    landings.push({ method: route.request().method(), url: route.request().url(), body: route.request().postData() });
-    await route.fulfill({ contentType: 'text/html', body: '<h1>Relying party</h1>' });
   });
   await signInToFactor(page, `?parent_challenge_id=${parent}`);
   await expect(screen(page, usingPasskey ? 'passkey' : 'verify')).toBeVisible();

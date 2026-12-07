@@ -14,10 +14,18 @@ export type UseEmailCodeStepOptions = {
   onRelease?: () => void;
 };
 
+export type EmailCodeStepEnterOptions = {
+  /**
+   * `false` when the request that produced the step must not be repeated, as after a passkey or a security key: a
+   * repeat would open another browser prompt. `canResend` is then false and `resend()` does nothing. Default `true`.
+   */
+  canResend?: boolean;
+};
+
 export type UseEmailCodeStep = {
   step: EmailCodeStep;
   /** Enters the step when `answer` is an email verification step; `false` (nothing changes) for any other answer. */
-  enter: (answer: unknown) => boolean;
+  enter: (answer: unknown, options?: EmailCodeStepEnterOptions) => boolean;
   /**
    * Posts the code. Resolves the session answer on success (the caller runs its post-auth path), `null` on a failure
    * (shown in `error`), when a verify is already in flight, or when the step was left meanwhile.
@@ -46,6 +54,9 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
   const [state, dispatch] = useReducer(emailCodeStepReducer, initialEmailCodeStepState);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  // Whether the current step's request may be repeated; set by every `enter`.
+  const [isResendable, setIsResendable] = useState(true);
+  const resendableRef = useRef(true);
 
   // Bumped whenever the step is entered or left: an async answer from an older epoch is stale.
   const epochRef = useRef(0);
@@ -63,9 +74,12 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
     [],
   );
 
-  const enter = useCallback((answer: unknown): boolean => {
+  const enter = useCallback((answer: unknown, enterOptions: EmailCodeStepEnterOptions = {}): boolean => {
     const step = readEmailVerificationStep(answer);
     if (step === null) return false;
+    const resendable = enterOptions.canResend ?? true;
+    resendableRef.current = resendable;
+    setIsResendable(resendable);
     epochRef.current += 1;
     verifyingRef.current = false;
     resendingRef.current = false;
@@ -92,7 +106,7 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
         // Not expected from /auth/validate, but core passes it through: show the new step rather than sign in.
         const next = readEmailVerificationStep(answer);
         if (next !== null) {
-          enter(answer);
+          enter(answer, { canResend: resendableRef.current });
           return null;
         }
 
@@ -114,7 +128,9 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
 
   const resend = useCallback(async (): Promise<PassflowAuthorizationResponse | null> => {
     const repeat = optionsRef.current.resend;
-    if (!repeat || stepRef.current.kind !== 'code' || verifyingRef.current || resendingRef.current) return null;
+    if (!repeat || !resendableRef.current || stepRef.current.kind !== 'code' || verifyingRef.current || resendingRef.current) {
+      return null;
+    }
     const epoch = epochRef.current;
     resendingRef.current = true;
     setIsResending(true);
@@ -164,7 +180,7 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
     enter,
     verify,
     resend,
-    canResend: Boolean(options.resend) && state.step.kind === 'code',
+    canResend: Boolean(options.resend) && isResendable && state.step.kind === 'code',
     cancel,
     isVerifying,
     isResending,

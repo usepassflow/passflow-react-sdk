@@ -3,6 +3,7 @@ import {
   type PassflowPasskeyRegisterStartPayload,
   type PassflowPasswordlessResponse,
   type PassflowPasswordlessSignInPayload,
+  type PassflowSecurityKeyRegisterStartPayload,
   type PassflowSignUpPayload,
   type PassflowUserPayload,
   Providers,
@@ -41,12 +42,14 @@ import type { AuthUiError, DefaultMethod, FederatedLanding, SuccessAuthRedirect 
 import {
   type AuthMethods,
   authRedirectErrorFrom,
+  canSignInWithSecurityKey,
   emailRegex,
   getAuthMethods,
   getInvitationAuthChrome,
   getPasswordlessData,
   getUrlErrors,
   routeToSecondFactor,
+  securityKeyIdentifierFrom,
   urlWithoutParentChallenge,
   useUrlParams,
 } from '@/utils';
@@ -209,6 +212,21 @@ const SignUpFormScreen: FC<TSignUp> = ({
     if (await fetch(payload, 'passkey')) await completeRegistration({ oidcMayOwnRedirect: true });
   };
 
+  const submitSecurityKey = async (values: LoginCredentialsValues) => {
+    const identifier = securityKeyIdentifierFrom(values, authMethods.hasUsernameMethods);
+    if (!identifier) return;
+    const payload = {
+      ...identifier,
+      relying_party_id: relyingPartyId,
+      create_tenant: createTenantForNewUser,
+      redirect_url: successAuthRedirect ?? '',
+      ...(inviteToken ? { invite_token: inviteToken } : {}),
+      scopes,
+    } as PassflowSecurityKeyRegisterStartPayload;
+
+    if (await fetch(payload, 'security-key')) await completeRegistration({ oidcMayOwnRedirect: true });
+  };
+
   const startPasswordless = async (
     userPayload: Partial<PassflowPasswordlessSignInPayload>,
     method: DefaultMethod | null,
@@ -285,7 +303,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         void completeRegistration({ oidcMayOwnRedirect: true });
         return;
       case 'email-code-required':
-        emailCode.enter(result.answer);
+        emailCode.enter(result.answer, { canResend: false });
         return;
       case 'failed':
         setGoogleError(result.error);
@@ -383,11 +401,13 @@ const SignUpFormScreen: FC<TSignUp> = ({
             message: step.message,
             error: emailCode.error,
             busy: emailCode.isVerifying,
-            resend: {
-              restartKey: step.challengeId,
-              busy: emailCode.isResending,
-              onResend: () => void resendEmailCode(),
-            },
+            resend: emailCode.canResend
+              ? {
+                  restartKey: step.challengeId,
+                  busy: emailCode.isResending,
+                  onResend: () => void resendEmailCode(),
+                }
+              : undefined,
             secondaryAction: { label: 'Use a different email', onClick: emailCode.cancel },
             onSubmit: (code) => void verifyEmailCode(code),
           }
@@ -429,6 +449,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         busyLabel: 'Creating account…',
         passwordlessLabelPrefix: 'Sign Up with',
         passkeyLabel: 'Sign Up with a Passkey',
+        securityKeyLabel: 'Sign Up with a Security Key',
         error: googleError ?? formError,
         footer: {
           prompt: 'Already have an account?',
@@ -445,6 +466,11 @@ const SignUpFormScreen: FC<TSignUp> = ({
         onPasskey: () => {
           if (beginExplicit()) void submitPasskey();
         },
+        ...(canSignInWithSecurityKey(appSettings, authMethods.passkey) && {
+          onSecurityKey: (values: LoginCredentialsValues) => {
+            if (beginExplicit()) void submitSecurityKey(values);
+          },
+        }),
         onProvider: (provider) => {
           if (beginExplicit()) providerStart.start(() => handleProvider(provider));
         },
