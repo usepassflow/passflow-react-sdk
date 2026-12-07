@@ -22,7 +22,8 @@ const ssoFailed = "We couldn't start SSO sign-in. Try again later.";
 
 const openStory = async (page: Page, name: string) => {
   const id = name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
-  await page.goto(`${storybook}/iframe.html?id=components-loginscreen--${id}&viewMode=story`);
+  // Storybook's own audit stays off: it would run during the test's checks, and two audits cannot run on one page at once.
+  await page.goto(`${storybook}/iframe.html?id=components-loginscreen--${id}&viewMode=story&globals=a11y.manual:!true`);
   await waitForStoryRendered(page);
   const storyRoot = page.locator('#storybook-root');
   await expect(storyRoot).toBeVisible();

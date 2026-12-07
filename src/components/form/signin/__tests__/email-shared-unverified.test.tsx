@@ -1,7 +1,9 @@
 import { PassflowError } from '@passflow/core';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { until, untilCalled } from '@/test/utils/until';
 
 type Strategy = { type: string; strategy: Record<string, string> };
 
@@ -71,10 +73,14 @@ const usernamePassword: Strategy = {
 };
 
 const signInWithPassword = async (container: HTMLElement, identifier = email) => {
-  await userEvent.type(container.querySelector('input#email_or_username') as HTMLInputElement, identifier);
-  await userEvent.type(container.querySelector('input#password') as HTMLInputElement, 'Correct-horse-battery-9!');
-  await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
-  await waitFor(() => expect(passflow.signIn).toHaveBeenCalledTimes(1));
+  const user = userEvent.setup();
+  await user.click(container.querySelector('input#email_or_username') as HTMLInputElement);
+  await user.paste(identifier);
+  await user.click(container.querySelector('input#password') as HTMLInputElement);
+  await user.paste('Correct-horse-battery-9!');
+  await user.click(screen.getByRole('button', { name: 'Sign In' }));
+  await untilCalled(passflow.signIn);
+  expect(passflow.signIn).toHaveBeenCalledTimes(1);
 };
 
 beforeEach(() => {
@@ -101,11 +107,12 @@ describe('SignInForm email shared by accounts and unconfirmed', () => {
 
       await signInWithPassword(container);
 
-      await waitFor(() => expect(passflow.passwordlessSignIn).toHaveBeenCalledTimes(1));
+      await untilCalled(navigate);
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(passflow.passwordlessSignIn).toHaveBeenCalledTimes(1);
       expect(passflow.passwordlessSignIn.mock.calls[0]?.[0]).toEqual(
         expect.objectContaining({ email, challenge_type: 'magic_link' }),
       );
-      await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
       const [{ to }] = navigate.mock.calls[0] as [{ to: string; search: string }];
       expect(to).toBe('/verify-challenge-magic-link');
       expect(screen.queryByText(fixedCopy)).toBeNull();
@@ -119,7 +126,7 @@ describe('SignInForm email shared by accounts and unconfirmed', () => {
 
     await signInWithPassword(container);
 
-    expect(await screen.findByText(serverMessage)).toBeTruthy();
+    expect(await until(() => screen.queryByText(serverMessage))).toBeTruthy();
     expect(screen.queryByText(fixedCopy)).toBeNull();
     expect(passflow.passwordlessSignIn).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
@@ -131,7 +138,7 @@ describe('SignInForm email shared by accounts and unconfirmed', () => {
 
     await signInWithPassword(container, 'jack_r');
 
-    expect(await screen.findByText(serverMessage)).toBeTruthy();
+    expect(await until(() => screen.queryByText(serverMessage))).toBeTruthy();
     expect(passflow.signIn.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ username: 'jack_r' }));
     expect(passflow.passwordlessSignIn).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
@@ -146,7 +153,7 @@ describe('SignInForm email shared by accounts and unconfirmed', () => {
 
     await signInWithPassword(container);
 
-    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(await until(() => screen.queryByRole('alert'))).toBeTruthy();
     expect(passflow.passwordlessSignIn).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
