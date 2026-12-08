@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.58.0] - 2026-12-08
+
+Needs `@passflow/core` 0.53.0.
+
+### Added
+
+- **Castle as a third device-risk provider.** When an app's attack protection settings list Castle (`attack_protection.castle.publishable_key`), sign-in and sign-up send a Castle request token in the `X-Passflow-Castle-Token` header, beside the Fingerprint and Stytch ids; the device page's sign-in sends it too. The agent comes from the `@castleio/castle-js` npm package, loaded as its own chunk only when Castle is on, so the page needs no third-party script origin. When the agent cannot load, rejects the key, or does not answer within three seconds, the header is left out and sign-in goes on.
+
 ## [0.57.3] - 2026-12-08
 
 Needs `@passflow/core` 0.52.0.

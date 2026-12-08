@@ -1,5 +1,6 @@
-import { FINGERPRINT_EVENT_HEADER_KEY, STYTCH_TELEMETRY_HEADER_KEY } from '@passflow/core';
+import { CASTLE_REQUEST_TOKEN_HEADER_KEY, FINGERPRINT_EVENT_HEADER_KEY, STYTCH_TELEMETRY_HEADER_KEY } from '@passflow/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { importCastle } from '@/utils/import-castle';
 import { importUrl } from '@/utils/import-url';
 import {
   fingerprintAgentUrl,
@@ -11,10 +12,13 @@ import {
   warmRiskAgents,
 } from '@/utils/risk-ids';
 
-// The vendor agents are loaded from their CDNs at runtime. The module import is the boundary for
-// Fingerprint, a script tag and its global for Stytch: both are stubbed, nothing reaches the network.
+// The vendor agents are loaded at runtime: Fingerprint and Stytch from their CDNs, Castle from its npm package.
+// The module import is the boundary for Fingerprint and Castle, a script tag and its global for Stytch: all are
+// stubbed, nothing reaches the network.
 vi.mock('@/utils/import-url', () => ({ importUrl: vi.fn() }));
+vi.mock('@/utils/import-castle', () => ({ importCastle: vi.fn() }));
 const imported = vi.mocked(importUrl);
+const importedCastle = vi.mocked(importCastle);
 
 type TelemetryWindow = Window & { GetTelemetryID?: (options: { publicToken: string }) => Promise<string> };
 const win = window as TelemetryWindow;
@@ -22,6 +26,7 @@ const win = window as TelemetryWindow;
 const fingerprint = (publicKey = 'fp-public-key', region = 'eu') =>
   ({ provider: 'fingerprint', publicKey, region, operation: 'sign-in' }) as const;
 const stytch = (publicToken = 'stytch-public-token') => ({ provider: 'stytch', publicToken, operation: 'sign-up' }) as const;
+const castle = (publishableKey = 'castle-pk') => ({ provider: 'castle', publishableKey, operation: 'sign-in' }) as const;
 
 /** A Fingerprint v4 module whose agent hands out a new event id for every get(). */
 const fingerprintModule = (get?: () => Promise<{ event_id?: string }>) => {
@@ -31,12 +36,21 @@ const fingerprintModule = (get?: () => Promise<{ event_id?: string }>) => {
   return { module: { start }, start, agent };
 };
 
+/** Castle's module: configure() gives an agent that hands out a new request token for every call. */
+const castleModule = (createRequestToken?: () => Promise<unknown>) => {
+  let count = 0;
+  const agent = { createRequestToken: vi.fn(createRequestToken ?? (async () => `castle-token-${++count}`)) };
+  const configure = vi.fn(() => agent);
+  return { module: { configure, createRequestToken: vi.fn() }, configure, agent };
+};
+
 const stytchScripts = () => document.querySelectorAll(`script[src="${STYTCH_TELEMETRY_SCRIPT_SRC}"]`);
 
 describe('risk provider ids', () => {
   beforeEach(() => {
     forgetRiskAgents();
     imported.mockReset();
+    importedCastle.mockReset();
     delete win.GetTelemetryID;
     for (const script of document.querySelectorAll('script')) script.remove();
   });
@@ -160,6 +174,68 @@ describe('risk provider ids', () => {
     });
   });
 
+  describe('Castle', () => {
+    it('configures the agent with the publishable key and returns the request token', async () => {
+      const { module, configure } = castleModule();
+      importedCastle.mockResolvedValue(module as never);
+
+      await expect(riskIdFor(castle('castle-pk'))).resolves.toBe('castle-token-1');
+      expect(configure).toHaveBeenCalledWith({ pk: 'castle-pk' });
+    });
+
+    it('returns a fresh token for every call, importing and configuring once', async () => {
+      const { module, configure, agent } = castleModule();
+      importedCastle.mockResolvedValue(module as never);
+
+      await expect(riskIdFor(castle())).resolves.toBe('castle-token-1');
+      await expect(riskIdFor(castle())).resolves.toBe('castle-token-2');
+
+      expect(agent.createRequestToken).toHaveBeenCalledTimes(2);
+      expect(importedCastle).toHaveBeenCalledTimes(1);
+      expect(configure).toHaveBeenCalledTimes(1);
+    });
+
+    it('configures again for a different publishable key', async () => {
+      const { module, configure } = castleModule();
+      importedCastle.mockResolvedValue(module as never);
+
+      await riskIdFor(castle('first-pk'));
+      await riskIdFor(castle('second-pk'));
+
+      expect(configure).toHaveBeenCalledWith({ pk: 'first-pk' });
+      expect(configure).toHaveBeenCalledWith({ pk: 'second-pk' });
+    });
+
+    it.each(['', undefined, 42])('rejects when the agent gives the token %j', async (token) => {
+      importedCastle.mockResolvedValue(castleModule(async () => token).module as never);
+      await expect(riskIdFor(castle())).rejects.toBeDefined();
+    });
+
+    it('rejects when the package cannot be loaded, and imports it again on the next call', async () => {
+      importedCastle.mockRejectedValueOnce(new Error('chunk failed to load'));
+      await expect(riskIdFor(castle())).rejects.toBeDefined();
+
+      importedCastle.mockResolvedValue(castleModule().module as never);
+      await expect(riskIdFor(castle())).resolves.toBe('castle-token-1');
+      expect(importedCastle).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects after the time cap when the agent never answers', async () => {
+      vi.useFakeTimers();
+      importedCastle.mockResolvedValue(castleModule(() => new Promise(() => undefined)).module as never);
+
+      const outcome = riskIdFor(castle()).then(
+        () => 'resolved',
+        () => 'rejected',
+      );
+      await vi.advanceTimersByTimeAsync(RISK_ID_TIMEOUT_MS - 10);
+      expect(await Promise.race([outcome, Promise.resolve('pending')])).toBe('pending');
+
+      await vi.advanceTimersByTimeAsync(20);
+      await expect(outcome).resolves.toBe('rejected');
+    });
+  });
+
   describe('an app without attack protection', () => {
     it('loads nothing when warmed and sends no headers', async () => {
       warmRiskAgents(undefined);
@@ -168,6 +244,7 @@ describe('risk provider ids', () => {
       await expect(riskIdHeaders(undefined)).resolves.toEqual({});
       await expect(riskIdHeaders({})).resolves.toEqual({});
       expect(imported).not.toHaveBeenCalled();
+      expect(importedCastle).not.toHaveBeenCalled();
       expect(stytchScripts()).toHaveLength(0);
     });
   });
@@ -175,11 +252,20 @@ describe('risk provider ids', () => {
   describe('the device page headers', () => {
     it('names each listed provider with a fresh id', async () => {
       imported.mockResolvedValue(fingerprintModule().module);
+      importedCastle.mockResolvedValue(castleModule().module as never);
       win.GetTelemetryID = vi.fn(async () => 'stytch-telemetry');
 
       await expect(
-        riskIdHeaders({ fingerprint: { public_key: 'fp-public-key', region: 'us' }, stytch: { public_token: 'stytch-token' } }),
-      ).resolves.toEqual({ [FINGERPRINT_EVENT_HEADER_KEY]: 'fp-event-1', [STYTCH_TELEMETRY_HEADER_KEY]: 'stytch-telemetry' });
+        riskIdHeaders({
+          fingerprint: { public_key: 'fp-public-key', region: 'us' },
+          stytch: { public_token: 'stytch-token' },
+          castle: { publishable_key: 'castle-pk' },
+        }),
+      ).resolves.toEqual({
+        [FINGERPRINT_EVENT_HEADER_KEY]: 'fp-event-1',
+        [STYTCH_TELEMETRY_HEADER_KEY]: 'stytch-telemetry',
+        [CASTLE_REQUEST_TOKEN_HEADER_KEY]: 'castle-token-1',
+      });
     });
 
     it('leaves out a provider that failed, and never rejects', async () => {
@@ -191,10 +277,33 @@ describe('risk provider ids', () => {
       ).resolves.toEqual({ [STYTCH_TELEMETRY_HEADER_KEY]: 'stytch-telemetry' });
     });
 
+    it('leaves out Castle when it fails, and never rejects', async () => {
+      importedCastle.mockRejectedValue(new Error('chunk failed to load'));
+      win.GetTelemetryID = vi.fn(async () => 'stytch-telemetry');
+
+      await expect(
+        riskIdHeaders({ stytch: { public_token: 'stytch-token' }, castle: { publishable_key: 'castle-pk' } }),
+      ).resolves.toEqual({ [STYTCH_TELEMETRY_HEADER_KEY]: 'stytch-telemetry' });
+    });
+
     it('starts loading the Fingerprint agent when warmed with settings that list it', async () => {
       imported.mockResolvedValue(fingerprintModule().module);
       warmRiskAgents({ fingerprint: { public_key: 'warm-key', region: 'ap' } });
       await vi.waitFor(() => expect(imported).toHaveBeenCalledWith('https://fpjscdn.net/v4/warm-key'));
+    });
+
+    it('starts loading Castle when warmed with settings that list it', async () => {
+      const { module, configure } = castleModule();
+      importedCastle.mockResolvedValue(module as never);
+      warmRiskAgents({ castle: { publishable_key: 'warm-castle-pk' } });
+      await vi.waitFor(() => expect(configure).toHaveBeenCalledWith({ pk: 'warm-castle-pk' }));
+      expect(importedCastle).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reject when warming Castle fails', async () => {
+      importedCastle.mockRejectedValue(new Error('chunk failed to load'));
+      expect(() => warmRiskAgents({ castle: { publishable_key: 'warm-castle-pk' } })).not.toThrow();
+      await vi.waitFor(() => expect(importedCastle).toHaveBeenCalledTimes(1));
     });
   });
 });
