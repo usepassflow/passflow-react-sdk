@@ -9,6 +9,13 @@ export async function waitForStoryRendered(page: Page) {
     return phase !== undefined && ['completed', 'afterEach', 'finished', 'errored', 'aborted'].includes(phase);
   });
   await expect(page.locator('body')).not.toHaveClass(/sb-show-errordisplay/);
+  // The theme decorator sets its class on <html> after the story's first render, and the new colours then arrive
+  // through CSS colour transitions. Wait for the class and for running transitions (not animations: a spinner's never
+  // ends), or a contrast audit or screenshot reads a half-themed page.
+  await expect(page.locator('html')).toHaveClass(/storybook-passflow-(light|dark|brand)/);
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => !(animation instanceof CSSTransition) || animation.playState !== 'running'),
+  );
 }
 
 /**
