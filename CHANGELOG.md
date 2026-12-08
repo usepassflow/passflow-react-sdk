@@ -2,9 +2,9 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.57.4] - 2026-12-08
+## [0.58.1] - 2026-12-08
 
-Needs `@passflow/core` 0.52.0.
+Needs `@passflow/core` 0.53.0.
 
 ### Fixed
 
@@ -19,6 +19,14 @@ Wording only. Error ids, props and component APIs are the same.
 - **Device end screens say each thing once.** The failed and refused screens share the title "Sign-in stopped", and the message under it says why. The approved screen reads "Go back to your terminal." and "You can close this page."
 - **The access list heading is "It will connect to"** in place of "Resources it will access", on the device approval and consent screens.
 - **The CLI sign-in stories use the same wording**: "Sign In with a Passkey", "Waiting for your passkey…", "This sign-in expired", "Start again in your terminal."
+
+## [0.58.0] - 2026-12-08
+
+Needs `@passflow/core` 0.53.0.
+
+### Added
+
+- **Castle as a third device-risk provider.** When an app's attack protection settings list Castle (`attack_protection.castle.publishable_key`), sign-in and sign-up send a Castle request token in the `X-Passflow-Castle-Token` header, beside the Fingerprint and Stytch ids; the device page's sign-in sends it too. The agent comes from the `@castleio/castle-js` npm package, loaded as its own chunk only when Castle is on, so the page needs no third-party script origin. When the agent cannot load, rejects the key, or does not answer within three seconds, the header is left out and sign-in goes on.
 
 ## [0.57.3] - 2026-12-08
 
