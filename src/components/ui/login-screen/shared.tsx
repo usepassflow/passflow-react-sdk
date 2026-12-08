@@ -67,8 +67,11 @@ export const LoginDivider: FC<{ label: string }> = ({ label }) => (
   </div>
 );
 
-export const LoginActionStack: FC<PropsWithChildren> = ({ children }) => (
-  <div className='passflow-login-screen-actions'>{children}</div>
+/** `button` keeps the actions to a button's width; `card` spans the card above them, and a big button fills it. */
+export const LoginActionStack: FC<PropsWithChildren<{ width?: 'button' | 'card' }>> = ({ width = 'button', children }) => (
+  <div className={cn('passflow-login-screen-actions', { 'passflow-login-screen-actions--card': width === 'card' })}>
+    {children}
+  </div>
 );
 
 /**
@@ -112,6 +115,37 @@ export const LoginSecondaryAction: FC<{ action: LoginScreenAction; disabled?: bo
       {action.label}
     </Button>
   </LoginLinkRow>
+);
+
+/**
+ * The big passkey button: a key that takes the label's colour in every theme, then the label. While `loading`, the
+ * spinner takes the key's place.
+ */
+export const LoginPasskeyButton: FC<{
+  label: string;
+  loading?: boolean;
+  disabled?: boolean;
+  autoFocus?: boolean;
+  'aria-describedby'?: string;
+  onClick: () => void;
+}> = ({ label, loading = false, disabled = false, autoFocus = false, 'aria-describedby': describedBy, onClick }) => (
+  <Button
+    size='big'
+    variant='dark'
+    type='button'
+    className='passflow-button-passkey'
+    withIcon
+    loading={loading}
+    disabled={disabled}
+    autoFocus={autoFocus}
+    aria-describedby={describedBy}
+    onClick={onClick}
+  >
+    {loading ? null : (
+      <Icon id='key' size='small' type='general' className='passflow-button-passkey-icon' decorative matchTextColor />
+    )}
+    {label}
+  </Button>
 );
 
 /**
@@ -197,12 +231,14 @@ export const LoginScreenNotice: FC<LoginScreenNoticeProps> = ({
         {code}
       </div>
     ) : null}
-    <p className='passflow-login-screen-text passflow-login-screen-centered-text'>
-      <span className='passflow-login-screen-app-name' data-testid={appNameTestId}>
-        {appName}
-      </span>{' '}
-      {message}
-    </p>
+    {appName ? (
+      <p className='passflow-login-screen-text passflow-login-screen-centered-text'>
+        <span className='passflow-login-screen-app-name' data-testid={appNameTestId}>
+          {appName}
+        </span>{' '}
+        {message}
+      </p>
+    ) : null}
     {resources?.length ? <LoginResources resources={resources} /> : null}
     {scopes?.length ? <LoginAccessScopes scopes={scopes} /> : null}
   </div>

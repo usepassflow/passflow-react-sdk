@@ -92,6 +92,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
     <LoginScreenShell
       iconId={isError ? 'logo-red' : 'logo'}
       title={chrome.title}
+      titleTestId={chrome.titleTestId}
       subtitle={chrome.subtitle}
       account={account}
       className={className}

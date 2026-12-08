@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { waitForStoryRendered } from './storybook.helpers';
 
@@ -18,9 +18,10 @@ type StoryIndex = {
   >;
 };
 
-const openStory = async (page: Page, id: string) => {
+const openStory = async (page: Page, id: string, theme?: 'Light' | 'Dark') => {
   // Storybook's own audit stays off: it would run during the test's checks, and two audits cannot run on one page at once.
-  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`);
+  const globals = theme ? `theme:${theme};a11y.manual:!true` : 'a11y.manual:!true';
+  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story&globals=${globals}`);
   await waitForStoryRendered(page);
   const storyRoot = page.locator('#storybook-root');
   await expect(storyRoot).toBeVisible();
@@ -125,6 +126,29 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expect(passkey).toHaveCSS('color', 'rgb(16, 18, 22)');
     await expect(icon).toHaveCSS('background-color', 'rgb(16, 18, 22)');
   });
+
+  for (const { id, name } of [
+    { id: 'components-loginscreen--cli-auth-pending', name: 'Authenticate with Passkey' },
+    { id: 'components-loginscreen--device-passkey-recoverable-error', name: 'Try again' },
+  ]) {
+    for (const theme of ['Light', 'Dark'] as const) {
+      test(`paints the passkey progress key icon in the button label colour: ${id} (${theme})`, async ({ page }) => {
+        await openStory(page, id, theme);
+        await expect(page.locator('html')).toHaveClass(new RegExp(`\\bstorybook-passflow-${theme.toLowerCase()}\\b`));
+
+        const passkey = page.getByRole('button', { name, exact: true });
+        await expect(passkey).toBeVisible();
+
+        const icon = passkey.locator('.passflow-button-passkey-icon');
+        await expect(icon).toHaveCount(1);
+        const labelColor = await passkey.evaluate((element) => getComputedStyle(element).color);
+        // The key is a mask over its background, so the background is the colour it paints with.
+        await expect(icon).toHaveCSS('background-color', labelColor);
+
+        await expect(page.locator('.passflow-login-screen-actions').getByRole('button', { name, exact: true })).toBeVisible();
+      });
+    }
+  }
 
   test('preserves the original general-error composition', async ({ page }) => {
     await openStory(page, 'components-loginscreen--general-error');
@@ -440,6 +464,107 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expect(code).toHaveAttribute('aria-invalid', 'true');
     await expect(code).toHaveAttribute('aria-describedby', 'device-user-code-error');
     await expect(page.getByRole('alert')).toContainText("That code isn't right");
+  });
+
+  test('device primary actions span the card above them', async ({ page }) => {
+    const approvalStories = [
+      'components-loginscreen--device-full-login-signed-in',
+      'components-loginscreen--device-full-login-approving',
+      'components-loginscreen-device-access--signed-in-approval',
+    ];
+    const stories = [
+      ...approvalStories,
+      'components-loginscreen--device-code-entry',
+      'components-loginscreen--device-code-entry-busy',
+      'components-loginscreen--device-code-entry-invalid',
+      'components-loginscreen--device-second-factor',
+      'components-loginscreen--device-second-factor-checking',
+      'components-loginscreen--device-second-factor-invalid',
+    ];
+    test.setTimeout(60_000 + stories.length * 2 * 5_000);
+
+    const boundsOf = async (locator: Locator, name: string) => {
+      const box = await locator.boundingBox();
+      if (!box) throw new Error(`expected bounds for ${name}`);
+      return { left: box.x, right: box.x + box.width };
+    };
+
+    for (const viewport of [
+      { width: 1100, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const id of stories) {
+        await test.step(`${id} at ${viewport.width}px`, async () => {
+          await openStory(page, id);
+          const root = page.locator('#storybook-root');
+          const isApproval = approvalStories.includes(id);
+          const action = await boundsOf(
+            isApproval
+              ? root.getByRole('button', { name: /Approve this device|Approving/ })
+              : root.locator('.passflow-form').locator('button.passflow-button--big').last(),
+            'primary action',
+          );
+          const boxes: Array<[string, { left: number; right: number }]> = [
+            ['card', await boundsOf(root.locator('.passflow-form-container').first(), 'card')],
+          ];
+          if (isApproval) {
+            boxes.push(['code box', await boundsOf(root.locator('.passflow-login-screen-code').first(), 'code box')]);
+          }
+
+          for (const [name, box] of boxes) {
+            expect.soft(Math.abs(action.left - box.left), `${id}: action left edge vs ${name}`).toBeLessThanOrEqual(1);
+            expect.soft(Math.abs(action.right - box.right), `${id}: action right edge vs ${name}`).toBeLessThanOrEqual(1);
+          }
+        });
+      }
+    }
+  });
+
+  test('device consent heading carries the app-name test id', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--device-consent');
+    const heading = page.getByTestId('device-consent-app-name');
+    await expect(heading).toBeVisible();
+    await expect(heading).toContainText('Passflow CLI');
+  });
+
+  test('device screens ask to compare the code once', async ({ page }) => {
+    test.setTimeout(120_000);
+    const signedIn = [
+      'components-loginscreen--device-full-login-signed-in',
+      'components-loginscreen--device-full-login-approving',
+      'components-loginscreen-device-access--signed-in-approval',
+    ];
+    const signedOut = [
+      'components-loginscreen--device-consent',
+      'components-loginscreen--device-consent-working',
+      'components-loginscreen--device-consent-error',
+      'components-loginscreen--device-full-login',
+      'components-loginscreen--device-full-login-error',
+      'components-loginscreen-device-access--one-tap-approval',
+    ];
+
+    for (const id of signedIn) {
+      await test.step(id, async () => {
+        await openStory(page, id);
+        await expect(page.getByRole('heading', { name: 'Approve sign-in to Passflow CLI' })).toBeVisible();
+        await expect.soft(page.getByText('Approve only if this code matches your terminal.', { exact: true })).toBeVisible();
+        await expect(page.getByText('WDJB-MJHT')).toBeVisible();
+        await expect(page.getByText(/Signed in as jack@example.com/)).toBeVisible();
+        await expect.soft(page.getByText(/requested this sign-in/)).toHaveCount(0);
+        await expect.soft(page.getByText('Approve this request to finish signing in on the device.')).toHaveCount(0);
+      });
+    }
+
+    for (const id of signedOut) {
+      await test.step(id, async () => {
+        await openStory(page, id);
+        await expect(page.getByRole('heading', { name: /Passflow CLI/ })).toBeVisible();
+        await expect.soft(page.getByText('Continue only if this code matches your terminal.', { exact: true })).toBeVisible();
+        await expect(page.getByText('WDJB-MJHT')).toBeVisible();
+        await expect.soft(page.getByText(/requested this sign-in/)).toHaveCount(0);
+      });
+    }
   });
 });
 

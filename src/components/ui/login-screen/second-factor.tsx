@@ -2,7 +2,7 @@ import type { FC, FormEvent } from 'react';
 import { useState } from 'react';
 import { Button } from '../button';
 import { FieldText } from '../fields/field-text';
-import { LoginAlert, LoginProgress } from './shared';
+import { LoginActionStack, LoginAlert, LoginProgress } from './shared';
 import type { LoginSecondFactorMethod, LoginSecondFactorState } from './types';
 
 /** The words for each factor, matching the sign-in's own two-factor screens. */
@@ -98,9 +98,11 @@ export const LoginSecondFactor: FC<LoginSecondFactorState> = ({
         <LoginAlert id='second-factor-code-error' message={error} />
       </div>
       {busy ? <LoginProgress message='Checking the code…' /> : null}
-      <Button size='big' variant='primary' type='submit' disabled={busy || code.trim().length === 0}>
-        {busy ? 'Checking…' : submitLabel}
-      </Button>
+      <LoginActionStack width='card'>
+        <Button size='big' variant='primary' type='submit' disabled={busy || code.trim().length === 0}>
+          {busy ? 'Checking…' : submitLabel}
+        </Button>
+      </LoginActionStack>
     </form>
   );
 };

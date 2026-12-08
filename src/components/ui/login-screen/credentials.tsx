@@ -8,7 +8,6 @@ import { Button } from '../button';
 import { FieldPassword } from '../fields/field-password';
 import { FieldPhone } from '../fields/field-phone';
 import { FieldText } from '../fields/field-text';
-import { Icon } from '../icon';
 import { Link } from '../link';
 import { ProvidersBox } from '../providers-box';
 import { Switch } from '../switch';
@@ -19,6 +18,7 @@ import {
   LoginCard,
   LoginDivider,
   LoginLinkRow,
+  LoginPasskeyButton,
   LoginProviderButton,
   LoginProviderStack,
   LoginScreenNotice,
@@ -177,21 +177,12 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   };
   const passkeyAction = state.onPasskey ? (
     <>
-      <Button
-        size='big'
-        variant='dark'
-        type='button'
-        className='passflow-button-passkey'
-        withIcon
+      <LoginPasskeyButton
+        label={state.passkeyLabel ?? 'Sign In with a Passkey'}
         loading={passkeyLoading}
         disabled={controlsDisabled && !passkeyLoading}
         onClick={startPasskey}
-      >
-        {passkeyLoading ? null : (
-          <Icon id='key' size='small' type='general' className='passflow-button-passkey-icon' decorative matchTextColor />
-        )}
-        {state.passkeyLabel ?? 'Sign In with a Passkey'}
-      </Button>
+      />
       {passkeyLoading && state.onCancel ? (
         <Button size='small' variant='link' type='button' onClick={state.onCancel}>
           Cancel
