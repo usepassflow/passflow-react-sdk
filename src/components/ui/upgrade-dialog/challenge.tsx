@@ -1,6 +1,7 @@
 import { type FC, type FormEvent, useEffect, useRef, useState } from 'react';
 import { twoFactorResendLabel } from '@/utils/auth-error';
 import { Button } from '../button';
+import { FieldOtp } from '../fields/field-otp';
 import { FieldText } from '../fields/field-text';
 import { LoginAlert } from '../login-screen';
 import { UpgradeFactorList } from './factor-list';
@@ -10,9 +11,11 @@ import type { UpgradeDialogChallengeState, UpgradeFactorType } from './types';
 const CODE_FIELD_ID = 'passflow-upgrade-code';
 const CODE_ERROR_ID = 'passflow-upgrade-code-error';
 const CODE_NOTE_ID = 'passflow-upgrade-code-note';
+const CODE_LABEL = 'Verification code';
 
 /**
- * The collecting view: the suggested factor, its input affordance, the line
+ * The collecting view: the suggested factor, its input affordance (code boxes
+ * for a one-time code and a text field for a recovery code, as at sign-in), the line
  * about the code that was sent, the alternatives toggle, and the terminal
  * controls.
  *
@@ -49,6 +52,8 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
   // code into a guaranteed rejection.
   const codeContract = active?.input === 'code' ? active.code : undefined;
   const needsCode = codeContract !== undefined;
+  // Boxes take the whole code, as at sign-in; a recovery code is checked by the server, so any text goes.
+  const codeReady = codeContract?.entry === 'boxes' ? code.length === codeContract.maxLength : code.trim().length > 0;
   const hasAlternatives = factors.length > 1;
   // While a code is being asked for, the answer waits: the typed code stays in the field.
   const sending = codeNotice?.kind === 'sending' || codeNotice?.kind === 'requesting';
@@ -73,7 +78,7 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
     event.preventDefault();
     if (!active || sending) return;
     const trimmed = code.trim();
-    if (needsCode && trimmed.length === 0) return;
+    if (needsCode && !codeReady) return;
     onSelectFactor(active.type);
     onSubmit(needsCode ? trimmed : undefined);
   };
@@ -94,27 +99,43 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
 
       {codeContract ? (
         <div className='passflow-upgrade-dialog__field'>
-          <label htmlFor={CODE_FIELD_ID} className='passflow-field-label'>
-            Verification code
-          </label>
-          <FieldText
-            id={CODE_FIELD_ID}
-            name='upgrade_code'
-            type='text'
-            inputMode={codeContract.inputMode}
-            autoComplete={codeContract.autoComplete}
-            autoCorrect='off'
-            autoCapitalize={codeContract.autoCapitalize}
-            spellCheck={false}
-            maxLength={codeContract.maxLength}
-            value={code}
-            disabled={busy}
-            isError={codeError}
-            aria-invalid={codeError}
-            aria-describedby={described || undefined}
-            data-testid='upgrade-dialog-code'
-            onChange={(event) => setCode(event.target.value)}
-          />
+          {codeContract.entry === 'boxes' ? (
+            <FieldOtp
+              id={CODE_FIELD_ID}
+              name='upgrade_code'
+              length={codeContract.maxLength}
+              value={code}
+              onChange={setCode}
+              state={busy ? 'disabled' : codeError ? 'error' : 'default'}
+              label={CODE_LABEL}
+              describedBy={described || undefined}
+              testId='upgrade-dialog-code'
+            />
+          ) : (
+            <>
+              <label htmlFor={CODE_FIELD_ID} className='passflow-field-label'>
+                {CODE_LABEL}
+              </label>
+              <FieldText
+                id={CODE_FIELD_ID}
+                name='upgrade_code'
+                type='text'
+                inputMode={codeContract.inputMode}
+                autoComplete={codeContract.autoComplete}
+                autoCorrect='off'
+                autoCapitalize={codeContract.autoCapitalize}
+                spellCheck={false}
+                maxLength={codeContract.maxLength}
+                value={code}
+                disabled={busy}
+                isError={codeError}
+                aria-invalid={codeError}
+                aria-describedby={described || undefined}
+                data-testid='upgrade-dialog-code'
+                onChange={(event) => setCode(event.target.value)}
+              />
+            </>
+          )}
           <p
             id={CODE_NOTE_ID}
             role='status'
@@ -133,7 +154,7 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
           size='big'
           variant='primary'
           type='submit'
-          disabled={busy || sending || !active || (needsCode && code.trim().length === 0)}
+          disabled={busy || sending || !active || (needsCode && !codeReady)}
           data-testid='upgrade-dialog-submit'
         >
           {busy ? 'Verifying…' : submitLabel}

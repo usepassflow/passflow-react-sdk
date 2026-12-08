@@ -103,9 +103,12 @@ for (const story of stories) {
         }
       }
 
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      // The code boxes redraw when they lose focus, and the dialog then takes focus itself: blur until nothing has it.
+      await expect(async () => {
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await expect(page.locator(':focus')).toHaveCount(0, { timeout: 200 });
+      }).toPass({ timeout: 5_000 });
       await page.mouse.move(0, 0);
-      await expect(page.locator(':focus')).toHaveCount(0);
       await expect(page).toHaveScreenshot(`${story.id}-${theme}.png`, {
         animations: 'disabled',
         maxDiffPixelRatio: 0.01,

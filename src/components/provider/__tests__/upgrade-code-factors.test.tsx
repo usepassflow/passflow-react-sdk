@@ -39,11 +39,20 @@ const factorOf = (type: UpgradeFactorType): UpgradeFactor => ({
   assert: async ({ code }) => ({ code }),
 });
 
-const renderProvider = () => {
+const renderProvider = (totpDigits?: 6 | 8 | 'fails') => {
   const network = installLandingEnvironment({ pathname: '/web/signin', search: `?appid=${appId}` });
   disposers.push(() => network.restore());
   const passflow = new Passflow({ url: 'https://auth.example.com', appId, parseQueryParams: false });
   disposers.push(() => passflow.dispose());
+  // Core says six before any server answer; the dialog must not take that default for the user's count.
+  vi.spyOn(passflow, 'getTotpDigits').mockReturnValue(6);
+  const status = vi
+    .spyOn(passflow, 'getTwoFactorStatus')
+    .mockImplementation(async () =>
+      totpDigits === 'fails'
+        ? Promise.reject(new Error('offline'))
+        : { enabled: true, recovery_codes_remaining: 8, totp_digits: totpDigits },
+    );
   let prompt: UpgradePromptHandler | undefined;
   let dialog: UpgradeDialogProps | undefined;
 
@@ -105,7 +114,7 @@ const renderProvider = () => {
     return { request, answer, reported };
   };
 
-  return { open, view };
+  return { open, view, status };
 };
 
 const digits = '613907';
@@ -195,5 +204,40 @@ describe('UpgradeProvider delivery-code selection in StrictMode', () => {
     expect(retry.reported).toEqual([]);
     act(() => view().onCancel());
     await expect(retry.answer).resolves.toEqual({ type: 'cancel' });
+  });
+});
+
+describe('UpgradeProvider authenticator code length', () => {
+  type View = () => { factors: readonly { type: string; input: string; code?: { entry: string; maxLength: number } }[] };
+  const totpCode = (view: View) => view().factors.find((factor) => factor.type === 'totp')?.code;
+
+  it.each([6, 8] as const)('draws %i boxes when the server says the authenticator code has %i digits', async (digits) => {
+    const { open, view, status } = renderProvider(digits);
+    const { answer } = await open(['totp', 'email_otp']);
+
+    await vi.waitFor(() => expect(totpCode(view)).toEqual(expect.objectContaining({ entry: 'boxes', maxLength: digits })));
+    expect(status).toHaveBeenCalledTimes(1);
+    act(() => view().onCancel());
+    await expect(answer).resolves.toEqual({ type: 'cancel' });
+  });
+
+  it('keeps the text field capped at eight when the status read fails', async () => {
+    const { open, view, status } = renderProvider('fails');
+    const { answer } = await open(['totp']);
+
+    await vi.waitFor(() => expect(status).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(totpCode(view)).toEqual(expect.objectContaining({ entry: 'text', maxLength: 8 }));
+    act(() => view().onCancel());
+    await expect(answer).resolves.toEqual({ type: 'cancel' });
+  });
+
+  it('does not read the status when no authenticator is offered', async () => {
+    const { open, view, status } = renderProvider(8);
+    const { answer } = await open(['email_otp', 'sms_otp']);
+
+    expect(status).not.toHaveBeenCalled();
+    act(() => view().onCancel());
+    await expect(answer).resolves.toEqual({ type: 'cancel' });
   });
 });

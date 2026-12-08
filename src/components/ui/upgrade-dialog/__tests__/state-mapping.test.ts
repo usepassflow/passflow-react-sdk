@@ -16,20 +16,44 @@ import { twoFactorSignInMethodLabels } from '@/utils/auth-error';
 import { UpgradeRedirectFailedError } from '@/utils/upgrade-redirect';
 import { toDialogFactors, UPGRADE_FACTOR_CODE_CONTRACTS, upgradeRateLimitedMessage } from '../state-mapping';
 
-const codeLength = (type: 'totp' | 'email_otp' | 'sms_otp' | 'recovery_codes') => {
-  const [factor] = toDialogFactors([{ type, input: 'code' }]);
-  return factor?.input === 'code' ? factor.code.maxLength : undefined;
+const codeContract = (type: 'totp' | 'email_otp' | 'sms_otp' | 'recovery_codes', totpDigits?: number) => {
+  const [factor] = toDialogFactors([{ type, input: 'code' }], undefined, totpDigits);
+  return factor?.input === 'code' ? factor.code : undefined;
 };
+const codeLength = (type: 'totp' | 'email_otp' | 'sms_otp' | 'recovery_codes', totpDigits?: number) =>
+  codeContract(type, totpDigits)?.maxLength;
 
 describe('step-up code contracts', () => {
-  it('lets an authenticator code be eight digits', () => {
-    expect(codeLength('totp')).toBe(8);
-    expect(UPGRADE_FACTOR_CODE_CONTRACTS.totp.maxLength).toBe(8);
+  it('draws one box per digit of an authenticator code, as many as the server says', () => {
+    expect(codeContract('totp', 8)).toMatchObject({ entry: 'boxes', maxLength: 8 });
+    expect(codeContract('totp', 6)).toMatchObject({ entry: 'boxes', maxLength: 6 });
   });
 
-  it('keeps emailed and texted codes at six digits', () => {
-    expect(codeLength('email_otp')).toBe(6);
-    expect(codeLength('sms_otp')).toBe(6);
+  it('keeps an authenticator code of unknown length in a text field capped at eight', () => {
+    expect(codeContract('totp')).toMatchObject({ entry: 'text', maxLength: 8, inputMode: 'numeric' });
+    expect(UPGRADE_FACTOR_CODE_CONTRACTS.totp).toMatchObject({ entry: 'text', maxLength: 8 });
+  });
+
+  it('draws emailed and texted codes as six boxes', () => {
+    for (const type of ['email_otp', 'sms_otp'] as const) {
+      expect(codeContract(type)).toMatchObject({ entry: 'boxes', maxLength: 6 });
+      expect(codeContract(type, 8)).toMatchObject({ entry: 'boxes', maxLength: 6 });
+    }
+  });
+
+  it('asks for a recovery code in a text field', () => {
+    expect(codeContract('recovery_codes', 8)).toMatchObject({ entry: 'text', maxLength: 16 });
+  });
+
+  it('gives the authenticator digit count to the dialog state', () => {
+    const input = challengeInput('totp');
+    const totpCode = (totpDigits?: number) => {
+      const totp = mapChallenge({ ...input, totpDigits }).factors.find((factor) => factor.type === 'totp');
+      return totp?.input === 'code' ? totp.code : undefined;
+    };
+    expect(totpCode(8)).toMatchObject({ entry: 'boxes', maxLength: 8 });
+    expect(totpCode(6)).toMatchObject({ entry: 'boxes', maxLength: 6 });
+    expect(totpCode()).toMatchObject({ entry: 'text', maxLength: 8 });
   });
 
   it('keeps every one-time code numeric', () => {

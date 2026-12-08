@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.58.2] - 2026-12-08
+
+Needs `@passflow/core` 0.53.0.
+
+### Fixed
+
+- **The step-up dialog asks for one-time codes in code boxes, as sign-in does.** "Extra verification required" asked for the authenticator, emailed and texted codes in a plain text field. Emailed and texted codes now get six boxes. An authenticator code gets one box per digit when its length is known: the dialog reads the user's 2FA status (`totp_digits`) once an authenticator is offered. Verify waits for the whole code. While the length is not known, for example on the hosted step-up, the authenticator code keeps the text field, which takes up to eight digits, so no one is locked out by a guessed length. Recovery codes keep their text field. `FieldOtp` takes a `testId`, and the step-up code contract says which field to draw (`entry: 'boxes' | 'text'`).
+
 ## [0.58.1] - 2026-12-08
 
 Needs `@passflow/core` 0.53.0.
