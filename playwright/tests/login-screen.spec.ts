@@ -41,48 +41,54 @@ const openStory = async (page: Page, id: string, theme?: 'Light' | 'Dark') => {
 const auditStory = (page: Page) => new AxeBuilder({ page }).include('#storybook-root').analyze();
 
 test.describe('LoginScreen Storybook catalog', () => {
-  test('renders and audits every catalogued state', async ({ page, request }) => {
-    // REQ-18: allow index loading first; below, budget each catalogued story independently.
-    test.setTimeout(60_000);
-    const response = await request.get(`${storybookUrl}/index.json`);
-    expect(response.ok()).toBe(true);
+  // The catalogue is audited in parts. One test over every story records a trace so large that saving it outlasts the
+  // time a test gets to finish after its last step.
+  const CATALOG_PARTS = 8;
+  for (let part = 0; part < CATALOG_PARTS; part += 1) {
+    test(`renders and audits every catalogued state (part ${part + 1} of ${CATALOG_PARTS})`, async ({ page, request }) => {
+      // REQ-18: allow index loading first; below, budget each catalogued story independently.
+      test.setTimeout(60_000);
+      const response = await request.get(`${storybookUrl}/index.json`);
+      expect(response.ok()).toBe(true);
 
-    const index = (await response.json()) as StoryIndex;
-    const stories = Object.values(index.entries)
-      .filter((entry) => entry.type === 'story' && entry.title === storyTitle)
-      .sort((left, right) => left.name.localeCompare(right.name));
+      const index = (await response.json()) as StoryIndex;
+      const catalog = Object.values(index.entries)
+        .filter((entry) => entry.type === 'story' && entry.title === storyTitle)
+        .sort((left, right) => left.name.localeCompare(right.name));
 
-    expect(stories.length).toBeGreaterThanOrEqual(76);
-    // Render + axe can compete with parallel workers. Grow with the catalog, not a fixed 120 s.
-    test.setTimeout(60_000 + stories.length * 10_000);
+      expect(catalog.length).toBeGreaterThanOrEqual(76);
+      const stories = catalog.filter((_, position) => position % CATALOG_PARTS === part);
+      // Render + axe can compete with parallel workers. Grow with the catalog, not a fixed 120 s.
+      test.setTimeout(60_000 + stories.length * 10_000);
 
-    for (const story of stories) {
-      await test.step(story.name, async () => {
-        const runtimeErrors: string[] = [];
-        const handlePageError = (error: Error) => runtimeErrors.push(error.message);
-        const handleConsole = (message: { type: () => string; text: () => string }) => {
-          if (message.type() === 'error') runtimeErrors.push(message.text());
-        };
+      for (const story of stories) {
+        await test.step(story.name, async () => {
+          const runtimeErrors: string[] = [];
+          const handlePageError = (error: Error) => runtimeErrors.push(error.message);
+          const handleConsole = (message: { type: () => string; text: () => string }) => {
+            if (message.type() === 'error') runtimeErrors.push(message.text());
+          };
 
-        page.on('pageerror', handlePageError);
-        page.on('console', handleConsole);
+          page.on('pageerror', handlePageError);
+          page.on('console', handleConsole);
 
-        await openStory(page, story.id);
-        const accessibility = await auditStory(page);
+          await openStory(page, story.id);
+          const accessibility = await auditStory(page);
 
-        page.off('pageerror', handlePageError);
-        page.off('console', handleConsole);
+          page.off('pageerror', handlePageError);
+          page.off('console', handleConsole);
 
-        expect(runtimeErrors, `${story.name} emitted browser errors`).toEqual([]);
-        expect(
-          accessibility.violations,
-          `${story.name} has accessibility violations:\n${accessibility.violations
-            .map((violation) => `${violation.id}: ${violation.help}`)
-            .join('\n')}`,
-        ).toEqual([]);
-      });
-    }
-  });
+          expect(runtimeErrors, `${story.name} emitted browser errors`).toEqual([]);
+          expect(
+            accessibility.violations,
+            `${story.name} has accessibility violations:\n${accessibility.violations
+              .map((violation) => `${violation.id}: ${violation.help}`)
+              .join('\n')}`,
+          ).toEqual([]);
+        });
+      }
+    });
+  }
 
   test('preserves the canonical sign-in visual baseline', async ({ page }) => {
     await page.setViewportSize({ width: 715, height: 786 });
