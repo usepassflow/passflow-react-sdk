@@ -8,6 +8,7 @@ import {
   UPGRADE_NO_FACTOR_MESSAGE,
   UPGRADE_REDIRECT_FAILED_DETAIL,
   type UpgradeDialogCodeNotice,
+  type UpgradeFactorCodeContract,
   type UpgradeFactorType,
   upgradeCodeNoticeText,
   upgradeResendErrorMessage,
@@ -41,14 +42,25 @@ describe('step-up code contracts', () => {
     }
   });
 
+  it('still accepts a contract written before entry existed, as a text field', () => {
+    const written: UpgradeFactorCodeContract = {
+      maxLength: 6,
+      inputMode: 'numeric',
+      autoComplete: 'one-time-code',
+      autoCapitalize: 'off',
+    };
+    expect(written.entry === 'boxes').toBe(false);
+  });
+
   it('asks for a recovery code in a text field', () => {
     expect(codeContract('recovery_codes', 8)).toMatchObject({ entry: 'text', maxLength: 16 });
   });
 
-  it('gives the authenticator digit count to the dialog state', () => {
+  it('takes the authenticator digit count from the challenge', () => {
     const input = challengeInput('totp');
     const totpCode = (totpDigits?: number) => {
-      const totp = mapChallenge({ ...input, totpDigits }).factors.find((factor) => factor.type === 'totp');
+      const prompt = { ...input.prompt, challenge: { ...input.prompt.challenge, totpDigits } };
+      const totp = mapChallenge({ ...input, prompt }).factors.find((factor) => factor.type === 'totp');
       return totp?.input === 'code' ? totp.code : undefined;
     };
     expect(totpCode(8)).toMatchObject({ entry: 'boxes', maxLength: 8 });

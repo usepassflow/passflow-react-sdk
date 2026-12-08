@@ -61,26 +61,58 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
   // A refused request for a new code says nothing about the code in the field.
   const codeError = Boolean(error) && errorAbout === 'code';
   const described = [note ? CODE_NOTE_ID : undefined, codeError ? CODE_ERROR_ID : undefined].filter(Boolean).join(' ');
+  const boxes = codeContract?.entry === 'boxes';
 
-  // When the answer about a new code arrives, typing continues in the code field.
-  const wasSending = useRef(false);
+  // As on the emailed-code sign-in screen, the boxes empty when the code in them is spent: a verify that ended with a
+  // wrong code, or a new code that was sent. Compared during render, so the stale code is never drawn beside the news.
+  // A refused or unchanged resend keeps the code, which still works.
+  const [seen, setSeen] = useState({ busy, codeError, notice: codeNotice?.kind });
+  if (seen.busy !== busy || seen.codeError !== codeError || seen.notice !== codeNotice?.kind) {
+    const wrongCode = seen.busy && !busy && codeError;
+    const newCode = codeNotice?.kind === 'resent' && seen.notice !== 'resent';
+    setSeen({ busy, codeError, notice: codeNotice?.kind });
+    if (boxes && (wrongCode || newCode)) setCode('');
+  }
+
+  // The field is locked while a verify or a request for a new code runs; typing continues in it once either ends.
+  const locked = busy || sending;
+  const wasLocked = useRef(false);
   useEffect(() => {
-    if (wasSending.current && !sending) document.getElementById(CODE_FIELD_ID)?.focus();
-    wasSending.current = sending;
-  }, [sending]);
+    if (wasLocked.current && !locked) document.getElementById(CODE_FIELD_ID)?.focus();
+    wasLocked.current = locked;
+  }, [locked]);
+
+  // The last digit submits the code, once: the boxes report a full code again when it is retyped, never twice for one
+  // typing.
+  const autoSubmitted = useRef<string | null>(null);
+
+  const changeCode = (value: string) => {
+    autoSubmitted.current = null;
+    setCode(value);
+  };
 
   const choose = (factor: UpgradeFactorType) => {
-    setCode('');
+    changeCode('');
     onSelectFactor(factor);
+  };
+
+  const submit = (value: string) => {
+    if (!active || busy || sending) return;
+    const trimmed = value.trim();
+    if (needsCode && !(boxes ? trimmed.length === codeContract.maxLength : trimmed.length > 0)) return;
+    onSelectFactor(active.type);
+    onSubmit(needsCode ? trimmed : undefined);
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!active || sending) return;
-    const trimmed = code.trim();
-    if (needsCode && !codeReady) return;
-    onSelectFactor(active.type);
-    onSubmit(needsCode ? trimmed : undefined);
+    submit(code);
+  };
+
+  const handleComplete = (value: string) => {
+    if (autoSubmitted.current === value) return;
+    autoSubmitted.current = value;
+    submit(value);
   };
 
   const handleResend = () => {
@@ -105,7 +137,8 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
               name='upgrade_code'
               length={codeContract.maxLength}
               value={code}
-              onChange={setCode}
+              onChange={changeCode}
+              onComplete={handleComplete}
               state={busy ? 'disabled' : codeError ? 'error' : 'default'}
               label={CODE_LABEL}
               describedBy={described || undefined}
@@ -132,7 +165,7 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
                 aria-invalid={codeError}
                 aria-describedby={described || undefined}
                 data-testid='upgrade-dialog-code'
-                onChange={(event) => setCode(event.target.value)}
+                onChange={(event) => changeCode(event.target.value)}
               />
             </>
           )}

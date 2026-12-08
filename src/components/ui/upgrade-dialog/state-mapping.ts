@@ -26,6 +26,8 @@ export type UpgradeChallengeSnapshot = {
   requiredLevel?: number;
   acrValues?: string;
   maxAge?: number;
+  /** Digits in the user's authenticator code, from the challenge's `totp_digits`. Absent: not known. */
+  totpDigits?: number;
 };
 
 export type UpgradeFactorSnapshot = {
@@ -91,8 +93,6 @@ export type ToDialogStateInput = {
   labels?: UpgradeDialogLabels;
   handlers: UpgradeDialogHandlers;
   testId?: string;
-  /** Digits in the user's authenticator code, as the server gives it (`totp_digits`). Absent: not known. */
-  totpDigits?: number;
 };
 
 /**
@@ -545,7 +545,7 @@ const terminalFromError = (input: ToDialogStateInput, error: unknown): UpgradeDi
  * ceremony with no code to type is `working`; everything else is the challenge.
  */
 export const toDialogState = (input: ToDialogStateInput): UpgradeDialogState => {
-  const { prompt, outcome, ui, labels, handlers, testId, totpDigits } = input;
+  const { prompt, outcome, ui, labels, handlers, testId } = input;
 
   if (outcome) {
     switch (outcome.kind) {
@@ -610,7 +610,7 @@ export const toDialogState = (input: ToDialogStateInput): UpgradeDialogState => 
     };
   }
 
-  const factors = toDialogFactors(prompt.factors, labels, totpDigits);
+  const factors = toDialogFactors(prompt.factors, labels, prompt.challenge.totpDigits);
   const suggested = factors[0];
 
   // Nothing the user holds can answer the prompt. Close answers it as a cancellation, so the caller is not left waiting.

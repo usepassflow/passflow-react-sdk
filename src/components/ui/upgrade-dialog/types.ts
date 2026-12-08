@@ -56,7 +56,8 @@ export type UpgradeFactorCodeContract =
       autoCapitalize: 'off';
     }
   | {
-      entry: 'text';
+      /** Absent reads as `'text'`, so a contract written before `entry` existed keeps its text field. */
+      entry?: 'text';
       /** The longest answer the server can accept for this factor. */
       maxLength: number;
       /** A numeric code gets the numeric keypad; a recovery code is alphanumeric. */
