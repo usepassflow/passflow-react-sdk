@@ -24,27 +24,15 @@ test.afterEach(async ({ page }) => {
 });
 
 async function openStory(page: Page, id: string) {
-  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story`);
+  // Storybook's own audit stays off: two audits cannot run on one page at once.
+  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`);
   await waitForStoryRendered(page);
   return page.locator('#storybook-root');
 }
 
-// Storybook's a11y addon can audit the same frame concurrently. Retry only that
-// transient error and a reloaded frame; real violations still fail.
 async function audit(page: Page) {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    try {
-      const { violations } = await new AxeBuilder({ page }).include('#storybook-root').analyze();
-      expect(violations.map(({ id, help }) => `${id}: ${help}`)).toEqual([]);
-      return;
-    } catch (error) {
-      const transient =
-        error instanceof Error &&
-        (error.message.includes('Axe is already running') || error.message.includes('Execution context was destroyed'));
-      if (!transient || attempt === 4) throw error;
-      await page.waitForTimeout(200);
-    }
-  }
+  const { violations } = await new AxeBuilder({ page }).include('#storybook-root').analyze();
+  expect(violations.map(({ id, help }) => `${id}: ${help}`)).toEqual([]);
 }
 
 test('REQ-4 AntiBotCheck · BuiltinIdle · draws no check', async ({ page }) => {

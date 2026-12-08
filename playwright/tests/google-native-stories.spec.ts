@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { auditStory, waitForStoryRendered } from './storybook.helpers';
 
-const url = (id: string) => `http://localhost:6107/iframe.html?id=${id}&viewMode=story`;
+// Storybook's own audit stays off: two audits cannot run on one page at once.
+const url = (id: string) => `http://localhost:6107/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`;
 const two = ['google', 'facebook'];
 const many = [...two, 'github', 'microsoft'];
 for (const [story, providers, state] of [

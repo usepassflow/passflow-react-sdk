@@ -5,7 +5,8 @@ import { waitForStoryRendered } from './storybook.helpers';
 
 const message = 'We sent a code to a***@example.com.';
 const openStory = async (page: Page, story: string) => {
-  await page.goto(`http://localhost:6107/iframe.html?id=components-loginscreen--${story}&viewMode=story`);
+  // Storybook's own audit stays off: two audits cannot run on one page at once.
+  await page.goto(`http://localhost:6107/iframe.html?id=components-loginscreen--${story}&viewMode=story&globals=a11y.manual:!true`);
   await waitForStoryRendered(page);
   await expect(page.locator('#storybook-root')).not.toBeEmpty();
   await expect(page.locator('html')).toHaveClass(/storybook-passflow-(light|dark|brand)/);
@@ -14,24 +15,7 @@ const openStory = async (page: Page, story: string) => {
       !(animation instanceof CSSTransition) || animation.playState !== 'running'));
 };
 
-// Storybook's a11y addon can audit the same frame concurrently. Match the
-// catalog spec's bounded retry for transient audit/reload errors only.
-const auditStory = async (page: Page) => {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    try {
-      return await new AxeBuilder({ page }).include('#storybook-root').analyze();
-    } catch (error) {
-      const isTransientStorybookReload =
-        error instanceof Error &&
-        (error.message.includes('Axe is already running') || error.message.includes('Execution context was destroyed'));
-      if (!isTransientStorybookReload || attempt === 4) throw error;
-      await expect(page.locator('#storybook-root')).toBeVisible();
-      await page.waitForTimeout(200);
-    }
-  }
-
-  throw new Error('Unable to audit the Storybook state');
-};
+const auditStory = (page: Page) => new AxeBuilder({ page }).include('#storybook-root').analyze();
 
 const states = [
   ['EmailCodeEntry', 'email-code-entry'],

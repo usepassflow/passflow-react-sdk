@@ -14,7 +14,8 @@ const settleTheme = async (page: Page) => {
 };
 
 const openStory = async (page: Page, id: string, query = '') => {
-  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story${query}`);
+  // Storybook's own audit stays off: two audits cannot run on one page at once.
+  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true${query}`);
   await waitForStoryRendered(page);
   await settleTheme(page);
 };

@@ -10,7 +10,8 @@ const emailHint = 'Signing in as h***@example.com';
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 
 const openStory = async (page: Page, id: string) => {
-  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story`);
+  // Storybook's own audit stays off: two audits cannot run on one page at once.
+  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`);
   await waitForStoryRendered(page);
   await expect(page.locator('#storybook-root')).not.toBeEmpty();
 };

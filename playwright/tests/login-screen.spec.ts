@@ -19,7 +19,8 @@ type StoryIndex = {
 };
 
 const openStory = async (page: Page, id: string) => {
-  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story`);
+  // Storybook's own audit stays off: it would run during the test's checks, and two audits cannot run on one page at once.
+  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`);
   await waitForStoryRendered(page);
   const storyRoot = page.locator('#storybook-root');
   await expect(storyRoot).toBeVisible();
@@ -36,22 +37,7 @@ const openStory = async (page: Page, id: string) => {
   return storyRoot;
 };
 
-const auditStory = async (page: Page) => {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    try {
-      return await new AxeBuilder({ page }).include('#storybook-root').analyze();
-    } catch (error) {
-      const isTransientStorybookReload =
-        error instanceof Error &&
-        (error.message.includes('Axe is already running') || error.message.includes('Execution context was destroyed'));
-      if (!isTransientStorybookReload || attempt === 4) throw error;
-      await expect(page.locator('#storybook-root')).toBeVisible();
-      await page.waitForTimeout(200);
-    }
-  }
-
-  throw new Error('Unable to audit the Storybook state');
-};
+const auditStory = (page: Page) => new AxeBuilder({ page }).include('#storybook-root').analyze();
 
 test.describe('LoginScreen Storybook catalog', () => {
   test('renders and audits every catalogued state', async ({ page, request }) => {

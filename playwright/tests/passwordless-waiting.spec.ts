@@ -124,7 +124,9 @@ for (const destination of ['redirect', 'success', '2fa'] as const) {
       // Success is observable as a terminal screen and applied session; wording is not a new contract.
       await expect(page.getByText(WAITING_COPY, { exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Resend email/ })).toHaveCount(0);
-      await expect.poll(() => page.evaluate(() => localStorage.getItem('access'))).toBe(response.access_token);
+      // The app stores the session, then goes to its default address.
+      await expect(page.getByRole('heading', { name: 'Authentication complete' })).toBeVisible();
+      expect(await page.evaluate(() => localStorage.getItem('access'))).toBe(response.access_token);
     }
   });
 }

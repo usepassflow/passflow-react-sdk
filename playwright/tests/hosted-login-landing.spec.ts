@@ -339,15 +339,28 @@ test('an OIDC sign-in that the provider already redirected is not checked or red
     checks += 1;
     await route.abort('failed');
   });
-  // A slow relying party: the page is still here while its navigation is under way.
+  // A slow relying party: the page is still here while its navigation is under way, until the test lets it answer.
+  let reachParent: () => void = () => undefined;
+  const parentReached = new Promise<void>((resolve) => {
+    reachParent = resolve;
+  });
+  let answerParent: () => void = () => undefined;
+  const parentAnswered = new Promise<void>((resolve) => {
+    answerParent = resolve;
+  });
   await page.route(`${parent}**`, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    reachParent();
+    await parentAnswered;
     await route.fulfill({ contentType: 'text/html', body: '<h1>Relying party</h1>' });
   });
   await page.route('**/auth/passwordless/complete', (route) => route.fulfill({ json: { ...tokens(), redirect_url: parent } }));
   await page.goto(
     `${appOrigin}/hosted/verify-challenge-otp?appid=${STARTED_ON}&app_id=${STARTED_ON}&challenge_id=row&otp=123456&parent_challenge_id=parent-row`,
   );
+  // The page went to the relying party without a check first, and sends none while that navigation is held.
+  await parentReached;
+  expect(checks).toBe(0);
+  answerParent();
   await expect(page.getByRole('heading', { name: 'Relying party' })).toBeVisible();
   expect(new URL(page.url()).hash).toBe('');
   expect(checks).toBe(0);

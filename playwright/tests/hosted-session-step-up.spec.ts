@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { waitForRequestsSoFar } from './network.helpers';
 import { appOrigin, setupPasswordless } from './passwordless-approval.helpers';
 
 // The hosted login page under an OIDC parent: the session exchange answers 403 with the server's challenge body, and
@@ -27,25 +28,23 @@ const onHostedLogin = async (
   await page.route(`**/oidc/requests/${parent}`, (route) =>
     route.fulfill({ json: { request_id: parent, app_name: 'Acme Portal', redirect_uri: callback, state: 'rp-state' } }),
   );
-  let refused: () => void = () => undefined;
-  const refusalSent = new Promise<void>((resolve) => {
-    refused = resolve;
+  let releaseSettings: () => void = () => undefined;
+  const settingsReleased = new Promise<void>((resolve) => {
+    releaseSettings = resolve;
   });
   if (options.settingsAfterRefusal) {
-    // The app's settings answer after the refusal, while the step-up dialog is open, and change a field core reads.
+    // The app's settings answer when the test releases them, while the step-up dialog is open, and change a field
+    // core reads.
     await page.route('**/app/settings', async (route) => {
-      await refusalSent;
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await settingsReleased;
       await route.fallback();
     });
   }
   let exchanges = 0;
   await page.route('**/auth/session/exchange', async (route) => {
     exchanges += 1;
-    if (exchanges === 1) {
-      await route.fulfill({ status: 403, json: { error: 'upgrade_required', ...refusal } });
-      refused();
-    } else await route.fulfill(retry);
+    if (exchanges === 1) await route.fulfill({ status: 403, json: { error: 'upgrade_required', ...refusal } });
+    else await route.fulfill(retry);
   });
   const stepUps: string[] = [];
   await page.route('**/auth/session/upgrade**', (route) => {
@@ -58,7 +57,7 @@ const onHostedLogin = async (
     await route.fulfill({ contentType: 'text/html', body: '<h1>Relying party</h1>' });
   });
   await page.goto(`${appOrigin}/hosted/signin?appid=${appId}&parent_challenge_id=${parent}`);
-  return { exchanges: () => exchanges, stepUps, landings };
+  return { exchanges: () => exchanges, stepUps, landings, releaseSettings };
 };
 
 const dialog = (page: Page) => page.getByTestId('upgrade-dialog');
@@ -85,7 +84,7 @@ test('(b) a level no factor of this account reaches shows why: no chooser, no fo
   await expect(page.getByText(unsatisfiableCopy, { exact: true })).toBeVisible();
   await expectNoChooser(page);
   await expect(signInForm(page)).toHaveCount(0);
-  await page.waitForTimeout(300);
+  await waitForRequestsSoFar(page);
   expect(hosted.stepUps).toEqual([]);
   expect(hosted.exchanges()).toBe(1);
   expect(hosted.landings).toEqual([]);
@@ -115,7 +114,12 @@ test('the step-up dialog stays open when the app settings arrive after the refus
   );
 
   await expect(dialog(page)).toBeVisible();
-  await page.waitForTimeout(500);
+  // The page reads the password policy once the app's settings are in, and applies both together.
+  const policyRead = page.waitForResponse('**/settings/password');
+  hosted.releaseSettings();
+  await policyRead;
+  // The settings may still be on their way into the page here. The fill and the submit below run on the dialog, so a
+  // dialog the new settings closed fails them.
   await expect(dialog(page)).toBeVisible();
   expect(hosted.landings).toEqual([]);
   await dialog(page).getByTestId('upgrade-dialog-code').fill('123456');
@@ -134,7 +138,7 @@ test('(d) an older server that names no factor is sign-in required: the form, ne
 
   await expect(signInForm(page)).toBeVisible();
   await expectNoChooser(page);
-  await page.waitForTimeout(300);
+  await waitForRequestsSoFar(page);
   expect(hosted.landings).toEqual([]);
   expect(page.url()).not.toContain('unmet_authentication_requirements');
   expect(hosted.exchanges()).toBe(1);
@@ -151,7 +155,7 @@ test('a rate-limited step-up says how long to wait, with no form and nothing to 
   await expect(page.getByText('Too many attempts. Try again in 30 seconds.', { exact: true })).toBeVisible();
   await expectNoChooser(page);
   await expect(signInForm(page)).toHaveCount(0);
-  await page.waitForTimeout(300);
+  await waitForRequestsSoFar(page);
   expect(hosted.exchanges()).toBe(1);
   expect(hosted.landings).toEqual([]);
 });

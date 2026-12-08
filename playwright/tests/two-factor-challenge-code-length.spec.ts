@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { jwt } from './email-verification.helpers';
 import { appOrigin, corsHeaders } from './enrollment-contract.helpers';
+import { waitForRequestsSoFar } from './network.helpers';
 
 // An app's own page with the SDK's TwoFactorChallenge (src/dev-two-factor-challenge.tsx): the challenge names the
 // authenticator's code length, and the code field, Verify and the auto-submit follow it.
@@ -9,10 +10,14 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 
 const challengeUrl = `${appOrigin}/two-factor-challenge`;
 
+// Any URL on the API's origin, seen when the page reads the challenge.
+let api = '';
+
 const challengeApi = async (page: Page, challenge: Record<string, unknown>) => {
   const verified: string[] = [];
   await page.route('**/v2/auth/2fa/**', async (route: Route) => {
     const request = route.request();
+    api = request.url();
     if (request.method() === 'OPTIONS') {
       await route.fulfill({
         status: 204,
@@ -47,8 +52,16 @@ const challengeApi = async (page: Page, challenge: Record<string, unknown>) => {
 const codeField = (page: Page) => page.getByRole('textbox', { name: 'Enter the verification code' });
 const boxes = (page: Page) => page.locator('.passflow-field-otp-slots .passflow-field-otp');
 const verifyButton = (page: Page) => page.getByRole('button', { name: 'Verify', exact: true });
-// Longer than the form's auto-submit delay.
-const pastAutoSubmitDelay = (page: Page) => page.waitForTimeout(400);
+// The form submits a full code a short delay after its last digit. These tests hold the page's clock, so the delay
+// passes only when they run the clock past it.
+const holdClock = async (page: Page) => {
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+};
+const pastAutoSubmitDelay = async (page: Page) => {
+  await page.clock.runFor(400);
+  await waitForRequestsSoFar(page, api);
+};
 
 test('a challenge with no code length shows six boxes', async ({ page }) => {
   await challengeApi(page, {});
@@ -85,6 +98,7 @@ test('Verify stays disabled until all eight digits are in', async ({ page }) => 
 
 test('a full code submits by itself, once, and six digits do not', async ({ page }) => {
   const verified = await challengeApi(page, { totp_digits: 8 });
+  await holdClock(page);
   await page.goto(challengeUrl);
 
   await codeField(page).pressSequentially('123456');
@@ -92,6 +106,7 @@ test('a full code submits by itself, once, and six digits do not', async ({ page
   expect(verified).toEqual([]);
 
   await codeField(page).pressSequentially('78');
+  await pastAutoSubmitDelay(page);
   await expect(page.getByText('Signed in', { exact: true })).toBeVisible();
   await pastAutoSubmitDelay(page);
   expect(verified).toEqual(['12345678']);
@@ -99,13 +114,14 @@ test('a full code submits by itself, once, and six digits do not', async ({ page
 
 test('a code completed twice within the delay submits only the last one', async ({ page }) => {
   const verified = await challengeApi(page, { totp_digits: 8 });
+  await holdClock(page);
   await page.goto(challengeUrl);
 
   await codeField(page).fill('12345678');
   await page.keyboard.press('Backspace');
   await page.keyboard.press('9');
 
-  await expect(page.getByText('Signed in', { exact: true })).toBeVisible();
   await pastAutoSubmitDelay(page);
+  await expect(page.getByText('Signed in', { exact: true })).toBeVisible();
   expect(verified).toEqual(['12345679']);
 });

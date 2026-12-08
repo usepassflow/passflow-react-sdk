@@ -46,36 +46,14 @@ const approvalForms = new Set([
   'PasswordlessApprovalBusy',
 ]);
 
-// Storybook may already be auditing or replacing its iframe. Retry only those
-// transient audit errors; unexpected errors and real violations still fail.
-const auditStory = async (page: Page) => {
-  let audit: Awaited<ReturnType<AxeBuilder['analyze']>> | undefined;
-  await expect
-    .poll(
-      async () => {
-        try {
-          audit = await new AxeBuilder({ page }).analyze();
-          return true;
-        } catch (error) {
-          const transient =
-            error instanceof Error &&
-            (error.message.includes('Axe is already running') || error.message.includes('Execution context was destroyed'));
-          if (!transient) throw error;
-          return false;
-        }
-      },
-      { timeout: 5_000, intervals: [200], message: 'Storybook accessibility audit completes' },
-    )
-    .toBe(true);
-  if (!audit) throw new Error('Unable to audit the Storybook state');
-  return audit;
-};
+const auditStory = (page: Page) => new AxeBuilder({ page }).analyze();
 
 // TEST-16 / REQ-16: one named behavioural + axe case per new exported story.
 for (const [story, message] of Object.entries(messages)) {
   test(`REQ-16 LoginScreen · ${story} · renders its supported state accessibly`, async ({ page }) => {
     const kebab = story.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
-    await page.goto(`http://localhost:6107/iframe.html?id=components-loginscreen--${kebab}&viewMode=story`);
+    // Storybook's own audit stays off: two audits cannot run on one page at once.
+    await page.goto(`http://localhost:6107/iframe.html?id=components-loginscreen--${kebab}&viewMode=story&globals=a11y.manual:!true`);
     await waitForStoryRendered(page);
     await expect(page.getByText(message, { exact: !story.startsWith('PasswordlessWaiting') })).toBeVisible();
 
