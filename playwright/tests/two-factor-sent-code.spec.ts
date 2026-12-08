@@ -19,7 +19,7 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 const emailNote = 'We sent a code to j***@e***.com. It expires in 5 minutes.';
 const textNote = 'We sent a code to ***-***-1234. It expires in 3 minutes.';
 const quotaCopy = "You've reached this month's limit of text messages. Use another way to sign in, or try again next month.";
-const wrongSentCopy = "That code isn't right. Check the code we sent and try again.";
+const wrongSentCopy = 'Wrong code. Check the code we sent and try again.';
 const expiredCopy = 'This code no longer works. Send a new code.';
 
 const code = (page: Page) => page.getByRole('textbox', { name: 'Verification code', exact: true });

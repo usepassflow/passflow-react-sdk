@@ -16,6 +16,9 @@ export async function waitForStoryRendered(page: Page) {
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => !(animation instanceof CSSTransition) || animation.playState !== 'running'),
   );
+  // Text is laid out in the fallback font until the web font arrives, and its width changes by a fraction of a pixel
+  // when it does: a size or position read before that differs from one read after.
+  await page.evaluate(() => document.fonts.ready);
 }
 
 /**

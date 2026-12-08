@@ -17,7 +17,7 @@ export const pushApprovalInvalidMessage = "This link isn't valid.";
 
 /** The form's error after a wrong number, with the tries left. */
 export const pushApprovalWrongNumberMessage = (attemptsLeft: number): string =>
-  `That number doesn't match. ${attemptsLeft} ${attemptsLeft === 1 ? 'try' : 'tries'} left.`;
+  `Wrong number. ${attemptsLeft} ${attemptsLeft === 1 ? 'try' : 'tries'} left.`;
 
 /** The message for a request answered before this browser's answer. */
 export const pushApprovalDecidedMessage = (state?: 'approved' | 'denied'): string => {

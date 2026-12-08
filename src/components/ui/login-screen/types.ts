@@ -95,6 +95,8 @@ export type LoginCredentialsState = {
   testId?: string;
   primaryTestId?: string;
   notice?: LoginScreenNotice;
+  /** `card` makes the actions as wide as the card above them, for a screen whose notice is that wide. Default `button`. */
+  actionWidth?: 'button' | 'card';
   forgotPassword?: {
     to: string;
     getSearch?: (method: DefaultMethod | null) => string;

@@ -622,8 +622,7 @@ export const toDialogState = (input: ToDialogStateInput): UpgradeDialogState => 
     reason: CHALLENGE_REASON,
     busy,
     error:
-      ui?.resendError ??
-      (previousKind === 'rejected' ? errorMessage(prompt.previousError, 'That code was not accepted. Try again.') : null),
+      ui?.resendError ?? (previousKind === 'rejected' ? errorMessage(prompt.previousError, 'Wrong code. Try again.') : null),
     errorAbout: ui?.resendError ? 'resend' : 'code',
     showAlternatives: ui?.showAlternatives === true,
     testId,

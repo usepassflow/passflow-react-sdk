@@ -381,7 +381,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
               {formAlert}
             </LoginCard>
 
-            <LoginActionStack>
+            <LoginActionStack width={state.actionWidth}>
               {hasPassword && state.onPassword ? (
                 <Button
                   size='big'
@@ -430,7 +430,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         {showStandalonePasskey ? (
           <>
             {formAlert}
-            {passkeyAction ? <LoginActionStack>{passkeyAction}</LoginActionStack> : null}
+            {passkeyAction ? <LoginActionStack width={state.actionWidth}>{passkeyAction}</LoginActionStack> : null}
           </>
         ) : null}
 

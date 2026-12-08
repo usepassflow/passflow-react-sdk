@@ -152,7 +152,7 @@ test.describe('REQ-1 FieldOtp Storybook catalog and behaviour', () => {
 
     await expect(input).toHaveAttribute('aria-invalid', 'true');
     await expect(input).toHaveAttribute('aria-describedby', 'field-otp-story-error');
-    await expect(page.locator('#field-otp-story-error')).toHaveText('That code is not valid. Check it and try again.');
+    await expect(page.locator('#field-otp-story-error')).toHaveText('Wrong code. Try again.');
   });
 
   test('TEST-5 REQ-1.8 FieldOtp · Disabled · disables the input and rejects typing', async ({ page }) => {

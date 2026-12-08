@@ -28,7 +28,7 @@ const sentSms = {
   expiresAt: '2099-11-04T17:12:00Z',
   resent: false,
 } as const;
-const wrongCode = new UpgradeTransportError({ kind: 'wrong_code', message: 'That code was not accepted. Try again.' });
+const wrongCode = new UpgradeTransportError({ kind: 'wrong_code', message: 'Wrong code. Try again.' });
 
 type PromptOptions = Pick<UpgradePromptRequest, 'codeSent' | 'previousError'>;
 

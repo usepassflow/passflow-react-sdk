@@ -175,7 +175,7 @@ export const OldServer: Story = {
       scopes: [
         { scope: 'openid', label: 'Sign in', description: 'Confirm your identity', granted: true },
         { scope: 'email', label: 'Email', description: 'View your email address', granted: true },
-        { scope: 'offline_access', label: 'Offline access', description: 'Stay signed in (refresh tokens)', granted: true },
+        { scope: 'offline_access', label: 'Offline access', description: 'Stay signed in', granted: true },
         { scope: 'mcp', label: 'mcp', granted: true },
       ],
     },

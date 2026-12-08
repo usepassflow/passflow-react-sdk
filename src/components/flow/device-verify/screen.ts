@@ -75,13 +75,12 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
     return {
       chrome: {
         title: device.info?.app_name ? `You're signed in to ${device.info.app_name}` : "You're signed in",
-        subtitle: "Head back to your terminal — it's ready to go.",
+        subtitle: 'Go back to your terminal.',
       },
       state: {
         kind: 'status',
         tone: 'success',
-        message: 'This device is approved',
-        detail: 'You can close this page.',
+        message: 'You can close this page.',
         testId: device.info?.mode === 'passkey' ? 'device-auto-passkey-done' : 'device-done',
       },
     };
@@ -91,13 +90,12 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
     const error = device.error ?? deviceErrorOfType('mode_disabled');
     return {
       chrome: {
-        title: "Sign-in isn't available this way",
+        title: 'Sign-in stopped',
       },
       state: {
         kind: 'status',
         tone: 'disabled',
         message: error.message,
-        detail: 'Nothing was approved, and nothing was sent to the device that showed you this code.',
         testId: 'device-mode-disabled',
       },
     };
@@ -107,7 +105,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
     const error = device.error ?? deviceErrorOfType('generic');
     return {
       chrome: {
-        title: "That didn't work",
+        title: 'Sign-in stopped',
       },
       state: {
         kind: 'status',
@@ -149,17 +147,17 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
     return {
       chrome: {
         title: `Sign in to ${device.info.app_name}`,
-        subtitle: 'Confirm with your passkey to finish this device sign-in.',
+        subtitle: 'Use your passkey to finish signing in.',
       },
       state: {
         kind: 'passkey-progress',
         working,
         ...(waitsForUser && { onAction: () => void device.confirmWithPasskey() }),
         message: device.error
-          ? "Passkey sign-in couldn't continue."
+          ? 'Sign-in stopped.'
           : waitsForUser
             ? 'Complete the check below, then continue with your passkey.'
-            : 'Waiting for your passkey — follow the prompt on your device.',
+            : 'Waiting for your passkey…',
         error: device.error?.message,
         recoverable: device.error?.isRecoverable,
         testId: 'device-auto-passkey',
@@ -208,6 +206,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
         methods,
         passwordPolicy: null,
         notice,
+        actionWidth: 'card',
         busy,
         error: toCredentialsError(device.error),
         primaryLabel: busy ? 'Signing in…' : 'Sign In',
@@ -231,6 +230,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
       methods,
       passwordPolicy: null,
       notice,
+      actionWidth: 'card',
       busy,
       error: toCredentialsError(device.error),
       primaryLabel: busy ? 'Approving…' : 'Approve',

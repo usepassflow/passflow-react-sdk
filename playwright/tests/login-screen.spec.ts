@@ -41,48 +41,54 @@ const openStory = async (page: Page, id: string, theme?: 'Light' | 'Dark') => {
 const auditStory = (page: Page) => new AxeBuilder({ page }).include('#storybook-root').analyze();
 
 test.describe('LoginScreen Storybook catalog', () => {
-  test('renders and audits every catalogued state', async ({ page, request }) => {
-    // REQ-18: allow index loading first; below, budget each catalogued story independently.
-    test.setTimeout(60_000);
-    const response = await request.get(`${storybookUrl}/index.json`);
-    expect(response.ok()).toBe(true);
+  // The catalogue is audited in parts. One test over every story records a trace so large that saving it outlasts the
+  // time a test gets to finish after its last step.
+  const CATALOG_PARTS = 8;
+  for (let part = 0; part < CATALOG_PARTS; part += 1) {
+    test(`renders and audits every catalogued state (part ${part + 1} of ${CATALOG_PARTS})`, async ({ page, request }) => {
+      // REQ-18: allow index loading first; below, budget each catalogued story independently.
+      test.setTimeout(60_000);
+      const response = await request.get(`${storybookUrl}/index.json`);
+      expect(response.ok()).toBe(true);
 
-    const index = (await response.json()) as StoryIndex;
-    const stories = Object.values(index.entries)
-      .filter((entry) => entry.type === 'story' && entry.title === storyTitle)
-      .sort((left, right) => left.name.localeCompare(right.name));
+      const index = (await response.json()) as StoryIndex;
+      const catalog = Object.values(index.entries)
+        .filter((entry) => entry.type === 'story' && entry.title === storyTitle)
+        .sort((left, right) => left.name.localeCompare(right.name));
 
-    expect(stories.length).toBeGreaterThanOrEqual(76);
-    // Render + axe can compete with parallel workers. Grow with the catalog, not a fixed 120 s.
-    test.setTimeout(60_000 + stories.length * 10_000);
+      expect(catalog.length).toBeGreaterThanOrEqual(76);
+      const stories = catalog.filter((_, position) => position % CATALOG_PARTS === part);
+      // Render + axe can compete with parallel workers. Grow with the catalog, not a fixed 120 s.
+      test.setTimeout(60_000 + stories.length * 10_000);
 
-    for (const story of stories) {
-      await test.step(story.name, async () => {
-        const runtimeErrors: string[] = [];
-        const handlePageError = (error: Error) => runtimeErrors.push(error.message);
-        const handleConsole = (message: { type: () => string; text: () => string }) => {
-          if (message.type() === 'error') runtimeErrors.push(message.text());
-        };
+      for (const story of stories) {
+        await test.step(story.name, async () => {
+          const runtimeErrors: string[] = [];
+          const handlePageError = (error: Error) => runtimeErrors.push(error.message);
+          const handleConsole = (message: { type: () => string; text: () => string }) => {
+            if (message.type() === 'error') runtimeErrors.push(message.text());
+          };
 
-        page.on('pageerror', handlePageError);
-        page.on('console', handleConsole);
+          page.on('pageerror', handlePageError);
+          page.on('console', handleConsole);
 
-        await openStory(page, story.id);
-        const accessibility = await auditStory(page);
+          await openStory(page, story.id);
+          const accessibility = await auditStory(page);
 
-        page.off('pageerror', handlePageError);
-        page.off('console', handleConsole);
+          page.off('pageerror', handlePageError);
+          page.off('console', handleConsole);
 
-        expect(runtimeErrors, `${story.name} emitted browser errors`).toEqual([]);
-        expect(
-          accessibility.violations,
-          `${story.name} has accessibility violations:\n${accessibility.violations
-            .map((violation) => `${violation.id}: ${violation.help}`)
-            .join('\n')}`,
-        ).toEqual([]);
-      });
-    }
-  });
+          expect(runtimeErrors, `${story.name} emitted browser errors`).toEqual([]);
+          expect(
+            accessibility.violations,
+            `${story.name} has accessibility violations:\n${accessibility.violations
+              .map((violation) => `${violation.id}: ${violation.help}`)
+              .join('\n')}`,
+          ).toEqual([]);
+        });
+      }
+    });
+  }
 
   test('preserves the canonical sign-in visual baseline', async ({ page }) => {
     await page.setViewportSize({ width: 715, height: 786 });
@@ -128,7 +134,7 @@ test.describe('LoginScreen Storybook catalog', () => {
   });
 
   for (const { id, name } of [
-    { id: 'components-loginscreen--cli-auth-pending', name: 'Authenticate with Passkey' },
+    { id: 'components-loginscreen--cli-auth-pending', name: 'Sign In with a Passkey' },
     { id: 'components-loginscreen--device-passkey-recoverable-error', name: 'Try again' },
   ]) {
     for (const theme of ['Light', 'Dark'] as const) {
@@ -427,10 +433,10 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expect(page.getByText('To Passflow by Madappgang')).toHaveCount(0);
 
     await openStory(page, 'components-loginscreen--device-passkey-unsupported');
-    await expect(page.getByText("Passkey sign-in couldn't continue.")).toBeVisible();
-    await expect(page.getByText('Waiting for your passkey — follow the prompt on your device.')).toHaveCount(0);
-    await expect(page.getByRole('alert')).toContainText("This device can't use a passkey to sign in here");
-    await expect(page.getByRole('alert')).toContainText('return to the app that asked you to sign in and start again');
+    await expect(page.getByText('Sign-in stopped.')).toBeVisible();
+    await expect(page.getByText('Waiting for your passkey…')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toContainText("This browser can't use a passkey for this sign-in");
+    await expect(page.getByRole('alert')).toContainText('or start again in the app');
   });
 
   test('disabled device mode exposes no approval control', async ({ page }) => {
@@ -444,9 +450,9 @@ test.describe('LoginScreen Storybook catalog', () => {
   test('CLI passkey prompt uses the canonical LoginScreen action', async ({ page }) => {
     await openStory(page, 'components-loginscreen--cli-auth-pending');
 
-    await expect(page.getByRole('heading', { name: 'CLI Authentication' })).toBeVisible();
-    await expect(page.getByText('Click the button below to authenticate with your passkey.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Authenticate with Passkey' })).toHaveClass(/passflow-button-passkey/);
+    await expect(page.getByRole('heading', { name: 'Sign in to Passflow CLI' })).toBeVisible();
+    await expect(page.getByText('Use your passkey to finish signing in.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign In with a Passkey' })).toHaveClass(/passflow-button-passkey/);
   });
 
   test('code entry announces progress while submission is busy', async ({ page }) => {
@@ -463,7 +469,7 @@ test.describe('LoginScreen Storybook catalog', () => {
     const code = page.getByLabel('Code');
     await expect(code).toHaveAttribute('aria-invalid', 'true');
     await expect(code).toHaveAttribute('aria-describedby', 'device-user-code-error');
-    await expect(page.getByRole('alert')).toContainText("That code isn't right");
+    await expect(page.getByRole('alert')).toContainText('Wrong code');
   });
 
   test('device primary actions span the card above them', async ({ page }) => {
@@ -471,6 +477,14 @@ test.describe('LoginScreen Storybook catalog', () => {
       'components-loginscreen--device-full-login-signed-in',
       'components-loginscreen--device-full-login-approving',
       'components-loginscreen-device-access--signed-in-approval',
+    ];
+    // Signed out: the code box sits above the card, and both sign-in buttons sit under it.
+    const credentialsStories = [
+      'components-loginscreen--device-consent',
+      'components-loginscreen--device-consent-working',
+      'components-loginscreen--device-consent-error',
+      'components-loginscreen--device-full-login',
+      'components-loginscreen--device-full-login-error',
     ];
     const stories = [
       ...approvalStories,
@@ -480,6 +494,7 @@ test.describe('LoginScreen Storybook catalog', () => {
       'components-loginscreen--device-second-factor',
       'components-loginscreen--device-second-factor-checking',
       'components-loginscreen--device-second-factor-invalid',
+      ...credentialsStories,
     ];
     test.setTimeout(60_000 + stories.length * 2 * 5_000);
 
@@ -499,22 +514,32 @@ test.describe('LoginScreen Storybook catalog', () => {
           await openStory(page, id);
           const root = page.locator('#storybook-root');
           const isApproval = approvalStories.includes(id);
-          const action = await boundsOf(
-            isApproval
-              ? root.getByRole('button', { name: /Approve this device|Approving/ })
-              : root.locator('.passflow-form').locator('button.passflow-button--big').last(),
-            'primary action',
-          );
+          const isCredentials = credentialsStories.includes(id);
+          const bigButtons = root.locator('.passflow-form').locator('button.passflow-button--big');
+          const actions: Array<[string, Locator]> = isApproval
+            ? [['primary action', root.getByRole('button', { name: /Approve this device|Approving/ })]]
+            : isCredentials
+              ? [
+                  ['primary action', bigButtons.first()],
+                  ['passkey action', bigButtons.last()],
+                ]
+              : [['primary action', bigButtons.last()]];
+          if (isCredentials) await expect(bigButtons).toHaveCount(2);
           const boxes: Array<[string, { left: number; right: number }]> = [
             ['card', await boundsOf(root.locator('.passflow-form-container').first(), 'card')],
           ];
-          if (isApproval) {
+          if (isApproval || isCredentials) {
             boxes.push(['code box', await boundsOf(root.locator('.passflow-login-screen-code').first(), 'code box')]);
           }
 
-          for (const [name, box] of boxes) {
-            expect.soft(Math.abs(action.left - box.left), `${id}: action left edge vs ${name}`).toBeLessThanOrEqual(1);
-            expect.soft(Math.abs(action.right - box.right), `${id}: action right edge vs ${name}`).toBeLessThanOrEqual(1);
+          for (const [actionName, locator] of actions) {
+            const action = await boundsOf(locator, actionName);
+            for (const [name, box] of boxes) {
+              expect.soft(Math.abs(action.left - box.left), `${id}: ${actionName} left edge vs ${name}`).toBeLessThanOrEqual(1);
+              expect
+                .soft(Math.abs(action.right - box.right), `${id}: ${actionName} right edge vs ${name}`)
+                .toBeLessThanOrEqual(1);
+            }
           }
         });
       }

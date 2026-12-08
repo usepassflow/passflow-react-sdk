@@ -111,7 +111,7 @@ describe('resend refusal copy', () => {
 });
 
 const factorTypes = ['totp', 'passkey', 'recovery_codes', 'email_otp', 'sms_otp'] as const;
-const wrongCode = 'That code was not accepted. Try again.';
+const wrongCode = 'Wrong code. Try again.';
 
 const challengeInput = (selected: UpgradeFactorType, previousError?: Error) =>
   ({

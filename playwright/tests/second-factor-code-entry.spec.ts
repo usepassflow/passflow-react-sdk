@@ -110,7 +110,7 @@ test('REQ-4 a refused bypass code reads as an invalid recovery code and stays on
   await recoveryField(page).fill(bypassCode);
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
 
-  await expect(page.getByText('Invalid recovery code.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Wrong recovery code.', { exact: true })).toBeVisible();
   await expect(page.getByText('Private translated server diagnostic')).toHaveCount(0);
   await expect(recoveryField(page)).toBeVisible();
   expect(api.posts.filter((post) => post.path === recoveryPath)).toHaveLength(1);

@@ -174,7 +174,7 @@ test('a device approval lists its resources and scopes before the approval', asy
   await expectAccessible(page);
 
   await switchStory(page, 'components-loginscreen-device-access--signed-in-approval');
-  const long = page.getByText(/^https:\/\/mcp\.acme\.example\/x+$/);
+  const long = page.getByText(/^https:\/\/mcp\.acme\.example\/workspaces\/\w+\/mcp$/);
   await expect(long).toBeVisible();
   expect(await long.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
   await expectStacked([page.getByTestId('access-scopes'), page.getByRole('button', { name: 'Approve this device' })]);

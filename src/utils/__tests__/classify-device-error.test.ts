@@ -34,7 +34,7 @@ describe('classifyDeviceError — WebAuthn failures', () => {
     expect(result.message).not.toContain('Resident credentials');
     expect(result.message).not.toContain('allowCredentials');
     expect(result.message).toBe(
-      "This device can't use a passkey to sign in here. Use a device you've set up a passkey on, or return to the app that asked you to sign in and start again.",
+      "This browser can't use a passkey for this sign-in. Open this page on another device, or start again in the app.",
     );
     // The detail is kept — for the console, not the screen.
     expect(result.detail).toContain(CHROME_RESIDENT_CREDENTIAL_ERROR);
@@ -101,8 +101,8 @@ describe('classifyDeviceError — server reasons', () => {
     // "sometimes forward the server's string" is a rule nobody can enforce, and
     // it is exactly how "csrf token missing or invalid" reaches a phone.
     const result = classifyDeviceError(apiError('bad_credentials', "That email or password isn't right."));
-    expect(result.message).toBe("That email or password isn't right.");
-    // Same words, but ours — proven by the detail carrying the server's copy separately.
+    expect(result.message).toBe('Wrong email or password.');
+    // The server's copy is kept apart, in the detail.
     expect(result.detail).toContain("That email or password isn't right.");
   });
 

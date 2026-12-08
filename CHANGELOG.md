@@ -2,6 +2,24 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.58.1] - 2026-12-08
+
+Needs `@passflow/core` 0.53.0.
+
+### Fixed
+
+- **The signed-out device screens' buttons line up with the code box too.** On the device sign-in and device approval screens that ask for an email and password, "Approve" / "Sign In" and the passkey button under it were narrower than the code box and card above them. They now span the same width, as the signed-in screen does. `LoginCredentialsState` takes `actionWidth: 'card'` for this; its default is unchanged, so normal sign-in screens look the same.
+
+### Changed
+
+Wording only. Error ids, props and component APIs are the same.
+
+- **Wrong-code messages say "Wrong code."** "That code isn't right…", "That code does not match…", "That code was not accepted…" and "Invalid code. Please check…" are now one family: "Wrong code. Try again.", "Wrong code. Check the code on your device and try again.", "Wrong code. Check the code we sent and try again.", "Wrong code. Check your authenticator app and try again.", "Wrong code. 2 tries left.", "Wrong recovery code." and, for push approval, "Wrong number. 2 tries left."
+- **Device sign-in errors say what happened and one thing to do.** The messages that sent the user to "whoever set it up" or "whoever manages it" are gone. A turned-off method reads "This sign-in method is turned off. Go back to the app and sign in another way.", a blocked account "This account is blocked. Contact the app's support.", wrong credentials "Wrong email or password.", a passkey error "The passkey didn't work. Try again."
+- **Device end screens say each thing once.** The failed and refused screens share the title "Sign-in stopped", and the message under it says why. The approved screen reads "Go back to your terminal." and "You can close this page."
+- **The access list heading is "It will connect to"** in place of "Resources it will access", on the device approval and consent screens.
+- **The CLI sign-in stories use the same wording**: "Sign In with a Passkey", "Waiting for your passkey…", "This sign-in expired", "Start again in your terminal."
+
 ## [0.58.0] - 2026-12-08
 
 Needs `@passflow/core` 0.53.0.

@@ -262,8 +262,8 @@ export type ApprovalError = {
 };
 
 const approvalMatchMessage = (attemptsLeft?: number): string => {
-  if (attemptsLeft === undefined) return 'That code does not match.';
-  return `That code does not match. ${attemptsLeft} ${attemptsLeft === 1 ? 'try' : 'tries'} left.`;
+  if (attemptsLeft === undefined) return 'Wrong code.';
+  return `Wrong code. ${attemptsLeft} ${attemptsLeft === 1 ? 'try' : 'tries'} left.`;
 };
 
 /** A wrong code on the approve screen: the tries left must be read again before showing the message. */
@@ -362,8 +362,8 @@ export const twoFactorSetupSavedNewCodeMessage =
   'Your setup is saved. Enter a new code from your authenticator app to finish signing in.';
 export const twoFactorSetupCodeChangedMessage = 'Your setup code changed. Scan this new QR code.';
 export const twoFactorRateLimitedMessage = 'Too many attempts. Sign in again later.';
-export const twoFactorWrongCodeMessage = 'Invalid code. Please check your authenticator app and try again.';
-export const twoFactorWrongRecoveryCodeMessage = 'Invalid recovery code.';
+export const twoFactorWrongCodeMessage = 'Wrong code. Check your authenticator app and try again.';
+export const twoFactorWrongRecoveryCodeMessage = 'Wrong recovery code.';
 export const twoFactorNotEnabledMessage =
   'Two-factor authentication is not enabled for your account. Please contact your administrator to enable 2FA.';
 export const twoFactorSendFailedMessage = 'We could not send the setup email. Try again later or contact your administrator.';
@@ -375,7 +375,7 @@ export const twoFactorSigningInAsLabel = 'Signing in as';
 export const twoFactorRecoverySubtitle = 'Enter one of your recovery codes, or a one-time code from your administrator';
 export const twoFactorAdminCodeNoTrustMessage = 'A one-time code from your administrator does not trust this device.';
 export const twoFactorPasskeyNotUsedMessage = "The passkey wasn't used. Try again or use another way.";
-export const twoFactorPasskeyRejectedMessage = "That passkey didn't work. Try again or use another way.";
+export const twoFactorPasskeyRejectedMessage = "The passkey didn't work. Try again or use another way.";
 export const twoFactorPasskeySubtitle = 'Use your passkey to finish signing in';
 export const twoFactorUsePasskeyLabel = 'Use your passkey';
 export const twoFactorPasskeyPromptingLabel = 'Waiting for your passkey…';
@@ -401,7 +401,7 @@ export const twoFactorCodeExpiredNoResendMessage = 'This code no longer works.';
 /** The code no longer works and no new one can be sent, but another way to sign in is on offer. */
 export const twoFactorCodeExpiredUseAnotherWayMessage = 'This code no longer works. Use another way to sign in.';
 /** A wrong emailed or texted code. */
-export const twoFactorWrongSentCodeMessage = "That code isn't right. Check the code we sent and try again.";
+export const twoFactorWrongSentCodeMessage = 'Wrong code. Check the code we sent and try again.';
 export const twoFactorResendLabel = 'Send a new code';
 export const twoFactorGetRecoveryCodesLabel = 'Get recovery codes';
 

@@ -53,8 +53,8 @@ for (const theme of themes) {
     ['form-filled', ''],
     ['form-no-location', ''],
     ['busy', ''],
-    ['wrong-number', "That number doesn't match. 2 tries left."],
-    ['wrong-number-last-try', "That number doesn't match. 1 try left."],
+    ['wrong-number', 'Wrong number. 2 tries left.'],
+    ['wrong-number-last-try', 'Wrong number. 1 try left.'],
     ['answer-failed', "We couldn't send your answer. Try again."],
   ] as const) {
     test(`approval ${slug} ${theme}`, async ({ page }) => {
