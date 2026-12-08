@@ -19,7 +19,9 @@ const openStory = async (page: Page, id: string) => {
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 
 test('step-up dialog takes an eight-digit authenticator code', async ({ page }) => {
-  await page.goto(`${storybookUrl}/iframe.html?id=components-upgradedialog--challenge&viewMode=story`);
+  await page.goto(
+    `${storybookUrl}/iframe.html?id=components-upgradedialog--challenge-eight-digit-authenticator&viewMode=story`,
+  );
   await waitForStoryRendered(page);
   await expect(page.getByRole('dialog')).toBeVisible();
   const code = page.getByTestId('upgrade-dialog-code');

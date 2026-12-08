@@ -26,6 +26,8 @@ type FieldOtpBaseProps = {
   /** Id of the element that describes it, such as the error message. */
   describedBy?: string;
   autoFocus?: boolean;
+  /** `data-testid` of the one real `<input>`. */
+  testId?: string;
 };
 
 /**
@@ -91,6 +93,7 @@ export const FieldOtp = forwardRef<HTMLInputElement, FieldOtpProps>(function Fie
     labelledBy,
     describedBy,
     autoFocus = false,
+    testId,
   },
   ref,
 ) {
@@ -113,6 +116,7 @@ export const FieldOtp = forwardRef<HTMLInputElement, FieldOtpProps>(function Fie
       aria-describedby={describedBy}
       aria-invalid={state === 'error' ? true : undefined}
       autoFocus={autoFocus}
+      data-testid={testId}
       noScriptCSSFallback={null}
       containerClassName={cn('passflow-field-otp-group', { 'passflow-field-otp-group--disabled': state === 'disabled' })}
       render={({ slots }) => (

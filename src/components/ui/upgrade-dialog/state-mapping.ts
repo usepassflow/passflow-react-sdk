@@ -91,6 +91,8 @@ export type ToDialogStateInput = {
   labels?: UpgradeDialogLabels;
   handlers: UpgradeDialogHandlers;
   testId?: string;
+  /** Digits in the user's authenticator code, as the server gives it (`totp_digits`). Absent: not known. */
+  totpDigits?: number;
 };
 
 /**
@@ -183,16 +185,31 @@ const sendsCode = (type: UpgradeFactorType): boolean => type === 'email_otp' || 
 const toCodeNotice = (sent: UpgradeDialogCodeSent): UpgradeDialogCodeNotice =>
   sent.phase === 'unchanged' || sent.phase === 'requesting' ? { kind: sent.phase } : { kind: sent.phase, sentTo: sent.sentTo };
 
-/** A six-digit numeric one-time code — the two OTP transports. */
-const OTP_CODE_CONTRACT: UpgradeFactorCodeContract = Object.freeze({
-  maxLength: 6,
+/** A one-time code typed into one box per digit. */
+const otpCodeContract = (digits: number): UpgradeFactorCodeContract =>
+  Object.freeze({
+    entry: 'boxes',
+    maxLength: digits,
+    inputMode: 'numeric',
+    autoComplete: 'one-time-code',
+    autoCapitalize: 'off',
+  });
+
+/** Emailed and texted codes carry no length in the challenge, so they are six digits, as at sign-in. */
+const OTP_CODE_CONTRACT = otpCodeContract(6);
+
+/**
+ * An authenticator code whose length the server has not given: it is six or eight digits, so it goes into a text field
+ * capped at eight, where a six-digit code simply types shorter. Boxes would have to guess the count, and too few boxes
+ * would lock out a user whose app shows eight digits.
+ */
+const TOTP_CODE_CONTRACT: UpgradeFactorCodeContract = Object.freeze({
+  entry: 'text',
+  maxLength: 8,
   inputMode: 'numeric',
   autoComplete: 'one-time-code',
   autoCapitalize: 'off',
 });
-
-/** An authenticator code: six or eight digits, so the cap is eight and a six-digit code simply types shorter. */
-const TOTP_CODE_CONTRACT: UpgradeFactorCodeContract = Object.freeze({ ...OTP_CODE_CONTRACT, maxLength: 8 });
 
 /**
  * Per-factor code contracts, keyed by the factor type, which is the only thing
@@ -220,6 +237,7 @@ export const UPGRADE_FACTOR_CODE_CONTRACTS: Readonly<{
   email_otp: OTP_CODE_CONTRACT,
   sms_otp: OTP_CODE_CONTRACT,
   recovery_codes: Object.freeze({
+    entry: 'text',
     maxLength: 16,
     inputMode: 'text',
     autoComplete: 'off',
@@ -233,13 +251,19 @@ export const UPGRADE_FACTOR_CODE_CONTRACTS: Readonly<{
  * table has no entry for falls back to the OTP shape rather than to no cap at
  * all, so an unknown future code factor is merely sub-optimal, never broken.
  */
-const codeContractFor = (type: UpgradeFactorType): UpgradeFactorCodeContract =>
-  UPGRADE_FACTOR_CODE_CONTRACTS[type] ?? OTP_CODE_CONTRACT;
+const codeContractFor = (type: UpgradeFactorType, totpDigits: number | undefined): UpgradeFactorCodeContract => {
+  if (type === 'totp' && totpDigits !== undefined) return otpCodeContract(totpDigits);
+  return UPGRADE_FACTOR_CODE_CONTRACTS[type] ?? OTP_CODE_CONTRACT;
+};
 
-/** Index 0 stays index 0: `selectFactors` already ranked the list, and ranking is not filtering. */
+/**
+ * Index 0 stays index 0: `selectFactors` already ranked the list, and ranking is not filtering. `totpDigits` is the
+ * server's digit count for the authenticator code: known, the code gets that many boxes; absent, a text field.
+ */
 export const toDialogFactors = (
   factors: readonly UpgradeFactorSnapshot[],
   labels?: UpgradeDialogLabels,
+  totpDigits?: number,
 ): UpgradeDialogFactor[] =>
   factors.map((factor) => {
     const fallback = DEFAULT_FACTOR_LABELS[factor.type];
@@ -250,7 +274,7 @@ export const toDialogFactors = (
       hint: override?.hint ?? fallback.hint,
     };
     return factor.input === 'code'
-      ? { ...base, input: 'code' as const, code: codeContractFor(factor.type) }
+      ? { ...base, input: 'code' as const, code: codeContractFor(factor.type, totpDigits) }
       : { ...base, input: 'none' as const };
   });
 
@@ -521,7 +545,7 @@ const terminalFromError = (input: ToDialogStateInput, error: unknown): UpgradeDi
  * ceremony with no code to type is `working`; everything else is the challenge.
  */
 export const toDialogState = (input: ToDialogStateInput): UpgradeDialogState => {
-  const { prompt, outcome, ui, labels, handlers, testId } = input;
+  const { prompt, outcome, ui, labels, handlers, testId, totpDigits } = input;
 
   if (outcome) {
     switch (outcome.kind) {
@@ -586,7 +610,7 @@ export const toDialogState = (input: ToDialogStateInput): UpgradeDialogState => 
     };
   }
 
-  const factors = toDialogFactors(prompt.factors, labels);
+  const factors = toDialogFactors(prompt.factors, labels, totpDigits);
   const suggested = factors[0];
 
   // Nothing the user holds can answer the prompt. Close answers it as a cancellation, so the caller is not left waiting.

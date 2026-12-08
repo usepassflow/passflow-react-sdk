@@ -9,7 +9,7 @@ import {
   UPGRADE_UNSATISFIABLE_DETAIL,
   upgradeRateLimitedMessage,
 } from './state-mapping';
-import type { UpgradeDialogFactor, UpgradeDialogProps, UpgradeDialogState } from './types';
+import type { UpgradeDialogFactor, UpgradeDialogProps, UpgradeDialogState, UpgradeFactorCodeContract } from './types';
 import { UpgradeDialog } from './upgrade-dialog';
 
 const handlers = {
@@ -24,13 +24,27 @@ const handlers = {
   onContinue: fn(),
 };
 
+/** An authenticator code whose length the server gave: one box per digit. */
+const digitBoxes = (digits: number): UpgradeFactorCodeContract => ({
+  entry: 'boxes',
+  maxLength: digits,
+  inputMode: 'numeric',
+  autoComplete: 'one-time-code',
+  autoCapitalize: 'off',
+});
+
 const totp: UpgradeDialogFactor = {
   type: 'totp',
   label: 'Authenticator app',
   hint: 'Enter the code from your authenticator app',
   input: 'code',
-  code: UPGRADE_FACTOR_CODE_CONTRACTS.totp,
+  code: digitBoxes(6),
 };
+
+const eightDigitTotp: UpgradeDialogFactor = { ...totp, code: digitBoxes(8) };
+
+/** The hosted step-up, where the server has not given the code's length. */
+const totpLengthUnknown: UpgradeDialogFactor = { ...totp, code: UPGRADE_FACTOR_CODE_CONTRACTS.totp };
 
 const passkey: UpgradeDialogFactor = {
   type: 'passkey',
@@ -106,9 +120,25 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The suggested factor first, with the alternatives behind "use another way". */
+/**
+ * The suggested factor first, with the alternatives behind "use another way". The authenticator code is typed into one
+ * box per digit, as on the sign-in screen.
+ */
 export const Challenge: Story = {
   args: story(challenge()),
+};
+
+/** An authenticator app the server says gives eight-digit codes: eight boxes. */
+export const ChallengeEightDigitAuthenticator: Story = {
+  args: story(challenge({ factors: [eightDigitTotp, passkey, recovery] })),
+};
+
+/**
+ * An authenticator code whose length is not known, as on the hosted step-up: a text field that takes up to eight
+ * digits, so neither a six- nor an eight-digit code is cut short.
+ */
+export const ChallengeAuthenticatorLengthUnknown: Story = {
+  args: story(challenge({ factors: [totpLengthUnknown, passkey, recovery] })),
 };
 
 /** The factor list: "use another way" expanded, the current choice pressed. */
@@ -126,7 +156,7 @@ export const ChallengeAwaitingCode: Story = {
  * and not merely a different label: the server issues 12-character alphanumeric
  * codes and accepts a configured length up to 16, so the field caps at 16, uses
  * the text keyboard, upper-cases what is typed and claims no OTP autofill.
- * Compare with `Challenge`, whose TOTP field caps at 6 on a numeric keypad. The
+ * Compare with `Challenge`, whose authenticator code goes into six boxes on a numeric keypad. The
  * contract travels with the factor — see `UPGRADE_FACTOR_CODE_CONTRACTS`.
  */
 export const ChallengeRecoveryCodeContract: Story = {

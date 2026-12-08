@@ -39,17 +39,33 @@ export type AssuranceBar = {
  * numeric keypad is wrong for that answer on every axis — length, charset and
  * autofill — so all three travel together with the factor instead of being
  * restated at the input.
+ *
+ * `entry` picks the field the sign-in screens use for the same answer: a
+ * one-time code whose length is known is typed into one box per digit, so its
+ * `maxLength` is the exact digit count. A recovery code, and an authenticator
+ * code whose length the server has not given, go into a text field capped at
+ * `maxLength`.
  */
-export type UpgradeFactorCodeContract = {
-  /** The longest answer the server can accept for this factor. */
-  maxLength: number;
-  /** A numeric OTP gets the numeric keypad; a recovery code is alphanumeric. */
-  inputMode: 'numeric' | 'text';
-  /** Only a genuine one-time code claims the OTP autofill contract. */
-  autoComplete: 'one-time-code' | 'off';
-  /** Recovery codes are issued upper-case; an OTP must not be re-cased. */
-  autoCapitalize: 'off' | 'characters';
-};
+export type UpgradeFactorCodeContract =
+  | {
+      entry: 'boxes';
+      /** The number of digits in the code, and of boxes drawn. */
+      maxLength: number;
+      inputMode: 'numeric';
+      autoComplete: 'one-time-code';
+      autoCapitalize: 'off';
+    }
+  | {
+      entry: 'text';
+      /** The longest answer the server can accept for this factor. */
+      maxLength: number;
+      /** A numeric code gets the numeric keypad; a recovery code is alphanumeric. */
+      inputMode: 'numeric' | 'text';
+      /** Only a genuine one-time code claims the OTP autofill contract. */
+      autoComplete: 'one-time-code' | 'off';
+      /** Recovery codes are issued upper-case; a one-time code must not be re-cased. */
+      autoCapitalize: 'off' | 'characters';
+    };
 
 type UpgradeDialogFactorBase = {
   type: UpgradeFactorType;
