@@ -1,8 +1,6 @@
 import type { FC } from 'react';
 import { useId } from 'react';
-import { Button } from '../button';
-import { Icon } from '../icon';
-import { LoginActionStack, LoginAlert, LoginSecondaryAction, LoginTwoFactorAlternate } from './shared';
+import { LoginActionStack, LoginAlert, LoginPasskeyButton, LoginSecondaryAction, LoginTwoFactorAlternate } from './shared';
 import { LoginTwoFactorContext } from './two-factor-context';
 import type { LoginTwoFactorPasskeyState } from './types';
 
@@ -32,22 +30,13 @@ export const LoginTwoFactorPasskey: FC<LoginTwoFactorPasskeyState> = ({
       <LoginAlert id={alertId} message={alert?.message} tone={alert?.tone} layout='banner' />
       {locked ? null : (
         <LoginActionStack>
-          <Button
-            size='big'
-            variant='dark'
-            type='button'
-            className='passflow-button-passkey'
-            withIcon
+          <LoginPasskeyButton
+            label={busy ? busyLabel : actionLabel}
             loading={busy}
             autoFocus={autoFocus}
             aria-describedby={alert ? alertId : undefined}
             onClick={onAction}
-          >
-            {busy ? null : (
-              <Icon id='key' size='small' type='general' className='passflow-button-passkey-icon' decorative matchTextColor />
-            )}
-            {busy ? busyLabel : actionLabel}
-          </Button>
+          />
         </LoginActionStack>
       )}
       {alternate && !locked ? <LoginTwoFactorAlternate {...alternate} disabled={busy} /> : null}

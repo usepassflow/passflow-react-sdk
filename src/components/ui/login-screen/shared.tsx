@@ -118,6 +118,37 @@ export const LoginSecondaryAction: FC<{ action: LoginScreenAction; disabled?: bo
 );
 
 /**
+ * The big passkey button: a key that takes the label's colour in every theme, then the label. While `loading`, the
+ * spinner takes the key's place.
+ */
+export const LoginPasskeyButton: FC<{
+  label: string;
+  loading?: boolean;
+  disabled?: boolean;
+  autoFocus?: boolean;
+  'aria-describedby'?: string;
+  onClick: () => void;
+}> = ({ label, loading = false, disabled = false, autoFocus = false, 'aria-describedby': describedBy, onClick }) => (
+  <Button
+    size='big'
+    variant='dark'
+    type='button'
+    className='passflow-button-passkey'
+    withIcon
+    loading={loading}
+    disabled={disabled}
+    autoFocus={autoFocus}
+    aria-describedby={describedBy}
+    onClick={onClick}
+  >
+    {loading ? null : (
+      <Icon id='key' size='small' type='general' className='passflow-button-passkey-icon' decorative matchTextColor />
+    )}
+    {label}
+  </Button>
+);
+
+/**
  * A full-width button in the social-button styling that carries text and no icon: the SSO entry, and a connection in
  * the SSO picker. The text shows as written, and one too long for the button ends in an ellipsis.
  */

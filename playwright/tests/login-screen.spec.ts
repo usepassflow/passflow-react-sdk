@@ -18,9 +18,10 @@ type StoryIndex = {
   >;
 };
 
-const openStory = async (page: Page, id: string) => {
+const openStory = async (page: Page, id: string, theme?: 'Light' | 'Dark') => {
   // Storybook's own audit stays off: it would run during the test's checks, and two audits cannot run on one page at once.
-  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`);
+  const globals = theme ? `theme:${theme};a11y.manual:!true` : 'a11y.manual:!true';
+  await page.goto(`${storybookUrl}/iframe.html?id=${id}&viewMode=story&globals=${globals}`);
   await waitForStoryRendered(page);
   const storyRoot = page.locator('#storybook-root');
   await expect(storyRoot).toBeVisible();
@@ -125,6 +126,29 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expect(passkey).toHaveCSS('color', 'rgb(16, 18, 22)');
     await expect(icon).toHaveCSS('background-color', 'rgb(16, 18, 22)');
   });
+
+  for (const { id, name } of [
+    { id: 'components-loginscreen--cli-auth-pending', name: 'Authenticate with Passkey' },
+    { id: 'components-loginscreen--device-passkey-recoverable-error', name: 'Try again' },
+  ]) {
+    for (const theme of ['Light', 'Dark'] as const) {
+      test(`paints the passkey progress key icon in the button label colour: ${id} (${theme})`, async ({ page }) => {
+        await openStory(page, id, theme);
+        await expect(page.locator('html')).toHaveClass(new RegExp(`\\bstorybook-passflow-${theme.toLowerCase()}\\b`));
+
+        const passkey = page.getByRole('button', { name, exact: true });
+        await expect(passkey).toBeVisible();
+
+        const icon = passkey.locator('.passflow-button-passkey-icon');
+        await expect(icon).toHaveCount(1);
+        const labelColor = await passkey.evaluate((element) => getComputedStyle(element).color);
+        // The key is a mask over its background, so the background is the colour it paints with.
+        await expect(icon).toHaveCSS('background-color', labelColor);
+
+        await expect(page.locator('.passflow-login-screen-actions').getByRole('button', { name, exact: true })).toBeVisible();
+      });
+    }
+  }
 
   test('preserves the original general-error composition', async ({ page }) => {
     await openStory(page, 'components-loginscreen--general-error');
