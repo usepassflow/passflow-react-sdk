@@ -1,9 +1,11 @@
 import {
   type AttackProtectionSettings,
+  CASTLE_REQUEST_TOKEN_HEADER_KEY,
   FINGERPRINT_EVENT_HEADER_KEY,
   type RiskIdContext,
   STYTCH_TELEMETRY_HEADER_KEY,
 } from '@passflow/core';
+import { importCastle } from './import-castle';
 import { importUrl } from './import-url';
 import { forgetScriptLoad, loadScriptOnce } from './load-script';
 
@@ -18,6 +20,7 @@ export const STYTCH_TELEMETRY_SCRIPT_SRC = 'https://elements.stytch.com/telemetr
 
 type FingerprintAgent = { get: () => Promise<{ event_id?: unknown }> };
 type FingerprintModule = { start: (options: { region?: string }) => FingerprintAgent | Promise<FingerprintAgent> };
+type CastleAgent = { createRequestToken: () => PromiseLike<string> };
 type StytchGlobals = { GetTelemetryID?: (options: { publicToken: string }) => Promise<unknown> };
 
 const STYTCH_SCRIPT_KEY = 'risk:stytch';
@@ -25,10 +28,12 @@ const STYTCH_SCRIPT_KEY = 'risk:stytch';
 const stytchGlobals = (): StytchGlobals => window as unknown as StytchGlobals;
 
 const fingerprintAgents = new Map<string, Promise<FingerprintAgent>>();
+const castleAgents = new Map<string, Promise<CastleAgent>>();
 
 /** Forgets loaded agents, as a new page does. For tests, which share one page. */
 export const forgetRiskAgents = () => {
   fingerprintAgents.clear();
+  castleAgents.clear();
   forgetScriptLoad(STYTCH_SCRIPT_KEY);
 };
 
@@ -63,6 +68,18 @@ const fingerprintAgent = (publicKey: string, region: string): Promise<Fingerprin
   return loading;
 };
 
+/** Castle configured with one publishable key, once per page. A failed load is forgotten. */
+const castleAgent = (publishableKey: string): Promise<CastleAgent> => {
+  const existing = castleAgents.get(publishableKey);
+  if (existing) return existing;
+  const loading = importCastle().then((castle) => castle.configure({ pk: publishableKey }));
+  castleAgents.set(publishableKey, loading);
+  loading.catch(() => {
+    if (castleAgents.get(publishableKey) === loading) castleAgents.delete(publishableKey);
+  });
+  return loading;
+};
+
 const loadStytch = () =>
   loadScriptOnce(STYTCH_SCRIPT_KEY, STYTCH_TELEMETRY_SCRIPT_SRC, () => typeof stytchGlobals().GetTelemetryID === 'function', {
     passflowRisk: 'stytch',
@@ -78,6 +95,10 @@ const freshId = async (context: RiskIdContext): Promise<string> => {
     const agent = await fingerprintAgent(context.publicKey, context.region);
     return nonEmpty((await agent.get()).event_id, 'fingerprint');
   }
+  if (context.provider === 'castle') {
+    const agent = await castleAgent(context.publishableKey);
+    return nonEmpty(await agent.createRequestToken(), 'castle');
+  }
   await loadStytch();
   const getTelemetryId = stytchGlobals().GetTelemetryID;
   if (!getTelemetryId) throw new Error('The stytch script loaded without GetTelemetryID');
@@ -85,8 +106,8 @@ const freshId = async (context: RiskIdContext): Promise<string> => {
 };
 
 /**
- * Given to core's `setRiskIdProvider`: a fresh id for one request from the provider's browser agent, loaded from the
- * vendor's CDN on first use. Rejects when the agent fails or does not answer within {@link RISK_ID_TIMEOUT_MS}; core
+ * Given to core's `setRiskIdProvider`: a fresh id for one request from the provider's browser agent, loaded on first
+ * use from the vendor's CDN or, for Castle, from its npm package as a separate chunk. Rejects when the agent fails or does not answer within {@link RISK_ID_TIMEOUT_MS}; core
  * then sends the request without that id.
  */
 export const riskIdFor = (context: RiskIdContext): Promise<string> => withTimeout(freshId(context), RISK_ID_TIMEOUT_MS);
@@ -97,6 +118,7 @@ export const warmRiskAgents = (settings: AttackProtectionSettings | undefined) =
     fingerprintAgent(settings.fingerprint.public_key, settings.fingerprint.region).catch(() => undefined);
   }
   if (settings?.stytch) loadStytch().catch(() => undefined);
+  if (settings?.castle) castleAgent(settings.castle.publishable_key).catch(() => undefined);
 };
 
 /** The risk headers for a request core does not send itself: one per listed provider that answered in time. */
@@ -115,6 +137,15 @@ export const riskIdHeaders = async (settings: AttackProtectionSettings | undefin
     const publicToken = settings.stytch.public_token;
     asked.push(
       riskIdFor({ provider: 'stytch', publicToken, operation: 'sign-in' }).then((id) => [STYTCH_TELEMETRY_HEADER_KEY, id]),
+    );
+  }
+  if (settings?.castle) {
+    const publishableKey = settings.castle.publishable_key;
+    asked.push(
+      riskIdFor({ provider: 'castle', publishableKey, operation: 'sign-in' }).then((id) => [
+        CASTLE_REQUEST_TOKEN_HEADER_KEY,
+        id,
+      ]),
     );
   }
   const answered = await Promise.allSettled(asked);
