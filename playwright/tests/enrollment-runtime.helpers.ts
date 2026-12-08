@@ -22,7 +22,7 @@ export const setupData = (overrides: Record<string, unknown> = {}) => ({
 export const recoveryCodes = ['A1B2-C3D4', 'E5F6-G7H8', 'I9J0-K1L2', 'M3N4-O5P6'];
 export const confirmData = { enabled: true, recovery_codes: recoveryCodes };
 export const genericCopy = 'Something went wrong. Try again.';
-export const wrongCopy = 'Invalid code. Please check your authenticator app and try again.';
+export const wrongCopy = 'Wrong code. Check your authenticator app and try again.';
 export const changedCopy = 'Your setup code changed. Scan this new QR code.';
 export const staleCopy = 'Your setup is saved. Enter a new code from your authenticator app to finish signing in.';
 export const savedOverCopy = 'Your setup is saved. Sign in again.';

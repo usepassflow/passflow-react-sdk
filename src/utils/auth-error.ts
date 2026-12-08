@@ -362,8 +362,8 @@ export const twoFactorSetupSavedNewCodeMessage =
   'Your setup is saved. Enter a new code from your authenticator app to finish signing in.';
 export const twoFactorSetupCodeChangedMessage = 'Your setup code changed. Scan this new QR code.';
 export const twoFactorRateLimitedMessage = 'Too many attempts. Sign in again later.';
-export const twoFactorWrongCodeMessage = 'Invalid code. Please check your authenticator app and try again.';
-export const twoFactorWrongRecoveryCodeMessage = 'Invalid recovery code.';
+export const twoFactorWrongCodeMessage = 'Wrong code. Check your authenticator app and try again.';
+export const twoFactorWrongRecoveryCodeMessage = 'Wrong recovery code.';
 export const twoFactorNotEnabledMessage =
   'Two-factor authentication is not enabled for your account. Please contact your administrator to enable 2FA.';
 export const twoFactorSendFailedMessage = 'We could not send the setup email. Try again later or contact your administrator.';
