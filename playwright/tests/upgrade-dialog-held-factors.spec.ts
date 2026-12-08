@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { jwt } from './email-verification.helpers';
+import { waitForRequestsSoFar } from './network.helpers';
 import { appOrigin, setupPasswordless } from './passwordless-approval.helpers';
 import { type Answer, err } from './push-runtime.helpers';
 import { waitForStoryRendered } from './storybook.helpers';
@@ -136,7 +137,7 @@ test("REQ-3 a challenge that carries the server's factor list does not read the 
 
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page).getByTestId('upgrade-dialog-code')).toBeVisible();
-  await page.waitForTimeout(300);
+  await waitForRequestsSoFar(page);
   expect(methods).toEqual([]);
 });
 

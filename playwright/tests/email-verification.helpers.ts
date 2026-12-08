@@ -58,8 +58,8 @@ export const expectSignedIn = async (page: Page, response: ReturnType<typeof tok
   await expect(page).toHaveURL((url) =>
     url.origin === appOrigin && url.pathname === '/email-verification-complete');
   await expect(page.getByRole('heading', { name: 'Authentication complete' })).toBeVisible();
-  // Existing invitation tests establish "access" as the browser session key.
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('access'))).toBe(response.access_token);
+  // Existing invitation tests establish "access" as the browser session key. The app stores it before it leaves.
+  expect(await page.evaluate(() => localStorage.getItem('access'))).toBe(response.access_token);
   expect(decodeURIComponent(page.url())).toContain(response.access_token);
 };
 

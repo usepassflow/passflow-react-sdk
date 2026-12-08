@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { jwt } from './email-verification.helpers';
+import { waitForRequestsSoFar } from './network.helpers';
 import { appOrigin, setupPasswordless } from './passwordless-approval.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
@@ -106,8 +107,8 @@ for (const method of ['email_otp', 'sms_otp'] as const) {
     await expect(code(page)).toHaveValue('');
     expect(starts.map((body) => body.method)).toEqual([method]);
     expect(starts[0]?.resend).not.toBe(true);
-    // Observe the duplicate-send window after StrictMode's initial render.
-    await page.waitForTimeout(300);
+    // StrictMode runs the opening twice; a second start would have been sent by now.
+    await waitForRequestsSoFar(page);
     expect(starts).toHaveLength(1);
   });
 }
@@ -119,7 +120,7 @@ test('an authenticator-first prompt does not start delivery on open', async ({ p
   await expect(code(page)).toBeVisible();
   await expect(resend(page)).toHaveCount(0);
   await expect(note(page)).toBeEmpty();
-  await page.waitForTimeout(300);
+  await waitForRequestsSoFar(page);
   expect(starts).toEqual([]);
 });
 
@@ -235,7 +236,7 @@ test('a wrong SMS code reopens on SMS with its existing note and no new start', 
   expect(commits).toEqual([
     expect.objectContaining({ type: 'sms_otp', assertion: { challenge_id: 'sms_otp-first', code: digits } }),
   ]);
-  await page.waitForTimeout(300);
+  await waitForRequestsSoFar(page);
   expect(starts.map((body) => body.method)).toEqual(['sms_otp']);
 });
 

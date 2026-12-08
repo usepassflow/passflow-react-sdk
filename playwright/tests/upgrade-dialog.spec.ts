@@ -51,7 +51,8 @@ const stories = [
 ] as const;
 
 async function openStory(page: Page, id: string) {
-  await page.goto(`${storybookUrl}/iframe.html?id=components-upgradedialog--${id}&viewMode=story`);
+  // Storybook's own audit stays off: two audits cannot run on one page at once.
+  await page.goto(`${storybookUrl}/iframe.html?id=components-upgradedialog--${id}&viewMode=story&globals=a11y.manual:!true`);
   await waitForStoryRendered(page);
   // Dialogs are portaled outside #storybook-root. An empty render must fail,
   // including Success: closing is not evidence that its visible state was audited.
@@ -59,26 +60,15 @@ async function openStory(page: Page, id: string) {
 }
 
 async function auditStory(page: Page) {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      await expect(page.getByRole('dialog')).toBeVisible();
-      const audit = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
-      // Reject both an empty render and an audit that evaluated no passing nodes.
-      await expect(page.getByRole('dialog')).toBeVisible();
-      expect(
-        audit.passes.some((result) => result.nodes.length > 0),
-        'The accessibility audit must evaluate the rendered dialog',
-      ).toBe(true);
-      return audit;
-    } catch (error) {
-      const reload =
-        error instanceof Error &&
-        (error.message.includes('Axe is already running') || error.message.includes('Execution context was destroyed'));
-      if (!reload || attempt === 4) throw error;
-      await expect(page.getByRole('dialog')).toBeVisible();
-    }
-  }
-  throw new Error('Storybook never stabilised for accessibility audit');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const audit = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  // Reject both an empty render and an audit that evaluated no passing nodes.
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(
+    audit.passes.some((result) => result.nodes.length > 0),
+    'The accessibility audit must evaluate the rendered dialog',
+  ).toBe(true);
+  return audit;
 }
 
 test.describe('REQ-FR5 UpgradeDialog public story states', () => {

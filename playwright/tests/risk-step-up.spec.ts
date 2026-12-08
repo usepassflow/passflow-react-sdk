@@ -139,5 +139,7 @@ test('R4 a federated PKCE callback that lands with a 2FA token reaches the secon
   expect(verifies).toHaveLength(1);
   expect(exchanges[0]).toContain('step-up-pkce-code');
   expect(exchanges[0]).toContain(verifier);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('access'))).toBe(answer.access_token);
+  // The app stores the session, then goes to its default address.
+  await expect(page.getByRole('heading', { name: 'Authentication complete' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('access'))).toBe(answer.access_token);
 });

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { jwt } from './email-verification.helpers';
+import { waitForRequestsSoFar } from './network.helpers';
 import { appOrigin, setupPasswordless } from './passwordless-approval.helpers';
 
 // The in-app step-up dialog on an app page (/step-up, see src/dev-step-up.tsx) whose own API answers 403 with the
@@ -135,7 +136,7 @@ test('a rate-limited answer says how long to wait, and asks for no new code', as
 
   await expect(dialog(page).getByText('Too many attempts. Try again in 30 seconds.', { exact: true })).toBeVisible();
   await expect(dialog(page).getByTestId('upgrade-dialog-code')).toHaveCount(0);
-  await page.waitForTimeout(300);
+  await waitForRequestsSoFar(page);
   expect(commits).toHaveLength(1);
 });
 

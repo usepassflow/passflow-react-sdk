@@ -18,7 +18,8 @@ const stories = [
 ] as const;
 
 const openStory = async (page: Page, id: string) => {
-  await page.goto(`${storybookUrl}/iframe.html?id=components-fieldotp--${id}&viewMode=story`);
+  // Storybook's own audit stays off: two audits cannot run on one page at once.
+  await page.goto(`${storybookUrl}/iframe.html?id=components-fieldotp--${id}&viewMode=story&globals=a11y.manual:!true`);
   await waitForStoryRendered(page);
   const storyRoot = page.locator('#storybook-root');
   await expect(storyRoot).toBeVisible();
@@ -30,26 +31,13 @@ const openStory = async (page: Page, id: string) => {
 };
 
 const auditStory = async (page: Page) => {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    try {
-      await expect(page.getByRole('textbox', { name: 'Verification code' })).toBeAttached();
-      const audit = await new AxeBuilder({ page }).include('#storybook-root').analyze();
-      expect(
-        audit.passes.some((result) => result.nodes.length > 0),
-        'The accessibility audit must evaluate the rendered FieldOtp story',
-      ).toBe(true);
-      return audit;
-    } catch (error) {
-      const isTransientStorybookReload =
-        error instanceof Error &&
-        (error.message.includes('Axe is already running') || error.message.includes('Execution context was destroyed'));
-      if (!isTransientStorybookReload || attempt === 4) throw error;
-      await expect(page.locator('#storybook-root')).toBeVisible();
-      await page.waitForTimeout(200);
-    }
-  }
-
-  throw new Error('Unable to audit the Storybook state');
+  await expect(page.getByRole('textbox', { name: 'Verification code' })).toBeAttached();
+  const audit = await new AxeBuilder({ page }).include('#storybook-root').analyze();
+  expect(
+    audit.passes.some((result) => result.nodes.length > 0),
+    'The accessibility audit must evaluate the rendered FieldOtp story',
+  ).toBe(true);
+  return audit;
 };
 
 /**
