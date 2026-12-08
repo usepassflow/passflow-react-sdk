@@ -168,7 +168,7 @@ export const OldServer: Story = {
     scope_metadata: [
       { scope: 'openid', label: 'Sign in', description: 'Confirm your identity' },
       { scope: 'email', label: 'Email', description: 'View your email address' },
-      { scope: 'offline_access', label: 'Offline access', description: 'Stay signed in (refresh tokens)' },
+      { scope: 'offline_access', label: 'Offline access', description: 'Stay signed in' },
       { scope: 'mcp', label: 'mcp', description: '' },
     ],
     resources: [{ uri: 'https://notes.example/mcp', name: 'Sample notes' }],

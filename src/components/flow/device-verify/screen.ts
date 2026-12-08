@@ -90,7 +90,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
     const error = device.error ?? deviceErrorOfType('mode_disabled');
     return {
       chrome: {
-        title: 'Sign-in is turned off',
+        title: 'Sign-in stopped',
       },
       state: {
         kind: 'status',
@@ -105,7 +105,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
     const error = device.error ?? deviceErrorOfType('generic');
     return {
       chrome: {
-        title: "Can't finish this sign-in",
+        title: 'Sign-in stopped',
       },
       state: {
         kind: 'status',
@@ -154,7 +154,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
         working,
         ...(waitsForUser && { onAction: () => void device.confirmWithPasskey() }),
         message: device.error
-          ? 'You can still finish this sign-in.'
+          ? 'Sign-in stopped.'
           : waitsForUser
             ? 'Complete the check below, then continue with your passkey.'
             : 'Waiting for your passkey…',

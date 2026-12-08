@@ -21,8 +21,7 @@ import type { DeviceError, DeviceErrorType } from '@/types/device-errors';
  *    "assertion", "CSRF", "origin", "token", "challenge", "resident key".
  *    "Passkey" stays — it is the word on the button they just tapped.
  *  - Never blame them, and never imply they broke something.
- *  - Where we genuinely cannot tell (see passkey_failed), say so plainly and
- *    offer both remedies rather than guessing at one.
+ *  - Where we genuinely cannot tell the cause (see passkey_failed), name none.
  */
 const DEVICE_ERROR_COPY: Record<DeviceErrorType, string> = {
   code_required: 'Enter the code shown on your device to continue.',
@@ -31,7 +30,7 @@ const DEVICE_ERROR_COPY: Record<DeviceErrorType, string> = {
   code_declined: 'This sign-in was declined. Start again on your device.',
   code_already_approved: 'This device is already signed in. You can close this page.',
   too_many_attempts: 'Too many wrong codes. Wait a few minutes, then try again.',
-  mode_disabled: "This app doesn't accept sign-in codes. Go back to the app and sign in another way.",
+  mode_disabled: 'This sign-in method is turned off. Go back to the app and sign in another way.',
   app_unavailable: 'The app that asked you to sign in is no longer available. Start again from your device.',
   bad_credentials: 'Wrong email or password.',
   missing_credentials: 'Enter your email and password to continue.',
@@ -40,9 +39,11 @@ const DEVICE_ERROR_COPY: Record<DeviceErrorType, string> = {
   account_blocked: "This account is blocked. Contact the app's support.",
   // Names no cause: the browser reports "cancelled", "timed out" and "no passkey
   // here" identically (by design — it must not become an oracle for which
-  // accounts live on a device), so naming one would be a guess presented as a fact.
-  passkey_failed: "The passkey wasn't used. Try again.",
-  passkey_unsupported: "Passkeys don't work in this browser. Open this page on a device that has your passkey.",
+  // accounts live on a device), and the server's rejection lands here too, so
+  // naming one would be a guess presented as a fact.
+  passkey_failed: "The passkey didn't work. Try again.",
+  passkey_unsupported:
+    "This browser can't use a passkey for this sign-in. Open this page on another device, or start again in the app.",
   human_check_failed: "We couldn't confirm you're a person. Complete the check on this page, then try again.",
   human_check_unavailable: "We can't check you're a person right now. Wait a few minutes, then try again.",
   offline: "We couldn't reach the server. Check your connection and try again.",

@@ -28,8 +28,8 @@
  * granularity a USER can act on.
  *
  * Deliberately coarser than the causes. Several distinct WebAuthn failures
- * collapse into `passkey_failed` because the remedy is identical ("try again or
- * use another method") and because the browser itself refuses to distinguish
+ * collapse into `passkey_failed` because the remedy is identical ("try again")
+ * and because the browser itself refuses to distinguish
  * them — Chrome reports "you cancelled", "you timed out" and "there is no
  * credential here" all as NotAllowedError, on purpose, so that a page cannot use
  * the ceremony as an oracle for which accounts exist on a device. Inventing a

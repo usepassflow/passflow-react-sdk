@@ -872,7 +872,7 @@ export const DevicePasskeyRecoverableError: Story = {
     {
       kind: 'passkey-progress',
       working: false,
-      message: 'You can still finish this sign-in.',
+      message: 'Sign-in stopped.',
       error: deviceErrorOfType('passkey_failed').message,
       recoverable: true,
       onRetry: handlers.onRetry,
@@ -886,7 +886,7 @@ export const DevicePasskeyUnsupported: Story = {
     {
       kind: 'passkey-progress',
       working: false,
-      message: 'You can still finish this sign-in.',
+      message: 'Sign-in stopped.',
       error: deviceErrorOfType('passkey_unsupported').message,
       recoverable: false,
     },
@@ -901,7 +901,7 @@ export const DeviceModeDisabled: Story = {
       tone: 'disabled',
       message: deviceErrorOfType('mode_disabled').message,
     },
-    { title: 'Sign-in is turned off' },
+    { title: 'Sign-in stopped' },
   ),
 };
 
@@ -914,7 +914,7 @@ export const DeviceFailedRecoverable: Story = {
       recoverable: true,
       onRetry: handlers.onRetry,
     },
-    { title: "Can't finish this sign-in" },
+    { title: 'Sign-in stopped' },
   ),
 };
 
@@ -925,7 +925,7 @@ export const DeviceFailedTerminal: Story = {
       tone: 'error',
       message: deviceErrorOfType('code_expired').message,
     },
-    { title: "Can't finish this sign-in" },
+    { title: 'Sign-in stopped' },
   ),
 };
 
@@ -1007,9 +1007,9 @@ export const CLIAuthFailed: Story = {
     {
       kind: 'status',
       tone: 'error',
-      message: "The passkey wasn't used. Start again in your terminal.",
+      message: "The passkey didn't work. Start again in your terminal.",
     },
-    { title: "Can't finish this sign-in" },
+    { title: 'Sign-in stopped' },
   ),
 };
 
