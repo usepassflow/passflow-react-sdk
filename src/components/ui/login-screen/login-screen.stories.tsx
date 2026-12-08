@@ -655,22 +655,23 @@ export const InvitationError: Story = {
 const deviceMethods = methods({ emailPassword: true, passkey: true });
 const deviceNotice = {
   code: 'WDJB-MJHT',
-  appName: 'Passflow CLI',
-  message: "requested this sign-in. Confirm that the code matches your terminal. If it doesn't, close this page.",
 };
 const deviceConsentChrome = {
   title: 'Approve sign-in to Passflow CLI',
-  subtitle: 'Confirm the code, then sign in to approve this request.',
+  titleTestId: 'device-consent-app-name',
+  subtitle: 'Continue only if this code matches your terminal.',
   variant: 'sign-in' as const,
 };
 const deviceFullLoginChrome = {
   title: 'Sign in to approve Passflow CLI',
-  subtitle: 'Confirm the code, then sign in to continue.',
+  titleTestId: 'device-consent-app-name',
+  subtitle: 'Continue only if this code matches your terminal.',
   variant: 'sign-in' as const,
 };
 const deviceApprovalChrome = {
   title: 'Approve sign-in to Passflow CLI',
-  subtitle: 'Confirm that the code matches your terminal before approving.',
+  titleTestId: 'device-consent-app-name',
+  subtitle: 'Approve only if this code matches your terminal.',
 };
 
 export const DeviceCodeEntry: Story = {
@@ -784,7 +785,6 @@ export const DeviceFullLoginSignedIn: Story = {
   args: story(
     {
       kind: 'device-approval',
-      appName: 'Passflow CLI',
       code: 'WDJB-MJHT',
       identity: 'jack@example.com',
       testId: 'device-full-login-approval',
@@ -799,7 +799,6 @@ export const DeviceFullLoginApproving: Story = {
   args: story(
     {
       kind: 'device-approval',
-      appName: 'Passflow CLI',
       code: 'WDJB-MJHT',
       identity: 'jack@example.com',
       busy: true,

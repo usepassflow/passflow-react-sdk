@@ -4,6 +4,8 @@ import type { AntiBotCheckProps } from '../anti-bot';
 
 export type LoginScreenChrome = {
   title: string;
+  /** Put on the heading as its `data-testid`. */
+  titleTestId?: string;
   subtitle?: string;
   /**
    * `sign-in` and `reset-password` keep the wrapper class (`passflow-signin-wrapper`,
@@ -42,16 +44,17 @@ export type LoginAccessScope = {
   description?: string;
 };
 
+/** A notice either names the app with a sentence about it, or shows only the code and the access it asks for. */
 export type LoginScreenNotice = {
   code?: string;
-  appName: string;
-  message: string;
   codeTestId?: string;
-  appNameTestId?: string;
   /** What approving gives the app access to. */
   resources?: LoginConsentResource[];
   scopes?: LoginAccessScope[];
-};
+} & (
+  | { appName: string; message: string; appNameTestId?: string }
+  | { appName?: never; message?: never; appNameTestId?: never }
+);
 
 export type LoginIdentityMethod = {
   id: DefaultMethod;
@@ -240,7 +243,6 @@ export type LoginPasskeyProgressState = {
 
 export type LoginDeviceApprovalState = {
   kind: 'device-approval';
-  appName: string;
   code?: string;
   resources?: LoginConsentResource[];
   scopes?: LoginAccessScope[];
@@ -252,7 +254,6 @@ export type LoginDeviceApprovalState = {
   testId?: string;
   actionTestId?: string;
   codeTestId?: string;
-  appNameTestId?: string;
   onApprove: () => void;
 };
 

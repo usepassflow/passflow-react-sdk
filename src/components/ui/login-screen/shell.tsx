@@ -8,6 +8,8 @@ import './login-screen.css';
 export type LoginScreenShellProps = PropsWithChildren & {
   iconId?: string;
   title?: string;
+  /** Put on the heading as its `data-testid`. */
+  titleTestId?: string;
   subtitle?: string;
   /** The account the screen is for: a line under the subtitle. */
   account?: LoginTwoFactorCodeAccount;
@@ -21,6 +23,7 @@ export type LoginScreenShellProps = PropsWithChildren & {
 export const LoginScreenShell: FC<LoginScreenShellProps> = ({
   iconId = 'logo',
   title = '',
+  titleTestId,
   subtitle = '',
   account,
   className = '',
@@ -49,7 +52,11 @@ export const LoginScreenShell: FC<LoginScreenShellProps> = ({
         )}
         {title || account ? (
           <div className='passflow-form-header'>
-            {title ? <h1 className='passflow-form-title'>{title}</h1> : null}
+            {title ? (
+              <h1 className='passflow-form-title' data-testid={titleTestId}>
+                {title}
+              </h1>
+            ) : null}
             {title && subtitle ? <span className='passflow-form-subtitle'>{subtitle}</span> : null}
             {account ? (
               <p className='passflow-form-account'>

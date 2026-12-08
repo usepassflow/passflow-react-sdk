@@ -28,7 +28,8 @@ export const OneTapApproval: Story = {
   args: {
     chrome: {
       title: 'Approve sign-in to Passflow CLI',
-      subtitle: 'Confirm the code, then sign in to approve this request.',
+      titleTestId: 'device-consent-app-name',
+      subtitle: 'Continue only if this code matches your terminal.',
       variant: 'sign-in',
     },
     state: {
@@ -50,8 +51,6 @@ export const OneTapApproval: Story = {
       passwordPolicy: null,
       notice: {
         code: 'WDJB-MJHT',
-        appName: 'Passflow CLI',
-        message: "requested this sign-in. Confirm that the code matches your terminal. If it doesn't, close this page.",
         resources,
         scopes,
       },
@@ -67,11 +66,11 @@ export const SignedInApproval: Story = {
   args: {
     chrome: {
       title: 'Approve sign-in to Passflow CLI',
-      subtitle: 'Confirm that the code matches your terminal before approving.',
+      titleTestId: 'device-consent-app-name',
+      subtitle: 'Approve only if this code matches your terminal.',
     },
     state: {
       kind: 'device-approval',
-      appName: 'Passflow CLI',
       code: 'WDJB-MJHT',
       identity: 'jack@example.com',
       resources: [

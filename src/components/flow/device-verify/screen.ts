@@ -49,10 +49,7 @@ const deviceNotice = (device: UseDeviceVerifyProps) => {
   return {
     ...deviceAccess(device.info),
     code: device.info.user_code,
-    appName: device.info.app_name,
-    message: "requested this sign-in. Confirm that the code matches your terminal. If it doesn't, close this page.",
     codeTestId: 'device-consent-user-code',
-    appNameTestId: 'device-consent-app-name',
   };
 };
 
@@ -181,11 +178,11 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
       return {
         chrome: {
           title: `Approve sign-in to ${device.info.app_name}`,
-          subtitle: 'Confirm that the code matches your terminal before approving.',
+          titleTestId: 'device-consent-app-name',
+          subtitle: 'Approve only if this code matches your terminal.',
         },
         state: {
           kind: 'device-approval',
-          appName: device.info.app_name,
           ...deviceAccess(device.info),
           code: device.info.user_code,
           identity: device.email,
@@ -194,7 +191,6 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
           testId: 'device-full-login-approval',
           actionTestId: 'device-confirm',
           codeTestId: 'device-consent-user-code',
-          appNameTestId: 'device-consent-app-name',
           onApprove: () => void device.approve(),
         },
       };
@@ -203,7 +199,8 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
     return {
       chrome: {
         title: `Sign in to approve ${device.info.app_name}`,
-        subtitle: 'Confirm the code, then sign in to continue.',
+        titleTestId: 'device-consent-app-name',
+        subtitle: 'Continue only if this code matches your terminal.',
         variant: 'sign-in',
       },
       state: {
@@ -225,7 +222,8 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
   return {
     chrome: {
       title: `Approve sign-in to ${device.info.app_name}`,
-      subtitle: 'Confirm the code, then sign in to approve this request.',
+      titleTestId: 'device-consent-app-name',
+      subtitle: 'Continue only if this code matches your terminal.',
       variant: 'sign-in',
     },
     state: {

@@ -160,6 +160,16 @@
   gap: var(--passflow-spacing-4);
 }
 
+/* Actions as wide as the card above them: a big button fills the width. */
+.passflow-login-screen-actions--card {
+  max-width: none;
+  align-items: stretch;
+}
+
+.passflow-login-screen-actions--card > .passflow-button--big {
+  max-width: none;
+}
+
 /* Provider buttons one under another: the gap the providers box keeps between its own buttons. */
 .passflow-login-screen-provider-stack {
   width: 100%;

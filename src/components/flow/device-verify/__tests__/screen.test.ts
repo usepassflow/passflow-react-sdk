@@ -36,7 +36,7 @@ describe('getDeviceLoginScreenProps', () => {
     expect(screen?.state.kind).toBe('credentials');
     if (screen?.state.kind !== 'credentials') throw new Error('expected credentials state');
 
-    expect(screen.state.notice).toMatchObject({ code: 'WDJB-MJHT', appName: 'Passflow CLI' });
+    expect(screen.state.notice).toMatchObject({ code: 'WDJB-MJHT' });
     screen.state.onPassword?.({
       method: 'email_or_username',
       emailOrUsername: 'jack@example.com',
@@ -76,7 +76,6 @@ describe('getDeviceLoginScreenProps', () => {
 
     expect(after?.state).toMatchObject({
       kind: 'device-approval',
-      appName: 'Passflow CLI',
       code: 'WDJB-MJHT',
       identity: 'jack@example.com',
       busy: false,
@@ -204,6 +203,53 @@ describe('getDeviceLoginScreenProps', () => {
     );
 
     expect(screen?.state).toMatchObject({ kind: 'second-factor', busy: true });
+  });
+
+  it('asks once, in the subtitle, to compare the code with the terminal', () => {
+    const info = (mode: 'consent' | 'full_login') => ({
+      mode,
+      user_code: 'WDJB-MJHT',
+      app_name: 'Passflow CLI',
+      csrf_token: 'csrf-token',
+      methods: { password: true, passkey: true },
+    });
+
+    for (const mode of ['consent', 'full_login'] as const) {
+      const screen = getDeviceLoginScreenProps(device({ info: info(mode) }));
+      expect.soft(screen?.chrome.subtitle, mode).toBe('Continue only if this code matches your terminal.');
+      if (screen?.state.kind !== 'credentials') throw new Error('expected credentials state');
+      expect(screen.state.notice).toMatchObject({ code: 'WDJB-MJHT' });
+      expect.soft(screen.state.notice?.message, mode).toBeUndefined();
+    }
+
+    const approval = getDeviceLoginScreenProps(
+      device({ status: 'signed_in', isAuthenticated: true, email: 'jack@example.com', info: info('full_login') }),
+    );
+    expect(approval?.state.kind).toBe('device-approval');
+    expect.soft(approval?.chrome.subtitle).toBe('Approve only if this code matches your terminal.');
+  });
+
+  it('marks the heading that names the app on every device approval screen', () => {
+    const info = (mode: 'consent' | 'full_login') => ({
+      mode,
+      user_code: 'WDJB-MJHT',
+      app_name: 'Passflow CLI',
+      csrf_token: 'csrf-token',
+      methods: { password: true, passkey: true },
+    });
+    const screens = [
+      getDeviceLoginScreenProps(device({ info: info('consent') })),
+      getDeviceLoginScreenProps(device({ info: info('full_login') })),
+      getDeviceLoginScreenProps(
+        device({ status: 'signed_in', isAuthenticated: true, email: 'jack@example.com', info: info('full_login') }),
+      ),
+    ];
+
+    expect(screens.map((screen) => screen?.state.kind)).toEqual(['credentials', 'credentials', 'device-approval']);
+    for (const screen of screens) {
+      expect(screen?.chrome).toMatchObject({ titleTestId: 'device-consent-app-name' });
+      expect(screen?.chrome.title).toContain('Passflow CLI');
+    }
   });
 
   it('returns no presentation while loading', () => {
