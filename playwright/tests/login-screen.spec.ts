@@ -128,7 +128,7 @@ test.describe('LoginScreen Storybook catalog', () => {
   });
 
   for (const { id, name } of [
-    { id: 'components-loginscreen--cli-auth-pending', name: 'Authenticate with Passkey' },
+    { id: 'components-loginscreen--cli-auth-pending', name: 'Sign In with a Passkey' },
     { id: 'components-loginscreen--device-passkey-recoverable-error', name: 'Try again' },
   ]) {
     for (const theme of ['Light', 'Dark'] as const) {
