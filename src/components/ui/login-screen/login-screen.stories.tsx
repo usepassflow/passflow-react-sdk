@@ -711,6 +711,7 @@ export const DeviceConsent: Story = {
   args: story(
     credentials(deviceMethods, {
       notice: deviceNotice,
+      actionWidth: 'card',
       primaryLabel: 'Approve',
       passkeyLabel: 'Approve with a Passkey',
       footer: undefined,
@@ -726,6 +727,7 @@ export const DeviceConsentWorking: Story = {
   args: story(
     credentials(deviceMethods, {
       notice: deviceNotice,
+      actionWidth: 'card',
       primaryLabel: 'Approving…',
       passkeyLabel: 'Approve with a Passkey',
       busy: true,
@@ -742,6 +744,7 @@ export const DeviceConsentError: Story = {
   args: story(
     credentials(deviceMethods, {
       notice: deviceNotice,
+      actionWidth: 'card',
       primaryLabel: 'Approve',
       passkeyLabel: 'Approve with a Passkey',
       error: { message: deviceErrorOfType('bad_credentials').message, scope: 'credentials' },
@@ -758,6 +761,7 @@ export const DeviceFullLogin: Story = {
   args: story(
     credentials(deviceMethods, {
       notice: deviceNotice,
+      actionWidth: 'card',
       footer: undefined,
       forgotPassword: undefined,
       onPasswordless: undefined,
@@ -771,6 +775,7 @@ export const DeviceFullLoginError: Story = {
   args: story(
     credentials(deviceMethods, {
       notice: deviceNotice,
+      actionWidth: 'card',
       error: { message: deviceErrorOfType('bad_credentials').message, scope: 'credentials' },
       footer: undefined,
       forgotPassword: undefined,

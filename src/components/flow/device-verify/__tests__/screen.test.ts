@@ -220,6 +220,8 @@ describe('getDeviceLoginScreenProps', () => {
       if (screen?.state.kind !== 'credentials') throw new Error('expected credentials state');
       expect(screen.state.notice).toMatchObject({ code: 'WDJB-MJHT' });
       expect.soft(screen.state.notice?.message, mode).toBeUndefined();
+      // The sign-in buttons span the card, as the code box above them does.
+      expect.soft(screen.state.actionWidth, mode).toBe('card');
     }
 
     const approval = getDeviceLoginScreenProps(

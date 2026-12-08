@@ -478,6 +478,14 @@ test.describe('LoginScreen Storybook catalog', () => {
       'components-loginscreen--device-full-login-approving',
       'components-loginscreen-device-access--signed-in-approval',
     ];
+    // Signed out: the code box sits above the card, and both sign-in buttons sit under it.
+    const credentialsStories = [
+      'components-loginscreen--device-consent',
+      'components-loginscreen--device-consent-working',
+      'components-loginscreen--device-consent-error',
+      'components-loginscreen--device-full-login',
+      'components-loginscreen--device-full-login-error',
+    ];
     const stories = [
       ...approvalStories,
       'components-loginscreen--device-code-entry',
@@ -486,6 +494,7 @@ test.describe('LoginScreen Storybook catalog', () => {
       'components-loginscreen--device-second-factor',
       'components-loginscreen--device-second-factor-checking',
       'components-loginscreen--device-second-factor-invalid',
+      ...credentialsStories,
     ];
     test.setTimeout(60_000 + stories.length * 2 * 5_000);
 
@@ -505,22 +514,32 @@ test.describe('LoginScreen Storybook catalog', () => {
           await openStory(page, id);
           const root = page.locator('#storybook-root');
           const isApproval = approvalStories.includes(id);
-          const action = await boundsOf(
-            isApproval
-              ? root.getByRole('button', { name: /Approve this device|Approving/ })
-              : root.locator('.passflow-form').locator('button.passflow-button--big').last(),
-            'primary action',
-          );
+          const isCredentials = credentialsStories.includes(id);
+          const bigButtons = root.locator('.passflow-form').locator('button.passflow-button--big');
+          const actions: Array<[string, Locator]> = isApproval
+            ? [['primary action', root.getByRole('button', { name: /Approve this device|Approving/ })]]
+            : isCredentials
+              ? [
+                  ['primary action', bigButtons.first()],
+                  ['passkey action', bigButtons.last()],
+                ]
+              : [['primary action', bigButtons.last()]];
+          if (isCredentials) await expect(bigButtons).toHaveCount(2);
           const boxes: Array<[string, { left: number; right: number }]> = [
             ['card', await boundsOf(root.locator('.passflow-form-container').first(), 'card')],
           ];
-          if (isApproval) {
+          if (isApproval || isCredentials) {
             boxes.push(['code box', await boundsOf(root.locator('.passflow-login-screen-code').first(), 'code box')]);
           }
 
-          for (const [name, box] of boxes) {
-            expect.soft(Math.abs(action.left - box.left), `${id}: action left edge vs ${name}`).toBeLessThanOrEqual(1);
-            expect.soft(Math.abs(action.right - box.right), `${id}: action right edge vs ${name}`).toBeLessThanOrEqual(1);
+          for (const [actionName, locator] of actions) {
+            const action = await boundsOf(locator, actionName);
+            for (const [name, box] of boxes) {
+              expect.soft(Math.abs(action.left - box.left), `${id}: ${actionName} left edge vs ${name}`).toBeLessThanOrEqual(1);
+              expect
+                .soft(Math.abs(action.right - box.right), `${id}: ${actionName} right edge vs ${name}`)
+                .toBeLessThanOrEqual(1);
+            }
           }
         });
       }

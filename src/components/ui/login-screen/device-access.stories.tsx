@@ -49,6 +49,7 @@ export const OneTapApproval: Story = {
         providers: [],
       },
       passwordPolicy: null,
+      actionWidth: 'card',
       notice: {
         code: 'WDJB-MJHT',
         resources,

@@ -6,6 +6,10 @@ All notable changes to `@passflow/react` are documented in this file.
 
 Needs `@passflow/core` 0.52.0.
 
+### Fixed
+
+- **The signed-out device screens' buttons line up with the code box too.** On the device sign-in and device approval screens that ask for an email and password, "Approve" / "Sign In" and the passkey button under it were narrower than the code box and card above them. They now span the same width, as the signed-in screen does. `LoginCredentialsState` takes `actionWidth: 'card'` for this; its default is unchanged, so normal sign-in screens look the same.
+
 ### Changed
 
 Wording only. Error ids, props and component APIs are the same.
