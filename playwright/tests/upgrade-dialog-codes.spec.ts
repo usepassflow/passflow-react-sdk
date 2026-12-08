@@ -10,6 +10,7 @@ const appId = 'step-up-app';
 const email = 'j***@e***.com';
 const phone = '+1 *** *** 0199';
 const digits = '613907';
+const partial = digits.slice(0, -1);
 const wrongCode = 'Wrong code. Try again.';
 const destinations = { email_otp: email, sms_otp: phone };
 const factorLabels = { email_otp: 'Email code', sms_otp: 'Text message code', totp: 'Authenticator app' };
@@ -55,7 +56,8 @@ async function openStepUp(
     challenged = true;
     return route.fulfill({
       status: 403,
-      json: { error: 'upgrade_required', acr_values: '2', available_factors: factors },
+      // Six authenticator digits, so the authenticator code is typed into boxes.
+      json: { error: 'upgrade_required', acr_values: '2', available_factors: factors, totp_digits: 6 },
     });
   });
   const starts: StartBody[] = [];
@@ -139,7 +141,7 @@ test('picking email then text sends exactly one code for each choice', async ({ 
 
 // REQ-4, REQ-6
 for (const newId of [true, false]) {
-  test(`resend keeps the typed code while waiting and announces ${newId ? 'a new code' : 'the live code'}`, async ({
+  test(`resend keeps the typed code while waiting, then ${newId ? 'empties the boxes for the new code' : 'keeps the live code'}`, async ({
     page,
   }) => {
     let release: () => void = () => undefined;
@@ -154,8 +156,7 @@ for (const newId of [true, false]) {
       },
     });
     await expect(note(page)).toHaveText(`Code sent to ${email}`);
-    await code(page).fill(digits);
-    await expect(verify(page)).toBeEnabled();
+    await code(page).fill(partial);
     try {
       await resend(page).click();
       await expect
@@ -168,12 +169,13 @@ for (const newId of [true, false]) {
       await expect(resend(page)).toHaveAttribute('aria-disabled', 'true');
       await expect(note(page)).toHaveText(`Code sent to ${email}`);
       await expect(verify(page)).toBeDisabled();
-      await expect(code(page)).toHaveValue(digits);
+      await expect(code(page)).toHaveValue(partial);
     } finally {
       release();
     }
     await expect(note(page)).toHaveText(newId ? `New code sent to ${email}` : 'Your code is still on its way');
     await expect(resend(page)).toHaveText('Send a new code');
+    await expect(code(page)).toHaveValue(newId ? '' : partial);
     await expect(code(page)).toBeFocused();
   });
 }
@@ -186,11 +188,33 @@ test('after a wrong code the note no longer calls the resent code new', async ({
   await resend(page).click();
   await expect(note(page)).toHaveText(`New code sent to ${email}`);
   await code(page).fill(digits);
-  await verify(page).click();
 
   await expect(dialog(page).getByText(wrongCode, { exact: true })).toBeVisible();
   await expect(note(page)).toHaveText(`Code sent to ${email}`);
   await expect(code(page)).toHaveAttribute('aria-invalid', 'true');
+});
+
+test('the last digit submits the code once, without Verify', async ({ page }) => {
+  const { commits } = await openStepUp(page, ['email_otp', 'totp'], { commit: wrongAnswer });
+  await expect(note(page)).toHaveText(`Code sent to ${email}`);
+  await code(page).pressSequentially(digits);
+
+  await expect(dialog(page).getByText(wrongCode, { exact: true })).toBeVisible();
+  await waitForRequestsSoFar(page);
+  expect(commits).toEqual([
+    expect.objectContaining({ type: 'email_otp', assertion: { challenge_id: 'email_otp-first', code: digits } }),
+  ]);
+});
+
+test('a wrong code empties the boxes and gives the field its focus back', async ({ page }) => {
+  await openStepUp(page, ['email_otp', 'totp'], { commit: wrongAnswer });
+  await expect(note(page)).toHaveText(`Code sent to ${email}`);
+  await code(page).fill(digits);
+
+  await expect(dialog(page).getByText(wrongCode, { exact: true })).toBeVisible();
+  await expect(code(page)).toHaveValue('');
+  await expect(code(page)).toBeFocused();
+  await expect(verify(page)).toBeDisabled();
 });
 
 // REQ-7
@@ -201,15 +225,14 @@ test('a refused resend leaves the old code usable', async ({ page }) => {
       body.resend ? { status: 429, json: { error: { id: 'error.rate.limited', message: refusal } } } : startReply(body.method),
   });
   await expect(note(page)).toHaveText(`Code sent to ${email}`);
-  await code(page).fill(digits);
+  await code(page).fill(partial);
   await resend(page).click();
 
   await expect(dialog(page).getByText(refusal, { exact: true })).toBeVisible();
-  await expect(code(page)).toHaveValue(digits);
+  await expect(code(page)).toHaveValue(partial);
   await expect(code(page)).not.toHaveAttribute('aria-invalid', 'true');
   await expect(code(page)).toBeFocused();
-  await expect(verify(page)).toBeEnabled();
-  await verify(page).click();
+  await page.keyboard.type(digits.slice(-1));
   await expect
     .poll(() => commits)
     .toEqual([expect.objectContaining({ type: 'email_otp', assertion: { challenge_id: 'email_otp-first', code: digits } })]);
@@ -228,7 +251,6 @@ test('a wrong SMS code reopens on SMS with its existing note and no new start', 
   await pick(page, 'sms_otp');
   await expect(note(page)).toHaveText(`Code sent to ${phone}`);
   await code(page).fill(digits);
-  await verify(page).click();
 
   await expect(dialog(page).getByText(wrongCode, { exact: true })).toBeVisible();
   await expect(note(page)).toHaveText(`Code sent to ${phone}`);
@@ -246,8 +268,8 @@ test('a wrong authenticator code reopens on the authenticator and the email row 
   await expect(note(page)).toHaveText(`Code sent to ${email}`);
   await pick(page, 'totp');
   await expect(resend(page)).toHaveCount(0);
+  await expect(dialog(page).locator('.passflow-field-otp')).toHaveCount(6);
   await code(page).fill(digits);
-  await verify(page).click();
 
   await expect(dialog(page).getByText(wrongCode, { exact: true })).toBeVisible();
   await expect(await factorRow(page, 'totp')).toHaveAttribute('aria-pressed', 'true');

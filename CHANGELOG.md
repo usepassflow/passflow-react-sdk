@@ -4,11 +4,13 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ## [0.58.2] - 2026-12-08
 
-Needs `@passflow/core` 0.53.0.
+Needs `@passflow/core` 0.54.0.
 
 ### Fixed
 
-- **The step-up dialog asks for one-time codes in code boxes, as sign-in does.** "Extra verification required" asked for the authenticator, emailed and texted codes in a plain text field. Emailed and texted codes now get six boxes. An authenticator code gets one box per digit when its length is known: the dialog reads the user's 2FA status (`totp_digits`) once an authenticator is offered. Verify waits for the whole code. While the length is not known, for example on the hosted step-up, the authenticator code keeps the text field, which takes up to eight digits, so no one is locked out by a guessed length. Recovery codes keep their text field. `FieldOtp` takes a `testId`, and the step-up code contract says which field to draw (`entry: 'boxes' | 'text'`).
+- **The step-up dialog asks for one-time codes in code boxes, as sign-in does.** "Extra verification required" asked for the authenticator, emailed and texted codes in a plain text field. Emailed and texted codes now get six boxes. An authenticator code gets one box per digit when the step-up challenge says how many digits it has (`totp_digits`, which `@passflow/core` 0.54.0 passes on as `challenge.totpDigits`, on the hosted step-up too). When the challenge does not say, as older servers and the `WWW-Authenticate` header do not, the authenticator code keeps the text field, which takes up to eight digits, so no one is locked out by a guessed length. Recovery codes keep their text field.
+- **The code boxes behave like the sign-in code screen.** The code submits on its last digit, once; Verify is still there and waits for the whole code. A wrong code or a newly sent one empties the boxes, and the field gets its focus back when a check or a resend finishes.
+- `FieldOtp` takes a `testId`. The step-up code contract says which field to draw (`entry: 'boxes' | 'text'`); `entry` is optional on a text field, so a contract written without it still types and still draws a text field.
 
 ## [0.58.1] - 2026-12-08
 

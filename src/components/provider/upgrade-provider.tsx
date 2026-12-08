@@ -335,10 +335,6 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   const [redirectMode, setRedirectMode] = useState(false);
   /** Continue was pressed and the redirect has not answered yet. */
   const [redirectBusy, setRedirectBusy] = useState(false);
-  /** Digits in the authenticator code, from the 2FA status; absent while not known. */
-  const [totpDigits, setTotpDigits] = useState<number | undefined>(undefined);
-  /** The 2FA status was asked for this session; cleared when the read fails or the session changes. */
-  const totpReadRef = useRef(false);
 
   /** The open prompt's resolver and rejecter. Cleared the instant either is used — H3's "once". */
   const pendingRef = useRef<PendingPrompt>(undefined);
@@ -691,8 +687,6 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       onAuthChange: () => {
         cancelRequestedRef.current = false;
         heldRef.current = null;
-        totpReadRef.current = false;
-        setTotpDigits(undefined);
         settlePrompt({ type: 'cancel' });
         clearPromptView();
         setOutcome(undefined);
@@ -703,27 +697,6 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
     passflow.subscribe(subscriber, events);
     return () => passflow.unsubscribe(subscriber, events);
   }, [passflow, elevatesHostedSession, settlePrompt, clearPromptView]);
-
-  /**
-   * Digits in the authenticator code, which the step-up challenge does not carry: the 2FA status does, so it is read
-   * once an authenticator is offered. Until it answers, when it fails, and on the hosted step-up, which has no session
-   * of this instance to read it with, the count is not known and the dialog keeps a text field for the code.
-   */
-  const offersTotp = prompt?.factors.some((factor) => factor.type === 'totp') === true;
-  useEffect(() => {
-    if (!offersTotp || elevatesHostedSession || totpReadRef.current) return;
-    totpReadRef.current = true;
-    Promise.resolve()
-      .then(() => passflow.getTwoFactorStatus())
-      .then(
-        (status) => {
-          if (status.totp_digits !== undefined) setTotpDigits(status.totp_digits);
-        },
-        () => {
-          totpReadRef.current = false;
-        },
-      );
-  }, [offersTotp, elevatesHostedSession, passflow]);
 
   const selectFactor = useCallback((factor: UpgradeFactorType) => {
     setSelectedFactor(factor);
@@ -883,7 +856,6 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       redirect: redirectMode ? { busy: redirectBusy } : undefined,
     },
     labels,
-    totpDigits,
     handlers: {
       onSelectFactor: selectFactor,
       onToggleAlternatives: toggleAlternatives,

@@ -30,7 +30,7 @@ const sentSms = {
 } as const;
 const wrongCode = new UpgradeTransportError({ kind: 'wrong_code', message: 'Wrong code. Try again.' });
 
-type PromptOptions = Pick<UpgradePromptRequest, 'codeSent' | 'previousError'>;
+type PromptOptions = Pick<UpgradePromptRequest, 'codeSent' | 'previousError'> & { totpDigits?: number };
 
 const factorOf = (type: UpgradeFactorType): UpgradeFactor => ({
   type,
@@ -39,7 +39,7 @@ const factorOf = (type: UpgradeFactorType): UpgradeFactor => ({
   assert: async ({ code }) => ({ code }),
 });
 
-const renderProvider = (totpDigits?: 6 | 8 | 'fails') => {
+const renderProvider = () => {
   const network = installLandingEnvironment({ pathname: '/web/signin', search: `?appid=${appId}` });
   disposers.push(() => network.restore());
   const passflow = new Passflow({ url: 'https://auth.example.com', appId, parseQueryParams: false });
@@ -48,11 +48,7 @@ const renderProvider = (totpDigits?: 6 | 8 | 'fails') => {
   vi.spyOn(passflow, 'getTotpDigits').mockReturnValue(6);
   const status = vi
     .spyOn(passflow, 'getTwoFactorStatus')
-    .mockImplementation(async () =>
-      totpDigits === 'fails'
-        ? Promise.reject(new Error('offline'))
-        : { enabled: true, recovery_codes_remaining: 8, totp_digits: totpDigits },
-    );
+    .mockResolvedValue({ enabled: true, recovery_codes_remaining: 8, totp_digits: 8 });
   let prompt: UpgradePromptHandler | undefined;
   let dialog: UpgradeDialogProps | undefined;
 
@@ -94,10 +90,10 @@ const renderProvider = (totpDigits?: 6 | 8 | 'fails') => {
     return dialog.state;
   };
 
-  const open = async (types: UpgradeFactorType[], options: PromptOptions = {}) => {
+  const open = async (types: UpgradeFactorType[], { totpDigits, ...options }: PromptOptions = {}) => {
     const reported: UpgradeFactorType[] = [];
     const request: UpgradePromptRequest = {
-      challenge: { status: 403, acrValues: '2', availableFactors: types },
+      challenge: { status: 403, acrValues: '2', availableFactors: types, totpDigits },
       factors: types.map(factorOf),
       onFactorSelected: (type) => {
         reported.push(type);
@@ -211,31 +207,21 @@ describe('UpgradeProvider authenticator code length', () => {
   type View = () => { factors: readonly { type: string; input: string; code?: { entry: string; maxLength: number } }[] };
   const totpCode = (view: View) => view().factors.find((factor) => factor.type === 'totp')?.code;
 
-  it.each([6, 8] as const)('draws %i boxes when the server says the authenticator code has %i digits', async (digits) => {
-    const { open, view, status } = renderProvider(digits);
-    const { answer } = await open(['totp', 'email_otp']);
+  it.each([6, 8] as const)('draws %i boxes when the challenge says the authenticator code has %i digits', async (digits) => {
+    const { open, view, status } = renderProvider();
+    const { answer } = await open(['totp', 'email_otp'], { totpDigits: digits });
 
-    await vi.waitFor(() => expect(totpCode(view)).toEqual(expect.objectContaining({ entry: 'boxes', maxLength: digits })));
-    expect(status).toHaveBeenCalledTimes(1);
+    expect(totpCode(view)).toEqual(expect.objectContaining({ entry: 'boxes', maxLength: digits }));
+    expect(status).not.toHaveBeenCalled();
     act(() => view().onCancel());
     await expect(answer).resolves.toEqual({ type: 'cancel' });
   });
 
-  it('keeps the text field capped at eight when the status read fails', async () => {
-    const { open, view, status } = renderProvider('fails');
+  it('keeps the text field capped at eight when the challenge has no digit count', async () => {
+    const { open, view, status } = renderProvider();
     const { answer } = await open(['totp']);
 
-    await vi.waitFor(() => expect(status).toHaveBeenCalled());
-    await Promise.resolve();
     expect(totpCode(view)).toEqual(expect.objectContaining({ entry: 'text', maxLength: 8 }));
-    act(() => view().onCancel());
-    await expect(answer).resolves.toEqual({ type: 'cancel' });
-  });
-
-  it('does not read the status when no authenticator is offered', async () => {
-    const { open, view, status } = renderProvider(8);
-    const { answer } = await open(['email_otp', 'sms_otp']);
-
     expect(status).not.toHaveBeenCalled();
     act(() => view().onCancel());
     await expect(answer).resolves.toEqual({ type: 'cancel' });
