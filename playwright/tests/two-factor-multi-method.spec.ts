@@ -21,7 +21,7 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 
 const hint = 'h***@example.com';
 const passkeyNotUsed = "The passkey wasn't used. Try again or use another way.";
-const passkeyRejected = "That passkey didn't work. Try again or use another way.";
+const passkeyRejected = "The passkey didn't work. Try again or use another way.";
 const switchLimited = 'Too many changes of method. This one still works, or try another way later.';
 // REQ-3: Web Push is usable even when this browser has no WebAuthn support.
 const unsupported = ['push_fcm'];

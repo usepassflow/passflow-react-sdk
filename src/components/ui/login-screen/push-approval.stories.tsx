@@ -108,7 +108,7 @@ export const WrongNumber: Story = {
   args: form({ error: pushApprovalWrongNumberMessage(2) }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('alert')).toHaveTextContent("That number doesn't match. 2 tries left.");
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Wrong number. 2 tries left.');
     await expect(canvas.getByLabelText('Number from the sign-in screen')).toHaveAttribute('aria-invalid', 'true');
   },
 };
@@ -117,7 +117,7 @@ export const WrongNumber: Story = {
 export const WrongNumberLastTry: Story = {
   args: form({ error: pushApprovalWrongNumberMessage(1) }),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('alert')).toHaveTextContent("That number doesn't match. 1 try left.");
+    await expect(within(canvasElement).getByRole('alert')).toHaveTextContent('Wrong number. 1 try left.');
   },
 };
 

@@ -35,7 +35,7 @@ const ConsentScopeLine: FC<ScopeControl & { item: LoginConsentScope }> = ({ item
 const ConsentResources: FC<ScopeControl & { resources: LoginConsentResource[] }> = ({ resources, ...control }) => (
   <div className='passflow-consent-resources' data-testid='access-resources'>
     <p id='passflow-consent-resources-label' className='passflow-login-screen-text'>
-      Resources it will access
+      It will connect to
     </p>
     <ul className='passflow-consent-scopes' aria-labelledby='passflow-consent-resources-label'>
       {resources.map(({ uri, name, scopes }) => (

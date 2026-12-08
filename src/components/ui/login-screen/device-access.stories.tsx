@@ -21,7 +21,7 @@ const resources: LoginConsentResource[] = [{ uri: 'http://localhost:8090/mcp', n
 const scopes: LoginAccessScope[] = [
   { scope: 'openid', label: 'Sign in', description: 'Confirm your identity' },
   { scope: 'mcp', label: 'mcp' },
-  { scope: 'offline_access', label: 'Offline access', description: 'Stay signed in (refresh tokens)' },
+  { scope: 'offline_access', label: 'Offline access', description: 'Stay signed in' },
 ];
 
 export const OneTapApproval: Story = {
@@ -75,7 +75,10 @@ export const SignedInApproval: Story = {
       identity: 'jack@example.com',
       resources: [
         ...resources,
-        { uri: `https://mcp.acme.example/${'x'.repeat(80)}`, name: 'A resource with an unbroken address' },
+        {
+          uri: 'https://mcp.acme.example/workspaces/acmeinternalknowledgebaseproductionsydneyprimaryregion0f3a9c71d2e84b56/mcp',
+          name: 'Acme Docs MCP',
+        },
       ],
       scopes,
       onApprove: fn(),

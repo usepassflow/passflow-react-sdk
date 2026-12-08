@@ -26,27 +26,23 @@ import type { DeviceError, DeviceErrorType } from '@/types/device-errors';
  */
 const DEVICE_ERROR_COPY: Record<DeviceErrorType, string> = {
   code_required: 'Enter the code shown on your device to continue.',
-  code_invalid: "That code isn't right. Check the code on your device and enter it again.",
+  code_invalid: 'Wrong code. Check the code on your device and try again.',
   code_expired: 'This code has expired. Start again on your device to get a new one.',
-  code_declined: 'This request was already declined. Start again on your device if you still want to sign in.',
-  code_already_approved: 'This device is already signed in. You can close this page and head back to it.',
-  too_many_attempts: 'Too many incorrect codes were entered. Wait a few minutes, then try again.',
-  mode_disabled:
-    "This app can't be signed in to this way. Ask whoever set it up to turn on QR sign-in, or sign in from your computer instead.",
+  code_declined: 'This sign-in was declined. Start again on your device.',
+  code_already_approved: 'This device is already signed in. You can close this page.',
+  too_many_attempts: 'Too many wrong codes. Wait a few minutes, then try again.',
+  mode_disabled: "This app doesn't accept sign-in codes. Go back to the app and sign in another way.",
   app_unavailable: 'The app that asked you to sign in is no longer available. Start again from your device.',
-  bad_credentials: "That email or password isn't right.",
+  bad_credentials: 'Wrong email or password.',
   missing_credentials: 'Enter your email and password to continue.',
-  second_factor_invalid: "That code isn't right. Check it and enter it again.",
+  second_factor_invalid: 'Wrong code. Try again.',
   missing_second_factor: 'Enter the code to continue.',
-  account_blocked: 'This account has been blocked. Contact whoever manages it for help.',
-  // The three-cause sentence is deliberate, not hedging: the browser reports
-  // "cancelled", "timed out" and "no passkey here" identically (by design — it
-  // must not become an oracle for which accounts live on a device), so naming
-  // one cause would be a guess presented as a fact.
-  passkey_failed:
-    "We couldn't confirm your passkey. You may have cancelled it, waited too long, or there may be no passkey for this site on this device.",
-  passkey_unsupported:
-    "This device can't use a passkey to sign in here. Use a device you've set up a passkey on, or return to the app that asked you to sign in and start again.",
+  account_blocked: "This account is blocked. Contact the app's support.",
+  // Names no cause: the browser reports "cancelled", "timed out" and "no passkey
+  // here" identically (by design — it must not become an oracle for which
+  // accounts live on a device), so naming one would be a guess presented as a fact.
+  passkey_failed: "The passkey wasn't used. Try again.",
+  passkey_unsupported: "Passkeys don't work in this browser. Open this page on a device that has your passkey.",
   human_check_failed: "We couldn't confirm you're a person. Complete the check on this page, then try again.",
   human_check_unavailable: "We can't check you're a person right now. Wait a few minutes, then try again.",
   offline: "We couldn't reach the server. Check your connection and try again.",

@@ -861,9 +861,9 @@ export const DevicePasskeyWaiting: Story = {
     {
       kind: 'passkey-progress',
       working: true,
-      message: 'Waiting for your passkey — follow the prompt on your device.',
+      message: 'Waiting for your passkey…',
     },
-    { title: 'Sign in to Passflow CLI', subtitle: 'Confirm with your passkey to finish this device sign-in.' },
+    { title: 'Sign in to Passflow CLI', subtitle: 'Use your passkey to finish signing in.' },
   ),
 };
 
@@ -872,12 +872,12 @@ export const DevicePasskeyRecoverableError: Story = {
     {
       kind: 'passkey-progress',
       working: false,
-      message: "Passkey sign-in couldn't continue.",
+      message: 'You can still finish this sign-in.',
       error: deviceErrorOfType('passkey_failed').message,
       recoverable: true,
       onRetry: handlers.onRetry,
     },
-    { title: 'Sign in to Passflow CLI', subtitle: 'Confirm with your passkey to finish this device sign-in.' },
+    { title: 'Sign in to Passflow CLI', subtitle: 'Use your passkey to finish signing in.' },
   ),
 };
 
@@ -886,11 +886,11 @@ export const DevicePasskeyUnsupported: Story = {
     {
       kind: 'passkey-progress',
       working: false,
-      message: "Passkey sign-in couldn't continue.",
+      message: 'You can still finish this sign-in.',
       error: deviceErrorOfType('passkey_unsupported').message,
       recoverable: false,
     },
-    { title: 'Sign in to Passflow CLI', subtitle: 'Confirm with your passkey to finish this device sign-in.' },
+    { title: 'Sign in to Passflow CLI', subtitle: 'Use your passkey to finish signing in.' },
   ),
 };
 
@@ -900,9 +900,8 @@ export const DeviceModeDisabled: Story = {
       kind: 'status',
       tone: 'disabled',
       message: deviceErrorOfType('mode_disabled').message,
-      detail: 'Nothing was approved, and nothing was sent to the device that showed you this code.',
     },
-    { title: "Sign-in isn't available this way" },
+    { title: 'Sign-in is turned off' },
   ),
 };
 
@@ -915,7 +914,7 @@ export const DeviceFailedRecoverable: Story = {
       recoverable: true,
       onRetry: handlers.onRetry,
     },
-    { title: "That didn't work" },
+    { title: "Can't finish this sign-in" },
   ),
 };
 
@@ -926,7 +925,7 @@ export const DeviceFailedTerminal: Story = {
       tone: 'error',
       message: deviceErrorOfType('code_expired').message,
     },
-    { title: "That didn't work" },
+    { title: "Can't finish this sign-in" },
   ),
 };
 
@@ -935,16 +934,15 @@ export const DeviceApproved: Story = {
     {
       kind: 'status',
       tone: 'success',
-      message: 'This device is approved',
-      detail: 'You can close this page.',
+      message: 'You can close this page.',
     },
-    { title: "You're signed in to Passflow CLI", subtitle: "Head back to your terminal — it's ready to go." },
+    { title: "You're signed in to Passflow CLI", subtitle: 'Go back to your terminal.' },
   ),
 };
 
 const cliChrome = {
-  title: 'CLI Authentication',
-  subtitle: 'Authenticate your CLI tool',
+  title: 'Sign in to Passflow CLI',
+  subtitle: 'This sign-in was started in your terminal.',
 };
 
 export const CLIAuthLoading: Story = {
@@ -952,7 +950,7 @@ export const CLIAuthLoading: Story = {
     {
       kind: 'passkey-progress',
       working: true,
-      message: 'Loading authentication session…',
+      message: 'Loading…',
     },
     cliChrome,
   ),
@@ -963,8 +961,8 @@ export const CLIAuthPending: Story = {
     {
       kind: 'passkey-progress',
       working: false,
-      message: 'Click the button below to authenticate with your passkey.',
-      actionLabel: 'Authenticate with Passkey',
+      message: 'Use your passkey to finish signing in.',
+      actionLabel: 'Sign In with a Passkey',
       onAction: handlers.onRetry,
     },
     cliChrome,
@@ -976,7 +974,7 @@ export const CLIAuthenticating: Story = {
     {
       kind: 'passkey-progress',
       working: true,
-      message: 'Authenticating with your passkey…',
+      message: 'Waiting for your passkey…',
     },
     cliChrome,
   ),
@@ -987,10 +985,9 @@ export const CLIAuthCompleted: Story = {
     {
       kind: 'status',
       tone: 'success',
-      message: 'Authentication successful',
-      detail: 'You can close this window and return to your terminal.',
+      message: 'You can close this page.',
     },
-    { title: 'Authentication complete', subtitle: cliChrome.subtitle },
+    { title: "You're signed in to Passflow CLI", subtitle: 'Go back to your terminal.' },
   ),
 };
 
@@ -999,10 +996,9 @@ export const CLIAuthExpired: Story = {
     {
       kind: 'status',
       tone: 'disabled',
-      message: 'Session Expired',
-      detail: 'This authentication session has expired. Please start a new one from your terminal.',
+      message: 'Start again in your terminal.',
     },
-    { title: 'Session expired', subtitle: cliChrome.subtitle },
+    { title: 'This sign-in expired' },
   ),
 };
 
@@ -1011,9 +1007,9 @@ export const CLIAuthFailed: Story = {
     {
       kind: 'status',
       tone: 'error',
-      message: 'Authentication was cancelled or not allowed',
+      message: "The passkey wasn't used. Start again in your terminal.",
     },
-    { title: 'Authentication failed', subtitle: cliChrome.subtitle },
+    { title: "Can't finish this sign-in" },
   ),
 };
 

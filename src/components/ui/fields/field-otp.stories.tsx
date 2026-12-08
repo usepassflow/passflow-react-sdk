@@ -28,7 +28,7 @@ const Controlled = (props: ComponentProps<typeof FieldOtp>) => {
           props.onChange(next);
         }}
       />
-      {props.state === 'error' ? <p id={ERROR_ID}>That code is not valid. Check it and try again.</p> : null}
+      {props.state === 'error' ? <p id={ERROR_ID}>Wrong code. Try again.</p> : null}
     </div>
   );
 };

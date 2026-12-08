@@ -135,7 +135,7 @@ export const ChallengeRecoveryCodeContract: Story = {
 
 /** A rejected code: the dialog stays open, the field is invalid, and the attempt is retryable. */
 export const ChallengeWrongCode: Story = {
-  args: story(challenge({ error: 'That code was not accepted. Try again.' })),
+  args: story(challenge({ error: 'Wrong code. Try again.' })),
 };
 
 /**
@@ -146,7 +146,7 @@ export const ChallengeWrongCode: Story = {
 export const ChallengeFactorNotRegistered: Story = {
   args: story(
     challenge({
-      error: 'That verification method is not set up for this account.',
+      error: 'This verification method is not set up for this account.',
       showAlternatives: true,
       factors: [passkey, recovery],
       selected: 'passkey',

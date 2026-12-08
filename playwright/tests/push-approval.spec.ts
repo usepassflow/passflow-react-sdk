@@ -91,7 +91,7 @@ test('three wrong numbers consume the two remaining retries and close the form',
     await approve(page).click();
     if (left) {
       await expect(page.getByRole('alert')).toHaveText(
-        `That number doesn't match. ${left} ${left === 1 ? 'try' : 'tries'} left.`,
+        `Wrong number. ${left} ${left === 1 ? 'try' : 'tries'} left.`,
       );
       await expect(number(page)).toHaveValue('');
       await expect(approve(page)).toBeDisabled();

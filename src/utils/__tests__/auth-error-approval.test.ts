@@ -48,7 +48,7 @@ describe('REQ-6 approval message mapping', () => {
     expect(isApprovalMatchError(error)).toBe(true);
     expect(approvalErrorFrom(error, attempts)).toMatchObject({
       // Coordinator-approved copy correction: singular when one attempt remains.
-      message: `That code does not match. ${attempts} ${attempts === 1 ? 'try' : 'tries'} left.`,
+      message: `Wrong code. ${attempts} ${attempts === 1 ? 'try' : 'tries'} left.`,
     });
   });
 

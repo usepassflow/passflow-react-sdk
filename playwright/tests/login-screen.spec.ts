@@ -427,10 +427,10 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expect(page.getByText('To Passflow by Madappgang')).toHaveCount(0);
 
     await openStory(page, 'components-loginscreen--device-passkey-unsupported');
-    await expect(page.getByText("Passkey sign-in couldn't continue.")).toBeVisible();
-    await expect(page.getByText('Waiting for your passkey — follow the prompt on your device.')).toHaveCount(0);
-    await expect(page.getByRole('alert')).toContainText("This device can't use a passkey to sign in here");
-    await expect(page.getByRole('alert')).toContainText('return to the app that asked you to sign in and start again');
+    await expect(page.getByText('You can still finish this sign-in.')).toBeVisible();
+    await expect(page.getByText('Waiting for your passkey…')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toContainText("Passkeys don't work in this browser");
+    await expect(page.getByRole('alert')).toContainText('Open this page on a device that has your passkey');
   });
 
   test('disabled device mode exposes no approval control', async ({ page }) => {
@@ -444,9 +444,9 @@ test.describe('LoginScreen Storybook catalog', () => {
   test('CLI passkey prompt uses the canonical LoginScreen action', async ({ page }) => {
     await openStory(page, 'components-loginscreen--cli-auth-pending');
 
-    await expect(page.getByRole('heading', { name: 'CLI Authentication' })).toBeVisible();
-    await expect(page.getByText('Click the button below to authenticate with your passkey.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Authenticate with Passkey' })).toHaveClass(/passflow-button-passkey/);
+    await expect(page.getByRole('heading', { name: 'Sign in to Passflow CLI' })).toBeVisible();
+    await expect(page.getByText('Use your passkey to finish signing in.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign In with a Passkey' })).toHaveClass(/passflow-button-passkey/);
   });
 
   test('code entry announces progress while submission is busy', async ({ page }) => {
@@ -463,7 +463,7 @@ test.describe('LoginScreen Storybook catalog', () => {
     const code = page.getByLabel('Code');
     await expect(code).toHaveAttribute('aria-invalid', 'true');
     await expect(code).toHaveAttribute('aria-describedby', 'device-user-code-error');
-    await expect(page.getByRole('alert')).toContainText("That code isn't right");
+    await expect(page.getByRole('alert')).toContainText('Wrong code');
   });
 
   test('device primary actions span the card above them', async ({ page }) => {
