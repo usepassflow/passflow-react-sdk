@@ -2,6 +2,20 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.57.3] - 2026-12-08
+
+Needs `@passflow/core` 0.52.0.
+
+### Fixed
+
+- **Device sign-in buttons now line up with the card above them.** On the device approval, device code entry and device second factor screens, the primary button ("Approve this device", "Continue", "Verify") was narrower than the code box and card and stopped short of their right edge. It now spans the same width. `LoginActionStack` takes `width='card'` for this; its default is unchanged.
+- **The device screens ask you to check the code once.** The instruction to compare the code with your terminal appeared up to three times. The app name is now only in the title, and the subtitle says it once: "Approve only if this code matches your terminal." when signed in, "Continue only if this code matches your terminal." when signed out. The line under the code and the "Approve this request to finish signing in on the device." hint are gone.
+- **The passkey key icon shows in the dark theme on the CLI authentication and device passkey screens.** Their passkey button ("Authenticate with Passkey", and "Try again" after a passkey error) drew a white key that almost disappeared on the light button the dark theme gives it. Every passkey button now comes from one shared `LoginPasskeyButton`, whose icon takes the button's text colour.
+
+### Changed
+
+- `LoginDeviceApprovalState` no longer has `appName` or `appNameTestId`; the title names the app. `LoginScreenNotice` takes `appName` and `message` together or not at all, and shows its sentence only when given them. `LoginScreenChrome` has a new `titleTestId`, put on the heading; the device screens set it to `device-consent-app-name`, so tests that look for that id still find the app name.
+
 ## [0.57.2] - 2026-12-08
 
 Needs `@passflow/core` 0.52.0.
