@@ -192,13 +192,13 @@ test.describe('passkey sign-in with a prompt that never settles', () => {
     });
     const start = page.waitForResponse('**/auth/passkey/authenticate/start');
     await passkey.click();
-    await start;
+    const api = (await start).url();
 
     await expect(passkey).toHaveAttribute('aria-busy', 'true');
     await expect(passkey).toHaveAttribute('aria-disabled', 'true');
     // A press on the spinning button starts no second passkey request.
     await passkey.click({ force: true });
-    await waitForRequestsSoFar(page);
+    await waitForRequestsSoFar(page, api);
     expect(starts).toBe(1);
     await expect(passkey.locator('.passflow-button__spinner')).toBeVisible();
     await expect(passkey).toBeFocused();

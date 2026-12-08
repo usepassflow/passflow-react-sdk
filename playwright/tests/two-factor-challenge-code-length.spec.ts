@@ -10,10 +10,14 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 
 const challengeUrl = `${appOrigin}/two-factor-challenge`;
 
+// Any URL on the API's origin, seen when the page reads the challenge.
+let api = '';
+
 const challengeApi = async (page: Page, challenge: Record<string, unknown>) => {
   const verified: string[] = [];
   await page.route('**/v2/auth/2fa/**', async (route: Route) => {
     const request = route.request();
+    api = request.url();
     if (request.method() === 'OPTIONS') {
       await route.fulfill({
         status: 204,
@@ -56,7 +60,7 @@ const holdClock = async (page: Page) => {
 };
 const pastAutoSubmitDelay = async (page: Page) => {
   await page.clock.runFor(400);
-  await waitForRequestsSoFar(page);
+  await waitForRequestsSoFar(page, api);
 };
 
 test('a challenge with no code length shows six boxes', async ({ page }) => {

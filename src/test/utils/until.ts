@@ -28,14 +28,21 @@ export const untilCalled = (mock: Mock): Promise<void> => {
 };
 
 // Resolves with the first non-null result of the query, checked now and after each change
-// to the document.
+// to the document. A query that throws (several matches, say) rejects with its error.
 export const until = <T extends Element>(query: () => T | null): Promise<T> => {
   const found = query();
   if (found) return settle(Promise.resolve(found));
   return settle(
-    new Promise<T>((resolve) => {
+    new Promise<T>((resolve, reject) => {
       const observer = new MutationObserver(() => {
-        const element = query();
+        let element: T | null;
+        try {
+          element = query();
+        } catch (error) {
+          observer.disconnect();
+          reject(error);
+          return;
+        }
         if (!element) return;
         observer.disconnect();
         resolve(element);

@@ -118,6 +118,8 @@ test('the step-up dialog stays open when the app settings arrive after the refus
   const policyRead = page.waitForResponse('**/settings/password');
   hosted.releaseSettings();
   await policyRead;
+  // The settings may still be on their way into the page here. The fill and the submit below run on the dialog, so a
+  // dialog the new settings closed fails them.
   await expect(dialog(page)).toBeVisible();
   expect(hosted.landings).toEqual([]);
   await dialog(page).getByTestId('upgrade-dialog-code').fill('123456');
