@@ -119,6 +119,17 @@ describe('a code send refused under any key, naming the challenge', () => {
     });
   });
 
+  it.each([
+    ['error.auth.flow.parent.expired', 400, 'expired'],
+    ['error.api.unauthorized', 401, 'expired'],
+    ['error.2fa.not_enabled', 400, 'not_enabled'],
+  ])('%s (%i) naming the challenge still ends as %s', (id, status, type) => {
+    const error = classifyTwoFactorError(named(id, status, refused));
+    expect(error.type).toBe(type);
+    expect(isTerminalTwoFactorError(error.type)).toBe(true);
+    expect(error).not.toHaveProperty('challenge');
+  });
+
   it.each(refusals)('%s (%i) without a challenge id is classified as before', (id, status) => {
     const bare = new PassflowError(body(id, status));
     for (const error of [bare, named(id, status, { challenge_id: '' }), named(id, status, { suggested_method: 'sms' })].map(

@@ -64,8 +64,9 @@ const challengeOf = (error: unknown): TwoFactorRefusedChallenge | undefined => {
 export function classifyTwoFactorError(error: unknown): TwoFactorError {
   const known = errorTypeOf(error);
   const challenge = challengeOf(error);
-  // Any other refused send that names the challenge is not the end: no code went out, the other methods still work.
-  const type = challenge && known !== 'sms_quota' && known !== 'send_limited' ? 'send_refused' : known;
+  // Any other refused send that names the challenge is not the end: no code went out, the other methods still work. A
+  // sign-in that is over stays over, whatever the answer names.
+  const type = challenge && (known === 'generic' || known === 'rate_limited') ? 'send_refused' : known;
   const classified: TwoFactorError = {
     type,
     message: (error as Error | null)?.message || twoFactorTryAgainMessage,
