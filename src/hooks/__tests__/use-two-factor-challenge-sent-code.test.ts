@@ -1,4 +1,5 @@
 import {
+  PassflowError,
   PassflowSendLimitError,
   PassflowSmsQuotaExceededError,
   TWO_FACTOR_SEND_LIMIT_ERROR_ID,
@@ -8,6 +9,7 @@ import {
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TwoFactorRefusedChallenge } from '@/types/two-factor-errors';
+import { isTerminalTwoFactorError } from '@/utils/classify-two-factor-error';
 import { useTwoFactorChallenge } from '../use-two-factor-challenge';
 
 vi.mock('../use-passflow', () => ({
@@ -179,6 +181,46 @@ describe('useTwoFactorChallenge with emailed and texted codes', () => {
 
     expect(result.current.challenge?.challenge_id).toBe('challenge-1');
     expect(result.current.selectedMethod).toBe('email_otp');
+  });
+
+  // REGRESSION: code-send refusal under an unknown key dropped the 2FA challenge
+  const refusedUnder = (id: string, status: number) =>
+    new PassflowError({ id, message: 'The server says why', status, location: '', time: '' });
+
+  it('a first code refused under a key core has no class for keeps the challenge it names', async () => {
+    const refused = { challenge_id: 'login', suggested_method: 'sms_otp', alternative_methods: ['email_otp', 'totp'] } as const;
+    mockPassflow.twoFactor.requestChallenge.mockRejectedValue(carrying(refusedUnder('error.sms.credit.empty', 402), refused));
+    const { result } = renderHook(() => useTwoFactorChallenge());
+
+    await act(async () => {
+      const answer = await result.current.requestChallenge();
+      expect(answer).toMatchObject({
+        ok: false,
+        error: { type: 'send_refused', message: 'The server says why', challenge: refused },
+      });
+    });
+
+    expect(result.current.challenge).toMatchObject({ challenge_id: 'login', method: 'sms_otp' });
+    expect(result.current.offeredMethods).toEqual(['email_otp', 'totp']);
+  });
+
+  it('a resend refused under a key core has no class for does not end the sign-in', async () => {
+    const result = await started();
+    mockPassflow.twoFactor.switchToAlternative.mockRejectedValue(
+      carrying(refusedUnder('error.sms.project.daily_cap', 429), {
+        challenge_id: 'challenge-1',
+        suggested_method: 'email_otp',
+        alternative_methods: ['totp'],
+      }),
+    );
+
+    await act(async () => {
+      await result.current.resend();
+    });
+
+    expect(result.current.errorDetails?.type).toBe('send_refused');
+    expect(isTerminalTwoFactorError(result.current.errorDetails?.type)).toBe(false);
+    expect(result.current.challenge).toMatchObject({ challenge_id: 'challenge-1', code_sent_to: 'j***@e***.com' });
   });
 
   it('verifies an emailed code against the current challenge', async () => {

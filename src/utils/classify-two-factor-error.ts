@@ -62,19 +62,21 @@ const challengeOf = (error: unknown): TwoFactorRefusedChallenge | undefined => {
  * Classify a 2FA error from the error itself, not its message: the server localises messages.
  */
 export function classifyTwoFactorError(error: unknown): TwoFactorError {
-  const type = errorTypeOf(error);
+  const known = errorTypeOf(error);
+  const challenge = challengeOf(error);
+  // Any other refused send that names the challenge is not the end: no code went out, the other methods still work.
+  const type = challenge && known !== 'sms_quota' && known !== 'send_limited' ? 'send_refused' : known;
   const classified: TwoFactorError = {
     type,
-    message: (error as Error | null)?.message ?? twoFactorTryAgainMessage,
+    message: (error as Error | null)?.message || twoFactorTryAgainMessage,
     isRecoverable: type !== 'not_enabled',
   };
   if (type === 'send_limited') {
     const retryAfter = retryAfterOf(error);
     if (retryAfter !== undefined) classified.retryAfter = retryAfter;
   }
-  if (type === 'sms_quota' || type === 'send_limited') {
-    const challenge = challengeOf(error);
-    if (challenge) classified.challenge = challenge;
+  if (challenge && (type === 'sms_quota' || type === 'send_limited' || type === 'send_refused')) {
+    classified.challenge = challenge;
   }
   return classified;
 }
