@@ -101,7 +101,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
       return;
     }
     const { type, challenge: refused } = result.error;
-    if (type === 'sms_quota' || type === 'send_limited') {
+    if (type === 'sms_quota' || type === 'send_limited' || type === 'send_refused') {
       // No code went out. The user's other methods still work: from the refusal when it names them, else a recovery code.
       const message = getUserFriendlyErrorMessage(result.error);
       const usable = refused?.suggested_method && refused.alternative_methods?.some(isSignInMethod);
@@ -149,7 +149,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
     } else if (type === 'send_limited' && canAnswer && challenge.method !== method) {
       // Nothing new was sent, and the current challenge still works.
       setStep({ kind: 'answer', notice: getUserFriendlyErrorMessage(result.error) });
-    } else if (type === 'sms_quota' || type === 'send_limited') {
+    } else if (type === 'sms_quota' || type === 'send_limited' || type === 'send_refused') {
       // No code went out for this method; the list keeps the others.
       setStep({ kind: 'choosing', error: getUserFriendlyErrorMessage(result.error), refused: method });
     } else if (type === 'rate_limited' && canAnswer) {

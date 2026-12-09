@@ -55,6 +55,7 @@ const alertFor = (error: TwoFactorError): LoginTwoFactorCodeAlert => {
     case 'code_expired':
     case 'sms_quota':
     case 'send_limited':
+    case 'send_refused':
       return { message: getUserFriendlyErrorMessage(error), tone: 'info' };
     default:
       return { message: getUserFriendlyErrorMessage(error), tone: 'error' };
@@ -89,9 +90,10 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
     setLimit({ refusal: errorDetails, seconds: errorDetails.retryAfter, count: (limit?.count ?? 0) + 1 });
   }
 
-  // The month's texts are spent and the server names no wait: another send can only be refused, so none is offered.
+  // The month's texts are spent, or the server refused the send and names no wait: another send can only be refused, so
+  // none is offered.
   const [quotaSpent, setQuotaSpent] = useState(false);
-  if (errorDetails?.type === 'sms_quota' && !quotaSpent) setQuotaSpent(true);
+  if ((errorDetails?.type === 'sms_quota' || errorDetails?.type === 'send_refused') && !quotaSpent) setQuotaSpent(true);
 
   // A new code was sent: the typed one no longer works, and the server's wait is over.
   const [seenChallengeId, setSeenChallengeId] = useState(challengeId);

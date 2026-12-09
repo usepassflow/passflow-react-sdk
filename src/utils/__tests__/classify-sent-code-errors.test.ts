@@ -85,6 +85,63 @@ describe('send refusals of emailed and texted codes', () => {
   });
 });
 
+// REGRESSION: code-send refusal under an unknown key dropped the 2FA challenge
+describe('a code send refused under any key, naming the challenge', () => {
+  const refused = { challenge_id: 'c1', suggested_method: 'sms', alternative_methods: ['email_otp', 'totp'] };
+  const refusals: [string, number][] = [
+    ['error.2fa.sms.quota.exceeded', 429],
+    ['error.2fa.rate_limit_exceeded', 429],
+    ['error.sms.credit.empty', 402],
+    ['error.sms.country.not_allowed', 403],
+    ['error.sms.project.spend_cap', 429],
+    ['error.sms.project.daily_cap', 429],
+    ['error.sms.number.invalid', 400],
+    ['error.rate_limit.unavailable', 503],
+  ];
+  const named = (id: string, status: number, challenge: unknown) =>
+    Object.assign(new PassflowError(body(id, status)), { challenge });
+
+  it.each(refusals)('%s (%i) keeps the challenge, is not terminal, and says what the server said', (id, status) => {
+    const error = classifyTwoFactorError(named(id, status, refused));
+    expect(error).toMatchObject({ type: 'send_refused', isRecoverable: true, challenge: refused });
+    expect(isTerminalTwoFactorError(error.type)).toBe(false);
+    expect(getUserFriendlyErrorMessage(error)).toBe('Translated diagnostic');
+  });
+
+  it('the known refusals keep their own kinds and the challenge, through their core classes', () => {
+    expect(classifyTwoFactorError(Object.assign(quota(), { challenge: refused }))).toMatchObject({
+      type: 'sms_quota',
+      challenge: refused,
+    });
+    expect(classifyTwoFactorError(Object.assign(sendLimit(5), { challenge: refused }))).toMatchObject({
+      type: 'send_limited',
+      challenge: refused,
+    });
+  });
+
+  it.each([
+    ['error.auth.flow.parent.expired', 400, 'expired'],
+    ['error.api.unauthorized', 401, 'expired'],
+    ['error.2fa.not_enabled', 400, 'not_enabled'],
+  ])('%s (%i) naming the challenge still ends as %s', (id, status, type) => {
+    const error = classifyTwoFactorError(named(id, status, refused));
+    expect(error.type).toBe(type);
+    expect(isTerminalTwoFactorError(error.type)).toBe(true);
+    expect(error).not.toHaveProperty('challenge');
+  });
+
+  it.each(refusals)('%s (%i) without a challenge id is classified as before', (id, status) => {
+    const bare = new PassflowError(body(id, status));
+    for (const error of [bare, named(id, status, { challenge_id: '' }), named(id, status, { suggested_method: 'sms' })].map(
+      classifyTwoFactorError,
+    )) {
+      expect(error.type).toBe(status === 429 ? 'rate_limited' : 'generic');
+      expect(isTerminalTwoFactorError(error.type)).toBe(status === 429);
+      expect(error).not.toHaveProperty('challenge');
+    }
+  });
+});
+
 describe('twoFactorCodeSentNote', () => {
   it.each([
     ['j***@e***.com', 5, 'We sent a code to j***@e***.com. It expires in 5 minutes.'],
