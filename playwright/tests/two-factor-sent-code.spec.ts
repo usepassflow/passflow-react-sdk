@@ -417,6 +417,67 @@ test('a refused first code whose body names no usable method falls back to a rec
   await expect(screen(page, 'refused').getByRole('button', { name: 'Use a recovery code', exact: true })).toBeVisible();
 });
 
+/** A refusal under a key the login has no copy of, with the status the server answers it with. */
+const otherRefusalNaming = (id: string, status: number, fields: Record<string, unknown>) => {
+  const answer = failure(id, status);
+  return { ...answer, json: { ...(answer.json as Record<string, unknown>), ...fields } };
+};
+
+test('a first code refused under another key shows the server text and offers the other methods', async ({ page }) => {
+  await enrollment(page);
+  await onFactorPost(page, factorPaths.challenge, (route) =>
+    respond(
+      route,
+      otherRefusalNaming('error.sms.credit.empty', 402, {
+        challenge_id: 'login-challenge',
+        suggested_method: 'sms_otp',
+        alternative_methods: ['totp', 'email_otp'],
+      }),
+    ),
+  );
+  const switches = await recordPosts(page, factorPaths.alternative, () =>
+    ok(emailChallenge({ challenge_id: 'emailed', suggested_method: 'sms_otp' })),
+  );
+  await signInToFactor(page);
+
+  const list = screen(page, 'methods');
+  await expect(list.getByRole('alert')).toHaveText('Private translated server diagnostic');
+  await expect(options(page).getByRole('button')).toHaveText([/^Authenticator app/i, /^Email code/i]);
+  await options(page).getByRole('button', { name: 'Email code' }).click();
+
+  await expect(page.getByText(emailNote, { exact: true })).toBeVisible();
+  expect(switches).toEqual([{ challenge_id: 'login-challenge', method: 'email_otp', relying_party_id: 'localhost' }]);
+});
+
+test.describe('a resend refused under another key', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+  });
+
+  test('keeps the code already sent and does not end the sign-in', async ({ page }) => {
+    await enrollment(page);
+    await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(emailChallenge())));
+    await recordPosts(page, factorPaths.alternative, () =>
+      otherRefusalNaming('error.sms.project.daily_cap', 429, {
+        challenge_id: 'first-factor-challenge',
+        suggested_method: 'email_otp',
+        alternative_methods: ['sms_otp', 'totp'],
+      }),
+    );
+    const answer = tokens();
+    const verified = await recordPosts(page, factorPaths.passkey, () => ok(answer));
+    await signInToFactor(page);
+    await expect(code(page)).toBeVisible();
+    await page.clock.runFor(31_000);
+    await resend(page).click();
+
+    await expect(screen(page, 'sent-code').getByRole('status')).toHaveText('Private translated server diagnostic');
+    await code(page).fill('123456');
+    await expectSignedIn(page, answer);
+    expect(verified).toMatchObject([{ challenge_id: 'first-factor-challenge', method: 'email_otp' }]);
+  });
+});
+
 test.describe('a named refusal of a resend', () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.install();
