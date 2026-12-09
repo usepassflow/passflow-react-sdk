@@ -2,6 +2,15 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.59.0] - 2026-12-10
+
+Needs `@passflow/core` 0.55.0.
+
+### Fixed
+
+- **A refused code send keeps the sign-in going, whatever the server's reason.** When the server refuses to send a sign-in code (the first one, a switch to another method, or a resend) and its answer names the challenge (`challenge_id`, `suggested_method`, `alternative_methods`), the sign-in screen keeps that challenge, shows the server's message and offers the other methods. Before, this worked only for the monthly SMS quota and the send limit; any other refused 429 ended the sign-in, and other statuses lost the challenge in `@passflow/core`. A refusal that names no challenge is handled as before, and a sign-in that is over (expired, 2FA not enabled) still ends.
+- `TwoFactorErrorType` has a new kind, `send_refused`, for such a refusal. It is not terminal and always carries `challenge`; its message is the server's.
+
 ## [0.58.2] - 2026-12-08
 
 Needs `@passflow/core` 0.54.0.
