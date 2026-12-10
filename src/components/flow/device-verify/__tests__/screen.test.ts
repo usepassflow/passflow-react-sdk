@@ -197,6 +197,18 @@ describe('getDeviceLoginScreenProps', () => {
     }
   });
 
+  it('passes on the authenticator code length the server named, and none when it named none', () => {
+    const owing = { status: 'second_factor', isSecondFactorPending: true, secondFactorMethods: ['totp'] } as const;
+
+    expect(getDeviceLoginScreenProps(device({ ...owing, secondFactorTotpDigits: 8 }))?.state).toMatchObject({
+      kind: 'second-factor',
+      totpDigits: 8,
+    });
+    const unknown = getDeviceLoginScreenProps(device({ ...owing }))?.state;
+    if (unknown?.kind !== 'second-factor') throw new Error('expected second-factor state');
+    expect(unknown.totpDigits).toBeUndefined();
+  });
+
   it('keeps the second-factor screen while the code is checked', () => {
     const screen = getDeviceLoginScreenProps(
       device({ status: 'working', isSecondFactorPending: true, secondFactorMethods: ['totp'] }),

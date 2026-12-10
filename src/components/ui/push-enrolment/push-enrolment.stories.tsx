@@ -61,7 +61,9 @@ export const Unsupported: Story = {
 export const Unavailable: Story = {
   args: { state: { kind: 'unavailable' } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Sign-in approvals are off for this app.');
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent(
+      "Sign-in approvals aren't set up. Contact customer support.",
+    );
     await expect(within(canvasElement).queryByRole('button')).toBeNull();
   },
 };

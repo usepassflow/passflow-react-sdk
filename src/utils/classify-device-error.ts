@@ -36,7 +36,7 @@ const DEVICE_ERROR_COPY: Record<DeviceErrorType, string> = {
   missing_credentials: 'Enter your email and password to continue.',
   second_factor_invalid: 'Wrong code. Try again.',
   missing_second_factor: 'Enter the code to continue.',
-  account_blocked: "This account is blocked. Contact the app's support.",
+  account_blocked: 'This account is blocked. Contact customer support.',
   // Names no cause: the browser reports "cancelled", "timed out" and "no passkey
   // here" identically (by design — it must not become an oracle for which
   // accounts live on a device), and the server's rejection lands here too, so

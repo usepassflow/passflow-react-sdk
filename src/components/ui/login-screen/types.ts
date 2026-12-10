@@ -266,6 +266,12 @@ export type LoginSecondFactorState = {
   kind: 'second-factor';
   /** The factors on offer; the first is shown first. */
   methods: LoginSecondFactorMethod[];
+  /**
+   * How many digits the authenticator code has, as the server said. With it the code is typed into boxes and submits
+   * on its last digit. Absent: the length is unknown, and the code goes in a text field that takes up to 8 digits.
+   */
+  totpDigits?: 6 | 8;
+  /** The account that signed in: a line of the heading, under the subtitle. */
   identity?: string | null;
   busy?: boolean;
   error?: string | null;
@@ -276,9 +282,14 @@ export type LoginSecondFactorState = {
   onMethodChange?: () => void;
 };
 
-/** Which factor `two-factor-code` asks for: authenticator boxes, boxes for a code the server sent, or a recovery code field. */
+/**
+ * Which factor `two-factor-code` asks for: authenticator boxes, boxes for a code the server sent, or a recovery code
+ * field. `totp-any-length` is an authenticator code whose length the caller does not know: a numeric text field that
+ * takes up to 8 digits, so a guessed length locks nobody out.
+ */
 export type LoginTwoFactorCodeFactor =
   | { type: 'totp'; digits: number }
+  | { type: 'totp-any-length' }
   | { type: 'sent'; digits: number }
   | { type: 'recovery'; placeholder?: string };
 

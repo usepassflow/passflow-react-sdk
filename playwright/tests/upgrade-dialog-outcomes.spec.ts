@@ -10,9 +10,15 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 
 const appId = 'step-up-app';
 const unsatisfiableCopy =
-  "This account can't reach the security level this app asks for. Add a passkey on this device, or contact the app.";
+  "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.";
 
-type Challenge = { acr_values?: string; max_age?: number; available_factors?: string[]; sign_in_required?: boolean };
+type Challenge = {
+  acr_values?: string;
+  max_age?: number;
+  available_factors?: string[];
+  totp_digits?: number;
+  sign_in_required?: boolean;
+};
 const challenge = (body: Challenge) => ({ status: 403, json: { error: 'upgrade_required', ...body } });
 /** The server's whole 403 when only a fresh sign-in can meet the requirement. */
 const signInAgain = { status: 403, json: { available_factors: [], error: 'upgrade_required', sign_in_required: true } };
@@ -63,13 +69,14 @@ const commitReplies = async (
   return bodies;
 };
 
+/** Types a full authenticator code into its boxes; the last digit submits it. */
 const submitTotp = async (page: Page) => {
+  await expect(dialog(page).locator('.passflow-field-otp')).toHaveCount(6);
   await dialog(page).getByTestId('upgrade-dialog-code').fill('123456');
-  await dialog(page).getByTestId('upgrade-dialog-submit').click();
 };
 
 test("lists exactly the server's factors, in its order, with the first selected", async ({ page }) => {
-  await signedInOnStepUp(page, [challenge({ acr_values: '2', available_factors: ['recovery_codes', 'totp'] })]);
+  await signedInOnStepUp(page, [challenge({ acr_values: '2', available_factors: ['recovery_codes', 'totp'], totp_digits: 6 })]);
   await loadProtected(page);
 
   await expect(dialog(page)).toBeVisible();
@@ -125,7 +132,7 @@ test('unsatisfiable shows why with a Close action, and goes nowhere', async ({ p
 });
 
 test('a rate-limited answer says how long to wait, and asks for no new code', async ({ page }) => {
-  await signedInOnStepUp(page, [challenge({ acr_values: '2', available_factors: ['totp'] })]);
+  await signedInOnStepUp(page, [challenge({ acr_values: '2', available_factors: ['totp'], totp_digits: 6 })]);
   const commits = await commitReplies(page, () => ({
     status: 429,
     headers: { 'retry-after': '30' },
@@ -141,7 +148,7 @@ test('a rate-limited answer says how long to wait, and asks for no new code', as
 });
 
 test("a rate-limited answer with no wait shows the server's text", async ({ page }) => {
-  await signedInOnStepUp(page, [challenge({ acr_values: '2', available_factors: ['totp'] })]);
+  await signedInOnStepUp(page, [challenge({ acr_values: '2', available_factors: ['totp'], totp_digits: 6 })]);
   await commitReplies(page, () => ({ status: 429, json: { error: { id: 'error.rate.limited', message: 'Slow down.' } } }));
   await loadProtected(page);
   await submitTotp(page);
@@ -152,8 +159,8 @@ test("a rate-limited answer with no wait shows the server's text", async ({ page
 
 test('insufficient offers Sign in again, which goes to the app sign-in route', async ({ page }) => {
   await signedInOnStepUp(page, [
-    challenge({ acr_values: '2', available_factors: ['totp'] }),
-    challenge({ acr_values: '3', available_factors: ['totp'] }),
+    challenge({ acr_values: '2', available_factors: ['totp'], totp_digits: 6 }),
+    challenge({ acr_values: '3', available_factors: ['totp'], totp_digits: 6 }),
   ]);
   await commitReplies(page, () => ({
     status: 200,
@@ -174,7 +181,7 @@ test('insufficient offers Sign in again, which goes to the app sign-in route', a
 
 test('a requirement that no factor can meet any more closes the open chooser and says why', async ({ page }) => {
   const api = await signedInOnStepUp(page, [
-    challenge({ acr_values: '2', available_factors: ['totp'] }),
+    challenge({ acr_values: '2', available_factors: ['totp'], totp_digits: 6 }),
     challenge({ acr_values: '3', available_factors: [], sign_in_required: false }),
   ]);
   await loadProtected(page);

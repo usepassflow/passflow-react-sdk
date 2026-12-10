@@ -10,7 +10,7 @@ const sub = { endpoint: 'https://push.example.test/subscriptions/42', keys: { p2
 const vapidBytes = [4, ...Array.from({ length: 64 }, (_, i) => i + 128)];
 const vapid = Buffer.from(vapidBytes).toString('base64url');
 const enrolled = 'Sign-in approvals are on in this browser.';
-const off = 'Sign-in approvals are off for this app.';
+const off = "Sign-in approvals aren't set up. Contact customer support.";
 const cannot = "We couldn't turn on sign-in approvals in this browser. Sign out and back in, then try again.";
 const blocked = 'This browser blocks notifications for this site. Allow them in the browser settings, then try again.';
 const generic = "We couldn't turn on sign-in approvals.";

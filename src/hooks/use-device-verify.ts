@@ -98,6 +98,11 @@ export type UseDeviceVerifyProps = {
   isSecondFactorPending: boolean;
   /** The second factors the server takes, once a sign-in owes one. */
   secondFactorMethods: DeviceSecondFactorMethod[];
+  /**
+   * How many digits the authenticator code has, when the server's sign-in answer said so (`totp_digits`: 6 or 8).
+   * Absent: the server did not say, and the page must not assume a length.
+   */
+  secondFactorTotpDigits?: 6 | 8;
   /** Re-run the info lookup for a code typed by hand. */
   submitCode: (code: string) => void;
   /** Prove identity with a password. Does NOT approve. */
@@ -134,6 +139,8 @@ type DeviceAuthenticateResponse = {
   /** The app requires a second factor; this ticket cannot approve until one is given. */
   second_factor_required?: boolean;
   second_factor_methods?: string[];
+  /** The length of the authenticator code, sent when the second factor includes `totp`. */
+  totp_digits?: number;
 };
 
 const SECOND_FACTOR_METHODS: readonly DeviceSecondFactorMethod[] = ['totp', 'recovery_codes'];
@@ -145,6 +152,9 @@ const toSecondFactorMethods = (methods: string[] | undefined): DeviceSecondFacto
   );
   return known.length > 0 ? known : ['totp'];
 };
+
+/** The code length the server names, when it is one an authenticator can have. Anything else counts as not said. */
+const toTotpDigits = (digits: unknown): 6 | 8 | undefined => (digits === 6 || digits === 8 ? digits : undefined);
 
 /** Read `user_code` off the URL — the QR encodes verification_uri_complete. */
 const readUserCodeFromURL = (): string => new URLSearchParams(window.location.search).get('user_code') ?? '';
@@ -220,6 +230,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
   /** Whether the act that asked for the second factor was an approval. */
   const approveAfterSecondFactorRef = useRef(false);
   const [secondFactorMethods, setSecondFactorMethods] = useState<DeviceSecondFactorMethod[]>([]);
+  const [secondFactorTotpDigits, setSecondFactorTotpDigits] = useState<6 | 8 | undefined>(undefined);
 
   /** Guards against setting state after unmount, and against double-fires. */
   const activeRef = useRef(true);
@@ -404,7 +415,10 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
     if (res.second_factor_required) {
       firstFactorTicketRef.current = res.approval_ticket;
       ticketRef.current = null;
-      if (activeRef.current) setSecondFactorMethods(toSecondFactorMethods(res.second_factor_methods));
+      if (activeRef.current) {
+        setSecondFactorMethods(toSecondFactorMethods(res.second_factor_methods));
+        setSecondFactorTotpDigits(toTotpDigits(res.totp_digits));
+      }
       return true;
     }
     firstFactorTicketRef.current = null;
@@ -595,6 +609,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
     isAuthenticated: ticketRef.current !== null,
     isSecondFactorPending: firstFactorTicketRef.current !== null,
     secondFactorMethods,
+    secondFactorTotpDigits,
     submitCode,
     signInWithPassword,
     signInWithPasskey,

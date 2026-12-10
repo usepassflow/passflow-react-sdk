@@ -119,7 +119,7 @@ describe('UpgradeProvider delivery-code selection in StrictMode', () => {
   // REQ-1
   it.each(['email_otp', 'sms_otp'] as const)('reports a preselected %s once before user input', async (factor) => {
     const { open, view } = renderProvider();
-    const { answer, reported } = await open([factor, 'totp']);
+    const { answer, reported } = await open([factor, 'totp'], { totpDigits: 6 });
 
     expect(view().selected).toBe(factor);
     expect(reported).toEqual([factor]);
@@ -130,7 +130,7 @@ describe('UpgradeProvider delivery-code selection in StrictMode', () => {
   // REQ-1
   it.each(['totp', 'recovery_codes', 'passkey'] as const)('does not report a preselected %s on open', async (factor) => {
     const { open, view } = renderProvider();
-    const { answer, reported } = await open([factor, 'email_otp']);
+    const { answer, reported } = await open([factor, 'email_otp'], { totpDigits: 6 });
 
     expect(view().selected).toBe(factor);
     expect(reported).toEqual([]);
@@ -141,7 +141,7 @@ describe('UpgradeProvider delivery-code selection in StrictMode', () => {
   // REQ-2
   it('reports each choice once before submission and does not report it again at Verify', async () => {
     const { open, view } = renderProvider();
-    const { answer, reported } = await open(['totp', 'email_otp', 'sms_otp']);
+    const { answer, reported } = await open(['totp', 'email_otp', 'sms_otp'], { totpDigits: 6 });
 
     act(() => view().onSelectFactor('email_otp'));
     expect(view().selected).toBe('email_otp');
@@ -158,13 +158,13 @@ describe('UpgradeProvider delivery-code selection in StrictMode', () => {
   // REQ-1, REQ-2, REQ-3, REQ-4
   it('keeps the chosen factor and its sent note on retry, and every offered factor can still be picked', async () => {
     const { open, view } = renderProvider();
-    const first = await open(['totp', 'sms_otp']);
+    const first = await open(['totp', 'sms_otp'], { totpDigits: 6 });
     act(() => view().onSelectFactor('sms_otp'));
     act(() => view().onSubmit(digits));
     await expect(first.answer).resolves.toMatchObject({ type: 'submit', factor: 'sms_otp' });
 
     const factors = ['totp', 'sms_otp', 'recovery_codes', 'passkey', 'email_otp'] satisfies UpgradeFactorType[];
-    const retry = await open(factors, { previousError: wrongCode, codeSent: sentSms });
+    const retry = await open(factors, { previousError: wrongCode, codeSent: sentSms, totpDigits: 6 });
     expect(view().selected).toBe('sms_otp');
     expect(view().codeNotice).toEqual({ kind: 'sent', sentTo: sentSms.codeSentTo });
     expect(retry.reported).toEqual(['sms_otp']);
@@ -189,12 +189,12 @@ describe('UpgradeProvider delivery-code selection in StrictMode', () => {
   // REQ-1, REQ-3, REQ-4
   it('falls back to the first new factor when the chosen factor is no longer offered', async () => {
     const { open, view } = renderProvider();
-    const first = await open(['totp', 'sms_otp']);
+    const first = await open(['totp', 'sms_otp'], { totpDigits: 6 });
     act(() => view().onSelectFactor('sms_otp'));
     act(() => view().onSubmit(digits));
     await expect(first.answer).resolves.toMatchObject({ type: 'submit', factor: 'sms_otp' });
 
-    const retry = await open(['totp', 'email_otp'], { previousError: wrongCode, codeSent: sentSms });
+    const retry = await open(['totp', 'email_otp'], { previousError: wrongCode, codeSent: sentSms, totpDigits: 6 });
     expect(view().selected).toBe('totp');
     expect(view().codeNotice).toBeUndefined();
     expect(retry.reported).toEqual([]);

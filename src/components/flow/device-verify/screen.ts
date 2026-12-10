@@ -130,6 +130,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
       state: {
         kind: 'second-factor',
         methods: device.secondFactorMethods,
+        totpDigits: device.secondFactorTotpDigits,
         identity: device.email,
         busy: device.status === 'working',
         error: device.error?.message,

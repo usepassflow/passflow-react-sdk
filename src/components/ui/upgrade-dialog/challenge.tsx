@@ -1,9 +1,10 @@
 import { type FC, type FormEvent, useEffect, useRef, useState } from 'react';
-import { twoFactorResendLabel } from '@/utils/auth-error';
+import { twoFactorResendLabel, twoFactorUseAnotherWayLabel, twoFactorUseAnotherWayPrompt } from '@/utils/auth-error';
 import { Button } from '../button';
 import { FieldOtp } from '../fields/field-otp';
 import { FieldText } from '../fields/field-text';
 import { LoginAlert } from '../login-screen';
+import { LoginTwoFactorAlternate } from '../login-screen/shared';
 import { UpgradeFactorList } from './factor-list';
 import { upgradeCodeNoticeText } from './state-mapping';
 import type { UpgradeDialogChallengeState, UpgradeFactorType } from './types';
@@ -34,7 +35,8 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
   showAlternatives = false,
   submitLabel = 'Verify',
   cancelLabel = 'Cancel',
-  alternativesLabel = 'Use another way',
+  alternativesPrompt = twoFactorUseAnotherWayPrompt,
+  alternativesLabel = twoFactorUseAnotherWayLabel,
   testId,
   codeNotice,
   onResend,
@@ -205,17 +207,14 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
           </Button>
         ) : null}
         {hasAlternatives ? (
-          <Button
-            size='big'
-            variant='clean'
-            type='button'
+          <LoginTwoFactorAlternate
+            prompt={alternativesPrompt}
+            label={alternativesLabel}
             disabled={busy}
-            aria-expanded={showAlternatives}
-            data-testid='upgrade-dialog-alternatives'
+            expanded={showAlternatives}
+            testId='upgrade-dialog-alternatives'
             onClick={onToggleAlternatives}
-          >
-            {alternativesLabel}
-          </Button>
+          />
         ) : null}
         {showAlternatives && hasAlternatives ? (
           <UpgradeFactorList factors={factors} selected={selected} disabled={busy} onSelect={choose} />

@@ -109,6 +109,9 @@ export type UpgradeDialogChallengeState = {
   showAlternatives?: boolean;
   submitLabel?: string;
   cancelLabel?: string;
+  /** The sentence before the link that opens the other factors. Default "Can't use this method?". */
+  alternativesPrompt?: string;
+  /** The link that opens and closes the other factors. Default 'Use another way'. */
   alternativesLabel?: string;
   testId?: string;
   /** The line under the code field. Absent: no line. */

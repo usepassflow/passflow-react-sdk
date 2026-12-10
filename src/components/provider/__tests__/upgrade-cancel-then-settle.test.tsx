@@ -12,6 +12,7 @@ const challengeOf = (factors: string[], signInRequired = false): UpgradeChalleng
     error: 'upgrade_required',
     acr_values: '2',
     available_factors: factors,
+    ...(factors.includes('totp') ? { totp_digits: 6 } : {}),
     sign_in_required: signInRequired,
   })!;
 

@@ -13,6 +13,7 @@ const challenge = parseUpgradeChallenge(403, () => null, {
   error: 'upgrade_required',
   acr_values: '2',
   available_factors: ['totp'],
+  totp_digits: 6,
   sign_in_required: false,
 })!;
 
