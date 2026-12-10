@@ -122,6 +122,7 @@ test('unsatisfiable shows why with a Close action, and goes nowhere', async ({ p
   await loadProtected(page);
 
   await expect(dialog(page)).toBeVisible();
+  await expect(dialog(page).getByText("Extra security isn't set up", { exact: true })).toBeVisible();
   await expect(dialog(page).getByText(unsatisfiableCopy, { exact: true })).toBeVisible();
   await expect(dialog(page).locator('[data-testid^="upgrade-dialog-factor-"]')).toHaveCount(0);
   await expect(dialog(page).getByTestId('upgrade-dialog-code')).toHaveCount(0);
