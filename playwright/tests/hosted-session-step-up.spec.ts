@@ -13,7 +13,13 @@ const callback = 'https://rp.example.test/callback';
 const unsatisfiableCopy =
   "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.";
 
-type Challenge = { acr_values?: string; max_age?: number; available_factors?: string[]; sign_in_required?: boolean };
+type Challenge = {
+  acr_values?: string;
+  max_age?: number;
+  available_factors?: string[];
+  totp_digits?: number;
+  sign_in_required?: boolean;
+};
 
 /** The server's whole 403 when only a fresh sign-in can meet the requirement. */
 const signInAgain = { available_factors: [], error: 'upgrade_required', sign_in_required: true };
@@ -61,6 +67,8 @@ const onHostedLogin = async (
 };
 
 const dialog = (page: Page) => page.getByTestId('upgrade-dialog');
+/** The authenticator code's boxes, one per digit. */
+const codeBoxes = (page: Page) => dialog(page).locator('.passflow-field-otp');
 const signInForm = (page: Page) => page.getByLabel('Email', { exact: true });
 
 const expectNoChooser = async (page: Page) => {
@@ -93,7 +101,12 @@ test('(b) a level no factor of this account reaches shows why: no chooser, no fo
 test('(c) a TOTP-only account at level 2 is offered its authenticator and recovery codes, never a passkey', async ({
   page,
 }) => {
-  await onHostedLogin(page, { acr_values: '2', available_factors: ['totp', 'recovery_codes'], sign_in_required: false });
+  await onHostedLogin(page, {
+    acr_values: '2',
+    available_factors: ['totp', 'recovery_codes'],
+    totp_digits: 6,
+    sign_in_required: false,
+  });
 
   await expect(dialog(page)).toBeVisible();
   await dialog(page).getByTestId('upgrade-dialog-alternatives').click();
@@ -108,7 +121,7 @@ test('(c) a TOTP-only account at level 2 is offered its authenticator and recove
 test('the step-up dialog stays open when the app settings arrive after the refusal', async ({ page }) => {
   const hosted = await onHostedLogin(
     page,
-    { acr_values: '2', available_factors: ['totp', 'recovery_codes'], sign_in_required: false },
+    { acr_values: '2', available_factors: ['totp', 'recovery_codes'], totp_digits: 6, sign_in_required: false },
     { status: 200, json: { redirect_url: `${callback}?code=rp-code&state=rp-state` } },
     { settingsAfterRefusal: true },
   );
@@ -118,12 +131,12 @@ test('the step-up dialog stays open when the app settings arrive after the refus
   const policyRead = page.waitForResponse('**/settings/password');
   hosted.releaseSettings();
   await policyRead;
-  // The settings may still be on their way into the page here. The fill and the submit below run on the dialog, so a
-  // dialog the new settings closed fails them.
+  // The settings may still be on their way into the page here. The fill below runs on the dialog and its last digit
+  // submits the code, so a dialog the new settings closed fails it.
   await expect(dialog(page)).toBeVisible();
   expect(hosted.landings).toEqual([]);
+  await expect(codeBoxes(page)).toHaveCount(6);
   await dialog(page).getByTestId('upgrade-dialog-code').fill('123456');
-  await dialog(page).getByTestId('upgrade-dialog-submit').click();
 
   await expect(page.getByRole('heading', { name: 'Relying party' })).toBeVisible();
   expect(hosted.stepUps).toEqual(['/auth/session/upgrade']);
@@ -145,12 +158,17 @@ test('(d) an older server that names no factor is sign-in required: the form, ne
 });
 
 test('a rate-limited step-up says how long to wait, with no form and nothing to the app', async ({ page }) => {
-  const hosted = await onHostedLogin(page, { acr_values: '2', available_factors: ['totp'], sign_in_required: false });
+  const hosted = await onHostedLogin(page, {
+    acr_values: '2',
+    available_factors: ['totp'],
+    totp_digits: 6,
+    sign_in_required: false,
+  });
   await page.route('**/auth/session/upgrade', (route) =>
     route.fulfill({ status: 429, headers: { 'retry-after': '30' }, json: { error: 'Slow down.' } }),
   );
+  await expect(codeBoxes(page)).toHaveCount(6);
   await dialog(page).getByTestId('upgrade-dialog-code').fill('123456');
-  await dialog(page).getByTestId('upgrade-dialog-submit').click();
 
   await expect(page.getByText('Too many attempts. Try again in 30 seconds.', { exact: true })).toBeVisible();
   await expectNoChooser(page);
@@ -163,11 +181,11 @@ test('a rate-limited step-up says how long to wait, with no form and nothing to 
 test('a step-up that succeeds tries the exchange once more and goes back to the app', async ({ page }) => {
   const hosted = await onHostedLogin(
     page,
-    { acr_values: '2', available_factors: ['totp'], sign_in_required: false },
+    { acr_values: '2', available_factors: ['totp'], totp_digits: 6, sign_in_required: false },
     { status: 200, json: { redirect_url: `${callback}?code=rp-code&state=rp-state` } },
   );
+  await expect(codeBoxes(page)).toHaveCount(6);
   await dialog(page).getByTestId('upgrade-dialog-code').fill('123456');
-  await dialog(page).getByTestId('upgrade-dialog-submit').click();
 
   await expect(page.getByRole('heading', { name: 'Relying party' })).toBeVisible();
   expect(hosted.stepUps).toEqual(['/auth/session/upgrade']);

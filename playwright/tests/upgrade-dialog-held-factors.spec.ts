@@ -22,7 +22,7 @@ const storybookUrl = process.env.STORYBOOK_URL ?? 'http://localhost:6107';
 const appId = 'step-up-app';
 const noFactorCopy = 'To continue, set up a second factor for your account first.';
 
-type Challenge = { acr_values?: string; max_age?: number; available_factors?: string[] };
+type Challenge = { acr_values?: string; max_age?: number; available_factors?: string[]; totp_digits?: number };
 const challenge = (body: Challenge) => ({ status: 403, json: { error: 'upgrade_required', ...body } });
 /** A level-2 challenge with no factor list, as an app API's RFC 9470 answer is. */
 const listless = challenge({ acr_values: '2' });
@@ -132,11 +132,12 @@ test('REQ-3 REQ-4 a held method that does not reach the level is not offered', a
 
 test("REQ-3 a challenge that carries the server's factor list does not read the user's methods", async ({ page }) => {
   const methods = await stubRegisteredMethods(page, registeredMethods());
-  await signedInOnStepUp(page, [challenge({ acr_values: '2', available_factors: ['totp'] })]);
+  await signedInOnStepUp(page, [challenge({ acr_values: '2', available_factors: ['totp'], totp_digits: 6 })]);
   await loadProtected(page);
 
   await expect(dialog(page)).toBeVisible();
   await expect(dialog(page).getByTestId('upgrade-dialog-code')).toBeVisible();
+  await expect(dialog(page).locator('.passflow-field-otp')).toHaveCount(6);
   await waitForRequestsSoFar(page);
   expect(methods).toEqual([]);
 });
