@@ -419,7 +419,10 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expect(code).toHaveAttribute('inputmode', 'numeric');
     await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
     await expect(code).toHaveAttribute('autocapitalize', 'off');
-    await expect(code).toHaveAttribute('maxlength', '8');
+    // The field keeps digits only, so no length limit cuts a code that arrives with a space in it.
+    await expect(code).not.toHaveAttribute('maxlength');
+    await code.fill('1234 5678');
+    await expect(code).toHaveValue('12345678');
     await code.fill('123456');
     await expect(page.getByRole('button', { name: 'Verify' })).toBeEnabled();
     await expect(page.getByRole('button', { name: /use recovery code/i })).toBeVisible();

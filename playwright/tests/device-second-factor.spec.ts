@@ -125,6 +125,17 @@ test('a code of unknown length submits six digits on Verify, and takes no ninth 
   await expect(field(page)).toHaveValue('12345678');
 });
 
+test('a code of unknown length pasted with spaces keeps every digit, and Verify submits the digits', async ({ page }) => {
+  await open(page, '-length-unknown');
+
+  await field(page).fill('1234 5678');
+  await expect(field(page)).toHaveValue('12345678');
+  await field(page).fill(' 123 456 ');
+  await expect(field(page)).toHaveValue('123456');
+  await verify(page).click();
+  await expect.poll(() => submits(page)).toEqual([['totp', '123456']]);
+});
+
 test('a recovery code is typed into a text field and only Verify submits it', async ({ page }) => {
   await open(page, '');
   await page.getByRole('button', { name: 'Use recovery code', exact: true }).click();

@@ -19,14 +19,15 @@ const TEXT_FIELDS = {
     inputMode: undefined,
     autoComplete: 'off',
     autoCapitalize: 'characters',
-    maxLength: undefined,
+    clean: (value: string) => value,
   },
   'totp-any-length': {
     name: 'code',
     inputMode: 'numeric',
     autoComplete: 'one-time-code',
     autoCapitalize: 'off',
-    maxLength: TOTP_MAX_DIGITS,
+    // Digits only, cut after the cleaning: a code pasted as "1234 5678" keeps all its digits.
+    clean: (value: string) => value.replace(/\D/g, '').slice(0, TOTP_MAX_DIGITS),
   },
 } as const;
 
@@ -112,7 +113,6 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeProps> = ({
               autoComplete={TEXT_FIELDS[factor.type].autoComplete}
               autoCorrect='off'
               spellCheck={false}
-              maxLength={TEXT_FIELDS[factor.type].maxLength}
               placeholder={factor.type === 'recovery' ? factor.placeholder : undefined}
               className='passflow-login-screen-code-input'
               value={code}
@@ -121,7 +121,7 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeProps> = ({
               aria-invalid={isError}
               aria-describedby={describedBy}
               isError={isError}
-              onChange={(event) => onCodeChange(event.target.value)}
+              onChange={(event) => onCodeChange(TEXT_FIELDS[factor.type].clean(event.target.value))}
             />
           </div>
         )}
