@@ -3,7 +3,7 @@ export const pushEnrolmentMessages = {
   heading: 'Sign-in approvals',
   checking: 'Checking this browser…',
   unsupported: "This browser doesn't support sign-in approvals.",
-  unavailable: 'Sign-in approvals are off for this app.',
+  unavailable: "Sign-in approvals aren't set up. Contact customer support.",
   idle: 'Approve your sign-ins from this browser.',
   turnOn: 'Turn on',
   turningOn: 'Turning on…',

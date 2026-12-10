@@ -17,7 +17,7 @@ for (const theme of themes) {
   for (const [slug, role, text, buttons] of [
     ['checking', 'status', 'Checking this browser…', []],
     ['unsupported', 'status', "This browser doesn't support sign-in approvals.", []],
-    ['unavailable', 'status', 'Sign-in approvals are off for this app.', []],
+    ['unavailable', 'status', "Sign-in approvals aren't set up. Contact customer support.", []],
     ['idle', null, 'Approve your sign-ins from this browser.', ['Turn on']],
     ['working', null, 'Turning on…', ['Turning on…']],
     ['permission-denied', 'alert', 'This browser blocks notifications for this site.', ['Try again']],

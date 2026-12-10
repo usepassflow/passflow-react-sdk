@@ -653,7 +653,7 @@ The card asks for notification permission, subscribes the browser and registers 
 | Notifications blocked | "This browser blocks notifications for this site. Allow them in the browser settings, then try again." and **Try again** |
 | Needs a fresh second factor | "Confirm it's you to turn on sign-in approvals." and **Confirm it's you**, after the step-up prompt was closed |
 | Browser can't do it | "This browser doesn't support sign-in approvals." |
-| Off for the app | "Sign-in approvals are off for this app." |
+| Off for the app | "Sign-in approvals aren't set up. Contact customer support." |
 | Ten browsers already | "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.", and a list of those browsers, each with its platform, when it was last seen and **Turn off** |
 | Email not verified | "Verify your email first. We email you if you refuse a sign-in." and **Try again** |
 
