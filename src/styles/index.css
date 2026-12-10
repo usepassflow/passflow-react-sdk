@@ -253,6 +253,23 @@ body {
   box-shadow: none;
 }
 
+/*
+ * White on the light grey fill is too faint to read on a dark surface. Under a
+ * dark colour scheme a disabled filled button takes the theme's input border
+ * colour as its fill and its secondary text colour as its label.
+ */
+@supports (color: light-dark(black, white)) {
+  .passflow-button--primary:disabled,
+  .passflow-button--warning:disabled,
+  .passflow-button--dark:disabled,
+  .passflow-button--primary[aria-disabled="true"],
+  .passflow-button--warning[aria-disabled="true"],
+  .passflow-button--dark[aria-disabled="true"] {
+    background-color: light-dark(var(--passflow-grey-two), var(--passflow-input-border-color));
+    color: light-dark(var(--passflow-button-text-color), var(--passflow-secondary-text-color));
+  }
+}
+
 .passflow-button--secondary:disabled,
 .passflow-button--outlined:disabled,
 .passflow-button--secondary[aria-disabled="true"],
