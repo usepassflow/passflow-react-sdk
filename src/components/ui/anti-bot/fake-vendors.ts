@@ -1,6 +1,6 @@
 /*
- * Stand-ins for the Turnstile, hCaptcha and reCAPTCHA v3 globals, for stories
- * and tests. With them installed the loader finds each global already present
+ * Stand-ins for the Turnstile, hCaptcha, reCAPTCHA v3 and reCAPTCHA Enterprise
+ * globals, for stories and tests. With them installed the loader finds each global already present
  * and adds no script, so nothing reaches a vendor host. Not exported from the
  * package.
  */
@@ -9,6 +9,7 @@ import type {
   HCaptchaApi,
   HCaptchaRenderOptions,
   RecaptchaApi,
+  RecaptchaEnterpriseApi,
   TurnstileApi,
   TurnstileRenderOptions,
 } from './vendors';
@@ -22,10 +23,13 @@ export type FakeAntiBotOptions = {
 
 export type FakeWidgetCounts = { render: number; execute: number; reset: number; remove: number };
 
+export type FakeRecaptchaCounts = { ready: number; execute: number; siteKeys: string[]; actions: string[] };
+
 export type FakeAntiBotRecord = {
   turnstile: FakeWidgetCounts & { options: TurnstileRenderOptions[] };
   hcaptcha: FakeWidgetCounts & { options: HCaptchaRenderOptions[] };
-  recaptcha: { ready: number; execute: number; siteKeys: string[]; actions: string[] };
+  recaptcha: FakeRecaptchaCounts;
+  recaptchaEnterprise: FakeRecaptchaCounts;
 };
 
 type FakeWindow = AntiBotVendorGlobals & { __passflowFakeAntiBot?: FakeAntiBotRecord };
@@ -47,13 +51,15 @@ const eraseFakeWidget = (id: string) => {
 };
 
 const emptyCounts = (): FakeWidgetCounts => ({ render: 0, execute: 0, reset: 0, remove: 0 });
+const emptyRecaptchaCounts = (): FakeRecaptchaCounts => ({ ready: 0, execute: 0, siteKeys: [], actions: [] });
 
-/** Installs the three fake globals and returns the record they count into (also on `window.__passflowFakeAntiBot`). */
+/** Installs the fake globals (`grecaptcha` carries both reCAPTCHA APIs) and returns the record they count into (also on `window.__passflowFakeAntiBot`). */
 export const installFakeAntiBotVendors = (options: FakeAntiBotOptions = {}): FakeAntiBotRecord => {
   const record: FakeAntiBotRecord = {
     turnstile: { ...emptyCounts(), options: [] },
     hcaptcha: { ...emptyCounts(), options: [] },
-    recaptcha: { ready: 0, execute: 0, siteKeys: [], actions: [] },
+    recaptcha: emptyRecaptchaCounts(),
+    recaptchaEnterprise: emptyRecaptchaCounts(),
   };
 
   const turnstileWidgets = new Map<string, TurnstileRenderOptions>();
@@ -109,7 +115,21 @@ export const installFakeAntiBotVendors = (options: FakeAntiBotOptions = {}): Fak
     },
   };
 
-  const grecaptcha: RecaptchaApi = {
+  const enterprise: RecaptchaEnterpriseApi = {
+    ready: (callback) => {
+      record.recaptchaEnterprise.ready += 1;
+      setTimeout(callback, 0);
+    },
+    execute: async (siteKey, { action }) => {
+      record.recaptchaEnterprise.execute += 1;
+      record.recaptchaEnterprise.siteKeys.push(siteKey);
+      record.recaptchaEnterprise.actions.push(action);
+      if (options.failExecute) throw new Error('The fake reCAPTCHA Enterprise refused');
+      return `recaptcha_enterprise-token-${record.recaptchaEnterprise.execute}`;
+    },
+  };
+
+  const grecaptcha: RecaptchaApi & { enterprise: RecaptchaEnterpriseApi } = {
     ready: (callback) => {
       record.recaptcha.ready += 1;
       setTimeout(callback, 0);
@@ -121,6 +141,7 @@ export const installFakeAntiBotVendors = (options: FakeAntiBotOptions = {}): Fak
       if (options.failExecute) throw new Error('The fake reCAPTCHA refused');
       return `recaptcha-token-${record.recaptcha.execute}`;
     },
+    enterprise,
   };
 
   const target = fakeWindow();

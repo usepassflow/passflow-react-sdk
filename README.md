@@ -705,7 +705,7 @@ Since 0.30.0 (with `@passflow/core` 0.34.0 or later), the forms follow the app's
 
 **Human check on a `human_only` app.**
 
-The forms render the check for you. The app's settings choose one of four providers:
+The forms render the check for you. The app's settings choose one of five providers:
 
 | Provider | What the user sees | Script the page loads |
 |----------|--------------------|-----------------------|
@@ -713,6 +713,7 @@ The forms render the check for you. The app's settings choose one of four provid
 | `turnstile` | Cloudflare Turnstile, only if it asks for an interaction | `https://challenges.cloudflare.com/turnstile/v0/api.js` |
 | `hcaptcha` | Invisible hCaptcha, with a challenge only when hCaptcha wants one | `https://js.hcaptcha.com/1/api.js` |
 | `recaptcha` | reCAPTCHA v3 (a score key), with action `passflow_auth` | `https://www.google.com/recaptcha/api.js` |
+| `recaptcha_enterprise` | reCAPTCHA Enterprise (a score key), with action `passflow_auth` | `https://www.google.com/recaptcha/enterprise.js` |
 
 A vendor check loads its script once per page, renders with the site key from the app's settings and asks for a fresh token on each request. A vendor with no site key in the settings renders nothing, and the request then fails.
 
@@ -738,7 +739,7 @@ The provider reads `antiBotWorkerUrl` once, when it mounts. Without it, the proo
 |----------|------------------------------|
 | `turnstile` | `https://challenges.cloudflare.com` |
 | `hcaptcha` | `https://js.hcaptcha.com`, `https://*.hcaptcha.com` |
-| `recaptcha` | `https://www.google.com/recaptcha/`, `https://www.gstatic.com/recaptcha/` |
+| `recaptcha`, `recaptcha_enterprise` | `https://www.google.com/recaptcha/`, `https://www.gstatic.com/recaptcha/` |
 
 The built-in check needs no extra host. A worker served from your own origin needs `'self'` in `worker-src`, or in `script-src`, which it falls back to.
 
@@ -761,7 +762,7 @@ Keep it mounted while your form sends its requests. A vendor check gives core it
 **A check the server asks for, on any app.** The server's attack protection can answer a sign-in request with a 403 that names a check, also on a `bot_friendly` app. Core sends the request once more with a value for that check:
 
 - `builtin`: core solves it. Every screen that renders `useAntiBot`'s check shows "Checking your browser…" while it does.
-- `turnstile`, `hcaptcha` or `recaptcha`: the screen the user is on draws that vendor's widget with the site key from the 403, and the request goes again with its token. When no screen draws it within 10 seconds, the request fails with the anti-bot message.
+- `turnstile`, `hcaptcha`, `recaptcha` or `recaptcha_enterprise`: the screen the user is on draws that vendor's widget with the site key from the 403, and the request goes again with its token. When no screen draws it within 10 seconds, the request fails with the anti-bot message.
 
 A second refusal shows "We could not confirm you are human. Try again." The SDK does the same for the requests it sends itself: the session exchange on the hosted login (its "Continuing…" page draws the check) and the device page's sign-in. Under `prompt=none` the exchange does not run a check that needs a widget; the relying party gets `interaction_required`.
 

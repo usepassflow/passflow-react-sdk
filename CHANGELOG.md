@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.59.1] - 2026-12-10
+## [0.60.1] - 2026-12-10
 
 Needs `@passflow/core` 0.55.0.
 
@@ -25,6 +25,19 @@ Wording only.
 - **A step-up that the account cannot meet says it is a setup problem.** "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support."
 - "The sign-in page for extra verification can't be opened.", "Extra verification isn't available right now. Try again later." and "This account is blocked. Contact customer support." replace the sentences that named the app or the deployment.
 - Sign-in approvals that cannot be turned on read "Sign-in approvals aren't set up. Contact customer support."
+
+## [0.60.0] - 2026-12-10
+
+Works with `@passflow/core` 0.55.0, which passes any provider name to the SDK's token function. The `recaptcha_enterprise` provider needs a Passflow server that offers it; until then no app's settings name it.
+
+### Added
+
+- **reCAPTCHA Enterprise as an anti-bot provider.** When the app's settings (or a 403 from attack protection) name `recaptcha_enterprise` with a site key, `AntiBotCheck` loads `https://www.google.com/recaptcha/enterprise.js` once and gets each token from `grecaptcha.enterprise.execute` with the `passflow_auth` action, as the `recaptcha` provider does with reCAPTCHA v3. The CSP hosts are the same as for `recaptcha`.
+- `AntiBotVendor` includes `'recaptcha_enterprise'`.
+
+### Fixed
+
+- Both reCAPTCHA scripts define `window.grecaptcha`. The `recaptcha` check now counts its script as loaded only when the classic `grecaptcha.ready` is there (enterprise.js puts its own on `grecaptcha.enterprise`), not when any `grecaptcha` is, so a page that already has the Enterprise script still loads `api.js`, and the other way round.
 
 ## [0.59.0] - 2026-12-10
 
