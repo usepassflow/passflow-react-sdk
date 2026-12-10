@@ -101,6 +101,29 @@ describe('useDeviceVerify', () => {
     expect(post(3)).toMatchObject({ url: '/oidc/device/approve', body: { approval_ticket: 'both-factors-ticket' } });
   });
 
+  it.each([
+    [6, 6],
+    [8, 8],
+    [undefined, undefined],
+    [7, undefined],
+    ['6', undefined],
+  ])('reads the authenticator code length %o from the sign-in answer as %o', async (sent, expected) => {
+    const { result } = await mountReady('consent');
+    fetchMock.mockResolvedValueOnce(
+      reply({
+        approval_ticket: 'first-factor-ticket',
+        second_factor_required: true,
+        second_factor_methods: ['totp'],
+        totp_digits: sent,
+      }),
+    );
+
+    await act(() => result.current.confirmWithPassword('jack@example.com', 'secret'));
+
+    expect(result.current.status).toBe('second_factor');
+    expect(result.current.secondFactorTotpDigits).toBe(expected);
+  });
+
   it('lands a full-login second factor on the approval screen, not past it', async () => {
     const { result } = await mountReady('full_login');
     fetchMock.mockResolvedValueOnce(owesSecondFactor);

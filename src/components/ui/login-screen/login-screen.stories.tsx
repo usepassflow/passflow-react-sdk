@@ -820,45 +820,40 @@ const deviceSecondFactorChrome = {
   subtitle: 'One more step to approve Passflow CLI.',
 };
 
+const deviceSecondFactor = {
+  kind: 'second-factor',
+  methods: ['totp', 'recovery_codes'],
+  totpDigits: 6,
+  identity: 'jack@example.com',
+  testId: 'device-second-factor',
+  onSubmit: handlers.onCode,
+} satisfies LoginScreenProps['state'];
+
+/** The server said the code has six digits: one box per digit, and the last digit submits. */
 export const DeviceSecondFactor: Story = {
-  args: story(
-    {
-      kind: 'second-factor',
-      methods: ['totp', 'recovery_codes'],
-      identity: 'jack@example.com',
-      testId: 'device-second-factor',
-      onSubmit: handlers.onCode,
-    },
-    deviceSecondFactorChrome,
-  ),
+  args: story(deviceSecondFactor, deviceSecondFactorChrome),
+};
+
+export const DeviceSecondFactorEightDigits: Story = {
+  args: story({ ...deviceSecondFactor, totpDigits: 8 }, deviceSecondFactorChrome),
+};
+
+/** The server did not say how long the code is: a text field that takes up to eight digits, and Verify submits. */
+export const DeviceSecondFactorLengthUnknown: Story = {
+  args: story({ ...deviceSecondFactor, totpDigits: undefined }, deviceSecondFactorChrome),
+};
+
+/** One factor on offer: no link to another. */
+export const DeviceSecondFactorRecoveryOnly: Story = {
+  args: story({ ...deviceSecondFactor, methods: ['recovery_codes'] }, deviceSecondFactorChrome),
 };
 
 export const DeviceSecondFactorChecking: Story = {
-  args: story(
-    {
-      kind: 'second-factor',
-      methods: ['totp', 'recovery_codes'],
-      identity: 'jack@example.com',
-      busy: true,
-      testId: 'device-second-factor',
-      onSubmit: handlers.onCode,
-    },
-    deviceSecondFactorChrome,
-  ),
+  args: story({ ...deviceSecondFactor, busy: true }, deviceSecondFactorChrome),
 };
 
 export const DeviceSecondFactorInvalid: Story = {
-  args: story(
-    {
-      kind: 'second-factor',
-      methods: ['totp', 'recovery_codes'],
-      identity: 'jack@example.com',
-      error: deviceErrorOfType('second_factor_invalid').message,
-      testId: 'device-second-factor',
-      onSubmit: handlers.onCode,
-    },
-    deviceSecondFactorChrome,
-  ),
+  args: story({ ...deviceSecondFactor, error: deviceErrorOfType('second_factor_invalid').message }, deviceSecondFactorChrome),
 };
 
 export const DevicePasskeyWaiting: Story = {

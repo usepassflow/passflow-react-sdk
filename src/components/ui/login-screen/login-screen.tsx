@@ -74,10 +74,14 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
         return <LoginStatus {...state} />;
     }
   })();
-  const account =
+  // The state's own account comes first; without one, the line is what the chrome gives.
+  const stateAccount =
     state.kind === 'two-factor-code' || state.kind === 'two-factor-passkey' || state.kind === 'two-factor-push'
-      ? (state.account ?? chrome.account)
-      : chrome.account;
+      ? state.account
+      : state.kind === 'second-factor' && state.identity
+        ? { prompt: 'Signed in as', hint: state.identity }
+        : undefined;
+  const account = stateAccount ?? chrome.account;
   const isError = state.kind === 'general-error' || (state.kind === 'status' && state.tone === 'error');
   const className =
     state.kind === 'general-error'

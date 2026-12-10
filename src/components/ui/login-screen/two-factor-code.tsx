@@ -9,13 +9,40 @@ import { LoginActionStack, LoginAlert, LoginSecondaryAction, LoginTwoFactorAlter
 import { LoginTwoFactorContext } from './two-factor-context';
 import type { LoginTwoFactorCodeState } from './types';
 
+/** The longest authenticator code a server issues. */
+const TOTP_MAX_DIGITS = 8;
+
+/** What differs between the two codes typed as text. A recovery code is letters and digits of no fixed length. */
+const TEXT_FIELDS = {
+  recovery: {
+    name: 'recovery_code',
+    inputMode: undefined,
+    autoComplete: 'off',
+    autoCapitalize: 'characters',
+    maxLength: undefined,
+  },
+  'totp-any-length': {
+    name: 'code',
+    inputMode: 'numeric',
+    autoComplete: 'one-time-code',
+    autoCapitalize: 'off',
+    maxLength: TOTP_MAX_DIGITS,
+  },
+} as const;
+
+type LoginTwoFactorCodeProps = LoginTwoFactorCodeState & {
+  /** Id of the real `<input>`, for a page whose field has a known id. Default: a generated one. */
+  fieldId?: string;
+  /** `card` spans Verify across the card above it. Default `button`. */
+  actionWidth?: 'button' | 'card';
+};
+
 /**
  * Asking for a second factor at sign-in: the trust switch above the card when the state has it, and code boxes or a
- * recovery code field inside it. A code the server sent also gets a resend button with its countdown. The account is
- * a line of the screen's heading. The screen owns no code: a submit on the last digit belongs to the caller's
- * `onCodeChange`.
+ * text field inside it. A code the server sent also gets a resend button with its countdown. The account is a line of
+ * the screen's heading. The screen owns no code: a submit on the last digit belongs to the caller's `onCodeChange`.
  */
-export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
+export const LoginTwoFactorCode: FC<LoginTwoFactorCodeProps> = ({
   factor,
   label,
   code,
@@ -32,10 +59,13 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
   secondaryAction,
   autoFocus = false,
   testId,
+  fieldId,
+  actionWidth,
   onCodeChange,
   onSubmit,
 }) => {
-  const inputId = useId();
+  const generatedId = useId();
+  const inputId = fieldId ?? generatedId;
   const noteId = `${inputId}-note`;
   const alertId = `${inputId}-alert`;
   const inputRef = useFocusAfterBusy(busy);
@@ -53,7 +83,7 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
       {/* Above the code: the code can submit itself on its last digit. */}
       <LoginTwoFactorContext trustDevice={trustDevice} note={note} noteId={noteId} disabled={disabled} />
       <div className='passflow-form-container'>
-        {factor.type !== 'recovery' ? (
+        {factor.type === 'totp' || factor.type === 'sent' ? (
           <div className='passflow-verify-otp-wrapper'>
             <FieldOtp
               ref={inputRef}
@@ -76,12 +106,14 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
             <FieldText
               ref={inputRef}
               id={inputId}
-              name='recovery_code'
-              autoCapitalize='characters'
-              autoComplete='off'
+              name={TEXT_FIELDS[factor.type].name}
+              inputMode={TEXT_FIELDS[factor.type].inputMode}
+              autoCapitalize={TEXT_FIELDS[factor.type].autoCapitalize}
+              autoComplete={TEXT_FIELDS[factor.type].autoComplete}
               autoCorrect='off'
               spellCheck={false}
-              placeholder={factor.placeholder}
+              maxLength={TEXT_FIELDS[factor.type].maxLength}
+              placeholder={factor.type === 'recovery' ? factor.placeholder : undefined}
               className='passflow-login-screen-code-input'
               value={code}
               disabled={disabled}
@@ -96,7 +128,7 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeState> = ({
         <LoginAlert id={alertId} message={alert?.message} tone={alert?.tone} layout='banner' />
       </div>
       {locked ? null : (
-        <LoginActionStack>
+        <LoginActionStack width={actionWidth}>
           <Button size='big' variant='primary' type='submit' disabled={busy || !canSubmit}>
             {busy ? busyLabel : submitLabel}
           </Button>

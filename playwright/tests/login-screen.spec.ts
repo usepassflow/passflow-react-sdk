@@ -382,15 +382,67 @@ test.describe('LoginScreen Storybook catalog', () => {
     const verify = page.getByRole('button', { name: 'Verify' });
     const code = page.getByLabel('Authenticator code');
     await expect(code).toBeFocused();
+    await expect(code).toHaveAttribute('id', 'second-factor-code');
     await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
+    await expect(code).toHaveAttribute('maxlength', '6');
+    await expect(page.locator('.passflow-field-otp')).toHaveCount(6);
+    await expect(page.getByText('Signed in as jack@example.com')).toBeVisible();
     await expect(verify).toBeDisabled();
-    await code.fill('123456');
+    await code.pressSequentially('12345');
+    await expect(verify).toBeDisabled();
+    await code.pressSequentially('6');
+    await expect(code).toHaveValue('123456');
     await expect(verify).toBeEnabled();
 
     await page.getByRole('button', { name: 'Use recovery code' }).click();
-    await expect(page.getByLabel('Recovery code')).toHaveValue('');
+    const recovery = page.getByLabel('Recovery code');
+    await expect(recovery).toHaveValue('');
+    await expect(recovery).toHaveAttribute('id', 'second-factor-code');
+    await expect(page.locator('.passflow-field-otp')).toHaveCount(0);
     await expect(verify).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Use authenticator app' })).toBeVisible();
+    await page.getByRole('button', { name: 'Use authenticator app' }).click();
+    await expect(page.locator('.passflow-field-otp')).toHaveCount(6);
+    await expect(page.getByLabel('Authenticator code')).toHaveValue('');
+  });
+
+  test('device second factor draws eight boxes for an eight-digit code', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--device-second-factor-eight-digits');
+    await expect(page.locator('.passflow-field-otp')).toHaveCount(8);
+    await expect(page.locator('#second-factor-code')).toHaveAttribute('maxlength', '8');
+  });
+
+  test('device second factor takes a code of unknown length in a numeric text field', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--device-second-factor-length-unknown');
+    const code = page.getByRole('textbox', { name: 'Authenticator code' });
+    await expect(page.locator('.passflow-field-otp')).toHaveCount(0);
+    await expect(code).toHaveAttribute('id', 'second-factor-code');
+    await expect(code).toHaveAttribute('inputmode', 'numeric');
+    await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
+    await expect(code).toHaveAttribute('autocapitalize', 'off');
+    await expect(code).toHaveAttribute('maxlength', '8');
+    await code.fill('123456');
+    await expect(page.getByRole('button', { name: 'Verify' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /use recovery code/i })).toBeVisible();
+  });
+
+  test('device second factor with a recovery code alone offers no other factor', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--device-second-factor-recovery-only');
+    const code = page.getByRole('textbox', { name: 'Recovery code' });
+    await expect(code).toHaveAttribute('id', 'second-factor-code');
+    await expect(code).toHaveAttribute('autocapitalize', 'characters');
+    await expect(code).not.toHaveAttribute('maxlength');
+    await expect(page.getByRole('button', { name: /use authenticator app/i })).toHaveCount(0);
+  });
+
+  test('device second factor shows a wrong code and locks while it checks', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--device-second-factor-invalid');
+    await expect(page.getByRole('alert')).toHaveText(/wrong code\. try again/i);
+    await expect(page.locator('#second-factor-code')).toHaveAttribute('aria-invalid', 'true');
+
+    await openStory(page, 'components-loginscreen--device-second-factor-checking');
+    await expect(page.getByTestId('device-second-factor')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('#second-factor-code')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled();
   });
 
   test('device approval exposes an announced busy state', async ({ page }) => {
@@ -492,6 +544,9 @@ test.describe('LoginScreen Storybook catalog', () => {
       'components-loginscreen--device-code-entry-busy',
       'components-loginscreen--device-code-entry-invalid',
       'components-loginscreen--device-second-factor',
+      'components-loginscreen--device-second-factor-eight-digits',
+      'components-loginscreen--device-second-factor-length-unknown',
+      'components-loginscreen--device-second-factor-recovery-only',
       'components-loginscreen--device-second-factor-checking',
       'components-loginscreen--device-second-factor-invalid',
       ...credentialsStories,
