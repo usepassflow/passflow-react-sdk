@@ -570,7 +570,7 @@ To cover your own API too, name it in `backend` and turn the fetch interceptor o
 </PassflowProvider>
 ```
 
-The dialog offers the factors the server lists in `available_factors`, in its order, with the first one selected. A challenge without that list (for example a 401 from your own API) offers only the factors the user holds that reach the level: the provider asks the Passflow server (`GET /v2/user/2fa/methods?purpose=upgrade`) once per step-up. A user with none sees "To continue, set up a second factor for your account first." with **Close**, and no choices. When that list cannot be read, the dialog says "We couldn't load your verification methods. Try again later." A Passflow server that answers without `reaches_acr_max`, or has no such route (404), leaves the factors as core offers them.
+The dialog offers the factors the server lists in `available_factors`, in its order, with the first one selected. A challenge without that list (for example a 401 from your own API) offers only the factors the user holds that reach the level: the provider asks the Passflow server (`GET /v2/user/2fa/methods?purpose=upgrade`) once per step-up. A user with none sees "To continue, set up a second factor for your account first." with **Close**, and no choices. When that list cannot be read, the dialog says "We couldn't load your account's security settings. Try again later." A Passflow server that answers without `reaches_acr_max`, or has no such route (404), leaves the factors as core offers them.
 
 When the step-up cannot go ahead, it ends in one of four ways:
 

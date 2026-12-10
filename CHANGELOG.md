@@ -2,6 +2,21 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.60.2] - 2026-12-10
+
+Needs `@passflow/core` 0.55.0.
+
+### Fixed
+
+- **A disabled filled button reads on a dark theme.** Under a dark colour scheme, a disabled primary, warning or dark button (such as **Verify** in the step-up dialog before the code is whole) had a white label on a light grey fill. Its fill is now the theme's `--passflow-input-border-color` and its label `--passflow-secondary-text-color`, so the label reads and the button still looks unlike an enabled one. A light theme keeps the grey fill and white label. It uses CSS `light-dark()`, so it follows the page's `color-scheme`, as the warning button's dark fill does.
+
+### Changed
+
+Wording only.
+
+- **A step-up the account cannot meet reads as a setup gap, not an error.** The step-up dialog's heading for it is "Extra security isn't set up" (it was "No usable verification method"). The sentence under it is unchanged.
+- When the user's methods cannot be read, the dialog says "We couldn't load your account's security settings. Try again later." (`UPGRADE_FACTORS_UNAVAILABLE_DETAIL`; it was "We couldn't load your verification methods. Try again later.").
+
 ## [0.60.1] - 2026-12-10
 
 Needs `@passflow/core` 0.55.0.

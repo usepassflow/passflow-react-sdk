@@ -135,7 +135,7 @@ export const UPGRADE_REDIRECT_FAILED_DETAIL = "The sign-in page for extra verifi
 export const UPGRADE_UNAVAILABLE_DETAIL = "Extra verification isn't available right now. Try again later.";
 
 /** The user's verification methods could not be read, so there is nothing to offer. */
-export const UPGRADE_FACTORS_UNAVAILABLE_DETAIL = "We couldn't load your verification methods. Try again later.";
+export const UPGRADE_FACTORS_UNAVAILABLE_DETAIL = "We couldn't load your account's security settings. Try again later.";
 
 /** No factor of this account reaches the bar. A fresh sign-in would not either, so nothing offers one. */
 export const UPGRADE_UNSATISFIABLE_DETAIL =
@@ -475,7 +475,7 @@ const terminalFromError = (input: ToDialogStateInput, error: unknown): UpgradeDi
     case 'unsatisfiable':
       return {
         kind: 'unsatisfiable',
-        message: 'No usable verification method',
+        message: "Extra security isn't set up",
         detail: UPGRADE_UNSATISFIABLE_DETAIL,
         required: input.prompt ? challengeBar(input.prompt.challenge) : undefined,
         testId,

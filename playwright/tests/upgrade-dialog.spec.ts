@@ -147,6 +147,7 @@ test.describe('REQ-FR5 UpgradeDialog public story states', () => {
 
   test('NoUsableFactor · says why, offers no factor and no sign-in', async ({ page }) => {
     await openStory(page, 'no-usable-factor');
+    await expect(page.getByText("Extra security isn't set up", { exact: true })).toBeVisible();
     await expect(
       page.getByText(
         "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.",
@@ -173,6 +174,9 @@ test.describe('REQ-FR5 UpgradeDialog public story states', () => {
     await openStory(page, 'factors-unavailable');
     const shown = page.getByRole('dialog');
     await expect(shown.getByText('Verification could not be completed', { exact: true })).toBeVisible();
+    await expect(
+      shown.getByText("We couldn't load your account's security settings. Try again later.", { exact: true }),
+    ).toBeVisible();
     await expect(shown.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
     await expect(shown.locator('[data-testid^="upgrade-dialog-factor-"]')).toHaveCount(0);
     await expect(shown.getByRole('textbox')).toHaveCount(0);

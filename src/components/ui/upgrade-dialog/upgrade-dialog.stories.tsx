@@ -393,7 +393,7 @@ export const TransportFailureFinal: Story = {
 export const NoUsableFactor: Story = {
   args: story({
     kind: 'unsatisfiable',
-    message: 'No usable verification method',
+    message: "Extra security isn't set up",
     detail: UPGRADE_UNSATISFIABLE_DETAIL,
     required: { acrValues: '3', level: 3 },
     testId: 'upgrade-dialog-unsatisfiable',
