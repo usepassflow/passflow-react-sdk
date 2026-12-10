@@ -11,7 +11,7 @@ const appId = 'hosted-step-up-app';
 const parent = 'parent-step-up';
 const callback = 'https://rp.example.test/callback';
 const unsatisfiableCopy =
-  "This account can't reach the security level this app asks for. Add a passkey on this device, or contact the app.";
+  "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.";
 
 type Challenge = { acr_values?: string; max_age?: number; available_factors?: string[]; sign_in_required?: boolean };
 

@@ -149,7 +149,7 @@ test.describe('REQ-FR5 UpgradeDialog public story states', () => {
     await openStory(page, 'no-usable-factor');
     await expect(
       page.getByText(
-        "This account can't reach the security level this app asks for. Add a passkey on this device, or contact the app.",
+        "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.",
         { exact: true },
       ),
     ).toBeVisible();
@@ -205,7 +205,7 @@ test.describe('REQ-FR5 UpgradeDialog public story states', () => {
     const shown = page.getByRole('dialog');
     await expect(shown.getByText('Verification is unavailable', { exact: true })).toBeVisible();
     await expect(
-      shown.getByText("This app can't open the sign-in page for extra verification.", { exact: true }),
+      shown.getByText("The sign-in page for extra verification can't be opened.", { exact: true }),
     ).toBeVisible();
     await expect(shown.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
     await expect(shown.getByTestId('upgrade-dialog-continue')).toHaveCount(0);

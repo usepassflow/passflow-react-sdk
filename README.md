@@ -554,7 +554,7 @@ The step-up dialog is always on for Passflow's own API. It needs no prop, and no
 
 `upgrade={true}` and `upgrade={false}` are deprecated and ignored. An `upgrade` options object still configures the dialog.
 
-In token-exchange mode (`tokenExchange.enabled`) the tokens live on your server, so the step-up runs on the hosted sign-in. The dialog says "Confirm it's you on the sign-in page" with **Continue** and **Cancel**. **Continue** sends the browser to the hosted login with the challenge's level and age (`acr_values`, `max_age`). Core's landing then hands the new tokens to `tokenExchange.callbackUrl`, as after a sign-in, and the provider opens the page the user was on. The user repeats the action; nothing is sent again by itself. This needs the app in SDK mode (PKCE on). For an app with PKCE off the dialog shows "Verification is unavailable" with "This app can't open the sign-in page for extra verification.", and nothing navigates.
+In token-exchange mode (`tokenExchange.enabled`) the tokens live on your server, so the step-up runs on the hosted sign-in. The dialog says "Confirm it's you on the sign-in page" with **Continue** and **Cancel**. **Continue** sends the browser to the hosted login with the challenge's level and age (`acr_values`, `max_age`). Core's landing then hands the new tokens to `tokenExchange.callbackUrl`, as after a sign-in, and the provider opens the page the user was on. The user repeats the action; nothing is sent again by itself. This needs the app in SDK mode (PKCE on). For an app with PKCE off the dialog shows "Verification is unavailable" with "The sign-in page for extra verification can't be opened.", and nothing navigates.
 
 The step-up comes back to where the hosted sign-in does, the origin root, `${origin}/`. That URL must be one of the app's registered redirect URLs. An app served under a sub-path sets `upgrade.stepUpRedirectUrl`:
 
@@ -577,7 +577,7 @@ When the step-up cannot go ahead, it ends in one of four ways:
 | Outcome | What the user sees |
 |---------|--------------------|
 | Sign-in required (`sign_in_required: true`) | The dialog closes and the provider calls `upgrade.onSignInRequired`. The call is not repeated. |
-| Unsatisfiable (no factor reaches the level) | "This account can't reach the security level this app asks for. Add a passkey on this device, or contact the app.", with **Close**. Nothing navigates. |
+| Unsatisfiable (no factor reaches the level) | "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.", with **Close**. Nothing navigates. |
 | Rate limited | "Too many attempts. Try again in 30 seconds.", with the wait in seconds, minutes, hours or days, rounded up ("15 minutes", "1 day"), or the server's own text when it names no wait. No new code is asked for. |
 | Insufficient (verified, but the call was challenged again) | The levels reached and required, with **Sign in again**, which calls `upgrade.onSignInRequired`. |
 

@@ -15,7 +15,12 @@ import {
 } from '@/components/ui/upgrade-dialog';
 import { twoFactorSignInMethodLabels } from '@/utils/auth-error';
 import { UpgradeRedirectFailedError } from '@/utils/upgrade-redirect';
-import { toDialogFactors, UPGRADE_FACTOR_CODE_CONTRACTS, upgradeRateLimitedMessage } from '../state-mapping';
+import {
+  toDialogFactors,
+  UPGRADE_FACTOR_CODE_CONTRACTS,
+  UPGRADE_UNSATISFIABLE_DETAIL,
+  upgradeRateLimitedMessage,
+} from '../state-mapping';
 
 const codeContract = (type: 'totp' | 'email_otp' | 'sms_otp' | 'recovery_codes', totpDigits?: number) => {
   const [factor] = toDialogFactors([{ type, input: 'code' }], undefined, totpDigits);
@@ -308,7 +313,10 @@ describe('reading a redirect that did not start', () => {
 
   it('carries the user-facing sentence', () => {
     expect(new UpgradeRedirectFailedError(new Error('STEP_UP_NEEDS_PKCE')).message).toBe(UPGRADE_REDIRECT_FAILED_DETAIL);
-    expect(UPGRADE_REDIRECT_FAILED_DETAIL).toBe("This app can't open the sign-in page for extra verification.");
+    expect(UPGRADE_REDIRECT_FAILED_DETAIL).toBe("The sign-in page for extra verification can't be opened.");
+    expect(UPGRADE_UNSATISFIABLE_DETAIL).toBe(
+      "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.",
+    );
   });
 
   it('maps a cancelled step-up caused by the failed redirect to unavailable', () => {

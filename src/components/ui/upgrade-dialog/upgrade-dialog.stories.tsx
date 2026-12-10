@@ -6,6 +6,7 @@ import {
   UPGRADE_FACTORS_UNAVAILABLE_DETAIL,
   UPGRADE_NO_FACTOR_MESSAGE,
   UPGRADE_REDIRECT_FAILED_DETAIL,
+  UPGRADE_UNAVAILABLE_DETAIL,
   UPGRADE_UNSATISFIABLE_DETAIL,
   upgradeRateLimitedMessage,
 } from './state-mapping';
@@ -458,7 +459,7 @@ export const Unavailable: Story = {
   args: story({
     kind: 'unavailable',
     message: 'Verification is unavailable',
-    detail: 'This deployment cannot raise your assurance level right now.',
+    detail: UPGRADE_UNAVAILABLE_DETAIL,
     testId: 'upgrade-dialog-unavailable',
     onDismiss: handlers.onDismiss,
   }),

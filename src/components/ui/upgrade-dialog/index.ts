@@ -23,6 +23,7 @@ export {
   UPGRADE_FACTORS_UNAVAILABLE_DETAIL,
   UPGRADE_NO_FACTOR_MESSAGE,
   UPGRADE_REDIRECT_FAILED_DETAIL,
+  UPGRADE_UNAVAILABLE_DETAIL,
   upgradeCodeNoticeText,
   upgradeDialogDismissHandler,
   upgradeResendErrorMessage,

@@ -129,14 +129,17 @@ const CHALLENGE_REASON = 'This action needs extra verification';
 export const UPGRADE_NO_FACTOR_MESSAGE = 'To continue, set up a second factor for your account first.';
 
 /** Token-exchange mode, and the redirect to the hosted sign-in did not start. */
-export const UPGRADE_REDIRECT_FAILED_DETAIL = "This app can't open the sign-in page for extra verification.";
+export const UPGRADE_REDIRECT_FAILED_DETAIL = "The sign-in page for extra verification can't be opened.";
+
+/** Extra verification cannot run at all, and the failure carries no sentence of its own. */
+export const UPGRADE_UNAVAILABLE_DETAIL = "Extra verification isn't available right now. Try again later.";
 
 /** The user's verification methods could not be read, so there is nothing to offer. */
 export const UPGRADE_FACTORS_UNAVAILABLE_DETAIL = "We couldn't load your verification methods. Try again later.";
 
 /** No factor of this account reaches the bar. A fresh sign-in would not either, so nothing offers one. */
 export const UPGRADE_UNSATISFIABLE_DETAIL =
-  "This account can't reach the security level this app asks for. Add a passkey on this device, or contact the app.";
+  "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.";
 
 const countOf = (count: number, unit: string): string => `${count} ${unit}${count === 1 ? '' : 's'}`;
 
@@ -501,7 +504,7 @@ const terminalFromError = (input: ToDialogStateInput, error: unknown): UpgradeDi
       return {
         kind: 'unavailable',
         message: 'Verification is unavailable',
-        detail: errorMessage(error, 'This deployment cannot raise your assurance level right now.'),
+        detail: errorMessage(error, UPGRADE_UNAVAILABLE_DETAIL),
         testId,
         onDismiss: handlers.onDismiss,
       };

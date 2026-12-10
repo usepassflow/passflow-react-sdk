@@ -10,7 +10,7 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 
 const appId = 'step-up-app';
 const unsatisfiableCopy =
-  "This account can't reach the security level this app asks for. Add a passkey on this device, or contact the app.";
+  "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.";
 
 type Challenge = { acr_values?: string; max_age?: number; available_factors?: string[]; sign_in_required?: boolean };
 const challenge = (body: Challenge) => ({ status: 403, json: { error: 'upgrade_required', ...body } });
