@@ -90,6 +90,9 @@ export const HCaptcha: Story = vendorStory('hcaptcha');
 /** reCAPTCHA v3: nothing is drawn in the container; each token is executed with the `passflow_auth` action. */
 export const Recaptcha: Story = vendorStory('recaptcha');
 
+/** reCAPTCHA Enterprise: like v3, nothing is drawn; each token comes from `grecaptcha.enterprise` with the `passflow_auth` action. */
+export const RecaptchaEnterprise: Story = vendorStory('recaptcha_enterprise');
+
 /** The widget did not render (or its script did not load): `onReady` is never called, so no token can be asked for. */
 export const VendorNotReady: Story = vendorStory('turnstile', { failRender: true });
 
