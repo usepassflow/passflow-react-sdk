@@ -2,6 +2,19 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.60.0] - 2026-12-10
+
+Works with `@passflow/core` 0.55.0.
+
+### Added
+
+- **reCAPTCHA Enterprise as an anti-bot provider.** When the app's settings (or a 403 from attack protection) name `recaptcha_enterprise` with a site key, `AntiBotCheck` loads `https://www.google.com/recaptcha/enterprise.js` once and gets each token from `grecaptcha.enterprise.execute` with the `passflow_auth` action, as the `recaptcha` provider does with reCAPTCHA v3. The CSP hosts are the same as for `recaptcha`.
+- `AntiBotVendor` includes `'recaptcha_enterprise'`.
+
+### Fixed
+
+- Both reCAPTCHA scripts define `window.grecaptcha`. The `recaptcha` check now waits for the classic API itself rather than any `grecaptcha`, so a page that already has the Enterprise script still loads `api.js`, and the other way round.
+
 ## [0.59.0] - 2026-12-10
 
 Needs `@passflow/core` 0.55.0.
