@@ -89,16 +89,24 @@ export const LoginLinkRow: FC<PropsWithChildren<{ tight?: boolean }>> = ({ tight
   </div>
 );
 
-/** The link to another second factor, after its sentence. */
-export const LoginTwoFactorAlternate: FC<LoginTwoFactorCodeAlternate & { disabled: boolean }> = ({
-  prompt,
-  label,
-  disabled,
-  onClick,
-}) => (
+/**
+ * The link to another second factor, after its sentence. Where the link opens a list in place, `expanded` says whether
+ * the list is open.
+ */
+export const LoginTwoFactorAlternate: FC<
+  LoginTwoFactorCodeAlternate & { disabled: boolean; expanded?: boolean; testId?: string }
+> = ({ prompt, label, disabled, expanded, testId, onClick }) => (
   <LoginLinkRow>
     {prompt}{' '}
-    <Button size='small' variant='link' type='button' disabled={disabled} onClick={onClick}>
+    <Button
+      size='small'
+      variant='link'
+      type='button'
+      disabled={disabled}
+      aria-expanded={expanded}
+      data-testid={testId}
+      onClick={onClick}
+    >
       {label}
     </Button>
   </LoginLinkRow>
