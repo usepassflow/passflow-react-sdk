@@ -2,6 +2,30 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.59.1] - 2026-12-10
+
+Needs `@passflow/core` 0.55.0.
+
+### Fixed
+
+- **The device approval page asks for the authenticator code the way sign-in does.** Its second step was a separate screen with a plain text field. It is now the sign-in code screen. The page shows one box per digit when the server's device sign-in answer says how long the code is (`totp_digits`, 6 or 8), and the code submits on its last digit, once. When the answer does not say, the code keeps a text field that takes up to eight digits and **Verify** submits it; no length is guessed. A recovery code keeps its text field. The field's id is still `second-factor-code` in all three cases.
+- **The rest of that step matches sign-in too.** The account is a line of the heading ("Signed in as jack@example.com"), the hint sits above the card, a wrong code shows in the error box and empties the boxes, and the switch to the other factor is the link under **Verify**: "Lost your device? Use recovery code" and "Have your device? Use authenticator app". The "Checking the code…" line is gone: **Verify** reads "Checking…" while the code is checked.
+- **"Use another way" is one control everywhere.** The step-up dialog drew its own button for it. It now shows the same line and link as the sign-in screens: "Can't use this method? Use another way". It still opens and closes the list of the other methods.
+
+### Added
+
+- `LoginSecondFactorState` takes `totpDigits` (`6 | 8`), and `useDeviceVerify` returns `secondFactorTotpDigits`, read from the device sign-in answer. `DeviceVerifyFlow` passes it on.
+- The step-up dialog's challenge state takes `alternativesPrompt` beside `alternativesLabel`: the sentence before the link. Its default is "Can't use this method?".
+- `LoginTwoFactorCodeFactor` has a new variant, `{ type: 'totp-any-length' }`: an authenticator code of unknown length, typed into a numeric text field that takes up to eight digits.
+
+### Changed
+
+Wording only.
+
+- **A step-up that the account cannot meet says it is a setup problem.** "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support."
+- "The sign-in page for extra verification can't be opened.", "Extra verification isn't available right now. Try again later." and "This account is blocked. Contact customer support." replace the sentences that named the app or the deployment.
+- Sign-in approvals that cannot be turned on read "Sign-in approvals aren't set up. Contact customer support."
+
 ## [0.59.0] - 2026-12-10
 
 Needs `@passflow/core` 0.55.0.
