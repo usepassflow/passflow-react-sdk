@@ -142,8 +142,9 @@ const mountHCaptcha = async (siteKey: string, container: HTMLElement): Promise<V
   };
 };
 
-const hasClassicRecaptcha = (api: AntiBotVendorGlobals['grecaptcha']): api is RecaptchaApi =>
-  typeof api?.execute === 'function';
+// When api.js fires its load event, `grecaptcha` holds only the `ready` stub; `execute` arrives with the script
+// api.js loads next, before `ready` calls back. enterprise.js puts its stub on `grecaptcha.enterprise.ready` instead.
+const hasClassicRecaptcha = (api: AntiBotVendorGlobals['grecaptcha']): api is RecaptchaApi => typeof api?.ready === 'function';
 
 const mountRecaptcha = async (siteKey: string): Promise<VendorWidget> => {
   // A page with only the Enterprise script has `grecaptcha` too, without the classic API on it.

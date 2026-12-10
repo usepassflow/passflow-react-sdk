@@ -169,6 +169,32 @@ describe('REQ-5 AntiBotCheck vendor protocol', () => {
   });
 });
 
+describe('AntiBotCheck with the reCAPTCHA loader stub', () => {
+  // api.js and enterprise.js fire their load event with only a `ready` stub on the page;
+  // `execute` arrives with the script they load next, before `ready` calls back.
+  it.each(['recaptcha', 'recaptcha_enterprise'] as const)(
+    'gets a %s token when execute arrives after the load event',
+    async (provider) => {
+      const api: { ready: (callback: () => void) => void; execute?: (key: string, options: object) => Promise<string> } = {
+        ready: (callback) =>
+          queueMicrotask(() => {
+            api.execute = vi.fn((_key: string, _options: object) => Promise.resolve('late-token'));
+            callback();
+          }),
+      };
+      const onReady = vi.fn();
+      render(<AntiBotCheck provider={provider} siteKey={siteKey} onReady={onReady} />);
+      expect(scripts(provider)).toHaveLength(1);
+
+      vi.stubGlobal('grecaptcha', provider === 'recaptcha' ? api : { enterprise: api });
+      await act(async () => scripts(provider)[0].dispatchEvent(new Event('load')));
+      expect(onReady).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+      await expect(onReady.mock.calls[0][0]()).resolves.toBe('late-token');
+      expect(api.execute).toHaveBeenCalledExactlyOnceWith(siteKey, { action: 'passflow_auth' });
+    },
+  );
+});
+
 describe('AntiBotCheck with both reCAPTCHA scripts on one page', () => {
   const classicApi = () => ({
     execute: vi.fn((_siteKey: string, _options: object) => Promise.resolve('classic-token')),
