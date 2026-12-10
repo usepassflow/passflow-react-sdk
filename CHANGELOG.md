@@ -2,6 +2,17 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.60.2] - 2026-12-10
+
+Needs `@passflow/core` 0.55.0.
+
+### Changed
+
+Wording only.
+
+- **A step-up the account cannot meet reads as a setup gap, not an error.** The step-up dialog's heading for it is "Extra security isn't set up" (it was "No usable verification method"). The sentence under it is unchanged.
+- When the user's methods cannot be read, the dialog says "We couldn't load your account's security settings. Try again later." (`UPGRADE_FACTORS_UNAVAILABLE_DETAIL`; it was "We couldn't load your verification methods. Try again later.").
+
 ## [0.60.1] - 2026-12-10
 
 Needs `@passflow/core` 0.55.0.
