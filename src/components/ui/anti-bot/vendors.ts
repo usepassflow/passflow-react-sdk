@@ -2,7 +2,7 @@ import { ANTI_BOT_ACTION } from '@passflow/core';
 import { forgetScriptLoad, loadScriptOnce } from '@/utils/load-script';
 
 /** The third-party human checks an app can choose instead of the built-in one. */
-export type AntiBotVendor = 'turnstile' | 'hcaptcha' | 'recaptcha';
+export type AntiBotVendor = 'turnstile' | 'hcaptcha' | 'recaptcha' | 'recaptcha_enterprise';
 
 /** Resolves a fresh single-use token on every call. */
 export type AntiBotGetToken = () => Promise<string>;
@@ -40,21 +40,29 @@ export type RecaptchaApi = {
   execute: (siteKey: string, options: { action: string }) => PromiseLike<string>;
 };
 
+export type RecaptchaEnterpriseApi = {
+  ready: (callback: () => void) => void;
+  execute: (siteKey: string, options: { action: string }) => PromiseLike<string>;
+};
+
 /** The globals each vendor script defines once it has loaded. */
 export type AntiBotVendorGlobals = {
   turnstile?: TurnstileApi;
   hcaptcha?: HCaptchaApi;
-  grecaptcha?: RecaptchaApi;
+  /** The classic and the Enterprise script both define `grecaptcha`: either may be the one that did. */
+  grecaptcha?: Partial<RecaptchaApi> & { enterprise?: RecaptchaEnterpriseApi };
 };
 
 export const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 export const HCAPTCHA_SCRIPT_SRC = 'https://js.hcaptcha.com/1/api.js?render=explicit';
 export const recaptchaScriptSrc = (siteKey: string) =>
   `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(siteKey)}`;
+export const recaptchaEnterpriseScriptSrc = (siteKey: string) =>
+  `https://www.google.com/recaptcha/enterprise.js?render=${encodeURIComponent(siteKey)}`;
 
 const vendorGlobals = (): AntiBotVendorGlobals => window as unknown as AntiBotVendorGlobals;
 
-const VENDORS: readonly AntiBotVendor[] = ['turnstile', 'hcaptcha', 'recaptcha'];
+const VENDORS: readonly AntiBotVendor[] = ['turnstile', 'hcaptcha', 'recaptcha', 'recaptcha_enterprise'];
 const scriptKey = (vendor: AntiBotVendor) => `anti-bot:${vendor}`;
 
 /** Forgets every script load, as a new page does. For tests, which share one page. */
@@ -134,9 +142,14 @@ const mountHCaptcha = async (siteKey: string, container: HTMLElement): Promise<V
   };
 };
 
+const hasClassicRecaptcha = (api: AntiBotVendorGlobals['grecaptcha']): api is RecaptchaApi =>
+  typeof api?.execute === 'function';
+
 const mountRecaptcha = async (siteKey: string): Promise<VendorWidget> => {
-  await loadVendorScript('recaptcha', recaptchaScriptSrc(siteKey), () => Boolean(vendorGlobals().grecaptcha));
-  const grecaptcha = loaded(vendorGlobals().grecaptcha, 'recaptcha');
+  // A page with only the Enterprise script has `grecaptcha` too, without the classic API on it.
+  await loadVendorScript('recaptcha', recaptchaScriptSrc(siteKey), () => hasClassicRecaptcha(vendorGlobals().grecaptcha));
+  const api = vendorGlobals().grecaptcha;
+  const grecaptcha = loaded(hasClassicRecaptcha(api) ? api : undefined, 'recaptcha');
 
   return {
     getToken: async () => {
@@ -144,6 +157,23 @@ const mountRecaptcha = async (siteKey: string): Promise<VendorWidget> => {
       return await grecaptcha.execute(siteKey, { action: ANTI_BOT_ACTION });
     },
     // The v3 script and its badge stay for the life of the page.
+    remove: () => undefined,
+  };
+};
+
+const mountRecaptchaEnterprise = async (siteKey: string): Promise<VendorWidget> => {
+  // A page with only the classic script has `grecaptcha` too, without `enterprise` on it.
+  await loadVendorScript('recaptcha_enterprise', recaptchaEnterpriseScriptSrc(siteKey), () =>
+    Boolean(vendorGlobals().grecaptcha?.enterprise),
+  );
+  const enterprise = loaded(vendorGlobals().grecaptcha?.enterprise, 'recaptcha_enterprise');
+
+  return {
+    getToken: async () => {
+      await new Promise<void>((resolve) => enterprise.ready(() => resolve()));
+      return await enterprise.execute(siteKey, { action: ANTI_BOT_ACTION });
+    },
+    // The Enterprise script and its badge stay for the life of the page.
     remove: () => undefined,
   };
 };
@@ -157,5 +187,7 @@ export const mountVendorWidget = (provider: AntiBotVendor, siteKey: string, cont
       return mountHCaptcha(siteKey, container);
     case 'recaptcha':
       return mountRecaptcha(siteKey);
+    case 'recaptcha_enterprise':
+      return mountRecaptchaEnterprise(siteKey);
   }
 };

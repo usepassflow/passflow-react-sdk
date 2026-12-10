@@ -51,10 +51,9 @@ test('REQ-4 AntiBotCheck · BuiltinSolving · announces the browser check', asyn
   await audit(page);
 });
 
-type Vendor = 'turnstile' | 'hcaptcha' | 'recaptcha';
-type FakeRecord = Record<'turnstile' | 'hcaptcha', { reset: number }> & {
-  recaptcha: { actions: string[]; siteKeys: string[] };
-};
+type Vendor = 'turnstile' | 'hcaptcha' | 'recaptcha' | 'recaptcha_enterprise';
+type FakeRecord = Record<'turnstile' | 'hcaptcha', { reset: number }> &
+  Record<'recaptcha' | 'recaptchaEnterprise', { actions: string[]; siteKeys: string[] }>;
 const readVendorRecord = (page: Page) =>
   page.evaluate(() => (window as Window & { __passflowFakeAntiBot?: FakeRecord }).__passflowFakeAntiBot);
 
@@ -62,6 +61,7 @@ const storyVendors = [
   { id: 'turnstile', provider: 'turnstile', name: 'Turnstile', marker: 'Turnstile (fake)' },
   { id: 'h-captcha', provider: 'hcaptcha', name: 'HCaptcha', marker: 'hCaptcha (fake)' },
   { id: 'recaptcha', provider: 'recaptcha', name: 'Recaptcha', marker: undefined },
+  { id: 'recaptcha-enterprise', provider: 'recaptcha_enterprise', name: 'RecaptchaEnterprise', marker: undefined },
 ] as const satisfies ReadonlyArray<{ id: string; provider: Vendor; name: string; marker?: string }>;
 
 for (const { id, provider, name, marker } of storyVendors) {
@@ -83,6 +83,11 @@ for (const { id, provider, name, marker } of storyVendors) {
       expect((await readVendorRecord(page))?.recaptcha).toMatchObject({
         actions: ['passflow_auth', 'passflow_auth'],
         siteKeys: ['recaptcha-site-key', 'recaptcha-site-key'],
+      });
+    } else if (provider === 'recaptcha_enterprise') {
+      expect((await readVendorRecord(page))?.recaptchaEnterprise).toMatchObject({
+        actions: ['passflow_auth', 'passflow_auth'],
+        siteKeys: ['recaptcha_enterprise-site-key', 'recaptcha_enterprise-site-key'],
       });
     } else {
       await expect.poll(async () => (await readVendorRecord(page))?.[provider].reset).toBe(2);
