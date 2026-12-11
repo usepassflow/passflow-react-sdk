@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { initialState, PassflowContext, type PassflowContextType } from '@/context/passflow-context';
 import { useUser } from '../use-user';
 
-type Claims = { sub?: string; email?: string; phonenumber?: string };
+type Claims = { sub?: string; email?: string; phone_number?: string };
 const token = (claims: Claims) => ({ aud: [], exp: 0, iat: 0, iss: '', jti: '', sub: '', type: '', ...claims });
 
 // Follows core's contract: the parsed tokens change, then the event fires.
@@ -65,21 +65,31 @@ describe('useUser', () => {
   it('reads the email from the id token after the embedded flow', () => {
     renderUser(
       createSession({
-        access_token: token({ sub: 'user-1' }),
-        id_token: token({ sub: 'user-1', email: 'embedded@example.com' }),
+        access_token: token({ sub: 'access-sub' }),
+        id_token: token({ sub: 'user-1', email: 'embedded@example.com', phone_number: '+15550100' }),
       }),
     );
-    expect(shown()).toEqual({ id: 'user-1', email: 'embedded@example.com', phone: 'none' });
+    expect(shown()).toEqual({ id: 'user-1', email: 'embedded@example.com', phone: '+15550100' });
   });
 
-  it('falls back to the access token after the hosted code flow', () => {
+  it('REQ-3 never takes profile claims from the access token', () => {
     renderUser(
       createSession({
-        access_token: token({ sub: 'user-2', email: 'hosted@example.com', phonenumber: '+15550100' }),
+        access_token: token({ sub: 'user-2', email: 'hosted@example.com', phone_number: '+15550100' }),
         id_token: token({ sub: 'user-2' }),
       }),
     );
-    expect(shown()).toEqual({ id: 'user-2', email: 'hosted@example.com', phone: '+15550100' });
+    expect(shown()).toEqual({ id: 'user-2', email: 'none', phone: 'none' });
+  });
+
+  it('REQ-3 reads sub without an ID token', () => {
+    renderUser(createSession({ access_token: token({ sub: 'access-only', email: 'ignored@example.com' }) }));
+    expect(shown()).toEqual({ id: 'access-only', email: 'none', phone: 'none' });
+  });
+
+  it('REQ-3 ignores the legacy ID-token phone claim', () => {
+    renderUser(createSession({ access_token: token({ sub: 'u' }), id_token: token({ phonenumber: '+15550100' } as never) }));
+    expect(shown().phone).toBe('none');
   });
 
   it('prefers the id token when both carry an email', () => {
@@ -101,20 +111,56 @@ describe('useUser', () => {
     const session = createSession(undefined);
     renderUser(session);
 
-    act(() => session.change({ access_token: token({ sub: 'u', email: 'first@example.com' }) }, PassflowEvent.SignIn));
+    act(() =>
+      session.change(
+        { access_token: token({ sub: 'u' }), id_token: token({ sub: 'u', email: 'first@example.com' }) },
+        PassflowEvent.SignIn,
+      ),
+    );
     expect(shown().email).toBe('first@example.com');
 
-    act(() => session.change({ access_token: token({ sub: 'u', email: 'second@example.com' }) }, PassflowEvent.Refresh));
+    act(() =>
+      session.change(
+        { access_token: token({ sub: 'u' }), id_token: token({ sub: 'u', email: 'second@example.com' }) },
+        PassflowEvent.Refresh,
+      ),
+    );
     expect(shown().email).toBe('second@example.com');
 
     act(() => session.change(undefined, PassflowEvent.SignOut));
     expect(shown()).toEqual({ id: 'none', email: 'none', phone: 'none' });
   });
 
-  it('empties when the session expires', () => {
-    const session = createSession({ access_token: token({ sub: 'u', email: 'gone@example.com' }) });
+  it.each([PassflowEvent.SessionExpired, PassflowEvent.TokenCacheExpired])('REQ-3 empties on %s', (event) => {
+    const session = createSession({
+      access_token: token({ sub: 'u' }),
+      id_token: token({ sub: 'u', email: 'gone@example.com' }),
+    });
     renderUser(session);
-    act(() => session.change(undefined, PassflowEvent.SessionExpired));
+    act(() => session.change(undefined, event));
     expect(shown().email).toBe('none');
   });
+});
+
+it.each([true, false])('REQ-3 returns the new session on the first render after replacement (signed in: %s)', (signedIn) => {
+  const a = createSession({ access_token: token({ sub: 'a' }) });
+  const b = createSession(signedIn ? { access_token: token({ sub: 'b' }) } : undefined);
+  const seen: Array<ReturnType<typeof useUser>> = [];
+  const Probe = () => {
+    seen.push(useUser());
+    return null;
+  };
+  const tree = ({ passflow }: typeof a) => (
+    <PassflowContext.Provider
+      value={{ passflow, state: initialState, dispatch: () => undefined } as unknown as PassflowContextType}
+    >
+      <Probe />
+    </PassflowContext.Provider>
+  );
+  const view = render(tree(a));
+  expect(seen.at(-1)?.id).toBe('a');
+  seen.length = 0;
+  view.rerender(tree(b));
+  expect(seen.length).toBeGreaterThan(0);
+  for (const user of seen) expect(user).toEqual(signedIn ? { id: 'b' } : {});
 });

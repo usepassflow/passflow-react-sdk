@@ -36,6 +36,7 @@ export { type UseForgotPasswordProps, useForgotPassword } from './use-forgot-pas
 export { type GoogleNativeResult, type UseGoogleNative, useGoogleNative } from './use-google-native';
 export { useJoinInvite } from './use-join-invite';
 export { type UseLogoutProps, useLogout } from './use-logout';
+export { useMembership } from './use-membership';
 export { useNavigation } from './use-navigation';
 export { useOutsideClick } from './use-outsideclick';
 export { usePassflow } from './use-passflow';

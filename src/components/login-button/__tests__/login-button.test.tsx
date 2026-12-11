@@ -17,7 +17,8 @@ const token = (claims: { sub: string; email?: string }) => ({
 });
 
 const signedInTokens: ParsedTokens = {
-  access_token: token({ sub: 'user-1', email: 'jane@example.com' }),
+  access_token: token({ sub: 'user-1' }),
+  id_token: token({ sub: 'user-1', email: 'jane@example.com' }),
 };
 
 // Follows core's contract: the session changes, then the event fires. A hosted logOut()

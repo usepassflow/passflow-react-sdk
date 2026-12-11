@@ -121,7 +121,7 @@ describe('useSignInEnding to an external target', () => {
     ['app default', null, APP_DEFAULT],
   ])('Simple app, %s target: tokens in the fragment, no refresh token, the app state', async (_case, requested, appDefault) => {
     simple();
-    const { result } = renderEnding({ scopes: ['openid', 'id'], state: 'app-state' });
+    const { result } = renderEnding({ scopes: ['openid', 'profile'], state: 'app-state' });
 
     await act(() => result.current.finishSignIn(requested, appDefault));
 

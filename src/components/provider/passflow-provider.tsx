@@ -46,6 +46,7 @@ import { useHydrated } from '@/hooks/use-hydrated';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { authRedirectErrorMessage, passwordlessSignInFailedMessage } from '@/utils/auth-error';
 import { submitFormPost } from '@/utils/form-post';
+import { startScopes } from '@/utils/hand-off';
 import { startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
 import {
   adoptServerLastSignInMethod,
@@ -174,7 +175,7 @@ type PassflowProviderProps = PassflowConfig & {
   twoFactorVerifyPath?: string;
   /**
    * For the hosted login: the scopes and `state` the app that sent the user here asked for. They decide what goes
-   * back to the app after sign-in; unset `scopes` are filled from the app's configuration, else `openid profile id`.
+   * back to the app after sign-in; unset `scopes` are filled from the app's configuration, else `openid profile`.
    * Read once, when the provider mounts. Leave unset when the flow is embedded in the app itself.
    */
   handOff?: HandOff;
@@ -1150,6 +1151,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     ...initialState,
     ...config,
     appId: config.appId || appIdFromToken,
+    scopes: startScopes(config.scopes, config.handOff),
     isDiscoveringAppId: needsDiscovery,
   });
 
@@ -1170,7 +1172,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
         isLoadingSettings: initialState.isLoadingSettings,
         hasSettingsError: initialState.hasSettingsError,
         settingsErrorMessage: initialState.settingsErrorMessage,
-        scopes: config.scopes,
+        scopes: startScopes(config.scopes, mountHandOff),
         createTenantForNewUser: config.createTenantForNewUser,
         handOff: mountHandOff,
       },
@@ -1298,10 +1300,12 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
                 passflow.setAppId(discoveredAppId);
                 // Only what discovery found: a field it did not find keeps whatever is in the state now.
                 const discovered: Partial<PassflowState> = { appId: discoveredAppId, isDiscoveringAppId: false };
-                const scopes = settings.login_app?.scopes || settings.scopes;
+                // The first non-empty list: an empty nested list does not hide a filled flat one.
+                const scopes = [settings.login_app?.scopes, settings.scopes].find((list) => list?.length);
                 // Under a hand-off the sign-in scopes follow the hand-off scopes rule, applied by the reducer.
                 if (state.handOff) dispatch({ type: 'SET_FOUND_SCOPES', found: scopes });
-                else if (scopes) discovered.scopes = scopes;
+                // Scopes the app passed are never replaced by discovery; an empty list is no scopes.
+                else if (!state.scopes && scopes?.length) discovered.scopes = scopes;
                 const createTenant = settings.login_app?.create_tenant_for_new_user ?? settings.createTenantForNewUser;
                 if (createTenant !== undefined) discovered.createTenantForNewUser = createTenant;
                 dispatch({ type: 'SET_PASSFLOW_STATE', payload: discovered });

@@ -45,6 +45,7 @@ This is a SDK for react application.
   - [Hooks](#hooks)
     - [useAuth](#useauth)
     - [useUser](#useuser)
+    - [useMembership](#usemembership)
     - [usePassflow](#usepassflow)
     - [usePassflowStore](#usepassflowstore)
     - [useSignIn](#usesignin)
@@ -237,6 +238,17 @@ export const App = () => (
   </BrowserRouter>
 );
 ```
+
+### Scopes
+
+Leave `scopes` out and `@passflow/core` asks for its `DEFAULT_SCOPES`: `openid offline email profile tenant:all`. The scopes a sign-in sends are chosen in this order:
+
+1. The `scopes` prop, sent as given. Server settings never replace it, and under a hosted-login hand-off it wins over the scopes the app asked for, even a narrower list: an explicit prop is the integrator's choice.
+2. Under a hosted-login hand-off with no `scopes` prop, the scopes the app asked for; unset, the app's configured scopes plus `openid`; nothing configured, `openid profile`. The sign-in adds `offline`.
+3. The first non-empty list the server supplies: `/settings` discovery (no `appId`), then the app's `defaults.scopes`. A PKCE app adds `openid` and `offline` to the defaults. An empty list counts as none.
+4. Core's `DEFAULT_SCOPES`.
+
+The server refuses `id`, `access:*`, `claim:*` and `2fa_setup` (400). `openid` gives the ID token, and the ID token is where `useUser()` reads `email` and `phone` and where `useMembership()` finds the tenants. A server-configured list is sent as it is: without `openid` there is no ID token. On JSON-body token delivery the user still signs in, with no email, phone or ID-token membership. On cookie or BFF delivery core does not count the session as signed in without an ID token, so such an app needs `openid` in whichever list applies.
 
 ### Built-in OIDC RP integration
 
@@ -821,7 +833,7 @@ const passflowConfig = {
   url: import.meta.env.VITE_PASSFLOW_URL,
   appId: import.meta.env.VITE_PASSFLOW_APP_ID,
   createTenantForNewUser: true,
-  scopes: ["id", "offline", "email", "profile", "openid", "management"],
+  scopes: ["offline", "email", "profile", "openid", "management"],
 };
 
 const PassflowProviderWrapper = ({ children }) => {
@@ -892,7 +904,7 @@ const passflowConfig = {
   url: import.meta.env.VITE_PASSFLOW_URL,
   appId: import.meta.env.VITE_PASSFLOW_APP_ID,
   createTenantForNewUser: true,
-  scopes: ["id", "offline", "email", "profile", "openid", "management"],
+  scopes: ["offline", "email", "profile", "openid", "management"],
 };
 
 const PassflowProviderWrapper = ({ children }) => {
@@ -957,7 +969,7 @@ const passflowConfig = {
   url: import.meta.env.VITE_PASSFLOW_URL,
   appId: import.meta.env.VITE_PASSFLOW_APP_ID,
   createTenantForNewUser: true,
-  scopes: ['id', 'offline', 'email', 'profile', 'openid', 'management'],
+  scopes: ['offline', 'email', 'profile', 'openid', 'management'],
 };
 
 export const PassflowProviderWrapper = ({ children }) => (
@@ -1190,7 +1202,7 @@ The URL and the session exist only in the browser. So the server renders the flo
 | url | string | Passflow server URL |
 | appId | string | Application ID |
 | createTenantForNewUser | boolean | Whether to create a tenant for new users |
-| scopes | string[] | Array of required scopes |
+| scopes | string[] | The scopes to ask for (optional). Unset, the server's scopes, else core's `DEFAULT_SCOPES`. See [Scopes](#scopes) |
 | router | "default" \| "react-router" \| "wouter" \| "tanstack-router" | Router being used (optional) (default is native window navigation) |
 | navigate | (options: NavigateOptions) => void | Navigation function (optional) (default is native window navigation) |
 | antiBotWorkerUrl | string | Same-origin URL of `@passflow/core/anti-bot-worker.js`, for the built-in human check (optional). See [Bot mode and WebMCP tools](#bot-mode-and-webmcp-tools) |
@@ -1319,13 +1331,13 @@ await logout({ postLogoutRedirectUri: 'https://app.example.com/signed-out' });
 `useLogout().fetch` takes the same options. `LogOutOptions` is exported from `@passflow/react`.
 
 ### useUser
-Hook for the signed-in user's id, email and phone, read from the tokens. It re-renders on sign-in, sign-up, token refresh, sign-out and session expiry.
+Hook for the signed-in user's id, email and phone, read from the tokens. It re-renders on sign-in, sign-up, token refresh, sign-out, session expiry, and when the access token expires with no refresh token.
 
 ```typescript
 const { id, email, phone } = useUser();
 ```
 
-The claim is read from the id token first and from the access token when the id token lacks it. A hosted sign-in (`authRedirect()`) puts `email` in the access token and the embedded screens put it in the id token, so `email` is filled either way.
+`id` is the ID token's `sub`, else the access token's. `email` and `phone` come from the ID token only (`email`, `phone_number`): the access token carries no profile data. So they need `openid`, and `phone` needs a scope that carries `phone_number`, which core's default scopes do not request.
 
 **Returns:**
 
@@ -1345,6 +1357,18 @@ const AccountMenu = () => {
   return <button onClick={() => void logout()}>Sign out {email}</button>;
 };
 ```
+
+### useMembership
+Hook for the signed-in user's tenants, from `passflow.getMembership()`: the ID token's `tenants` claim, else the access token's.
+
+```typescript
+const membership = useMembership();
+const tenantNames = membership?.tenants.map((t) => t.tenant.name) ?? [];
+```
+
+**Returns:** `UserMembership | undefined` (`{ raw, tenants: [{ tenant, roles, groups }] }`, exported from `@passflow/react`). `undefined` when no one is signed in, before hydration, or when neither token carries a `tenants` claim (the scopes ask for no tenant, or the user is in no tenant). `tenant:<id>` asks for that one tenant's membership; `tenant:all` asks for every tenant the user is in. Request only the tenants the app needs.
+
+It re-renders on sign-in, sign-up, token refresh, sign-out, session expiry, when the access token expires with no refresh token, and after a join through `useJoinInvite` resolves. Use it for display: the server authorizes every tenant call.
 
 ### usePassflow
 Hook for accessing the Passflow SDK instance. Must be used within PassflowProvider.
@@ -1567,6 +1591,7 @@ const { appSettings, passwordPolicy } = useAppSettings();
 | isLoading | `boolean` | Loading state |
 | isError | `boolean` | Error state |
 | error | `string` | Error message |
+| scopes | `string[] \| undefined` | The sign-in scopes. `undefined` when neither the app nor the server set scopes; core then uses its defaults. Use `scopes ?? []` where an array is needed |
 
 ### useAuthCloudRedirect
 Hook for redirecting to Passflow Cloud.
@@ -1614,6 +1639,8 @@ if (!answer) return; // the join failed; `error` says why
 if (emailCode.enter(answer)) return; // ask for the code, then call emailCode.verify(code)
 // The join is finished and the user is signed in to the tenant.
 ```
+
+When the join resolves, every mounted `useMembership()` under the same provider reads the membership again (core emits no event for a join).
 
 **Returns:**
 

@@ -133,7 +133,7 @@ describe('REQ-3 what a Simple-mode ending hands back, with and without handOff',
   test('TEST-8 REQ-2 REQ-3 handOff without offline scopes withholds the refresh token', async () => {
     const { navigations, session, finish } = await setup({
       pkce: false,
-      handOff: { scopes: ['openid', 'profile', 'id'] },
+      handOff: { scopes: ['openid', 'profile'] },
     });
     await finish();
 

@@ -28,6 +28,8 @@ import {
   type UseBankLockRequestResult,
   useAuth,
   useLogout,
+  useMembership,
+  type UserMembership,
   usePassflowStore,
   useUser,
 } from '@passflow/react';
@@ -46,6 +48,9 @@ export type Canaries = [
   ExpectFalse<IsAny<ReturnType<typeof usePassflowStore>>>,
   ExpectFalse<IsAny<typeof useAuth>>,
   ExpectFalse<IsAny<ReturnType<typeof useAuth>>>,
+  ExpectFalse<IsAny<typeof useMembership>>,
+  ExpectFalse<IsAny<UserMembership>>,
+  ExpectFalse<IsAny<ReturnType<typeof useMembership>>>,
   ExpectFalse<IsAny<typeof useUser>>,
   ExpectFalse<IsAny<PassflowUser>>,
   ExpectFalse<IsAny<typeof FieldOtp>>,
@@ -204,3 +209,14 @@ export const bankLockPhaseKind = (result: UseBankLockRequestResult): string => {
   void notANumber;
   return result.phase.kind;
 };
+
+// REQ-4: exercise the root declaration as a package consumer.
+export function useTenantNames(): string[] {
+  const membership: UserMembership | undefined = useMembership();
+  return membership?.tenants.map(({ tenant, roles }) => {
+    // @ts-expect-error Roles are a list, not a single role name.
+    const singleRole: string = roles;
+    void singleRole;
+    return tenant.name;
+  }) ?? [];
+}

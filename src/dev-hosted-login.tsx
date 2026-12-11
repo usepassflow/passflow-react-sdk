@@ -4,7 +4,7 @@
 // which runs the same flow on a hash router, as a host may mount it.
 import { PassflowFlow } from '@/components/flow';
 import type { HandOff } from '@/context';
-import { handOffScopes, withScope } from '@/utils/hand-off';
+import { startScopes } from '@/utils/hand-off';
 import { PassflowProvider } from './components/provider';
 
 const params = new URLSearchParams(window.location.search);
@@ -22,7 +22,7 @@ export const HostedLogin = () => (
     appId={params.get('appid') || undefined}
     url={window.location.origin}
     handOff={handOff}
-    scopes={withScope(handOffScopes(handOff) ?? [], 'offline')}
+    scopes={startScopes(undefined, handOff)}
   >
     <PassflowFlow
       pathPrefix={onHashRouter ? undefined : '/hosted'}

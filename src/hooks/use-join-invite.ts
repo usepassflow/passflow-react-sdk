@@ -1,6 +1,7 @@
 import type { PassflowAuthorizationResponse } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import { invitationJoinErrorFrom } from '@/utils';
+import { membershipChanged } from './use-membership';
 import { usePassflow } from './use-passflow';
 
 export type UseJoinInviteProps = () => {
@@ -27,7 +28,10 @@ export const useJoinInvite: UseJoinInviteProps = () => {
       setErrorMessage('');
 
       try {
-        return await passflow.joinInvitation(token);
+        const answer = await passflow.joinInvitation(token);
+        // Core stores the join's tokens but emits no event: mounted useMembership hooks read the membership again.
+        membershipChanged(passflow);
+        return answer;
       } catch (error) {
         console.error('[passflow] accepting invitation failed', error);
         setIsError(true);

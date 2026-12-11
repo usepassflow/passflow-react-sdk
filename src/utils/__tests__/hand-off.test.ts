@@ -4,11 +4,11 @@ import { handOffScopes, handOffScopesUpdate, withScope } from '../hand-off';
 
 describe('withScope', () => {
   it('appends a missing scope at the end', () => {
-    expect(withScope(['openid', 'profile'], 'id')).toEqual(['openid', 'profile', 'id']);
+    expect(withScope(['openid', 'profile'], 'email')).toEqual(['openid', 'profile', 'email']);
   });
 
   it('keeps the list as it is when the scope is already there', () => {
-    expect(withScope(['openid', 'id', 'profile'], 'id')).toEqual(['openid', 'id', 'profile']);
+    expect(withScope(['openid', 'email', 'profile'], 'email')).toEqual(['openid', 'email', 'profile']);
   });
 
   it('drops duplicates and keeps the first position', () => {
@@ -17,7 +17,7 @@ describe('withScope', () => {
 
   it('does not change the list it is given', () => {
     const list = ['openid'];
-    withScope(list, 'id');
+    withScope(list, 'email');
     expect(list).toEqual(['openid']);
   });
 });
@@ -31,9 +31,9 @@ describe('handOffScopes', () => {
     expect(handOffScopes({ scopes: ['openid'] })).toEqual(['openid']);
   });
 
-  it('falls back to openid profile id when nothing was requested or found', () => {
-    expect(handOffScopes({})).toEqual(['openid', 'profile', 'id']);
-    expect(handOffScopes({ state: 'xyz' })).toEqual(['openid', 'profile', 'id']);
+  it('falls back to openid profile when nothing was requested or found', () => {
+    expect(handOffScopes({})).toEqual(['openid', 'profile']);
+    expect(handOffScopes({ state: 'xyz' })).toEqual(['openid', 'profile']);
   });
 });
 
@@ -53,10 +53,10 @@ describe('handOffScopesUpdate', () => {
     expect(handOffScopesUpdate({ ...base, handOff: {} }, [])).toEqual({});
   });
 
-  it('writes the found scopes with id, and sign-in scopes with offline, while unset', () => {
-    expect(handOffScopesUpdate({ ...base, handOff: { state: 's' } }, ['openid', 'email', 'profile'])).toEqual({
-      handOff: { state: 's', scopes: ['openid', 'email', 'profile', 'id'] },
-      scopes: ['openid', 'email', 'profile', 'id', 'offline'],
+  it('writes the found scopes with openid, and sign-in scopes with offline, while unset', () => {
+    expect(handOffScopesUpdate({ ...base, handOff: { state: 's' } }, ['email', 'profile'])).toEqual({
+      handOff: { state: 's', scopes: ['email', 'profile', 'openid'] },
+      scopes: ['email', 'profile', 'openid', 'offline'],
     });
   });
 });
@@ -67,8 +67,8 @@ describe('passflowReducer found scopes', () => {
     const afterDiscovery = passflowReducer(start, { type: 'SET_FOUND_SCOPES', found: ['openid', 'email'] });
     const afterDefaults = passflowReducer(afterDiscovery, { type: 'SET_FOUND_SCOPES', found: ['openid', 'phone'] });
 
-    expect(afterDefaults.handOff?.scopes).toEqual(['openid', 'email', 'id']);
-    expect(afterDefaults.scopes).toEqual(['openid', 'email', 'id', 'offline']);
+    expect(afterDefaults.handOff?.scopes).toEqual(['openid', 'email']);
+    expect(afterDefaults.scopes).toEqual(['openid', 'email', 'offline']);
   });
 
   it('returns the same state when there is nothing to write', () => {

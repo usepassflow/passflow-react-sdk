@@ -7,7 +7,6 @@ export const passflowConfig: PassflowConfig = {
   url: process.env.PASSFLOW_URL ?? 'http://localhost:5432',
   appId: process.env.PASSFLOW_APP_ID ?? 'test_app_id',
   createTenantForNewUser: true,
-  scopes: ['id', 'offline', 'tenant', 'email', 'oidc', 'openid', 'access:tenant:all'],
 };
 
 export const PassflowProviderWrapper: FC<PropsWithChildren> = ({ children }) => {
@@ -16,7 +15,6 @@ export const PassflowProviderWrapper: FC<PropsWithChildren> = ({ children }) => 
       url={passflowConfig.url}
       appId={passflowConfig.appId}
       // createTenantForNewUser={passflowConfig.createTenantForNewUser}
-      // scopes={passflowConfig.scopes}
       router='react-router'
     >
       {children}

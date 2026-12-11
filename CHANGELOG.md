@@ -2,6 +2,32 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.61.0-rc.1] - 2026-12-11
+
+Needs `@passflow/core` 0.56.0-rc.2.
+
+### Breaking
+
+- **React no longer adds the `id` scope.** The server refuses it. The hosted-login hand-off default is `openid profile` (was `openid profile id`), and scopes found in the app's configuration, and a PKCE app's default scopes, get `openid` added instead of `id`. An `id` the app asks for itself is sent as asked, and the server refuses it.
+- **`useUser` reads `email` and `phone` from the ID token only.** The access token carries no profile data, so there is no fallback to it; `id` is still the ID token's `sub`, else the access token's. `phone` is the ID token's `phone_number`. `phone` needs a scope that carries `phone_number`; core's defaults do not request one.
+- **Server-configured default scopes are sent as they are.** Without `openid` in them there is no ID token, so `useUser().email` and `phone` and ID-token membership are empty, and an app on cookie or BFF token delivery is not recognised as signed in at all (core's `isAuthenticated()` needs the ID token there). Such apps need `openid` in the server's list.
+- **`useAppSettings().scopes` is `undefined` when no scopes are configured** (it was `[]`). Use `scopes ?? []` where an array is needed.
+- **A provider without `appId` that is given `scopes` keeps them.** `/settings` discovery no longer replaces them.
+
+### Fixed
+
+- **Core's default scopes apply when none are configured.** The sign-in and sign-up forms sent an empty scope list, which kept core's `DEFAULT_SCOPES` (`openid offline email profile tenant:all`) from applying. An empty scope list from the server is now treated as none.
+- **`useUser().phone` is read.** It read `phonenumber`; the server writes `phone_number`.
+- `useUser` also re-reads when the access token expires with no refresh token, and never returns the previous instance's user after the provider rebuilds its instance.
+
+### Added
+
+- **`useMembership()`**: the signed-in user's tenants (`UserMembership | undefined`) from core's `getMembership()`. It re-reads on every session change and after a join through `useJoinInvite` resolves.
+
+### Changed
+
+- Releases with a `-rc.N` version publish under the `rc` dist-tag and get a prerelease page; `X.Y.Z` publishes under `latest`; any other version is refused.
+
 ## [0.60.2] - 2026-12-10
 
 Needs `@passflow/core` 0.55.0.

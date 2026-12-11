@@ -14,7 +14,11 @@ export type UseAppSettingsProps = () => {
   reset: () => void;
   currentTheme: string;
   currentStyles: LoginWebAppStyle | null;
-  scopes: string[];
+  /**
+   * The sign-in scopes: the app's own, else the server's. `undefined` when neither sets any; core then uses its
+   * instance's scopes (its `DEFAULT_SCOPES` unless the app configured others).
+   */
+  scopes?: string[];
   createTenantForNewUser: boolean;
   loginAppTheme?: LoginWebAppTheme;
 };
@@ -54,6 +58,8 @@ export const useLoadAppSettings = () => {
       fetchingFor.set(dispatch, read);
       dispatch({ type: 'SET_PASSFLOW_STATE', payload: { isLoadingSettings: true } });
       try {
+        // `state` is this effect's snapshot: scopes this run's own discovery wrote are not in it.
+        let discoveredOwnScopes = false;
         // If appId is not provided, try to discover it from /settings endpoint
         if (!passflow.appId) {
           dispatch({ type: 'SET_PASSFLOW_STATE', payload: { isDiscoveringAppId: true } });
@@ -91,9 +97,13 @@ export const useLoadAppSettings = () => {
                 discovered.appId = discoveredAppId;
                 read.appId = discoveredAppId;
 
-                const discoveredScopes = settings.login_app?.scopes || settings.scopes;
+                // The first non-empty list: an empty nested list does not hide a filled flat one.
+                const discoveredScopes = [settings.login_app?.scopes, settings.scopes].find((list) => list?.length);
                 if (state.handOff) dispatch({ type: 'SET_FOUND_SCOPES', found: discoveredScopes });
-                else if (!state.scopes && discoveredScopes) discovered.scopes = discoveredScopes;
+                else if (!state.scopes && discoveredScopes?.length) {
+                  discovered.scopes = discoveredScopes;
+                  discoveredOwnScopes = true;
+                }
 
                 const createTenant = settings.login_app?.create_tenant_for_new_user ?? settings.createTenantForNewUser;
                 if (state.createTenantForNewUser === undefined && createTenant !== undefined) {
@@ -122,10 +132,10 @@ export const useLoadAppSettings = () => {
         // this request was open stays.
         const defaultScopes = appSettings.defaults?.scopes;
         if (state.handOff) forApp({ type: 'SET_FOUND_SCOPES', found: defaultScopes });
-        else if (!state.scopes && defaultScopes) {
-          // A code exchange returns only what was asked for: the ID token needs `id`, the refresh token `offline`.
+        else if (!state.scopes && !discoveredOwnScopes && defaultScopes?.length) {
+          // A code exchange returns only what was asked for: the ID token needs `openid`, the refresh token `offline`.
           finalStateUpdates.scopes = appSettings.pkce_enabled
-            ? withScope(withScope(defaultScopes, 'id'), 'offline')
+            ? withScope(withScope(defaultScopes, 'openid'), 'offline')
             : defaultScopes;
         }
         const defaultCreateTenant = appSettings.defaults?.create_tenant_for_new_user;
@@ -204,7 +214,7 @@ export const useAppSettings: UseAppSettingsProps = () => {
 
   return {
     appSettings: state.appSettings,
-    scopes: state.scopes ?? [],
+    scopes: state.scopes,
     createTenantForNewUser: state.createTenantForNewUser ?? false,
     loginAppTheme: state.appSettings?.login_app_theme,
     passwordPolicy: state.passwordPolicy,

@@ -1,5 +1,5 @@
 import { Passflow as PassflowClient, type PassflowEvent, type PassflowSubscriber } from '@passflow/core';
-import { PassflowFlow, PassflowProvider, TwoFactorVerifyForm } from '@passflow/react';
+import { PassflowFlow, PassflowProvider, TwoFactorVerifyForm, useMembership } from '@passflow/react';
 import { waitFor } from '@testing-library/react';
 import { act, type ReactNode, useLayoutEffect } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
@@ -25,8 +25,12 @@ const createPassflow = (signedIn: boolean) => {
   return {
     isAuthenticated: () => signedIn,
     getCachedTokens: () => (signedIn ? cachedTokens : undefined),
+    getMembership: () => ({
+      raw: [{ id: 'acme', name: 'Acme', roles: [], groups: [] }],
+      tenants: [{ tenant: { id: 'acme', name: 'Acme' }, roles: [], groups: [] }],
+    }),
     getParsedTokens: () =>
-      signedIn ? { access_token: { sub: 'user-1', email: 'ada@example.com' }, id_token: undefined } : undefined,
+      signedIn ? { access_token: { sub: 'user-1' }, id_token: { sub: 'user-1', email: 'ada@example.com' } } : undefined,
     subscribe: (subscriber: PassflowSubscriber, _events?: PassflowEvent[]) => subscribers.add(subscriber),
     unsubscribe: (subscriber: PassflowSubscriber) => subscribers.delete(subscriber),
     authRedirect: async () => undefined,
@@ -88,6 +92,15 @@ export function ssrHydrationCases(engine: 'default' | '18.3.1') {
       expect(consoleErrors).toEqual([]);
       expect(container.textContent).toContain('ada@example.com');
       expect(container.textContent).not.toContain('Sign in');
+    });
+
+    it('REQ-4 hydrates without exposing cached membership in the hydration render', async () => {
+      const Membership = () => <p>{useMembership()?.tenants[0]?.tenant.name ?? 'no membership'}</p>;
+      const { container, serverText, recoverable, consoleErrors } = await serverRenderThenHydrate(<Membership />);
+      expect(serverText).toBe('no membership');
+      expect(recoverable).toEqual([]);
+      expect(consoleErrors).toEqual([]);
+      expect(container.textContent).toBe('Acme');
     });
 
     it('usePassflowStore hydrates with no tokens, then shows the cached tokens', async () => {
@@ -282,7 +295,7 @@ export function ssrHydrationCases(engine: 'default' | '18.3.1') {
         const { isSignedIn } = useAuth();
         const { email } = useUser();
         const tokens = usePassflowStore();
-        const seen = `${isSignedIn} ${email} ${Boolean(tokens)}`;
+        const seen = `${isSignedIn} ${email} ${Boolean(tokens)} ${useMembership()?.tenants.length}`;
         useLayoutEffect(() => {
           commits.push(seen);
         });
@@ -295,7 +308,7 @@ export function ssrHydrationCases(engine: 'default' | '18.3.1') {
         createRoot(container).render(withSession(createPassflow(true), <FirstCommit />));
       });
 
-      expect(commits[0]).toBe('true ada@example.com true');
+      expect(commits[0]).toBe('true ada@example.com true 1');
     });
   });
 }
