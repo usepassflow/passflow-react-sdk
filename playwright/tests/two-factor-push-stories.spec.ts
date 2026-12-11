@@ -84,7 +84,11 @@ for (const theme of themes) {
     ['already-refused', 'status', 'Sign-in already refused.'],
     ['already-answered', 'status', 'Sign-in request already answered.'],
     ['expired', 'alert', 'This sign-in request has ended.'],
-    ['last-try-spent', 'alert', 'No tries left. Sign in again.'],
+    [
+      'last-try-spent',
+      'alert',
+      'Wrong number 3 times, so this request has ended. Start the sign-in again on the other device.',
+    ],
     ['cannot-approve', null, 'Open this request in the browser where you turned on sign-in approvals.'],
     ['rate-limited', 'alert', 'Too many tries.'],
     ['load-failed', 'alert', "We couldn't load the sign-in request."],

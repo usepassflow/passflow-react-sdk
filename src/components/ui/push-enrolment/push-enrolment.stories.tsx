@@ -153,7 +153,7 @@ export const DeviceLimit: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('status')).toHaveTextContent(
-      "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.",
+      'The sign-in approval screen already opens in 10 browsers, the most allowed. Turn off sign-in approvals in one of those browsers to use this one.',
     );
     const list = canvas.getByRole('list', { name: 'Browsers with sign-in approvals' });
     await expect(within(list).getAllByRole('listitem')).toHaveLength(3);
@@ -191,7 +191,9 @@ export const DeviceLimitTurnOffError: Story = {
 export const DeviceLimitNoList: Story = {
   args: { state: { kind: 'device-limit', browsers: [], onTurnOff } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent("You've reached the 10-browser limit.");
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent(
+      'The sign-in approval screen already opens in 10 browsers, the most allowed.',
+    );
     await expect(within(canvasElement).queryByRole('button')).toBeNull();
   },
 };

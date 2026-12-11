@@ -28,6 +28,29 @@ Needs `@passflow/core` 0.56.0-rc.2.
 
 - Releases with a `-rc.N` version publish under the `rc` dist-tag and get a prerelease page; `X.Y.Z` publishes under `latest`; any other version is refused.
 
+## [0.60.4] - 2026-12-11
+
+Needs `@passflow/core` 0.55.0.
+
+0.60.3 was tagged but never published: its release UI tests failed on screenshots that still showed the old wording. 0.60.4 carries the 0.60.3 wording below, with no other change to the package.
+
+### Changed
+
+- The recorded screenshots of the ten-browser setup screen and of the approval page after the third wrong number show the 0.60.3 wording. Two light screenshots of the approval page after a wrong number show the current "Wrong number. 2 tries left." wording. Tests only.
+
+## [0.60.3] - 2026-12-11
+
+Tagged, never published. Its changes ship in 0.60.4.
+
+Needs `@passflow/core` 0.55.0.
+
+### Changed
+
+Wording only.
+
+- **At ten browsers, the setup screen says what the limit is and how to free a place.** It now reads "The sign-in approval screen already opens in 10 browsers, the most allowed. Turn off sign-in approvals in one of those browsers to use this one." (`pushEnrolmentMessages.deviceLimit`; it was "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.").
+- **The approval page says why the request ended after the third wrong number, and what to do next.** It now reads "Wrong number 3 times, so this request has ended. Start the sign-in again on the other device." (`pushApprovalLastTryMessage`; it was "No tries left. Sign in again."). The person reading it is on the approving device, so "Sign in again" pointed at the wrong place.
+
 ## [0.60.2] - 2026-12-10
 
 Needs `@passflow/core` 0.55.0.

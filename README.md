@@ -666,7 +666,7 @@ The card asks for notification permission, subscribes the browser and registers 
 | Needs a fresh second factor | "Confirm it's you to turn on sign-in approvals." and **Confirm it's you**, after the step-up prompt was closed |
 | Browser can't do it | "This browser doesn't support sign-in approvals." |
 | Off for the app | "Sign-in approvals aren't set up. Contact customer support." |
-| Ten browsers already | "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.", and a list of those browsers, each with its platform, when it was last seen and **Turn off** |
+| Ten browsers already | "The sign-in approval screen already opens in 10 browsers, the most allowed. Turn off sign-in approvals in one of those browsers to use this one.", and a list of those browsers, each with its platform, when it was last seen and **Turn off** |
 | Email not verified | "Verify your email first. We email you if you refuse a sign-in." and **Try again** |
 
 The card reads "turned on" from this browser's push subscription. If the server dropped the browser since (its key was replaced or the device removed), **Set up again** subscribes and registers it once more; the server replaces the browser's earlier subscription.
