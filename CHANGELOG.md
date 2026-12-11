@@ -2,7 +2,19 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.60.4] - 2026-12-11
+
+Needs `@passflow/core` 0.55.0.
+
+0.60.3 was tagged but never published: its release UI tests failed on screenshots that still showed the old wording. 0.60.4 carries the 0.60.3 wording below, with no other change to the package.
+
+### Changed
+
+- The recorded screenshots of the ten-browser setup screen and of the approval page after the third wrong number show the 0.60.3 wording. Two light screenshots of the approval page after a wrong number show the current "Wrong number. 2 tries left." wording. Tests only.
+
 ## [0.60.3] - 2026-12-11
+
+Tagged, never published. Its changes ship in 0.60.4.
 
 Needs `@passflow/core` 0.55.0.
 
