@@ -85,6 +85,15 @@ describe('REQ-4 useMembership', () => {
     },
   );
 
+  it('returns undefined after the instance signs out', () => {
+    const s = session('member');
+    const { result } = renderHook(useMembership, s);
+    expect(result.current).toEqual(membership('member'));
+    s.state.authenticated = false;
+    s.emit(PassflowEvent.SignOut);
+    expect(result.current).toBeUndefined();
+  });
+
   it('retains the result when a refresh carries the same raw claim', () => {
     const s = session('one');
     const { result } = renderHook(useMembership, s);

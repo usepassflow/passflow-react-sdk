@@ -6,6 +6,8 @@ All notable changes to `@passflow/react` are documented in this file.
 
 Needs `@passflow/core` 0.56.0-rc.2.
 
+The rc pins `@passflow/core` to exactly 0.56.0-rc.2 (no caret), so an app on this rc does not pick up the next core rc without upgrading React.
+
 ### Breaking
 
 - **React no longer adds the `id` scope.** The server refuses it. The hosted-login hand-off default is `openid profile` (was `openid profile id`), and scopes found in the app's configuration, and a PKCE app's default scopes, get `openid` added instead of `id`. An `id` the app asks for itself is sent as asked, and the server refuses it.
