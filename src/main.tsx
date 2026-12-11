@@ -8,6 +8,7 @@ import { InAppSignInApp } from './dev-in-app-sign-in';
 import { PasskeysApp } from './dev-passkeys';
 import { PreferredMethodApp } from './dev-preferred-method';
 import { PushApp } from './dev-push';
+import { SessionApp } from './dev-session';
 import { SignOutApp } from './dev-sign-out';
 import { StepUpApp } from './dev-step-up';
 import { TanStackHostApp } from './dev-tanstack-host';
@@ -26,7 +27,7 @@ if (!rootElement) throw new Error('Root element not found');
 // app mounts it, /push the sign-in approvals host with device keys on, /user-recovery an admin page with the SDK's
 // UserRecovery, /trusted-devices an app page with the SDK's TrustedDevices, /bank-lock app pages with the SDK's
 // BankLockRequestPage and BankLockKeysPage, /passkeys an app page with the SDK's Passkey, /google-redirect the plain demo with the browser's Google picker turned
-// off; everything else is the plain demo.
+// off, /session the flow with a markup-free probe that writes useUser() and useMembership() to window; everything else is the plain demo.
 const { pathname } = window.location;
 const Host = pathname.startsWith('/tanstack')
   ? TanStackHostApp
@@ -56,7 +57,9 @@ const Host = pathname.startsWith('/tanstack')
                           ? GoogleRedirectApp
                           : pathname.startsWith('/passkeys')
                             ? PasskeysApp
-                            : App;
+                            : pathname.startsWith('/session')
+                              ? SessionApp
+                              : App;
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <Host />

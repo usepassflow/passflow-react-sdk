@@ -265,7 +265,7 @@ describe('useProvider', () => {
   });
 
   describe('hosted login', () => {
-    const signInScopes = ['openid', 'profile', 'id', 'offline'];
+    const signInScopes = ['openid', 'profile', 'offline'];
     const hostedContext = (state: Partial<PassflowContextType['state']>): PassflowContextType => ({
       ...mockContext,
       state: { ...initialState, scopes: signInScopes, ...state },
@@ -302,7 +302,7 @@ describe('useProvider', () => {
     it('Simple app with a hand-off and no requested scopes: the default hand-off scopes', () => {
       const payload = payloadOf(hostedContext({ appSettings: { pkce_enabled: false } as never, handOff: {} }));
 
-      expect(payload.scopes).toEqual(['openid', 'profile', 'id']);
+      expect(payload.scopes).toEqual(['openid', 'profile']);
     });
 
     it('SDK app with a hand-off: the sign-in scopes, and no state', () => {

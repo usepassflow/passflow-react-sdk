@@ -59,13 +59,15 @@ const installFetch = () => {
 };
 
 type Observed = {
+  scopes?: string[];
   appSettingsSeen: Array<AppSettings | null>;
   context?: PassflowContextType;
 };
 let observed: Observed;
 
 const Probe = () => {
-  const { appSettings } = useAppSettings();
+  const { appSettings, scopes } = useAppSettings();
+  observed.scopes = scopes;
   observed.context = useContext(PassflowContext);
   observed.appSettingsSeen.push(appSettings);
   return null;
@@ -327,15 +329,15 @@ const discoveryAnswers = (body: unknown) => {
 };
 
 describe('hand-off scopes', () => {
-  it('discovery fills unset hand-off scopes from the login app, with id, and sign-in scopes with offline', async () => {
+  it('discovery fills unset hand-off scopes from the login app, with openid, and sign-in scopes with offline', async () => {
     discoveryAnswers({ login_app: { app_id: 'discovered-app', scopes: ['openid', 'email', 'profile'] } });
     core.appSettings = async () => ({ ...appSettingsFixture, defaults: { scopes: ['openid', 'phone'] } });
 
     render(<HostedProvider />);
 
     await waitFor(() => expect(observed.context?.state.appSettings).not.toBeNull());
-    expect(observed.context?.state.handOff).toEqual({ scopes: ['openid', 'email', 'profile', 'id'], state: 'app-state' });
-    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'profile', 'id', 'offline']);
+    expect(observed.context?.state.handOff).toEqual({ scopes: ['openid', 'email', 'profile'], state: 'app-state' });
+    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'profile', 'offline']);
   });
 
   it('discovery leaves requested hand-off scopes alone', async () => {
@@ -354,11 +356,11 @@ describe('hand-off scopes', () => {
 
     await waitFor(() => expect(observed.context?.state.appSettings).toEqual({}));
     expect(observed.context?.state.handOff?.scopes).toBeUndefined();
-    expect(handOffScopes(observed.context?.state.handOff)).toEqual(['openid', 'profile', 'id']);
-    expect(observed.context?.state.scopes).toEqual(['openid', 'profile', 'id', 'offline']);
+    expect(handOffScopes(observed.context?.state.handOff)).toEqual(['openid', 'profile']);
+    expect(observed.context?.state.scopes).toEqual(['openid', 'profile', 'offline']);
   });
 
-  it('without a hand-off, discovered login-app scopes replace the configured ones as before', async () => {
+  it('without a hand-off, discovery leaves configured scopes alone', async () => {
     discoveryAnswers({ login_app: { app_id: 'discovered-app', scopes: ['openid', 'email'] } });
 
     render(
@@ -368,12 +370,13 @@ describe('hand-off scopes', () => {
     );
 
     await waitFor(() => expect(observed.context?.state.appSettings).not.toBeNull());
-    expect(observed.context?.state.scopes).toEqual(['openid', 'email']);
+    expect(observed.scopes).toEqual(['openid', 'profile']);
+    expect((core.constructions.at(-1) as PassflowConfig).scopes).toEqual(['openid', 'profile']);
     expect(observed.context?.state.handOff).toBeUndefined();
   });
 
   it('without a hand-off, settings defaults fill only unset scopes as before', async () => {
-    core.appSettings = async () => ({ ...appSettingsFixture, defaults: { scopes: ['openid', 'phone'] } });
+    core.appSettings = async () => ({ ...appSettingsFixture, defaults: { scopes: ['phone'] } });
 
     render(
       <PassflowProvider appId='known-app' url='https://auth.example.com'>
@@ -382,14 +385,14 @@ describe('hand-off scopes', () => {
     );
 
     await waitFor(() => expect(observed.context?.state.appSettings).not.toBeNull());
-    expect(observed.context?.state.scopes).toEqual(['openid', 'phone']);
+    expect(observed.context?.state.scopes).toEqual(['phone']);
   });
 
-  it('without a hand-off, a PKCE app signs in with the settings defaults plus id and offline', async () => {
+  it('without a hand-off, a PKCE app signs in with the settings defaults plus openid and offline', async () => {
     core.appSettings = async () => ({
       ...appSettingsFixture,
       pkce_enabled: true,
-      defaults: { scopes: ['openid', 'email', 'profile'] },
+      defaults: { scopes: ['email'] },
     });
 
     render(
@@ -399,8 +402,8 @@ describe('hand-off scopes', () => {
     );
 
     await waitFor(() => expect(observed.context?.state.appSettings).not.toBeNull());
-    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'profile', 'id', 'offline']);
-    expect((core.constructions.at(-1) as PassflowConfig).scopes).toEqual(['openid', 'email', 'profile', 'id', 'offline']);
+    expect(observed.context?.state.scopes).toEqual(['email', 'openid', 'offline']);
+    expect((core.constructions.at(-1) as PassflowConfig).scopes).toEqual(['email', 'openid', 'offline']);
   });
 
   it('on an app link, a PKCE app keeps offline out of the hand-off scopes', async () => {
@@ -413,8 +416,8 @@ describe('hand-off scopes', () => {
     render(<HostedProvider appId='known-app' />);
 
     await waitFor(() => expect(observed.context?.state.appSettings).not.toBeNull());
-    expect(observed.context?.state.handOff?.scopes).toEqual(['openid', 'email', 'profile', 'id']);
-    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'profile', 'id', 'offline']);
+    expect(observed.context?.state.handOff?.scopes).toEqual(['openid', 'email', 'profile']);
+    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'profile', 'offline']);
   });
 
   it('on an app link, settings defaults fill the hand-off scopes; an unchanged sign-in set builds no new instance', async () => {
@@ -424,8 +427,8 @@ describe('hand-off scopes', () => {
     const built = core.constructions.length;
 
     await waitFor(() => expect(observed.context?.state.appSettings).not.toBeNull());
-    expect(observed.context?.state.handOff?.scopes).toEqual(['openid', 'profile', 'id']);
-    expect(observed.context?.state.scopes).toEqual(['openid', 'profile', 'id', 'offline']);
+    expect(observed.context?.state.handOff?.scopes).toEqual(['openid', 'profile']);
+    expect(observed.context?.state.scopes).toEqual(['openid', 'profile', 'offline']);
     expect(core.constructions.length).toBe(built);
   });
 
@@ -436,7 +439,7 @@ describe('hand-off scopes', () => {
     const built = core.constructions.length;
 
     await waitFor(() => expect(observed.context?.state.appSettings).not.toBeNull());
-    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'profile', 'id', 'offline']);
+    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'profile', 'offline']);
     expect(core.constructions.length).toBe(built + 1);
   });
 
@@ -455,8 +458,8 @@ describe('hand-off scopes', () => {
     });
 
     await waitFor(() => expect(observed.context?.state.appSettings).not.toBeNull());
-    expect(observed.context?.state.handOff?.scopes).toEqual(['openid', 'email', 'id']);
-    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'id', 'offline']);
+    expect(observed.context?.state.handOff?.scopes).toEqual(['openid', 'email']);
+    expect(observed.context?.state.scopes).toEqual(['openid', 'email', 'offline']);
     expect(observed.context?.state.appId).toBe('known-app');
   });
 });
@@ -522,5 +525,47 @@ describe('REQ-4 shared app settings load', () => {
     expect(observed.context?.state.appSettings?.id).toBe('b');
     expect(observed.context?.state.hasSettingsError).toBe(false);
     expect(observed.context?.state.isLoadingSettings).toBe(false);
+  });
+});
+
+describe('REQ-2 scope selection', () => {
+  it.each([
+    ['known-app', undefined],
+    ['known-app', []],
+    [undefined, []],
+  ] as const)('keeps missing and empty server scopes unset (appId=%s, defaults=%j)', async (appId, scopes) => {
+    discoveryAnswers({ login_app: { app_id: 'discovered-app', scopes: [] } });
+    core.appSettings = async () => ({ ...appSettingsFixture, name: 'ready', defaults: { scopes } });
+    render(
+      <PassflowProvider appId={appId} url='https://auth.example.com'>
+        <Probe />
+      </PassflowProvider>,
+    );
+    await waitFor(() => expect(observed.context?.state.appSettings?.name).toBe('ready'));
+    expect(observed.scopes).toBeUndefined();
+    expect((core.constructions.at(-1) as PassflowConfig).scopes).toBeUndefined();
+  });
+
+  it('keeps an explicitly empty app list even when both server sources offer scopes', async () => {
+    discoveryAnswers({ login_app: { app_id: 'discovered-app', scopes: ['email'] } });
+    core.appSettings = async () => ({ ...appSettingsFixture, name: 'ready', defaults: { scopes: ['profile'] } });
+    render(
+      <PassflowProvider scopes={[]} url='https://auth.example.com'>
+        <Probe />
+      </PassflowProvider>,
+    );
+    await waitFor(() => expect(observed.context?.state.appSettings?.name).toBe('ready'));
+    expect(observed.scopes).toEqual([]);
+  });
+
+  it('signs in with requested hand-off scopes plus offline without a scopes prop', async () => {
+    core.appSettings = async () => ({ ...appSettingsFixture, name: 'ready', defaults: { scopes: ['phone'] } });
+    render(
+      <PassflowProvider appId='known-app' url='https://auth.example.com' handOff={{ scopes: ['email'], state: 'app' }}>
+        <Probe />
+      </PassflowProvider>,
+    );
+    await waitFor(() => expect(observed.context?.state.appSettings?.name).toBe('ready'));
+    expect(observed.scopes).toEqual(['email', 'offline']);
   });
 });

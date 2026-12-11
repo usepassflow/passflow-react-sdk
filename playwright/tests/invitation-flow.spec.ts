@@ -12,25 +12,7 @@ const ACCESS_TOKEN = jwt({
   iat: 1745749466,
   iss: 'https://test.passflow.cloud',
   jti: '-oF8tpDHMf1Cf8GI2s1fw6iTZceGyWUvQVwlutEMBqg',
-  passflow_tm: {
-    '2wJ96B8zR9SYmTUdCaQF444rNCP': {
-      tenant_id: '2wJ96B8zR9SYmTUdCaQF444rNCP',
-      tenant_name: 'My Workspace',
-      tenant_roles: ['user'],
-      root_group_id: '2wJ967HBhB05jS5vzHaOL1XhMsA',
-      groups: { '2wJ967HBhB05jS5vzHaOL1XhMsA': ['user'] },
-      group_names: { '2wJ967HBhB05jS5vzHaOL1XhMsA': 'default' },
-    },
-    '2wJAn9YEtKDzgToz326FuPEc6U7': {
-      tenant_id: '2wJAn9YEtKDzgToz326FuPEc6U7',
-      tenant_name: 'My Workspace',
-      tenant_roles: ['owner'],
-      root_group_id: '2wJAn6g3QZvslq4bnF2Rj4L37ZJ',
-      groups: { '2wJAn6g3QZvslq4bnF2Rj4L37ZJ': ['owner'] },
-      group_names: { '2wJAn6g3QZvslq4bnF2Rj4L37ZJ': 'default' },
-    },
-  },
-  scopes: ['id', 'offline', 'tenant', 'email', 'oidc', 'openid', 'access:tenant:all'],
+  scope: 'openid email profile tenant:all',
   sub: '2wJAn8A8y6Kbg0ks1bK7dQkdFBv',
   type: 'access',
 });
@@ -39,11 +21,13 @@ const ID_TOKEN = jwt({
   email: 'test+1@test.com',
   exp: 1745749766,
   iat: 1745749466,
-  id: '2wJAn8A8y6Kbg0ks1bK7dQkdFBv',
+  tenants: [
+    { id: '2wJ96B8zR9SYmTUdCaQF444rNCP', name: 'My Workspace', roles: ['user'], groups: [] },
+    { id: '2wJAn9YEtKDzgToz326FuPEc6U7', name: 'My Workspace', roles: ['owner'], groups: [] },
+  ],
   iss: 'https://test.passflow.cloud',
   jti: 'K8cZe5vIKR38dlANadR44jGAy3972zejCE4urBtu394',
   sub: '2wJAn8A8y6Kbg0ks1bK7dQkdFBv',
-  type: 'id_token',
 });
 const VALID_INVITE_TOKEN =
   'eyJhbGciOiJFUzI1NiIsImtpZCI6InB1VzVYY0MySkFvQnJHbjBIakxDTWtrWWwySSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsiMndKMnVkNGxHd1lZZm82ODJnRWNrV2h6Z3pDIl0sImVtYWlsIjoidGVzdCsxQHRlc3QuY29tIiwiZXhwIjoxNzQ1ODM1MTgyLCJpYXQiOjE3NDU3NDg3ODIsImludml0ZV9pZCI6IjJ3SjlQOFRxdWhnTVdiRGtVQmZrSndXYmZwYSIsImludml0ZXJfaWQiOiIyd0o5NkNHTmF0RVRUWmRmMzJkWWtFcmJpM24iLCJpbnZpdGVyX25hbWUiOiIiLCJpc3MiOiJodHRwczovL3Rlc3QucGFzc2Zsb3cuY2xvdWQiLCJqdGkiOiJ6S3NXNkpEeXFvNmVBdmNqcEg1b2RWM2NxTWg3anVibXZRTk1iTFVrbm5RIiwicGFzc2Zsb3dfdG0iOnsiMndKOTZCOHpSOVNZbVRVZENhUUY0NDRyTkNQIjp7InRlbmFudF9pZCI6IjJ3Sjk2Qjh6UjlTWW1UVWRDYVFGNDQ0ck5DUCIsImdyb3VwcyI6eyIyd0o5NjdIQmhCMDVqUzV2ekhhT0wxWGhNc0EiOlsidXNlciJdfX19LCJwYXlsb2FkIjp7ImRhdGExIjoiSSBhbSBhZGRpdGlvbmFsIGRhdGEgdG8gaW5jbHVkZSIsImRhdGEyIjpmYWxzZX0sInJlZGlyZWN0X3VybCI6Imh0dHBzOi8vand0LmlvIiwic3ViIjoiMndKOTZDR05hdEVUVFpkZjMyZFlrRXJiaTNuIiwidGVuYW50X25hbWUiOiJNeSBXb3Jrc3BhY2UiLCJ0eXBlIjoiaW52aXRlIn0.edUr0dVGw473LOTc9DFs-K0SKeRCUO1ev7czK8_hs8PiAFLwaXrpAhnpmi0t9VPjP2Zooi8a6lCw_oUGFbqjuA';

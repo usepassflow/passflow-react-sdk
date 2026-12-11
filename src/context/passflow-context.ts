@@ -3,8 +3,8 @@ import { createContext, type Dispatch } from 'react';
 import { handOffScopesUpdate } from '@/utils/hand-off';
 
 /**
- * What the app that sent the user to the hosted login asked for. `scopes` decide what goes back to it (`id` gives an
- * ID token, `offline` or `offline_access` a refresh token); unset, they are filled from the app's configuration.
+ * What the app that sent the user to the hosted login asked for. `scopes` decide what goes back to it (`openid` gives
+ * an ID token, `offline` or `offline_access` a refresh token); unset, they are filled from the app's configuration.
  * `state` is echoed back to the app.
  */
 export type HandOff = { scopes?: string[]; state?: string };

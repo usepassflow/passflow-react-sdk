@@ -65,7 +65,7 @@ const Settings = () => {
   return (
     <>
       <p data-testid='settings-name'>{appSettings?.name ?? ''}</p>
-      <p data-testid='scopes'>{scopes.join(' ')}</p>
+      <p data-testid='scopes'>{(scopes ?? []).join(' ')}</p>
       <p data-testid='create-tenant'>{String(createTenantForNewUser)}</p>
     </>
   );

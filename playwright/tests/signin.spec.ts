@@ -574,3 +574,39 @@ test.describe('password sign-in by an email that several accounts share unconfir
     await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
   });
 });
+
+for (const [screen, endpoint, submit] of [
+  ['signin', '/auth/login', 'Sign In'],
+  ['signup', '/auth/register', 'Sign Up'],
+] as const) {
+  test(`REQ-2 password ${screen} sends core defaults when no scopes are configured`, async ({ page }) => {
+    await page.route('**/settings', (route) => route.fulfill({
+      path: path.join(__dirname, './responses/passflow-settings.json'),
+    }));
+    await page.route('**/app/settings', (route) => route.fulfill({
+      json: {
+        ...appSettings,
+        defaults: {},
+        registration_allowed: true,
+        invite_only_registration: false,
+        passwordless_registration_allowed: false,
+        force_passwordless_login: false,
+        auth_strategies: [{ strategy: { identity: 'email', challenge: 'password', transport: 'none' }, type: 'internal' }],
+      },
+    }));
+    await page.route(`**${endpoint}`, (route) => route.fulfill({
+      status: route.request().method() === 'OPTIONS' ? 204 : 400,
+      headers: corsHeaders,
+    }));
+    await page.goto(`http://localhost:5173/web/${screen}`);
+    await page.getByRole('textbox', { name: /email/i }).fill('scope-test@example.com');
+    const passwords = page.locator('input[type=password]');
+    await expect(passwords.first()).toBeVisible();
+    for (const field of await passwords.all()) await field.fill('Correct-horse-battery-9!');
+    const [request] = await Promise.all([
+      page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith(endpoint)),
+      page.getByRole('button', { name: submit, exact: true }).click(),
+    ]);
+    expect(request.postDataJSON().scopes).toEqual(['openid', 'offline', 'email', 'profile', 'tenant:all']);
+  });
+}

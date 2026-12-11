@@ -73,6 +73,7 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
       PassflowEvent.SignIn,
       PassflowEvent.Register,
       PassflowEvent.SignOut,
+      PassflowEvent.TokenCacheExpired,
     ]);
 
     return () => {
