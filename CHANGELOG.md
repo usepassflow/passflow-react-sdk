@@ -10,7 +10,7 @@ Needs `@passflow/core` 0.55.0.
 
 ### Changed
 
-- The recorded screenshots of the ten-browser setup screen and of the approval page after the third wrong number show the 0.60.3 wording. Tests only.
+- The recorded screenshots of the ten-browser setup screen and of the approval page after the third wrong number show the 0.60.3 wording. Two light screenshots of the approval page after a wrong number show the current "Wrong number. 2 tries left." wording. Tests only.
 
 ## [0.60.3] - 2026-12-11
 
