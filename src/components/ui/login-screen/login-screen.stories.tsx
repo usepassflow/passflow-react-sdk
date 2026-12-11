@@ -256,6 +256,20 @@ export const CreateAccount: Story = {
   ),
 };
 
+export const SignUpClosed: Story = {
+  args: story(
+    {
+      kind: 'status',
+      tone: 'info',
+      infoIcon: 'info',
+      message: 'This app does not create new accounts.',
+      testId: 'sign-up-closed',
+      link: { prompt: 'Already have an account?', label: 'Sign In', to: '/signin' },
+    },
+    { title: 'Sign up', subtitle: 'For Passflow by Madappgang', variant: 'sign-in' },
+  ),
+};
+
 export const PhoneSignUp: Story = {
   args: story(
     credentials(methods({ phonePassword: true }), {

@@ -47,7 +47,9 @@ import {
   getAuthMethods,
   getInvitationAuthChrome,
   getPasswordlessData,
+  getSignUpStrategies,
   getUrlErrors,
+  isSignUpClosed,
   routeToSecondFactor,
   securityKeyIdentifierFrom,
   urlWithoutParentChallenge,
@@ -141,7 +143,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
 
   if (isErrorApp) throw new Error(errorApp);
 
-  const authMethods = useMemo(() => getAuthMethods(appSettings?.auth_strategies), [appSettings]);
+  const authMethods = useMemo(() => getAuthMethods(getSignUpStrategies(appSettings)), [appSettings]);
   const loginMethods = useMemo(() => getSignUpMethodConfig(authMethods), [authMethods]);
   const { error: errorUrl, message: messageUrl } = getUrlErrors();
 
@@ -390,6 +392,27 @@ const SignUpFormScreen: FC<TSignUp> = ({
   };
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
+
+  if (isSignUpClosed(appSettings))
+    return (
+      <LoginScreen
+        chrome={{ ...chrome, title: 'Sign up', subtitle: appName ? `For ${appName}` : undefined }}
+        antiBot={antiBot}
+        state={{
+          kind: 'status',
+          tone: 'info',
+          infoIcon: 'info',
+          message: 'This app does not create new accounts.',
+          testId: 'sign-up-closed',
+          link: {
+            prompt: 'Already have an account?',
+            label: 'Sign In',
+            to: signInPath ?? routes.signin.path,
+            search: searchSource.read(),
+          },
+        }}
+      />
+    );
 
   const { step } = emailCode;
 
