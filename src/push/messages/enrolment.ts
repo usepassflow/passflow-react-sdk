@@ -14,7 +14,8 @@ export const pushEnrolmentMessages = {
   turnOnAgain: 'Set up again',
   turnOff: 'Turn off',
   turningOff: 'Turning off…',
-  deviceLimit: "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.",
+  deviceLimit:
+    'The sign-in approval screen already opens in 10 browsers, the most allowed. Turn off sign-in approvals in one of those browsers to use this one.',
   browsersLabel: 'Browsers with sign-in approvals',
   tryAgain: 'Try again',
 } as const;
