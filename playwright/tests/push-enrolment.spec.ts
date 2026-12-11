@@ -140,7 +140,7 @@ for (const [status, id, message] of [
   [
     409,
     'error.2fa.push.device_limit',
-    "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.",
+    'The sign-in approval screen already opens in 10 browsers, the most allowed. Turn off sign-in approvals in one of those browsers to use this one.',
   ],
   [501, 'error.2fa.push.not_configured', off],
   [429, 'rate', 'Too many tries. Wait a minute, then try again.'],
@@ -307,7 +307,9 @@ test('At the device limit, turning approvals off in a listed browser lets this o
   await turnOn(page).click();
   const list = page.getByRole('list', { name: 'Browsers with sign-in approvals' });
   await expect(list.getByRole('listitem')).toHaveCount(2);
-  await expect(page.getByRole('status')).toContainText("You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.");
+  await expect(page.getByRole('status')).toContainText(
+    'The sign-in approval screen already opens in 10 browsers, the most allowed. Turn off sign-in approvals in one of those browsers to use this one.',
+  );
 
   await page.getByRole('button', { name: 'Turn off Safari, iOS, Last seen Nov 1, 2026', exact: true }).click();
   await expect(turnOn(page)).toBeEnabled();

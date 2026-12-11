@@ -6,7 +6,8 @@ export const pushApprovalAlreadyApprovedMessage = 'Sign-in already approved.';
 export const pushApprovalAlreadyRefusedMessage = 'Sign-in already refused.';
 export const pushApprovalAlreadyAnsweredMessage = 'Sign-in request already answered.';
 export const pushApprovalExpiredMessage = 'This sign-in request has ended.';
-export const pushApprovalLastTryMessage = 'No tries left. Sign in again.';
+export const pushApprovalLastTryMessage =
+  'Wrong number 3 times, so this request has ended. Start the sign-in again on the other device.';
 export const pushApprovalCannotApproveMessage = 'Open this request in the browser where you turned on sign-in approvals.';
 export const pushApprovalRateLimitedMessage = 'Too many tries. Wait a minute, then try again.';
 /** Shown above a `Try again` button. */

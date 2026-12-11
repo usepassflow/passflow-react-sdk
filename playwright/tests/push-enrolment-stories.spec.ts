@@ -28,12 +28,17 @@ for (const theme of themes) {
     [
       'device-limit',
       'status',
-      "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.",
+      'The sign-in approval screen already opens in 10 browsers, the most allowed. Turn off sign-in approvals in one of those browsers to use this one.',
       limitButtons,
     ],
-    ['device-limit-turning-off', 'status', "You've reached the 10-browser limit.", limitButtonsTurningOff],
+    [
+      'device-limit-turning-off',
+      'status',
+      'The sign-in approval screen already opens in 10 browsers, the most allowed.',
+      limitButtonsTurningOff,
+    ],
     ['device-limit-turn-off-error', 'alert', "We couldn't turn off sign-in approvals.", limitButtons],
-    ['device-limit-no-list', 'status', "You've reached the 10-browser limit.", []],
+    ['device-limit-no-list', 'status', 'The sign-in approval screen already opens in 10 browsers, the most allowed.', []],
     ['error-retry', 'alert', "We couldn't turn on sign-in approvals.", ['Try again']],
     ['error-no-retry', 'alert', "We couldn't turn on sign-in approvals in this browser.", []],
   ] as const) {

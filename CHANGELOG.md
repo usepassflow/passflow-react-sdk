@@ -2,6 +2,17 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.60.3] - 2026-12-11
+
+Needs `@passflow/core` 0.55.0.
+
+### Changed
+
+Wording only.
+
+- **At ten browsers, the setup screen says what the limit is and how to free a place.** It now reads "The sign-in approval screen already opens in 10 browsers, the most allowed. Turn off sign-in approvals in one of those browsers to use this one." (`pushEnrolmentMessages.deviceLimit`; it was "You've reached the 10-browser limit. Turn off sign-in approvals in one browser first.").
+- **The approval page says why the request ended after the third wrong number, and what to do next.** It now reads "Wrong number 3 times, so this request has ended. Start the sign-in again on the other device." (`pushApprovalLastTryMessage`; it was "No tries left. Sign in again."). The person reading it is on the approving device, so "Sign in again" pointed at the wrong place.
+
 ## [0.60.2] - 2026-12-10
 
 Needs `@passflow/core` 0.55.0.
