@@ -52,6 +52,7 @@ import {
   getInvitationAuthChrome,
   getPasswordlessData,
   getUrlErrors,
+  isSignUpClosed,
   passwordChangeRequiredReason,
   routeToSecondFactor,
   securityKeyIdentifierFrom,
@@ -571,12 +572,16 @@ const SignInFormScreen: FC<TSignIn> = ({
               default_method: method,
             }),
         },
-        footer: {
-          prompt: "Don't have an account?",
-          label: 'Sign Up',
-          to: signUpPath ?? routes.signup.path,
-          search: searchSource.read(),
-        },
+        // Settings may still be loading: the link shows once they say sign-up is open.
+        ...(appSettings &&
+          !isSignUpClosed(appSettings) && {
+            footer: {
+              prompt: "Don't have an account?",
+              label: 'Sign Up',
+              to: signUpPath ?? routes.signup.path,
+              search: searchSource.read(),
+            },
+          }),
         onPassword: (values) => {
           if (beginExplicit()) void handlePassword(values);
         },

@@ -570,6 +570,8 @@ export type LoginStatusState = {
    * for a request the screen waits on.
    */
   tone: 'success' | 'error' | 'disabled' | 'info' | 'working';
+  /** The icon above an `info` message: `mail` (default) for "check your email", `info` for a plain notice. */
+  infoIcon?: 'mail' | 'info';
   message: string;
   detail?: string;
   /** A failure beside the message, under any tone, such as a send that failed on an `info` notice. */
@@ -584,6 +586,8 @@ export type LoginStatusState = {
   };
   /** The way back out, such as `Back to sign in`. It shows beside `primaryAction`, the retry, or alone. */
   secondaryAction?: LoginScreenAction;
+  /** A link row under the message, such as `Already have an account? Sign In`. */
+  link?: LoginScreenLink;
 };
 
 /**

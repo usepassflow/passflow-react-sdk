@@ -1,11 +1,13 @@
 import type { FC } from 'react';
 import { Button } from '../button';
 import { Icon } from '../icon';
-import { LoginActionStack, LoginAlert, LoginProgress, LoginSuccess } from './shared';
+import { Link } from '../link';
+import { LoginActionStack, LoginAlert, LoginLinkRow, LoginProgress, LoginSuccess } from './shared';
 import type { LoginStatusState } from './types';
 
 export const LoginStatus: FC<LoginStatusState> = ({
   tone,
+  infoIcon = 'mail',
   message,
   detail,
   error,
@@ -15,6 +17,7 @@ export const LoginStatus: FC<LoginStatusState> = ({
   onRetry,
   primaryAction,
   secondaryAction,
+  link,
 }) => {
   const busy = primaryAction?.busy ?? false;
   const canRetry = !primaryAction && tone === 'error' && recoverable && Boolean(onRetry);
@@ -28,7 +31,14 @@ export const LoginStatus: FC<LoginStatusState> = ({
           <LoginSuccess message={message} />
         ) : tone === 'info' ? (
           <div className='passflow-login-screen-info' role='status'>
-            <Icon size='big' id='mail' type='general' className='passflow-login-screen-info-icon' matchTextColor decorative />
+            <Icon
+              size='big'
+              id={infoIcon === 'info' ? 'info-circle' : 'mail'}
+              type='general'
+              className='passflow-login-screen-info-icon'
+              matchTextColor
+              decorative
+            />
             <p className='passflow-login-screen-text passflow-login-screen-centered-text'>{message}</p>
           </div>
         ) : (
@@ -54,6 +64,14 @@ export const LoginStatus: FC<LoginStatusState> = ({
             </Button>
           ) : null}
         </LoginActionStack>
+      ) : null}
+      {link ? (
+        <LoginLinkRow>
+          {link.prompt}{' '}
+          <Link to={link.to} search={link.search} className='passflow-link'>
+            {link.label}
+          </Link>
+        </LoginLinkRow>
       ) : null}
     </div>
   );

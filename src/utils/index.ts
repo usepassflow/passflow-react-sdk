@@ -83,7 +83,7 @@ export {
   readEmailVerificationStep,
 } from './email-verification';
 export { submitFormPost } from './form-post';
-export { type AuthMethods, getAuthMethods } from './get-auth-methods';
+export { type AuthMethods, getAuthMethods, getSignUpStrategies, isSignUpClosed } from './get-auth-methods';
 export { getIdentityLabel, getPasswordlessData, getValidationErrorsLabel } from './get-form-labels';
 export { getUrlErrors } from './get-url-errors';
 export { getUrlWithTokens, type TokenUrlFormat } from './get-url-with-tokens';
