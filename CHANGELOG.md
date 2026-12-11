@@ -2,6 +2,12 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.61.0-rc.2] - 2026-12-11
+
+### Fixed
+
+- **Sign-up follows the app's registration flags.** With `registration_allowed: false` the sign-in form hides its Sign Up link and `/signup` shows "This app does not create new accounts." with a link to sign in. With `passwordless_registration_allowed: false` the sign-up form offers no passkey, security key, emailed or texted code, or link. A missing flag means allowed.
+
 ## [0.61.0-rc.1] - 2026-12-11
 
 Needs `@passflow/core` 0.56.0-rc.2.
