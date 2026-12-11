@@ -97,7 +97,9 @@ test('three wrong numbers consume the two remaining retries and close the form',
       await expect(approve(page)).toBeDisabled();
     }
   }
-  await expect(page.getByRole('alert')).toHaveText('No tries left. Sign in again.');
+  await expect(page.getByRole('alert')).toHaveText(
+    'Wrong number 3 times, so this request has ended. Start the sign-in again on the other device.',
+  );
   await expect(number(page)).toHaveCount(0);
   expect(writes).toHaveLength(3);
 });

@@ -2,6 +2,16 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.60.3] - 2026-12-11
+
+Needs `@passflow/core` 0.55.0.
+
+### Changed
+
+Wording only.
+
+- **The approval page says why the request ended after the third wrong number, and what to do next.** It now reads "Wrong number 3 times, so this request has ended. Start the sign-in again on the other device." (`pushApprovalLastTryMessage`; it was "No tries left. Sign in again."). The person reading it is on the approving device, so "Sign in again" pointed at the wrong place.
+
 ## [0.60.2] - 2026-12-10
 
 Needs `@passflow/core` 0.55.0.
