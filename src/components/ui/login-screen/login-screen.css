@@ -507,7 +507,46 @@
   color: var(--passflow-secondary-text-color);
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-normal);
-  line-height: 1.5;
+  line-height: var(--passflow-caption-line-height);
+}
+
+/* A scope row with the claims it releases under it. */
+.passflow-consent-scope-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-1);
+}
+
+/* The claims under a scope, and under "This app will receive". Claim names and hook descriptions can be long and unbroken. */
+.passflow-consent-claims {
+  margin: 0;
+  padding: 0 0 0 var(--passflow-spacing-4);
+  list-style: disc;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.passflow-consent-claim {
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-caption);
+  font-weight: var(--passflow-normal);
+  line-height: var(--passflow-caption-line-height);
+}
+
+.passflow-consent-claim + .passflow-consent-claim {
+  margin-top: var(--passflow-spacing-1);
+}
+
+.passflow-consent-receives {
+  gap: var(--passflow-spacing-2);
+  overflow-wrap: anywhere;
+}
+
+.passflow-consent-receives-heading {
+  margin: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-caption);
+  font-weight: var(--passflow-medium);
 }
 
 .passflow-consent-actions {

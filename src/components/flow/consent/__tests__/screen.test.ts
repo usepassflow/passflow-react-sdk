@@ -23,6 +23,8 @@ const consent = (overrides: Partial<UseConsentProps> = {}): UseConsentProps => (
   status: 'ready',
   info,
   grantedScopes: [...info.requested_scopes],
+  claims: [],
+  noScopeOn: false,
   error: null,
   scopeMetadata: (scope) =>
     info.scope_metadata.find((meta) => meta.scope === scope) ?? { scope, label: scope, description: '' },
@@ -225,6 +227,86 @@ describe('getConsentLoginScreenProps', () => {
     expect(value.toggleScope).toHaveBeenCalledWith('profile');
     expect(value.allow).toHaveBeenCalledTimes(1);
     expect(value.deny).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('consent disclosures', () => {
+  it('keeps independent claims when a scope is off', () => {
+    const shared = { entry: 'claim:name', name: 'name', kind: 'access_list' };
+    const claims = [
+      shared,
+      { ...shared, kind: 'scope', scope: 'profile' },
+      { kind: 'scope', scope: 'notes:read', entry: 'claim:tags', name: 'tags' },
+      { kind: 'custom', entry: 'claim:plan', name: 'plan', description: 'Your plan' },
+      { kind: 'custom', entry: 'claim:team', name: 'team' },
+      { kind: 'future', entry: 'claim:rank', name: 'rank', scope: 'profile' },
+    ];
+    const body = {
+      ...info,
+      requested_scopes: [...info.requested_scopes, 'notes:read'],
+      resources: [{ uri: 'https://api.example', scopes: [{ scope: 'notes:read', label: 'Read notes' }] }],
+      claims,
+    };
+
+    for (const granted of [true, false]) {
+      const grantedScopes = granted ? body.requested_scopes : ['openid'];
+      const { state } = consentState(consent({ info: body, claims, grantedScopes }));
+      expect(state.scopes.find(({ scope }) => scope === 'profile')).toMatchObject({
+        granted,
+        claims: [{ entry: shared.entry, label: 'name' }],
+      });
+      expect(state.resources?.[0]?.scopes?.[0]).toMatchObject({
+        granted,
+        claims: [{ entry: 'claim:tags', label: 'tags' }],
+      });
+      expect(state.receives).toEqual([
+        { entry: shared.entry, label: 'name' },
+        { entry: 'claim:plan', label: 'Your plan' },
+        { entry: 'claim:team', label: 'team' },
+        { entry: 'claim:rank', label: 'rank' },
+      ]);
+    }
+  });
+
+  it('includes an undrawn mcp release only while granted', () => {
+    const claims = [{ entry: 'claim:tools', name: 'tools', kind: 'scope', scope: 'mcp' }];
+    const body = { ...info, claims, requested_scopes: [...info.requested_scopes, 'mcp'] };
+    const map = (grantedScopes: string[]) => consentState(consent({ info: body, claims, grantedScopes })).state;
+    expect(map(body.requested_scopes).receives).toEqual([{ entry: 'claim:tools', label: 'tools' }]);
+    expect(map(info.requested_scopes).receives).toBeUndefined();
+  });
+
+  it('maps an empty selection without claims', () => {
+    const { state } = consentState(consent({ grantedScopes: [], noScopeOn: true }));
+    expect(state.noScopeOn).toBe(true);
+    expect(state.receives).toBeUndefined();
+    for (const row of state.scopes) expect(row.claims).toBeUndefined();
+  });
+
+  it.each<[string[], string]>([
+    [['tenant:z', 'tenant:a'], 'Only these tenants: z, a'],
+    [['tenant:a'], 'Only these tenants: a'],
+    [[], 'All your tenants'],
+    [['tenant:z', 'tenant:all'], 'All your tenants'],
+  ])('maps tenant access separately from the scoped line with %j selected', (on, label) => {
+    const scopes = ['tenant:z', 'tenant:a', 'tenant:all'];
+    const scope_metadata = scopes.map((scope) => ({ scope, label: scope, description: '' }));
+    const tenants = { kind: 'access_list', name: 'tenants', entry: 'claim:tenants' };
+    const claims = [tenants, { ...tenants, kind: 'scope', scope: 'tenant:z' }];
+    const { state: choices } = consentState(
+      consent({
+        info: { ...info, requested_scopes: scopes, scope_metadata, claims },
+        claims,
+        grantedScopes: on,
+        noScopeOn: on.length === 0,
+      }),
+    );
+    expect(choices.receives).toEqual([{ entry: tenants.entry, label }]);
+    expect(choices.scopes[0]).toMatchObject({
+      scope: 'tenant:z',
+      granted: on.includes('tenant:z'),
+      claims: [{ entry: tenants.entry, label: 'tenants' }],
+    });
   });
 });
 

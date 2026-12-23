@@ -2,6 +2,29 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.61.0-rc.3] - unreleased
+
+Needs `@passflow/core` 0.56.0-rc.2 (pinned exactly, as in rc.1).
+
+### Breaking
+
+- **The consent and device pages need a Passflow server that sends `claims` and applies `granted_scopes` on the device approve.** An older server is not detected and not supported.
+- **The read-only scope list on the device notice and approval screens is gone.** `LoginScreenNotice.scopes` and `LoginDeviceApprovalState.scopes` are replaced by `choices` (`LoginScopeChoicesProps`): the same scopes, now with switches and their claims.
+
+### Added
+
+- **The consent and device pages list the claims each scope releases.** A claim with a scope sits under that scope's row and is hidden while its switch is off. Every other claim (an access list, a claim the sign-in hook or a module adds, or a kind the page does not know) is listed under "This app will receive". A custom claim shows its description when it has one, else its name. No claim has its own switch.
+- **An access list's `tenants` claim says which tenants the app gets.** "Only these tenants: <id>, <id>" while only `tenant:<id>` scopes are on, else "All your tenants". The text follows the switches on both pages.
+- **The device page has scope switches.** Every requested scope starts on; a required scope stays on. Before sign-in the required flags come from the device info; after sign-in, the server's `required_scopes` decides. **Approve** sends `granted_scopes`: the scopes left on, in requested order.
+- **The device page asks for an explicit Approve when sign-in changes what it showed.** When sign-in (or the second factor) returns a claim the page did not show, or the server requires a scope the person turned off, the one-tap and passkey shortcuts stop, show the full list and wait for **Approve**.
+- With every scope switched off, **Allow** and **Approve** are disabled and the hint "Turn on at least one permission to continue." shows.
+- The types `ClaimDisclosure`, `LoginClaim` and `LoginScopeChoicesProps` are exported.
+
+### Fixed
+
+- **Sign-up is closed when the app has no way left to sign up.** With `passwordless_registration_allowed: false` and only passwordless strategies, `/signup` shows "This app does not create new accounts." instead of an empty form, and the sign-in form hides its Sign Up link.
+- **A one-tap device approval retried after an error signs in again.** It cannot approve as an account other than the one entered.
+
 ## [0.61.0-rc.2] - 2026-12-11
 
 ### Fixed

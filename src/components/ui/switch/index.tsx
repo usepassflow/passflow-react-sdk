@@ -25,14 +25,29 @@ type TSwitch = {
    * Switch per requested scope, so this is load-bearing, not hygiene.
    */
   id?: string;
+  /**
+   * The id of another element that describes the switch, such as the list of claims a scope releases. Read after
+   * `description`.
+   */
+  describedBy?: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
 };
 
-export const Switch: FC<TSwitch> = ({ label, description, checked, disabled = false, layout = 'inline', id, onChange }) => {
+export const Switch: FC<TSwitch> = ({
+  label,
+  description,
+  checked,
+  disabled = false,
+  layout = 'inline',
+  id,
+  describedBy,
+  onChange,
+}) => {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const labelId = `${inputId}-label`;
   const descriptionId = `${inputId}-description`;
+  const describedByIds = [description ? descriptionId : null, describedBy].filter(Boolean).join(' ');
 
   return (
     <label
@@ -61,7 +76,7 @@ export const Switch: FC<TSwitch> = ({ label, description, checked, disabled = fa
         checked={checked}
         disabled={disabled}
         aria-labelledby={labelId}
-        aria-describedby={description ? descriptionId : undefined}
+        aria-describedby={describedByIds || undefined}
         onChange={onChange}
       />
       <div className='passflow-switch-track' />

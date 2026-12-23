@@ -26,6 +26,7 @@ This is a SDK for react application.
     - [What the two-factor screens show at sign-in](#what-the-two-factor-screens-show-at-sign-in)
     - [Step-up](#step-up)
     - [Sign-in approvals (push)](#sign-in-approvals-push)
+    - [Consent and device approval claims](#consent-and-device-approval-claims)
     - [Bot mode and WebMCP tools](#bot-mode-and-webmcp-tools)
     - [React Router](#react-router)
     - [Wouter](#wouter)
@@ -689,6 +690,42 @@ Nothing to add. `TwoFactorVerifyFlow` and `PassflowFlow` show the number with a 
 - "This browser blocks notifications for this site. Allow them in the browser settings, then try again.": the user blocked them for the site; they must allow them in the browser's site settings.
 - "Open this request in the browser where you turned on sign-in approvals.": the approval page runs on another origin or `keyStoragePrefix`, `deviceKey` is off there, or the browser's key was reset (cleared site data). Turn approvals on again in that browser.
 - A user can turn approvals on in at most ten browsers.
+
+### Consent and device approval claims
+
+The consent page (`ConsentFlow`, `useConsent`) and the device approval page (`DeviceVerifyFlow`, `useDeviceVerify`) show each requested scope with the claims it releases, and the person turns whole scopes on or off. A scope left off is not in the token, and UserInfo returns nothing for it. The pages need a Passflow server that sends `claims` and applies `granted_scopes` on the device approve. An older server is not detected and not supported.
+
+Each claim arrives as a `ClaimDisclosure`, exported from the package:
+
+```ts
+import type { ClaimDisclosure } from '@passflow/react';
+
+// {
+//   entry: string;        // the server's id for the claim
+//   name: string;         // the claim name in the token
+//   kind: 'scope' | 'access_list' | 'custom' | string;  // an unknown kind is kept as sent
+//   scope?: string;       // kind 'scope': the scope that releases it
+//   resource?: string;    // an access list of a resource: that resource's uri
+//   description?: string; // plain text, shown in place of the name for 'custom'
+// }
+```
+
+Where a claim is listed:
+
+- A `kind: 'scope'` claim sits under its scope's row and is hidden while that scope's switch is off.
+- Every other claim (access lists, claims a sign-in hook or module adds, and any kind the page does not know) is listed under "This app will receive".
+- A `kind: 'scope'` claim whose scope is granted but has no row on the page (for example a required scope the server leaves out of `scope_metadata`) is also listed under "This app will receive".
+- A custom claim shows its description when it has one, else its name. Other claims show their name.
+- An access list's `tenants` claim says which tenants the app gets with the scopes that are on: "Only these tenants: <id>, <id>" when only `tenant:<id>` scopes are on, else "All your tenants", so turning off the last tenant scope widens it to all.
+- The same claim can be listed twice, under its scope and under "This app will receive". No claim has its own switch.
+
+**Allow** and **Approve** both send `granted_scopes`: the scopes left on, in requested order. Claims are never sent. A page with no claims (`[]` or missing, as for first-party apps) has no claim lists and no "This app will receive" section; the scope switches are still there.
+
+In consent and full-login modes the device page has a switch per requested scope; every scope starts on and a required scope cannot be turned off. After sign-in, the server's `required_scopes` decides which scopes are required. With every scope off, **Allow** and **Approve** are disabled with "Turn on at least one permission to continue." The full-login **Sign In** stays enabled: signing in approves nothing, and the approval screen after it applies the rule.
+
+Passkey mode (`mode: 'passkey'`) shows no switches and no claims, and its approval grants every requested scope.
+
+The consent-mode one-tap **Approve** and **Approve with a Passkey** stop once the person is signed in when sign-in (or the second factor) returns a claim the page did not show, or when the server requires a scope the person turned off. The page then shows the full list and waits for **Approve**.
 
 ### Google sign-in with the browser's account picker
 

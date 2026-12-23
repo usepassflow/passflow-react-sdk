@@ -1,12 +1,9 @@
 import type { AppSettings, AuthStrategies, FimStrategy, InternalStrategy, Providers } from '@passflow/core';
 
-/** Registration is off: the app creates no accounts, invitations included. A missing flag means allowed. */
-export const isSignUpClosed = (settings?: AppSettings | null) => settings?.registration_allowed === false;
-
-/** The strategies the sign-up form may offer: none when sign-up is closed, no passwordless ones when those are off. */
+/** The strategies the sign-up form may offer: none when registration is off, no passwordless ones when those are off. */
 export const getSignUpStrategies = (settings?: AppSettings | null): AuthStrategies[] | undefined => {
   if (!settings) return undefined;
-  if (isSignUpClosed(settings)) return [];
+  if (settings.registration_allowed === false) return [];
   if (settings.passwordless_registration_allowed !== false) return settings.auth_strategies;
   return settings.auth_strategies?.filter((strategy) => {
     if (strategy.type === 'passkey') return false;
@@ -14,6 +11,14 @@ export const getSignUpStrategies = (settings?: AppSettings | null): AuthStrategi
     return !(strategy.type === 'internal' && (challenge === 'otp' || challenge === 'magic_link'));
   });
 };
+
+/**
+ * No account can be created: registration is off, or passwordless sign-up is off and the app has nothing else.
+ * A missing flag means allowed.
+ */
+export const isSignUpClosed = (settings?: AppSettings | null) =>
+  settings?.registration_allowed === false ||
+  (settings?.passwordless_registration_allowed === false && getSignUpStrategies(settings)?.length === 0);
 
 export type AuthMethods = {
   internal: {

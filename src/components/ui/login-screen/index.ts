@@ -3,6 +3,7 @@ export { LoginScreen } from './login-screen';
 export { LoginAlert } from './shared';
 export type {
   LoginAccessScope,
+  LoginClaim,
   LoginCodeEntryState,
   LoginConsentResource,
   LoginConsentScope,
@@ -27,6 +28,7 @@ export type {
   LoginPushApprovalFormState,
   LoginPushApprovalLoadingState,
   LoginPushApprovalState,
+  LoginScopeChoicesProps,
   LoginScreenAction,
   LoginScreenChrome,
   LoginScreenLink,

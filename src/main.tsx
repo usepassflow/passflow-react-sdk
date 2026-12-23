@@ -2,12 +2,11 @@ import ReactDOM from 'react-dom/client';
 import { App } from './app';
 import { AccountApp } from './dev-account';
 import { BankLockApp } from './dev-bank-lock';
-import { ConsentApp } from './dev-consent';
-import { DeviceVerifyApp } from './dev-device-verify';
 import { GoogleRedirectApp } from './dev-google-redirect';
 import { HostedLogin } from './dev-hosted-login';
 import { HostedPushApp } from './dev-hosted-push';
 import { InAppSignInApp } from './dev-in-app-sign-in';
+import { ConsentApp, DeviceApp } from './dev-oidc-pages';
 import { PasskeysApp } from './dev-passkeys';
 import { PreferredMethodApp } from './dev-preferred-method';
 import { PushApp } from './dev-push';
@@ -32,7 +31,8 @@ if (!rootElement) throw new Error('Root element not found');
 // BankLockRequestPage and BankLockKeysPage, /passkeys an app page with the SDK's Passkey, /google-redirect the plain demo with the browser's Google picker turned
 // off, /session the flow with a markup-free probe that writes useUser() and useMembership() to window, /web/consent,
 // /oidc/device and /hosted-push/* the consent, device and sign-in approvals pages as the hosted login app mounts them;
-// everything else is the plain demo. /hosted-push comes before /hosted, which would match it too.
+// everything else is the plain demo. /device is the device page too: behind the dev proxy, /oidc/* goes to the server.
+// /hosted-push comes before /hosted, which would match it too.
 const { pathname } = window.location;
 const Host = pathname.startsWith('/tanstack')
   ? TanStackHostApp
@@ -68,8 +68,8 @@ const Host = pathname.startsWith('/tanstack')
                                 ? SessionApp
                                 : pathname.startsWith('/web/consent')
                                   ? ConsentApp
-                                  : pathname.startsWith('/oidc/device')
-                                    ? DeviceVerifyApp
+                                  : pathname.startsWith('/oidc/device') || pathname.startsWith('/device')
+                                    ? DeviceApp
                                     : App;
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>

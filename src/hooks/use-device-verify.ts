@@ -1,9 +1,11 @@
 import type { AntiBotOperation, AntiBotSettings, AppSettings, AttackProtectionSettings } from '@passflow/core';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ConsentResource, ConsentScopeMetadata } from '@/hooks/use-consent';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ConsentResource, type ConsentScopeMetadata, requiredResourceScopes } from '@/hooks/use-consent';
 import type { DeviceError } from '@/types/device-errors';
 import { classifyDeviceError, DeviceApiError } from '@/utils';
+import { type ClaimDisclosure, readClaims, releasedEntries } from '@/utils/claim-disclosure';
+import { isText } from '@/utils/is-text';
 import { riskIdHeaders, warmRiskAgents } from '@/utils/risk-ids';
 import { usePassflow } from './use-passflow';
 
@@ -61,7 +63,30 @@ export type DeviceVerifyInfo = {
   attack_protection?: AttackProtectionSettings;
   /** The app the code belongs to; the page loads under it, so its security policy is that app's. */
   app_id?: string;
+  /** The claims the token will carry, before sign-in (a preview). Read with readClaims. */
+  claims?: ClaimDisclosure[] | null;
 };
+
+/** The non-empty items of `info.scopes`, in order: the scopes the request asks for. */
+const requestedScopes = (info: Pick<DeviceVerifyInfo, 'scopes'> | null): string[] =>
+  Array.isArray(info?.scopes) ? info.scopes.filter(isText) : [];
+
+/** The scopes with no switch before sign-in: `scope_metadata` items marked required, and required resource scopes. */
+const infoRequiredScopes = (info: DeviceVerifyInfo): string[] => [
+  ...new Set([
+    ...(Array.isArray(info.scope_metadata) ? info.scope_metadata : [])
+      .filter((item) => item?.required === true && isText(item.scope))
+      .map((item) => item.scope),
+    ...requiredResourceScopes(info),
+  ]),
+];
+
+/** The requested scopes that are on: switched on by the person, or required by the server. */
+const scopesOn = (
+  info: Pick<DeviceVerifyInfo, 'scopes'> | null,
+  granted: ReadonlySet<string>,
+  required: readonly string[],
+): string[] => requestedScopes(info).filter((scope) => granted.has(scope) || required.includes(scope));
 
 /** A second factor the verification page can take. */
 export type DeviceSecondFactorMethod = 'totp' | 'recovery_codes';
@@ -111,7 +136,7 @@ export type UseDeviceVerifyProps = {
   signInWithPasskey: () => Promise<void>;
   /** Approve, using the ticket already held. */
   approve: () => Promise<void>;
-  /** One tap: prove identity if needed, then approve. */
+  /** One tap: prove identity, then approve. */
   confirmWithPassword: (email: string, password: string) => Promise<void>;
   /** Passkey ceremony then approve, with no tap in between. */
   confirmWithPasskey: () => Promise<void>;
@@ -122,6 +147,22 @@ export type UseDeviceVerifyProps = {
   submitSecondFactor: (method: DeviceSecondFactorMethod, code: string) => Promise<void>;
   /** Clear a recoverable error so the user can try again. */
   clearError: () => void;
+  /** The scopes still on, in `info.scopes` order. Required scopes are always included. */
+  grantedScopes: string[];
+  /** Scopes with no switch: the info's required flags before sign-in, the sign-in answer's `required_scopes` after. */
+  requiredScopes: string[];
+  /** The disclosure on screen: the info's preview, then the sign-in answer's (it replaces the preview). */
+  claims: ClaimDisclosure[];
+  /**
+   * Identity is proven and the page waits for an explicit Approve: a sign-in-only act landed on signed_in, or a
+   * shortcut stopped because sign-in brought a scope or claim the person was not shown at the tap. Stays true through
+   * the Approve call and a failed Approve. Cleared only by loading a code.
+   */
+  awaitsApproval: boolean;
+  /** Info is loaded, it lists scopes, and none is on. Approve is disabled while true. */
+  noScopeOn: boolean;
+  /** Switch one scope on or off. A required scope does not change. Clears the last error. */
+  toggleScope: (scope: string) => void;
 };
 
 const DEVICE_ENDPOINTS = {
@@ -132,16 +173,28 @@ const DEVICE_ENDPOINTS = {
   secondFactor: '/oidc/device/second-factor',
 } as const;
 
-/** What /oidc/device/authenticate answers with. */
-type DeviceAuthenticateResponse = {
+/** What /oidc/device/authenticate and /oidc/device/second-factor answer with. */
+type DeviceSignInAnswer = {
   approval_ticket: string;
   email?: string;
+  /** Read by nothing; typed for completeness. */
+  device_mode?: DeviceUIMode;
   /** The app requires a second factor; this ticket cannot approve until one is given. */
   second_factor_required?: boolean;
   second_factor_methods?: string[];
   /** The length of the authenticator code, sent when the second factor includes `totp`. */
   totp_digits?: number;
+  /** Present when no second factor is owed, and on the second-factor answer: it replaces the preview. */
+  claims?: ClaimDisclosure[];
+  /** Present with `claims`: the scopes the server grants whatever the page sends. */
+  required_scopes?: string[];
 };
+
+/**
+ * What a sign-in answer leads to: a second factor is owed, the page stops for an explicit Approve (the answer brought
+ * a scope or claim the person was not shown at the tap), or the shortcut may approve.
+ */
+type DeviceSignInOutcome = 'second_factor' | 'review' | 'approve';
 
 const SECOND_FACTOR_METHODS: readonly DeviceSecondFactorMethod[] = ['totp', 'recovery_codes'];
 
@@ -232,6 +285,12 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
   const [secondFactorMethods, setSecondFactorMethods] = useState<DeviceSecondFactorMethod[]>([]);
   const [secondFactorTotpDigits, setSecondFactorTotpDigits] = useState<6 | 8 | undefined>(undefined);
 
+  /** The scopes switched on. A required scope is on whether or not it is here. */
+  const [granted, setGranted] = useState<Set<string>>(() => new Set());
+  const [required, setRequired] = useState<string[]>([]);
+  const [claims, setClaims] = useState<ClaimDisclosure[]>([]);
+  const [awaitsApproval, setAwaitsApproval] = useState(false);
+
   /** Guards against setting state after unmount, and against double-fires. */
   const activeRef = useRef(true);
   useEffect(() => {
@@ -242,6 +301,9 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
   }, []);
 
   const csrf = info?.csrf_token ?? '';
+
+  const grantedScopes = useMemo(() => scopesOn(info, granted, required), [info, granted, required]);
+  const noScopeOn = Boolean(info && requestedScopes(info).length > 0 && grantedScopes.length === 0);
 
   /**
    * Every back-channel POST: same-origin, JSON, the challenge's CSRF token, and
@@ -307,10 +369,10 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
    * ids; a passkey's assertion is not used up by that refusal, so the same body goes again. A second refusal is thrown.
    */
   const authenticate = useCallback(
-    async (body: Record<string, unknown>): Promise<DeviceAuthenticateResponse> => {
+    async (body: Record<string, unknown>): Promise<DeviceSignInAnswer> => {
       const send = async (forced?: AntiBotSettings) => {
         const [antiBot, risk] = await Promise.all([antiBotHeaders('device.authenticate', forced), riskIdHeaders(riskSettings)]);
-        return post<DeviceAuthenticateResponse>(DEVICE_ENDPOINTS.authenticate, body, { ...antiBot, ...risk });
+        return post<DeviceSignInAnswer>(DEVICE_ENDPOINTS.authenticate, body, { ...antiBot, ...risk });
       };
       try {
         return await send();
@@ -354,6 +416,18 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
 
   // ── Load what to render ───────────────────────────────────────────────────
   const loadInfo = useCallback(async (code: string) => {
+    // A new code starts a new disclosure: nothing chosen, shown or awaited for the last one carries over.
+    const resetFor = (data: DeviceVerifyInfo | null) => {
+      setGranted(new Set(requestedScopes(data)));
+      setRequired(data ? infoRequiredScopes(data) : []);
+      setClaims(readClaims(data?.claims));
+      setAwaitsApproval(false);
+      // A sign-in for the last code cannot approve this one.
+      ticketRef.current = null;
+      firstFactorTicketRef.current = null;
+      approveAfterSecondFactorRef.current = false;
+    };
+    resetFor(null);
     if (!code) {
       setStatus('code_entry');
       setError(null);
@@ -375,6 +449,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
         window.location.replace(addressForApp(data.app_id, code));
         return;
       }
+      resetFor(data);
       setInfo(data);
       setStatus('ready');
     } catch (err) {
@@ -407,36 +482,61 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
   }, []);
 
   // ── Prove identity. Yields a ticket; approves nothing. ────────────────────
-  /**
-   * Hold the ticket an authentication earned. Returns true when the app wants
-   * a second factor first, in which case the ticket cannot approve yet.
-   */
-  const holdTicket = useCallback((res: DeviceAuthenticateResponse): boolean => {
-    if (res.second_factor_required) {
-      firstFactorTicketRef.current = res.approval_ticket;
-      ticketRef.current = null;
-      if (activeRef.current) {
-        setSecondFactorMethods(toSecondFactorMethods(res.second_factor_methods));
-        setSecondFactorTotpDigits(toTotpDigits(res.totp_digits));
+  /** Take what a sign-in answer discloses. True when the page now shows something the person did not see at the tap. */
+  const takeDisclosure = useCallback(
+    (answer: DeviceSignInAnswer): boolean => {
+      const nextRequired = (answer.required_scopes ?? []).filter(isText);
+      const nextClaims = readClaims(answer.claims);
+      setRequired(nextRequired);
+      setClaims(nextClaims);
+      const nextScopes = scopesOn(info, granted, nextRequired);
+      const shown = releasedEntries(claims, grantedScopes);
+      return (
+        nextScopes.some((scope) => !grantedScopes.includes(scope)) ||
+        releasedEntries(nextClaims, nextScopes).some((entry) => !shown.includes(entry))
+      );
+    },
+    [info, granted, claims, grantedScopes],
+  );
+
+  /** Hold the ticket an authentication earned, and say what the answer leads to. */
+  const holdTicket = useCallback(
+    (res: DeviceSignInAnswer): DeviceSignInOutcome => {
+      if (res.second_factor_required) {
+        firstFactorTicketRef.current = res.approval_ticket;
+        ticketRef.current = null;
+        if (activeRef.current) {
+          setSecondFactorMethods(toSecondFactorMethods(res.second_factor_methods));
+          setSecondFactorTotpDigits(toTotpDigits(res.totp_digits));
+        }
+        // No claims yet: the second-factor answer carries them.
+        return 'second_factor';
       }
-      return true;
-    }
-    firstFactorTicketRef.current = null;
-    ticketRef.current = res.approval_ticket;
-    return false;
+      firstFactorTicketRef.current = null;
+      ticketRef.current = res.approval_ticket;
+      return takeDisclosure(res) ? 'review' : 'approve';
+    },
+    [takeDisclosure],
+  );
+
+  /** Identity is proven and the page waits for the person's explicit Approve. */
+  const awaitApproval = useCallback(() => {
+    if (!activeRef.current) return;
+    setAwaitsApproval(true);
+    setStatus('signed_in');
   }, []);
 
   const authenticatePassword = useCallback(
-    async (emailValue: string, password: string): Promise<boolean> => {
+    async (emailValue: string, password: string): Promise<DeviceSignInOutcome> => {
       const res = await authenticate({ method: 'password', email: emailValue, password });
-      const owesSecondFactor = holdTicket(res);
+      const outcome = holdTicket(res);
       if (activeRef.current) setEmail(res.email ?? emailValue);
-      return owesSecondFactor;
+      return outcome;
     },
     [authenticate, holdTicket],
   );
 
-  const authenticatePasskey = useCallback(async (): Promise<boolean> => {
+  const authenticatePasskey = useCallback(async (): Promise<DeviceSignInOutcome> => {
     // Thrown as a DOMException so it travels the same road as every real
     // WebAuthn failure and lands on the same classified copy — rather than
     // becoming a second, parallel way for this page to describe a passkey
@@ -463,46 +563,55 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
       passkey_challenge_id: start.passkey_challenge_id,
       passkey_data: assertion,
     });
-    const owesSecondFactor = holdTicket(res);
+    const outcome = holdTicket(res);
     if (activeRef.current) setEmail(res.email ?? null);
-    return owesSecondFactor;
+    return outcome;
   }, [post, authenticate, holdTicket, antiBotHeaders]);
 
   // ── The act that releases tokens ──────────────────────────────────────────
+  /**
+   * Every approve goes through here: the explicit Approve, the one tap, the passkey confirm and the second factor
+   * after either. An info that lists no scopes sends none: the server then grants every requested scope.
+   */
   const approveWithTicket = useCallback(async (): Promise<void> => {
-    await post(DEVICE_ENDPOINTS.approve, { approval_ticket: ticketRef.current });
+    await post(DEVICE_ENDPOINTS.approve, {
+      approval_ticket: ticketRef.current,
+      granted_scopes: requestedScopes(info).length > 0 ? grantedScopes : undefined,
+    });
     if (!activeRef.current) return;
     setStatus('done');
-  }, [post]);
+  }, [post, info, grantedScopes]);
 
   const signInWithPassword = useCallback(
     async (emailValue: string, password: string) => {
       setStatus('working');
       setError(null);
       try {
-        const owesSecondFactor = await authenticatePassword(emailValue, password);
+        const outcome = await authenticatePassword(emailValue, password);
         if (!activeRef.current) return;
         approveAfterSecondFactorRef.current = false;
-        setStatus(owesSecondFactor ? 'second_factor' : 'signed_in');
+        if (outcome === 'second_factor') setStatus('second_factor');
+        else awaitApproval();
       } catch (err) {
         fail(err);
       }
     },
-    [authenticatePassword, fail],
+    [authenticatePassword, awaitApproval, fail],
   );
 
   const signInWithPasskey = useCallback(async () => {
     setStatus('working');
     setError(null);
     try {
-      const owesSecondFactor = await authenticatePasskey();
+      const outcome = await authenticatePasskey();
       if (!activeRef.current) return;
       approveAfterSecondFactorRef.current = false;
-      setStatus(owesSecondFactor ? 'second_factor' : 'signed_in');
+      if (outcome === 'second_factor') setStatus('second_factor');
+      else awaitApproval();
     } catch (err) {
       fail(err);
     }
-  }, [authenticatePasskey, fail]);
+  }, [authenticatePasskey, awaitApproval, fail]);
 
   const approve = useCallback(async () => {
     setStatus('working');
@@ -515,7 +624,8 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
   }, [approveWithTicket, fail]);
 
   /**
-   * Mode 1's single tap: prove identity if we have not already, then approve.
+   * Mode 1's single tap: prove identity, then approve. The form stays editable after a failed approve, so every tap
+   * signs in again: a kept ticket could approve as another account than the one entered.
    *
    * Two calls behind one button is the affordance; it is NOT a collapse of the
    * §5.4 check. The check is that a human read the code and chose to proceed,
@@ -525,10 +635,16 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
     async (emailValue: string, password: string) => {
       setStatus('working');
       setError(null);
+      ticketRef.current = null;
       try {
-        if (!ticketRef.current && (await authenticatePassword(emailValue, password))) {
+        const outcome = await authenticatePassword(emailValue, password);
+        if (outcome === 'second_factor') {
           approveAfterSecondFactorRef.current = true;
           if (activeRef.current) setStatus('second_factor');
+          return;
+        }
+        if (outcome === 'review') {
+          awaitApproval();
           return;
         }
         await approveWithTicket();
@@ -536,7 +652,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
         fail(err);
       }
     },
-    [authenticatePassword, approveWithTicket, fail],
+    [authenticatePassword, awaitApproval, approveWithTicket, fail],
   );
 
   /**
@@ -555,17 +671,23 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
   const confirmWithPasskey = useCallback(async () => {
     setStatus('working');
     setError(null);
+    ticketRef.current = null;
     try {
-      if (await authenticatePasskey()) {
+      const outcome = await authenticatePasskey();
+      if (outcome === 'second_factor') {
         approveAfterSecondFactorRef.current = true;
         if (activeRef.current) setStatus('second_factor');
+        return;
+      }
+      if (outcome === 'review') {
+        awaitApproval();
         return;
       }
       await approveWithTicket();
     } catch (err) {
       fail(err);
     }
-  }, [authenticatePasskey, approveWithTicket, fail]);
+  }, [authenticatePasskey, awaitApproval, approveWithTicket, fail]);
 
   /**
    * The second factor, for a sign-in whose app requires one. The server checks
@@ -580,26 +702,41 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
       setStatus('working');
       setError(null);
       try {
-        const res = await post<{ approval_ticket: string }>(DEVICE_ENDPOINTS.secondFactor, {
+        const res = await post<DeviceSignInAnswer>(DEVICE_ENDPOINTS.secondFactor, {
           approval_ticket: firstFactorTicketRef.current,
           method,
           code,
         });
         ticketRef.current = res.approval_ticket;
         firstFactorTicketRef.current = null;
-        if (approveAfterSecondFactorRef.current) {
+        const stop = takeDisclosure(res);
+        if (approveAfterSecondFactorRef.current && !stop) {
           await approveWithTicket();
           return;
         }
-        if (activeRef.current) setStatus('signed_in');
+        awaitApproval();
       } catch (err) {
         fail(err);
       }
     },
-    [post, approveWithTicket, fail],
+    [post, takeDisclosure, approveWithTicket, awaitApproval, fail],
   );
 
   const clearError = useCallback(() => setError(null), []);
+
+  const toggleScope = useCallback(
+    (scope: string) => {
+      if (required.includes(scope)) return;
+      setGranted((prev) => {
+        const next = new Set(prev);
+        if (next.has(scope)) next.delete(scope);
+        else next.add(scope);
+        return next;
+      });
+      setError(null);
+    },
+    [required],
+  );
 
   return {
     status,
@@ -618,5 +755,11 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
     confirmWithPasskey,
     submitSecondFactor,
     clearError,
+    grantedScopes,
+    requiredScopes: required,
+    claims,
+    awaitsApproval,
+    noScopeOn,
+    toggleScope,
   };
 };

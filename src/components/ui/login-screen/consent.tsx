@@ -1,35 +1,14 @@
-import type { FC } from 'react';
+import { type FC, useId } from 'react';
 import { Button } from '../button';
 import { Icon } from '../icon';
-import { Switch } from '../switch';
+import { LoginClaimReceives, LoginNoScopeHint, LoginScopeLine } from './scope-choices';
 import { LoginAlert, LoginProgress, LoginScreenNotice } from './shared';
-import type { LoginConsentResource, LoginConsentScope, LoginConsentState } from './types';
+import type { LoginConsentResource, LoginConsentState } from './types';
 
 type ScopeControl = {
   busy: boolean;
   onToggleScope: (scope: string) => void;
 };
-
-/**
- * One scope: a plain line when it is required, otherwise a switch whose track
- * sits on the row's far edge, so every track on the screen shares one column.
- */
-const ConsentScopeLine: FC<ScopeControl & { item: LoginConsentScope }> = ({ item, busy, onToggleScope }) =>
-  item.required ? (
-    <span className='passflow-consent-scope-text'>
-      <span className='passflow-consent-scope-label'>{item.label}</span>
-      {item.description ? <span className='passflow-consent-scope-description'>{item.description}</span> : null}
-    </span>
-  ) : (
-    <Switch
-      layout='row'
-      label={item.label}
-      description={item.description}
-      checked={item.granted}
-      disabled={busy}
-      onChange={() => onToggleScope(item.scope)}
-    />
-  );
 
 /** Each resource with its name, its address, and the scopes the application asks for on it. */
 const ConsentResources: FC<ScopeControl & { resources: LoginConsentResource[] }> = ({ resources, ...control }) => (
@@ -46,7 +25,7 @@ const ConsentResources: FC<ScopeControl & { resources: LoginConsentResource[] }>
             <ul className='passflow-consent-resource-scopes' aria-label={name ? `${name} access` : `${uri} access`}>
               {scopes.map((item) => (
                 <li key={item.scope} className='passflow-consent-resource-scope' data-testid={`consent-scope-${item.scope}`}>
-                  <ConsentScopeLine item={item} {...control} />
+                  <LoginScopeLine item={item} disabled={control.busy} onToggleScope={control.onToggleScope} />
                 </li>
               ))}
             </ul>
@@ -71,7 +50,11 @@ const ConsentResources: FC<ScopeControl & { resources: LoginConsentResource[] }>
  * freshly loaded screen must not grant every requested scope.
  *
  * Warnings inform the decision and never take it: Allow stays enabled under all
- * of them.
+ * of them. Only `noScopeOn` disables Allow, with a hint that says why: a grant of
+ * nothing the app asked for would be refused by the server.
+ *
+ * A scope's claims are listed under its row while it is on; claims released
+ * whatever the switches say are listed under "This app will receive".
  */
 export const LoginConsent: FC<LoginConsentState> = ({
   appName,
@@ -83,6 +66,8 @@ export const LoginConsent: FC<LoginConsentState> = ({
   resources,
   warnings,
   scopes,
+  receives,
+  noScopeOn = false,
   prompt = 'wants to access your account.',
   busy = false,
   error,
@@ -96,85 +81,101 @@ export const LoginConsent: FC<LoginConsentState> = ({
   onToggleScope,
   onAllow,
   onDeny,
-}) => (
-  <div className='passflow-form' data-testid={testId} aria-busy={busy}>
-    {clientHost || verified ? (
-      <div className='passflow-consent-client'>
-        {clientHost ? (
-          <p
-            className={prominentHost === 'client' ? 'passflow-consent-prominent-host' : 'passflow-consent-host'}
-            data-testid='consent-client-host'
-          >
-            {clientHost}
-          </p>
-        ) : null}
-        {verified ? (
-          <div className='passflow-login-screen-success'>
-            <Icon size='small' id='check' type='general' className='icon-success' decorative />
-            <span className='passflow-login-screen-success-text' data-testid='consent-verified'>
-              {redirectLoopback ? 'Verified client, sending access to an app on this computer' : 'Verified client'}
-            </span>
+}) => {
+  const noScopeHintId = useId();
+
+  return (
+    <div className='passflow-form' data-testid={testId} aria-busy={busy}>
+      {clientHost || verified ? (
+        <div className='passflow-consent-client'>
+          {clientHost ? (
+            <p
+              className={prominentHost === 'client' ? 'passflow-consent-prominent-host' : 'passflow-consent-host'}
+              data-testid='consent-client-host'
+            >
+              {clientHost}
+            </p>
+          ) : null}
+          {verified ? (
+            <div className='passflow-login-screen-success'>
+              <Icon size='small' id='check' type='general' className='icon-success' decorative />
+              <span className='passflow-login-screen-success-text' data-testid='consent-verified'>
+                {redirectLoopback ? 'Verified client, sending access to an app on this computer' : 'Verified client'}
+              </span>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <LoginScreenNotice appName={appName} message={prompt} appNameTestId={appNameTestId} />
+
+      <div className='passflow-form-container'>
+        {warnings?.length ? (
+          <div className='passflow-consent-warnings'>
+            {warnings.map(({ code, severity, message }) => (
+              <LoginAlert
+                key={`${code} ${message}`}
+                tone={severity === 'critical' || severity === 'high' ? 'error' : 'info'}
+                message={message}
+                testId={`consent-warning-${code}`}
+              />
+            ))}
           </div>
         ) : null}
+
+        {redirectHost ? (
+          <p className='passflow-login-screen-text passflow-consent-redirect'>
+            You'll be sent to{' '}
+            <span
+              className={prominentHost === 'redirect' ? 'passflow-consent-prominent-host' : 'passflow-login-screen-app-name'}
+              data-testid='consent-redirect-host'
+            >
+              {redirectHost}
+            </span>
+          </p>
+        ) : null}
+
+        {resources?.length ? <ConsentResources resources={resources} busy={busy} onToggleScope={onToggleScope} /> : null}
+
+        <LoginAlert message={error} />
+
+        {scopes.length ? (
+          <div className='passflow-consent-scopes'>
+            <ul className='passflow-consent-scope passflow-consent-scope-rows'>
+              {scopes.map((item) => (
+                <li key={item.scope} className='passflow-consent-resource-scope' data-testid={`consent-scope-${item.scope}`}>
+                  <LoginScopeLine item={item} disabled={busy} onToggleScope={onToggleScope} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : resources?.some((resource) => resource.scopes?.length) || receives?.length ? null : (
+          <p className='passflow-login-screen-hint'>This application is not requesting access to any of your data.</p>
+        )}
+
+        <LoginClaimReceives claims={receives ?? []} />
       </div>
-    ) : null}
 
-    <LoginScreenNotice appName={appName} message={prompt} appNameTestId={appNameTestId} />
+      {busy ? <LoginProgress message={busyLabel} /> : null}
 
-    <div className='passflow-form-container'>
-      {warnings?.length ? (
-        <div className='passflow-consent-warnings'>
-          {warnings.map(({ code, severity, message }) => (
-            <LoginAlert
-              key={`${code} ${message}`}
-              tone={severity === 'critical' || severity === 'high' ? 'error' : 'info'}
-              message={message}
-              testId={`consent-warning-${code}`}
-            />
-          ))}
-        </div>
-      ) : null}
+      {noScopeOn ? <LoginNoScopeHint id={noScopeHintId} /> : null}
 
-      {redirectHost ? (
-        <p className='passflow-login-screen-text passflow-consent-redirect'>
-          You'll be sent to{' '}
-          <span
-            className={prominentHost === 'redirect' ? 'passflow-consent-prominent-host' : 'passflow-login-screen-app-name'}
-            data-testid='consent-redirect-host'
-          >
-            {redirectHost}
-          </span>
-        </p>
-      ) : null}
-
-      {resources?.length ? <ConsentResources resources={resources} busy={busy} onToggleScope={onToggleScope} /> : null}
-
-      <LoginAlert message={error} />
-
-      {scopes.length ? (
-        <div className='passflow-consent-scopes'>
-          <ul className='passflow-consent-scope passflow-consent-scope-rows'>
-            {scopes.map((item) => (
-              <li key={item.scope} className='passflow-consent-resource-scope' data-testid={`consent-scope-${item.scope}`}>
-                <ConsentScopeLine item={item} busy={busy} onToggleScope={onToggleScope} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : resources?.some((resource) => resource.scopes?.length) ? null : (
-        <p className='passflow-login-screen-hint'>This application is not requesting access to any of your data.</p>
-      )}
+      <div className='passflow-consent-actions'>
+        <Button
+          size='big'
+          variant='primary'
+          type='button'
+          data-testid={allowTestId}
+          disabled={busy || noScopeOn}
+          aria-describedby={noScopeOn ? noScopeHintId : undefined}
+          onClick={onAllow}
+        >
+          {allowLabel}
+        </Button>
+        <Button size='big' variant='outlined' type='button' data-testid={denyTestId} disabled={busy} onClick={onDeny}>
+          {denyLabel}
+        </Button>
+      </div>
     </div>
-
-    {busy ? <LoginProgress message={busyLabel} /> : null}
-
-    <div className='passflow-consent-actions'>
-      <Button size='big' variant='primary' type='button' data-testid={allowTestId} disabled={busy} onClick={onAllow}>
-        {allowLabel}
-      </Button>
-      <Button size='big' variant='outlined' type='button' data-testid={denyTestId} disabled={busy} onClick={onDeny}>
-        {denyLabel}
-      </Button>
-    </div>
-  </div>
-);
+  );
+};

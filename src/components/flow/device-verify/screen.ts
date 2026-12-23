@@ -1,7 +1,8 @@
-import type { LoginMethodConfig, LoginScreenProps } from '@/components/ui';
+import type { LoginMethodConfig, LoginScopeChoicesProps, LoginScreenProps } from '@/components/ui';
 import type { DeviceVerifyInfo, UseDeviceVerifyProps } from '@/hooks/use-device-verify';
 import type { AuthUiError, DeviceError } from '@/types';
 import { deviceErrorOfType } from '@/utils';
+import { claimsReceived, claimsUnderScope } from '@/utils/claim-disclosure';
 import { readAccessScopes, readResource, usable } from '../access-lists';
 
 /**
@@ -37,21 +38,44 @@ const toCredentialsError = (error: DeviceError | null): AuthUiError | null => {
   };
 };
 
-/** What approving gives the app, as the server lists it. An older server lists nothing. */
-const deviceAccess = (info: NonNullable<UseDeviceVerifyProps['info']>) => ({
-  resources: usable(info.resources, readResource),
-  scopes: readAccessScopes(info.scopes, info.scope_metadata),
-});
+/**
+ * The scope switches with their claims, and the claims released whatever the switches say. Passkey mode shows no
+ * choices. Undefined when there is neither a scope nor a claim to show.
+ */
+const deviceChoices = (device: UseDeviceVerifyProps, busy: boolean): LoginScopeChoicesProps | undefined => {
+  const { info, claims, grantedScopes } = device;
+  if (!info || info.mode === 'passkey') return undefined;
 
-const deviceNotice = (device: UseDeviceVerifyProps) => {
-  if (!device.info) return undefined;
+  const access = readAccessScopes(info.scopes, info.scope_metadata) ?? [];
+  const rows = access.map(({ scope }) => scope);
+  const receives = claimsReceived(claims, rows, grantedScopes);
+  if (!access.length && !receives) return undefined;
 
   return {
-    ...deviceAccess(device.info),
-    code: device.info.user_code,
-    codeTestId: 'device-consent-user-code',
+    scopes: access.map((item) => ({
+      ...item,
+      required: device.requiredScopes.includes(item.scope) || undefined,
+      granted: grantedScopes.includes(item.scope),
+      claims: claimsUnderScope(claims, item.scope),
+    })),
+    receives,
+    noScopeOn: device.noScopeOn || undefined,
+    disabled: busy,
+    onToggleScope: device.toggleScope,
   };
 };
+
+/** What approving gives the app: the resources by name, and the scope choices with their claims. */
+const deviceAccess = (device: UseDeviceVerifyProps, info: DeviceVerifyInfo, busy: boolean) => ({
+  resources: usable(info.resources, readResource),
+  choices: deviceChoices(device, busy),
+});
+
+const deviceNotice = (device: UseDeviceVerifyProps, info: DeviceVerifyInfo, busy: boolean) => ({
+  ...deviceAccess(device, info, busy),
+  code: info.user_code,
+  codeTestId: 'device-consent-user-code',
+});
 
 export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginScreenProps | null => {
   if (device.status === 'loading') return null;
@@ -170,7 +194,6 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
   const busy = device.status === 'working';
   const authenticated = device.isAuthenticated || device.status === 'signed_in';
   const methods = getDeviceLoginMethods(device);
-  const notice = deviceNotice(device);
 
   if (device.info.mode === 'full_login') {
     if (authenticated) {
@@ -182,7 +205,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
         },
         state: {
           kind: 'device-approval',
-          ...deviceAccess(device.info),
+          ...deviceAccess(device, device.info, busy),
           code: device.info.user_code,
           identity: device.email,
           busy,
@@ -195,6 +218,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
       };
     }
 
+    const notice = deviceNotice(device, device.info, busy);
     return {
       chrome: {
         title: `Sign in to approve ${device.info.app_name}`,
@@ -206,7 +230,8 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
         kind: 'credentials',
         methods,
         passwordPolicy: null,
-        notice,
+        // Signing in approves nothing, so no-scope-on does not lock it; the approval screen after it applies the rule.
+        notice: { ...notice, choices: notice.choices && { ...notice.choices, noScopeOn: undefined } },
         actionWidth: 'card',
         busy,
         error: toCredentialsError(device.error),
@@ -215,6 +240,31 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
         testId: 'device-full-login',
         onPassword: (values) => void device.signInWithPassword(values.emailOrUsername, values.password),
         onPasskey: () => void device.signInWithPasskey(),
+      },
+    };
+  }
+
+  // Identity is proven and the page waits for an explicit Approve: sign-in brought a scope or claim the person was not
+  // shown at the tap. The flag alone decides: a failed one-tap approve stays on the form.
+  if (device.awaitsApproval) {
+    return {
+      chrome: {
+        title: `Approve sign-in to ${device.info.app_name}`,
+        titleTestId: 'device-consent-app-name',
+        subtitle: `Review what ${device.info.app_name} will receive, then approve.`,
+      },
+      state: {
+        kind: 'device-approval',
+        stopped: true,
+        ...deviceAccess(device, device.info, busy),
+        code: device.info.user_code,
+        identity: device.email,
+        busy,
+        error: device.error?.message,
+        testId: 'device-consent-review',
+        actionTestId: 'device-confirm',
+        codeTestId: 'device-consent-user-code',
+        onApprove: () => void device.approve(),
       },
     };
   }
@@ -230,7 +280,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
       kind: 'credentials',
       methods,
       passwordPolicy: null,
-      notice,
+      notice: deviceNotice(device, device.info, busy),
       actionWidth: 'card',
       busy,
       error: toCredentialsError(device.error),
