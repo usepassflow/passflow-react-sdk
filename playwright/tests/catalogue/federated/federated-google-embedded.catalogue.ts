@@ -7,7 +7,7 @@ import { installServerKeys, signedTokens } from '../../hosted-landing.helpers';
 import settings from '../../responses/app-settings-google-native.json';
 
 const email = 'mailbox@example.com';
-const appSignIn = `${appOrigin}/in-app/signin`;
+const appPage = `${appOrigin}/in-app`;
 let starts: FederatedStart[] = [];
 let picker: Awaited<ReturnType<typeof stubFedCM>>;
 
@@ -17,19 +17,18 @@ catalogueEntry({
   surface: 'sdk',
   family: 'federated',
   description:
-    'An app shows the sign-in form on its own page, with the browser picker for Google turned off. Google sends the user back to the sign-in path of that page, and the page then shows who is signed in.',
+    'An app shows the sign-in form on its own page, with the browser picker for Google turned off. Google sends the user back to that page, and the page then shows who is signed in.',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#turn-it-off',
   config: {
     app: {
       auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }],
       pkce_enabled: false,
-      redirect_urls: ['<your app page>/signin'],
+      redirect_urls: ['<your app page>'],
     },
     server: { federated: { google: { key: '<google-client-id>' } } },
-    // The sign-in path of the page that mounts the flow, not the page's own address.
     props: {
       PassflowProvider: { appId: '<app-id>', googleNative: false },
-      PassflowFlow: { successAuthRedirect: '<your app page>/signin' },
+      PassflowFlow: { successAuthRedirect: '<your app page>' },
     },
     url: '<your app page>',
   },
@@ -46,7 +45,7 @@ catalogueEntry({
     starts = await federatedStart(page, {
       path: '/auth/federated/start/google',
       provider: 'Google',
-      defaultRedirect: appSignIn,
+      defaultRedirect: appPage,
       answer: (start) => signedTokens(undefined, [start.appId], email),
     });
     await serveApp(page, config.app, { google: settings.google });
@@ -55,7 +54,7 @@ catalogueEntry({
     {
       title: 'Open the app signed out',
       run: async (page) => {
-        await page.goto(`/in-app?google=redirect&to=${encodeURIComponent(appSignIn)}`);
+        await page.goto(`/in-app?google=redirect&to=${encodeURIComponent(appPage)}`);
         await expect(page.getByRole('button', { name: /google/i })).toBeVisible();
       },
     },
@@ -65,7 +64,7 @@ catalogueEntry({
         await page.getByRole('button', { name: /google/i }).click();
         await expect(page.getByRole('heading', { name: 'Google sign-in (simulated)' })).toBeVisible();
         expect(picker.calls).toEqual([]);
-        expect(starts).toEqual([{ method: 'GET', appId: 'test_app_id', state: '', redirectUrl: appSignIn }]);
+        expect(starts).toEqual([{ method: 'GET', appId: 'test_app_id', state: '', redirectUrl: appPage }]);
       },
     },
     {
