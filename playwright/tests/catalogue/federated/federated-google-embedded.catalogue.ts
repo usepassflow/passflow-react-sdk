@@ -31,6 +31,8 @@ catalogueEntry({
       PassflowFlow: { successAuthRedirect: '<your app page>' },
     },
     url: '<your app page>',
+    account:
+      'the client secret of the Google client is saved in the server settings, and the provider lists the callback address of the server',
   },
   mocksFrom: [
     'hosted-landing.helpers.ts',

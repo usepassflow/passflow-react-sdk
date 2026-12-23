@@ -11,7 +11,7 @@ catalogueEntry({
   surface: 'hosted',
   family: 'hosted',
   description:
-    'A sign-in link names an address outside the hosted login in redirectto. The page shows no form and tells the person to start from the app, also with prompt=login and also when they are signed in. An app starts its sign-in at /oidc/authorize.',
+    'A sign-in link names an address outside the hosted login in redirectto. The page shows no form and tells the person to start from the app.',
   docs: 'https://docs.usepassflow.com/get-started/walkthroughs/hosted-sign-in#part-3-sign-in-with-a-code',
   config: {
     props: HOSTED_SESSION_PROPS,

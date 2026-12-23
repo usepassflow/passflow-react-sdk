@@ -28,6 +28,8 @@ catalogueEntry({
     },
     props: { PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' } },
     url: '<hosted sign-in page>?state=<state>',
+    account:
+      'the client secret of the Microsoft app is saved in the server settings, and the provider lists the callback address of the server',
   },
   mocksFrom: ['hosted-landing.helpers.ts', 'federated-start-challenge.spec.ts', 'hosted-login-landing.spec.ts'],
   mocks: async (page, config) => {

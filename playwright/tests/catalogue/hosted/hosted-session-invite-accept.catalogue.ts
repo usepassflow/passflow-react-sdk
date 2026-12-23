@@ -22,7 +22,7 @@ catalogueEntry({
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations#step-2-let-the-user-accept',
   config: {
     app: { redirect_urls: ['<app-callback>'] },
-    resources: { invitation: { redirect_url: '<app-callback>' } },
+    resources: { invitation: { callback: '<app-callback>' } },
     props: HOSTED_SESSION_PROPS,
     url: '<server>/web/invitation?appid=<app-id>&invite_token=<invite-token>',
     account: `has a live hosted session in this browser and an unexpired invitation; ${HOSTED_SESSION_SERVER}`,

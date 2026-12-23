@@ -20,11 +20,11 @@ catalogueEntry({
   surface: 'hosted',
   family: 'hosted',
   description:
-    'While an invitation is open, someone else signs in in another tab. Accept invitation checks the session first, joins nobody and says to reopen the page. Sign-in approvals (on and off) and the bank-lock pages show the same text.',
+    'While an invitation is open, someone else signs in in another tab. Accept invitation checks the session first, joins nobody and says to reopen the page.',
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations#step-2-let-the-user-accept',
   config: {
     app: { redirect_urls: ['<app-callback>'] },
-    resources: { invitation: { redirect_url: '<app-callback>' } },
+    resources: { invitation: { callback: '<app-callback>' } },
     props: HOSTED_SESSION_PROPS,
     url: '<server>/web/invitation?appid=<app-id>&invite_token=<invite-token>',
     account: `has a live hosted session in this browser and an unexpired invitation; ${HOSTED_SESSION_SERVER}`,

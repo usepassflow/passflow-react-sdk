@@ -17,7 +17,7 @@ catalogueEntry({
   surface: 'hosted',
   family: 'hosted',
   description:
-    'The server fails while the page checks the session. The page shows the message with Try again and no form, because nobody knows yet whether the person is signed in. When the server refuses the session (403), it also offers Sign in again.',
+    'The server fails while the page checks the session. The page shows the message with Try again and no form, because nobody knows yet whether the person is signed in.',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#how-it-works',
   config: {
     props: HOSTED_SESSION_PROPS,

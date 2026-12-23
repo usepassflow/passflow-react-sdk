@@ -30,7 +30,8 @@ catalogueEntry({
     },
     props: { PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' } },
     url: '<hosted sign-in page>?state=<state>',
-    account: 'has an authenticator app set up, so the sign-in asks for its code',
+    account:
+      'has an authenticator app set up, so the sign-in asks for its code; the client secret of the Google client is saved in the server settings, and the provider lists the callback address of the server',
   },
   mocksFrom: ['hosted-landing.helpers.ts', 'enrollment-contract.helpers.ts', 'hosted-login-landing.spec.ts'],
   mocks: async (page, config) => {

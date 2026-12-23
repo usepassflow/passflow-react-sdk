@@ -22,17 +22,17 @@ catalogueEntry({
   surface: 'hosted',
   family: 'hosted',
   description:
-    'A person signs in with a password and then reloads the second-factor screen, or goes back from it. The unfinished sign-in is gone, so the form shows again, with prompt=login in the address: an older session cannot finish it. An emailed code works the same way.',
+    'A person who is still signed in as someone else signs in with a password, and then reloads the second-factor screen or goes back from it. The unfinished sign-in is gone and the form shows again, with prompt=login in the address, so the older session does not finish it.',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#choose-another-second-factor',
   config: {
     app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } },
     props: HOSTED_SESSION_PROPS,
-    url: '<server>/web/signin?appid=<app-id>',
-    account: `has an authenticator app set up; ${HOSTED_SESSION_SERVER}`,
+    url: '<server>/web/signin?appid=<app-id>&prompt=login',
+    account: `has a live hosted session of another account in this browser, and an authenticator app set up; ${HOSTED_SESSION_SERVER}`,
   },
   mocksFrom: ['hosted-page.helpers.ts', 'hosted-page-steps.spec.ts', 'enrollment-contract.helpers.ts'],
   mocks: async (page, config) => {
-    server = await hostedSession(page, config.app);
+    server = await hostedSession(page, config.app, 'previous-person');
     logins = await answerPosts(page, '/auth/login', factor);
     await totpWithoutDeviceTrust(page);
   },
@@ -40,7 +40,7 @@ catalogueEntry({
     {
       title: 'Sign in with email and password',
       run: async (page) => {
-        await page.goto(address('/signin'));
+        await page.goto(address('/signin', { prompt: 'login' }));
         await signInWithPassword(page);
         await expectFactor(page);
       },
@@ -50,6 +50,8 @@ catalogueEntry({
       run: async (page) => {
         await page.reload();
         await expectPrompt(page);
+        // The older session is live all the while.
+        expect(server.state.account).toBe('previous-person');
         await expectNoTokenKept(page);
       },
     },
@@ -77,6 +79,7 @@ catalogueEntry({
         // The second-factor screen itself says so: the sign-in ends where it was finished.
         await expect(page.getByText("You're signed in", { exact: true })).toBeVisible();
         expect(logins).toHaveLength(3);
+        expect(server.state.account).toBe('new-person');
         // The code goes with the proof of the first factor, which only this tab's memory held.
         expect(server.requests(factorPaths.totp).map((code) => code.headers())).toEqual([
           expect.objectContaining({ 'x-passflow-csrf': '1', authorization: `Bearer ${factor.tfa_token}` }),

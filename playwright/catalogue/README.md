@@ -36,7 +36,14 @@ catalogueEntry({
   family: 'sign-in',
   description: 'One line in plain words: what the user does and what happens.',
   docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works', // the section that describes the flow
-  config: { app: { auth_strategies: [/* … */] }, props: { PassflowFlow: { pathPrefix: '/web' } } },
+  config: {
+    app: {
+      auth_strategies: [
+        /* … */
+      ],
+    },
+    props: { PassflowFlow: { pathPrefix: '/web' } },
+  },
   mocksFrom: ['signin.spec.ts'], // the specs and helpers the mocks come from
   mocks: async (page, config) => {
     logins = await answerPosts(page, '/auth/login', answer); // the bodies sent, for the last step to check
@@ -54,16 +61,16 @@ catalogueEntry({
 });
 ```
 
-| Entry to copy | For |
-|---|---|
-| `sign-in/signin-email-password` | a form in an app |
-| `sign-in/signin-magic-link-other-browser` | a second browser |
-| `federated/federated-google-redirect` | a redirect to a provider, and SSO |
-| `second-factor/2fa-totp` | a second factor |
-| `hosted/device-consent` | a hosted page |
-| `hosted/hosted-session-signin` | the hosted login with its cookie session |
-| `push/hosted-push-enrolment` | push approvals |
-| `reference/ref-cli-copy-paste-code` | a page only the server can show |
+| Entry to copy                             | For                                      |
+| ----------------------------------------- | ---------------------------------------- |
+| `sign-in/signin-email-password`           | a form in an app                         |
+| `sign-in/signin-magic-link-other-browser` | a second browser                         |
+| `federated/federated-google-redirect`     | a redirect to a provider, and SSO        |
+| `second-factor/2fa-totp`                  | a second factor                          |
+| `hosted/device-consent`                   | a hosted page                            |
+| `hosted/hosted-session-signin`            | the hosted login with its cookie session |
+| `push/hosted-push-enrolment`              | push approvals                           |
+| `reference/ref-cli-copy-paste-code`       | a page only the server can show          |
 
 Then run `pnpm catalogue:run '/<id>\.catalogue'` twice, look at every screenshot, and run `pnpm test:unit`,
 `pnpm exec tsc` and `pnpm catalogue:docs`.
