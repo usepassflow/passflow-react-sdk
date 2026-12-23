@@ -83,16 +83,19 @@ export const LoginClaimReceives: FC<{ claims: LoginClaim[] }> = ({ claims }) => 
   );
 };
 
-/** Why the approving buttons are disabled. The screen that owns those buttons owns the id and describes them by it. */
-export const LoginNoScopeHint: FC<{ id: string }> = ({ id }) => (
-  <p id={id} className='passflow-login-screen-hint' data-testid='scope-none-hint'>
-    Turn on at least one permission to continue.
+/**
+ * Why the approving buttons are disabled. The screen that owns those buttons owns the id and describes them by it.
+ * Keep it rendered and switch `shown`: a screen reader announces only a text that arrives in a region already there.
+ */
+export const LoginNoScopeHint: FC<{ id: string; shown: boolean }> = ({ id, shown }) => (
+  <p id={id} className='passflow-login-screen-hint' role='status' data-testid='scope-none-hint'>
+    {shown ? 'Turn on at least one permission to continue.' : null}
   </p>
 );
 
 /**
  * The device screens' scopes: the "Access it will get" label, one switch row per scope with its claims, the claims
- * released whatever the switches say, and the hint while no scope is on. With `scopes: []` only the receives list
+ * released whatever the switches say, and the hint, empty until no scope is on. With `scopes: []` only the receives list
  * renders.
  */
 export const LoginScopeChoices: FC<LoginScopeChoicesProps> = ({
@@ -125,7 +128,7 @@ export const LoginScopeChoices: FC<LoginScopeChoicesProps> = ({
         </>
       ) : null}
       <LoginClaimReceives claims={receives ?? []} />
-      {noScopeOn ? <LoginNoScopeHint id={noScopeHintId ?? fallbackHintId} /> : null}
+      <LoginNoScopeHint id={noScopeHintId ?? fallbackHintId} shown={noScopeOn} />
     </div>
   );
 };

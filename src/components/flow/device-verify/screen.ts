@@ -48,7 +48,7 @@ const deviceChoices = (device: UseDeviceVerifyProps, busy: boolean): LoginScopeC
 
   const access = readAccessScopes(info.scopes, info.scope_metadata) ?? [];
   const rows = access.map(({ scope }) => scope);
-  const receives = claimsReceived(claims, rows, grantedScopes);
+  const receives = claimsReceived(claims, rows, grantedScopes, usable(info.resources, readResource));
   if (!access.length && !receives) return undefined;
 
   return {
@@ -165,32 +165,6 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
     };
   }
 
-  if (device.info.mode === 'passkey') {
-    // Nothing starts on its own while a vendor check must answer first: the user starts the passkey.
-    const waitsForUser = device.status === 'ready' && !device.error && waitsForVendorCheck(device.info);
-    const working = (device.status === 'ready' || device.status === 'working') && !device.error && !waitsForUser;
-    return {
-      chrome: {
-        title: `Sign in to ${device.info.app_name}`,
-        subtitle: 'Use your passkey to finish signing in.',
-      },
-      state: {
-        kind: 'passkey-progress',
-        working,
-        ...(waitsForUser && { onAction: () => void device.confirmWithPasskey() }),
-        message: device.error
-          ? 'Sign-in stopped.'
-          : waitsForUser
-            ? 'Complete the check below, then continue with your passkey.'
-            : 'Waiting for your passkey…',
-        error: device.error?.message,
-        recoverable: device.error?.isRecoverable,
-        testId: 'device-auto-passkey',
-        onRetry: device.error?.isRecoverable ? () => void device.confirmWithPasskey() : undefined,
-      },
-    };
-  }
-
   const busy = device.status === 'working';
   const authenticated = device.isAuthenticated || device.status === 'signed_in';
   const methods = getDeviceLoginMethods(device);
@@ -265,6 +239,32 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
         actionTestId: 'device-confirm',
         codeTestId: 'device-consent-user-code',
         onApprove: () => void device.approve(),
+      },
+    };
+  }
+
+  if (device.info.mode === 'passkey') {
+    // Nothing starts on its own while a vendor check must answer first: the user starts the passkey.
+    const waitsForUser = device.status === 'ready' && !device.error && waitsForVendorCheck(device.info);
+    const working = (device.status === 'ready' || device.status === 'working') && !device.error && !waitsForUser;
+    return {
+      chrome: {
+        title: `Sign in to ${device.info.app_name}`,
+        subtitle: 'Use your passkey to finish signing in.',
+      },
+      state: {
+        kind: 'passkey-progress',
+        working,
+        ...(waitsForUser && { onAction: () => void device.confirmWithPasskey() }),
+        message: device.error
+          ? 'Sign-in stopped.'
+          : waitsForUser
+            ? 'Complete the check below, then continue with your passkey.'
+            : 'Waiting for your passkey…',
+        error: device.error?.message,
+        recoverable: device.error?.isRecoverable,
+        testId: 'device-auto-passkey',
+        onRetry: device.error?.isRecoverable ? () => void device.confirmWithPasskey() : undefined,
       },
     };
   }

@@ -64,19 +64,40 @@ const labelOf = (sameEntry: readonly ClaimDisclosure[], name: string, onScopes: 
     ? tenantsLabel(onScopes)
     : (sameEntry.find((claim) => claim.kind === 'custom' && claim.description)?.description ?? name);
 
-/** One line per entry, in server order. */
-const toLines = (claims: readonly ClaimDisclosure[], onScopes: readonly string[]): ClaimLine[] | undefined => {
+/** What the page knows of a resource: its address, and its name when the server gives one. */
+type NamedResource = { uri: string; name?: string };
+
+/** A resource by its name, or by its address when it has no name or shares it with another. */
+const resourceLabel = (uri: string, resources: readonly NamedResource[]): string => {
+  const name = resources.find((resource) => resource.uri === uri)?.name;
+  return name && resources.filter((resource) => resource.name === name).length === 1 ? name : uri;
+};
+
+/** One line per entry, in server order. A label that repeats also names the claim's resource. */
+const toLines = (
+  claims: readonly ClaimDisclosure[],
+  onScopes: readonly string[],
+  resources: readonly NamedResource[] = [],
+): ClaimLine[] | undefined => {
   const lines = claims
     .filter((claim, index) => claims.findIndex(({ entry }) => entry === claim.entry) === index)
-    .map(({ entry, name }) => ({
+    .map(({ entry, name, resource }) => ({
       entry,
+      resource,
       label: labelOf(
         claims.filter((claim) => claim.entry === entry),
         name,
         onScopes,
       ),
     }));
-  return lines.length > 0 ? lines : undefined;
+  if (lines.length === 0) return undefined;
+  return lines.map(({ entry, label, resource }) => ({
+    entry,
+    label:
+      resource && lines.filter((line) => line.label === label).length > 1
+        ? `${label} (for ${resourceLabel(resource, resources)})`
+        : label,
+  }));
 };
 
 /** The claims listed under one scope's row, on or off (the UI hides them while it is off). Undefined when none. */
@@ -91,12 +112,14 @@ export const claimsReceived = (
   claims: readonly ClaimDisclosure[],
   rowScopes: readonly string[],
   onScopes: readonly string[],
+  resources?: readonly NamedResource[],
 ): ClaimLine[] | undefined =>
   toLines(
     claims.filter(
       (claim) => isReleased(claim, onScopes) && !(claim.kind === 'scope' && claim.scope && rowScopes.includes(claim.scope)),
     ),
     onScopes,
+    resources,
   );
 
 /** The entries of the claims the token carries with these scopes on. A membership list: it may repeat an entry. */

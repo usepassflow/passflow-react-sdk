@@ -715,6 +715,7 @@ Where a claim is listed:
 - Every other claim (access lists, claims a sign-in hook or module adds, and any kind the page does not know) is listed under "This app will receive".
 - A `kind: 'scope'` claim whose scope is granted but has no row on the page (for example a required scope the server leaves out of `scope_metadata`) is also listed under "This app will receive".
 - A custom claim shows its description when it has one, else its name. Other claims show their name.
+- When two lines under "This app will receive" would read the same, a resource's line also names the resource: "email (for Notes API)". A resource with no name, or with the same name as another, shows its address.
 - An access list's `tenants` claim says which tenants the app gets with the scopes that are on: "Only these tenants: <id>, <id>" when only `tenant:<id>` scopes are on, else "All your tenants", so turning off the last tenant scope widens it to all.
 - The same claim can be listed twice, under its scope and under "This app will receive". No claim has its own switch.
 
@@ -724,7 +725,9 @@ In consent and full-login modes the device page has a switch per requested scope
 
 Passkey mode (`mode: 'passkey'`) shows no switches and no claims, and its approval grants every requested scope.
 
-The consent-mode one-tap **Approve** and **Approve with a Passkey** stop once the person is signed in when sign-in (or the second factor) returns a claim the page did not show, or when the server requires a scope the person turned off. The page then shows the full list and waits for **Approve**.
+The consent-mode one-tap **Approve** and **Approve with a Passkey** stop once the person is signed in when sign-in (or the second factor) returns a claim the page did not show, or when the server requires a scope the person turned off. They also stop when the answer has no `claims` list. The page then shows the full list and waits for **Approve**.
+
+If you render `LoginScreen` yourself: since 0.61.0 the `scopes` field of `LoginScreenNotice` (exported as `LoginScreenNoticeProps`) and `LoginDeviceApprovalState` is named `choices` and takes a `LoginScopeChoicesProps`, which holds the same scopes with their switches and claims.
 
 ### Google sign-in with the browser's account picker
 
