@@ -1,0 +1,60 @@
+import { serveApp } from '../../../catalogue/mocks';
+import { catalogueEntry } from '../../../catalogue/runner';
+import { expect } from '../../../fixture';
+import { expectSignedIn, tokens } from '../../email-verification.helpers';
+import { complete, fallback, openForm, setupNative, start } from '../../google-native.helpers';
+import settings from '../../responses/app-settings-google-native.json';
+
+const answer = tokens();
+let native: Awaited<ReturnType<typeof setupNative>>;
+
+catalogueEntry({
+  id: 'federated-google-native',
+  title: 'Sign in with Google without leaving the page (FedCM)',
+  surface: 'sdk',
+  family: 'federated',
+  description:
+    'A click on the Google button opens the account picker of the browser over the page, and the user is signed in with no redirect to Google. The picker is part of the browser, so the screenshots show only the page behind it.',
+  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#native-sign-in-in-an-app-built-with-the-sdks',
+  config: {
+    app: { auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }], pkce_enabled: false },
+    server: { federated: { google: { key: '<google-client-id>' } } },
+    props: { PassflowFlow: { pathPrefix: '/web' } },
+  },
+  mocksFrom: ['google-native.helpers.ts', 'google-native.spec.ts'],
+  mocks: async (page, config) => {
+    native = await setupNative(page, { onlyGoogle: true, behaviour: 'hold' });
+    await serveApp(page, config.app, { google: settings.google });
+  },
+  steps: [
+    {
+      title: 'Open the sign-in form',
+      run: async (page) => {
+        await openForm(page);
+        await expect(page.getByRole('button', { name: /google/i })).toBeEnabled();
+        expect(native.calls).toEqual([]);
+      },
+    },
+    {
+      title: 'Choose Google and wait for the account picker',
+      run: async (page) => {
+        await page.getByRole('button', { name: /google/i }).click();
+        await expect
+          .poll(() => native.calls)
+          .toMatchObject([{ mode: 'active', mediation: 'required', configURL: settings.google.fedcm_active_config_url }]);
+        await expect(page.locator('button[aria-busy="true"]')).toBeVisible();
+        expect(native.count(start)).toBe(1);
+        expect(native.count(complete)).toBe(0);
+      },
+    },
+    {
+      title: 'Pick the account and be signed in',
+      run: async (page) => {
+        await page.evaluate(() => window.__fedcm.release?.());
+        await expectSignedIn(page, answer);
+        expect(native.count(complete)).toBe(1);
+        expect(native.count(fallback)).toBe(0);
+      },
+    },
+  ],
+});
