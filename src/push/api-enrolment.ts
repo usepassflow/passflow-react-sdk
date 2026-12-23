@@ -1,4 +1,4 @@
-import { type Passflow, parseUpgradeChallenge } from '@passflow/core';
+import { type Passflow, parseUpgradeChallenge, type UpgradeChallenge } from '@passflow/core';
 import type { DeviceProofSigner } from './core-bridge';
 import { hostedPushRequest, type PushHttpAnswer, pushErrorId, pushRequest } from './transport';
 
@@ -44,7 +44,8 @@ export const readVapidKey = async (passflow: Passflow): Promise<string | undefin
 
 export type PushEnrolResult =
   | { kind: 'enrolled' }
-  | { kind: 'step-up'; acrValues: string; maxAge: number }
+  /** `challenge` is the server's own, with a hosted session only: its factor list and its fresh sign-in mark count. */
+  | { kind: 'step-up'; acrValues: string; maxAge: number; challenge?: UpgradeChallenge }
   | { kind: 'cannot-enrol' }
   | { kind: 'not-enabled' }
   | { kind: 'email-required' }
@@ -56,20 +57,21 @@ export type PushEnrolResult =
 const challengeOf = (answer: PushHttpAnswer) =>
   parseUpgradeChallenge(answer.status, (name) => answer.headers?.get(name), answer.body);
 
-const stepUpFrom = (answer: PushHttpAnswer): PushEnrolResult => {
+const stepUpFrom = (answer: PushHttpAnswer, hosted: boolean): PushEnrolResult => {
   const challenge = challengeOf(answer);
   return {
     kind: 'step-up',
     acrValues: challenge?.acrValues ?? DEFAULT_STEP_UP_ACR,
     maxAge: challenge?.maxAge ?? DEFAULT_STEP_UP_MAX_AGE,
+    ...(hosted && challenge && { challenge }),
   };
 };
 
 const resultOf = (answer: PushHttpAnswer, hosted: boolean): PushEnrolResult => {
   if (answer.status === 204 || answer.status === 200) return { kind: 'enrolled' };
-  if (hosted && challengeOf(answer)) return stepUpFrom(answer);
+  if (hosted && challengeOf(answer)) return stepUpFrom(answer, hosted);
   const errorId = pushErrorId(answer);
-  if (answer.status === 403 && errorId === ERROR_STEP_UP_REQUIRED) return stepUpFrom(answer);
+  if (answer.status === 403 && errorId === ERROR_STEP_UP_REQUIRED) return stepUpFrom(answer, hosted);
   if (errorId && CANNOT_ENROL_ERRORS.has(errorId)) return { kind: 'cannot-enrol' };
   if (errorId === ERROR_METHOD_NOT_ENABLED || errorId === ERROR_NOT_CONFIGURED || answer.status === 501) {
     return { kind: 'not-enabled' };

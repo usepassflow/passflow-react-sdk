@@ -1,14 +1,16 @@
 import { useCallback, useContext } from 'react';
 import { PassflowContext, useSearchSource } from '@/context';
-import { signInSearch, withPromptLogin } from '@/utils';
+import { leaveSearch } from '@/utils';
 import { useNavigation } from './use-navigation';
+import { usePassflow } from './use-passflow';
 
 /**
  * Goes to the sign-in form after a step was left or lost. `search` is what the exit keeps on a page that does not judge
  * the hosted session. On one that does, the form gets `prompt=login`: without it an older live session would finish
- * the sign-in the person gave up, as somebody else.
+ * the sign-in the person gave up, as somebody else. A second factor still owed is given up with it.
  */
 export const useLeaveStep = (signInPath: string) => {
+  const passflow = usePassflow();
   const { navigate } = useNavigation();
   const searchSource = useSearchSource();
   const hosted = useContext(PassflowContext)?.hosted;
@@ -22,13 +24,11 @@ export const useLeaveStep = (signInPath: string) => {
         navigate({ to: signInPath, search });
         return;
       }
+      passflow.twoFactor.clearPartialAuthState();
       clearLanding?.();
       if (issuedAddress) issuedAddress.current = undefined;
-      const kept = new URLSearchParams(signInSearch(searchSource.read()));
-      kept.delete('error');
-      kept.delete('message');
-      navigate({ to: signInPath, search: withPromptLogin(kept.toString()) });
+      navigate({ to: signInPath, search: leaveSearch(searchSource.read()) });
     },
-    [judgesSession, clearLanding, issuedAddress, navigate, searchSource, signInPath],
+    [passflow, judgesSession, clearLanding, issuedAddress, navigate, searchSource, signInPath],
   );
 };

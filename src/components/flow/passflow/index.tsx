@@ -376,6 +376,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
           numInputs={6}
           shouldAutoFocus
           signUpPath={paths.signup}
+          signInPath={paths.signin}
           twoFactorVerifyPath={paths.two_factor_verify}
         />
       );

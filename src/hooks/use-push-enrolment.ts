@@ -1,4 +1,4 @@
-import type { Passflow, TwoFactorTrustedDevice } from '@passflow/core';
+import { type Passflow, type TwoFactorTrustedDevice, UpgradeSessionChangedError } from '@passflow/core';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AuthContext } from '@/context/auth-context';
 import { enrolPush, type PushEnrolResult, readVapidKey, turnOffDevicePush } from '@/push/api-enrolment';
@@ -204,8 +204,12 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
       const sign = getDeviceProofSigner(passflow);
       let result = await enrolPush(passflow, subscription, key, sign);
       if (result.kind === 'step-up') {
-        const settled = await elevate({ acrValues: result.acrValues, maxAge: result.maxAge }).catch(() => null);
-        if (settled?.status !== 'success') return setStatus({ kind: 'step-up' });
+        const { acrValues, maxAge, challenge } = result;
+        const settled = await elevate({ acrValues, maxAge, challenge }).catch((error: unknown) => error);
+        if (settled instanceof UpgradeSessionChangedError) {
+          return setStatus({ kind: 'error', message: personChangedMessage, canRetry: false });
+        }
+        if ((settled as { status?: string } | null)?.status !== 'success') return setStatus({ kind: 'step-up' });
         result = await enrolPush(passflow, subscription, key, sign);
         if (result.kind === 'step-up') return setStatus({ kind: 'step-up' });
       }
@@ -218,11 +222,15 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
 
   const turnOffHere = useCallback(async () => {
     setStatus({ kind: 'enrolled', turningOff: true });
-    // A step-up can't open before the session is read.
-    if (passflow.hostedSession?.state.status === 'loading') await passflow.hostedSession.refresh();
+    // Before the lookup, which can open a step-up, and again before the write.
+    const isRefused = async () => {
+      const refusal = await refusalOf(passflow, shownTo.current);
+      if (refusal) setStatus({ kind: 'enrolled', ...refusal });
+      return refusal !== undefined;
+    };
+    if (await isRefused()) return;
     const devices = await passflow.getTrustedDevices().catch(() => undefined);
-    const refusal = await refusalOf(passflow, shownTo.current);
-    if (refusal) return setStatus({ kind: 'enrolled', ...refusal });
+    if (await isRefused()) return;
     if (!devices) return setStatus({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed });
     const current = devices.find((device) => device.current);
     if (current?.push_approval && !(await removePush(passflow, current.id))) {

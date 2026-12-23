@@ -851,10 +851,10 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
 
   const elevate = useCallback(
     async (options?: UpgradeElevateOptions): Promise<UpgradeSettledState | null> => {
-      const requested = statedBar(options);
+      const requested = statedBar(options?.challenge ?? options);
       const waiter: Waiter = requested === undefined ? { kind: 'imperative' } : { kind: 'imperative', requested };
       try {
-        await upgradeFacade.elevate(imperativeChallenge(options), waiter);
+        await upgradeFacade.elevate(options?.challenge ?? imperativeChallenge(options), waiter);
         return { status: 'success' };
       } catch (error) {
         const sessionChange = passflow.hostedSession && sessionChangeOf(error);

@@ -723,9 +723,9 @@ Where a claim is listed:
 
 In consent and full-login modes the device page has a switch per requested scope; every scope starts on and a required scope cannot be turned off. After sign-in, the server's `required_scopes` decides which scopes are required. With every scope off, **Allow** and **Approve** are disabled with "Turn on at least one permission to continue." The full-login **Sign In** stays enabled: signing in approves nothing, and the approval screen after it applies the rule.
 
-Passkey mode (`mode: 'passkey'`) shows no switches and no claims, and its approval grants every requested scope.
+Passkey mode (`mode: 'passkey'`) shows no switches and no claims, and its approval grants every requested scope, unless it stops as described next.
 
-The consent-mode one-tap **Approve** and **Approve with a Passkey** stop once the person is signed in when sign-in (or the second factor) returns a claim the page did not show, or when the server requires a scope the person turned off. They also stop when the answer has no `claims` list. The page then shows the full list and waits for **Approve**.
+The consent-mode one-tap **Approve** and **Approve with a Passkey**, and the passkey of passkey mode, stop once the person is signed in when sign-in (or the second factor) returns a claim the page did not show, or when the server requires a scope the person turned off. They also stop when the answer has no `claims` list. The page then shows the full list, with the scope switches, and waits for **Approve**.
 
 If you render `LoginScreen` yourself: since 0.61.0 the `scopes` field of `LoginScreenNotice` (exported as `LoginScreenNoticeProps`) and `LoginDeviceApprovalState` is named `choices` and takes a `LoginScopeChoicesProps`, which holds the same scopes with their switches and claims.
 

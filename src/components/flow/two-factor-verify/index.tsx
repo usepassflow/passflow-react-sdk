@@ -1,6 +1,6 @@
 import type { TwoFactorChallengeResponse } from '@passflow/core';
 import type { FC } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import {
   TwoFactorPasskeyForm,
@@ -11,7 +11,7 @@ import {
 } from '@/components/form/two-factor-verify';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
 import { LoginScreen } from '@/components/ui';
-import { routes, useSearchSource } from '@/context';
+import { PassflowContext, routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { type TwoFactorSignInMethod, usePassflow, useSignInEnding } from '@/hooks';
 import { useAppSettings } from '@/hooks/use-app-settings';
@@ -51,6 +51,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
   const { ending, retry, finishSignIn } = useSignInEnding();
   const searchSource = useSearchSource();
   const leaveStep = useLeaveStep(signInPath);
+  const hosted = useContext(PassflowContext)?.hosted;
   // Read once: a screen must not blank when core's 5 minute pending state expires under it.
   const [pendingOnLanding] = useState(() => passflow.isTwoFactorVerificationRequired());
 
@@ -63,6 +64,8 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
     // `hasFollowedOIDCRedirect`.
     if (hasFollowedOIDCRedirect()) return;
 
+    // A landing that owed this factor is over: settings that waited for it can apply.
+    hosted?.clearLanding();
     try {
       // With nowhere to go the user stays: the screen is already the finished one, which says they are signed in.
       // With a hosted session the app's default is not used, and a failed read must not stop the end of the sign-in.

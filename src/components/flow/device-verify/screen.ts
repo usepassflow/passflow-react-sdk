@@ -39,12 +39,12 @@ const toCredentialsError = (error: DeviceError | null): AuthUiError | null => {
 };
 
 /**
- * The scope switches with their claims, and the claims released whatever the switches say. Passkey mode shows no
- * choices. Undefined when there is neither a scope nor a claim to show.
+ * The scope switches with their claims, and the claims released whatever the switches say. Passkey mode shows them only
+ * while it waits for Approve. Undefined when there is neither a scope nor a claim to show.
  */
 const deviceChoices = (device: UseDeviceVerifyProps, busy: boolean): LoginScopeChoicesProps | undefined => {
   const { info, claims, grantedScopes } = device;
-  if (!info || info.mode === 'passkey') return undefined;
+  if (!info || (info.mode === 'passkey' && !device.awaitsApproval)) return undefined;
 
   const access = readAccessScopes(info.scopes, info.scope_metadata) ?? [];
   const rows = access.map(({ scope }) => scope);

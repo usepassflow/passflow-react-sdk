@@ -49,7 +49,7 @@ import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { authRedirectErrorMessage, passwordlessSignInFailedMessage } from '@/utils/auth-error';
 import { submitFormPost } from '@/utils/form-post';
 import { startScopes } from '@/utils/hand-off';
-import { withPromptLogin } from '@/utils/hosted-entry';
+import { leaveSearch } from '@/utils/hosted-entry';
 import { startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
 import { isSignInPage } from '@/utils/is-sign-in-page';
 import {
@@ -1485,10 +1485,10 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // session loads that form anew, to come back to this page. The invitation, if any, is in this page's address.
   const signInForStepUp = useCallback(() => {
     if (passflow.hostedSession) {
-      const search = new URLSearchParams(signInSearch(addressBarSearch.read()));
+      const search = new URLSearchParams(leaveSearch(addressBarSearch.read()));
       search.delete('invite_token');
       search.set('redirectto', window.location.href);
-      window.location.assign(`${flowSignInPath ?? routes.signin.path}${withPromptLogin(search.toString())}`);
+      window.location.assign(`${flowSignInPath ?? routes.signin.path}?${search}`);
     } else if (flowSignInPath) navigate({ to: flowSignInPath });
     else void startHostedSignIn(passflow).catch(() => undefined);
   }, [flowSignInPath, navigate, passflow]);

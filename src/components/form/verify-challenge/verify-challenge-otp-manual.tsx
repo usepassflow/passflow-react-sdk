@@ -12,6 +12,7 @@ import { followParentAnswer } from '@/components/provider/passflow-provider';
 import { AntiBotCheck, Button, FieldOtp, Icon } from '@/components/ui';
 import { PassflowContext } from '@/context';
 import { useAntiBot, useAppSettings, useNavigation, usePasswordlessComplete, useSignIn, useSignInEnding } from '@/hooks';
+import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { authRedirectErrorMessage, useUrlParams } from '@/utils';
 import { Wrapper } from '../wrapper';
@@ -28,6 +29,7 @@ type VerifyChallengeOTPManualProps = {
   numInputs: number;
   shouldAutoFocus: boolean;
   signUpPath: string;
+  signInPath: string;
   successAuthRedirect?: string;
   twoFactorVerifyPath?: string;
 };
@@ -47,6 +49,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   shouldAutoFocus,
   successAuthRedirect,
   signUpPath,
+  signInPath,
   twoFactorVerifyPath,
 }) => {
   const routeToSecondFactor = useSecondFactorRoute(twoFactorVerifyPath);
@@ -62,6 +65,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   const { get, set } = useUrlParams();
   const otpId = useId();
   const context = useContext(PassflowContext);
+  const leaveStep = useLeaveStep(signInPath);
   const otpErrorId = `${otpId}-error`;
 
   const onChangeOTP = (value: string) => setValueOTP(value);
@@ -112,7 +116,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
-  const onClickNavigateBack = () => navigate({ to: signUpPath });
+  const onClickNavigateBack = () => (context?.hosted?.pageSession ? leaveStep() : navigate({ to: signUpPath }));
 
   return (
     <Wrapper

@@ -415,7 +415,10 @@ const SignInFormScreen: FC<TSignIn> = ({
 
   // The emailed code answers like a sign-in: the same 2FA, OIDC and redirect path follows.
   const verifyEmailCode = async (code: string) => {
-    if (await emailCode.verify(code)) await completeAuthentication();
+    if (!(await emailCode.verify(code))) return;
+    // The code is spent: the way back to this screen must not open it again.
+    hosted?.clearLanding();
+    await completeAuthentication();
   };
 
   const resendEmailCode = async () => {
@@ -511,7 +514,7 @@ const SignInFormScreen: FC<TSignIn> = ({
             kind: 'status',
             tone: 'info',
             message: step.message,
-            primaryAction: { label: 'Back to sign in', onClick: emailCode.cancel },
+            primaryAction: { label: 'Back to sign in', onClick: leaveEmailCode },
           };
 
     return (

@@ -24,16 +24,20 @@ export const readAuthLevel = (passflow: Pick<Passflow, 'isAuthenticated' | 'getP
   return authLevelFromAcr((token as { acr?: unknown } | undefined)?.acr);
 };
 
+type Snapshot = { passflow: Passflow; level: AuthLevel };
+
 /** The current session's sign-in strength. Re-renders on sign-in, sign-up, refresh (including step-up), sign-out and session expiry. */
 export const useAuthLevel = (): AuthLevel => {
   const passflow = usePassflow();
   const hydrated = useHydrated();
-  const [level, setLevel] = useState<AuthLevel>(() => readAuthLevel(passflow));
+  const [snapshot, setSnapshot] = useState<Snapshot>(() => ({ passflow, level: readAuthLevel(passflow) }));
 
   useEffect(() => {
     const update = () => {
-      const next = readAuthLevel(passflow);
-      setLevel((current) => (current.value === next.value ? current : next));
+      const level = readAuthLevel(passflow);
+      setSnapshot((current) =>
+        current.passflow === passflow && current.level.value === level.value ? current : { passflow, level },
+      );
     };
     // The session may have changed between the first render and this subscription.
     update();
@@ -42,5 +46,7 @@ export const useAuthLevel = (): AuthLevel => {
     return () => passflow.unsubscribe(subscriber, LEVEL_EVENTS);
   }, [passflow]);
 
-  return hydrated ? level : NONE;
+  if (!hydrated) return NONE;
+  // With a hosted session a replaced instance's level is not shown until the effect runs: the current one is read.
+  return passflow.hostedSession && snapshot.passflow !== passflow ? readAuthLevel(passflow) : snapshot.level;
 };
