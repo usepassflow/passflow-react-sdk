@@ -1,0 +1,63 @@
+import { codeSignIn, serveApp } from '../../../catalogue/mocks';
+import { catalogueEntry } from '../../../catalogue/runner';
+import { expect } from '../../../fixture';
+import { expectSignedIn } from '../../email-verification.helpers';
+import { OTP, tokens } from '../../passwordless-approval.helpers';
+
+const answer = tokens();
+let sent: Awaited<ReturnType<typeof codeSignIn>>;
+
+catalogueEntry({
+  id: 'signup-email-otp',
+  title: 'Sign up with an emailed code',
+  surface: 'sdk',
+  family: 'sign-up',
+  description:
+    'A new user types only an email and asks for a code. Passflow emails six digits, and typing them creates the account and signs the user in.',
+  docs: 'https://docs.usepassflow.com/guides/authentication/email-one-time-code#step-1-turn-on-the-email-code',
+  config: {
+    app: {
+      auth_strategies: [
+        { type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } },
+        { type: 'internal', strategy: { identity: 'email', challenge: 'otp', transport: 'email' } },
+      ],
+      registration_allowed: true,
+      passwordless_registration_allowed: true,
+      redirect_urls: ['<app-address>'],
+    },
+    props: { PassflowFlow: { pathPrefix: '/web' } },
+  },
+  mocksFrom: ['passwordless-approval.helpers.ts', 'signup.spec.ts', 'validate.spec.ts'],
+  mocks: async (page, config) => {
+    sent = await codeSignIn(page, answer);
+    await serveApp(page, config.app);
+  },
+  steps: [
+    {
+      title: 'Open the sign-up form',
+      run: async (page) => {
+        await page.goto('/web/signup');
+        await expect(page.getByRole('button', { name: 'Sign Up with email code', exact: true })).toBeVisible();
+      },
+    },
+    {
+      title: 'Ask for a code by email',
+      run: async (page) => {
+        await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
+        await page.getByRole('button', { name: 'Sign Up with email code', exact: true }).click();
+        await expect(page.getByText('Verify your email', { exact: true })).toBeVisible();
+        await expect(page.getByText('We sent a code to your email address', { exact: true })).toBeVisible();
+        await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
+        expect(sent.starts).toEqual([expect.objectContaining({ email: 'mailbox@example.com', challenge_type: 'otp' })]);
+      },
+    },
+    {
+      title: 'Type the code from the email, signed in',
+      run: async (page) => {
+        await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially(OTP);
+        await expectSignedIn(page, answer);
+        expect(sent.completes).toEqual([expect.objectContaining({ challenge_id: 'code-row', otp: OTP })]);
+      },
+    },
+  ],
+});
