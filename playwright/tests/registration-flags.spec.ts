@@ -1,4 +1,3 @@
-// REGRESSION: sign-up ignored the app's registration flags — Fixed in /dev:fix session dev-fix-20261211-222241-fe765114
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 /* eslint-disable quotes */
@@ -29,6 +28,51 @@ test('registration_allowed:false shows a closed note on sign-up instead of the f
   await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Sign Up with a Passkey' })).toHaveCount(0);
 });
+
+const passwordlessOnly = {
+  ...appSettings,
+  registration_allowed: true,
+  passwordless_registration_allowed: false,
+  force_passwordless_login: false,
+  auth_strategies: appSettings.auth_strategies.filter(
+    ({ strategy }) => !('challenge' in strategy) || strategy.challenge !== 'password',
+  ),
+};
+
+test('passwordless-only apps can keep sign-in but close sign-up', async ({ page }) => {
+  await mockSettings(page, passwordlessOnly);
+  await page.goto('http://localhost:5173/web/signin');
+  await expect(page.getByRole('button', { name: 'Sign In with a Passkey' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign Up' })).toHaveCount(0);
+
+  await page.goto('http://localhost:5173/web/signup');
+  await expect(page.getByText('This app does not create new accounts.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign In' })).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Sign Up/i })).toHaveCount(0);
+  await expect(page.locator('form')).toHaveCount(0);
+});
+
+test('a social provider keeps sign-up open on its own', async ({ page }) => {
+  await mockSettings(page, {
+    ...passwordlessOnly,
+    auth_strategies: [...passwordlessOnly.auth_strategies, { type: 'fim', strategy: { fim_type: 'google' } }],
+  });
+  await page.goto('http://localhost:5173/web/signup');
+  await expect(page.getByRole('button', { name: /google/i })).toBeVisible();
+  await expect(page.getByText('This app does not create new accounts')).toHaveCount(0);
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /passkey|email link|sms code|^sign up$/i })).toHaveCount(0);
+});
+
+for (const flag of [true, undefined]) {
+  test(`passwordless sign-up stays open with passwordless_registration_allowed: ${flag}`, async ({ page }) => {
+    await mockSettings(page, { ...passwordlessOnly, passwordless_registration_allowed: flag });
+    await page.goto('http://localhost:5173/web/signup');
+    await expect(page.getByRole('button', { name: 'Sign Up with a Passkey' })).toBeVisible();
+    await expect(page.getByText('This app does not create new accounts')).toHaveCount(0);
+  });
+}
 
 test('passwordless_registration_allowed:false offers only password sign-up', async ({ page }) => {
   await mockSettings(page, {
@@ -65,9 +109,7 @@ test('missing registration flags show the normal sign-up form', async ({ page })
   await expect(page.getByText('This app does not create new accounts')).toHaveCount(0);
 });
 
-test('passwordless_registration_allowed:false with force_passwordless_login keeps password sign-up only', async ({
-  page,
-}) => {
+test('passwordless_registration_allowed:false with force_passwordless_login keeps password sign-up only', async ({ page }) => {
   await mockSettings(page, {
     ...appSettings,
     passwordless_registration_allowed: false,

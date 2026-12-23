@@ -3,8 +3,8 @@ import { useEffect, useRef } from 'react';
 import { cn } from '@/utils';
 import { Button } from '../button';
 import { Icon } from '../icon';
+import { LoginScopeChoices } from './scope-choices';
 import type {
-  LoginAccessScope,
   LoginConsentResource,
   LoginScreenAction,
   LoginScreenNotice as LoginScreenNoticeProps,
@@ -207,23 +207,6 @@ export const LoginResources: FC<{ resources: LoginConsentResource[] }> = ({ reso
   </div>
 );
 
-/** The scopes an approval grants, for reading: nothing here can be switched off. */
-export const LoginAccessScopes: FC<{ scopes: LoginAccessScope[] }> = ({ scopes }) => (
-  <div className='passflow-consent-resources' data-testid='access-scopes'>
-    <p id='passflow-access-scopes-label' className='passflow-login-screen-text'>
-      Access it will get
-    </p>
-    <ul className='passflow-consent-scopes' aria-labelledby='passflow-access-scopes-label'>
-      {scopes.map(({ scope, label, description }) => (
-        <li key={scope} className='passflow-consent-scope' data-testid={`access-scope-${scope}`}>
-          <p className='passflow-login-screen-text'>{label}</p>
-          {description ? <p className='passflow-consent-scope-description'>{description}</p> : null}
-        </li>
-      ))}
-    </ul>
-  </div>
-);
-
 export const LoginScreenNotice: FC<LoginScreenNoticeProps> = ({
   code,
   appName,
@@ -231,7 +214,7 @@ export const LoginScreenNotice: FC<LoginScreenNoticeProps> = ({
   codeTestId,
   appNameTestId,
   resources,
-  scopes,
+  choices,
 }) => (
   <div className='passflow-login-screen-notice' role='note'>
     {code ? (
@@ -248,6 +231,6 @@ export const LoginScreenNotice: FC<LoginScreenNoticeProps> = ({
       </p>
     ) : null}
     {resources?.length ? <LoginResources resources={resources} /> : null}
-    {scopes?.length ? <LoginAccessScopes scopes={scopes} /> : null}
+    {choices ? <LoginScopeChoices {...choices} /> : null}
   </div>
 );

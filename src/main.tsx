@@ -5,6 +5,7 @@ import { BankLockApp } from './dev-bank-lock';
 import { GoogleRedirectApp } from './dev-google-redirect';
 import { HostedLogin } from './dev-hosted-login';
 import { InAppSignInApp } from './dev-in-app-sign-in';
+import { ConsentApp, DeviceApp } from './dev-oidc-pages';
 import { PasskeysApp } from './dev-passkeys';
 import { PreferredMethodApp } from './dev-preferred-method';
 import { PushApp } from './dev-push';
@@ -27,7 +28,8 @@ if (!rootElement) throw new Error('Root element not found');
 // app mounts it, /push the sign-in approvals host with device keys on, /user-recovery an admin page with the SDK's
 // UserRecovery, /trusted-devices an app page with the SDK's TrustedDevices, /bank-lock app pages with the SDK's
 // BankLockRequestPage and BankLockKeysPage, /passkeys an app page with the SDK's Passkey, /google-redirect the plain demo with the browser's Google picker turned
-// off, /session the flow with a markup-free probe that writes useUser() and useMembership() to window; everything else is the plain demo.
+// off, /session the flow with a markup-free probe that writes useUser() and useMembership() to window, /web/consent the
+// OIDC consent page and /device the device verification page (both through the dev proxy); everything else is the plain demo.
 const { pathname } = window.location;
 const Host = pathname.startsWith('/tanstack')
   ? TanStackHostApp
@@ -45,21 +47,25 @@ const Host = pathname.startsWith('/tanstack')
               ? PreferredMethodApp
               : pathname.startsWith('/web/signout')
                 ? SignOutApp
-                : pathname.startsWith('/push')
-                  ? PushApp
-                  : pathname.startsWith('/user-recovery')
-                    ? UserRecoveryApp
-                    : pathname.startsWith('/trusted-devices')
-                      ? TrustedDevicesApp
-                      : pathname.startsWith('/bank-lock')
-                        ? BankLockApp
-                        : pathname.startsWith('/google-redirect')
-                          ? GoogleRedirectApp
-                          : pathname.startsWith('/passkeys')
-                            ? PasskeysApp
-                            : pathname.startsWith('/session')
-                              ? SessionApp
-                              : App;
+                : pathname.startsWith('/web/consent')
+                  ? ConsentApp
+                  : pathname.startsWith('/device')
+                    ? DeviceApp
+                    : pathname.startsWith('/push')
+                      ? PushApp
+                      : pathname.startsWith('/user-recovery')
+                        ? UserRecoveryApp
+                        : pathname.startsWith('/trusted-devices')
+                          ? TrustedDevicesApp
+                          : pathname.startsWith('/bank-lock')
+                            ? BankLockApp
+                            : pathname.startsWith('/google-redirect')
+                              ? GoogleRedirectApp
+                              : pathname.startsWith('/passkeys')
+                                ? PasskeysApp
+                                : pathname.startsWith('/session')
+                                  ? SessionApp
+                                  : App;
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <Host />

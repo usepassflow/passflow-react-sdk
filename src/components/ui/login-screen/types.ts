@@ -37,7 +37,7 @@ export type LoginScreenLink = {
   search?: string;
 };
 
-/** A scope shown for reading only: what the approval grants, with no switch. */
+/** A scope with its label, as read from the server's metadata. The device screens add a switch to it (`LoginConsentScope`). */
 export type LoginAccessScope = {
   scope: string;
   label: string;
@@ -50,7 +50,8 @@ export type LoginScreenNotice = {
   codeTestId?: string;
   /** What approving gives the app access to. */
   resources?: LoginConsentResource[];
-  scopes?: LoginAccessScope[];
+  /** Switchable scopes with their claims. */
+  choices?: LoginScopeChoicesProps;
 } & (
   | { appName: string; message: string; appNameTestId?: string }
   | { appName?: never; message?: never; appNameTestId?: never }
@@ -247,7 +248,10 @@ export type LoginDeviceApprovalState = {
   kind: 'device-approval';
   code?: string;
   resources?: LoginConsentResource[];
-  scopes?: LoginAccessScope[];
+  /** Switchable scopes with their claims. */
+  choices?: LoginScopeChoicesProps;
+  /** A one-tap approval stopped here for a review: a line above the access says so, and takes the initial focus. */
+  stopped?: boolean;
   identity?: string | null;
   busy?: boolean;
   error?: string | null;
@@ -517,6 +521,27 @@ export type LoginConsentScope = {
   /** Always granted: drawn as a plain line, with no switch. */
   required?: boolean;
   granted: boolean;
+  /** Claims this scope releases: listed under the row while it is on. */
+  claims?: LoginClaim[];
+};
+
+/** One claim as the screen lists it. `entry` keys it; `label` is what a person reads. */
+export type LoginClaim = { entry: string; label: string };
+
+/** Switchable scopes with their claims, for the device screens. */
+export type LoginScopeChoicesProps = {
+  scopes: LoginConsentScope[];
+  /** Claims released whatever the switches say: drawn under "This app will receive". */
+  receives?: LoginClaim[];
+  /** No scope is on: the approving buttons are disabled and LoginNoScopeHint shows. */
+  noScopeOn?: boolean;
+  /**
+   * Id for LoginNoScopeHint. Set by the screen component that owns the approving buttons (LoginDeviceApproval,
+   * LoginCredentials) from its own useId; flow mappers leave it unset.
+   */
+  noScopeHintId?: string;
+  disabled?: boolean;
+  onToggleScope: (scope: string) => void;
 };
 
 export type LoginConsentResource = {
@@ -548,6 +573,10 @@ export type LoginConsentState = {
   /** Shown in the given order. They never lock Allow. */
   warnings?: LoginConsentWarning[];
   scopes: LoginConsentScope[];
+  /** Claims released whatever the switches say: drawn under "This app will receive". */
+  receives?: LoginClaim[];
+  /** No scope is on: Allow is disabled and LoginNoScopeHint shows. */
+  noScopeOn?: boolean;
   prompt?: string;
   busy?: boolean;
   error?: string | null;

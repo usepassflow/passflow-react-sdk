@@ -2,14 +2,15 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { fn } from 'storybook/test';
 import { LoginScreen } from './login-screen';
-import type { LoginConsentScope, LoginConsentState, LoginScreenProps } from './types';
+import type { LoginClaim, LoginConsentScope, LoginConsentState, LoginScreenProps } from './types';
 
 /**
  * Who asks on the consent screen, where the user is sent, what the server warns
  * about, and what the user can switch off. Required scopes are plain lines;
  * every other scope is a switch, and all switches share one column on the
  * right, in the list and inside resource cards alike. The switches work: each
- * story holds its own selection.
+ * story holds its own selection. A scope's claims are listed under it while it
+ * is on, and Allow locks with a hint once every scope is off.
  */
 const meta = {
   title: 'Components/LoginScreen/Consent Client',
@@ -25,13 +26,17 @@ const meta = {
     const flip = (item: LoginConsentScope): LoginConsentScope =>
       toggled.has(item.scope) ? { ...item, granted: !item.granted } : item;
     const state = args.state;
+    const scopes = state.scopes.map(flip);
+    const resources = state.resources?.map((resource) => ({ ...resource, scopes: resource.scopes?.map(flip) }));
+    const rows = [...scopes, ...(resources ?? []).flatMap((resource) => resource.scopes ?? [])];
     return (
       <LoginScreen
         chrome={args.chrome}
         state={{
           ...state,
-          scopes: state.scopes.map(flip),
-          resources: state.resources?.map((resource) => ({ ...resource, scopes: resource.scopes?.map(flip) })),
+          scopes,
+          resources,
+          noScopeOn: rows.length > 0 && rows.every((item) => !item.required && !item.granted),
           onToggleScope: (scope) => {
             state.onToggleScope(scope);
             setToggled((previous) => {
@@ -220,4 +225,133 @@ export const UnverifiedDynamic: Story = {
     resources: [{ uri: 'https://mcp.acme.example/a-resource-address-without-any-break-that-is-longer-than-the-screen' }],
     warnings: [...warnings.slice(3), { code: 'long_text', severity: 'notice', message: `Unbroken:${'x'.repeat(80)}` }],
   }),
+};
+
+const claim = (entry: string, label: string): LoginClaim => ({ entry, label });
+
+/**
+ * The server's claims example: `name` under profile, `email` and `email_verified` under email, and the Notes API card
+ * with notes:read. "This app will receive" lists the API's access-list `email` and a custom claim shown by its
+ * description. Switch email off and its claims go; the access-list `email` stays.
+ */
+export const ClaimsUnderScopes: Story = {
+  args: story(
+    {
+      redirectHost: 'notes.example',
+      resources: [
+        {
+          uri: 'https://api.notes.example',
+          name: 'Notes API',
+          scopes: [{ scope: 'notes:read', label: 'Read notes', granted: true }],
+        },
+      ],
+      scopes: [
+        mcpScopes[0],
+        mcpScopes[1],
+        {
+          scope: 'profile',
+          label: 'See your name and profile picture',
+          granted: true,
+          claims: [claim('claim:name', 'name')],
+        },
+        {
+          scope: 'email',
+          label: 'See your email address',
+          granted: true,
+          claims: [claim('claim:email', 'email'), claim('claim:email_verified', 'email_verified')],
+        },
+      ],
+      receives: [
+        claim('resource:https://api.notes.example claim:email', 'email'),
+        claim('claim:customer_plan', 'Your subscription plan'),
+      ],
+    },
+    'Notes',
+  ),
+};
+
+/**
+ * One entry in two places: the app's own access list holds `email`, so it is listed under "This app will receive" and
+ * under the email switch. `tenants` sits under two resource-card scopes, and a custom claim with no description is
+ * shown by its name.
+ */
+export const ClaimsSameEntryTwice: Story = {
+  args: story(
+    {
+      redirectHost: 'notes.example',
+      resources: [
+        {
+          uri: 'https://api.notes.example',
+          name: 'Notes API',
+          scopes: [
+            { scope: 'notes:read', label: 'Read notes', granted: true, claims: [claim('claim:tenants', 'tenants')] },
+            { scope: 'notes:write', label: 'Write notes', granted: true, claims: [claim('claim:tenants', 'tenants')] },
+          ],
+        },
+      ],
+      scopes: [
+        mcpScopes[0],
+        { scope: 'email', label: 'See your email address', granted: true, claims: [claim('claim:email', 'email')] },
+      ],
+      receives: [claim('claim:email', 'email'), claim('claim:department', 'department')],
+    },
+    'Notes',
+  ),
+};
+
+/**
+ * An access list's `tenants` claim, worded by the tenant scopes that are on. The text is fixed here; the TenantClaims
+ * story of the consent flow rewords it as the switches change.
+ */
+export const TenantsReceived: Story = {
+  args: story(
+    {
+      redirectHost: 'notes.example',
+      scopes: [
+        mcpScopes[0],
+        { scope: 'tenant:acme', label: 'tenant:acme', granted: true },
+        { scope: 'tenant:globex', label: 'tenant:globex', granted: true },
+      ],
+      receives: [claim('claim:tenants', 'Only these tenants: acme, globex')],
+    },
+    'Notes',
+  ),
+};
+
+/**
+ * No scope rows at all, only claims: "This app will receive" lists a claim of a granted scope that has no row (`mcp`)
+ * beside the others, and the "not requesting access" hint does not show. A long description and an unbroken name wrap.
+ */
+export const ClaimsOnly: Story = {
+  args: story(
+    {
+      redirectHost: 'notes.example',
+      scopes: [],
+      receives: [
+        claim('claim:mcp_session', 'mcp_session'),
+        claim('claim:customer_plan', 'Your subscription plan'),
+        claim(
+          'claim:long_description',
+          'The plan, seats, billing region and renewal date of the subscription your organisation holds with this application, so it can show the features you have paid for and warn you before they lapse',
+        ),
+        claim('claim:unbroken', `claim_${'x'.repeat(80)}`),
+      ],
+    },
+    'Notes',
+  ),
+};
+
+/** Optional scopes only, every one switched off: Allow is disabled and the hint says why. */
+export const NoScopeOn: Story = {
+  args: story(
+    {
+      redirectHost: 'notes.example',
+      scopes: [
+        { scope: 'profile', label: 'See your name and profile picture', granted: false, claims: [claim('claim:name', 'name')] },
+        { scope: 'email', label: 'See your email address', granted: false, claims: [claim('claim:email', 'email')] },
+      ],
+      noScopeOn: true,
+    },
+    'Notes',
+  ),
 };

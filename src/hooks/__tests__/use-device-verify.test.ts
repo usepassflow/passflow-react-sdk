@@ -162,6 +162,490 @@ describe('useDeviceVerify', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  describe('device scope choices', () => {
+    const scoped = { entry: 'claim:email', name: 'email', kind: 'scope', scope: 'email' };
+    const access = { entry: scoped.entry, name: 'email', kind: 'access_list' };
+    const custom = { entry: 'claim:plan', name: 'plan', kind: 'custom', description: 'Your plan' };
+    const scopes = ['email', 'openid', 'offline_access'];
+    const remaining = ['openid', 'offline_access'];
+    const email = 'ada@example.com';
+    const user_code = 'WDJB-MJHT';
+    const signedIn = {
+      approval_ticket: 'current',
+      email,
+      device_mode: 'consent',
+      claims: [scoped],
+      required_scopes: ['openid'],
+    };
+    const approval = (granted_scopes: string[], approval_ticket = 'current') => ({
+      user_code,
+      approval_ticket,
+      granted_scopes,
+    });
+    const rejected = () => reply({ error: 'invalid_request', error_description: 'failed to approve this request' }, 400);
+
+    const start = async (overrides: Partial<DeviceVerifyInfo> = {}) => {
+      const initial: DeviceVerifyInfo = {
+        ...info('consent'),
+        scopes,
+        scope_metadata: scopes.map((scope) => ({ scope, label: scope, description: '', required: scope === 'openid' })),
+        claims: [scoped],
+        ...overrides,
+      };
+      const responses: Response[] = [reply(initial)];
+      const requests: { url: string; body: Record<string, unknown> }[] = [];
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') requests.push({ url, body: JSON.parse(String(init.body)) });
+        return responses.shift() ?? reply({ error: 'unexpected request' }, 500);
+      });
+      const bodies = (path: string) => requests.filter(({ url }) => url === `/oidc/device/${path}`).map(({ body }) => body);
+      const { result } = renderHook(() => useDeviceVerify());
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      return {
+        result,
+        bodies,
+        respond: (...answers: Response[]) => responses.push(...answers),
+        toggle: (scope: string) => act(() => result.current.toggleScope(scope)),
+        tap: (address = email) => act(() => result.current.confirmWithPassword(address, 'secret')),
+        passkey: () => act(() => result.current.confirmWithPasskey()),
+        factor: () => act(() => result.current.submitSecondFactor('totp', '123456')),
+        approve: () => act(() => result.current.approve()),
+      };
+    };
+
+    const passkeyStart = () => {
+      const bytes = (value: number) => new Uint8Array([value]).buffer;
+      class Credential {
+        id = 'AQ';
+        rawId = bytes(1);
+        type = 'public-key';
+        authenticatorAttachment = 'platform';
+        response = { authenticatorData: bytes(2), clientDataJSON: bytes(3), signature: bytes(4), userHandle: bytes(5) };
+        getClientExtensionResults = () => ({});
+      }
+      vi.stubGlobal('PublicKeyCredential', Credential);
+      vi.stubGlobal('navigator', { credentials: { get: async () => new Credential() } });
+      const publicKey = { challenge: 'AQID', rpId: 'localhost', allowCredentials: [], userVerification: 'preferred' };
+      return reply({ challenge_id: 'challenge-1', publicKey });
+    };
+
+    it('starts all scopes on and locks required scopes', async () => {
+      const { result, toggle } = await start({
+        resources: [
+          {
+            uri: 'https://api.example',
+            scopes: [
+              { scope: 'email', label: 'Email', default_on: false },
+              { scope: 'offline_access', label: 'Stay signed in', required: true },
+            ],
+          },
+        ],
+      });
+      expect(result.current.grantedScopes).toEqual(scopes);
+      expect(result.current.claims).toEqual([scoped]);
+      expect(new Set(result.current.requiredScopes)).toEqual(new Set(remaining));
+      toggle('openid');
+      toggle('offline_access');
+      toggle('email');
+      expect(result.current.grantedScopes).toEqual(remaining);
+      toggle('email');
+      expect(result.current.grantedScopes).toEqual(scopes);
+    });
+
+    it('omits granted_scopes only for a device without scopes', async () => {
+      const { result, tap, respond, bodies } = await start({ scopes: [], scope_metadata: [], claims: [] });
+      expect(result.current.noScopeOn).toBe(false);
+      respond(reply({ ...signedIn, claims: [], required_scopes: [] }), reply({ approved: true }));
+      await tap();
+      expect(result.current.status).toBe('done');
+      expect(bodies('approve')).toEqual([{ user_code, approval_ticket: 'current' }]);
+    });
+
+    it('sends every requested scope in order in passkey mode', async () => {
+      const { result, passkey, respond, bodies } = await start({ mode: 'passkey', user_code: undefined, claims: [] });
+      respond(passkeyStart(), reply({ ...signedIn, device_mode: 'passkey', claims: [] }), reply({ approved: true }));
+      await passkey();
+      expect(result.current.status).toBe('done');
+      expect(bodies('authenticate')).toMatchObject([{ method: 'passkey' }]);
+      expect(bodies('approve')).toEqual([approval(scopes)]);
+    });
+
+    type TapCase = {
+      change: string;
+      preview?: DeviceVerifyInfo['claims'];
+      final: DeviceVerifyInfo['claims'];
+      off?: 'email' | 'offline_access';
+      required?: string[];
+      review: boolean;
+      grants: string[];
+    };
+    const cases: TapCase[] = [
+      { change: 'identical entries', final: [scoped], review: false, grants: scopes },
+      { change: 'a removed entry', final: [], review: false, grants: scopes },
+      { change: 'a removed requirement', final: [scoped], required: [], review: false, grants: scopes },
+      {
+        change: 'a custom claim already named on the access list',
+        preview: [access],
+        final: [access, { ...access, kind: 'custom', description: 'Your email address' }],
+        review: false,
+        grants: scopes,
+      },
+      {
+        change: 'email_verified added under disabled email',
+        final: [scoped, { ...scoped, name: 'email_verified', entry: 'claim:email_verified' }],
+        off: 'email',
+        review: false,
+        grants: remaining,
+      },
+      {
+        change: 'offline_access forced on without claims',
+        final: [scoped],
+        required: ['openid', 'offline_access'],
+        off: 'offline_access',
+        review: true,
+        grants: scopes,
+      },
+      { change: 'empty disclosures', preview: [], final: [], review: false, grants: scopes },
+      { change: 'an unseen custom entry', final: [custom], review: true, grants: scopes },
+      { change: 'a visible entry now unconditional', final: [access], review: false, grants: scopes },
+      {
+        change: 'a new resource entry with an already visible name',
+        preview: [access],
+        final: [{ ...access, resource: 'https://api.example', entry: 'resource:https://api.example claim:email' }],
+        review: true,
+        grants: scopes,
+      },
+      {
+        change: 'the same releases in a different order',
+        preview: [access, { ...scoped, name: 'verified', entry: 'claim:verified' }],
+        final: [{ ...scoped, name: 'verified', entry: 'claim:verified' }, access],
+        review: false,
+        grants: scopes,
+      },
+      { change: 'a new scope claim on a granted scope', preview: [], final: [scoped], review: true, grants: scopes },
+      { change: 'a new access-list claim', preview: [], final: [access], review: true, grants: scopes },
+      { change: 'a new claim on an off scope', preview: [], final: [scoped], off: 'email', review: false, grants: remaining },
+      { change: 'a repeated claim on an off scope', final: [scoped], off: 'email', review: false, grants: remaining },
+      { change: 'an off claim now unconditional', final: [access], off: 'email', review: true, grants: remaining },
+      {
+        change: 'an entry already shown on the access list',
+        preview: [scoped, access],
+        final: [access],
+        off: 'email',
+        review: false,
+        grants: remaining,
+      },
+      {
+        change: 'a selected scope made required',
+        final: [scoped],
+        required: ['openid', 'email'],
+        review: false,
+        grants: scopes,
+      },
+      {
+        change: 'an off scope forced back on without claims',
+        preview: [],
+        final: [],
+        required: ['openid', 'email'],
+        off: 'email',
+        review: true,
+        grants: scopes,
+      },
+      {
+        change: 'a forced scope with its claim',
+        final: [scoped],
+        required: ['email', 'openid'],
+        off: 'email',
+        review: true,
+        grants: scopes,
+      },
+    ];
+
+    it.each(cases)('password tap with $change: review = $review', async (row) => {
+      const { result, toggle, respond, bodies, tap, approve } = await start({ claims: row.preview ?? [scoped] });
+      if (row.off) {
+        toggle(row.off);
+        expect(result.current.grantedScopes).not.toContain(row.off);
+      }
+      respond(
+        reply({ ...signedIn, claims: row.final, required_scopes: row.required ?? ['openid'] }),
+        reply({ approved: true }),
+      );
+
+      await tap();
+
+      if (row.review) {
+        expect(bodies('approve')).toEqual([]);
+        expect(result.current).toMatchObject({ status: 'signed_in', awaitsApproval: true, isAuthenticated: true });
+        expect(result.current.claims).toEqual(row.final);
+        expect(result.current.grantedScopes).toEqual(row.grants);
+        if (row.off && row.required?.includes(row.off)) {
+          expect(result.current.requiredScopes).toContain(row.off);
+          toggle(row.off);
+          expect(result.current.grantedScopes).toContain(row.off);
+        }
+        await approve();
+      }
+      expect(result.current.status).toBe('done');
+      expect(bodies('approve')).toEqual([approval(row.grants)]);
+    });
+
+    for (const method of ['passkey', 'second factor'] as const) {
+      it.each([false, true])(`${method} completes the tap with unseen access = %s`, async (unseen) => {
+        const { result, respond, bodies, passkey, tap, factor, approve } = await start();
+        const claims = unseen ? [custom] : [scoped];
+        const final = { claims, required_scopes: ['openid'], approval_ticket: 'final' };
+        if (method === 'passkey') {
+          respond(passkeyStart(), reply({ ...signedIn, ...final }), reply({ approved: true }));
+          await passkey();
+          expect(bodies('authenticate')).toMatchObject([{ method: 'passkey' }]);
+        } else {
+          respond(owesSecondFactor, reply(final), reply({ approved: true }));
+          await tap();
+          expect(result.current.status).toBe('second_factor');
+          expect(bodies('approve')).toEqual([]);
+          await factor();
+        }
+        if (unseen) {
+          expect(result.current).toMatchObject({ status: 'signed_in', awaitsApproval: true, claims });
+          expect(bodies('approve')).toEqual([]);
+          await approve();
+        }
+        expect(result.current.status).toBe('done');
+        expect(bodies('approve')).toEqual([approval(scopes, 'final')]);
+      });
+    }
+
+    const challenge = (device_mode: DeviceUIMode) =>
+      reply({
+        approval_ticket: 'first',
+        email,
+        device_mode,
+        second_factor_required: true,
+        second_factor_methods: ['totp'],
+      });
+
+    it.each([
+      { outcome: 'approves unchanged access', claims: [scoped], review: false },
+      { outcome: 'stops for a new claim', claims: [scoped, custom], review: true },
+    ])('passkey confirmation $outcome after a second factor', async ({ claims, review }) => {
+      const { result, respond, bodies, passkey, factor, approve } = await start();
+      respond(
+        passkeyStart(),
+        challenge('consent'),
+        reply({ approval_ticket: 'both', required_scopes: ['openid'], claims }),
+        reply({ approved: true }),
+      );
+
+      await passkey();
+      expect(result.current.status).toBe('second_factor');
+      expect(bodies('approve')).toEqual([]);
+      await factor();
+
+      if (review) {
+        expect(result.current).toMatchObject({ status: 'signed_in', awaitsApproval: true, claims });
+        expect(bodies('approve')).toEqual([]);
+        await approve();
+      }
+      expect(result.current.status).toBe('done');
+      expect(bodies('approve')).toEqual([approval(scopes, 'both')]);
+    });
+
+    for (const method of ['password', 'passkey'] as const) {
+      it.each([
+        { scenario: 'unchanged access', claims: [scoped], second: false },
+        { scenario: 'a new claim', claims: [scoped, custom], second: false },
+        { scenario: 'a second factor and unchanged access', claims: [scoped], second: true },
+        { scenario: 'a second factor and a new claim', claims: [scoped, custom], second: true },
+      ])(`${method} sign-in waits for approval with $scenario`, async ({ claims, second }) => {
+        const { result, respond, bodies, factor, approve } = await start({ mode: 'full_login' });
+        const final = { approval_ticket: 'final', claims, required_scopes: ['openid'] };
+        if (method === 'passkey') respond(passkeyStart());
+        if (second) respond(challenge('full_login'), reply(final));
+        else respond(reply({ ...signedIn, device_mode: 'full_login', ...final }));
+        respond(reply({ approved: true }));
+
+        if (method === 'passkey') await act(() => result.current.signInWithPasskey());
+        else await act(() => result.current.signInWithPassword(email, 'secret'));
+        if (second) {
+          expect(result.current.status).toBe('second_factor');
+          expect(bodies('approve')).toEqual([]);
+          await factor();
+        }
+
+        expect(result.current).toMatchObject({ status: 'signed_in', awaitsApproval: true, claims });
+        expect(bodies('approve')).toEqual([]);
+        await approve();
+        expect(result.current.status).toBe('done');
+        expect(bodies('approve')).toEqual([approval(scopes, 'final')]);
+      });
+    }
+
+    it('checks required scopes again after the second factor', async () => {
+      const { result, respond, bodies, tap, toggle, factor, approve } = await start({ claims: [] });
+      toggle('email');
+      respond(
+        owesSecondFactor,
+        reply({ approval_ticket: 'both', claims: [], required_scopes: ['email'] }),
+        reply({ approved: true }),
+      );
+      await tap();
+      expect(result.current.status).toBe('second_factor');
+      await factor();
+      expect(bodies('approve')).toEqual([]);
+      expect(result.current).toMatchObject({ status: 'signed_in', awaitsApproval: true, requiredScopes: ['email'] });
+      expect(result.current.grantedScopes).toEqual(scopes);
+      toggle('openid');
+      toggle('email');
+      await approve();
+      expect(bodies('approve')).toEqual([approval(['email', 'offline_access'], 'both')]);
+    });
+
+    it('keeps a newly optional scope on after full login', async () => {
+      const { result, respond, bodies, toggle, approve } = await start({ mode: 'full_login' });
+      toggle('email');
+      toggle('offline_access');
+      toggle('openid');
+      expect(result.current.grantedScopes).toEqual(['openid']);
+      respond(reply({ ...signedIn, device_mode: 'full_login', claims: [], required_scopes: [] }), reply({ approved: true }));
+
+      await act(() => result.current.signInWithPassword(email, 'secret'));
+
+      expect(result.current).toMatchObject({ status: 'signed_in', awaitsApproval: true, claims: [], requiredScopes: [] });
+      expect(result.current.grantedScopes).toEqual(['openid']);
+      toggle('openid');
+      expect(result.current.noScopeOn).toBe(true);
+      toggle('email');
+      expect(result.current.noScopeOn).toBe(false);
+      await approve();
+      expect(bodies('approve')).toEqual([approval(['email'])]);
+    });
+
+    const failedTap = async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const flow = await start();
+      flow.respond(reply(signedIn), rejected());
+      await flow.tap();
+      expect(flow.bodies('approve')).toEqual([approval(scopes)]);
+      expect(flow.result.current.error).not.toBeNull();
+      expect(flow.result.current.awaitsApproval).toBe(false);
+      return flow;
+    };
+
+    for (const method of ['password', 'passkey'] as const) {
+      it.each([false, true])(`retries by ${method} with fresh proof, new disclosure = %s`, async (unseen) => {
+        const { result, bodies, respond, tap, passkey, approve } = await failedTap();
+        const next = { ...signedIn, email: 'bea@example.com', approval_ticket: 'next', claims: unseen ? [custom] : [scoped] };
+        if (method === 'passkey') respond(passkeyStart());
+        respond(reply(next), reply({ approved: true }));
+
+        if (method === 'password') await tap(next.email);
+        else await passkey();
+
+        expect(bodies('authenticate')).toMatchObject([
+          { method: 'password', email },
+          method === 'password' ? { method, email: next.email } : { method },
+        ]);
+        if (unseen) {
+          expect(result.current).toMatchObject({ status: 'signed_in', awaitsApproval: true, email: next.email });
+          expect(bodies('approve')).toEqual([approval(scopes)]);
+          await approve();
+        }
+        expect(result.current.status).toBe('done');
+        expect(bodies('approve')).toEqual([approval(scopes), approval(scopes, 'next')]);
+      });
+    }
+
+    it('does not reuse the previous ticket after a failed sign-in', async () => {
+      const { result, bodies, respond, tap, approve } = await failedTap();
+      respond(reply({ error: 'access_denied', reason: 'bad_credentials' }, 401));
+      await tap('bea@example.com');
+      expect(bodies('authenticate')).toMatchObject([{ email }, { email: 'bea@example.com' }]);
+      expect(result.current.error?.type).toBe('bad_credentials');
+      expect(result.current.isAuthenticated).toBe(false);
+      expect(result.current.awaitsApproval).toBe(false);
+      expect(bodies('approve')).toEqual([approval(scopes)]);
+
+      respond(reply({ error: 'access_denied', error_description: 'sign in before approving' }, 401));
+      await approve();
+
+      expect(bodies('approve').map(({ approval_ticket }) => approval_ticket)).toEqual(['current', null]);
+      expect(result.current.isAuthenticated).toBe(false);
+    });
+
+    it('keeps a failed explicit approval on the same review', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { result, bodies, respond, tap, approve } = await start();
+      respond(reply({ ...signedIn, claims: [custom] }), rejected());
+      await tap();
+      expect(bodies('approve')).toEqual([]);
+      await approve();
+      expect(result.current.error).not.toBeNull();
+      expect(result.current.awaitsApproval).toBe(true);
+      expect(result.current.claims).toEqual([custom]);
+      expect(bodies('approve')).toEqual([approval(scopes)]);
+    });
+
+    for (const step of ['authenticate', 'second-factor'] as const) {
+      it.each([
+        [403, 'hook_denied', 'access_denied'],
+        [503, 'hook_unavailable', 'temporarily_unavailable'],
+      ] as const)(`${step} %i %s shows a generic error without retry or approval`, async (status, reason, error) => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { result, bodies, respond, tap, factor } = await start();
+        if (step === 'second-factor') respond(owesSecondFactor);
+        respond(
+          Response.json(
+            { reason, error, error_description: 'operator detail' },
+            { status, headers: status === 503 ? { 'Retry-After': '1' } : {} },
+          ),
+        );
+        vi.useFakeTimers();
+        try {
+          await tap();
+          if (step === 'second-factor') await factor();
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(2000);
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+        expect(result.current.error?.type).toBe('generic');
+        expect(result.current.error?.message).toBe(deviceErrorOfType('generic').message);
+        expect(bodies('authenticate')).toHaveLength(1);
+        expect(bodies('second-factor')).toHaveLength(step === 'second-factor' ? 1 : 0);
+        expect(bodies('approve')).toEqual([]);
+      });
+    }
+
+    it('resets scope choices and review for a new code', async () => {
+      const { result, bodies, respond, toggle, tap } = await start();
+      toggle('email');
+      respond(reply({ ...signedIn, claims: [custom], required_scopes: ['offline_access'] }));
+      await tap();
+      expect(result.current).toMatchObject({ awaitsApproval: true, claims: [custom], requiredScopes: ['offline_access'] });
+      expect(result.current.grantedScopes).toEqual(remaining);
+
+      const next = {
+        ...info('consent'),
+        user_code: 'BCDF-GHJK',
+        scopes: ['email', 'profile'],
+        scope_metadata: [{ scope: 'profile', label: 'Profile', description: '', required: true }],
+        claims: [access],
+      };
+      respond(reply(next));
+      act(() => result.current.submitCode(next.user_code));
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(result.current.info?.user_code).toBe(next.user_code);
+      expect(result.current.grantedScopes).toEqual(next.scopes);
+      expect(result.current.requiredScopes).toEqual(['profile']);
+      expect(result.current.claims).toEqual([access]);
+      expect(result.current.awaitsApproval).toBe(false);
+      expect(result.current.isAuthenticated).toBe(false);
+      expect(bodies('approve')).toEqual([]);
+    });
+  });
+
   describe('on an app that only lets humans sign in', () => {
     const builtin = { bot_mode: 'human_only', anti_bot: { provider: 'builtin' } } as const;
     const turnstile = {

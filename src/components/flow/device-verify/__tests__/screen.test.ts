@@ -14,6 +14,12 @@ const device = (overrides: Partial<UseDeviceVerifyProps> = {}): UseDeviceVerifyP
   },
   error: null,
   email: null,
+  grantedScopes: [],
+  requiredScopes: [],
+  claims: [],
+  awaitsApproval: false,
+  noScopeOn: false,
+  toggleScope: vi.fn(),
   isAuthenticated: false,
   isSecondFactorPending: false,
   secondFactorMethods: [],
@@ -289,11 +295,13 @@ describe('what approving a device grants', () => {
   };
   const access = {
     resources: [{ uri: 'http://localhost:8090/mcp', name: 'Sample' }],
-    scopes: [
-      { scope: 'openid', label: 'Sign in', description: 'Confirm your identity' },
-      { scope: 'mcp', label: 'mcp', description: undefined },
-      { scope: 'offline_access', label: 'Offline access', description: 'Stay signed in (refresh tokens)' },
-    ],
+    choices: {
+      scopes: [
+        { scope: 'openid', label: 'Sign in', description: 'Confirm your identity' },
+        { scope: 'mcp', label: 'mcp', description: undefined },
+        { scope: 'offline_access', label: 'Offline access', description: 'Stay signed in (refresh tokens)' },
+      ],
+    },
   };
   const noticeOf = (value: UseDeviceVerifyProps) => {
     const screen = getDeviceLoginScreenProps(value);
@@ -316,17 +324,120 @@ describe('what approving a device grants', () => {
 
   it('names a scope by itself when the server sends no label for it', () => {
     const notice = noticeOf(device({ info: { ...info, scope_metadata: undefined } }));
-    expect(notice?.scopes).toEqual(info.scopes.map((scope) => ({ scope, label: scope, description: undefined })));
+    expect(notice?.choices?.scopes).toMatchObject(
+      info.scopes.map((scope) => ({ scope, label: scope, description: undefined })),
+    );
   });
 
-  it('shows an older server, and unusable lists, as before', () => {
+  it('keeps independent claims when a device scope is off', () => {
+    const shared = { kind: 'access_list', name: 'name', entry: 'claim:name' };
+    const claims = [
+      shared,
+      { ...shared, kind: 'scope', scope: 'mcp' },
+      { kind: 'future', scope: 'mcp', name: 'rank', entry: 'claim:rank' },
+    ];
+    const choices = noticeOf(
+      device({ info: { ...info, claims }, claims, grantedScopes: ['openid'], requiredScopes: ['openid'] }),
+    )?.choices;
+    expect(choices?.scopes).toMatchObject([
+      { scope: 'openid', required: true, granted: true },
+      { scope: 'mcp', granted: false, claims: [{ entry: shared.entry, label: 'name' }] },
+      { scope: 'offline_access', granted: false },
+    ]);
+    expect(choices?.receives).toEqual([
+      { entry: shared.entry, label: 'name' },
+      { entry: 'claim:rank', label: 'rank' },
+    ]);
+  });
+
+  it('keeps choices without claims', () => {
+    const choices = noticeOf(device({ info, noScopeOn: true }))?.choices;
+    expect(choices?.noScopeOn).toBe(true);
+    expect(choices?.receives).toBeUndefined();
+    expect(choices?.scopes.map(({ claims }) => claims)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it.each(['signed_in', 'working'] as const)('maps final claims and required scopes during review (%s)', (status) => {
+    const body = {
+      ...info,
+      scope_metadata: info.scope_metadata.map((row) => ({ ...row, required: row.scope === 'mcp' })),
+      claims: [{ kind: 'access_list', entry: 'claim:preview', name: 'preview' }],
+    };
+    const error = status === 'signed_in' ? deviceErrorOfType('generic') : null;
+    const screen = getDeviceLoginScreenProps(
+      device({
+        status,
+        info: body,
+        error,
+        isAuthenticated: true,
+        email: 'ada@example.com',
+        awaitsApproval: true,
+        grantedScopes: info.scopes,
+        requiredScopes: ['openid'],
+        claims: [
+          { kind: 'custom', name: 'plan', entry: 'claim:plan', description: 'Your plan' },
+          { kind: 'custom', name: 'region', entry: 'claim:region' },
+        ],
+      }),
+    );
+    if (screen?.state.kind !== 'device-approval') throw new Error('expected review');
+    expect(screen.state.stopped).toBe(true);
+    expect(screen.state.busy).toBe(status === 'working');
+    if (error) expect(screen.state.error).toBe(error.message);
+    const choices = screen.state.choices;
+    expect(choices?.scopes[0]).toMatchObject({ scope: 'openid', granted: true, required: true });
+    expect(choices?.scopes[1]?.required).not.toBe(true);
+    expect(choices?.receives).toEqual([
+      { entry: 'claim:plan', label: 'Your plan' },
+      { entry: 'claim:region', label: 'region' },
+    ]);
+  });
+
+  it('distinguishes full login from a stopped one-tap review', () => {
+    const screen = getDeviceLoginScreenProps(
+      device({
+        info: { ...info, mode: 'full_login' },
+        status: 'signed_in',
+        grantedScopes: info.scopes,
+        isAuthenticated: true,
+        awaitsApproval: true,
+        email: 'ada@example.com',
+      }),
+    );
+    if (screen?.state.kind !== 'device-approval') throw new Error('expected approval');
+    expect(screen.state.stopped).not.toBe(true);
+    expect(screen.state.identity).toBe('ada@example.com');
+  });
+
+  it.each<[string[], string]>([
+    [['tenant:z', 'tenant:a'], 'Only these tenants: z, a'],
+    [['tenant:a'], 'Only these tenants: a'],
+    [[], 'All your tenants'],
+    [['tenant:z', 'tenant:all'], 'All your tenants'],
+  ])('maps tenant access separately from the scoped line with %j selected', (on, label) => {
+    const scopes = ['tenant:z', 'tenant:a', 'tenant:all'];
+    const scope_metadata = scopes.map((scope) => ({ scope, label: scope, description: '' }));
+    const tenants = { kind: 'access_list', name: 'tenants', entry: 'claim:tenants' };
+    const claims = [tenants, { ...tenants, kind: 'scope', scope: 'tenant:z' }];
+    const choices = noticeOf(
+      device({ info: { ...info, scopes, scope_metadata, claims }, claims, grantedScopes: on, noScopeOn: !on.length }),
+    )?.choices;
+    expect(choices?.receives).toEqual([{ entry: tenants.entry, label }]);
+    expect(choices?.scopes[0]).toMatchObject({
+      scope: 'tenant:z',
+      granted: on.includes('tenant:z'),
+      claims: [{ entry: tenants.entry, label: 'tenants' }],
+    });
+  });
+
+  it('shows no choices for missing or unusable lists', () => {
     const { resources: _r, scopes: _s, scope_metadata: _m, ...older } = info;
     const junk = { ...info, resources: 'none', scopes: [null, 7, ''], scope_metadata: 'x' } as unknown as typeof info;
 
     for (const body of [older, junk]) {
       const notice = noticeOf(device({ info: body }));
       expect(notice?.resources).toBeUndefined();
-      expect(notice?.scopes).toBeUndefined();
+      expect(notice?.choices).toBeUndefined();
     }
   });
 });

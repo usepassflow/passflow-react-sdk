@@ -23,6 +23,12 @@ vi.mock('@/hooks/use-device-verify', () => ({
   useDeviceVerify: (): UseDeviceVerifyProps => ({
     status: 'ready',
     info: device.info,
+    grantedScopes: [],
+    requiredScopes: [],
+    claims: [],
+    awaitsApproval: false,
+    noScopeOn: false,
+    toggleScope: vi.fn(),
     error: null,
     email: null,
     isAuthenticated: false,

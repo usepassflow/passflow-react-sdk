@@ -1,3 +1,5 @@
+// Claim disclosures on the consent and device pages
+export type { ClaimDisclosure } from '@/utils/claim-disclosure';
 export { type UseAntiBotResult, useAntiBot } from './use-anti-bot';
 export { type UseAppSettingsProps, useAppSettings } from './use-app-settings';
 export { useAuth } from './use-auth';

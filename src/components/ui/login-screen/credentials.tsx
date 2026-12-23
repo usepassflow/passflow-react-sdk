@@ -1,6 +1,6 @@
 import { phone } from 'phone';
 import type { FC } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { DefaultMethod } from '@/types';
 import { cn, emailRegex, passwordValidation } from '@/utils';
@@ -96,6 +96,10 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   const showStandalonePasskey = hasPasskey && (passkeyOnly || !hasIdentity);
   const hasCredentialActions = hasPassword || hasPasswordless || hasPasskey;
   const controlsDisabled = Boolean(state.busy || state.disabled || state.pendingProvider);
+  // With every scope switched off, only the approving actions lock; the fields and the rest stay usable.
+  const noScopeHintId = useId();
+  const noScopeOn = Boolean(state.notice?.choices?.noScopeOn);
+  const noScopeDescribedBy = noScopeOn ? noScopeHintId : undefined;
   const inFlight = Boolean(state.busy || state.pendingProvider);
   // While busy, the button that started the request shows the spinner. A request started without a press here (an
   // agent tool, or a screen that opened busy) shows it on the form's first action.
@@ -180,7 +184,8 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
       <LoginPasskeyButton
         label={state.passkeyLabel ?? 'Sign In with a Passkey'}
         loading={passkeyLoading}
-        disabled={controlsDisabled && !passkeyLoading}
+        disabled={(controlsDisabled || noScopeOn) && !passkeyLoading}
+        aria-describedby={noScopeDescribedBy}
         onClick={startPasskey}
       />
       {passkeyLoading && state.onCancel ? (
@@ -215,7 +220,12 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
 
   return (
     <>
-      {state.notice ? <LoginScreenNotice {...state.notice} /> : null}
+      {state.notice ? (
+        <LoginScreenNotice
+          {...state.notice}
+          choices={state.notice.choices ? { ...state.notice.choices, noScopeHintId } : undefined}
+        />
+      ) : null}
       {state.allowPasskeyToggle && hasPasskey && hasIdentity && (hasPassword || hasPasswordless) ? (
         <div className='passflow-form-switch'>
           <Switch
@@ -388,7 +398,8 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
                   variant='primary'
                   type='submit'
                   loading={loadingAction === 'password'}
-                  disabled={loadingAction !== 'password' && (controlsDisabled || !isDirty || !isValid)}
+                  disabled={loadingAction !== 'password' && (controlsDisabled || noScopeOn || !isDirty || !isValid)}
+                  aria-describedby={noScopeDescribedBy}
                   className='passflow-button-signin'
                   data-testid={state.primaryTestId}
                 >

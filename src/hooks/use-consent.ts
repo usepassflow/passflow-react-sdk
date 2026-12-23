@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type ClaimDisclosure, readClaims } from '@/utils/claim-disclosure';
 import { submitFormPost } from '@/utils/form-post';
 import { isSafeTarget } from '@/utils/safe-target';
 
@@ -76,6 +77,8 @@ export type ConsentInfo = {
   resources?: ConsentResource[] | null;
   /** Most severe first. */
   warnings?: ConsentWarning[] | null;
+  /** The claims the token will carry, each where it is listed. Read with readClaims. */
+  claims?: ClaimDisclosure[] | null;
 };
 
 type DecisionResponse =
@@ -112,6 +115,10 @@ export type UseConsentProps = {
   error: ConsentError | null;
   /** Metadata for a scope, falling back to the bare scope string. */
   scopeMetadata: (scope: string) => ConsentScopeMetadata;
+  /** The claim disclosures the server staged, read with readClaims. [] when none (first-party apps). */
+  claims: ClaimDisclosure[];
+  /** No requested scope is on. Allow is disabled while true. */
+  noScopeOn: boolean;
   /** Switch one requested scope on or off before deciding. */
   toggleScope: (scope: string) => void;
   /** Grant the currently-selected subset. */
@@ -222,6 +229,14 @@ export const useConsent = (): UseConsentProps => {
     setError(null);
   }, []);
 
+  const claims = useMemo(() => readClaims(info?.claims), [info]);
+
+  const grantedScopes = useMemo(() => (info?.requested_scopes ?? []).filter((scope) => granted.has(scope)), [granted, info]);
+
+  // Required scopes start in `granted` and have no switch, so this holds only when every switch is off.
+  // With no requested scope at all (a claims-only page) there is nothing to switch on: false.
+  const noScopeOn = Boolean(info && info.requested_scopes.length > 0 && grantedScopes.length === 0);
+
   const decide = useCallback(
     async (decision: 'allow' | 'deny'): Promise<void> => {
       if (!info) return;
@@ -233,7 +248,7 @@ export const useConsent = (): UseConsentProps => {
       const endpoint = decision === 'allow' ? `${base}/consent` : `${base}/reject`;
       const body =
         decision === 'allow'
-          ? { granted_scopes: info.requested_scopes.filter((scope) => granted.has(scope)) }
+          ? { granted_scopes: grantedScopes }
           : { error: 'access_denied', error_description: 'User denied consent' };
 
       try {
@@ -280,7 +295,7 @@ export const useConsent = (): UseConsentProps => {
         });
       }
     },
-    [granted, info, consentChallengeId],
+    [grantedScopes, info, consentChallengeId],
   );
 
   const allow = useCallback(() => decide('allow'), [decide]);
@@ -293,7 +308,5 @@ export const useConsent = (): UseConsentProps => {
     [metadataByScope],
   );
 
-  const grantedScopes = useMemo(() => (info?.requested_scopes ?? []).filter((scope) => granted.has(scope)), [granted, info]);
-
-  return { status, info, grantedScopes, error, scopeMetadata, toggleScope, allow, deny };
+  return { status, info, grantedScopes, error, scopeMetadata, claims, noScopeOn, toggleScope, allow, deny };
 };

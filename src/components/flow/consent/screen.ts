@@ -8,7 +8,9 @@ import {
   requiredResourceScopes,
   type UseConsentProps,
 } from '@/hooks/use-consent';
-import { isText, readResource, usable } from '../access-lists';
+import { type ClaimDisclosure, claimsReceived, claimsUnderScope } from '@/utils/claim-disclosure';
+import { isText } from '@/utils/is-text';
+import { readResource, usable } from '../access-lists';
 
 // Anchored on the whole host: `127.0.0.1.evil.com` and `localhost.evil.com` are remote.
 const LOOPBACK_HOST = /^(?:(?:(?:[a-z0-9-]+\.)*localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d+)?|::1)$/i;
@@ -32,7 +34,7 @@ const readWarning = ({ code, severity, message }: Partial<ConsentWarning>): Cons
 
 /** A scope as the server labels it; a scope with no label shows its own name. */
 const readScope =
-  (granted: string[], requiredScopes: ReadonlySet<string> = new Set()) =>
+  (granted: string[], claims: ClaimDisclosure[], requiredScopes: ReadonlySet<string> = new Set()) =>
   ({
     scope,
     label,
@@ -46,14 +48,15 @@ const readScope =
           description: isText(description) ? description : undefined,
           required: required === true || requiredScopes.has(scope) || undefined,
           granted: granted.includes(scope),
+          claims: claimsUnderScope(claims, scope),
         }
       : undefined;
 
 const readConsentResource =
-  (granted: string[], requiredScopes: ReadonlySet<string>) =>
+  (granted: string[], claims: ClaimDisclosure[], requiredScopes: ReadonlySet<string>) =>
   (item: Partial<ConsentResource>): LoginConsentResource | undefined => {
     const resource = readResource(item);
-    return resource ? { ...resource, scopes: usable(item.scopes, readScope(granted, requiredScopes)) } : undefined;
+    return resource ? { ...resource, scopes: usable(item.scopes, readScope(granted, claims, requiredScopes)) } : undefined;
   };
 
 /**
@@ -103,6 +106,12 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
 
   const appName = info.app_name || info.client_id;
   const busy = consent.status === 'working';
+  const { claims, grantedScopes } = consent;
+  const resources = usable(info.resources, readConsentResource(grantedScopes, claims, requiredResourceScopes(info)));
+  // The server lists these in display order and leaves out what it shows
+  // inside a resource card or not at all; a scope it leaves out stays granted.
+  const scopes = usable(info.scope_metadata, readScope(grantedScopes, claims)) ?? [];
+  const rows = [...scopes, ...(resources ?? []).flatMap((resource) => resource.scopes ?? [])].map(({ scope }) => scope);
 
   return {
     chrome: {
@@ -121,11 +130,11 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
       prominentHost: prominentHost(info),
       verified: info.verified === true || undefined,
       redirectLoopback: info.redirect_host ? LOOPBACK_HOST.test(info.redirect_host) : undefined,
-      resources: usable(info.resources, readConsentResource(consent.grantedScopes, requiredResourceScopes(info))),
+      resources,
       warnings: usable(info.warnings, readWarning),
-      // The server lists these in display order and leaves out what it shows
-      // inside a resource card or not at all; a scope it leaves out stays granted.
-      scopes: usable(info.scope_metadata, readScope(consent.grantedScopes)) ?? [],
+      scopes,
+      receives: claimsReceived(claims, rows, grantedScopes),
+      noScopeOn: consent.noScopeOn || undefined,
       busy,
       error: consent.error?.message,
       allowLabel: 'Allow',
