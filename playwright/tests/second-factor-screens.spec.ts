@@ -1,4 +1,5 @@
 import { expect, test } from '../fixture';
+import { expectScreenshot } from './screenshots.helpers';
 import {
   openStoryIn,
   recoveryCodes,
@@ -7,6 +8,7 @@ import {
   storyGroups,
   storyId,
   type Theme,
+  userRecovery,
 } from './second-factor-screens.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
@@ -43,6 +45,17 @@ test('the screenshot table lists every story of the reworked screens', async ({ 
   }
 });
 
+// The pictures replace the monospace font (see screenshots.css), so they cannot show that the shipped one is in use.
+test('codes shown once use the shipped monospace font', async ({ page }) => {
+  const shippedFont = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace';
+
+  await openStoryIn(page, storyId(recoveryCodes, 'two-factor-recovery-codes'), 'light', 'light');
+  await expect(page.locator('.passflow-2fa-recovery-code').first()).toHaveCSS('font-family', shippedFont);
+
+  await openStoryIn(page, storyId(userRecovery, 'bypass-code'), 'light', 'light');
+  await expect(page.locator('.passflow-user-recovery__code')).toHaveCSS('font-family', shippedFont);
+});
+
 for (const { id, theme, pinned } of shots) {
   test(`${id} looks as recorded in ${theme}`, async ({ page }) => {
     await openStoryIn(page, id, pinned ? undefined : theme, theme);
@@ -58,9 +71,7 @@ for (const { id, theme, pinned } of shots) {
     await page.mouse.move(0, 0);
     await expect(page.locator(':focus')).toHaveCount(0);
 
-    await expect(page).toHaveScreenshot(`${id}-${theme}.png`, {
-      animations: 'disabled',
-      maxDiffPixelRatio: 0.01,
+    await expectScreenshot(page, `${id}-${theme}.png`, {
       fullPage: true,
       // Two stable frames of a full page can take longer than the default wait on a busy runner.
       timeout: 20_000,

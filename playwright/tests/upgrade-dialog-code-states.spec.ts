@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { expectScreenshot } from './screenshots.helpers';
 import { storybookUrl, type Theme } from './second-factor-screens.helpers';
 import { waitForStoryRendered } from './storybook.helpers';
 
@@ -109,12 +110,7 @@ for (const story of stories) {
         await expect(page.locator(':focus')).toHaveCount(0, { timeout: 200 });
       }).toPass({ timeout: 5_000 });
       await page.mouse.move(0, 0);
-      await expect(page).toHaveScreenshot(`${story.id}-${theme}.png`, {
-        animations: 'disabled',
-        maxDiffPixelRatio: 0.01,
-        fullPage: true,
-        timeout: 20_000,
-      });
+      await expectScreenshot(page, `${story.id}-${theme}.png`, { fullPage: true, timeout: 20_000 });
 
       await page.setViewportSize({ width: 320, height: 900 });
       await expectCodeNote(dialog, story.note);

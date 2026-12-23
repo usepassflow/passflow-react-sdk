@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { expectScreenshot } from './screenshots.helpers';
 import { waitForStoryRendered } from './storybook.helpers';
 
 const storybookUrl = 'http://localhost:6107';
@@ -118,10 +119,7 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expect(divider).toHaveCSS('background-color', 'rgb(233, 234, 240)');
     await expect(page.locator('.passflow-form-main-wrapper')).toHaveCSS('gap', '32px');
 
-    await expect(page).toHaveScreenshot('default-sign-in.png', {
-      animations: 'disabled',
-      maxDiffPixelRatio: 0.01,
-    });
+    await expectScreenshot(page, 'default-sign-in.png');
   });
 
   test('matches the passkey icon to the themed button label', async ({ page }) => {
