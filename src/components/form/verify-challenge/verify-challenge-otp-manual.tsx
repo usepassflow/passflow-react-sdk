@@ -119,10 +119,16 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
   // Sign-in and sign-up both lead here. A code screen opened directly has no form behind it.
-  const onClickNavigateBack = () =>
-    context?.hosted?.pageSession
-      ? leaveStep()
-      : navigate({ to: signInPath ?? signUpPath, search: signInSearch(searchSource.read()), backToForm: true });
+  const onClickNavigateBack = () => {
+    if (context?.hosted?.pageSession) {
+      leaveStep();
+      return;
+    }
+    const search = new URLSearchParams(signInSearch(searchSource.read()));
+    // The form copies its search to the next code screen, which would show this email over a new phone number.
+    for (const key of ['email', 'phone', 'type', 'challenge_type', 'create_tenant']) search.delete(key);
+    navigate({ to: signInPath ?? signUpPath, search: search.toString(), backToForm: true });
+  };
 
   return (
     <Wrapper

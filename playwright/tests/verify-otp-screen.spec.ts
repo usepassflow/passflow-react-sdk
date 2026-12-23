@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { appOrigin, expiresAt, setupPasswordless } from './passwordless-approval.helpers';
+import appSettings from './responses/app-settings-default.json';
 
 const APP = 'app-the-user-started-on';
 const email = 'mailbox@example.com';
@@ -64,6 +65,52 @@ test('goes to sign-in, for the same app, when no form opened the code screen', a
   expect(url.pathname).toBe('/hosted/signin');
   expect(url.searchParams.get('appid')).toBe(APP);
   expect(url.searchParams.has('challenge_id')).toBe(false);
+});
+
+test('a phone number replaces the email of a code screen that no form opened', async ({ page }) => {
+  await page.clock.install();
+  await setupPasswordless(page, { pkce: false, magic: false });
+  await page.route('**/app/settings', (route) =>
+    route.fulfill({
+      json: {
+        ...appSettings,
+        active: true,
+        pkce_enabled: false,
+        force_passwordless_login: false,
+        auth_strategies: [
+          { type: 'internal', strategy: { identity: 'email', challenge: 'otp', transport: 'email' } },
+          { type: 'internal', strategy: { identity: 'phone', challenge: 'otp', transport: 'sms' } },
+        ],
+      },
+    }),
+  );
+  const starts: Record<string, unknown>[] = [];
+  await page.route('**/auth/passwordless/start', (route) => {
+    starts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { challenge_id: `row-${starts.length}`, expires_at: expiresAt } });
+  });
+  const attempt = { type: 'passwordless', challenge_type: 'otp', challenge_id: 'row', create_tenant: 'true', email };
+  await page.goto(`${appOrigin}/hosted/verify-challenge-otp?${new URLSearchParams({ appid: APP, keep: 'this', ...attempt })}`);
+  await editEmail(page);
+  await expect(page.getByRole('heading', { name: 'Sign In to your account' })).toBeVisible();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ appid: APP, keep: 'this' });
+
+  const phone = '+14155552671';
+  await page.getByRole('button', { name: 'Use phone' }).click();
+  await page.getByLabel('Phone number', { exact: true }).fill(phone);
+  await page.getByRole('button', { name: 'Sign In with SMS code', exact: true }).click();
+  await expect(page.getByText('Verify your phone', { exact: true })).toBeVisible();
+  await expect(page.getByText('We sent a code to your phone number', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: phone })).toBeVisible();
+  await expect(page.getByText(email)).toHaveCount(0);
+
+  await page.clock.runFor(31_000);
+  await page.getByRole('button', { name: 'Resend' }).click();
+  await expect.poll(() => starts.length).toBe(2);
+  for (const body of starts) {
+    expect(body).toMatchObject({ phone, challenge_type: 'otp' });
+    expect(body).not.toHaveProperty('email');
+  }
 });
 
 test.describe('on a memory router', () => {
