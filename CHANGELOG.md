@@ -12,7 +12,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ### Fixed
 
-- **The email or phone button on the code screen goes back to the form that asked for the code.** Opened directly, with no form behind it, the screen goes to sign-in. `VerifyChallengeOTP` used on its own takes `signInPath` for that and falls back to `signUpPath`. The hosted login page (`hostedSession`) is unchanged.
+- **The email or phone button on the code screen goes back to the form that asked for the code.** Opened directly, with no form behind it, the screen goes to sign-in. So does a screen reloaded in an app that passes `location` and `navigate`. `VerifyChallengeOTP` used on its own takes `signInPath` for that and falls back to `signUpPath`. The hosted login page (`hostedSession`) is unchanged.
 - **The label of the "email or username" field on Forgot password focuses its field.**
 - **`FieldPhone` takes a whole number that is pasted or filled in at once,** with or without the leading `+`, and picks its country.
 - **`FieldPhone` calls your `onPaste` first,** and leaves the field alone when you prevent the default. `onChange` always gets a real event.

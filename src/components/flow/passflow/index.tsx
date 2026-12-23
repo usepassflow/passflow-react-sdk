@@ -251,10 +251,19 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   // and re-registering it would re-render the provider and loop.
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
+  // The app's own router cannot be asked to go back, so the flow remembers the form that opened the code screen.
+  const locationRef = useRef(location);
+  locationRef.current = location;
+  const formRef = useRef<FlowLocation | null>(null);
   const { setNavigate } = useContext(NavigationContext);
   useEffect(() => {
     setNavigate(({ to, search = '', replace = false, fromForm, backToForm: goesBack }) => {
       if (goesBack && backToForm?.()) return;
+      if (goesBack && !backToForm && formRef.current) {
+        navigateRef.current(formRef.current, { replace: true });
+        return;
+      }
+      if (fromForm) formRef.current = locationRef.current;
       const hashAt = to.indexOf('#');
       const hash = hashAt >= 0 ? to.slice(hashAt) : '';
       const target = hashAt >= 0 ? to.slice(0, hashAt) : to;

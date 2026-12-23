@@ -87,6 +87,38 @@ test.describe('on a memory router', () => {
   });
 });
 
+test.describe('on a hash history the app owns', () => {
+  const heading = (page: Page, name: string) => page.getByRole('heading', { name });
+
+  test('goes back to sign-up, also after a new code was sent', async ({ page }) => {
+    await page.clock.install();
+    await askForCode(page, '/in-app?router=controlled-hash#/signup?keep=this', 'Sign Up with email code');
+    await page.clock.runFor(31_000);
+    await page.getByRole('button', { name: 'Resend' }).click();
+    await expect(page).toHaveURL(/challenge_id=row-2/);
+    await editEmail(page);
+    await expect(heading(page, 'Create your account')).toBeVisible();
+    const { hash } = new URL(page.url());
+    expect(hash).toContain('/signup?');
+    expect(hash).toContain('keep=this');
+    expect(hash).not.toContain('challenge_id');
+  });
+
+  test('goes back to sign-in', async ({ page }) => {
+    await askForCode(page, '/in-app?router=controlled-hash#/signin', 'Sign In with email code');
+    await editEmail(page);
+    await expect(heading(page, 'Sign In to your account')).toBeVisible();
+  });
+
+  test('goes to sign-in when no form opened the code screen', async ({ page }) => {
+    await setupPasswordless(page, { pkce: false, magic: false });
+    const search = new URLSearchParams({ type: 'passwordless', challenge_type: 'otp', challenge_id: 'row', email });
+    await page.goto(`${appOrigin}/in-app?router=controlled-hash#/verify-challenge-otp?${search}`);
+    await editEmail(page);
+    await expect(heading(page, 'Sign In to your account')).toBeVisible();
+  });
+});
+
 test('the code screen says where the code went and how to get another', async ({ page }) => {
   await askForCode(page, `/hosted/signin?appid=${APP}`, 'Sign In with email code');
   await expect(page.getByText('We sent a code to your email address', { exact: true })).toBeVisible();
