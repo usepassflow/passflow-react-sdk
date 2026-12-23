@@ -13,6 +13,16 @@ export const signInSearch = (search: string): string => {
 };
 
 /**
+ * The search for a sign-in that starts over: `signInSearch`, without the old attempt's address and method. The form
+ * copies its search to the next code screen, which would show the old email over a new phone number.
+ */
+export const newSignInSearch = (search: string): string => {
+  const params = new URLSearchParams(signInSearch(search));
+  for (const key of ['email', 'phone', 'type', 'challenge_type', 'create_tenant']) params.delete(key);
+  return params.toString();
+};
+
+/**
  * Sends a sign-in that still owes its second factor to the 2FA screen.
  *
  * Every sign-in path can end this way: the server answers with a 2FA token in

@@ -15,6 +15,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 - **An emailed or texted second-factor code can have 4 to 8 digits.** The code boxes follow the length that the server says at sign-in, in the step-up dialog and for recovery codes, also after a new code is sent. Before, they always took six digits, so a code of another length could not be used. A server that does not say the length gets six boxes.
 - **The email or phone button on the code screen goes back to the form that asked for the code.** Opened directly, with no form behind it, the screen goes to sign-in. So does a screen reloaded in an app that passes `location` and `navigate`. `VerifyChallengeOTP` used on its own takes `signInPath` for that and falls back to `signUpPath`. The hosted login page (`hostedSession`) is unchanged.
+- **"Start again" after an emailed link, and "Back to sign in" from the second factor, forget the old address.** Before, a person who then signed in with a phone number saw the old email on the code screen, and **Resend** sent a code to it.
 - **The label of the "email or username" field on Forgot password focuses its field.**
 - **`FieldPhone` takes a whole number that is pasted or filled in at once.** With a leading `+` it picks the country. Without one, only a number of the selected country works.
 - **`FieldPhone` calls your `onPaste` first,** and leaves the field alone when you prevent the default. `onChange` always gets a real event.
