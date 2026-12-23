@@ -279,8 +279,12 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   // A path inside the flow that names no screen goes to sign-in, keeping its search
   // params. A path outside the flow belongs to the app: the flow renders nothing.
   const strayInsideFlow = !match && isUnderPrefix(location.pathname, prefix);
+  // Once per location: StrictMode's replay would put back a `?code=` the provider has taken from the address since.
+  const leftRef = useRef<FlowLocation | null>(null);
   useEffect(() => {
-    if (strayInsideFlow) navigateRef.current({ pathname: paths.signin, search: location.search }, { replace: true });
+    if (!strayInsideFlow || leftRef.current === location) return;
+    leftRef.current = location;
+    navigateRef.current({ pathname: paths.signin, search: location.search }, { replace: true });
   }, [strayInsideFlow, paths.signin, location.search]);
   // The invitation has an address of its own, to come back to.
   const goesToInvitation = entry === 'invitation';

@@ -23,6 +23,7 @@ Needs `@passflow/core` 0.56.0-rc.2 (pinned exactly, as in rc.1).
 ### Fixed
 
 - **Sign-up is closed when the app has no way left to sign up.** With `passwordless_registration_allowed: false` and only passwordless strategies, `/signup` shows "This app does not create new accounts." instead of an empty form, and the sign-in form hides its Sign Up link.
+- **A federated return to the flow's root signs the user in.** With `PassflowFlow` on `/auth`, a return to `/auth#access_token=...` or `/auth#tfa_token=...` lost the fragment on the move to `/auth/signin`, and the person saw the sign-in form with no error.
 - **A one-tap device approval retried after an error signs in again.** It cannot approve as an account other than the one entered.
 
 ## [0.61.0-rc.2] - 2026-12-11

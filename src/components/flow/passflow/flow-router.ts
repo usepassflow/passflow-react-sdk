@@ -10,6 +10,7 @@
  * flow through the same event.
  */
 import { routes } from '@/context';
+import { urlCarriesAccessToken, urlCarriesEmailChallenge, urlCarriesTwoFactorToken } from '@/utils/second-factor';
 
 export { isUnderPrefix } from '@/utils/is-under-prefix';
 
@@ -132,11 +133,15 @@ const listenTo = (events: string[]) => (listener: () => void) => {
 /** Tells every browser-history router on the page (the flow included) that the URL moved. */
 const announceUrlChange = () => window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
 
+/** The fragment of a sign-in landing the provider has not read yet: it reads and strips it after the flow's first move. */
+const landingFragment = () =>
+  urlCarriesAccessToken() || urlCarriesTwoFactorToken() || urlCarriesEmailChallenge() ? window.location.hash : '';
+
 export const createBrowserHistory = (): FlowHistory => ({
   read: cached(() => ({ pathname: window.location.pathname, search: window.location.search })),
   subscribe: listenTo(['popstate']),
-  navigate: ({ pathname, search, hash = '' }, { replace }) => {
-    const url = `${pathname}${withQuestionMark(search)}${hash}`;
+  navigate: ({ pathname, search, hash }, { replace }) => {
+    const url = `${pathname}${withQuestionMark(search)}${hash ?? (replace ? landingFragment() : '')}`;
     // The current state is kept so a host router's own bookkeeping (its history
     // index and key) stays readable after the move.
     if (replace) window.history.replaceState(window.history.state, '', url);
