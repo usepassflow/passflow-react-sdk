@@ -88,7 +88,10 @@ export const EightDigitCode: Story = {
 
 /** An app that sends four-digit codes. */
 export const FourDigitCode: Story = {
-  args: { chrome: textChrome, state: sentCode({ factor: { type: 'sent', digits: 4 } }) },
+  args: {
+    chrome: textChrome,
+    state: sentCode({ factor: { type: 'sent', digits: 4 }, note: twoFactorCodeSentNote('***-***-1234', 5) }),
+  },
 };
 
 /** A wrong code marks the field invalid; the resend stays. */
