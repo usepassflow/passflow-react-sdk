@@ -4,8 +4,7 @@ import { expect } from '../../../fixture';
 import { password, tokens } from '../../email-verification.helpers';
 
 const callback = 'https://app.example/callback';
-// The app asks for `openid` and `profile`: the server sends an ID token only for the scope `id`.
-const { id_token: _, ...answer } = tokens();
+const answer = tokens();
 let checked: unknown[] = [];
 let logins: unknown[] = [];
 
@@ -15,7 +14,7 @@ catalogueEntry({
   surface: 'hosted',
   family: 'hosted',
   description:
-    'An app sends the user to the hosted login with its return address and a state. After the sign-in the server checks the address, and the browser goes back to the app with the access token and the state after the #.',
+    'An app sends the user to the hosted login with its return address and a state. After the sign-in the server checks the address, and the browser goes back to the app with the tokens and the state after the #.',
   docs: 'https://docs.usepassflow.com/get-started/walkthroughs/hosted-sign-in#part-2-the-address-passflow-returns-to',
   config: {
     app: { pkce_enabled: false, redirect_urls: [callback] },
@@ -70,6 +69,7 @@ catalogueEntry({
         // The hosted login keeps its refresh token: the app did not ask for `offline`.
         expect(Object.fromEntries(fragment)).toEqual({
           access_token: answer.access_token,
+          id_token: answer.id_token,
           state: 'catalogue-state',
         });
         expect(checked).toEqual([callback]);
