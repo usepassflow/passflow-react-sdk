@@ -8,6 +8,7 @@ import {
 } from '@passflow/core';
 import { twoFactorTryAgainMessage } from '@/utils/auth-error';
 import type { BankLockFailure } from '@/utils/bank-lock';
+import { personChangedMessage } from '@/utils/same-person';
 
 // The words of the two bank-lock pages. An id the tables do not know shows as itself.
 
@@ -262,14 +263,19 @@ const REQUEST_NOT_FOUND_ERROR_ID = 'error.banklock.request.not_found';
 /** What a failed read shows, and whether reading again can help. */
 export type BankLockLoadFailureWords = { message: string; canRetry: boolean };
 
+/** Reading again reads as the person who is signed in now. */
+const personChangedWords: BankLockLoadFailureWords = { message: personChangedMessage, canRetry: true };
+
 export const bankLockRequestLoadFailure = (failure: BankLockFailure): BankLockLoadFailureWords => {
   if (failure.kind === 'not_configured') return { message: bankLockNotConfiguredMessage, canRetry: false };
   if (failure.kind === 'error' && failure.id === REQUEST_NOT_FOUND_ERROR_ID)
     return { message: bankLockRequestWords.notFound, canRetry: false };
+  if (failure.kind === 'person_changed') return personChangedWords;
   return { message: bankLockRequestWords.loadFailed, canRetry: true };
 };
 
-export const bankLockKeysLoadFailure = (failure: BankLockFailure): BankLockLoadFailureWords =>
-  failure.kind === 'not_configured'
-    ? { message: bankLockNotConfiguredMessage, canRetry: false }
-    : { message: bankLockKeysWords.loadFailed, canRetry: true };
+export const bankLockKeysLoadFailure = (failure: BankLockFailure): BankLockLoadFailureWords => {
+  if (failure.kind === 'not_configured') return { message: bankLockNotConfiguredMessage, canRetry: false };
+  if (failure.kind === 'person_changed') return personChangedWords;
+  return { message: bankLockKeysWords.loadFailed, canRetry: true };
+};

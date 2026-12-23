@@ -1,6 +1,6 @@
 import type { PassflowSendPasswordResetEmailPayload } from '@passflow/core';
 import { useCallback, useState } from 'react';
-import { antiBotErrorMessageFrom } from '@/utils';
+import { antiBotErrorMessageFrom, withoutOwnRedirect } from '@/utils';
 import { usePassflow } from './use-passflow';
 
 export type UseForgotPasswordProps = () => {
@@ -21,7 +21,9 @@ export const useForgotPassword: UseForgotPasswordProps = () => {
     async (payload: PassflowSendPasswordResetEmailPayload): Promise<boolean> => {
       try {
         setIsLoading(true);
-        await passflow.sendPasswordResetEmail(payload);
+        await passflow.sendPasswordResetEmail(
+          passflow.hostedSession ? withoutOwnRedirect(payload, window.location.origin) : payload,
+        );
         setIsLoading(false);
         return true;
       } catch (e) {

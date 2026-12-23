@@ -262,6 +262,11 @@
   text-align: center;
 }
 
+/* A hint waiting for its text stays in the accessibility tree but takes no gap in the column. */
+.passflow-login-screen-hint:empty {
+  position: absolute;
+}
+
 /* The account a step is for: a line of the heading, under the subtitle. A long masked address wraps. */
 .passflow-form-account {
   max-width: 100%;

@@ -35,11 +35,12 @@ export type UseBankLockKeysResult = {
 
 /**
  * Where a failed action leaves the page. A step-up that did not succeed shows nothing here: the prompt already told the
- * user why. Where no step-up can run in this app, the list says so.
+ * user why. Where no step-up can run in this app, the list says so. A changed person leaves the list, which is not theirs.
  */
 const phaseAfter = (failure: BankLockFailure): BankLockKeysPhase => {
   switch (failure.kind) {
     case 'not_configured':
+    case 'person_changed':
       return { kind: 'load_failed', failure };
     case 'origin':
       return { kind: 'origin' };
@@ -77,7 +78,7 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
       },
       (error: unknown) => {
         if (reading.current !== read) return;
-        setPhase({ kind: 'load_failed', failure: bankLockFailureFrom(error) });
+        setPhase({ kind: 'load_failed', failure: bankLockFailureFrom(error, passflow.hostedSession !== undefined) });
       },
     );
   }, [passflow]);
@@ -98,7 +99,7 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
         setKeys((current) => [...current, key]);
         setPhase({ kind: 'ready', done: 'added' });
       } catch (error) {
-        setPhase(phaseAfter(bankLockFailureFrom(error)));
+        setPhase(phaseAfter(bankLockFailureFrom(error, passflow.hostedSession !== undefined)));
       }
     },
     [passflow, elevate],
@@ -115,7 +116,7 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
       setKeys((current) => current.filter((key) => key.id !== keyId));
       setPhase({ kind: 'ready', done: 'removed' });
     } catch (error) {
-      setPhase(phaseAfter(bankLockFailureFrom(error)));
+      setPhase(phaseAfter(bankLockFailureFrom(error, passflow.hostedSession !== undefined)));
     }
   }, [passflow, phase]);
 

@@ -6,7 +6,8 @@ import type {
   PassflowSecurityKeyAuthenticateStartPayload,
   PassflowSignInPayload,
 } from '@passflow/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { PassflowContext } from '@/context';
 import type { AuthUiError, CredentialAuthOperation } from '@/types';
 import {
   authErrorFor,
@@ -14,8 +15,10 @@ import {
   emailSharedUnverifiedErrorId,
   passwordChangeRequiredErrorId,
   passwordChangeRequiredMessage,
+  redirectOf,
   serverErrorIdFrom,
   serverMessageFor,
+  withoutOwnRedirect,
 } from '@/utils';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
@@ -78,6 +81,7 @@ export type UseSignInProps = (options?: UseSignInOptions) => {
 
 export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSharedUnverified } = {}) => {
   const passflow = usePassflow();
+  const issuedAddress = useContext(PassflowContext)?.hosted?.issuedAddress;
   const onPasswordChangeRequiredRef = useRef(onPasswordChangeRequired);
   onPasswordChangeRequiredRef.current = onPasswordChangeRequired;
   const onEmailSharedUnverifiedRef = useRef(onEmailSharedUnverified);
@@ -117,13 +121,19 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
 
   const fetch = useCallback(
     async (
-      payload: SignInPayload,
+      requested: SignInPayload,
       type: CredentialAuthOperation,
       options?: PassflowAuthOptions,
     ): Promise<false | SignInOutcome | PassflowPasswordlessResponse> => {
       attemptRef.current += 1;
       const attempt = attemptRef.current;
       const isCurrent = () => attempt === attemptRef.current;
+      const sent = requested as SignInPayload & { redirect_url?: string; invite_token?: string };
+      const payload = passflow.hostedSession ? withoutOwnRedirect(sent, window.location.origin) : sent;
+      // Only a request the server accepted may say where its sign-in ends.
+      const keepIssuedAddress = () => {
+        if (issuedAddress) issuedAddress.current = redirectOf(payload.invite_token);
+      };
       setIsLoading(true);
       setPendingOperation(type);
       setIsError(false);
@@ -133,6 +143,7 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
         if (type === 'password') {
           const answer = await passflow.signIn(payload as PassflowSignInPayload, options);
           if (!isCurrent()) return false;
+          keepIssuedAddress();
           // Held before entering: a link answer releases it at once, a code answer keeps it for resend.
           lastPasswordPayloadRef.current = payload as PassflowSignInPayload;
           if (emailCode.enter(answer)) return false;
@@ -143,11 +154,14 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
               ? await passflow.passkeyAuthenticate(payload as PassflowPasskeyAuthenticateStartPayload, options)
               : await passflow.securityKeyAuthenticate(payload as PassflowSecurityKeyAuthenticateStartPayload, options);
           if (!isCurrent()) return false;
+          keepIssuedAddress();
           // Repeating the request would open another browser prompt, so this step cannot resend.
           if (emailCode.enter(answer, { canResend: false })) return false;
         } else {
           const answer = await passflow.passwordlessSignIn(payload as PassflowPasswordlessSignInPayload, options);
-          return isCurrent() ? answer : false;
+          if (!isCurrent()) return false;
+          keepIssuedAddress();
+          return answer;
         }
         if (!isCurrent()) return false;
         return passflow.isTwoFactorVerificationRequired() ? 'two-factor-required' : 'signed-in';
@@ -178,7 +192,7 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
         }
       }
     },
-    [passflow, emailCode.enter, setError],
+    [passflow, issuedAddress, emailCode.enter, setError],
   );
 
   const reset = () => {

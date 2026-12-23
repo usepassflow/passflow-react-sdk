@@ -87,9 +87,19 @@ export { type AuthMethods, getAuthMethods, getSignUpStrategies, isSignUpClosed }
 export { getIdentityLabel, getPasswordlessData, getValidationErrorsLabel } from './get-form-labels';
 export { getUrlErrors } from './get-url-errors';
 export { getUrlWithTokens, type TokenUrlFormat } from './get-url-with-tokens';
+export { type HostedEntry, type HostedEntryInput, hostedEntry, leaveSearch, withPromptLogin } from './hosted-entry';
 export { startHostedSignIn, takeReturnPath } from './hosted-sign-in';
+export {
+  type HostedPlace,
+  hostedLandingUrl,
+  judgeTarget,
+  redirectOf,
+  type TargetVerdict,
+  withoutOwnRedirect,
+} from './hosted-target';
 export { getInvitationAuthChrome, type InvitationAuthIntent } from './invitation-auth-chrome';
 export { inAppPath, isSameOriginPath, isSignInPage } from './is-sign-in-page';
+export { isUnderPrefix } from './is-under-prefix';
 export {
   adoptServerLastSignInMethod,
   type LastSignInMethod,

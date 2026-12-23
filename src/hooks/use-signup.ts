@@ -6,9 +6,10 @@ import type {
   PassflowSecurityKeyRegisterStartPayload,
   PassflowSignUpPayload,
 } from '@passflow/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { PassflowContext } from '@/context';
 import type { AuthUiError, CredentialAuthOperation } from '@/types';
-import { authErrorFrom } from '@/utils';
+import { authErrorFrom, redirectOf, withoutOwnRedirect } from '@/utils';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
 import type { SignInOutcome } from './use-signin';
@@ -45,6 +46,7 @@ export type UseSignUpProps = () => {
 
 export const useSignUp: UseSignUpProps = () => {
   const passflow = usePassflow();
+  const issuedAddress = useContext(PassflowContext)?.hosted?.issuedAddress;
   // The password request is kept only to repeat it for "Resend code"; never rendered, logged or stored.
   const lastPasswordPayloadRef = useRef<PassflowSignUpPayload | null>(null);
   const resendPasswordRequest = useCallback(async () => {
@@ -78,7 +80,7 @@ export const useSignUp: UseSignUpProps = () => {
 
   const fetch = useCallback(
     async (
-      payload: SignUpPayload,
+      requested: SignUpPayload,
       type: CredentialAuthOperation,
       options?: PassflowAuthOptions,
     ): Promise<false | SignInOutcome | PassflowPasswordlessResponse> => {
@@ -86,10 +88,17 @@ export const useSignUp: UseSignUpProps = () => {
       setIsError(false);
       setError(null);
       const cleanup = () => setIsLoading(false);
+      const sent = requested as SignUpPayload & { redirect_url?: string; invite_token?: string };
+      const payload = passflow.hostedSession ? withoutOwnRedirect(sent, window.location.origin) : sent;
+      // Only a request the server accepted may say where its sign-in ends.
+      const keepIssuedAddress = () => {
+        if (issuedAddress) issuedAddress.current = redirectOf(payload.invite_token);
+      };
 
       try {
         if (type === 'password') {
           const answer = await passflow.signUp(payload as PassflowSignUpPayload, options);
+          keepIssuedAddress();
           // Held before entering: a link answer releases it at once, a code answer keeps it for resend.
           lastPasswordPayloadRef.current = payload as PassflowSignUpPayload;
           if (emailCode.enter(answer)) return false;
@@ -99,11 +108,13 @@ export const useSignUp: UseSignUpProps = () => {
             type === 'passkey'
               ? await passflow.passkeyRegister(payload as PassflowPasskeyRegisterStartPayload, options)
               : await passflow.securityKeyRegister(payload as PassflowSecurityKeyRegisterStartPayload, options);
+          keepIssuedAddress();
           // Repeating the request would open another browser prompt and create another credential, so this step
           // cannot resend.
           if (emailCode.enter(answer, { canResend: false })) return false;
         } else {
           const passwordlessResponse = await passflow.passwordlessSignIn(payload as PassflowPasswordlessSignInPayload, options);
+          keepIssuedAddress();
           cleanup();
           return passwordlessResponse;
         }
@@ -119,7 +130,7 @@ export const useSignUp: UseSignUpProps = () => {
         cleanup();
       }
     },
-    [passflow, emailCode.enter, setError],
+    [passflow, issuedAddress, emailCode.enter, setError],
   );
 
   const reset = () => {

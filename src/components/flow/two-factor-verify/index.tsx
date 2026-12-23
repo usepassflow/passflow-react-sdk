@@ -1,6 +1,6 @@
 import type { TwoFactorChallengeResponse } from '@passflow/core';
 import type { FC } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import {
   TwoFactorPasskeyForm,
@@ -11,10 +11,11 @@ import {
 } from '@/components/form/two-factor-verify';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
 import { LoginScreen } from '@/components/ui';
-import { routes, useSearchSource } from '@/context';
+import { PassflowContext, routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
-import { type TwoFactorSignInMethod, useNavigation, usePassflow, useSignInEnding } from '@/hooks';
+import { type TwoFactorSignInMethod, usePassflow, useSignInEnding } from '@/hooks';
 import { useAppSettings } from '@/hooks/use-app-settings';
+import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { isSignInMethod, useTwoFactorChallenge } from '@/hooks/use-two-factor-challenge';
 import { useTwoFactorEnrollment } from '@/hooks/use-two-factor-enrollment';
@@ -43,20 +44,18 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
   relyingPartyId,
 }) => {
   const [step, setStep] = useState<TwoFactorChallengeStep>({ kind: 'challenging' });
-  const { navigate } = useNavigation();
   const passflow = usePassflow();
   // A page that opens on the second factor has no earlier screen to load the app's look.
   useAppSettings();
   const appChrome = useLoginChrome();
   const { ending, retry, finishSignIn } = useSignInEnding();
   const searchSource = useSearchSource();
+  const leaveStep = useLeaveStep(signInPath);
+  const hosted = useContext(PassflowContext)?.hosted;
   // Read once: a screen must not blank when core's 5 minute pending state expires under it.
   const [pendingOnLanding] = useState(() => passflow.isTwoFactorVerificationRequired());
 
-  const goToSignIn = useCallback(
-    () => navigate({ to: signInPath, search: signInSearch(searchSource.read()) }),
-    [navigate, signInPath, searchSource],
-  );
+  const goToSignIn = useCallback(() => leaveStep(signInSearch(searchSource.read())), [leaveStep, searchSource]);
 
   const continueSignIn = async () => {
     // `/auth/2fa/*` is an interceptor-matched endpoint, so an OIDC login that
@@ -65,11 +64,14 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
     // `hasFollowedOIDCRedirect`.
     if (hasFollowedOIDCRedirect()) return;
 
+    // A landing that owed this factor is over: settings that waited for it can apply.
+    hosted?.clearLanding();
     try {
       // With nowhere to go the user stays: the screen is already the finished one, which says they are signed in.
+      // With a hosted session the app's default is not used, and a failed read must not stop the end of the sign-in.
       await finishSignIn(
         successAuthRedirect,
-        successAuthRedirect ? undefined : (await passflow.getAppSettings()).defaults?.redirect,
+        successAuthRedirect || passflow.hostedSession ? undefined : (await passflow.getAppSettings()).defaults?.redirect,
       );
     } catch {
       // No target to go to: as above.
@@ -80,10 +82,15 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
   const twoFactor = useTwoFactorChallenge({ relyingPartyId });
   const { challenge, offeredMethods } = twoFactor;
 
-  // This cannot loop: the sign-in screen sends the user back here only with a pending sign-in.
+  // This cannot loop: the sign-in screen sends the user back here only with a pending sign-in. On the hosted login page
+  // once per mount: the move is a page load, and a repeated effect must not start another. Any other flow may register
+  // its own router after the first run, so there the repeat makes the move.
+  const left = useRef(false);
   useEffect(() => {
-    if (!pendingOnLanding) goToSignIn();
-  }, [pendingOnLanding, goToSignIn]);
+    if (pendingOnLanding || (passflow.hostedSession && left.current)) return;
+    left.current = true;
+    goToSignIn();
+  }, [passflow, pendingOnLanding, goToSignIn]);
 
   // The held challenge is a refused first code's: no code is pending under it, so it cannot be answered or gone back to.
   const [noCodePending, setNoCodePending] = useState(false);
@@ -126,8 +133,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
   if (!pendingOnLanding) return null;
 
   // The finished screen already says the user is signed in; only a target that could not be used needs its own.
-  if (ending === 'checking' || ending === 'refused' || ending === 'unavailable' || ending === 'service-unavailable')
-    return <SignInEndingScreen ending={ending} onRetry={retry} />;
+  if (ending !== 'none' && ending !== 'signed-in') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
   const enrollmentProps = getTwoFactorEnrollmentScreenProps(enrollment, goToSignIn);
   if (enrollmentProps) return <LoginScreen {...enrollmentProps} chrome={{ ...appChrome, ...enrollmentProps.chrome }} />;

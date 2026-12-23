@@ -1,5 +1,6 @@
 import type { PassflowAuthorizationResponse } from '@passflow/core';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react';
+import { PassflowContext } from '@/context';
 import type { EmailCodeStep } from '@/types';
 import { emailCodeErrorMessage, emailCodeStepReducer, initialEmailCodeStepState, readEmailVerificationStep } from '@/utils';
 import { usePassflow } from './use-passflow';
@@ -51,6 +52,7 @@ export type UseEmailCodeStep = {
  */
 export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmailCodeStep => {
   const passflow = usePassflow();
+  const issuedAddress = useContext(PassflowContext)?.hosted?.issuedAddress;
   const [state, dispatch] = useReducer(emailCodeStepReducer, initialEmailCodeStepState);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
@@ -169,11 +171,12 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
     resendingRef.current = false;
     setIsResending(false);
     dispatch({ type: 'CANCEL' });
+    if (issuedAddress) issuedAddress.current = undefined;
     // A code step on a PKCE app holds a verifier for /auth/validate; the user gave up on it. This public call also
     // clears a pending second factor, which a code step never has.
     if (leaving.kind === 'code') passflow.twoFactor?.clearPartialAuthState();
     optionsRef.current.onRelease?.();
-  }, [passflow]);
+  }, [passflow, issuedAddress]);
 
   return {
     step: state.step,

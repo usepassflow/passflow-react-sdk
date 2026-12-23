@@ -5,7 +5,7 @@ import {
 } from '@passflow/core';
 import type { UseUpgradeResult } from '@/hooks/use-upgrade';
 import { serverErrorIdFrom, serverErrorStatusFrom } from './auth-error';
-import { isUpgradeFailure } from './upgrade-failure';
+import { isUpgradeFailure, sessionChangeOf } from './upgrade-failure';
 import { isStepUpUnavailableHere } from './upgrade-redirect';
 
 /** Why a bank-lock call did not give its answer. */
@@ -18,6 +18,8 @@ export type BankLockFailure =
   | { kind: 'step_up' }
   /** The server wants a stronger or fresher sign-in and no step-up can run in this app: the Passflow page can. */
   | { kind: 'step_up_elsewhere' }
+  /** On the hosted login page: the person signed in changed while the step-up ran, and the prompt closed without a word. */
+  | { kind: 'person_changed' }
   /** The key prompt closed or returned nothing. */
   | { kind: 'ceremony' }
   /** This browser cannot use a security key. */
@@ -45,7 +47,9 @@ class BankLockStepUpElsewhereError extends Error {
   }
 }
 
-export const bankLockFailureFrom = (error: unknown): BankLockFailure => {
+/** `isHosted`: the page runs on the hosted session, where a session change during the step-up is told by the page. */
+export const bankLockFailureFrom = (error: unknown, isHosted = false): BankLockFailure => {
+  if (isHosted && sessionChangeOf(error)) return { kind: 'person_changed' };
   if (error instanceof BankLockStepUpElsewhereError || isStepUpUnavailableHere(error)) return { kind: 'step_up_elsewhere' };
   if (error instanceof PassflowBankLockStepUpRequiredError || isUpgradeFailure(error)) return { kind: 'step_up' };
 
@@ -67,7 +71,8 @@ export const bankLockFailureFrom = (error: unknown): BankLockFailure => {
  * Runs `call`. When it rejects with `PassflowBankLockStepUpRequiredError`, asks the step-up prompt for the error's own
  * challenge and runs `call` once more.
  *
- * Rejects with the step-up error itself when the prompt was closed or did not succeed; with an error that
+ * Rejects with the step-up error itself when the prompt was closed or did not succeed; with what `elevate` rejects with,
+ * the hosted session's change of person; with an error that
  * `bankLockFailureFrom` reads as `step_up_elsewhere` when no step-up can run in this app; and with whatever the second
  * run rejects with.
  */

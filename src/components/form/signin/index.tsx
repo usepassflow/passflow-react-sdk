@@ -12,7 +12,7 @@ import {
 import { phone } from 'phone';
 import queryString from 'query-string';
 import type { FC } from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ErrorComponent } from '@/components/error';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { hasFollowedOIDCRedirect, readParentChallengeIdFromURL } from '@/components/provider/passflow-provider';
@@ -23,7 +23,7 @@ import {
   type LoginScreenChrome,
   type LoginScreenState,
 } from '@/components/ui';
-import { routes, useSearchSource } from '@/context';
+import { HostedFlowContext, PassflowContext, routes, useSearchSource } from '@/context';
 import { withError, withHydration } from '@/hocs';
 import {
   type GoogleNativeResult,
@@ -58,6 +58,7 @@ import {
   securityKeyIdentifierFrom,
   urlWithoutParentChallenge,
   useUrlParams,
+  withPromptLogin,
 } from '@/utils';
 import {
   AGENT_TOOL_OPTIONS,
@@ -139,7 +140,11 @@ const SignInFormScreen: FC<TSignIn> = ({
 }) => {
   const passflow = usePassflow();
   const { navigate } = useNavigation();
-  const { ending, retry, finishSignIn } = useSignInEnding();
+  const { ending, retry, finishSignIn, showStartFromApp } = useSignInEnding();
+  const hosted = useContext(PassflowContext)?.hosted;
+  const judgesSession = hosted?.pageSession !== undefined;
+  // This form can stand over a target it cannot end at only after a redirect error: then no provider is started.
+  const hasInvalidTarget = useContext(HostedFlowContext)?.target.kind === 'invalid';
   const searchSource = useSearchSource();
   const {
     appSettings,
@@ -159,7 +164,8 @@ const SignInFormScreen: FC<TSignIn> = ({
   const loginMethods = useMemo(() => getLoginMethodConfig(authMethods), [authMethods]);
   const { error: errorUrl, message: messageUrl } = getUrlErrors();
 
-  if (errorUrl) {
+  // On a page that judges the hosted session the error shows on the form instead.
+  if (errorUrl && !judgesSession) {
     console.error('[passflow] sign-in redirect returned an error', { error: errorUrl, message: messageUrl });
     throw new Error(authRedirectErrorFrom(errorUrl, messageUrl));
   }
@@ -194,17 +200,37 @@ const SignInFormScreen: FC<TSignIn> = ({
     onPasswordChangeRequired: goToPasswordReset,
     onEmailSharedUnverified: authMethods.internal.email.magicLink ? sendEmailLink : undefined,
   });
+  // A redirect that landed here and owes an emailed code: the step opens before the first paint.
+  const landing = hosted?.landing;
+  useLayoutEffect(() => {
+    if (landing?.kind !== 'email-code') return;
+    emailCode.enter({ email_verification_required: true, challenge_id: landing.challengeId }, { canResend: false });
+  }, [landing, emailCode.enter]);
+  // The step lives in memory only. After a reload the form must show, not the end of an older live session.
+  const owesEmailCode = judgesSession && emailCode.step.kind === 'code';
+  useEffect(() => {
+    const search = searchSource.read();
+    if (!owesEmailCode || new URLSearchParams(search).get('prompt') === 'login') return;
+    searchSource.write(withPromptLogin(search), { replace: true });
+  }, [owesEmailCode, searchSource]);
+  const leaveEmailCode = () => {
+    emailCode.cancel();
+    hosted?.clearLanding();
+  };
   const passwordlessComplete = usePasswordlessComplete();
   const google = useGoogleNative(successAuthRedirect, createTenantForNewUser, federatedLanding);
   // A social button's start: a start core could not make shows its message on the form.
   const providerStart = useFederatedStartError();
-  const [googleError, setGoogleError] = useState<AuthUiError | null>(null);
+  // Google's own error, or at first the one the redirect to this page came back with.
+  const [startError, setStartError] = useState<AuthUiError | null>(() =>
+    errorUrl ? { message: authRedirectErrorFrom(errorUrl, messageUrl), scope: 'form' } : null,
+  );
 
   /** Starts every explicit sign-in action, from the screen or an agent tool. `false`: a sign-in is in progress. */
   const beginExplicit = (): boolean => {
     if (google.isPending()) return false;
     google.cancelAuto();
-    setGoogleError(null);
+    setStartError(null);
     providerStart.clear();
     return true;
   };
@@ -363,7 +389,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         emailCode.enter(result.answer, { canResend: false });
         return;
       case 'failed':
-        setGoogleError(result.error);
+        setStartError(result.error);
         return;
       case 'fallback':
       case 'dismissed':
@@ -375,6 +401,10 @@ const SignInFormScreen: FC<TSignIn> = ({
   };
 
   const handleProvider = (provider: PassflowFederatedAuthPayload['provider'], options?: PassflowAuthOptions) => {
+    if (hasInvalidTarget) {
+      showStartFromApp();
+      return;
+    }
     if (provider !== Providers.google) {
       federatedWithRedirect(provider, inviteToken ?? undefined, options);
       return;
@@ -385,7 +415,10 @@ const SignInFormScreen: FC<TSignIn> = ({
 
   // The emailed code answers like a sign-in: the same 2FA, OIDC and redirect path follows.
   const verifyEmailCode = async (code: string) => {
-    if (await emailCode.verify(code)) await completeAuthentication();
+    if (!(await emailCode.verify(code))) return;
+    // The code is spent: the way back to this screen must not open it again.
+    hosted?.clearLanding();
+    await completeAuthentication();
   };
 
   const resendEmailCode = async () => {
@@ -398,7 +431,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   // An SSO connection starts like a social provider, so it carries the same redirect, scopes and invite token, plus the
   // email as the login hint.
   const sso = useEnterpriseSso((provider, loginHint) =>
-    federatedWithRedirect(provider, inviteToken ?? undefined, undefined, loginHint),
+    hasInvalidTarget ? showStartFromApp() : federatedWithRedirect(provider, inviteToken ?? undefined, undefined, loginHint),
   );
   // Whether the SSO entry shows: only for an app with an SSO connection.
   const showSsoEntry = hasEnterpriseConnections(appSettings);
@@ -474,14 +507,14 @@ const SignInFormScreen: FC<TSignIn> = ({
                   onResend: () => void resendEmailCode(),
                 }
               : undefined,
-            secondaryAction: { label: 'Use a different account', onClick: emailCode.cancel },
+            secondaryAction: { label: 'Use a different account', onClick: leaveEmailCode },
             onSubmit: (code) => void verifyEmailCode(code),
           }
         : {
             kind: 'status',
             tone: 'info',
             message: step.message,
-            primaryAction: { label: 'Back to sign in', onClick: emailCode.cancel },
+            primaryAction: { label: 'Back to sign in', onClick: leaveEmailCode },
           };
 
     return (
@@ -563,7 +596,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         pendingProvider: google.pending ? Providers.google : undefined,
         onCancel: isLoading && pendingOperation === 'passkey' ? cancelPasskey : undefined,
         primaryLabel: isLoading && pendingOperation === 'password' ? 'Signing in…' : 'Sign In',
-        error: googleError ?? formError,
+        error: startError ?? formError,
         forgotPassword: {
           to: forgotPasswordPath ?? routes.forgot_password.path,
           getSearch: (method) =>
@@ -606,7 +639,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         }),
         onReset: () => {
           reset();
-          setGoogleError(null);
+          setStartError(null);
           providerStart.clear();
         },
         onStartAgain: () => window.location.assign(urlWithoutParentChallenge(window.location.href)),

@@ -2,7 +2,28 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.61.0-rc.3] - unreleased
+## [0.61.0-rc.4] - 2026-12-24
+
+Needs `@passflow/core` 0.56.0-rc.3 (pinned exactly).
+
+### Added
+
+- **`hostedSession` on `PassflowProvider`, for the login page that the Passflow server itself serves.** The browser session is an HttpOnly cookie and React holds no tokens. It needs a Passflow server with the hosted session routes. Do not set it in a normal app; without it this mode is off. See "Hosted login page" in the README.
+- **`useAuth()` returns `isSessionLoading`, `sessionError` and `retrySession`.** A page of your own uses them to wait for the session and to offer "Try again". Without `hostedSession` they are `false`, `undefined` and a function that does nothing.
+- **In this mode a sign-in ends only at a checked address.** That is the address of an invitation or password reset the server accepted, else a page of the login page's own. For any other address the person sees "Start the sign-in from the app".
+- **In this mode a signed-in person does not see the form again.** `prompt=login` in the URL shows it anyway, except over an address that is not allowed or a sign-in that is just coming back.
+- **In this mode, joining a workspace and turning sign-in approvals on or off first check that the same person is still signed in.** If not, nothing is sent. If the person changed or the session could not be read, the page says "Your sign-in changed or could not be checked. Reopen this page." If the session has ended, the page goes to sign-in.
+- `useSignInEnding` has two new endings, `start-from-app` and `session-error`. Only this mode uses them.
+
+### Fixed
+
+- **A federated return to the flow's root signs the user in.** With `PassflowFlow` on `/auth`, a return to `/auth#access_token=...` or `/auth#tfa_token=...` lost the fragment on the move to `/auth/signin`, and the person saw the sign-in form with no error.
+- **A one-tap device approval stops for Approve when the sign-in answer has no `claims` list.** The page then cannot tell what the app will receive, so it shows the access and waits for **Approve**.
+- **A claim listed twice under "This app will receive" names its resource,** such as "email (for Notes API)".
+- **Screen readers announce the hint "Turn on at least one permission to continue."** when it appears.
+- **The device page in passkey mode lists the access while it waits for Approve.** Before, it kept showing the passkey screen, with nothing to press.
+
+## [0.61.0-rc.3] - 2026-12-23
 
 Needs `@passflow/core` 0.56.0-rc.2 (pinned exactly, as in rc.1).
 

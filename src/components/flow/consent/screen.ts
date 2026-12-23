@@ -133,7 +133,7 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
       resources,
       warnings: usable(info.warnings, readWarning),
       scopes,
-      receives: claimsReceived(claims, rows, grantedScopes),
+      receives: claimsReceived(claims, rows, grantedScopes, resources),
       noScopeOn: consent.noScopeOn || undefined,
       busy,
       error: consent.error?.message,

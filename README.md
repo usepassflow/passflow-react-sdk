@@ -17,6 +17,7 @@ This is a SDK for react application.
   - [Integration](#integration)
     - [Passflow Cloud](#passflow-cloud)
     - [PassflowFlow](#passflowflow)
+    - [Hosted login page](#hosted-login-page)
     - [Login button](#login-button)
     - [Two-factor setup for a signed-in user](#two-factor-setup-for-a-signed-in-user)
     - [Preferred two-factor method](#preferred-two-factor-method)
@@ -355,6 +356,103 @@ With a location the app passes, a sign-in whose `successAuthRedirect` is a full 
 
 `TwoFactorSetupMagicLinkFlow` can also be mounted on its own page. It reads the token from the URL (the segment after `/two-factor-setup-magic-link/`), or takes it as a `token` prop.
 
+### Hosted login page
+
+Use `hostedSession` only to build the login page that the Passflow server itself serves, on the server's own origin. The browser session is then an HttpOnly cookie, and React holds no tokens: `getTokens()` gives none, and `useUser()` knows only the `id`. **Do not set it in a normal app.** An app uses `PassflowFlow` without it, or [`LoginButton`](#login-button).
+
+The server must have the hosted session routes (`/auth/session/info`, `/auth/session/upgrade/start` and `/auth/session/upgrade`) and answer this page's sign-ins with `hosted_session: true`. If it answers with tokens, the sign-in fails.
+
+```tsx
+import { type FC, type PropsWithChildren, useState } from 'react';
+import { BankLockKeysPage, PassflowFlow, PassflowProvider, SignOutFlow, useAuth, usePassflow } from '@passflow/react';
+
+const openSignIn = () => {
+  const search = new URLSearchParams({ prompt: 'login', redirectto: window.location.href });
+  const appId = new URLSearchParams(window.location.search).get('appid');
+  if (appId) search.set('appid', appId);
+  window.location.assign(`/web/signin?${search}`);
+};
+
+const WithSession: FC<PropsWithChildren> = ({ children }) => {
+  const { isSignedIn, isSessionLoading, sessionError, retrySession } = useAuth();
+  const signedOut = usePassflow().hostedSession?.state.status === 'signed-out';
+  const [opened, setOpened] = useState(false);
+  if (isSignedIn && !opened) setOpened(true);
+
+  if (opened && !signedOut) return children;
+  if (isSessionLoading) return <p>Checking your session</p>;
+  if (sessionError) {
+    return (
+      <>
+        <p>{sessionError.message}</p>
+        <button onClick={retrySession}>Try again</button>
+        {sessionError.status === 403 && <button onClick={openSignIn}>Sign in again</button>}
+      </>
+    );
+  }
+  return <button onClick={openSignIn}>Sign in</button>;
+};
+
+const Page = () => {
+  switch (window.location.pathname) {
+    case '/web/bank-lock/keys':
+      return (
+        <WithSession>
+          <BankLockKeysPage />
+        </WithSession>
+      );
+    case '/web/signout':
+      return <SignOutFlow />;
+    default:
+      return <PassflowFlow pathPrefix='/web' federatedDisplayMode='redirect' federatedLanding='login-page' />;
+  }
+};
+
+export const LoginPage = () => (
+  <PassflowProvider
+    url={window.location.origin}
+    appId={new URLSearchParams(window.location.search).get('appid') ?? undefined}
+    hostedSession
+    upgrade={{ onSignInRequired: openSignIn }}
+  >
+    <Page />
+  </PassflowProvider>
+);
+```
+
+**Where a sign-in ends.** A sign-in that an app started goes back to that app. For any other sign-in, the first of these that applies decides:
+
+1. The address in an invitation or a password reset, once the server has accepted it. The server checks an address on another origin again before the page opens it.
+2. `redirectto` in the URL, else `successAuthRedirect`. It must be one of your own pages: this origin, under the flow's mount prefix (`/web` here), with no `%` or `//` in the path. For any other address the person sees "Start the sign-in from the app" in place of the form.
+3. With no address, or the sign-in page's own, the person sees "You're signed in".
+
+The app's default redirect is not used, and nothing is added to the address.
+
+**`prompt=login`.** A signed-in person who opens the sign-in page goes straight to the end above, or to the invitation when the URL carries one. Add `prompt=login` to the URL to show the form anyway. It does not override an address that is not allowed ("Start the sign-in from the app") or a sign-in that is just coming back to this page. The flow adds it itself when a sign-in fails on its way back or someone leaves an unfinished step, so that an older session does not finish that sign-in.
+
+**Pages of your own.** `PassflowFlow` waits for the session where it needs to. Your own pages, such as bank lock and push enrolment, must wait themselves, as `WithSession` does:
+
+- While `isSessionLoading` is true, nobody knows yet whether the person is signed in. Do not send them to sign-in.
+- `sessionError` means the session could not be read, not that the person is signed out. Show its message and a button that calls `retrySession`. On a 403 the server refuses this session, so trying again does not help: also show "Sign in again", which opens the sign-in page with `prompt=login`.
+- After the first good read, keep the page mounted, also when a later read fails. Otherwise the person loses what the page was showing.
+- Do not use `code` as a query parameter of your own page. The provider takes it for a returning sign-in and does not read the session.
+
+**`upgrade.onSignInRequired`.** Pass it when a page has no `PassflowFlow`. The provider calls it when the session ends, or when only a new sign-in can meet a [step-up](#step-up). Without it the provider opens the flow's sign-in page, and on a page without a flow it does not know the prefix and opens `/signin`.
+
+**Push enrolment.** `PushEnrolment` needs `deviceKey` on the provider, as in [Sign-in approvals (push)](#sign-in-approvals-push). It works for the app the session names, which can differ from the page's `appId`. If the session names no app, it shows "Sign-in approvals aren't set up. Contact customer support."
+
+Before it turns approvals on or off, it reads the session again. If the person changed or the read failed, it sends nothing and shows "Your sign-in changed or could not be checked. Reopen this page."
+
+**Not supported here**
+
+| Do not use | Use instead |
+|------------|-------------|
+| `LoginButton`, `useAuthCloudRedirect`, `startHostedSignIn` | `PassflowFlow` |
+| `useAuth().logout`, `useLogout` | `SignOutFlow`, without its `passflow` prop |
+| `federatedWithPopup`, `federatedDisplayMode='modal'` | `federatedDisplayMode='redirect'` |
+| `UpgradeProvider` mounted by hand without `onSignInRequired` | The provider's `upgrade` prop |
+| `tokenExchange` | Nothing: it is ignored |
+
 ### Login button
 
 One button that signs in and out, inside `PassflowProvider`:
@@ -600,7 +698,7 @@ When the step-up cannot go ahead, it ends in one of four ways:
 <PassflowProvider {...config} upgrade={{ interceptFetch: true, onSignInRequired: () => router.navigate('/login') }}>
 ```
 
-The hosted login page never calls `onSignInRequired`. It shows the sign-in form for sign-in required and insufficient, and puts the unsatisfiable and rate-limited messages on the page in place of the form.
+While it finishes a sign-in that an app started, the hosted login page never calls `onSignInRequired`. It shows the sign-in form for sign-in required and insufficient, and puts the unsatisfiable and rate-limited messages on the page in place of the form.
 
 ### Sign-in approvals (push)
 
@@ -715,6 +813,7 @@ Where a claim is listed:
 - Every other claim (access lists, claims a sign-in hook or module adds, and any kind the page does not know) is listed under "This app will receive".
 - A `kind: 'scope'` claim whose scope is granted but has no row on the page (for example a required scope the server leaves out of `scope_metadata`) is also listed under "This app will receive".
 - A custom claim shows its description when it has one, else its name. Other claims show their name.
+- When two lines under "This app will receive" would read the same, a resource's line also names the resource: "email (for Notes API)". A resource with no name, or with the same name as another, shows its address.
 - An access list's `tenants` claim says which tenants the app gets with the scopes that are on: "Only these tenants: <id>, <id>" when only `tenant:<id>` scopes are on, else "All your tenants", so turning off the last tenant scope widens it to all.
 - The same claim can be listed twice, under its scope and under "This app will receive". No claim has its own switch.
 
@@ -722,9 +821,11 @@ Where a claim is listed:
 
 In consent and full-login modes the device page has a switch per requested scope; every scope starts on and a required scope cannot be turned off. After sign-in, the server's `required_scopes` decides which scopes are required. With every scope off, **Allow** and **Approve** are disabled with "Turn on at least one permission to continue." The full-login **Sign In** stays enabled: signing in approves nothing, and the approval screen after it applies the rule.
 
-Passkey mode (`mode: 'passkey'`) shows no switches and no claims, and its approval grants every requested scope.
+Passkey mode (`mode: 'passkey'`) shows no switches and no claims, and its approval grants every requested scope, unless it stops as described next.
 
-The consent-mode one-tap **Approve** and **Approve with a Passkey** stop once the person is signed in when sign-in (or the second factor) returns a claim the page did not show, or when the server requires a scope the person turned off. The page then shows the full list and waits for **Approve**.
+The consent-mode one-tap **Approve** and **Approve with a Passkey**, and the passkey of passkey mode, stop once the person is signed in when sign-in (or the second factor) returns a claim the page did not show, or when the server requires a scope the person turned off. They also stop when the answer has no `claims` list. The page then shows the full list, with the scope switches, and waits for **Approve**.
+
+If you render `LoginScreen` yourself: since 0.61.0 the `scopes` field of `LoginScreenNotice` (exported as `LoginScreenNoticeProps`) and `LoginDeviceApprovalState` is named `choices` and takes a `LoginScopeChoicesProps`, which holds the same scopes with their switches and claims.
 
 ### Google sign-in with the browser's account picker
 
@@ -1244,6 +1345,7 @@ The URL and the session exist only in the browser. So the server renders the flo
 | navigate | (options: NavigateOptions) => void | Navigation function (optional) (default is native window navigation) |
 | antiBotWorkerUrl | string | Same-origin URL of `@passflow/core/anti-bot-worker.js`, for the built-in human check (optional). See [Bot mode and WebMCP tools](#bot-mode-and-webmcp-tools) |
 | deviceKey | boolean | Device-key proofs at sign-in and refresh, done by `@passflow/core` (optional, default false). Read once, at mount. Needed for [Sign-in approvals (push)](#sign-in-approvals-push) |
+| hostedSession | boolean | Only for the login page that the Passflow server itself serves (optional, default false). The session is an HttpOnly cookie and the page holds no tokens. Read once, at mount. See [Hosted login page](#hosted-login-page) |
 | googleNative | boolean | Google sign-in through the browser's account picker (optional, default true). `false` keeps the redirect for every Google click. See [Google sign-in with the browser's account picker](#google-sign-in-with-the-browsers-account-picker) |
 
 ## Form Components
@@ -1342,6 +1444,11 @@ const { isSignedIn, isAuthenticated, getTokens, logout, isLoading } = useAuth();
 | getTokens | `(doRefresh: boolean) => Promise<{ tokens: Tokens \| undefined; parsedTokens: ParsedTokens \| undefined; }>` | Function to get authentication tokens |
 | logout | `(options?: LogOutOptions) => Promise<void>` | Signs the user out; resolves once the sign-out finishes. See [Signing out after a hosted sign-in](#signing-out-after-a-hosted-sign-in) |
 | isLoading | `boolean` | Loading state indicator |
+| isSessionLoading | `boolean` | With `hostedSession`: the page's session is being read, so `isSignedIn` is not known yet. Otherwise always `false` |
+| sessionError | `PassflowError \| undefined` | With `hostedSession`: why the session could not be read. It does not mean signed out |
+| retrySession | `() => void` | With `hostedSession`: reads the session again. Otherwise does nothing |
+
+The last three are for the [hosted login page](#hosted-login-page).
 
 Render on `isSignedIn`:
 

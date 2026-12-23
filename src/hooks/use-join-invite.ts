@@ -1,8 +1,15 @@
 import type { PassflowAuthorizationResponse } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import { invitationJoinErrorFrom } from '@/utils';
+import { serverErrorStatusFrom } from '@/utils/auth-error';
 import { membershipChanged } from './use-membership';
 import { usePassflow } from './use-passflow';
+
+/** With a hosted session a refused join says why in the server's own words, which the server localizes. */
+const refusalFrom = (error: unknown): string => {
+  const status = serverErrorStatusFrom(error);
+  return status === 400 || status === 403 ? (error as Error).message.trim() : '';
+};
 
 export type UseJoinInviteProps = () => {
   /**
@@ -35,7 +42,7 @@ export const useJoinInvite: UseJoinInviteProps = () => {
       } catch (error) {
         console.error('[passflow] accepting invitation failed', error);
         setIsError(true);
-        setErrorMessage(invitationJoinErrorFrom(error));
+        setErrorMessage((passflow.hostedSession && refusalFrom(error)) || invitationJoinErrorFrom(error));
         return null;
       } finally {
         setIsLoading(false);

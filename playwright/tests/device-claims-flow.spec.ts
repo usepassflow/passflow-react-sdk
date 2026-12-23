@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { waitForRequestsSoFar } from './network.helpers';
+import { publicKeyOptions, stubPasskey } from './two-factor-passkey.helpers';
 
 const user_code = 'WDJB-MJHT';
 const email = 'ada@example.com';
@@ -19,7 +20,7 @@ const stopLine = 'Not approved yet. Review the access below.';
 const approval = (granted_scopes: string[], approval_ticket = 'first') => ({ user_code, approval_ticket, granted_scopes });
 
 type Scenario = {
-  mode?: 'consent' | 'full_login';
+  mode?: 'consent' | 'full_login' | 'passkey';
   requested?: string[];
   required?: string[];
   claims?: Record<string, unknown>[];
@@ -41,13 +42,19 @@ const openDevice = async (page: Page, scenario: Scenario = {}) => {
   await page.route('**/app/settings', (route) =>
     route.fulfill({ path: path.join(__dirname, './responses/app-settings.json') }),
   );
+  if (mode === 'passkey') {
+    await stubPasskey(page);
+    await page.route('**/oidc/device/passkey/start', (route) =>
+      route.fulfill({ json: { challenge_id: 'challenge-1', publicKey: { ...publicKeyOptions, allowCredentials: [] } } }),
+    );
+  }
   await page.route('**/oidc/device/info?**', (route) =>
     route.fulfill({
       json: {
         mode,
-        user_code,
+        user_code: mode === 'passkey' ? undefined : user_code,
         app_name: 'Notes',
-        methods: { password: true, passkey: false },
+        methods: { password: mode !== 'passkey', passkey: mode === 'passkey' },
         csrf_token: 'csrf-device',
         bot_mode: 'bot_friendly',
         resources: [],
@@ -121,6 +128,37 @@ test('an unchanged preview approves once with only the selected scopes', async (
   await flow.done([approval(['email', 'openid'])]);
   expect(flow.authentications).toMatchObject([{ method: 'password', email, user_code }]);
 });
+
+// REQ-device-review
+for (const disclosure of ['missing claims', 'unseen claims'] as const) {
+  test(`passkey mode stops for review with ${disclosure} and grants only the approved scopes`, async ({ page }) => {
+    const signedIn = { approval_ticket: 'passkey-ticket', email, device_mode: 'passkey', required_scopes: ['openid'] };
+    const flow = await openDevice(page, {
+      mode: 'passkey',
+      claims: [],
+      answers: [disclosure === 'missing claims' ? signedIn : { ...signedIn, claims: [...preview, custom] }],
+    });
+
+    await flow.review();
+    expect(flow.authentications).toMatchObject([{ method: 'passkey', user_code }]);
+    const required = page.getByTestId('access-scope-openid');
+    await expect(required.getByText('Sign in', { exact: true })).toBeVisible();
+    await expect(required.getByRole('switch')).toHaveCount(0);
+    await expect(flow.choice('Email access')).toBeChecked();
+    await expect(flow.choice('Offline access')).toBeChecked();
+    if (disclosure === 'unseen claims') {
+      await expect(page.getByTestId('access-scope-email').getByRole('listitem')).toHaveText('email_verified');
+      await expect(page.getByRole('list', { name: 'This app will receive' })).toHaveText('Your subscription plan');
+    }
+
+    await flow.toggle('Offline access');
+    await expect(flow.choice('Offline access')).not.toBeChecked();
+    await waitForRequestsSoFar(page);
+    expect(flow.approvals).toEqual([]);
+    await flow.approve.click();
+    await flow.done([approval(['email', 'openid'], signedIn.approval_ticket)]);
+  });
+}
 
 test('an unseen custom claim opens review before approval', async ({ page }) => {
   const flow = await openDevice(page, { answers: [{ ...answer, claims: [custom] }] });

@@ -4,7 +4,8 @@ import { TwoFactorSetupForm } from '@/components/form/two-factor-setup';
 import { LoginScreen, type LoginStatusState } from '@/components/ui';
 import { routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
-import { type UseTwoFactorSetupMagicLinkReturn, useNavigation, useTwoFactorSetupMagicLink } from '@/hooks';
+import { type UseTwoFactorSetupMagicLinkReturn, useTwoFactorSetupMagicLink } from '@/hooks';
+import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import {
   signInSearch,
@@ -114,8 +115,8 @@ const TwoFactorSetupMagicLinkFlowScreen: FC<TwoFactorSetupMagicLinkFlowProps> = 
   signInPath = routes.signin.path,
 }) => {
   const token = tokenProp ?? tokenFromUrl();
-  const { navigate } = useNavigation();
   const searchSource = useSearchSource();
+  const leaveStep = useLeaveStep(signInPath);
   // The link's session allows no settings read: the app's look shows only when the context already holds it.
   const appChrome = useLoginChrome();
 
@@ -127,7 +128,7 @@ const TwoFactorSetupMagicLinkFlowScreen: FC<TwoFactorSetupMagicLinkFlowProps> = 
     }
   }, [error, onError]);
 
-  const goToSignIn = () => navigate({ to: signInPath, search: signInSearch(searchSource.read()) });
+  const goToSignIn = () => leaveStep(signInSearch(searchSource.read()));
 
   const handleSetupComplete = () => {
     onSuccess?.();

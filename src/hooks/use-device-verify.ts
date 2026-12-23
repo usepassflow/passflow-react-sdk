@@ -192,7 +192,7 @@ type DeviceSignInAnswer = {
 
 /**
  * What a sign-in answer leads to: a second factor is owed, the page stops for an explicit Approve (the answer brought
- * a scope or claim the person was not shown at the tap), or the shortcut may approve.
+ * a scope or claim the person was not shown at the tap, or no claims list), or the shortcut may approve.
  */
 type DeviceSignInOutcome = 'second_factor' | 'review' | 'approve';
 
@@ -482,7 +482,10 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
   }, []);
 
   // ── Prove identity. Yields a ticket; approves nothing. ────────────────────
-  /** Take what a sign-in answer discloses. True when the page now shows something the person did not see at the tap. */
+  /**
+   * Take what a sign-in answer discloses. True when the page must stop for an explicit Approve: it now shows something
+   * the person did not see at the tap, or the answer has no claims list, so what the token carries is unknown.
+   */
   const takeDisclosure = useCallback(
     (answer: DeviceSignInAnswer): boolean => {
       const nextRequired = (answer.required_scopes ?? []).filter(isText);
@@ -492,6 +495,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
       const nextScopes = scopesOn(info, granted, nextRequired);
       const shown = releasedEntries(claims, grantedScopes);
       return (
+        !Array.isArray(answer.claims) ||
         nextScopes.some((scope) => !grantedScopes.includes(scope)) ||
         releasedEntries(nextClaims, nextScopes).some((entry) => !shown.includes(entry))
       );

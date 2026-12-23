@@ -13,6 +13,16 @@ const parseBody = (text: string): Record<string, unknown> => {
   }
 };
 
+const answerOf = async (send: () => Promise<Response>): Promise<PushHttpAnswer> => {
+  try {
+    const response = await send();
+    const text = await response.text();
+    return { status: response.status, body: parseBody(text), headers: response.headers };
+  } catch {
+    return { status: 0, body: {}, headers: null };
+  }
+};
+
 /** Sends one JSON request to a Passflow push route with the device and app headers. Never throws. */
 export const pushRequest = async (
   passflow: Passflow,
@@ -20,9 +30,9 @@ export const pushRequest = async (
   path: string,
   body: unknown,
   extraHeaders: Record<string, string> = {},
-): Promise<PushHttpAnswer> => {
-  try {
-    const response = await fetch(`${passflow.url.replace(/\/$/, '')}${path}`, {
+): Promise<PushHttpAnswer> =>
+  answerOf(() =>
+    fetch(`${passflow.url.replace(/\/$/, '')}${path}`, {
       method,
       credentials: 'include',
       headers: {
@@ -32,13 +42,23 @@ export const pushRequest = async (
         ...extraHeaders,
       },
       body: JSON.stringify(body),
+    }),
+  );
+
+/** Sends one request as the hosted session's person, for the session's app. Never throws. */
+export const hostedPushRequest = async (
+  passflow: Passflow,
+  method: 'GET' | 'POST' | 'PUT',
+  path: string,
+  body?: unknown,
+): Promise<PushHttpAnswer> =>
+  answerOf(() => {
+    if (!passflow.hostedSession) throw new Error('No hosted session.');
+    return passflow.hostedSession.fetch(path, {
+      method,
+      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
-    const text = await response.text();
-    return { status: response.status, body: parseBody(text), headers: response.headers };
-  } catch {
-    return { status: 0, body: {}, headers: null };
-  }
-};
+  });
 
 /** `error.id` of a Passflow error body (`{ error: { id, message } }`), else undefined. */
 export const pushErrorId = (answer: PushHttpAnswer): string | undefined => {

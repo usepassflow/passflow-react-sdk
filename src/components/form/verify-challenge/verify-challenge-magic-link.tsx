@@ -5,7 +5,8 @@ import { SignInEndingScreen } from '@/components/form/signed-in';
 import { AntiBotCheck, Button, LoginScreen } from '@/components/ui';
 import { routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
-import { useAntiBot, useAppSettings, useNavigation, usePassflow, useSignIn, useSignInEnding } from '@/hooks';
+import { useAntiBot, useAppSettings, usePassflow, useSignIn, useSignInEnding } from '@/hooks';
+import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { Wrapper } from '../wrapper';
 import '@/styles/index.css';
@@ -117,7 +118,7 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
   // The wait below starts once, and settings can arrive after it.
   const appDefault = useRef<string | undefined>(undefined);
   appDefault.current = appSettings?.defaults?.redirect;
-  const { navigate } = useNavigation();
+  const leaveStep = useLeaveStep(signInPath);
   const routeToSecondFactor = useSecondFactorRoute();
   const { fetch: refetch, isLoading: isResending, isError: isResendError, error: resendError } = useSignIn();
   const searchSource = useSearchSource();
@@ -179,7 +180,7 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
           testId: 'passwordless-wait-failure',
           primaryAction: {
             label: 'Start again',
-            onClick: () => navigate({ to: signInPath, search: signInSearch(searchSource.read()) }),
+            onClick: () => leaveStep(signInSearch(searchSource.read())),
           },
         }}
       />

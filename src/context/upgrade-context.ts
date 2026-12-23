@@ -55,6 +55,8 @@ export type UpgradeSettledState = Extract<UpgradeHookState, { status: 'idle' | '
 export type UpgradeElevateOptions = {
   acrValues?: string;
   maxAge?: number;
+  /** The server's whole challenge, when the caller holds it. It is used in place of the two fields above. */
+  challenge?: UpgradeChallenge;
 };
 
 /** The open prompt, as the dialog and the hook read it. */
