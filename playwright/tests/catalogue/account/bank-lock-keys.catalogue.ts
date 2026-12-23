@@ -1,0 +1,86 @@
+import { keyFixture } from '../../../../src/test/bank-lock-fixtures';
+import { serveApp } from '../../../catalogue/mocks';
+import { catalogueEntry } from '../../../catalogue/runner';
+import { expect } from '../../../fixture';
+import { bankLockApi, button, keysPath, keysRegion, keysUrl } from '../../bank-lock.helpers';
+import { stubKeyBrowser } from '../../security-keys.helpers';
+
+const start = `POST ${keysPath}/add/start`;
+const complete = `POST ${keysPath}/add/complete`;
+
+let api: Awaited<ReturnType<typeof bankLockApi>>;
+
+catalogueEntry({
+  id: 'bank-lock-keys',
+  title: 'Add a bank-lock key',
+  surface: 'sdk',
+  family: 'account',
+  description:
+    'An approver registers a hardware security key for signing held tenant changes. The key signs those changes only; it never signs the user in.',
+  docs: 'https://docs.usepassflow.com/guides/tenants/bank-lock#step-2-each-approver-adds-a-bank-lock-key',
+  config: {
+    server: { security: { bank_lock: { rp_id: '<domain>' } } },
+    props: { BankLockKeysPage: {} },
+    url: '<app>/bank-lock/keys',
+    account: 'signed in with a second factor (not an emailed code) in the last 10 minutes, and has no bank-lock key yet',
+  },
+  mocksFrom: ['bank-lock.helpers.ts', 'bank-lock-pages.spec.ts', 'security-keys.helpers.ts'],
+  mocks: async (page, config) => {
+    await stubKeyBrowser(page, 'signup');
+    // The list is answered twice: StrictMode runs the mount effect twice.
+    const none = { json: { keys: [] } };
+    api = await bankLockApi(page, {
+      [`GET ${keysPath}`]: [none, none],
+      [start]: [
+        {
+          json: {
+            public_key: {
+              challenge: 'AQID',
+              rp: { id: 'localhost', name: 'Passflow' },
+              user: { id: 'AQ', name: 'user@example.test', displayName: 'user@example.test' },
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+              excludeCredentials: [],
+              attestation: 'direct',
+            },
+          },
+        },
+      ],
+      [complete]: [{ status: 201, json: keyFixture() }],
+    });
+    await serveApp(page, config.app);
+  },
+  steps: [
+    {
+      title: 'Open the bank-lock keys page, already signed in',
+      run: async (page) => {
+        await page.goto(keysUrl);
+        const region = keysRegion(page);
+        await expect(region.getByRole('heading', { name: 'Bank-lock keys', level: 2 })).toBeVisible();
+        await expect(region.getByRole('status')).toHaveText('No bank-lock keys yet.');
+        await expect(button(region, 'Add a key')).toBeEnabled();
+      },
+    },
+    {
+      title: 'Name the key',
+      run: async (page) => {
+        const name = keysRegion(page).getByRole('textbox', { name: 'Key name (optional)', exact: true });
+        await name.fill('Desk key');
+        await expect(name).toHaveValue('Desk key');
+      },
+    },
+    {
+      title: 'Add the key and touch it',
+      run: async (page) => {
+        const region = keysRegion(page);
+        await button(region, 'Add a key').click();
+        await expect(region.getByRole('status')).toHaveText('Key added.');
+        await expect(region.getByRole('list', { name: 'Bank-lock keys' }).getByRole('listitem')).toContainText('Desk key');
+        const added = api.traffic.filter(({ route }) => route === start || route === complete);
+        expect(added).toEqual([
+          { route: start, body: { name: 'Desk key' } },
+          { route: complete, body: expect.objectContaining({ name: 'Desk key' }) },
+        ]);
+      },
+    },
+  ],
+});
