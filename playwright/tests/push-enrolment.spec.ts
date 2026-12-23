@@ -2,11 +2,22 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { appOrigin, jwt, successUrl } from './email-verification.helpers';
 import appSettings from './responses/app-settings-default.json';
-import { type Answer, assertProof, challengePath, enrolDeviceKey, err, mockRoute, signed } from './push-runtime.helpers';
+import {
+  type Answer,
+  assertProof,
+  type BrowserCalls,
+  type BrowserState,
+  challengePath,
+  enrolDeviceKey,
+  err,
+  mockRoute,
+  signed,
+  stubBrowser,
+  sub,
+} from './push-runtime.helpers';
 import { stubRegisteredMethods } from './upgrade-held-factors.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
-const sub = { endpoint: 'https://push.example.test/subscriptions/42', keys: { p256dh: 'p256dh-key', auth: 'auth-key' } };
 const vapidBytes = [4, ...Array.from({ length: 64 }, (_, i) => i + 128)];
 const vapid = Buffer.from(vapidBytes).toString('base64url');
 const enrolled = 'Sign-in approvals are on in this browser.';
@@ -15,76 +26,6 @@ const cannot = "We couldn't turn on sign-in approvals in this browser. Sign out 
 const blocked = 'This browser blocks notifications for this site. Allow them in the browser settings, then try again.';
 const generic = "We couldn't turn on sign-in approvals.";
 const turnOn = (page: Page) => page.getByRole('button', { name: 'Turn on', exact: true });
-type BrowserState = 'supported' | 'no-push' | 'blocked' | 'deny-permission' | 'existing' | 'subscribe-fails';
-type BrowserCalls = {
-  permission: number;
-  unsubscribed: number;
-  registered: string[];
-  subscriptions: { userVisibleOnly: boolean; key: number[] }[];
-};
-async function stubBrowser(page: Page, state: BrowserState) {
-  await page.addInitScript(
-    ({ state, sub }) => {
-      const calls: BrowserCalls = { permission: 0, unsubscribed: 0, registered: [], subscriptions: [] };
-      Object.assign(window, { pushBrowserCalls: calls });
-      if (state === 'no-push') {
-        Reflect.deleteProperty(window, 'PushManager');
-        return;
-      }
-      let permission: NotificationPermission = state === 'blocked' ? 'denied' : state === 'existing' ? 'granted' : 'default';
-      Object.defineProperty(window, 'Notification', {
-        configurable: true,
-        value: class {
-          static get permission() {
-            return permission;
-          }
-          static async requestPermission() {
-            calls.permission++;
-            permission = state === 'deny-permission' ? 'denied' : 'granted';
-            return permission;
-          }
-        },
-      });
-      Object.defineProperty(window, 'PushManager', { configurable: true, value: class {} });
-      let subscribed = state === 'existing';
-      const subscription = {
-        ...sub,
-        toJSON: () => sub,
-        unsubscribe: async () => {
-          calls.unsubscribed++;
-          subscribed = false;
-          return true;
-        },
-      };
-      const registration = {
-        pushManager: {
-          getSubscription: async () => (subscribed ? subscription : null),
-          subscribe: async (options: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => {
-            calls.subscriptions.push({
-              userVisibleOnly: options.userVisibleOnly,
-              key: Array.from(new Uint8Array(options.applicationServerKey)),
-            });
-            if (state === 'subscribe-fails') throw new Error('subscription refused');
-            subscribed = true;
-            return subscription;
-          },
-        },
-      };
-      Object.defineProperty(navigator, 'serviceWorker', {
-        configurable: true,
-        value: {
-          getRegistration: async () => registration,
-          ready: Promise.resolve(registration),
-          register: async (url: string) => {
-            calls.registered.push(url);
-            return registration;
-          },
-        },
-      });
-    },
-    { state, sub },
-  );
-}
 const calls = (page: Page) => page.evaluate(() => (window as unknown as { pushBrowserCalls: BrowserCalls }).pushBrowserCalls);
 async function setup(page: Page, answers: Answer[], state: BrowserState = 'supported', pushEnabled = true) {
   const session = await enrolDeviceKey(page);
@@ -126,6 +67,7 @@ test('Turn on registers the worker, subscribes with the decoded VAPID key and en
     permission: 1,
     unsubscribed: 0,
     registered: ['/passflow-push-sw.js?approval=/push/push-approval'],
+    scopes: [undefined],
     subscriptions: [{ userVisibleOnly: true, key: vapidBytes }],
   });
 });
