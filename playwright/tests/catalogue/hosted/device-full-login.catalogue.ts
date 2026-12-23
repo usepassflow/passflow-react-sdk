@@ -55,7 +55,9 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Approve this device', exact: true }).click();
         await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
-        expect(sent.approvals).toEqual([{ approval_ticket: 'approval-ticket', user_code: DEVICE_CODE }]);
+        expect(sent.approvals).toEqual([
+          { approval_ticket: 'approval-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },
+        ]);
       },
     },
   ],

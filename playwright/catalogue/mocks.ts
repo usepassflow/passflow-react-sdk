@@ -225,15 +225,34 @@ export async function pushEnrolments(page: Page): Promise<PushEnrolment[]> {
 
 export const DEVICE_CODE = 'WDJB-MJHT';
 
+/** `openid` as the consent and device pages get it: always required, so it has no switch. */
+export const OPENID_SCOPE = {
+  scope: 'openid',
+  label: 'Confirm who you are',
+  description: "Lets the app know it's you",
+  required: true,
+};
+
+/** The claims a scope releases to a third-party app, as the server lists them for the consent and device pages. */
+export const scopeClaims = (scope: string, names: string[]) =>
+  names.map((name) => ({ entry: `claim:${name}`, name, kind: 'scope', scope }));
+
 /**
  * The device page of "Acme CLI"; `deviceInfo` sets the mode and overrides the rest of the answer, and `signIn` is what
- * the sign-in there answers. Returns the sign-ins and the approvals sent. The shapes are the hook's
- * (src/hooks/use-device-verify.ts), because no runtime spec has them.
+ * the sign-in there answers. The default is a first-party app that asks for `openid` alone: the server lists claims only
+ * for a third-party app. Returns the sign-ins and the approvals sent. The shapes are the hook's
+ * (src/hooks/use-device-verify.ts).
  */
 export async function devicePage(
   page: Page,
   deviceInfo: { mode: 'consent' | 'full_login' | 'passkey' } & Record<string, unknown>,
-  signIn: Record<string, unknown> = { approval_ticket: 'approval-ticket', email: 'mailbox@example.com' },
+  signIn: Record<string, unknown> = {
+    approval_ticket: 'approval-ticket',
+    email: 'mailbox@example.com',
+    device_mode: deviceInfo.mode,
+    claims: deviceInfo.claims ?? [],
+    required_scopes: ['openid'],
+  },
 ): Promise<{ signIns: unknown[]; approvals: unknown[] }> {
   await page.route(
     (url) => url.pathname === '/oidc/device/info',
@@ -245,7 +264,8 @@ export async function devicePage(
           app_id: 'acme-cli',
           resources: [],
           scopes: ['openid'],
-          scope_metadata: [{ scope: 'openid', label: 'Confirm who you are', description: "Lets the app know it's you" }],
+          scope_metadata: [OPENID_SCOPE],
+          claims: [],
           csrf_token: 'device-csrf',
           methods: { password: true, passkey: false },
           bot_mode: 'bot_friendly',
@@ -261,7 +281,7 @@ export async function devicePage(
       return route.fulfill({ json: signIn });
     },
   );
-  return { signIns, approvals: await answerPosts(page, '/oidc/device/approve', {}) };
+  return { signIns, approvals: await answerPosts(page, '/oidc/device/approve', { approved: true }) };
 }
 
 /** Every push approval flow needs this of the server. The keys it signs with are not on the list: it makes them. */

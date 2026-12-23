@@ -33,12 +33,17 @@ catalogueEntry({
       {
         approval_ticket: 'first-factor-ticket',
         email: 'mailbox@example.com',
+        device_mode: 'full_login',
         second_factor_required: true,
         second_factor_methods: ['totp', 'recovery_codes'],
         totp_digits: 6,
       },
     );
-    secondFactors = await answerPosts(page, '/oidc/device/second-factor', { approval_ticket: 'both-factors-ticket' });
+    secondFactors = await answerPosts(page, '/oidc/device/second-factor', {
+      approval_ticket: 'both-factors-ticket',
+      claims: [],
+      required_scopes: ['openid'],
+    });
     await serveApp(page, config.app);
   },
   steps: [
@@ -81,7 +86,9 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Approve this device', exact: true }).click();
         await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
-        expect(sent.approvals).toEqual([{ approval_ticket: 'both-factors-ticket', user_code: DEVICE_CODE }]);
+        expect(sent.approvals).toEqual([
+          { approval_ticket: 'both-factors-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },
+        ]);
       },
     },
   ],

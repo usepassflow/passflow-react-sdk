@@ -22,6 +22,8 @@ catalogueEntry({
         { type: 'passkey', strategy: {} },
       ],
       cli_settings: { allow_qr_passkey: true },
+      // A third-party app gets the consent mode instead: its approval must show the scopes and the claims.
+      oidc_settings: { first_party: true },
     },
     url: '<server>/oidc/device',
     account: 'has a passkey',
@@ -64,7 +66,9 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Continue', exact: true }).click();
         await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
-        expect(sent.approvals).toEqual([{ approval_ticket: 'approval-ticket', user_code: DEVICE_CODE }]);
+        expect(sent.approvals).toEqual([
+          { approval_ticket: 'approval-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },
+        ]);
         expect(await passkeyPrompts(page)).toBe(1);
         expect(sent.signIns).toHaveLength(1);
         expect(sent.signIns[0]).toMatchObject({

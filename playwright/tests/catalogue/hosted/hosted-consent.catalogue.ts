@@ -1,9 +1,26 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { OPENID_SCOPE, scopeClaims, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { callback } from '../../two-factor-parent.helpers';
 
 const consentId = 'consent-row';
+/** What `profile` releases when the app has no claim list of its own (the server's src/claims/catalogue.go). */
+const profileClaims = [
+  'name',
+  'given_name',
+  'family_name',
+  'middle_name',
+  'nickname',
+  'preferred_username',
+  'profile',
+  'picture',
+  'website',
+  'gender',
+  'locale',
+  'birthdate',
+  'zoneinfo',
+  'updated_at',
+];
 let decisions: { csrf?: string; body: unknown }[] = [];
 
 catalogueEntry({
@@ -12,7 +29,7 @@ catalogueEntry({
   surface: 'hosted',
   family: 'hosted',
   description:
-    "After the sign-in, another company's app asks for access to the account. The user turns off what they do not want to share and chooses Allow, and the browser returns to the app.",
+    "After the sign-in, another company's app asks for access to the account. The page lists the claims each permission gives the app. The user turns off what they do not want to share and chooses Allow, and the browser returns to the app.",
   docs: 'https://docs.usepassflow.com/guides/oauth/consent#what-the-user-sees',
   config: {
     app: { oidc_settings: { first_party: false }, redirect_urls: [callback] },
@@ -28,12 +45,13 @@ catalogueEntry({
       (route) =>
         route.fulfill({
           json: {
+            request_id: consentId,
             client_id: 'ledger-sync',
             app_name: 'Ledger Sync',
             app_logo_url: '',
             requested_scopes: ['openid', 'email', 'profile'],
             scope_metadata: [
-              { scope: 'openid', label: 'Confirm who you are', description: "Lets the app know it's you", required: true },
+              OPENID_SCOPE,
               { scope: 'email', label: 'See your email address', description: '', required: false },
               { scope: 'profile', label: 'See your name and profile picture', description: '', required: false },
             ],
@@ -46,6 +64,7 @@ catalogueEntry({
             redirect_host: new URL(callback).host,
             verified: false,
             resources: [],
+            claims: [...scopeClaims('profile', profileClaims), ...scopeClaims('email', ['email', 'email_verified'])],
             warnings: [],
           },
         }),
@@ -69,6 +88,8 @@ catalogueEntry({
         await expect(page.getByRole('heading', { name: 'Allow Ledger Sync to access your account?' })).toBeVisible();
         await expect(page.getByRole('switch', { name: 'See your email address' })).toBeChecked();
         await expect(page.getByRole('switch', { name: 'See your name and profile picture' })).toBeChecked();
+        await expect(page.getByTestId('consent-scope-email').getByRole('listitem')).toHaveText(['email', 'email_verified']);
+        await expect(page.getByTestId('consent-scope-profile').getByRole('listitem')).toHaveText(profileClaims);
       },
     },
     {
@@ -76,6 +97,8 @@ catalogueEntry({
       run: async (page) => {
         await page.getByText('See your name and profile picture', { exact: true }).click();
         await expect(page.getByRole('switch', { name: 'See your name and profile picture' })).not.toBeChecked();
+        await expect(page.getByTestId('consent-scope-profile').getByRole('listitem')).toHaveCount(0);
+        await expect(page.getByTestId('consent-scope-email').getByRole('listitem')).toHaveCount(2);
         expect(decisions).toEqual([]);
       },
     },
