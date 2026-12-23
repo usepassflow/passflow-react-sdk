@@ -154,6 +154,18 @@ pnpm test:ui
 
 Both scripts build the demo app and Storybook and serve them on ports 5173 and 6107, and never reuse a running server, so the run fails if either port is taken. `pnpm test` uses the economical headless configuration, while `pnpm test:ui` retains traces and a final full-page screenshot for every successful test. Select a runnable leaf test in Playwright UI to inspect its action timeline, DOM snapshots, and screenshot attachment. Tests live in `playwright/tests`; component-state tests render the real Storybook stories rather than recreating components in a test-only harness. Vitest remains for non-visual hooks, controllers, and utility logic.
 
+The recorded pictures are compared with no allowance (Playwright skips only pixels it takes for smoothed edges) and match only Linux arm64, as in CI. On a Mac, `pnpm test` and `pnpm test:ui` fail every picture test, and the failure names the command to use instead. `pnpm test:container` runs the suite in Docker and takes the same arguments, for example one spec:
+
+```sh
+pnpm test:container second-factor-screens
+```
+
+Record pictures the same way, and look at every changed picture before you commit it:
+
+```sh
+pnpm test:container second-factor-screens -u
+```
+
 ## Releasing
 
 1. On the release pull request's branch, run the UI suite in CI: start the **Lint, Test, Build** workflow by hand on that branch and wait for its `ui` job.
