@@ -1,6 +1,8 @@
 import { getCountryForTimezone } from 'countries-and-timezones';
+import { phone } from 'phone';
 import {
   type ChangeEvent,
+  type ClipboardEvent,
   type FC,
   type InputHTMLAttributes,
   type KeyboardEvent,
@@ -71,8 +73,28 @@ export const FieldPhone: FC<TFieldPhone> = ({
 
   const handlePhoneChange = (event: ChangeEvent<HTMLInputElement>) => {
     countrySwitchRef.current = false;
-    handlePhoneValueChange(event);
-    onChange(event);
+    const { value: typed, selectionStart } = event.target;
+    const { inputType, data } = event.nativeEvent as InputEvent;
+    // Autofill (no input type), a paste or a keyboard suggestion brings many characters in one change.
+    const cameAtOnce = !inputType || inputType === 'insertFromPaste' || (data?.length ?? 0) > 1;
+    if (!cameAtOnce) {
+      handlePhoneValueChange(event);
+      onChange(event);
+      return;
+    }
+    // Without a "+", the hook would read the first digits of a national number as a dial code.
+    const national = typed.trim().startsWith('+')
+      ? null
+      : phone(typed, { country: country.iso2.toUpperCase(), validateMobilePrefix: false }).phoneNumber;
+    const target = { name, value: national ?? typed, selectionStart };
+    // No `nativeEvent` details: the hook drops an insertion that is not all digits, such as "+1415…".
+    handlePhoneValueChange({ target, nativeEvent: {}, preventDefault: () => {} } as ChangeEvent<HTMLInputElement>);
+    onChange({ target } as ChangeEvent<HTMLInputElement>);
+  };
+
+  // An international number replaces what is in the field; the browser then pastes over the selection.
+  const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    if (event.clipboardData.getData('text').trim().startsWith('+')) event.currentTarget.select();
   };
 
   const filteredCountries = useMemo(
@@ -189,6 +211,7 @@ export const FieldPhone: FC<TFieldPhone> = ({
           disabled={disabled}
           aria-invalid={isError}
           onChange={handlePhoneChange}
+          onPaste={handlePaste}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           className='passflow-field-phone-input'
