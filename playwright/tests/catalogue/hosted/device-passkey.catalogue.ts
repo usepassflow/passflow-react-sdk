@@ -3,14 +3,14 @@ import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectedAssertion, passkeyPrompts, publicKeyOptions, stubPasskey } from '../../two-factor-passkey.helpers';
 
-let signIns: unknown[] = [];
-let approvals: unknown[] = [];
+let sent: Awaited<ReturnType<typeof devicePage>>;
 
 catalogueEntry({
   id: 'device-passkey',
   title: 'Device sign-in: approve with a passkey',
   surface: 'hosted',
   family: 'hosted',
+  tags: ['@passkey'],
   description:
     "The user opens the device page and types the code from the terminal. The browser's passkey prompt opens at once, and the passkey signs the user in and approves the device with no other tap.",
   docs: 'https://docs.usepassflow.com/guides/oauth/cli-apps#which-screen-the-user-sees',
@@ -29,9 +29,8 @@ catalogueEntry({
   // The page's own requests have no runtime spec: their shapes are the hook's (src/hooks/use-device-verify.ts).
   mocksFrom: ['two-factor-passkey.helpers.ts'],
   mocks: async (page, config) => {
-    signIns = [];
     await stubPasskey(page);
-    approvals = await devicePage(page, {
+    sent = await devicePage(page, {
       mode: 'passkey',
       // The server sends no user_code in passkey mode.
       user_code: undefined,
@@ -40,13 +39,6 @@ catalogueEntry({
     await page.route(
       (url) => url.pathname === '/oidc/device/passkey/start',
       (route) => route.fulfill({ json: { passkey_challenge_id: 'passkey-row', publicKey: publicKeyOptions } }),
-    );
-    await page.route(
-      (url) => url.pathname === '/oidc/device/authenticate',
-      (route) => {
-        signIns.push(route.request().postDataJSON());
-        return route.fulfill({ json: { approval_ticket: 'approval-ticket', email: 'mailbox@example.com' } });
-      },
     );
     await serveApp(page, config.app);
   },
@@ -72,10 +64,11 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Continue', exact: true }).click();
         await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
-        expect(approvals).toEqual([{ approval_ticket: 'approval-ticket', user_code: DEVICE_CODE }]);
+        expect(sent.approvals).toEqual([{ approval_ticket: 'approval-ticket', user_code: DEVICE_CODE }]);
         expect(await passkeyPrompts(page)).toBe(1);
-        expect(signIns).toHaveLength(1);
-        expect(signIns[0]).toMatchObject({
+        expect(sent.signIns).toHaveLength(1);
+        expect(sent.signIns[0]).toMatchObject({
+          csrf: 'device-csrf',
           method: 'passkey',
           passkey_challenge_id: 'passkey-row',
           passkey_data: expectedAssertion,

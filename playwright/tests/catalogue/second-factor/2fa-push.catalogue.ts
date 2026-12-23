@@ -1,4 +1,4 @@
-import { serveApp, VAPID_KEY } from '../../../catalogue/mocks';
+import { PUSH_SERVER, serveApp, VAPID_KEY } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
@@ -30,7 +30,7 @@ catalogueEntry({
       },
     },
     props: { PassflowProvider: { deviceKey: true }, PassflowFlow: { pathPrefix: '/push' } },
-    account: 'has an authenticator app and unused recovery codes, and turned sign-in approvals on in another browser',
+    account: `has an authenticator app and unused recovery codes, and turned sign-in approvals on in another browser; ${PUSH_SERVER}`,
   },
   mocksFrom: ['push-runtime.helpers.ts', 'two-factor-push.spec.ts', 'enrollment-contract.helpers.ts'],
   mocks: async (page, config) => {

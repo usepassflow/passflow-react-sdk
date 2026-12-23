@@ -1,8 +1,8 @@
-import { type FederatedStart, federatedStart, serveApp } from '../../../catalogue/mocks';
+import { expectHostedLanding, type FederatedStart, federatedStart, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { appOrigin } from '../../email-verification.helpers';
-import { DEFAULT_LOGIN_APP, installDiscovery, installServerKeys, SIGNED_IN } from '../../hosted-landing.helpers';
+import { DEFAULT_LOGIN_APP, installDiscovery, installServerKeys } from '../../hosted-landing.helpers';
 
 const hostedSignIn = `${appOrigin}/hosted/signin`;
 let starts: FederatedStart[] = [];
@@ -59,11 +59,7 @@ catalogueEntry({
       title: 'Come back signed in',
       run: async (page) => {
         await page.getByRole('link', { name: 'Continue' }).click();
-        await expect(page.getByRole('heading', { name: SIGNED_IN })).toBeVisible();
-        const url = new URL(page.url());
-        expect(url.pathname).toBe('/hosted/signin');
-        expect(url.hash).toBe('');
-        expect(page.url()).not.toContain('access_token');
+        await expectHostedLanding(page);
       },
     },
   ],

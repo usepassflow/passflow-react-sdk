@@ -1,11 +1,23 @@
-import { type EmailedLink, expectSignedInPkce, linkSignIn, serveApp } from '../../../catalogue/mocks';
+import type { Page } from '@playwright/test';
+import { type EmailedLink, expectSignedInPkce, linkApproval, linkSignIn, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
-import { expectWaitingWithoutCode, tokens } from '../../passwordless-approval.helpers';
+import { approvalUrl, expectWaitingWithoutCode, OTP, tokens } from '../../passwordless-approval.helpers';
 
 const answer = tokens();
+const app = {
+  auth_strategies: [
+    { type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } },
+    { type: 'internal', strategy: { identity: 'email', challenge: 'magic_link', transport: 'email' } },
+  ],
+  registration_allowed: true,
+  passwordless_registration_allowed: true,
+  pkce_enabled: true,
+};
 
+// One approval drives both tabs: the decision in the link's tab is what the waiting tab's next poll reads.
 let link: EmailedLink;
+let linkTab: Page;
 
 catalogueEntry({
   id: 'signup-passwordless',
@@ -13,21 +25,10 @@ catalogueEntry({
   surface: 'sdk',
   family: 'sign-up',
   description:
-    'A new user types only an email and asks for a link. The page waits until the link from the email is opened and approved, then the user is signed in to the new account.',
+    'A new user types only an email and asks for a link. The user opens the link from the email in a new tab and approves there, and the tab that asked is signed in to the new account.',
   docs: 'https://docs.usepassflow.com/guides/authentication/magic-links#step-3-decide-whether-a-new-email-may-register',
-  config: {
-    app: {
-      auth_strategies: [
-        { type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } },
-        { type: 'internal', strategy: { identity: 'email', challenge: 'magic_link', transport: 'email' } },
-      ],
-      registration_allowed: true,
-      passwordless_registration_allowed: true,
-      pkce_enabled: true,
-    },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
-  },
-  mocksFrom: ['passwordless-approval.helpers.ts', 'passwordless-waiting.spec.ts', 'signup.spec.ts'],
+  config: { app, props: { PassflowFlow: { pathPrefix: '/web' } } },
+  mocksFrom: ['passwordless-approval.helpers.ts', 'passwordless-device-approval.spec.ts', 'passwordless-waiting.spec.ts'],
   mocks: async (page, config) => {
     link = await linkSignIn(page, answer);
     await serveApp(page, config.app);
@@ -48,15 +49,40 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Sign Up with email link', exact: true }).click();
         await expectWaitingWithoutCode(page);
         await expect.poll(() => link.pendingPolls).toBeGreaterThan(0);
+        expect(link.starts).toEqual([expect.objectContaining({ email: 'mailbox@example.com', challenge_type: 'magic_link' })]);
       },
     },
     {
-      title: 'Approve the link from the email, signed in',
+      title: 'Open the link from the email in a new tab',
       run: async (page) => {
-        // The user approves on the page the link opens; the waiting page's next poll reads it.
-        link.approved = true;
+        linkTab = await page.context().newPage();
+        await linkTab.emulateMedia({ reducedMotion: 'reduce' });
+        await linkApproval(linkTab, link);
+        await serveApp(linkTab, app);
+        await linkTab.goto(approvalUrl());
+        await expect(linkTab.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
+        expect(link.approved).toBe(false);
+        return linkTab;
+      },
+    },
+    {
+      title: 'Approve the sign-up',
+      run: async () => {
+        await linkTab.getByRole('button', { name: 'Sign in', exact: true }).click();
+        await expect(
+          linkTab.getByText('Approved. Return to the tab that started sign-in. You can close this tab.'),
+        ).toBeVisible();
+        expect(link.decisions).toEqual([expect.objectContaining({ challenge_id: 'approval-row', otp: OTP })]);
+        return linkTab;
+      },
+    },
+    {
+      title: 'Return to the first tab, signed in',
+      run: async (page) => {
+        await linkTab.close();
         await page.clock.runFor(3_100);
         await expectSignedInPkce(page, answer);
+        expect(link.exchanges).toEqual([expect.objectContaining({ authz_code: 'approved-authz-code' })]);
       },
     },
   ],

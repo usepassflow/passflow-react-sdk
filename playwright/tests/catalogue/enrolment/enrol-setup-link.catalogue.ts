@@ -1,8 +1,17 @@
+import { serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
-import { assertLinkRequests, type LinkRequest, linkBoundary, openLink } from '../../enrollment-link-session.helpers';
-import { begin, enterSetupCode, expectCodes } from '../../enrollment-runtime.helpers';
+import {
+  assertLinkRequests,
+  type LinkRequest,
+  linkBoundary,
+  linkSession,
+  linkToken,
+  openLink,
+} from '../../enrollment-link-session.helpers';
+import { begin, enterSetupCode, expectCodes, finish } from '../../enrollment-runtime.helpers';
 
+const app = { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } };
 let requests: LinkRequest[] = [];
 
 catalogueEntry({
@@ -11,16 +20,16 @@ catalogueEntry({
   surface: 'sdk',
   family: 'enrolment',
   description:
-    'The user opens the setup link from the email. The link allows only the setup: the page shows the QR code, checks the first code and shows the recovery codes. The user then signs in again.',
+    'The user opens the setup link from the email. The link allows only the setup: the page shows the QR code, checks the first code and shows the recovery codes. Continue leads to the sign-in form, signed out.',
   docs: 'https://docs.usepassflow.com/reference/sdks/react#usetwofactorsetupmagiclink',
   config: {
-    app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp', 'recovery_codes'] } },
+    app,
     props: { PassflowFlow: { pathPrefix: '/web' } },
     url: '<app>/web/two-factor-setup-magic-link/<token>?appid=<app-id>',
     account: 'holds an unused setup link and no second factor the app accepts',
   },
   mocksFrom: ['enrollment-link-session.helpers.ts', 'enrollment-setup-link.contract.spec.ts'],
-  // No serveApp: linkBoundary refuses every request the link does not allow, app settings included, and records it.
+  // No serveApp here: linkBoundary refuses and records every request the link does not allow, app settings included.
   mocks: async (page) => {
     requests = await linkBoundary(page);
   },
@@ -47,6 +56,28 @@ catalogueEntry({
         await expectCodes(page);
         await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
         assertLinkRequests(requests, { phase: 'confirmed' });
+      },
+    },
+    {
+      title: 'Continue to the sign-in form, signed out',
+      run: async (page) => {
+        const duringSetup = requests.length;
+        // The setup is over: only now may the page read settings.
+        await page.route(
+          (url) => url.pathname === '/settings/password',
+          (route) => route.fulfill({ json: {} }),
+        );
+        await serveApp(page, app);
+        await finish(page);
+        await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+        const url = new URL(page.url());
+        expect(url.pathname).toBe('/web/signin');
+        expect(url.searchParams.get('appid')).toBe('link-app');
+        for (const token of [linkToken, linkSession]) expect(page.url()).not.toContain(token);
+        expect(await page.evaluate(() => localStorage.getItem('access'))).toBeNull();
+        const afterSetup = requests.slice(duringSetup);
+        expect([...new Set(afterSetup.map(({ path }) => path))].sort()).toEqual(['/app/settings', '/settings/password']);
+        for (const { authorization } of afterSetup) expect(authorization).toBeUndefined();
       },
     },
   ],

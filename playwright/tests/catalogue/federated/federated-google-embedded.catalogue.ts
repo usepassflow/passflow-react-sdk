@@ -63,6 +63,7 @@ catalogueEntry({
         expect(url.pathname).toBe('/in-app/signin');
         expect(url.hash).toBe('');
         expect(page.url()).not.toContain('access_token');
+        expect(url.searchParams.has('user_state')).toBe(false);
       },
     },
   ],

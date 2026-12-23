@@ -1,8 +1,10 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { answerPosts, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { password, tokens } from '../../email-verification.helpers';
 import { DEFAULT_LOGIN_APP, installDiscovery, SIGNED_IN } from '../../hosted-landing.helpers';
+
+let logins: unknown[] = [];
 
 catalogueEntry({
   id: 'hosted-app-discovery',
@@ -18,10 +20,7 @@ catalogueEntry({
   },
   mocksFrom: ['hosted-landing.helpers.ts', 'hosted-login-landing.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
-    await page.route(
-      (url) => url.pathname === '/auth/login',
-      (route) => route.fulfill({ json: tokens() }),
-    );
+    logins = await answerPosts(page, '/auth/login', tokens());
     await installDiscovery(page);
     await serveApp(page, config.app, { defaults: {} });
   },
@@ -50,6 +49,7 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Sign In', exact: true }).click();
         expect((await login).headers()['x-passflow-clientid']).toBe(DEFAULT_LOGIN_APP);
         await expect(page.getByRole('heading', { name: SIGNED_IN })).toBeVisible();
+        expect(logins).toEqual([expect.objectContaining({ email: 'mailbox@example.com', password })]);
       },
     },
   ],

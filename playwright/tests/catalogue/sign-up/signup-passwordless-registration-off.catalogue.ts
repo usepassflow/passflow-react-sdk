@@ -1,9 +1,10 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { answerPosts, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, password, tokens } from '../../email-verification.helpers';
 
 const answer = tokens();
+let registrations: unknown[] = [];
 
 catalogueEntry({
   id: 'signup-passwordless-registration-off',
@@ -12,7 +13,7 @@ catalogueEntry({
   family: 'sign-up',
   description:
     'The app has passkeys, security keys, email links and SMS codes on, but new accounts need a password. The sign-up form hides every passwordless button, for email and for phone.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/sign-up#step-3-choose-the-sign-up-settings',
+  docs: 'https://docs.usepassflow.com/guides/authentication/magic-links#step-3-decide-whether-a-new-email-may-register',
   config: {
     app: {
       auth_strategies: [
@@ -30,10 +31,7 @@ catalogueEntry({
   },
   mocksFrom: ['registration-flags.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
-    await page.route(
-      (url) => url.pathname === '/auth/register',
-      (route) => route.fulfill({ json: answer }),
-    );
+    registrations = await answerPosts(page, '/auth/register', answer);
     await serveApp(page, config.app);
   },
   steps: [
@@ -50,7 +48,7 @@ catalogueEntry({
       title: 'Switch to a phone number, still password only',
       run: async (page) => {
         await page.getByRole('button', { name: 'Use phone' }).click();
-        await expect(page.locator('input#phone')).toBeVisible();
+        await expect(page.getByLabel('Phone number', { exact: true })).toBeVisible();
         await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
         await expect(page.getByRole('button', { name: /^Sign Up with/ })).toHaveCount(0);
       },
@@ -69,6 +67,9 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
         await expectSignedIn(page, answer);
+        expect(registrations).toEqual([
+          expect.objectContaining({ user: expect.objectContaining({ email: 'mailbox@example.com', password }) }),
+        ]);
       },
     },
   ],

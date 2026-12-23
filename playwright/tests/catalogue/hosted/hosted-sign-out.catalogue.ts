@@ -7,6 +7,7 @@ import { SIGNED_IN } from '../../hosted-landing.helpers';
 const appId = 'test_app_id';
 const signedOutPage = `${appOrigin}/signed-out`;
 const answer = tokens();
+const issued = [answer.access_token, answer.refresh_token, answer.id_token];
 let confirmations: Record<string, string>[] = [];
 let revocations: unknown[] = [];
 
@@ -70,6 +71,11 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Sign In', exact: true }).click();
         await expect(page.getByRole('heading', { name: SIGNED_IN })).toBeVisible();
         expect(await page.evaluate(() => localStorage.getItem('access'))).toBe(answer.access_token);
+        const stored = await page.evaluate(() => JSON.stringify(localStorage));
+        expect(
+          issued.filter((token) => !stored.includes(token)),
+          'issued tokens that are not stored',
+        ).toEqual([]);
       },
     },
     {
@@ -103,7 +109,11 @@ catalogueEntry({
           },
         ]);
         expect(revocations).toEqual([{ refresh_token: answer.refresh_token, post_logout_redirect_uri: signedOutPage }]);
-        expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(answer.access_token);
+        const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
+        expect(
+          issued.filter((token) => stored.includes(token)),
+          'tokens left after the sign-out',
+        ).toEqual([]);
       },
     },
   ],

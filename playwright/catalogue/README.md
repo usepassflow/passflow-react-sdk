@@ -9,10 +9,10 @@ hosted page) updates its catalogue entry in the same PR.
 ## Browse
 
 ```sh
-pnpm catalogue            # Playwright UI mode
-pnpm catalogue:run        # every flow, no UI
-pnpm catalogue:run <id>   # one flow
-pnpm catalogue:docs       # checks every docs link on the live site
+pnpm catalogue                         # Playwright UI mode
+pnpm catalogue:run                     # every flow, no UI
+pnpm catalogue:run '/<id>\.catalogue'  # one flow; without the slash and dot, every id that contains the text
+pnpm catalogue:docs                    # checks every docs link on the live site
 ```
 
 In UI mode, pick a flow and press Run. The Annotations tab has the description, docs link and config. The Attachments tab
@@ -27,6 +27,7 @@ Copy the nearest entry to `playwright/tests/catalogue/<family>/<id>.catalogue.ts
 
 ```ts
 const answer = tokens();
+let logins: unknown[] = [];
 
 catalogueEntry({
   id: 'signin-email-password', // the file name
@@ -38,7 +39,7 @@ catalogueEntry({
   config: { app: { auth_strategies: [/* … */] }, props: { PassflowFlow: { pathPrefix: '/web' } } },
   mocksFrom: ['signin.spec.ts'], // the specs and helpers the mocks come from
   mocks: async (page, config) => {
-    await page.route((url) => url.pathname === '/auth/login', (route) => route.fulfill({ json: answer }));
+    logins = await answerPosts(page, '/auth/login', answer); // the bodies sent, for the last step to check
     await serveApp(page, config.app); // last
   },
   steps: [
@@ -63,8 +64,8 @@ catalogueEntry({
 | `push/hosted-push-enrolment` | push approvals |
 | `reference/ref-cli-copy-paste-code` | a page only the server can show |
 
-Then run `pnpm catalogue:run <id>` twice, look at every screenshot, and run `pnpm test:unit`, `pnpm exec tsc` and
-`pnpm catalogue:docs`.
+Then run `pnpm catalogue:run '/<id>\.catalogue'` twice, look at every screenshot, and run `pnpm test:unit`,
+`pnpm exec tsc` and `pnpm catalogue:docs`.
 
 ## Change or delete a flow
 
@@ -75,9 +76,13 @@ Then run `pnpm catalogue:run <id>` twice, look at every screenshot, and run `pnp
 
 `config` is what an admin, the server operator or the app developer writes, never what an endpoint answers:
 
-- `app`: app fields by their server names. `server`: YAML settings. `resources`: other admin objects, such as IdP connections.
+- `app`: app fields by their server names. `server`: YAML settings. `resources`: other objects, such as IdP
+  connections or a provider's own settings.
 - `props`: React props, matching the demo page the entry opens (`src/dev-*.tsx`).
 - `url`: where the flow starts. `account`: a condition no setting controls.
+
+Never list `recovery_codes` in `enabled_methods`: the server always allows them (`AllowsSecondFactor`,
+`src/model/two_factor.go`).
 
 Write placeholders as `<…>`, and never write a secret.
 
@@ -98,16 +103,17 @@ Playwright tries the newest route first, so a later route overrides a helper's.
 - Answer any page outside the demo with a one-line page. Every other request to another origin is aborted.
 - With device trust off, send `device_trust_available: false` (`totpWithoutDeviceTrust`): without the field the SDK shows
   "Trust this device".
-- `enrol-setup-link` is the one entry without `serveApp`: its page must fetch no settings.
+- `enrol-setup-link` calls `serveApp` in its last step, not in `mocks()`: the setup page must fetch no settings.
 
 ## Steps
 
 - A title is what the user does, in plain words. State the flow needs first is a step titled "Prerequisite: …".
 - A step acts in the browser and ends on a visible `expect`. Routes belong in `mocks()`, except those of a second page.
-- A step in a second browser returns that page, so the screenshot shows it.
+- A step in a second browser returns that page, so the screenshot shows it. Open it with `openSecondBrowser(page)`.
+- The step that sends a form checks what the form sent (`answerPosts`).
 - End a sign-in with `expectSignedIn`, or `expectSignedInPkce` when `pkce_enabled` is true. A hosted entry that stays on
   "You're signed in" passes `{ defaults: {} }` as `derived`.
-- Entries run at en-US, UTC, 715×900. Change that only through `use`.
+- Entries run at en-US, UTC, 715×900.
 - Never open Storybook: `pnpm catalogue` does not start it.
 
 ## Pages this repo cannot run
@@ -119,7 +125,8 @@ it in a usepassflow/passflow checkout to step through the real pages.
 
 - **"entry …: …" at load time, or in `pnpm test:unit`:** the metadata is wrong. The message names each problem.
 - **The settings check names a field:** put it in `config.app`, or find the helper that answers `/app/settings` after
-  `serveApp`. A page that reads no settings gets a "not fetched" annotation instead, which is fine.
+  `serveApp`. A page that reads no settings gets a "not fetched" annotation instead, which is fine. Settings
+  that were asked for and could not be read fail the run.
 - **The error points at `runner.ts`:** every test is registered there. The line in your entry is lower in the error.
 - **`catalogue:docs` says "not in sitemap":** the docs page is merged but not released yet. Keep the link.
 

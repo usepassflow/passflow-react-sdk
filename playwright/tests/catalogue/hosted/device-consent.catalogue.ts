@@ -3,7 +3,7 @@ import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { password } from '../../email-verification.helpers';
 
-let approvals: unknown[] = [];
+let sent: Awaited<ReturnType<typeof devicePage>>;
 
 catalogueEntry({
   id: 'device-consent',
@@ -23,7 +23,7 @@ catalogueEntry({
   },
   mocksFrom: ['email-verification.helpers.ts'],
   mocks: async (page, config) => {
-    approvals = await devicePage(page, { mode: 'consent' });
+    sent = await devicePage(page, { mode: 'consent' });
     await serveApp(page, config.app);
   },
   steps: [
@@ -41,7 +41,7 @@ catalogueEntry({
         await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
         await page.getByLabel('Password', { exact: true }).fill(password);
         await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled();
-        expect(approvals).toEqual([]);
+        expect(sent.approvals).toEqual([]);
       },
     },
     {
@@ -50,7 +50,10 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Approve', exact: true }).click();
         await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
-        expect(approvals).toEqual([{ approval_ticket: 'approval-ticket', user_code: DEVICE_CODE }]);
+        expect(sent.signIns).toEqual([
+          { csrf: 'device-csrf', method: 'password', email: 'mailbox@example.com', password, user_code: DEVICE_CODE },
+        ]);
+        expect(sent.approvals).toEqual([{ approval_ticket: 'approval-ticket', user_code: DEVICE_CODE }]);
       },
     },
   ],

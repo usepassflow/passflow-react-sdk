@@ -1,4 +1,4 @@
-import { serveApp, totpWithoutDeviceTrust } from '../../../catalogue/mocks';
+import { PUSH_SERVER, serveApp, totpWithoutDeviceTrust } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
@@ -29,7 +29,7 @@ catalogueEntry({
     },
     props: { PassflowProvider: { deviceKey: true }, PassflowFlow: { pathPrefix: '/push' } },
     url: '<app>/push/push-approval?challenge_id=<challenge-id>',
-    account: 'turned on sign-in approvals in this browser, which still holds its device key after the user signed out',
+    account: `turned on sign-in approvals in this browser, which still holds its device key after the user signed out; ${PUSH_SERVER}`,
   },
   mocksFrom: ['push-runtime.helpers.ts', 'push-approval.spec.ts', 'enrollment-contract.helpers.ts'],
   mocks: async (page, config) => {
@@ -62,9 +62,10 @@ catalogueEntry({
         await expectSignedIn(page, session);
         // The device key stays in IndexedDB; the sign-in that made it goes.
         await page.evaluate(() => {
-          for (const key of ['access', 'refresh', 'id']) localStorage.removeItem(key);
+          for (const key of ['access', 'refresh', 'id_token']) localStorage.removeItem(key);
           sessionStorage.clear();
         });
+        expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(session.id_token);
         await page.context().clearCookies();
       },
     },

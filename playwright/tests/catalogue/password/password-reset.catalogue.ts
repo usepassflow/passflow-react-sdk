@@ -5,7 +5,7 @@ import { expectSignedIn, jwt, password, tokens } from '../../email-verification.
 
 const resetToken = jwt({ type: 'password_reset' });
 const answer = tokens();
-let changes: unknown[] = [];
+let changes: { authorization?: string; body: unknown }[] = [];
 
 catalogueEntry({
   id: 'password-reset',
@@ -29,7 +29,7 @@ catalogueEntry({
     await page.route(
       (url) => url.pathname === '/auth/password/change',
       (route) => {
-        changes.push(route.request().postDataJSON());
+        changes.push({ authorization: route.request().headers().authorization, body: route.request().postDataJSON() });
         return route.fulfill({ json: answer });
       },
     );
@@ -56,7 +56,7 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('button', { name: 'Save new password', exact: true }).click();
         await expectSignedIn(page, answer);
-        expect(changes).toEqual([expect.objectContaining({ password })]);
+        expect(changes).toEqual([{ authorization: `Bearer ${resetToken}`, body: expect.objectContaining({ password }) }]);
       },
     },
   ],

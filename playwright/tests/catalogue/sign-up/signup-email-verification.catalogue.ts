@@ -1,9 +1,12 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { answerPosts, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
-import { codeInput, codeStep, expectSignedIn, password, tokens } from '../../email-verification.helpers';
+import { codeInput, codeStep, expectSignedIn, jwt, password, tokens } from '../../email-verification.helpers';
 
-const answer = tokens();
+// The code screen names this address masked, as the shared code step does: a***@example.com.
+const email = 'anna@example.com';
+const answer = { ...tokens(), id_token: jwt({ type: 'id_token', email }) };
+let registrations: unknown[] = [];
 let validations: unknown[] = [];
 
 catalogueEntry({
@@ -24,18 +27,8 @@ catalogueEntry({
   },
   mocksFrom: ['email-verification.helpers.ts', 'email-verification.spec.ts'],
   mocks: async (page, config) => {
-    validations = [];
-    await page.route(
-      (url) => url.pathname === '/auth/register',
-      (route) => route.fulfill({ json: codeStep() }),
-    );
-    await page.route(
-      (url) => url.pathname === '/auth/validate',
-      (route) => {
-        validations.push(route.request().postDataJSON());
-        return route.fulfill({ json: answer });
-      },
-    );
+    registrations = await answerPosts(page, '/auth/register', codeStep());
+    validations = await answerPosts(page, '/auth/validate', answer);
     await serveApp(page, config.app);
   },
   steps: [
@@ -49,8 +42,7 @@ catalogueEntry({
     {
       title: 'Type the email and password',
       run: async (page) => {
-        // The code screen names this address masked, as the shared answer does: a***@example.com.
-        await page.getByLabel('Email', { exact: true }).fill('anna@example.com');
+        await page.getByLabel('Email', { exact: true }).fill(email);
         await page.getByLabel('Password', { exact: true }).fill(password);
         await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toBeEnabled();
       },
@@ -61,6 +53,7 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
         await expect(codeInput(page)).toBeVisible();
+        expect(registrations).toEqual([expect.objectContaining({ user: expect.objectContaining({ email, password }) })]);
       },
     },
     {

@@ -21,6 +21,7 @@ catalogueEntry({
   title: 'Second factor: passkey',
   surface: 'sdk',
   family: 'second-factor',
+  tags: ['@passkey'],
   description:
     'After the password, the user finishes the sign-in with a passkey. The browser prompt opens only when the user presses the button.',
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-passkey#what-the-user-sees',

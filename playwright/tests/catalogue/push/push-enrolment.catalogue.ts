@@ -1,4 +1,11 @@
-import { type PushEnrolment, pushEnrolments, serveApp, totpWithoutDeviceTrust, VAPID_KEY } from '../../../catalogue/mocks';
+import {
+  type PushEnrolment,
+  pushEnrolments,
+  PUSH_SERVER,
+  serveApp,
+  totpWithoutDeviceTrust,
+  VAPID_KEY,
+} from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
@@ -30,7 +37,7 @@ catalogueEntry({
       PassflowFlow: { pathPrefix: '/push' },
       PushEnrolment: { serviceWorkerUrl },
     },
-    account: 'signed in with an authenticator code in this browser, which gave the browser its device key',
+    account: `signed in with an authenticator code in this browser, which gave the browser its device key; ${PUSH_SERVER}`,
   },
   mocksFrom: ['push-runtime.helpers.ts', 'push-enrolment.spec.ts', 'enrollment-contract.helpers.ts'],
   mocks: async (page, config) => {

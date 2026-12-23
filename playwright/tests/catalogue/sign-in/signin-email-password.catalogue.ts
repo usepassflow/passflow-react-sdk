@@ -1,9 +1,10 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { answerPosts, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, password, tokens } from '../../email-verification.helpers';
 
 const answer = tokens();
+let logins: unknown[] = [];
 
 catalogueEntry({
   id: 'signin-email-password',
@@ -21,10 +22,7 @@ catalogueEntry({
   },
   mocksFrom: ['signin.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
-    await page.route(
-      (url) => url.pathname === '/auth/login',
-      (route) => route.fulfill({ json: answer }),
-    );
+    logins = await answerPosts(page, '/auth/login', answer);
     await serveApp(page, config.app);
   },
   steps: [
@@ -48,6 +46,7 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('button', { name: 'Sign In', exact: true }).click();
         await expectSignedIn(page, answer);
+        expect(logins).toEqual([expect.objectContaining({ email: 'mailbox@example.com', password })]);
       },
     },
   ],

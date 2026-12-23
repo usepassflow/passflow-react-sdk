@@ -18,7 +18,7 @@ catalogueEntry({
     'After the password the server says the user already has a second factor. The form asks for the authenticator code at once and offers no setup.',
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-totp#step-3-sign-in-with-the-code',
   config: {
-    app: { two_factor_settings: { policy: 'optional', enabled_methods: ['totp', 'recovery_codes'] } },
+    app: { two_factor_settings: { policy: 'optional', enabled_methods: ['totp'] } },
     props: { PassflowFlow: { pathPrefix: '/web' } },
     account: 'has an authenticator app set up: enrolment state "verify" (server src/web/api/2fa_enrolment.go, enrolment)',
   },

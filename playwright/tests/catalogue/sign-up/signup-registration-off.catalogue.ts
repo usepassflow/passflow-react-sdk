@@ -10,7 +10,7 @@ catalogueEntry({
   surface: 'hosted',
   family: 'sign-up',
   description:
-    'The app creates no accounts. The sign-in form has no Sign Up link, and the sign-up page says so and leads back to sign-in. An app identified by its own URL never creates accounts either.',
+    'The app creates no accounts. The sign-in form has no Sign Up link, and the sign-up page says so and leads back to sign-in. The server also refuses any sign-up sent to it, which is not shown.',
   docs: 'https://docs.usepassflow.com/guides/authentication/sign-up#step-1-turn-on-allow-registration',
   config: {
     app: {

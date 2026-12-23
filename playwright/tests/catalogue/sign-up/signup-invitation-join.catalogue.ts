@@ -1,4 +1,4 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { answerPosts, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, jwt, password, tokens } from '../../email-verification.helpers';
@@ -29,14 +29,7 @@ catalogueEntry({
   },
   mocksFrom: ['invitation-flow.spec.ts', 'signup.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
-    registrations = [];
-    await page.route(
-      (url) => url.pathname === '/auth/register',
-      (route) => {
-        registrations.push(route.request().postDataJSON());
-        return route.fulfill({ json: answer });
-      },
-    );
+    registrations = await answerPosts(page, '/auth/register', answer);
     await serveApp(page, config.app);
   },
   steps: [
@@ -45,6 +38,7 @@ catalogueEntry({
       run: async (page) => {
         await page.goto(`/web/invitation?invite_token=${inviteToken}`);
         await expect(page.getByRole('heading', { name: 'Sign in to join My Workspace.' })).toBeVisible();
+        await expect(page.getByText('Alex Morgan invited you. Signing in accepts the invitation.')).toBeVisible();
       },
     },
     {

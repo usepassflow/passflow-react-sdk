@@ -1,4 +1,4 @@
-import { requestFixture, requestHash, rights, signStart } from '../../../../src/test/bank-lock-fixtures';
+import { requestFixture, requestHash, rights, signHash, signStart } from '../../../../src/test/bank-lock-fixtures';
 import { serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
@@ -30,13 +30,14 @@ catalogueEntry({
   title: 'Approve a held change (bank lock)',
   surface: 'sdk',
   family: 'account',
+  tags: ['@security-key'],
   description:
     'A tenant holds its most sensitive changes until two approvers sign them. The approver reads the change and its hash, then signs it with a hardware security key.',
   docs: 'https://docs.usepassflow.com/guides/tenants/bank-lock#step-4-approve-a-held-change',
   config: {
     server: { security: { bank_lock: { rp_id: '<domain>' } } },
     resources: {
-      tenant_bank_lock: {
+      bank_lock: {
         actions: { 'tenant.delete': { wait_seconds: 3600, expiry_seconds: 86400 } },
         veto_user_ids: [],
         veto_threshold: 1,
@@ -54,7 +55,7 @@ catalogueEntry({
     api = await bankLockApi(page, {
       [`GET ${requestPath}`]: [{ json: held }, { json: held }],
       [`GET ${requestsPath}`]: [list, list],
-      [start]: [{ json: { ...signStart(), payload_hash: requestHash } }],
+      [start]: [{ json: signStart() }],
       [complete]: [{ json: signedOnce }],
     });
     await serveApp(page, config.app);
@@ -78,7 +79,9 @@ catalogueEntry({
         const region = requestRegion(page);
         await button(region, 'Sign with security key').click();
         await expect(button(region, 'Use security key')).toBeEnabled();
-        await expect(region.getByTestId('bank-lock-hash')).toHaveText(requestHash);
+        // The hash the server sent to sign now replaces the one the page was opened with. A real server sends the same
+        // hash twice; the two fixtures differ to show which one the page reads.
+        await expect(region.getByTestId('bank-lock-hash')).toHaveText(signHash);
         expect(api.routes()).not.toContain(complete);
       },
     },

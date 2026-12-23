@@ -1,7 +1,9 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { answerPosts, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { errorBody, password } from '../../email-verification.helpers';
+
+let registrations: unknown[] = [];
 
 catalogueEntry({
   id: 'signup-invite-only-refused',
@@ -21,18 +23,16 @@ catalogueEntry({
   },
   mocksFrom: ['signup.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
-    await page.route(
-      (url) => url.pathname === '/auth/register',
-      (route) =>
-        route.fulfill({
-          status: 403,
-          json: errorBody(
-            'error.app.registration.by.invitation.only',
-            'registration is allowed by invitation only',
-            403,
-            '/auth/register',
-          ),
-        }),
+    registrations = await answerPosts(
+      page,
+      '/auth/register',
+      errorBody(
+        'error.app.registration.by.invitation.only',
+        'registration is allowed by invitation only',
+        403,
+        '/auth/register',
+      ),
+      403,
     );
     await serveApp(page, config.app);
   },
@@ -58,6 +58,9 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
         await expect(page.getByRole('alert')).toHaveText('You need an invitation to create an account in this app.');
         expect(new URL(page.url()).pathname).toBe('/web/signup');
+        expect(registrations).toEqual([
+          expect.objectContaining({ user: expect.objectContaining({ email: 'mailbox@example.com', password }) }),
+        ]);
       },
     },
   ],

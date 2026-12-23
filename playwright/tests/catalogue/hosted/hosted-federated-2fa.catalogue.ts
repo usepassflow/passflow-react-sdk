@@ -22,7 +22,7 @@ catalogueEntry({
       auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }],
       pkce_enabled: false,
       redirect_urls: ['<hosted sign-in page>'],
-      two_factor_settings: { policy: 'required', enabled_methods: ['totp', 'recovery_codes'] },
+      two_factor_settings: { policy: 'required', enabled_methods: ['totp'] },
     },
     server: {
       federated: { google: { key: '<google-client-id>' } },
@@ -75,6 +75,7 @@ catalogueEntry({
         await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
         await expect(page.getByRole('switch', { name: 'Trust this device' })).toHaveCount(0);
         expect(page.url()).not.toContain('tfa_token');
+        expect(new URL(page.url()).searchParams.has('user_state')).toBe(false);
       },
     },
     {

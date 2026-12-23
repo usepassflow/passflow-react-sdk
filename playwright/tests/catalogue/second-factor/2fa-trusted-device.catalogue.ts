@@ -21,7 +21,7 @@ catalogueEntry({
   surface: 'sdk',
   family: 'second-factor',
   description:
-    'The user turns on "Trust this device" before typing the authenticator code. Later sign-ins to this app from the same browser skip the second factor until the trust runs out.',
+    'The user turns on "Trust this device" before typing the authenticator code. The server then skips the second factor for this app in this browser until the trust runs out, which is not shown.',
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-totp#step-5-trust-a-device',
   config: {
     app: {

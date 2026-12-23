@@ -16,7 +16,7 @@ catalogueEntry({
     'The app requires a second factor, and the user has none but has a verified email. The sign-in emails a setup link and asks the user to sign in again after the setup.',
   docs: 'https://docs.usepassflow.com/reference/api/two-factor#post-auth2faenrollmentemail-link',
   config: {
-    app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp', 'recovery_codes'] } },
+    app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } },
     props: { PassflowFlow: { pathPrefix: '/web' } },
     account:
       'has a verified email and no second factor the app accepts: enrolment state "email_link" (server src/web/api/2fa_enrolment.go, enrolment)',

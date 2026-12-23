@@ -1,4 +1,4 @@
-import type { Page, PlaywrightTestOptions } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import appSettingsDefault from '../tests/responses/app-settings-default.json';
 
 export const DOCS_BASE = 'https://docs.usepassflow.com/';
@@ -59,7 +59,7 @@ export type CatalogueConfig = {
   app?: Record<string, unknown>;
   /** Server-wide YAML settings written as JSON (login_web_app.default, federated.<provider>.key). Documentation. */
   server?: Record<string, unknown>;
-  /** Other admin objects the flow needs, by resource: { idp_connections: [...] }. Documentation. */
+  /** Other objects the flow needs, by resource, here or at a provider: { idp_connections: [...] }. Documentation. */
   resources?: Record<string, unknown>;
   /** React props by component, matching the demo host page the entry opens. Documentation. */
   props?: Record<string, Record<string, unknown>>;
@@ -82,9 +82,6 @@ export type Step = {
   run: (page: Page) => Promise<Page | void>;
 };
 
-/** The context options an entry may change; everything else comes from the catalogue project. */
-export type EntryUse = Partial<Pick<PlaywrightTestOptions, 'locale' | 'timezoneId' | 'viewport' | 'permissions'>>;
-
 type Common = {
   /** kebab-case, equals the file name without .catalogue.ts, unique across the catalogue. */
   id: string;
@@ -103,7 +100,6 @@ type Common = {
 export type RunnableEntry = Common & {
   kind?: 'flow';
   surface: Surface;
-  use?: EntryUse;
   /** Existing specs and helpers the mocks come from, e.g. ['signin.spec.ts', 'email-verification.helpers.ts']. */
   mocksFrom: string[];
   /**

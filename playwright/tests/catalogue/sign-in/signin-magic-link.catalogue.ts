@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { type EmailedLink, expectSignedInPkce, linkApproval, linkSignIn, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
-import { approvalUrl, expectWaitingWithoutCode, tokens } from '../../passwordless-approval.helpers';
+import { approvalUrl, expectWaitingWithoutCode, OTP, tokens } from '../../passwordless-approval.helpers';
 
 const answer = tokens();
 const app = {
@@ -47,6 +47,7 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Sign In with email link', exact: true }).click();
         await expectWaitingWithoutCode(page);
         await expect.poll(() => link.pendingPolls).toBeGreaterThan(0);
+        expect(link.starts).toEqual([expect.objectContaining({ email: 'mailbox@example.com', challenge_type: 'magic_link' })]);
       },
     },
     {
@@ -69,6 +70,7 @@ catalogueEntry({
         await expect(
           linkTab.getByText('Approved. Return to the tab that started sign-in. You can close this tab.'),
         ).toBeVisible();
+        expect(link.decisions).toEqual([expect.objectContaining({ challenge_id: 'approval-row', otp: OTP })]);
         return linkTab;
       },
     },
@@ -78,6 +80,7 @@ catalogueEntry({
         await linkTab.close();
         await page.clock.runFor(3_100);
         await expectSignedInPkce(page, answer);
+        expect(link.exchanges).toEqual([expect.objectContaining({ authz_code: 'approved-authz-code' })]);
       },
     },
   ],

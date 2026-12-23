@@ -19,6 +19,9 @@ catalogueEntry({
   config: {
     app: { auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }], pkce_enabled: false },
     server: { federated: { google: { key: '<google-client-id>' } } },
+    resources: {
+      'OAuth client in the Google Cloud console': { 'Authorized JavaScript origins': ['<app-origin>'] },
+    },
     props: { PassflowFlow: { pathPrefix: '/web' } },
   },
   mocksFrom: ['google-native.helpers.ts', 'google-native.spec.ts'],
@@ -42,7 +45,7 @@ catalogueEntry({
         await expect
           .poll(() => native.calls)
           .toMatchObject([{ mode: 'active', mediation: 'required', configURL: settings.google.fedcm_active_config_url }]);
-        await expect(page.locator('button[aria-busy="true"]')).toBeVisible();
+        await expect(page.getByRole('button', { name: /google/i })).toHaveAttribute('aria-busy', 'true');
         expect(native.count(start)).toBe(1);
         expect(native.count(complete)).toBe(0);
       },

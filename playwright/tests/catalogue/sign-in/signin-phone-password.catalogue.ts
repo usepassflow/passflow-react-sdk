@@ -1,11 +1,11 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { answerPosts, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, password, tokens } from '../../email-verification.helpers';
 
 const answer = tokens();
 const phone = '+14155552671';
-let logins: Record<string, unknown>[] = [];
+let logins: unknown[] = [];
 
 catalogueEntry({
   id: 'signin-phone-password',
@@ -26,14 +26,7 @@ catalogueEntry({
   },
   mocksFrom: ['signin.spec.ts', 'security-key-sign-in.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
-    logins = [];
-    await page.route(
-      (url) => url.pathname === '/auth/login',
-      (route) => {
-        logins.push(route.request().postDataJSON());
-        return route.fulfill({ json: answer });
-      },
-    );
+    logins = await answerPosts(page, '/auth/login', answer);
     await serveApp(page, config.app);
   },
   steps: [

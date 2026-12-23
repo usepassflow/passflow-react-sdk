@@ -18,7 +18,7 @@ catalogueEntry({
     'The app requires a second factor and the user has none. The sign-in shows a QR code, checks the first code, shows the recovery codes and then signs the user in.',
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-totp#step-2-let-users-set-up-the-authenticator-app',
   config: {
-    app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp', 'recovery_codes'] } },
+    app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } },
     props: { PassflowFlow: { pathPrefix: '/web' } },
     account:
       'has no second factor and no verified email: enrolment state "direct" (server src/web/api/2fa_enrolment.go, enrolment)',

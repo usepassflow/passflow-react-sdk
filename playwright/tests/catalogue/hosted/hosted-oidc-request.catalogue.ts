@@ -21,7 +21,7 @@ catalogueEntry({
     app: {
       redirect_urls: [callback],
       oidc_settings: { first_party: true },
-      two_factor_settings: { policy: 'required', enabled_methods: ['totp', 'recovery_codes'] },
+      two_factor_settings: { policy: 'required', enabled_methods: ['totp'] },
     },
     url: `<server>/oidc/authorize?client_id=<app-id>&redirect_uri=${callback}&response_type=code&scope=openid&state=<state>`,
     account: 'has an authenticator app set up, so the sign-in asks for its code',
@@ -72,7 +72,7 @@ catalogueEntry({
         await expectAtRelyingParty(page, landings);
         expect(landings[0]).toMatchObject({ method: 'GET', url: `${callback}?code=rp-code&state=rp-state` });
         expect(codes).toHaveLength(1);
-        expect(codes[0]).toMatchObject({ parent_challenge_id: parent });
+        expect(codes[0]).toMatchObject({ parent_challenge_id: parent, code: '123456' });
       },
     },
   ],

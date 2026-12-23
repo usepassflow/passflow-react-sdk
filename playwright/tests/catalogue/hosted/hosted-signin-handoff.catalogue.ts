@@ -1,4 +1,4 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { answerPosts, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { password, tokens } from '../../email-verification.helpers';
@@ -6,6 +6,7 @@ import { password, tokens } from '../../email-verification.helpers';
 const callback = 'https://app.example/callback';
 const answer = tokens();
 let checked: unknown[] = [];
+let logins: unknown[] = [];
 
 catalogueEntry({
   id: 'hosted-signin-handoff',
@@ -22,10 +23,7 @@ catalogueEntry({
   mocksFrom: ['hosted-login-landing.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
     checked = [];
-    await page.route(
-      (url) => url.pathname === '/auth/login',
-      (route) => route.fulfill({ json: answer }),
-    );
+    logins = await answerPosts(page, '/auth/login', answer);
     await page.route(
       (url) => url.pathname === '/auth/redirect/check',
       (route) => {
@@ -71,6 +69,7 @@ catalogueEntry({
         expect(fragment.get('state')).toBe('catalogue-state');
         expect(fragment.get('access_token')).toBe(answer.access_token);
         expect(checked).toEqual([callback]);
+        expect(logins).toEqual([expect.objectContaining({ email: 'mailbox@example.com', password })]);
       },
     },
   ],

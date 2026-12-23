@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { appOrigin } from '../tests/email-verification.helpers';
 import { assertEntry, type CatalogueEntry, pickServed, SERVED_AS_WRITTEN, SERVED_BASE } from './entry';
@@ -9,6 +9,28 @@ const slug = (text: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
+
+/** Nothing reaches a real host: page.route handlers win over this one, so only unmocked requests abort. */
+const blockOtherOrigins = (context: BrowserContext) =>
+  context.route(
+    (url) => url.protocol.startsWith('http') && url.origin !== appOrigin,
+    (route) => route.abort(),
+  );
+
+const secondBrowsers: BrowserContext[] = [];
+
+/** A page in a second browser, with the options and the block of the first. The runner closes it when the test ends. */
+export async function openSecondBrowser(page: Page): Promise<Page> {
+  const browser = page.context().browser();
+  if (!browser) throw new Error('The page has no browser to open a second context in');
+  // Playwright gives a context made during a test the `use` options of its project.
+  const context = await browser.newContext();
+  secondBrowsers.push(context);
+  await blockOtherOrigins(context);
+  const secondPage = await context.newPage();
+  await secondPage.emulateMedia({ reducedMotion: 'reduce' });
+  return secondPage;
+}
 
 /** Registers one catalogue entry as one Playwright test. Throws while the file loads when its metadata is wrong. */
 export function catalogueEntry(entry: CatalogueEntry): void {
@@ -32,27 +54,25 @@ export function catalogueEntry(entry: CatalogueEntry): void {
     test.skip(entry.title, { tag, annotation }, () => {});
     return;
   }
-  if (entry.use) test.use(entry.use);
+
+  test.afterEach(() => Promise.all(secondBrowsers.splice(0).map((context) => context.close())));
 
   test(entry.title, { tag, annotation }, async ({ page }, info) => {
     await info.attach('config.json', { body: JSON.stringify(entry.config, null, 2), contentType: 'application/json' });
 
     let requested = false;
+    const refused: number[] = [];
     const served: Promise<unknown>[] = [];
     page.on('request', (request) => {
       if (request.method() === 'GET' && new URL(request.url()).pathname === '/app/settings') requested = true;
     });
     page.on('response', (response) => {
-      const isSettings =
-        response.request().method() === 'GET' && response.ok() && new URL(response.url()).pathname === '/app/settings';
+      if (response.request().method() !== 'GET' || new URL(response.url()).pathname !== '/app/settings') return;
       // A body lost to a navigation is dropped below, not compared.
-      if (isSettings) served.push(response.json().catch(() => undefined));
+      if (response.ok()) served.push(response.json().catch(() => undefined));
+      else refused.push(response.status());
     });
-    // Nothing reaches a real host: page.route handlers win over this one, so only unmocked requests abort.
-    await page.context().route(
-      (url) => url.protocol.startsWith('http') && url.origin !== appOrigin,
-      (route) => route.abort(),
-    );
+    await blockOtherOrigins(page.context());
     await entry.mocks(page, entry.config);
 
     for (const [index, step] of entry.steps.entries()) {
@@ -69,15 +89,15 @@ export function catalogueEntry(entry: CatalogueEntry): void {
     const bodies = (await Promise.all(served)).filter(
       (body): body is Record<string, unknown> => typeof body === 'object' && body !== null,
     );
-    if (bodies.length === 0) {
+    if (!requested) {
       info.annotations.push({
         type: 'served settings',
-        description: requested
-          ? 'fetched, but no settings body could be read; not checked'
-          : 'not fetched by this page; config.app is documentation here',
+        description: 'not fetched by this page; config.app is documentation here',
       });
       return;
     }
+    expect(refused, '/app/settings answered with an error status').toEqual([]);
+    expect(bodies.length, 'the page asked for /app/settings and no answer could be read').toBeGreaterThan(0);
     await info.attach('served-app-settings.json', {
       body: JSON.stringify(bodies.at(-1), null, 2),
       contentType: 'application/json',

@@ -1,4 +1,11 @@
-import { type PushEnrolment, pushEnrolments, serveApp, totpWithoutDeviceTrust, VAPID_KEY } from '../../../catalogue/mocks';
+import {
+  type PushEnrolment,
+  pushEnrolments,
+  PUSH_SERVER,
+  serveApp,
+  totpWithoutDeviceTrust,
+  VAPID_KEY,
+} from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { tokens } from '../../email-verification.helpers';
@@ -33,7 +40,7 @@ catalogueEntry({
       },
     },
     url: '<server>/web/push-enrolment?appid=<app-id>',
-    account: 'has an authenticator app set up, so the sign-in asks for its code',
+    account: `has an authenticator app set up, so the sign-in asks for its code; ${PUSH_SERVER}`,
   },
   mocksFrom: ['push-runtime.helpers.ts', 'push-enrolment.spec.ts', 'enrollment-contract.helpers.ts'],
   mocks: async (page, config) => {

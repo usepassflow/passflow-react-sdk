@@ -1,4 +1,5 @@
 import { keyFixture } from '../../../../src/test/bank-lock-fixtures';
+import { parseToken } from '@passflow/core';
 import { serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
@@ -15,6 +16,7 @@ catalogueEntry({
   title: 'Add a bank-lock key',
   surface: 'sdk',
   family: 'account',
+  tags: ['@security-key'],
   description:
     'An approver registers a hardware security key for signing held tenant changes. The key signs those changes only; it never signs the user in.',
   docs: 'https://docs.usepassflow.com/guides/tenants/bank-lock#step-2-each-approver-adds-a-bank-lock-key',
@@ -29,7 +31,8 @@ catalogueEntry({
     await stubKeyBrowser(page, 'signup');
     // The list is answered twice: StrictMode runs the mount effect twice.
     const none = { json: { keys: [] } };
-    api = await bankLockApi(page, {
+    const session = { acr: '2', auth_time: Math.floor(Date.now() / 1000) };
+    const replies = {
       [`GET ${keysPath}`]: [none, none],
       [start]: [
         {
@@ -46,7 +49,8 @@ catalogueEntry({
         },
       ],
       [complete]: [{ status: 201, json: keyFixture() }],
-    });
+    };
+    api = await bankLockApi(page, replies, session);
     await serveApp(page, config.app);
   },
   steps: [
@@ -72,7 +76,13 @@ catalogueEntry({
       title: 'Add the key and touch it',
       run: async (page) => {
         const region = keysRegion(page);
+        const started = page.waitForRequest((request) => request.url().endsWith(`${keysPath}/add/start`));
         await button(region, 'Add a key').click();
+        // The server wants a second factor from the last 10 minutes (src/web/banklockhttp/keys.go).
+        const token = (await started).headers().authorization?.replace('Bearer ', '') ?? '';
+        const { acr, auth_time } = parseToken(token) as unknown as { acr: string; auth_time: number };
+        expect(acr).toBe('2');
+        expect(Date.now() / 1000 - auth_time).toBeLessThan(600);
         await expect(region.getByRole('status')).toHaveText('Key added.');
         await expect(region.getByRole('list', { name: 'Bank-lock keys' }).getByRole('listitem')).toContainText('Desk key');
         const added = api.traffic.filter(({ route }) => route === start || route === complete);

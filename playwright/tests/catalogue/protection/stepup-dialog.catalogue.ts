@@ -41,7 +41,8 @@ catalogueEntry({
     await stubRegisteredMethods(page);
     await mockRoute(page, '/api/protected', 'GET', () => {
       apiCalls += 1;
-      if (apiCalls > 1) return { json: {} };
+      // Refused until the session is raised, however often the page asks. The demo's fetch carries no token to check.
+      if (commits.length > 0) return { json: {} };
       return {
         status: 401,
         json: {},
