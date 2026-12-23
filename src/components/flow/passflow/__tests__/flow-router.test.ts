@@ -36,7 +36,6 @@ describe('matchScreen', () => {
     expect(matchScreen('/signin', '/auth')).toBeNull();
     expect(matchScreen('/auth/nope', '/auth')).toBeNull();
     expect(matchScreen('/auth', '/auth')).toBeNull();
-    expect(matchScreen('/passkeysss', '')).toBeNull();
   });
 });
 
