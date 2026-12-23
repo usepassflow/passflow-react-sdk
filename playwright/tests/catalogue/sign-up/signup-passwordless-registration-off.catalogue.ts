@@ -12,7 +12,7 @@ catalogueEntry({
   family: 'sign-up',
   description:
     'The app has passkeys, security keys, email links and SMS codes on, but new accounts need a password. The sign-up form hides every passwordless button, for email and for phone.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/sign-up',
+  docs: 'https://docs.usepassflow.com/guides/authentication/sign-up#step-3-choose-the-sign-up-settings',
   config: {
     app: {
       auth_strategies: [

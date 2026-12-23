@@ -13,7 +13,7 @@ catalogueEntry({
   family: 'sign-up',
   description:
     'The app requires a verified email. After the sign-up form the server emails a six-digit code, and the account is created only when the user types it.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/email-verification',
+  docs: 'https://docs.usepassflow.com/guides/authentication/email-verification#what-the-user-sees',
   config: {
     app: {
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],

@@ -21,7 +21,7 @@ catalogueEntry({
     app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp', 'recovery_codes'] } },
     props: { PassflowFlow: { pathPrefix: '/web' } },
     account:
-      'has no second factor and no verified email: enrolment state "direct" (server web/api/2fa_enrolment.go, enrolment)',
+      'has no second factor and no verified email: enrolment state "direct" (server src/web/api/2fa_enrolment.go, enrolment)',
   },
   mocksFrom: ['enrollment-runtime.helpers.ts', 'enrollment-direct.contract.spec.ts'],
   mocks: async (page, config) => {

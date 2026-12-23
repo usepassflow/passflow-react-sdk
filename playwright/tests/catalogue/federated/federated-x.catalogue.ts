@@ -14,7 +14,7 @@ catalogueEntry({
   family: 'federated',
   description:
     'The hosted login sends the user to X and signs them in when they come back. The provider name is twitter, and the button says so too.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/x',
+  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/x#check-that-it-works',
   config: {
     app: {
       auth_strategies: [{ type: 'fim', strategy: { fim_type: 'twitter' } }],

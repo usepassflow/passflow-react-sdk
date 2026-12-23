@@ -14,7 +14,7 @@ catalogueEntry({
   family: 'federated',
   description:
     'The hosted login sends the user to Facebook. Facebook sends them back, and the hosted login signs them in with the tokens the server returns.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/facebook',
+  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/facebook#check-that-it-works',
   config: {
     app: {
       auth_strategies: [{ type: 'fim', strategy: { fim_type: 'facebook' } }],

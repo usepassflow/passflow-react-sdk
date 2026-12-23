@@ -19,7 +19,7 @@ catalogueEntry({
     app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp', 'recovery_codes'] } },
     props: { PassflowFlow: { pathPrefix: '/web' } },
     account:
-      'has a verified email and no second factor the app accepts: enrolment state "email_link" (server web/api/2fa_enrolment.go, enrolment)',
+      'has a verified email and no second factor the app accepts: enrolment state "email_link" (server src/web/api/2fa_enrolment.go, enrolment)',
   },
   mocksFrom: ['enrollment-runtime.helpers.ts', 'enrollment-email-link.contract.spec.ts'],
   mocks: async (page, config) => {

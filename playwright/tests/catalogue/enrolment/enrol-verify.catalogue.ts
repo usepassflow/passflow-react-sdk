@@ -20,7 +20,7 @@ catalogueEntry({
   config: {
     app: { two_factor_settings: { policy: 'optional', enabled_methods: ['totp', 'recovery_codes'] } },
     props: { PassflowFlow: { pathPrefix: '/web' } },
-    account: 'has an authenticator app set up: enrolment state "verify" (server web/api/2fa_enrolment.go, enrolment)',
+    account: 'has an authenticator app set up: enrolment state "verify" (server src/web/api/2fa_enrolment.go, enrolment)',
   },
   mocksFrom: ['enrollment-runtime.helpers.ts', 'enrollment-errors.contract.spec.ts'],
   mocks: async (page, config) => {

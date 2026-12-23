@@ -11,7 +11,7 @@ catalogueEntry({
   surface: 'sdk',
   family: 'sign-in',
   description: 'The user types an email and a password on the embedded sign-in form and is signed in.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/password',
+  docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works',
   config: {
     app: {
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],

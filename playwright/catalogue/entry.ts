@@ -5,7 +5,7 @@ export const DOCS_BASE = 'https://docs.usepassflow.com/';
 export const SERVER_TESTS_BASE = 'https://github.com/usepassflow/passflow/blob/main/test/ui/tests/';
 
 /**
- * The /app/settings fields the server copies from the app unchanged (server web/api/app_settings.go). For these,
+ * The /app/settings fields the server copies from the app unchanged (server src/web/api/app_settings.go). For these,
  * config.app must equal what the page was served: the runner checks it.
  */
 export const SERVED_AS_WRITTEN = [
@@ -172,7 +172,10 @@ export function assertEntry(entry: CatalogueEntry): void {
   if (docs) problems.push(docs);
   check(Object.values(entry.config ?? {}).some(isFilled), 'config is empty');
   problems.push(...secretProblems(entry.config, 'config'));
-  check((entry.tags ?? []).every((tag) => tag.startsWith('@')), 'tags must start with @');
+  check(
+    (entry.tags ?? []).every((tag) => tag.startsWith('@')),
+    'tags must start with @',
+  );
 
   if (entry.kind === 'reference') {
     check(Boolean(entry.serverTest?.startsWith(SERVER_TESTS_BASE)), `serverTest must be a URL under ${SERVER_TESTS_BASE}`);

@@ -14,7 +14,7 @@ catalogueEntry({
   family: 'federated',
   description:
     'The hosted login sends the user to Google. Google sends them back, and the hosted login signs them in with the tokens the server returns.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google',
+  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#check-that-it-works',
   config: {
     app: {
       auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }],
@@ -52,9 +52,7 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('button', { name: /google/i }).click();
         await expect(page.getByRole('heading', { name: 'Google sign-in (simulated)' })).toBeVisible();
-        expect(starts).toEqual([
-          { method: 'GET', appId: DEFAULT_LOGIN_APP, state: 'catalogue-state', redirectUrl: '' },
-        ]);
+        expect(starts).toEqual([{ method: 'GET', appId: DEFAULT_LOGIN_APP, state: 'catalogue-state', redirectUrl: '' }]);
       },
     },
     {

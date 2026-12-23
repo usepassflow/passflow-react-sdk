@@ -25,7 +25,7 @@ catalogueEntry({
     props: { PassflowFlow: { pathPrefix: '/web' } },
     url: '<app>/web/invitation?invite_token=<invite-token>',
     account:
-      'has no account yet, and holds an unexpired invitation for the email they sign up with (server web/api/registration.go, previewRegistrationInvite)',
+      'has no account yet, and holds an unexpired invitation for the email they sign up with (server src/web/api/registration.go, previewRegistrationInvite)',
   },
   mocksFrom: ['invitation-flow.spec.ts', 'signup.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {

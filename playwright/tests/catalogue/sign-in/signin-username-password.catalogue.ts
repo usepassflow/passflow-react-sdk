@@ -12,7 +12,7 @@ catalogueEntry({
   surface: 'sdk',
   family: 'sign-in',
   description: 'The user types a username, which needs no email or phone number, and a password, and is signed in.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/username',
+  docs: 'https://docs.usepassflow.com/guides/authentication/username#how-it-works',
   config: {
     app: {
       auth_strategies: [{ type: 'internal', strategy: { identity: 'username', challenge: 'password', transport: 'none' } }],

@@ -14,7 +14,7 @@ catalogueEntry({
   family: 'federated',
   description:
     'The hosted login sends the user to the OpenID Connect provider that the server is set up with, and signs them in when they come back. A server has one such provider, always named oidc.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/custom-oidc',
+  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/custom-oidc#check-that-it-works',
   config: {
     app: {
       auth_strategies: [{ type: 'fim', strategy: { fim_type: 'oidc' } }],

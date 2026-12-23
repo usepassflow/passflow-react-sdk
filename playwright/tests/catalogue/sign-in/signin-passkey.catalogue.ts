@@ -14,7 +14,7 @@ catalogueEntry({
   family: 'sign-in',
   description:
     'The user chooses the passkey button and types nothing. The browser asks for the passkey (simulated here), and the user is signed in.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/passkeys',
+  docs: 'https://docs.usepassflow.com/guides/authentication/passkeys#how-it-works',
   config: {
     app: {
       auth_strategies: [

@@ -14,7 +14,7 @@ catalogueEntry({
   family: 'federated',
   description:
     'The hosted login sends the user to Microsoft and signs them in when they come back. The app admits accounts from the listed Entra directories only.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/microsoft',
+  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/microsoft#check-that-it-works',
   config: {
     app: {
       auth_strategies: [{ type: 'fim', strategy: { fim_type: 'microsoft' } }],

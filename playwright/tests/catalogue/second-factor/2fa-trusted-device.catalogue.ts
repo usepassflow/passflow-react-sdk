@@ -17,7 +17,7 @@ let verified: unknown[] = [];
 
 catalogueEntry({
   id: '2fa-trusted-device',
-  title: 'Trust this device after the second factor',
+  title: 'Second factor: trust this device',
   surface: 'sdk',
   family: 'second-factor',
   description:

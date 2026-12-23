@@ -15,7 +15,7 @@ catalogueEntry({
   family: 'federated',
   description:
     'An app shows the sign-in form on its own page. Google sends the user back to the sign-in path of that page, and the page then shows who is signed in.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google',
+  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#check-that-it-works',
   config: {
     app: {
       auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }],

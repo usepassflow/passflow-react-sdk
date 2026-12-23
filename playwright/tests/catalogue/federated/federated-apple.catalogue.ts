@@ -14,7 +14,7 @@ catalogueEntry({
   family: 'federated',
   description:
     'The hosted login sends the user to Apple. Apple sends them back, and the hosted login signs them in with the tokens the server returns.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/apple',
+  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/apple#check-that-it-works',
   config: {
     app: {
       auth_strategies: [{ type: 'fim', strategy: { fim_type: 'apple' } }],

@@ -7,7 +7,7 @@ catalogueEntry({
   family: 'reference',
   description:
     'The hosted pages where approvers add their security keys and sign, veto or withdraw a held tenant change. They belong to the hosted login app and need a real server, so they do not run here.',
-  docs: 'https://docs.usepassflow.com/guides/tenants/bank-lock',
+  docs: 'https://docs.usepassflow.com/guides/tenants/bank-lock#how-it-works',
   config: {
     resources: {
       root_group_members: [

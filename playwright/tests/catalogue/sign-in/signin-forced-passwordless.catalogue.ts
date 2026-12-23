@@ -8,12 +8,12 @@ const answer = tokens();
 
 catalogueEntry({
   id: 'signin-forced-passwordless',
-  title: 'Passwordless sign-in only (forced)',
+  title: 'Sign-in form that opens in passwordless mode',
   surface: 'sdk',
   family: 'sign-in',
   description:
     'The form opens with the Passwordless experience switch on: the passkey button, and no email or password field. It is a display setting: the user can turn the switch off, and the server still accepts passwords.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/#force_passwordless_login-is-a-display-setting',
+  docs: 'https://docs.usepassflow.com/guides/authentication#force_passwordless_login-is-a-display-setting',
   config: {
     app: {
       force_passwordless_login: true,
