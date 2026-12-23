@@ -36,14 +36,20 @@ if (entries.length !== files.length) {
   problems.push({ entry: '(all)', url: '', problem: `${entries.length} tests listed, ${files.length} entry files` });
 }
 
-const sitemap = await (await fetch(SITEMAP)).text();
+const sitemapAnswer = await fetch(SITEMAP);
+if (!sitemapAnswer.ok) throw new Error(`${SITEMAP} answered HTTP ${sitemapAnswer.status}`);
+const sitemap = await sitemapAnswer.text();
 const livePages = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => withoutTrailingSlash(match[1])));
+
+/** The `id` of every element, quoted or not. A `data-id`, or an id that only starts the same, is another id. */
+const idsOf = (html) =>
+  new Set([...html.matchAll(/<[a-z][^<>]*?\sid=(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/gi)].map((m) => m[1] ?? m[2] ?? m[3]));
 
 const pages = new Map();
 const readPage = async (url) => {
   if (!pages.has(url)) {
     const response = await fetch(url);
-    pages.set(url, { status: response.status, html: await response.text() });
+    pages.set(url, { status: response.status, ids: idsOf(await response.text()) });
   }
   return pages.get(url);
 };
@@ -61,7 +67,7 @@ for (const { file, id, docs } of entries) {
   }
   const page = await readPage(url);
   if (page.status !== 200) report(`HTTP ${page.status}`);
-  else if (anchor && !page.html.includes(`id="${anchor}"`) && !page.html.includes(`id=${anchor}`)) report('no #anchor');
+  else if (anchor && !page.ids.has(decodeURIComponent(anchor))) report('no #anchor');
 }
 
 console.log(`Checked ${entries.length} entries (${files.length} entry files).`);

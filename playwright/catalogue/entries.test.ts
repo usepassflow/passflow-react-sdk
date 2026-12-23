@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { basename } from 'node:path';
+import { existsSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { assertEntry, type CatalogueEntry } from './entry';
 
@@ -23,4 +24,9 @@ it.each(files)('%s registers one valid entry named after its file', async (file,
   expect(entry.id, 'id must be the file name').toBe(basename(file, '.catalogue.ts'));
   expect(fileById.get(entry.id), `id ${entry.id} is already used`).toBeUndefined();
   fileById.set(entry.id, file);
+  const sources = entry.kind === 'reference' ? [] : entry.mocksFrom;
+  expect(
+    sources.filter((source) => !existsSync(join(import.meta.dirname, '../tests', source))),
+    'mocksFrom names files that do not exist',
+  ).toEqual([]);
 });
