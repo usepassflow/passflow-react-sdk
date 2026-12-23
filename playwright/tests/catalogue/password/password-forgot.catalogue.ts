@@ -50,8 +50,7 @@ catalogueEntry({
     {
       title: 'Type the email',
       run: async (page) => {
-        // By id: the form's label is not tied to the field.
-        await page.locator('input#email_or_username').fill(email);
+        await page.getByLabel('Email', { exact: true }).fill(email);
         await expect(page.getByRole('button', { name: 'Send reset instructions' })).toBeEnabled();
       },
     },
