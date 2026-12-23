@@ -59,7 +59,8 @@ export function catalogueEntry(entry: CatalogueEntry): void {
       await test.step(step.title, async (current) => {
         const shown: Page = (await step.run(page)) ?? page;
         await current.attach(`${pad(index + 1)}-${slug(step.title)}.png`, {
-          body: await shown.screenshot(),
+          // Ends running transitions first: a button that was just enabled would otherwise look disabled.
+          body: await shown.screenshot({ animations: 'disabled' }),
           contentType: 'image/png',
         });
       });
