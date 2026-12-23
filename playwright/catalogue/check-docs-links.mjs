@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
+import { JSDOM } from 'jsdom';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const SITEMAP = 'https://docs.usepassflow.com/sitemap.xml';
@@ -41,9 +42,7 @@ if (!sitemapAnswer.ok) throw new Error(`${SITEMAP} answered HTTP ${sitemapAnswer
 const sitemap = await sitemapAnswer.text();
 const livePages = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => withoutTrailingSlash(match[1])));
 
-/** The `id` of every element, quoted or not. A `data-id`, or an id that only starts the same, is another id. */
-const idsOf = (html) =>
-  new Set([...html.matchAll(/<[a-z][^<>]*?\sid=(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/gi)].map((m) => m[1] ?? m[2] ?? m[3]));
+const idsOf = (html) => new Set([...new JSDOM(html).window.document.querySelectorAll('[id]')].map((element) => element.id));
 
 const pages = new Map();
 const readPage = async (url) => {
@@ -61,13 +60,20 @@ for (const { file, id, docs } of entries) {
     continue;
   }
   const [url, anchor] = docs.split('#');
+  let section = '';
+  try {
+    section = decodeURIComponent(anchor ?? '');
+  } catch {
+    report('badly encoded #anchor');
+    continue;
+  }
   if (!livePages.has(withoutTrailingSlash(url))) {
     report('not in sitemap');
     continue;
   }
   const page = await readPage(url);
   if (page.status !== 200) report(`HTTP ${page.status}`);
-  else if (anchor && !page.ids.has(decodeURIComponent(anchor))) report('no #anchor');
+  else if (section && !page.ids.has(section)) report('no #anchor');
 }
 
 console.log(`Checked ${entries.length} entries (${files.length} entry files).`);

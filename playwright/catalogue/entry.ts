@@ -123,8 +123,8 @@ export type ReferenceEntry = Common & {
 export type CatalogueEntry = RunnableEntry | ReferenceEntry;
 
 const DESCRIPTION_LIMIT = 280;
-const SECRET_KEY = /secret|private_key|password$/i;
-const CREDENTIAL_SHAPES = [/^(sk|pk)_(live|test)_/, /^eyJ[\w-]+\.[\w-]+\./, /-----BEGIN /];
+const SECRET_KEY = /secret|private_key|api_?key|password$/i;
+const CREDENTIAL_SHAPES = [/\b(sk|pk)_(live|test)_/, /\beyJ[\w-]+\.[\w-]+\./, /-----BEGIN /];
 
 const isFilled = (value: unknown): boolean =>
   typeof value === 'string'

@@ -167,6 +167,17 @@ describe('assertEntry', () => {
     expect(validationMessage(withMetadata(runnable(), { config }))).toMatch(/config|exampleValue/i);
   });
 
+  test.each([
+    {
+      label: 'a token inside a URL',
+      config: { url: '<app>/web/reset?token=eyJFixture.payload.signature' },
+      field: /config\.url/,
+    },
+    { label: 'an API key by its name', config: { server: { api_key: '<placeholder>' } }, field: /api_key/ },
+  ])('rejects $label', ({ config, field }) => {
+    expect(validationMessage(withMetadata(runnable(), { config }))).toMatch(field);
+  });
+
   test('rejects a tag that contains @ but does not start with it', () => {
     const entry = withMetadata(runnable(), { tags: ['@email', 'filter@sign-in'] });
 
