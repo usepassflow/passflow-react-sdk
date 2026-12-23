@@ -61,6 +61,7 @@ catalogueEntry({
 | `federated/federated-google-redirect` | a redirect to a provider, and SSO |
 | `second-factor/2fa-totp` | a second factor |
 | `hosted/device-consent` | a hosted page |
+| `hosted/hosted-session-signin` | the hosted login with its cookie session |
 | `push/hosted-push-enrolment` | push approvals |
 | `reference/ref-cli-copy-paste-code` | a page only the server can show |
 

@@ -3,6 +3,7 @@ import { expect } from '../fixture';
 import { password, successUrl, type tokens } from '../tests/email-verification.helpers';
 import { corsHeaders, factorChallenge, factorPaths, onFactorPost, onState } from '../tests/enrollment-contract.helpers';
 import { NEVER_STORED, SIGNED_IN, signedTokens } from '../tests/hosted-landing.helpers';
+import { infoPath, mockHosted, mount } from '../tests/hosted-page.helpers';
 import { expiresAt, fillCredentials, info, MATCH_CODE, setupPasswordless } from '../tests/passwordless-approval.helpers';
 import { challengePath, mockRoute, signed } from '../tests/push-runtime.helpers';
 import { pickServed, SERVED_BASE } from './entry';
@@ -329,3 +330,46 @@ export async function devicePage(
 /** Every push approval flow needs this of the server. The keys it signs with are not on the list: it makes them. */
 export const PUSH_SERVER =
   'the server has a user activity log, delivers email and is not in FIPS mode ("What the server needs" in the push approval guide)';
+
+/** The props of the hosted login page with its cookie session; the demo is src/dev-cookie-login.tsx. */
+export const HOSTED_SESSION_PROPS = {
+  PassflowProvider: { hostedSession: true },
+  PassflowFlow: { pathPrefix: mount, federatedDisplayMode: 'redirect', federatedLanding: 'login-page' },
+};
+
+/** Every hosted session flow needs this of the server. The login page of v0.181.6 still keeps tokens in the tab. */
+export const HOSTED_SESSION_SERVER =
+  'the server is newer than v0.181.6: it answers POST /auth/session/info, and its login page sets hostedSession';
+
+/**
+ * The hosted login page with its cookie session: `mockHosted`, with `/app/settings` served from the config. `account` is
+ * who the cookie is for, null for nobody, or the status that the read of the session fails with.
+ */
+export async function hostedSession(
+  page: Page,
+  config: Record<string, unknown> | undefined,
+  account: NonNullable<Parameters<typeof mockHosted>[1]>['account'] = null,
+) {
+  const server = await mockHosted(page, { account });
+  await serveApp(page, config, { defaults: {} });
+  return server;
+}
+
+/** Every read of the session, and every request to `paths`, came with the CSRF header and without a token. */
+export function expectCookieRequests(server: Awaited<ReturnType<typeof mockHosted>>, ...paths: string[]): void {
+  for (const path of [infoPath, ...paths]) {
+    const sent = server.requests(path);
+    expect(sent.length, path).toBeGreaterThan(0);
+    for (const headers of sent.map((request) => request.headers())) {
+      expect(headers['x-passflow-csrf'], path).toBe('1');
+      expect(headers.authorization, path).toBeUndefined();
+    }
+  }
+}
+
+/** The browser keeps no token: none in a cookie, in the storage of any origin, or in this tab. */
+export async function expectNoTokenKept(page: Page): Promise<void> {
+  const kept = [await page.context().storageState(), await page.evaluate(() => ({ ...sessionStorage }))];
+  // Every JWT starts with these letters.
+  expect(JSON.stringify(kept)).not.toContain('eyJ');
+}
