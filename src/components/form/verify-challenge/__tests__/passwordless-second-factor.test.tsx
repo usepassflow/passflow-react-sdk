@@ -35,7 +35,7 @@ const renderManual = () =>
       type='passwordless'
       numInputs={6}
       shouldAutoFocus={false}
-      signUpPath='/signup'
+      signInPath='/signin'
       twoFactorVerifyPath='/web/two-factor-verify'
     />,
   );

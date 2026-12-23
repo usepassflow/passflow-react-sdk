@@ -15,6 +15,8 @@ type TVerifyChallengeOTP = {
   numInputs: number;
   shouldAutoFocus: boolean;
   signUpPath: string;
+  /** Where the edit button goes when no form of the flow opened this screen. Without it, `signUpPath`. */
+  signInPath?: string;
   successAuthRedirect?: SuccessAuthRedirect;
   twoFactorVerifyPath?: string;
 };
@@ -38,6 +40,7 @@ const VerifyChallengeOTPScreen: FC<TVerifyChallengeOTP> = ({
   numInputs,
   shouldAutoFocus,
   signUpPath,
+  signInPath = signUpPath,
   twoFactorVerifyPath,
 }) => {
   const { get } = useUrlParams({
@@ -108,7 +111,7 @@ const VerifyChallengeOTPScreen: FC<TVerifyChallengeOTP> = ({
       type={type as 'passwordless' | 'passkey'}
       numInputs={numInputs}
       shouldAutoFocus={shouldAutoFocus}
-      signUpPath={signUpPath}
+      signInPath={signInPath}
       successAuthRedirect={successAuthRedirect}
       twoFactorVerifyPath={twoFactorVerifyPath}
     />

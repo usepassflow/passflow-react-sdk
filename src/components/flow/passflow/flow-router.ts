@@ -12,7 +12,8 @@
 import { routes } from '@/context';
 
 export type FlowLocation = { pathname: string; search: string; hash?: string };
-export type FlowNavigateOptions = { replace: boolean };
+/** `fromForm`: a form opens the next screen. The flow's own histories remember it for `backToForm`; an app can ignore it. */
+export type FlowNavigateOptions = { replace: boolean; fromForm?: boolean };
 export type FlowNavigate = (location: FlowLocation, options: FlowNavigateOptions) => void;
 
 export type FlowHistory = {
@@ -20,6 +21,8 @@ export type FlowHistory = {
   read: () => FlowLocation;
   subscribe: (listener: () => void) => () => void;
   navigate: FlowNavigate;
+  /** Goes back to the form that opened the current screen. `false`: no form of this flow did, and nothing moved. */
+  backToForm: () => boolean;
 };
 
 /** The screens PassflowFlow renders, keyed as in `routes`. */
@@ -133,15 +136,26 @@ const listenTo = (events: string[]) => (listener: () => void) => {
 /** Tells every browser-history router on the page (the flow included) that the URL moved. */
 const announceUrlChange = () => window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
 
+/** Adds a history entry, marked when a form opened it. The rest of the state is kept, as in `navigate`. */
+const pushEntry = (url: string, fromForm?: boolean) =>
+  window.history.pushState({ ...window.history.state, passflowFromForm: fromForm }, '', url);
+
+const browserBackToForm = () => {
+  if (!window.history.state?.passflowFromForm) return false;
+  window.history.back();
+  return true;
+};
+
 export const createBrowserHistory = (): FlowHistory => ({
   read: cached(() => ({ pathname: window.location.pathname, search: window.location.search })),
   subscribe: listenTo(['popstate']),
-  navigate: ({ pathname, search, hash = '' }, { replace }) => {
+  backToForm: browserBackToForm,
+  navigate: ({ pathname, search, hash = '' }, { replace, fromForm }) => {
     const url = `${pathname}${withQuestionMark(search)}${hash}`;
     // The current state is kept so a host router's own bookkeeping (its history
     // index and key) stays readable after the move.
     if (replace) window.history.replaceState(window.history.state, '', url);
-    else window.history.pushState(window.history.state, '', url);
+    else pushEntry(url, fromForm);
     announceUrlChange();
   },
 });
@@ -156,28 +170,39 @@ const readHash = (): FlowLocation => {
 export const createHashHistory = (): FlowHistory => ({
   read: cached(readHash),
   subscribe: listenTo(['popstate', 'hashchange']),
-  navigate: ({ pathname, search }, { replace }) => {
+  backToForm: browserBackToForm,
+  navigate: ({ pathname, search }, { replace, fromForm }) => {
     const url = `${window.location.pathname}${window.location.search}#${pathname}${withQuestionMark(search)}`;
     if (replace) window.history.replaceState(window.history.state, '', url);
-    else window.history.pushState(window.history.state, '', url);
+    else pushEntry(url, fromForm);
     announceUrlChange();
   },
 });
 
 export const createMemoryHistory = (initial: FlowLocation = { pathname: '/', search: '' }): FlowHistory => {
-  const entries: FlowLocation[] = [initial];
+  const entries: { location: FlowLocation; fromForm?: boolean }[] = [{ location: initial }];
   const listeners = new Set<() => void>();
+  const last = () => entries[entries.length - 1] as (typeof entries)[number];
+  const announce = () => {
+    for (const listener of listeners) listener();
+  };
   return {
-    read: () => entries[entries.length - 1] as FlowLocation,
+    read: () => last().location,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    navigate: ({ pathname, search }, { replace }) => {
-      const next = { pathname, search: withQuestionMark(search) };
-      if (replace) entries[entries.length - 1] = next;
-      else entries.push(next);
-      for (const listener of listeners) listener();
+    navigate: ({ pathname, search }, { replace, fromForm }) => {
+      const location = { pathname, search: withQuestionMark(search) };
+      if (replace) entries[entries.length - 1] = { ...last(), location };
+      else entries.push({ location, fromForm });
+      announce();
+    },
+    backToForm: () => {
+      if (!last().fromForm) return false;
+      entries.pop();
+      announce();
+      return true;
     },
   };
 };

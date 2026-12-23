@@ -5,7 +5,7 @@ import { appOrigin, expiresAt, setupPasswordless } from './passwordless-approval
 const APP = 'app-the-user-started-on';
 const email = 'mailbox@example.com';
 
-const askForCode = async (page: Page, url: string, button: string) => {
+const askForCode = async (page: Page, url: string, button: string, openForm = async () => {}) => {
   let starts = 0;
   await setupPasswordless(page, { pkce: false, magic: false });
   await page.route('**/auth/passwordless/start', (route) => {
@@ -13,6 +13,7 @@ const askForCode = async (page: Page, url: string, button: string) => {
     return route.fulfill({ json: { challenge_id: `row-${starts}`, expires_at: expiresAt } });
   });
   await page.goto(`${appOrigin}${url}`);
+  await openForm();
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: button, exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Verification code' })).toBeVisible();
@@ -50,6 +51,39 @@ test.describe('editing the email on the code screen', () => {
     await editEmail(page);
     await expect(page.getByRole('heading', { name: 'Sign In to your account' })).toBeVisible();
     expect(new URL(page.url()).hash).toContain('/signin');
+  });
+});
+
+test('goes to sign-in, for the same app, when no form opened the code screen', async ({ page }) => {
+  await setupPasswordless(page, { pkce: false, magic: false });
+  const search = new URLSearchParams({ appid: APP, type: 'passwordless', challenge_type: 'otp', challenge_id: 'row', email });
+  await page.goto(`${appOrigin}/hosted/verify-challenge-otp?${search}`);
+  await editEmail(page);
+  await expect(page.getByRole('heading', { name: 'Sign In to your account' })).toBeVisible();
+  const url = new URL(page.url());
+  expect(url.pathname).toBe('/hosted/signin');
+  expect(url.searchParams.get('appid')).toBe(APP);
+  expect(url.searchParams.has('challenge_id')).toBe(false);
+});
+
+test.describe('on a memory router', () => {
+  test('goes back to sign-in', async ({ page }) => {
+    await askForCode(page, '/in-app?router=memory', 'Sign In with email code');
+    await editEmail(page);
+    await expect(page.getByRole('heading', { name: 'Sign In to your account' })).toBeVisible();
+  });
+
+  test('goes back to sign-up, also after a new code was sent', async ({ page }) => {
+    await page.clock.install();
+    await askForCode(page, '/in-app?router=memory', 'Sign Up with email code', async () => {
+      await page.getByRole('link', { name: 'Sign Up' }).click();
+    });
+    await page.clock.runFor(31_000);
+    const resent = page.waitForResponse('**/auth/passwordless/start');
+    await page.getByRole('button', { name: 'Resend' }).click();
+    await resent;
+    await editEmail(page);
+    await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   });
 });
 

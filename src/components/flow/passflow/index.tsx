@@ -105,7 +105,7 @@ const useFlowLocation = (
   routerType: RouterKind,
   controlledLocation: FlowLocation | undefined,
   controlledNavigate: FlowNavigate | undefined,
-): { location: FlowLocation | null; navigate: FlowNavigate } => {
+): { location: FlowLocation | null; navigate: FlowNavigate; backToForm?: FlowHistory['backToForm'] } => {
   const history = useMemo(() => createHistory(routerType), [routerType]);
   const ownLocation = useSyncExternalStore(
     history.subscribe,
@@ -118,13 +118,14 @@ const useFlowLocation = (
       navigate: controlledNavigate,
     };
   }
-  return { location: ownLocation, navigate: history.navigate };
+  return { location: ownLocation, navigate: history.navigate, backToForm: history.backToForm };
 };
 
 type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMode' | 'federatedLanding' | 'relyingPartyId'>> &
   Pick<PassflowBaseProps, 'successAuthRedirect' | 'pathPrefix'> & {
     location: FlowLocation;
     navigate: FlowNavigate;
+    backToForm?: FlowHistory['backToForm'];
   };
 
 const PassflowRoutes: FC<PassflowRoutesProps> = ({
@@ -135,6 +136,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   pathPrefix,
   location,
   navigate,
+  backToForm,
 }) => {
   // Fixed from the first URL unless the app names it.
   const [detectedPrefix] = useState(() => detectPrefix(location.pathname));
@@ -152,16 +154,20 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   navigateRef.current = navigate;
   const { setNavigate } = useContext(NavigationContext);
   useEffect(() => {
-    setNavigate(({ to, search = '', replace = false }) => {
+    setNavigate(({ to, search = '', replace = false, fromForm, backToForm: goesBack }) => {
+      if (goesBack && backToForm?.()) return;
       const hashAt = to.indexOf('#');
       const hash = hashAt >= 0 ? to.slice(hashAt) : '';
       const target = hashAt >= 0 ? to.slice(0, hashAt) : to;
       const queryAt = target.indexOf('?');
       const pathname = queryAt >= 0 ? target.slice(0, queryAt) : target;
       const query = search || (queryAt >= 0 ? target.slice(queryAt) : '');
-      navigateRef.current({ pathname, search: withQuestionMark(query), ...(hash ? { hash } : {}) }, { replace });
+      navigateRef.current(
+        { pathname, search: withQuestionMark(query), ...(hash ? { hash } : {}) },
+        { replace, ...(fromForm && { fromForm }) },
+      );
     });
-  }, [setNavigate]);
+  }, [setNavigate, backToForm]);
 
   // A landing that owes its second factor goes to this flow's own (prefixed)
   // 2FA route; PassflowProvider does the navigation.
@@ -265,6 +271,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
           numInputs={6}
           shouldAutoFocus
           signUpPath={paths.signup}
+          signInPath={paths.signin}
           twoFactorVerifyPath={paths.two_factor_verify}
         />
       );
@@ -336,7 +343,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
     () => (successAuthRedirect && appPath !== null ? { address: successAuthRedirect, path: appPath } : null),
     [successAuthRedirect, appPath],
   );
-  const { location, navigate } = useFlowLocation(routerType, controlledLocation, controlledNavigate);
+  const { location, navigate, backToForm } = useFlowLocation(routerType, controlledLocation, controlledNavigate);
   const passflow = usePassflow();
   const { federatedLandingOutcome } = useContext(NavigationContext);
   const { ending, retry, finishSignIn } = useSignInEnding();
@@ -391,6 +398,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
         pathPrefix={pathPrefix}
         location={location}
         navigate={navigate}
+        backToForm={backToForm}
       />
     </InAppAddressContext.Provider>
   );

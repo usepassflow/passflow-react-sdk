@@ -10,10 +10,10 @@ import { type FC, useContext, useEffect, useId, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { followParentAnswer } from '@/components/provider/passflow-provider';
 import { AntiBotCheck, Button, FieldOtp, Icon } from '@/components/ui';
-import { PassflowContext } from '@/context';
+import { PassflowContext, useSearchSource } from '@/context';
 import { useAntiBot, useAppSettings, useNavigation, usePasswordlessComplete, useSignIn, useSignInEnding } from '@/hooks';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
-import { authRedirectErrorMessage, useUrlParams } from '@/utils';
+import { authRedirectErrorMessage, signInSearch, useUrlParams } from '@/utils';
 import { Wrapper } from '../wrapper';
 import { TimerButton } from './timer-button';
 
@@ -27,7 +27,7 @@ type VerifyChallengeOTPManualProps = {
   type: 'passwordless' | 'passkey' | null;
   numInputs: number;
   shouldAutoFocus: boolean;
-  signUpPath: string;
+  signInPath: string;
   successAuthRedirect?: string;
   twoFactorVerifyPath?: string;
 };
@@ -46,7 +46,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   numInputs,
   shouldAutoFocus,
   successAuthRedirect,
-  signUpPath,
+  signInPath,
   twoFactorVerifyPath,
 }) => {
   const routeToSecondFactor = useSecondFactorRoute(twoFactorVerifyPath);
@@ -60,6 +60,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   const [paramsError, setParamsError] = useState<string | null>(null);
   const { ending, retry, finishSignIn } = useSignInEnding();
   const { get, set } = useUrlParams();
+  const searchSource = useSearchSource();
   const otpId = useId();
   const context = useContext(PassflowContext);
   const otpErrorId = `${otpId}-error`;
@@ -113,12 +114,8 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
-  // Sign-in and sign-up both lead here, and the page before this one is the form the user filled in. A flow that keeps its
-  // location in memory is not in the browser's history, where Back would leave the app's page.
-  const onClickNavigateBack = () => {
-    if (challengeId && window.location.href.includes(challengeId)) window.history.back();
-    else navigate({ to: signUpPath });
-  };
+  // Sign-in and sign-up both lead here. A code screen opened directly has no form behind it.
+  const onClickNavigateBack = () => navigate({ to: signInPath, search: signInSearch(searchSource.read()), backToForm: true });
 
   return (
     <Wrapper

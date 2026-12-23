@@ -34,11 +34,16 @@ test.describe('FieldPhone starting value', () => {
 
 const digits = (text: string) => text.replace(/\D/g, '');
 
+/** The last change came with the input itself as `currentTarget`, holding the reported value. */
+const expectRealEvent = (page: Page) =>
+  expect(page.getByTestId('field-phone-story-event')).toHaveText('change event of the input');
+
 /** The field shows the number with its country, and the form received the same digits. */
 const expectNumber = async (page: Page, number: string, country: string) => {
   await expect.poll(async () => digits(await page.getByLabel('Phone', { exact: true }).inputValue())).toBe(digits(number));
   await expect(page.getByRole('button', { name: `Select country, current ${country}` })).toBeVisible();
   expect(digits(await page.getByTestId('field-phone-story-value').innerText())).toBe(digits(number));
+  await expectRealEvent(page);
 };
 
 test.describe('FieldPhone paste', () => {
@@ -62,6 +67,25 @@ test.describe('FieldPhone paste', () => {
       await expectNumber(page, number, country);
     });
   }
+
+  test('a number with its dial code but no "+" does not double it', async ({ page }) => {
+    const input = await openStory(page, 'empty');
+    await input.press('End');
+    await paste(page, '14155552671');
+    await expectNumber(page, '+14155552671', 'US');
+  });
+
+  test('calls the onPaste of the app, which can refuse the paste', async ({ page }) => {
+    const input = await openStory(page, 'refuses-paste');
+    await input.press('End');
+    const before = await input.inputValue();
+    await paste(page, '+447700900123');
+    await expect(page.getByTestId('field-phone-story-pasted')).toHaveText('+447700900123');
+    await expect(input).toHaveValue(before);
+    // Nothing is selected for the paste either: what is typed next goes at the end.
+    await input.pressSequentially('4');
+    expect(digits(await input.inputValue())).toBe('14');
+  });
 
   test('an international number replaces another number', async ({ page }) => {
     const input = await openStory(page, 'prefilled');
@@ -129,6 +153,7 @@ test.describe('FieldPhone country switch', () => {
     await expect(input).toHaveValue(/^\+49\s?$/);
     await expect(received).toHaveText(await input.inputValue());
     await expect(changes).toHaveText('1');
+    await expectRealEvent(page);
 
     await input.press('End');
     await input.pressSequentially('3');

@@ -1313,7 +1313,8 @@ Component for OTP verification.
 | successAuthRedirect | string | URL to redirect after successful verification | Required |
 | numInputs | number | Number of OTP input fields (optional) | 6 |
 | shouldAutoFocus | boolean | Whether to autofocus the first input (optional) | true |
-| signUpPath | string | Where the button with the email or phone leads in a flow with a memory router (optional). Elsewhere it goes back to the form that asked for the code | /signup |
+| signInPath | string | Where the button with the email or phone leads when no form of the flow opened this screen (optional). Otherwise it goes back to that form | signUpPath |
+| signUpPath | string | Used when there is no signInPath | Required |
 
 ### InvitationJoin
 

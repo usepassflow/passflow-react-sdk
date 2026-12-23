@@ -4,6 +4,10 @@ export type NavigateOptions = {
   to: string;
   search?: string;
   replace?: boolean;
+  /** Set by a form that opens the next screen, so that screen can go back to it. */
+  fromForm?: boolean;
+  /** Go back to the form that opened this screen. `to` is for a screen that no form opened. */
+  backToForm?: boolean;
 };
 
 export type RouterType = 'default' | 'react-router' | 'tanstack-router' | 'wouter';
