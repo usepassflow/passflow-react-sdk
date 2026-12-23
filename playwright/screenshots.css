@@ -1,0 +1,8 @@
+/*
+ * Applied only while a picture is taken. The shipped value ends in the generic monospace, which is a different font on
+ * each machine. Playwright installs Liberation Mono with its own dependencies. If it is missing, another font is drawn
+ * and the picture fails.
+ */
+:root {
+  --passflow-font-family-mono: "Liberation Mono" !important;
+}

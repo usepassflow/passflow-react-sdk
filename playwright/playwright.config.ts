@@ -23,10 +23,18 @@ export default defineConfig({
   workers: process.env.CI ? 4 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: 'html',
+  /* The one place that says how pictures are compared: no pixel may differ. Playwright itself never counts pixels it
+   * takes for smoothed edges, so a slightly rounder corner can still pass. */
+  expect: {
+    toHaveScreenshot: { maxDiffPixels: 0, threshold: 0, stylePath: './screenshots.css' },
+  },
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
     baseURL: 'http://localhost:5173',
+
+    /* Chromium redraws part of a page by clipping, which rounds curved edges differently from run to run. */
+    launchOptions: { args: ['--disable-partial-raster'] },
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
