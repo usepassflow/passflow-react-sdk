@@ -1,4 +1,4 @@
-import type { AppSettings, Passflow, PassflowPasswordPolicySettings } from '@passflow/core';
+import type { AppSettings, HostedSessionState, Passflow, PassflowPasswordPolicySettings } from '@passflow/core';
 import { createContext, type Dispatch } from 'react';
 import { handOffScopesUpdate } from '@/utils/hand-off';
 
@@ -41,6 +41,21 @@ export type PassflowAction =
  */
 export type OIDCParentState = 'none' | 'deciding' | 'sign-in-form' | 'form-only';
 
+/** Where a landing on the hosted login page stands. `pending`: its exchange runs, or it owes a second factor. */
+export type HostedLanding = { kind: 'none' | 'pending' | 'failed' | 'signed-in' } | { kind: 'email-code'; challengeId: string };
+
+export type HostedPage = {
+  /** The session this page was loaded with. Undefined when the page reads none: under a parent, and on the device page. */
+  pageSession?: HostedSessionState;
+  landing: HostedLanding;
+  /** Reads the session again and judges the page by the answer. */
+  retry: () => void;
+  /** Forgets a landing the person left. */
+  clearLanding: () => void;
+  /** Where the server said the sign-in it accepted last ends. In memory only. */
+  issuedAddress: { current: string | undefined };
+};
+
 export type PassflowContextType = {
   state: PassflowState;
   dispatch: Dispatch<PassflowAction>;
@@ -53,6 +68,8 @@ export type PassflowContextType = {
    */
   landed?: boolean;
   oidcParent?: OIDCParentState;
+  /** Set only with the provider's `hostedSession`. */
+  hosted?: HostedPage;
 };
 
 export const initialState: PassflowState = {

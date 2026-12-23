@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react';
-import { isPasswordSavedRateLimit, newPasswordErrorMessage } from '@/utils';
+import { useCallback, useContext, useState } from 'react';
+import { PassflowContext } from '@/context';
+import { isPasswordSavedRateLimit, newPasswordErrorMessage, redirectOf } from '@/utils';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
 
@@ -25,6 +26,7 @@ export type UseResetPasswordProps = () => {
 
 export const useResetPassword: UseResetPasswordProps = () => {
   const passflow = usePassflow();
+  const issuedAddress = useContext(PassflowContext)?.hosted?.issuedAddress;
   const [isError, setIsError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -40,6 +42,8 @@ export const useResetPassword: UseResetPasswordProps = () => {
         const answer = resetToken
           ? await passflow.resetPassword(newPassword, undefined, resetToken)
           : await passflow.resetPassword(newPassword);
+        // Kept for the end of this sign-in, which may still owe a code or a second factor.
+        if (issuedAddress) issuedAddress.current = answer.redirect_url || redirectOf(resetToken);
         return !emailCode.enter(answer);
       } catch (e) {
         console.error('[passflow] password change failed', e);
@@ -51,7 +55,7 @@ export const useResetPassword: UseResetPasswordProps = () => {
         setIsLoading(false);
       }
     },
-    [passflow, emailCode.enter],
+    [passflow, issuedAddress, emailCode.enter],
   );
 
   const reset = () => {

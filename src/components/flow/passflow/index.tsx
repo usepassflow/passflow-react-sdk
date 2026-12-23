@@ -13,14 +13,34 @@ import {
   VerifyChallengeMagicLink,
   VerifyChallengeOTP,
 } from '@/components/form';
-import { type InAppAddress, InAppAddressContext, NavigationContext, SearchContext, type SearchSource } from '@/context';
+import {
+  type HostedFlow,
+  HostedFlowContext,
+  type HostedPage,
+  type InAppAddress,
+  InAppAddressContext,
+  NavigationContext,
+  PassflowContext,
+  SearchContext,
+  type SearchSource,
+} from '@/context';
 import '@/styles/index.css';
 import { ErrorComponent } from '@/components/error';
+import { LandingFailedScreen, SessionErrorScreen, SessionLoadingScreen } from '@/components/form/hosted-session';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { withError } from '@/hocs';
 import { useNavigation, usePassflow, useSignInEnding } from '@/hooks';
+import { useLeaveStep } from '@/hooks/use-leave-step';
 import type { FederatedLanding, SuccessAuthRedirect } from '@/types';
-import { authRedirectErrorFrom, getUrlErrors, inAppPath, passwordlessSignInFailedMessage } from '@/utils';
+import {
+  authRedirectErrorFrom,
+  getUrlErrors,
+  type HostedEntry,
+  hostedEntry,
+  inAppPath,
+  judgeTarget,
+  passwordlessSignInFailedMessage,
+} from '@/utils';
 import {
   createBrowserHistory,
   createHashHistory,
@@ -121,6 +141,76 @@ const useFlowLocation = (
   return { location: ownLocation, navigate: history.navigate };
 };
 
+/** What a route shows in place of its own screen. Always `form`, its own, on a page that does not judge the hosted session. */
+const entryOf = (
+  screen: FlowScreen | undefined,
+  search: string,
+  hosted: HostedPage | undefined,
+  flow: HostedFlow | undefined,
+): HostedEntry => {
+  if (!hosted?.pageSession || !flow) return 'form';
+  const params = new URLSearchParams(search);
+  const hasUrlError = Boolean(params.get('error'));
+  // A live session does not affect sign-up, only a target it could not end at.
+  if (screen === 'signup') return !hasUrlError && flow.target.kind === 'invalid' ? 'start-from-app' : 'form';
+  if (screen !== 'signin') return 'form';
+  return hostedEntry({
+    hasUrlError,
+    landing: hosted.landing.kind,
+    target: flow.target.kind,
+    promptLogin: params.get('prompt') === 'login',
+    session: hosted.pageSession.status,
+    hasInviteToken: Boolean(params.get('invite_token')),
+  });
+};
+
+/** Ends the visit of a person who was signed in already. */
+const FinishSignIn: FC = () => {
+  const { ending, retry, finishSignIn } = useSignInEnding();
+  const issuedAddress = useContext(PassflowContext)?.hosted?.issuedAddress;
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    // The server accepted no request for this session on this page.
+    if (issuedAddress) issuedAddress.current = undefined;
+    void finishSignIn();
+  }, []);
+  return <SignInEndingScreen ending={ending === 'none' ? 'checking' : ending} onRetry={retry} />;
+};
+
+/** The sign-in route of the hosted login page when it shows no form. */
+const HostedEntryScreen: FC<{ entry: Exclude<HostedEntry, 'form'>; signInPath: string }> = ({ entry, signInPath }) => {
+  const hosted = useContext(PassflowContext)?.hosted;
+  const leaveStep = useLeaveStep(signInPath);
+  const retry = () => hosted?.retry();
+
+  switch (entry) {
+    case 'pending':
+      return <SignInEndingScreen ending='checking' onRetry={retry} />;
+    case 'landing-failed':
+      return <LandingFailedScreen onSignInAgain={() => leaveStep()} />;
+    case 'start-from-app':
+      return <SignInEndingScreen ending='start-from-app' onRetry={retry} />;
+    case 'session-error': {
+      const session = hosted?.pageSession;
+      return (
+        <SessionErrorScreen
+          error={session?.status === 'error' ? session.error : undefined}
+          onRetry={retry}
+          onSignInAgain={() => leaveStep()}
+        />
+      );
+    }
+    case 'finish':
+      return <FinishSignIn />;
+    // An invitation waits only for the move to its own route.
+    case 'invitation':
+    case 'loading':
+      return <SessionLoadingScreen />;
+  }
+};
+
 type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMode' | 'federatedLanding' | 'relyingPartyId'>> &
   Pick<PassflowBaseProps, 'successAuthRedirect' | 'pathPrefix'> & {
     location: FlowLocation;
@@ -175,13 +265,28 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
     return () => setSignInPath?.(null);
   }, [setSignInPath, paths.signin]);
 
+  // On the hosted login page the page's own target is judged once: nothing inside the page brings another one.
+  const hosted = useContext(PassflowContext)?.hosted;
+  const [hostedFlow] = useState<HostedFlow | undefined>(() => {
+    if (!hosted?.pageSession) return undefined;
+    const place = { href: window.location.href, mount: prefix, signInPath: paths.signin };
+    const target = new URLSearchParams(location.search).get('redirectto') || successAuthRedirect;
+    return { target: judgeTarget(target, place), place };
+  });
+
   const match = matchScreen(location.pathname, prefix);
+  const entry = entryOf(match?.screen, location.search, hosted, hostedFlow);
   // A path inside the flow that names no screen goes to sign-in, keeping its search
   // params. A path outside the flow belongs to the app: the flow renders nothing.
   const strayInsideFlow = !match && isUnderPrefix(location.pathname, prefix);
   useEffect(() => {
     if (strayInsideFlow) navigateRef.current({ pathname: paths.signin, search: location.search }, { replace: true });
   }, [strayInsideFlow, paths.signin, location.search]);
+  // The invitation has an address of its own, to come back to.
+  const goesToInvitation = entry === 'invitation';
+  useEffect(() => {
+    if (goesToInvitation) navigateRef.current({ pathname: paths.invitation, search: location.search }, { replace: true });
+  }, [goesToInvitation, paths.invitation, location.search]);
 
   // The forms read and write search params through the flow's location, not the
   // address bar, so memory, hash and app-driven flows carry them too. A write can
@@ -200,16 +305,22 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   if (!match) return null;
 
   return (
-    <SearchContext.Provider value={searchSource}>
-      <FlowScreenView
-        match={match}
-        paths={paths}
-        successAuthRedirect={successAuthRedirect}
-        federatedDisplayMode={federatedDisplayMode}
-        federatedLanding={federatedLanding}
-        relyingPartyId={relyingPartyId}
-      />
-    </SearchContext.Provider>
+    <HostedFlowContext.Provider value={hostedFlow}>
+      <SearchContext.Provider value={searchSource}>
+        {entry === 'form' ? (
+          <FlowScreenView
+            match={match}
+            paths={paths}
+            successAuthRedirect={successAuthRedirect}
+            federatedDisplayMode={federatedDisplayMode}
+            federatedLanding={federatedLanding}
+            relyingPartyId={relyingPartyId}
+          />
+        ) : (
+          <HostedEntryScreen entry={entry} signInPath={paths.signin} />
+        )}
+      </SearchContext.Provider>
+    </HostedFlowContext.Provider>
   );
 };
 
@@ -339,6 +450,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
   const { location, navigate } = useFlowLocation(routerType, controlledLocation, controlledNavigate);
   const passflow = usePassflow();
   const { federatedLandingOutcome } = useContext(NavigationContext);
+  const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
   const { ending, retry, finishSignIn } = useSignInEnding();
 
   // Only a code this tab exchanged arms the forward, never the URL or another
@@ -368,7 +480,8 @@ const PassflowWrapper: FC<PassflowProps> = ({
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
-  if (errorUrlSuccess) {
+  // On a page that judges the hosted session the form shows this error itself.
+  if (errorUrlSuccess && !judgesSession) {
     console.error('[passflow] authentication redirect returned an error', {
       error: errorUrlSuccess,
       message: messageUrlSuccess,

@@ -10,12 +10,15 @@ const LEVEL_EVENTS = [
   PassflowEvent.Refresh,
   PassflowEvent.SignOut,
   PassflowEvent.SessionExpired,
+  PassflowEvent.HostedSessionChanged,
 ];
 
 const NONE = authLevelFromAcr(undefined);
 
 /** The sign-in strength of the stored session. None when no one is signed in or the token says nothing usable. */
-export const readAuthLevel = (passflow: Pick<Passflow, 'isAuthenticated' | 'getParsedTokens'>): AuthLevel => {
+export const readAuthLevel = (passflow: Pick<Passflow, 'isAuthenticated' | 'getParsedTokens' | 'hostedSession'>): AuthLevel => {
+  const hosted = passflow.hostedSession?.state;
+  if (hosted?.status === 'signed-in') return authLevelFromAcr(hosted.session.acr);
   // The parsed token carries the whole payload; the claim is read even though the token type does not declare it.
   const token = passflow.isAuthenticated() ? passflow.getParsedTokens()?.access_token : undefined;
   return authLevelFromAcr((token as { acr?: unknown } | undefined)?.acr);

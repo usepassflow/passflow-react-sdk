@@ -21,6 +21,7 @@
     "src/main.tsx",
     "src/dev-tanstack-host.tsx",
     "src/dev-hosted-login.tsx",
+    "src/dev-cookie-login.tsx",
     "src/dev-session.tsx",
     "src/dev-oidc-pages.tsx",
     "src/test/**",

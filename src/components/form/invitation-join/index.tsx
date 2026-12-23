@@ -1,13 +1,16 @@
 import { type InvitationToken, parseToken } from '@passflow/core';
-import { type FC, useEffect } from 'react';
+import { type FC, useContext, useEffect, useRef, useState } from 'react';
 import { ErrorComponent } from '@/components/error';
+import { SessionErrorScreen, SessionLoadingScreen } from '@/components/form/hosted-session';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { LoginScreen, type LoginScreenChrome, type LoginScreenState } from '@/components/ui';
-import { routes, useSearchSource } from '@/context';
+import { PassflowContext, routes, useSearchSource } from '@/context';
 import { withError } from '@/hocs';
-import { useAppSettings, useEmailCodeStep, useJoinInvite, useNavigation, usePassflow, useSignInEnding } from '@/hooks';
+import { useAppSettings, useAuth, useEmailCodeStep, useJoinInvite, useNavigation, usePassflow, useSignInEnding } from '@/hooks';
 import { useHydrated } from '@/hooks/use-hydrated';
-import { invitationLinkErrorMessage, undefinedOnCatch, useUrlParams } from '@/utils';
+import { useLeaveStep } from '@/hooks/use-leave-step';
+import { invitationLinkErrorMessage, undefinedOnCatch, useUrlParams, withPromptLogin } from '@/utils';
+import { checkPerson, personChangedMessage } from '@/utils/same-person';
 
 export type TInvitationJoinFlow = {
   successAuthRedirect?: string;
@@ -33,18 +36,34 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   const invitationToken = get('invite_token');
   const invitationTokenData = invitationToken ? undefinedOnCatch(parseToken)(invitationToken) : undefined;
   const parsedTokenCache = passflow.getParsedTokens();
-  const hasAuthenticatedSession = Boolean(parsedTokenCache?.access_token);
+  const leaveStep = useLeaveStep(signInPath);
+
+  // On a page that judges the hosted session: the first person this screen was shown to. The screen then stays, whatever
+  // the session does, and the join acts for that person only.
+  const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
+  const { isSessionLoading, sessionError, retrySession } = useAuth();
+  const [personCheck, setPersonCheck] = useState<'none' | 'checking' | 'changed'>('none');
+  const shownTo = useRef<string | undefined>(undefined);
+  const session = passflow.hostedSession?.state;
+  if (judgesSession && session?.status === 'signed-in') shownTo.current ??= session.session.sub;
+
+  const hasAuthenticatedSession = judgesSession ? shownTo.current !== undefined : Boolean(parsedTokenCache?.access_token);
+  const isSessionUnknown = isSessionLoading || sessionError !== undefined;
 
   useEffect(() => {
-    if (invitationTokenData && !hasAuthenticatedSession) {
-      navigate({ to: signInPath, search: searchSource.read() });
+    if (invitationTokenData && !hasAuthenticatedSession && !isSessionUnknown) {
+      // The form by name: the session this page was loaded with may have ended, and would lead back here.
+      navigate({ to: signInPath, search: judgesSession ? withPromptLogin(searchSource.read()) : searchSource.read() });
     }
-  }, [hasAuthenticatedSession, invitationTokenData, navigate, searchSource, signInPath]);
+  }, [hasAuthenticatedSession, isSessionUnknown, invitationTokenData, judgesSession, navigate, searchSource, signInPath]);
 
   if (!invitationTokenData) {
     console.error('[passflow] invitation token could not be parsed');
     throw new Error(invitationLinkErrorMessage);
   }
+  if (!hasAuthenticatedSession && sessionError)
+    return <SessionErrorScreen error={sessionError} onRetry={retrySession} onSignInAgain={() => leaveStep()} />;
+  if (!hasAuthenticatedSession && isSessionLoading) return <SessionLoadingScreen />;
   // Hydration renders what the signed-out server rendered.
   if (!hasAuthenticatedSession || !hydrated) return null;
 
@@ -54,23 +73,35 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     redirect_url: redirectUrl,
   } = invitationTokenData as InvitationToken;
 
+  // With a hosted session only the invitation the server accepted names an address, and the join has no other.
+  const finishJoin = () =>
+    passflow.hostedSession
+      ? finishSignIn(redirectUrl, undefined, { issued: true })
+      : finishSignIn(redirectUrl ?? successAuthRedirect, appSettings?.defaults?.redirect);
+
   const acceptInvitation = async () => {
     if (!invitationToken) return;
 
+    if (judgesSession && passflow.hostedSession) {
+      setPersonCheck('checking');
+      const person = await checkPerson(passflow.hostedSession, shownTo.current);
+      setPersonCheck(person === 'changed' ? 'changed' : 'none');
+      if (person !== 'same') return;
+    }
     const answer = await joinInvite(invitationToken);
     if (!answer) return;
     // An account the server has not verified an address for gets an emailed code before the join completes.
     if (emailCode.enter(answer)) return;
 
-    await finishSignIn(redirectUrl ?? successAuthRedirect, appSettings?.defaults?.redirect);
+    await finishJoin();
   };
 
   const verifyEmailCode = async (code: string) => {
     const answer = await emailCode.verify(code);
-    if (answer) await finishSignIn(redirectUrl ?? successAuthRedirect, appSettings?.defaults?.redirect);
+    if (answer) await finishJoin();
   };
 
-  const navigateToSignIn = () => navigate({ to: signInPath, search: searchSource.read() });
+  const navigateToSignIn = () => leaveStep(searchSource.read());
   const navigateToSignUp = () => navigate({ to: signUpPath, search: searchSource.read() });
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
@@ -119,9 +150,10 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
       state={{
         kind: 'invitation',
         identity: parsedTokenCache?.id_token?.email,
+        withoutIdentity: judgesSession,
         inviterName: inviterName || undefined,
-        busy: isLoading,
-        error: isError ? error : null,
+        busy: isLoading || personCheck === 'checking',
+        error: personCheck === 'changed' ? personChangedMessage : isError ? error : null,
         testId: 'invitation-join',
         acceptTestId: 'invitation-accept',
         onAccept: () => void acceptInvitation(),

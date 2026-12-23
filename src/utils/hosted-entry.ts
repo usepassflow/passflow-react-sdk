@@ -1,0 +1,46 @@
+import type { TargetVerdict } from './hosted-target';
+
+export type HostedEntryInput = {
+  hasUrlError: boolean;
+  /** pending: the exchange runs, or a second factor is owed. signed-in: the landing finished here. */
+  landing: 'none' | 'pending' | 'email-code' | 'failed' | 'signed-in';
+  target: TargetVerdict['kind'];
+  promptLogin: boolean;
+  /** The session the page was loaded with, not the live one. */
+  session: 'loading' | 'signed-out' | 'signed-in' | 'error';
+  hasInviteToken: boolean;
+};
+
+export type HostedEntry =
+  | 'form'
+  | 'pending'
+  | 'landing-failed'
+  | 'start-from-app'
+  | 'loading'
+  | 'session-error'
+  | 'invitation'
+  | 'finish';
+
+/** What the sign-in route shows. The first line that matches decides, so the order matters. */
+export const hostedEntry = (input: HostedEntryInput): HostedEntry => {
+  const { hasUrlError, landing, target, promptLogin, session, hasInviteToken } = input;
+  if (hasUrlError) return 'form';
+  if (landing === 'pending') return 'pending';
+  if (landing === 'failed') return 'landing-failed';
+  if (landing === 'email-code') return 'form';
+  // A finished landing only finishes: neither the target nor the query can stop it here.
+  const landed = landing === 'signed-in';
+  if (!landed && target === 'invalid') return 'start-from-app';
+  if (!landed && promptLogin) return 'form';
+  if (session === 'loading') return landed ? 'pending' : 'loading';
+  if (session === 'error') return 'session-error';
+  if (session === 'signed-out') return 'form';
+  return !landed && hasInviteToken ? 'invitation' : 'finish';
+};
+
+/** The search with prompt=login, "?"-prefixed. Everything else stays, error and message too. */
+export const withPromptLogin = (search: string): string => {
+  const params = new URLSearchParams(search);
+  params.set('prompt', 'login');
+  return `?${params}`;
+};

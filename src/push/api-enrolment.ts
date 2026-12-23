@@ -1,7 +1,8 @@
 import { type Passflow, parseUpgradeChallenge } from '@passflow/core';
 import type { DeviceProofSigner } from './core-bridge';
-import { type PushHttpAnswer, pushErrorId, pushRequest } from './transport';
+import { hostedPushRequest, type PushHttpAnswer, pushErrorId, pushRequest } from './transport';
 
+const APP_SETTINGS_PATH = '/app/settings';
 const DEVICE_CHALLENGE_PATH = '/auth/device/challenge';
 const PUSH_DEVICE_PATH = '/user/device/push';
 
@@ -29,7 +30,11 @@ const DEFAULT_STEP_UP_MAX_AGE = 600;
 /** The app's VAPID public key, or undefined when push approvals are off for the app or settings can't be read. */
 export const readVapidKey = async (passflow: Passflow): Promise<string | undefined> => {
   try {
-    const settings = (await passflow.getAppSettings()) as { push?: { webpush_vapid_public_key?: unknown } } | undefined;
+    const settings = (
+      passflow.hostedSession
+        ? (await hostedPushRequest(passflow, 'GET', APP_SETTINGS_PATH)).body
+        : await passflow.getAppSettings()
+    ) as { push?: { webpush_vapid_public_key?: unknown } } | undefined;
     const key = settings?.push?.webpush_vapid_public_key;
     return typeof key === 'string' && key.length > 0 ? key : undefined;
   } catch {
@@ -48,8 +53,11 @@ export type PushEnrolResult =
   | { kind: 'rate-limited' }
   | { kind: 'failed' };
 
+const challengeOf = (answer: PushHttpAnswer) =>
+  parseUpgradeChallenge(answer.status, (name) => answer.headers?.get(name), answer.body);
+
 const stepUpFrom = (answer: PushHttpAnswer): PushEnrolResult => {
-  const challenge = parseUpgradeChallenge(403, (name) => answer.headers?.get(name), answer.body);
+  const challenge = challengeOf(answer);
   return {
     kind: 'step-up',
     acrValues: challenge?.acrValues ?? DEFAULT_STEP_UP_ACR,
@@ -57,8 +65,9 @@ const stepUpFrom = (answer: PushHttpAnswer): PushEnrolResult => {
   };
 };
 
-const resultOf = (answer: PushHttpAnswer): PushEnrolResult => {
+const resultOf = (answer: PushHttpAnswer, hosted: boolean): PushEnrolResult => {
   if (answer.status === 204 || answer.status === 200) return { kind: 'enrolled' };
+  if (hosted && challengeOf(answer)) return stepUpFrom(answer);
   const errorId = pushErrorId(answer);
   if (answer.status === 403 && errorId === ERROR_STEP_UP_REQUIRED) return stepUpFrom(answer);
   if (errorId && CANNOT_ENROL_ERRORS.has(errorId)) return { kind: 'cannot-enrol' };
@@ -81,8 +90,8 @@ export const turnOffDevicePush = async (passflow: Passflow, deviceId: string): P
 };
 
 /** A device challenge answer without a challenge: a mapped server error, or this browser can't enrol. */
-const challengeFailure = (answer: PushHttpAnswer): PushEnrolResult =>
-  answer.status >= 200 && answer.status < 300 ? { kind: 'cannot-enrol' } : resultOf(answer);
+const challengeFailure = (answer: PushHttpAnswer, hosted: boolean): PushEnrolResult =>
+  answer.status >= 200 && answer.status < 300 ? { kind: 'cannot-enrol' } : resultOf(answer, hosted);
 
 /**
  * Registers this browser's push subscription for sign-in approvals: a one-use device challenge, a `push_enrol` proof over
@@ -94,12 +103,23 @@ export const enrolPush = async (
   applicationServerKey: string,
   sign: DeviceProofSigner,
 ): Promise<PushEnrolResult> => {
-  const challengeAnswer = await pushRequest(passflow, 'POST', DEVICE_CHALLENGE_PATH, {});
+  const hosted = passflow.hostedSession !== undefined;
+  const challengeAnswer = await (hosted ? hostedPushRequest : pushRequest)(passflow, 'POST', DEVICE_CHALLENGE_PATH, {});
   const challenge = challengeAnswer.body.challenge;
-  if (typeof challenge !== 'string' || challenge.length === 0) return challengeFailure(challengeAnswer);
+  if (typeof challenge !== 'string' || challenge.length === 0) return challengeFailure(challengeAnswer, hosted);
 
   const proof = await sign('push_enrol', challenge);
   if (!proof) return { kind: 'cannot-enrol' };
+
+  const body = {
+    subscription: {
+      endpoint: subscription.endpoint,
+      keys: { p256dh: subscription.keys?.p256dh, auth: subscription.keys?.auth },
+    },
+    application_server_key: applicationServerKey,
+    proof,
+  };
+  if (hosted) return resultOf(await hostedPushRequest(passflow, 'PUT', PUSH_DEVICE_PATH, body), hosted);
 
   let accessToken: string | undefined;
   try {
@@ -112,15 +132,8 @@ export const enrolPush = async (
     passflow,
     'PUT',
     PUSH_DEVICE_PATH,
-    {
-      subscription: {
-        endpoint: subscription.endpoint,
-        keys: { p256dh: subscription.keys?.p256dh, auth: subscription.keys?.auth },
-      },
-      application_server_key: applicationServerKey,
-      proof,
-    },
+    body,
     accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
   );
-  return resultOf(answer);
+  return resultOf(answer, hosted);
 };

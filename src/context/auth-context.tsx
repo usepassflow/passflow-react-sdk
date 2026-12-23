@@ -2,14 +2,25 @@ import {
   type LogOutOptions,
   type LogOutResult,
   type ParsedTokens,
+  type PassflowError,
   PassflowEvent,
   type PassflowSubscriber,
   type SessionExpiredReason,
   type Tokens,
 } from '@passflow/core';
-import { createContext, type FC, type PropsWithChildren, useCallback, useEffect, useState } from 'react';
+import {
+  createContext,
+  type FC,
+  type PropsWithChildren,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useHydrated } from '../hooks/use-hydrated';
 import { usePassflow } from '../hooks/use-passflow';
+import { PassflowContext } from './passflow-context';
 
 export type SessionExpiredHandler = (reason: SessionExpiredReason) => void;
 
@@ -30,10 +41,22 @@ export type AuthContextValue = {
   logout: (options?: LogOutOptions) => Promise<LogOutResult>;
   isLoading: boolean;
   isSessionExpired: boolean;
+  /**
+   * With the provider's `hostedSession`: the page's session is being read, so `isSignedIn` is not known yet. Always
+   * false otherwise, and on a page that reads no session.
+   */
+  isSessionLoading: boolean;
+  /** With the provider's `hostedSession`: why the session could not be read. It does not mean signed out. */
+  sessionError?: PassflowError;
+  /** With the provider's `hostedSession`: reads the session again. Does nothing otherwise. */
+  retrySession: () => void;
   getTokens: (doRefresh: boolean) => Promise<{ tokens: Tokens | undefined; parsedTokens: ParsedTokens | undefined }>;
 };
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+const noSessionToRetry = () => undefined;
+const sessionStateOnServer = () => undefined;
 
 export type AuthProviderProps = PropsWithChildren<{
   /**
@@ -81,6 +104,20 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
     };
   }, [passflow, onSessionExpired]);
 
+  const hosted = useContext(PassflowContext)?.hosted;
+  const subscribeToSession = useCallback(
+    (onChange: () => void) => {
+      if (!passflow.hostedSession) return () => undefined;
+      const subscriber: PassflowSubscriber = { onAuthChange: onChange };
+      passflow.subscribe(subscriber, [PassflowEvent.HostedSessionChanged]);
+      return () => passflow.unsubscribe(subscriber);
+    },
+    [passflow],
+  );
+  // Read in render, so a replaced instance reads as loading at once and never as signed out.
+  const sessionState = useSyncExternalStore(subscribeToSession, () => passflow.hostedSession?.state, sessionStateOnServer);
+  const readsSession = hosted?.pageSession !== undefined;
+
   const isAuthenticated = useCallback(() => passflow.isAuthenticated(), [passflow]);
 
   const getTokens = useCallback(
@@ -120,10 +157,13 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
 
   const value = {
     isAuthenticated,
-    isSignedIn: hydrated && isSignedIn,
+    isSignedIn: passflow.hostedSession ? sessionState?.status === 'signed-in' : hydrated && isSignedIn,
     logout,
     isLoading,
     isSessionExpired,
+    isSessionLoading: readsSession && (sessionState === undefined || sessionState.status === 'loading'),
+    sessionError: readsSession && sessionState?.status === 'error' ? sessionState.error : undefined,
+    retrySession: hosted?.retry ?? noSessionToRetry,
     getTokens,
   };
 

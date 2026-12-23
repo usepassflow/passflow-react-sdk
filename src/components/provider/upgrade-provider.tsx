@@ -35,7 +35,10 @@
  * `session changed`, which the hook reports as `idle` — nothing that did not
  * happen is reported as though it had. The hosted step-up
  * (`passflow.hostedUpgrade`) is bound to the hosted session cookie instead, so
- * the instance's `SignIn` / `SignOut` leave its prompt open.
+ * the instance's `SignIn` / `SignOut` leave its prompt open. On the hosted login
+ * page (`hostedSession`) the reset follows that cookie session: it runs when the
+ * session ends or belongs to another person, and `elevate` rejects with
+ * `UpgradeSessionChangedError`.
  *
  * **Only factors the user holds are offered.** A challenge from the app's own
  * API carries no factor list, and core then offers every factor it can
@@ -70,6 +73,7 @@ import {
   type UpgradePromptHandler,
   type UpgradePromptResult,
   type UpgradeReplayInfo,
+  UpgradeSessionChangedError,
   type Waiter,
 } from '@passflow/core';
 import { type FC, type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -243,6 +247,10 @@ const codeStateOf = (sent: UpgradeCodeSent): UpgradeDialogCodeSent => ({
 });
 
 const asError = (value: unknown): Error => (value instanceof Error ? value : new Error(String(value)));
+
+/** The session change that ended a step-up: the failure itself, or what its prompt was rejected with. */
+const sessionChangeOf = (error: unknown): UpgradeSessionChangedError | undefined =>
+  [error, (error as { cause?: unknown } | null)?.cause].find((e) => e instanceof UpgradeSessionChangedError);
 
 const statedBar = (options?: UpgradeElevateOptions): AssuranceBar | undefined => {
   if (options === undefined) return undefined;
@@ -520,13 +528,15 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
         };
 
         const ownSession = usesDefaultFacadeRef.current;
-        if (ownSession && stepsUpByRedirect(passflow)) {
+        const isHosted = passflow.hostedSession !== undefined;
+        if (ownSession && !isHosted && stepsUpByRedirect(passflow)) {
           openPrompt(request, request.factors, true);
           return;
         }
 
-        // A challenge with no factor list of its own: offer only what the user holds.
-        const narrow = ownSession && request.challenge.availableFactors === undefined;
+        // A challenge with no factor list of its own: offer only what the user holds. The hosted login page also narrows
+        // the server's list for its own session.
+        const narrow = ownSession && (isHosted || request.challenge.availableFactors === undefined);
         const current = () => requestRef.current === request && pendingRef.current !== undefined;
         const showHeld = (
           factors: readonly UpgradeFactor[],
@@ -576,16 +586,19 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       // earlier flight must not hide its outcome.
       const userCancelled = userCancelledRef.current;
       userCancelledRef.current = false;
-      if (userCancelled || (failuresRef.current === 'caller' && summary.terminal !== 'success')) {
+      const session = passflow.hostedSession;
+      const sessionChanged = session !== undefined && sessionChangeOf(summary.error) !== undefined;
+      if (userCancelled || sessionChanged || (failuresRef.current === 'caller' && summary.terminal !== 'success')) {
         setOutcome(undefined);
       } else if (signInRequired) {
         setOutcome(undefined);
-        signInRef.current();
+        // The end of the hosted session has asked for the sign-in already.
+        if (session?.state.status !== 'signed-out') signInRef.current();
       } else {
         setOutcome(summaryToOutcome(summary));
       }
     },
-    [clearPromptView],
+    [passflow, clearPromptView],
   );
 
   // A layout effect, so the facade is enabled in the commit that brings it. The hosted login elevates through the
@@ -681,22 +694,47 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
    * sign-in or sign-out of the instance's stored tokens leaves as it was.
    */
   const elevatesHostedSession = upgradeFacade === passflow.hostedUpgrade;
+  const resetView = useCallback(() => {
+    cancelRequestedRef.current = false;
+    heldRef.current = null;
+    settlePrompt({ type: 'cancel' });
+    clearPromptView();
+    setOutcome(undefined);
+    setState({ status: 'idle' });
+  }, [settlePrompt, clearPromptView]);
   useEffect(() => {
     if (elevatesHostedSession) return;
-    const subscriber: PassflowSubscriber = {
-      onAuthChange: () => {
-        cancelRequestedRef.current = false;
-        heldRef.current = null;
-        settlePrompt({ type: 'cancel' });
-        clearPromptView();
-        setOutcome(undefined);
-        setState({ status: 'idle' });
-      },
-    };
+    const subscriber: PassflowSubscriber = { onAuthChange: resetView };
     const events = [PassflowEvent.SignIn, PassflowEvent.SignOut];
     passflow.subscribe(subscriber, events);
     return () => passflow.unsubscribe(subscriber, events);
-  }, [passflow, elevatesHostedSession, settlePrompt, clearPromptView]);
+  }, [passflow, elevatesHostedSession, resetView]);
+
+  /**
+   * The same reset for the hosted login page's own session: only when it ends or names another person, because the
+   * read after a step-up also reports a change. A known session that ended asks for a new sign-in.
+   */
+  const knownSubRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const session = passflow.hostedSession;
+    if (!session) return;
+    const follow = () => {
+      const { state } = session;
+      if (state.status !== 'signed-in' && state.status !== 'signed-out') return;
+      const known = knownSubRef.current;
+      const sub = state.status === 'signed-in' ? state.session.sub : undefined;
+      knownSubRef.current = sub;
+      if (sub !== undefined && (known === undefined || known === sub)) return;
+      failPrompt(new UpgradeSessionChangedError());
+      resetView();
+      if (sub === undefined && known !== undefined) signInRef.current();
+    };
+    follow();
+    const subscriber: PassflowSubscriber = { onAuthChange: follow };
+    const events = [PassflowEvent.HostedSessionChanged];
+    passflow.subscribe(subscriber, events);
+    return () => passflow.unsubscribe(subscriber, events);
+  }, [passflow, failPrompt, resetView]);
 
   const selectFactor = useCallback((factor: UpgradeFactorType) => {
     setSelectedFactor(factor);
@@ -819,13 +857,15 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
         await upgradeFacade.elevate(imperativeChallenge(options), waiter);
         return { status: 'success' };
       } catch (error) {
+        const sessionChange = passflow.hostedSession && sessionChangeOf(error);
+        if (sessionChange) throw sessionChange;
         // The one surface where cancellation resolves `null`: there the
         // cancellation IS the whole value (§13.3).
         if (dialogOutcomeFromError(error) === 'cancelled') return null;
         return errorStateOf(asError(error));
       }
     },
-    [upgradeFacade],
+    [passflow, upgradeFacade],
   );
 
   const value = useMemo<UpgradeContextValue>(

@@ -56,7 +56,7 @@ export type UseSignOutProps = {
 };
 
 export type UseSignOutOptions = {
-  /** The page's own client, whose stored session ends with the sign-out. */
+  /** The page's own client, whose stored session ends with the sign-out. Ignored with `hostedSession`: it stores none. */
   passflow?: Passflow;
 };
 
@@ -202,7 +202,8 @@ export const useSignOut = ({ passflow }: UseSignOutOptions = {}): UseSignOutProp
       const redirectUrl = data?.redirect_url;
       if (res.ok && typeof redirectUrl === 'string' && isSafeTarget(redirectUrl)) {
         setStatus('redirecting');
-        const samlLogoutUrl = passflow ? await endStoredSession(passflow, params.postLogoutRedirectUri) : undefined;
+        const samlLogoutUrl =
+          passflow && !passflow.hostedSession ? await endStoredSession(passflow, params.postLogoutRedirectUri) : undefined;
         window.location.href = samlLogoutUrl ?? redirectUrl;
         return;
       }

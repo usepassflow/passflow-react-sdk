@@ -5,6 +5,7 @@ import { routes } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useNavigation, usePassflow } from '@/hooks';
 import { useAppSettings } from '@/hooks/use-app-settings';
+import { useLeaveStep } from '@/hooks/use-leave-step';
 import type { SuccessAuthRedirect } from '@/types';
 import { TwoFactorLoopPrevention } from '@/utils';
 
@@ -23,6 +24,7 @@ const TwoFactorSetupFlowScreen: FC<TwoFactorSetupFlowProps> = ({
   const [shouldBlockRender, setShouldBlockRender] = useState(false);
   const { navigate } = useNavigation();
   const passflow = usePassflow();
+  const leaveStep = useLeaveStep(signInPath);
   // A page that opens on the setup has no earlier screen to load the app's look.
   useAppSettings();
 
@@ -31,16 +33,19 @@ const TwoFactorSetupFlowScreen: FC<TwoFactorSetupFlowProps> = ({
   useEffect(() => {
     if (!passflow.isTwoFactorVerificationRequired()) {
       // Not in partial auth state - redirect to sign-in
-      if (TwoFactorLoopPrevention.canRedirect()) {
+      if (passflow.hostedSession) {
+        // This exit cannot loop: the form shows whatever session is live. Nothing is counted in the browser's storage.
+        leaveStep();
+      } else if (TwoFactorLoopPrevention.canRedirect()) {
         TwoFactorLoopPrevention.incrementRedirect();
-        navigate({ to: signInPath });
+        leaveStep();
         setShouldBlockRender(true);
       } else {
         // Loop detected - let component handle gracefully
         setShouldBlockRender(false);
       }
     }
-  }, [passflow, navigate, signInPath]);
+  }, [passflow, leaveStep]);
 
   const handleSetupComplete = () => {
     // After setup is complete, redirect back to verify flow
@@ -50,8 +55,8 @@ const TwoFactorSetupFlowScreen: FC<TwoFactorSetupFlowProps> = ({
 
   const handleCancel = () => {
     // User cancelled setup - reset loop prevention and go back to sign-in
-    TwoFactorLoopPrevention.reset();
-    navigate({ to: signInPath });
+    if (!passflow.hostedSession) TwoFactorLoopPrevention.reset();
+    leaveStep();
   };
 
   // Don't render if we're redirecting
@@ -60,7 +65,7 @@ const TwoFactorSetupFlowScreen: FC<TwoFactorSetupFlowProps> = ({
   }
 
   // Don't render if verification not required and no loop detected
-  if (!passflow.isTwoFactorVerificationRequired() && TwoFactorLoopPrevention.canRedirect()) {
+  if (!passflow.isTwoFactorVerificationRequired() && (passflow.hostedSession || TwoFactorLoopPrevention.canRedirect())) {
     return null;
   }
 

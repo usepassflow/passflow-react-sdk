@@ -1,9 +1,10 @@
 import type { PassflowAuthOptions, PassflowFederatedAuthPayload } from '@passflow/core';
 import { useContext } from 'react';
-import { PassflowContext } from '@/context';
+import { HostedFlowContext, PassflowContext, routes } from '@/context';
 import type { FederatedLanding } from '@/types';
-import { isValidUrl, readParentChallengeIdFromURL } from '@/utils';
+import { hostedLandingUrl, isValidUrl, readParentChallengeIdFromURL } from '@/utils';
 import { handOffScopes } from '@/utils/hand-off';
+import { useNavigation } from './use-navigation';
 import { usePassflow } from './use-passflow';
 
 /** A relative redirect resolves against the page, so only in the browser: on the server it is empty. */
@@ -57,6 +58,8 @@ export type UseProviderProps = (
 /**
  * Builds the body of a federated start from the provider's context and the page URL: the redirect, scopes, tenant
  * creation, a Simple-mode state and the URL's parent challenge. The redirect and the native Google sign-in share it.
+ * On a page that judges its hosted session, the start always lands on the flow's sign-in page and carries nothing of the
+ * hand-off.
  */
 export const useFederatedStartPayload = (
   redirectUrl?: string,
@@ -65,6 +68,9 @@ export const useFederatedStartPayload = (
 ) => {
   const context = useContext(PassflowContext);
   const appId = context?.state.appId;
+  const flow = useContext(HostedFlowContext);
+  const { signInPath = routes.signin.path } = useNavigation();
+  const judgesSession = context?.hosted?.pageSession !== undefined;
   const landsOnLoginPage =
     federatedLanding === 'login-page' && Boolean(context?.state.appSettings?.pkce_enabled) && !readParentChallengeIdFromURL();
 
@@ -72,12 +78,21 @@ export const useFederatedStartPayload = (
   // the tokens go back to the app, so they get the scopes it asked for and its state. In SDK mode this sign-in only
   // starts the hosted session, which then issues the app its code, so it uses the sign-in scopes. Unknown is not Simple
   // for the state, which is echoed only in Simple mode.
-  const handOff = context?.state.handOff;
+  const handOff = judgesSession ? undefined : context?.state.handOff;
   const pkceEnabled = context?.state.appSettings?.pkce_enabled;
   const scopes = handOff && pkceEnabled !== true ? handOffScopes(handOff) : context?.state.scopes;
 
+  const redirectAddress = () => {
+    if (judgesSession) {
+      if (!appId || typeof window === 'undefined') return undefined;
+      const place = flow?.place ?? { href: window.location.href, mount: '', signInPath };
+      return hostedLandingUrl(appId, flow?.target ?? { kind: 'none' }, place);
+    }
+    return landsOnLoginPage && appId ? getLoginPageLandingUrl(appId, redirectUrl) : getFullRedirectUrl(redirectUrl);
+  };
+
   const payload = withoutUndefined({
-    redirect_url: landsOnLoginPage && appId ? getLoginPageLandingUrl(appId, redirectUrl) : getFullRedirectUrl(redirectUrl),
+    redirect_url: redirectAddress(),
     scopes,
     create_tenant: createTenant,
     state: pkceEnabled === false ? handOff?.state : undefined,

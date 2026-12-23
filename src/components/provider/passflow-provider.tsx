@@ -17,6 +17,7 @@ import {
 import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { UpgradeProvider, type UpgradeProviderProps } from '@/components/provider/upgrade-provider';
 import { useDisposeOnReplace } from '@/components/provider/use-dispose-on-replace';
+import { useHostedPage } from '@/components/provider/use-hosted-page';
 import { ContinuingStatus } from '@/components/ui/continuing-status';
 import { LoginScreen } from '@/components/ui/login-screen';
 import {
@@ -30,6 +31,7 @@ import {
   defaultNavigate,
   type FederatedLandingOutcome,
   type HandOff,
+  type HostedLanding,
   initialState,
   type NavigateFunction,
   NavigationContext,
@@ -47,7 +49,9 @@ import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { authRedirectErrorMessage, passwordlessSignInFailedMessage } from '@/utils/auth-error';
 import { submitFormPost } from '@/utils/form-post';
 import { startScopes } from '@/utils/hand-off';
+import { withPromptLogin } from '@/utils/hosted-entry';
 import { startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
+import { isSignInPage } from '@/utils/is-sign-in-page';
 import {
   adoptServerLastSignInMethod,
   type LastSignInMethod,
@@ -61,6 +65,7 @@ import {
   twoFactorTokenAppId,
   urlCarriesAccessToken,
   urlCarriesCode,
+  urlCarriesEmailChallenge,
   urlCarriesTwoFactorToken,
 } from '@/utils/second-factor';
 import { readParentChallengeIdFromURL } from '@/utils/url-params';
@@ -134,6 +139,11 @@ type PassflowProviderProps = PassflowConfig & {
    * provider mounts: changing it later has no effect. Ignored in BFF mode.
    */
   deviceKey?: PassflowConfig['deviceKey'];
+  /**
+   * Only for Passflow's own hosted login page, served from the server's origin: the session is that server's cookie, and
+   * the page holds no tokens. See `PassflowConfig`. Default false. Read once, when the provider mounts.
+   */
+  hostedSession?: PassflowConfig['hostedSession'];
   children: ReactNode;
   navigate?: NavigateFunction;
   router?: RouterType;
@@ -304,11 +314,17 @@ export const followParentAnswer = (answer: unknown, appId?: string): ParentAnswe
     sign_in_method: signInMethod,
     ...rest
   } = answer as Record<string, unknown>;
-  // Anything that makes a session of its own (tokens in the body or in cookies, a code, a pending factor) is not a
-  // parent's answer: its `redirect_url` is a target the server has to check first.
-  const ownSession = ['access_token', 'id_token', 'refresh_token', 'code', 'tfa_token', 'token_delivery'].some((key) =>
-    Boolean(rest[key]),
-  );
+  // Anything that makes a session of its own (tokens in the body or in cookies, the hosted session, a code, a pending
+  // factor) is not a parent's answer: its `redirect_url` is a target the server has to check first.
+  const ownSession = [
+    'access_token',
+    'id_token',
+    'refresh_token',
+    'code',
+    'tfa_token',
+    'token_delivery',
+    'hosted_session',
+  ].some((key) => Boolean(rest[key]));
   if (ownSession) return 'none';
   if (typeof formPost === 'object' && formPost !== null) {
     const { action, fields } = formPost as { action?: unknown; fields?: unknown };
@@ -712,8 +728,9 @@ const useSessionExchangeOnMount = (
     // interceptor matches.
     const base = currentPassflow().url;
 
-    const send = (antiBotToken?: string): Promise<Response> =>
-      fetch(`${base}/auth/session/exchange`, {
+    const send = (antiBotToken?: string): Promise<Response> => {
+      const passflow = currentPassflow();
+      return fetch(`${base}/auth/session/exchange`, {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -722,9 +739,11 @@ const useSessionExchangeOnMount = (
           // request gets 400 "Application ID is missing from request".
           'X-Passflow-ClientID': appId,
           ...(antiBotToken ? { [ANTI_BOT_HEADER_KEY]: antiBotToken } : {}),
+          ...(passflow.hostedSession ? { 'X-Passflow-CSRF': '1', 'X-Passflow-DeviceID': passflow.getDeviceId() } : {}),
         },
         body: JSON.stringify({ parent_challenge_id: parentChallengeId }),
       });
+    };
 
     // The exchange can be refused for a missing or failed human check (403 `anti_bot.required` or `anti_bot.failed`),
     // and it goes once more with a value. A refusal that names the check (`anti_bot`) is answered for that check,
@@ -884,13 +903,18 @@ const FIRST_FACTOR_OPERATIONS: ReadonlySet<ErrorPayload['operation']> = new Set<
 ]);
 
 /**
- * Whether a sign-in event itself carries a session: tokens, or tokens the server delivered as cookies. An answer that
- * only continues the sign-in elsewhere (an OIDC parent's `redirect_url`) carries none.
+ * Whether a sign-in event itself carries a session: tokens, tokens the server delivered as cookies, or the hosted
+ * login page's own session. An answer that only continues the sign-in elsewhere (an OIDC parent's `redirect_url`) carries none.
  */
 const eventCarriesSession = (tokens: unknown): boolean => {
   if (typeof tokens !== 'object' || tokens === null) return false;
-  const { access_token: accessToken, id_token: idToken, token_delivery: tokenDelivery } = tokens as Record<string, unknown>;
-  return Boolean(accessToken || idToken || tokenDelivery);
+  const {
+    access_token: accessToken,
+    id_token: idToken,
+    token_delivery: tokenDelivery,
+    hosted_session: hostedSession,
+  } = tokens as Record<string, unknown>;
+  return Boolean(accessToken || idToken || tokenDelivery) || hostedSession === true;
 };
 
 type SessionEventPayload = { tokens?: unknown; origin?: string; source?: string } | undefined;
@@ -991,6 +1015,10 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current:
  * the background, and an instance with no app id would reject and strip them.
  * The outcome arrives as `SignIn` with source `tokens-in-url`, or as `Error`
  * with operation `tokens.from-url`, after which the sign-in form shows.
+ *
+ * On the hosted login page (`hostedSession`) core takes every landing in `completeFederatedLanding()`, `#tfa_token=`
+ * included. That one call waits for the app id and for the flow's routes, because the second factor can be asked for
+ * inside it. A page that judges the session itself gets the outcome through `setLanding` in place of the returned one.
  */
 const useSecondFactorLanding = (
   landedWithTwoFactorToken: boolean,
@@ -1002,6 +1030,9 @@ const useSecondFactorLanding = (
   isDiscoveringAppId: boolean,
   parentChallengeId: string | undefined,
   appId: string | undefined,
+  // Set on a page that judges the hosted session itself.
+  landing: HostedLanding,
+  setLanding: ((landing: HostedLanding) => void) | undefined,
 ): { federatedLandingOutcome?: FederatedLandingOutcome; signInReturnFailed: boolean } => {
   const [pending, setPending] = useState(false);
   const [federatedLandingOutcome, setFederatedLandingOutcome] = useState<FederatedLandingOutcome>();
@@ -1024,13 +1055,17 @@ const useSecondFactorLanding = (
     else navigateRef.current({ to: url.pathname, search: url.search || undefined, replace: true });
   };
 
-  // Deps `[passflow]`: under app-id discovery the first instance has no app id
+  const hydrated = useHydrated();
+  const isHosted = passflow.hostedSession !== undefined;
+  const ready = !isHosted || (hydrated && !isDiscoveringAppId);
+
+  // Per instance: under app-id discovery the first one has no app id
   // and leaves the landing to the next one. The ref makes StrictMode's replay a
   // no-op. No cleanup on purpose: settings can replace the instance while its
   // exchange runs, and the events still fire on the store of the one that took
   // the landing. The listener removes itself on its first outcome.
   useEffect(() => {
-    if (takenRef.current) return;
+    if (!ready || takenRef.current || (setLanding && landing.kind !== 'pending')) return;
     // The app of the instance that takes the landing: the app id may change while its exchange runs.
     const landingAppId = appId;
 
@@ -1039,11 +1074,20 @@ const useSecondFactorLanding = (
         if (eventType === PassflowEvent.TwoFactorRequired) {
           passflow.unsubscribe(subscriber);
           setPending(true);
+        } else if (eventType === PassflowEvent.EmailVerificationRequired) {
+          const challengeId = (payload as PassflowEventPayload[PassflowEvent.EmailVerificationRequired] | undefined)
+            ?.challengeId;
+          if (!challengeId) return;
+          passflow.unsubscribe(subscriber);
+          setLanding?.({ kind: 'email-code', challengeId });
         } else if (eventType === PassflowEvent.Error) {
           const operation = (payload as ErrorPayload | undefined)?.operation;
-          if (operation !== 'federated.redirect' && operation !== 'oidc.redirect') return;
+          // A `#tfa_token=` core could not read. Under a parent the sign-in form shows.
+          const isBadToken = isHosted && operation === 'tokens.from-url';
+          if (operation !== 'federated.redirect' && operation !== 'oidc.redirect' && !isBadToken) return;
           passflow.unsubscribe(subscriber);
-          setFederatedLandingOutcome('failed');
+          if (setLanding) setLanding({ kind: 'failed' });
+          else if (!isBadToken) setFederatedLandingOutcome('failed');
           // Core reports a refused hosted sign-in return only as this event: the provider shows it.
           if (operation === 'oidc.redirect') setSignInReturnFailed(true);
         } else if (eventType === PassflowEvent.SignIn) {
@@ -1051,22 +1095,32 @@ const useSecondFactorLanding = (
           if (signIn?.source !== 'federated-landing' && signIn?.source !== 'oidc-landing') return;
           passflow.unsubscribe(subscriber);
           // A replaced instance's session start is a no-op, and the current one
-          // read storage before these tokens existed.
+          // read storage before these tokens existed. The hosted session is a cookie: there is nothing to copy.
           const current = currentPassflowRef.current;
-          if (current !== passflow && signIn.tokens) current.setTokens(signIn.tokens);
+          if (current !== passflow && signIn.tokens && !isHosted) current.setTokens(signIn.tokens);
           if (signIn.source === 'federated-landing' && signIn.provider) {
             recordLastSignInMethod(landingAppId, lastSignInMethodOf(signIn.provider));
           }
-          setFederatedLandingOutcome('signed-in');
+          if (setLanding) setLanding({ kind: 'signed-in' });
+          else setFederatedLandingOutcome('signed-in');
           if (signIn.source === 'oidc-landing') returnToStartPage();
         }
       },
     };
 
-    passflow.subscribe(subscriber, [PassflowEvent.TwoFactorRequired, PassflowEvent.SignIn, PassflowEvent.Error]);
-    if (passflow.completeFederatedLanding()) takenRef.current = true;
-    else passflow.unsubscribe(subscriber);
-  }, [passflow]);
+    passflow.subscribe(subscriber, [
+      PassflowEvent.TwoFactorRequired,
+      PassflowEvent.SignIn,
+      PassflowEvent.Error,
+      ...(isHosted ? [PassflowEvent.EmailVerificationRequired] : []),
+    ]);
+    if (passflow.completeFederatedLanding()) {
+      takenRef.current = true;
+      return;
+    }
+    passflow.unsubscribe(subscriber);
+    setLanding?.({ kind: 'none' });
+  }, [passflow, ready]);
 
   // Same shape as the federated landing above: once, on the instance that has
   // the app id (or the last one, if discovery failed), with no cleanup.
@@ -1098,12 +1152,11 @@ const useSecondFactorLanding = (
 
   // Once, on mount — the landing is a property of the page load. A hydrated page waits for the render after
   // hydration: the flow mounts its routes only then, and the navigation must come one render after them.
-  const hydrated = useHydrated();
   const landingTakenRef = useRef(false);
   useEffect(() => {
     if (!hydrated || landingTakenRef.current) return;
     landingTakenRef.current = true;
-    if (!landedWithTwoFactorToken) return;
+    if (!landedWithTwoFactorToken || isHosted) return;
     // A signed-in user owes no factor: a `#tfa_token=` link is not theirs to answer. Under an OIDC parent it is the
     // parent's sign-in that owes it.
     if (passflow.isAuthenticated() && !parentChallengeId) return;
@@ -1186,15 +1239,6 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     return defaultNavigate;
   });
 
-  // Read before core is constructed: core adopts `#tfa_token=` and strips it.
-  const [landedWithTwoFactorToken] = useState(urlCarriesTwoFactorToken);
-  const [landedWithAccessToken] = useState(urlCarriesAccessToken);
-  // Read before core is constructed: core takes `?code=` and strips it.
-  const [landedWithCode] = useState(urlCarriesCode);
-  // This page loaded as a sign-in landing; fixed for the life of the provider.
-  const landed = landedWithTwoFactorToken || landedWithAccessToken || landedWithCode;
-  const takeTokensFromUrl = landedWithAccessToken && config.parseQueryParams !== false;
-
   // Read once, at mount, like every other prop that seeds the reducer.
   const [fixedConfig] = useState<PassflowConfig>(() => ({
     keyStoragePrefix: config.keyStoragePrefix,
@@ -1204,13 +1248,38 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     refreshStrikes: config.refreshStrikes,
     antiBotWorkerUrl: config.antiBotWorkerUrl,
     deviceKey: config.deviceKey,
+    hostedSession: config.hostedSession,
   }));
+  const isHosted = fixedConfig.hostedSession === true;
+
+  // Read before core is constructed: core adopts `#tfa_token=` and strips it.
+  const [landedWithTwoFactorToken] = useState(urlCarriesTwoFactorToken);
+  // The hosted login page takes no tokens from its URL.
+  const [landedWithAccessToken] = useState(() => !isHosted && urlCarriesAccessToken());
+  // Read before core is constructed: core takes `?code=` and strips it.
+  const [landedWithCode] = useState(urlCarriesCode);
+  const [landedWithEmailChallenge] = useState(() => isHosted && urlCarriesEmailChallenge());
+  // This page loaded as a sign-in landing; fixed for the life of the provider.
+  const landed = landedWithTwoFactorToken || landedWithAccessToken || landedWithCode || landedWithEmailChallenge;
+  const takeTokensFromUrl = landedWithAccessToken && config.parseQueryParams !== false;
 
   // OIDC AuthFlow integration: the interceptor injects
   // parent_challenge_id on outbound auth POSTs + follows
   // server-returned redirect_url; the exchange-on-mount probe decides
   // whether to render login form vs auto-exchange. See ADR-2.
   const parentChallengeId = useMemo(() => readParentChallengeIdFromURL() ?? bootParentChallengeId, []);
+  const underParent = parentChallengeId !== undefined;
+  // The hosted login page judges its own session, except for a parent's sign-in and on the device page.
+  const [judgesSession] = useState(() => isHosted && !underParent && !isDeviceVerificationURL());
+  const [landing, setLanding] = useState<HostedLanding>(() => ({
+    kind:
+      judgesSession &&
+      (landedWithCode || landedWithTwoFactorToken || landedWithEmailChallenge) &&
+      !new URLSearchParams(addressBarSearch.read()).get('error')
+        ? 'pending'
+        : 'none',
+  }));
+  const clearLanding = useCallback(() => setLanding({ kind: 'none' }), []);
   // A parent's answer the interceptor could not follow: the page says so in place of whatever was showing.
   const [answerRefused, setAnswerRefused] = useState(false);
   const refuseAnswer = useCallback(() => setAnswerRefused(true), []);
@@ -1229,7 +1298,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
 
   // The fields core reads. While the step-up dialog is open they stay as they were: the dialog is the current
   // instance's hosted step-up, and replacing the instance would cancel it. What arrived meanwhile, such as the app's
-  // settings, applies once the dialog closes.
+  // settings, applies once the dialog closes. On the hosted login page they also stay while a landing's exchange runs
+  // or a second factor is owed: core keeps that step in the memory of one instance.
   const liveInstanceConfig = {
     url: state.url,
     appId: state.appId,
@@ -1238,7 +1308,11 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     parseQueryParams: state.parseQueryParams,
   };
   const instanceConfigRef = useRef(liveInstanceConfig);
-  if (exchangeState !== 'upgrade_required') instanceConfigRef.current = liveInstanceConfig;
+  const owesStep =
+    isHosted &&
+    ((landing.kind === 'pending' && instanceConfigRef.current.appId !== undefined) ||
+      passflowRef.current?.isTwoFactorVerificationRequired());
+  if (exchangeState !== 'upgrade_required' && !owesStep) instanceConfigRef.current = liveInstanceConfig;
   const instanceConfig = instanceConfigRef.current;
 
   // Rebuilt only when a field core reads changes. Settings arriving, discovery ending or an equal scopes array keep
@@ -1269,6 +1343,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   ]);
   passflowRef.current = passflow;
   useDisposeOnReplace(passflow);
+  const hosted = useHostedPage({ enabled: isHosted, reads: judgesSession, passflow, landing, clearLanding });
 
   // Once a screen has read the app's settings, the risk agents they list start loading, so the first sign-in does not
   // wait for them. Without settings the first sign-in loads them itself: core passes their public values each time.
@@ -1335,8 +1410,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
           ? 'sign-in-form'
           : 'form-only';
   const passflowValue = useMemo(
-    () => ({ state, dispatch, passflow, googleNative, landed, oidcParent }),
-    [state, passflow, googleNative, landed, oidcParent],
+    () => ({ state, dispatch, passflow, googleNative, landed, oidcParent, hosted }),
+    [state, passflow, googleNative, landed, oidcParent, hosted],
   );
 
   // A sign-in method the server noted in a cookie becomes this browser's record, and the cookie is expired.
@@ -1362,6 +1437,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     state.isDiscoveringAppId === true,
     parentChallengeId,
     state.appId,
+    landing,
+    judgesSession ? setLanding : undefined,
   );
 
   const navigationValue = useMemo(
@@ -1389,7 +1466,6 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // Under a parent challenge (the hosted login) it goes through `passflow.hostedUpgrade`: the exchange-on-mount probe
   // steps the hosted session up through that facade. The facade is chosen once, from mount, and the global fetch is
   // never patched there — the exchange reads its own 403.
-  const hosted = parentChallengeId !== undefined;
   const upgradeOptions = useMemo<PassflowUpgradeOptions>(
     () => (typeof upgrade === 'object' && upgrade !== null ? upgrade : {}),
     [upgrade],
@@ -1405,11 +1481,22 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     );
   }, [upgradeIsBoolean]);
   // A step-up only a fresh sign-in can meet: the app's own sign-in route when a mounted flow registered one, else the
-  // hosted login. The hosted login page itself shows its sign-in form from the exchange instead.
+  // hosted login. The hosted login page itself shows its sign-in form from the exchange instead, and for its own
+  // session loads that form anew, to come back to this page. The invitation, if any, is in this page's address.
   const signInForStepUp = useCallback(() => {
-    if (flowSignInPath) navigate({ to: flowSignInPath });
+    if (passflow.hostedSession) {
+      const search = new URLSearchParams(signInSearch(addressBarSearch.read()));
+      search.delete('invite_token');
+      search.set('redirectto', window.location.href);
+      window.location.assign(`${flowSignInPath ?? routes.signin.path}${withPromptLogin(search.toString())}`);
+    } else if (flowSignInPath) navigate({ to: flowSignInPath });
     else void startHostedSignIn(passflow).catch(() => undefined);
   }, [flowSignInPath, navigate, passflow]);
+  const askForSignIn = upgradeOptions.onSignInRequired ?? signInForStepUp;
+  // The sign-in form is already there, and may be in use.
+  const askForSignInElsewhere = useCallback(() => {
+    if (!isSignInPage(window.location.href, flowSignInPath ?? routes.signin.path)) askForSignIn();
+  }, [flowSignInPath, askForSignIn]);
 
   // Render the continuing status while the exchange is in flight or the
   // step-up dialog is open over it. Once it resolves (either via navigation
@@ -1430,10 +1517,10 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
                 tear down and reinstall the upgrade interceptors. */}
             <UpgradeProvider
               {...upgradeOptions}
-              facade={hosted ? passflow.hostedUpgrade : undefined}
-              interceptFetch={hosted ? false : upgradeOptions.interceptFetch}
-              onSignInRequired={upgradeOptions.onSignInRequired ?? signInForStepUp}
-              failures={hosted ? 'caller' : 'dialog'}
+              facade={underParent ? passflow.hostedUpgrade : undefined}
+              interceptFetch={underParent ? false : upgradeOptions.interceptFetch}
+              onSignInRequired={isHosted ? askForSignInElsewhere : askForSignIn}
+              failures={underParent ? 'caller' : 'dialog'}
               backend={backend}
             >
               {signInReturnFailed ? (

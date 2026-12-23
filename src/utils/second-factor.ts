@@ -62,6 +62,16 @@ export const urlCarriesCode = (): boolean =>
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('code');
 
 /**
+ * Whether the current URL is a landing whose account has no proved email address: the server mailed a code and names
+ * its challenge in the fragment. Read it before core takes the landing, because core strips the fragment.
+ */
+export const urlCarriesEmailChallenge = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const fragment = new URLSearchParams(window.location.hash.substring(1));
+  return Boolean(fragment.get('challenge_id')) && fragment.get('email_verification_required') === 'true';
+};
+
+/**
  * The app a `#tfa_token=` landing belongs to: the one the token names in `aud`. A federated return carries no `appid`,
  * and the server takes the token only under that app, so discovery (which answers with the default login app) would be
  * wrong. Read for routing only: the server checks the signature and refuses any other pairing.

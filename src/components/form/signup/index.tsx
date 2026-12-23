@@ -11,7 +11,7 @@ import {
 import { phone } from 'phone';
 import queryString from 'query-string';
 import type { FC } from 'react';
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { ErrorComponent } from '@/components/error';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
@@ -22,7 +22,7 @@ import {
   type LoginScreenChrome,
   type LoginScreenState,
 } from '@/components/ui';
-import { routes, useSearchSource } from '@/context';
+import { HostedFlowContext, PassflowContext, routes, useSearchSource } from '@/context';
 import { withError, withHydration } from '@/hocs';
 import {
   type GoogleNativeResult,
@@ -127,7 +127,10 @@ const SignUpFormScreen: FC<TSignUp> = ({
 }) => {
   const passflow = usePassflow();
   const { navigate } = useNavigation();
-  const { ending, retry, finishSignIn } = useSignInEnding();
+  const { ending, retry, finishSignIn, showStartFromApp } = useSignInEnding();
+  const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
+  // This form can stand over a target it cannot end at only after a redirect error: then no provider is started.
+  const hasInvalidTarget = useContext(HostedFlowContext)?.target.kind === 'invalid';
   const searchSource = useSearchSource();
   const {
     appSettings,
@@ -147,7 +150,8 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const loginMethods = useMemo(() => getSignUpMethodConfig(authMethods), [authMethods]);
   const { error: errorUrl, message: messageUrl } = getUrlErrors();
 
-  if (errorUrl) {
+  // On a page that judges the hosted session the error shows on the form instead.
+  if (errorUrl && !judgesSession) {
     console.error('[passflow] sign-up redirect returned an error', { error: errorUrl, message: messageUrl });
     throw new Error(authRedirectErrorFrom(errorUrl, messageUrl));
   }
@@ -161,13 +165,16 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const google = useGoogleNative(successAuthRedirect, createTenantForNewUser, federatedLanding);
   // A social button's start: a start core could not make shows its message on the form.
   const providerStart = useFederatedStartError();
-  const [googleError, setGoogleError] = useState<AuthUiError | null>(null);
+  // Google's own error, or at first the one the redirect to this page came back with.
+  const [startError, setStartError] = useState<AuthUiError | null>(() =>
+    errorUrl ? { message: authRedirectErrorFrom(errorUrl, messageUrl), scope: 'form' } : null,
+  );
 
   /** Starts every explicit sign-up action, from the screen or an agent tool. `false`: a sign-in is in progress. */
   const beginExplicit = (): boolean => {
     if (google.isPending()) return false;
     google.cancelAuto();
-    setGoogleError(null);
+    setStartError(null);
     providerStart.clear();
     return true;
   };
@@ -308,7 +315,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         emailCode.enter(result.answer, { canResend: false });
         return;
       case 'failed':
-        setGoogleError(result.error);
+        setStartError(result.error);
         return;
       case 'fallback':
       case 'dismissed':
@@ -320,6 +327,10 @@ const SignUpFormScreen: FC<TSignUp> = ({
   };
 
   const handleProvider = (provider: Providers, options?: PassflowAuthOptions) => {
+    if (hasInvalidTarget) {
+      showStartFromApp();
+      return;
+    }
     if (provider !== Providers.google) {
       federatedWithRedirect(provider, inviteToken ?? undefined, options);
       return;
@@ -473,7 +484,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         passwordlessLabelPrefix: 'Sign Up with',
         passkeyLabel: 'Sign Up with a Passkey',
         securityKeyLabel: 'Sign Up with a Security Key',
-        error: googleError ?? formError,
+        error: startError ?? formError,
         footer: {
           prompt: 'Already have an account?',
           label: 'Sign In',
@@ -499,7 +510,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         },
         onReset: () => {
           reset();
-          setGoogleError(null);
+          setStartError(null);
           providerStart.clear();
         },
         onStartAgain: () => window.location.assign(urlWithoutParentChallenge(window.location.href)),

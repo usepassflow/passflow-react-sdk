@@ -1,17 +1,17 @@
 import { SERVICE_UNAVAILABLE_MESSAGE } from '@passflow/core';
 import type { FC } from 'react';
 import { LoginScreen, type LoginScreenProps } from '@/components/ui';
-import { useAppSettings } from '@/hooks';
+import { useAppSettings, usePassflow } from '@/hooks';
 import type { SignInEnding } from '@/hooks/use-sign-in-ending';
+import { SessionErrorScreen } from '../hosted-session';
 
 export const SIGNED_IN_MESSAGE = "You're signed in";
 
 const COULD_NOT_FINISH = 'We could not finish your sign-in';
 
-const screens: Record<
-  Exclude<SignInEnding, 'none'>,
-  (onRetry: () => void) => Pick<LoginScreenProps, 'state'> & { title: string }
-> = {
+type ScreenEnding = Exclude<SignInEnding, 'none' | 'session-error'>;
+
+const screens: Record<ScreenEnding, (onRetry: () => void) => Pick<LoginScreenProps, 'state'> & { title: string }> = {
   checking: () => ({
     title: 'Finishing your sign-in',
     state: { kind: 'status', tone: 'working', message: 'One moment.', testId: 'sign-in-checking' },
@@ -53,10 +53,25 @@ const screens: Record<
       testId: 'sign-in-service-unavailable',
     },
   }),
+  'start-from-app': () => ({
+    title: 'Start the sign-in from the app',
+    state: {
+      kind: 'status',
+      tone: 'info',
+      infoIcon: 'info',
+      message: 'Open the app you want to use and sign in from there.',
+      testId: 'start-from-app',
+    },
+  }),
 };
 
-/** How a sign-in ended, when that is not a redirect. See `useSignInEnding`. */
-export const SignInEndingScreen: FC<{ ending: Exclude<SignInEnding, 'none'>; onRetry: () => void }> = ({ ending, onRetry }) => {
+/** The sign-in was accepted, but the session it made could not be read. */
+const SessionErrorEnding: FC<{ onRetry: () => void }> = ({ onRetry }) => {
+  const session = usePassflow().hostedSession?.state;
+  return <SessionErrorScreen error={session?.status === 'error' ? session.error : undefined} onRetry={onRetry} />;
+};
+
+const EndingScreen: FC<{ ending: ScreenEnding; onRetry: () => void }> = ({ ending, onRetry }) => {
   const { currentStyles, loginAppTheme } = useAppSettings();
   const { title, state } = screens[ending](onRetry);
 
@@ -73,3 +88,7 @@ export const SignInEndingScreen: FC<{ ending: Exclude<SignInEnding, 'none'>; onR
     />
   );
 };
+
+/** How a sign-in ended, when that is not a redirect. See `useSignInEnding`. */
+export const SignInEndingScreen: FC<{ ending: Exclude<SignInEnding, 'none'>; onRetry: () => void }> = ({ ending, onRetry }) =>
+  ending === 'session-error' ? <SessionErrorEnding onRetry={onRetry} /> : <EndingScreen ending={ending} onRetry={onRetry} />;

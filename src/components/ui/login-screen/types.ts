@@ -472,6 +472,8 @@ export type LoginTwoFactorRecoveryCodesState = {
 export type LoginInvitationState = {
   kind: 'invitation';
   identity?: string | null;
+  /** Leaves out the line about who is signed in, for a session that does not name its person. */
+  withoutIdentity?: boolean;
   inviterName?: string | null;
   busy?: boolean;
   error?: string | null;

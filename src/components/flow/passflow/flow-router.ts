@@ -11,6 +11,8 @@
  */
 import { routes } from '@/context';
 
+export { isUnderPrefix } from '@/utils/is-under-prefix';
+
 export type FlowLocation = { pathname: string; search: string; hash?: string };
 export type FlowNavigateOptions = { replace: boolean };
 export type FlowNavigate = (location: FlowLocation, options: FlowNavigateOptions) => void;
@@ -107,9 +109,6 @@ export const detectPrefix = (pathname: string): string => {
 /** The absolute path of a screen under `prefix`; `params` fill `:name` segments. */
 export const screenPath = (screen: FlowScreen, prefix: string, params: Record<string, string> = {}): string =>
   `${prefix}${routes[screen].path.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? ''))}`;
-
-export const isUnderPrefix = (pathname: string, prefix: string) =>
-  prefix === '' || pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 export const withQuestionMark = (search: string) => (search && !search.startsWith('?') ? `?${search}` : search);
 
