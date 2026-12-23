@@ -609,7 +609,7 @@ export const MobileViewport: Story = {
 export const InvitationSignIn: Story = {
   args: story(credentials(methods({ emailPassword: true, emailMagicLink: true, passkey: true })), {
     title: 'Sign in to join My Workspace.',
-    subtitle: "Alex Morgan invited you. After you sign in, you'll continue to the invitation.",
+    subtitle: 'Alex Morgan invited you. Signing in accepts the invitation.',
     variant: 'sign-in',
   }),
 };

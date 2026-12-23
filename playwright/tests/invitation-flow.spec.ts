@@ -253,7 +253,7 @@ test.describe('invitation join flow', () => {
 
     expect(page.url()).toContain(`signin?appId=${APP_ID}&invite_token=${VALID_INVITE_TOKEN}`);
     await expect(page.getByRole('heading', { name: 'Sign in to join My Workspace.' })).toBeVisible();
-    await expect(page.getByText("After you sign in, you'll continue to the invitation.")).toBeVisible();
+    await expect(page.getByText('Signing in accepts the invitation.')).toBeVisible();
   });
 
   test('invitation join flow with valid token to register', async ({ page }) => {

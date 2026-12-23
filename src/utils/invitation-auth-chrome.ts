@@ -11,7 +11,8 @@ type InvitationAuthChrome = {
 const authAction = {
   'sign-in': {
     title: 'Sign in',
-    next: "After you sign in, you'll continue to the invitation.",
+    // The sign-in sends the invitation with it, and no invitation page follows.
+    next: 'Signing in accepts the invitation.',
   },
   'sign-up': {
     title: 'Create your account',
