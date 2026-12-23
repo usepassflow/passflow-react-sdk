@@ -1,88 +1,126 @@
 # UI flow catalogue
 
-Every sign-in flow Passflow ships, one Playwright test per variation.
-
-To browse, run `pnpm catalogue` (Playwright UI mode). Pick a flow and press Run. Read the Annotations tab (description,
-docs, config) and the Attachments tab (`config.json`, one screenshot per step, `served-app-settings.json`). Step through
-the timeline.
-
-`pnpm test` runs the catalogue too, so a flow that changed without its entry fails the release gate. On a PR,
-`pnpm test:unit` checks every entry's metadata and file name, and `pnpm build` checks the types; the flows themselves run
-in `pnpm test` before a release (`ui-tests.yml`). `pnpm catalogue:run` runs only the catalogue, without a UI.
+Every sign-in flow Passflow ships, one Playwright test per variation. Each entry says what the flow is, which settings turn
+it on and where the docs describe it, and walks through it with a screenshot per step.
 
 **The rule:** a change to a sign-in flow (`src/components/flow/**`, `src/components/form/**`, a new app setting, a new
 hosted page) updates its catalogue entry in the same PR.
 
-Hosted entries show the SDK at this commit. The hosted login ships it with its next SDK update.
+## Browse
 
-## Add, change, delete
+```sh
+pnpm catalogue            # Playwright UI mode
+pnpm catalogue:run        # every flow, no UI
+pnpm catalogue:run <id>   # one flow
+pnpm catalogue:docs       # checks every docs link on the live site
+```
 
-- **Add** a flow: copy the nearest entry to `playwright/tests/catalogue/<family>/<id>.catalogue.ts`. The file name is the
-  id. Fill in the title, a one-line description, the docs URL (under https://docs.usepassflow.com/, anchors welcome),
-  config, mocksFrom, mocks and steps. That is the only file you touch.
-- **Change** a flow: edit its file. Keep the step titles in human words. End every step on a visible `expect`. A step
-  that acts in a second browser returns that page for its screenshot; the next step on the first page closes that browser.
-- **Delete** a flow: delete its file.
+In UI mode, pick a flow and press Run. The Annotations tab has the description, docs link and config. The Attachments tab
+has `config.json`, one screenshot per step and `served-app-settings.json`. Filter by tag, such as `@passkey` or `@hosted`.
 
-An entry with no description, config or docs, or with a docs URL outside docs.usepassflow.com, fails `pnpm test` at load
-time with the entry id and the problem.
+The servers use port 5173, so only one run at a time per machine. Hosted entries show the SDK at this commit; the hosted
+login ships it with its next SDK update.
+
+## Add a flow
+
+Copy the nearest entry to `playwright/tests/catalogue/<family>/<id>.catalogue.ts`. That is the only file you add.
+
+```ts
+const answer = tokens();
+
+catalogueEntry({
+  id: 'signin-email-password', // the file name
+  title: 'Sign in with email and password',
+  surface: 'sdk', // or 'hosted'
+  family: 'sign-in',
+  description: 'One line in plain words: what the user does and what happens.',
+  docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works', // the section that describes the flow
+  config: { app: { auth_strategies: [/* … */] }, props: { PassflowFlow: { pathPrefix: '/web' } } },
+  mocksFrom: ['signin.spec.ts'], // the specs and helpers the mocks come from
+  mocks: async (page, config) => {
+    await page.route((url) => url.pathname === '/auth/login', (route) => route.fulfill({ json: answer }));
+    await serveApp(page, config.app); // last
+  },
+  steps: [
+    {
+      title: 'Open the sign-in form',
+      run: async (page) => {
+        await page.goto('/web/signin');
+        await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+      },
+    },
+  ],
+});
+```
+
+| Entry to copy | For |
+|---|---|
+| `sign-in/signin-email-password` | a form in an app |
+| `sign-in/signin-magic-link-other-browser` | a second browser |
+| `federated/federated-google-redirect` | a redirect to a provider, and SSO |
+| `second-factor/2fa-totp` | a second factor |
+| `hosted/device-consent` | a hosted page |
+| `push/hosted-push-enrolment` | push approvals |
+| `reference/ref-cli-copy-paste-code` | a page only the server can show |
+
+Then run `pnpm catalogue:run <id>` twice, look at every screenshot, and run `pnpm test:unit`, `pnpm exec tsc` and
+`pnpm catalogue:docs`.
+
+## Change or delete a flow
+
+- **Change:** edit its file, run it and look at the screenshots.
+- **Delete:** delete its file. Nothing else lists it.
 
 ## Config
 
-`config` is what an admin, the server operator or the app developer writes, never what an endpoint answers: `app` fields
-by their server names, `server` YAML, `resources` such as IdP connections, React `props`, and `account` for a condition
-no setting controls. `props` must match the demo host page the entry opens (`src/dev-*.tsx`). Write placeholder ids as
-`<…>`, and never write a secret.
+`config` is what an admin, the server operator or the app developer writes, never what an endpoint answers:
 
-The server passes some app fields to `/app/settings` as written (`SERVED_AS_WRITTEN` in `entry.ts`). Every one of them
-whose value differs from `SERVED_BASE` must be in `config.app`. The other settings (`two_factor_settings`,
-`cli_settings`, `oidc_settings`, the invite and verified-email rules) are documentation; their screens come from the mocks.
+- `app`: app fields by their server names. `server`: YAML settings. `resources`: other admin objects, such as IdP connections.
+- `props`: React props, matching the demo page the entry opens (`src/dev-*.tsx`).
+- `url`: where the flow starts. `account`: a condition no setting controls.
 
-**The settings check:** every `/app/settings` answer the page got must match your `config.app`, or `SERVED_BASE` for
-fields you leave out. It fails when another helper took over the settings route. It does not prove that the config makes
-the screen. A page that reads no app settings gets a "not fetched" annotation instead, and a second browser is not checked.
+Write placeholders as `<…>`, and never write a secret.
+
+The server passes some app fields to `/app/settings` as written (`SERVED_AS_WRITTEN` in `entry.ts`). Put each one that
+differs from `SERVED_BASE` in `config.app`: the last step of every run compares them with what the page was served. The
+other fields (`two_factor_settings`, `cli_settings`, …) are documentation. Nothing checks them, so make the mocks match them.
 
 ## Mocks
 
-In `mocks()`, in this order:
+In `mocks()`, in this order: helpers from `playwright/tests/*.helpers.ts`, shared mocks from `mocks.ts`, your own
+`page.route` lines, `installDiscovery(page)` if the URL has no app id, and **last** `serveApp(page, config.app, derived?)`.
+`serveApp` owns `/app/settings`. Fields the server computes (`defaults`, `push`, `connections`, `google`) go in `derived`.
+Playwright tries the newest route first, so a later route overrides a helper's.
 
-1. The helpers you reuse from `playwright/tests/*.helpers.ts`.
-2. Your own few `page.route` lines. Match `url.pathname === '…'`, never the glob `'**/settings'`.
-3. `installDiscovery(page)`, if the page has no app id on its URL.
-4. **Last**, `serveApp(page, config.app, derived?)`, which owns `/app/settings`. Response-only fields (`defaults`,
-   `push`, `connections`, `google`, the effective `bot_mode` and `anti_bot`) go in `derived`, never in `config.app`.
+- Move a mock to `mocks.ts` only when two entries repeat it and both get shorter.
+- Match `url.pathname === '…'`, never the glob `'**/settings'`.
+- Reset the entry's module variables on the first lines, so a second run starts clean.
+- Answer any page outside the demo with a one-line page. Every other request to another origin is aborted.
+- With device trust off, send `device_trust_available: false` (`totpWithoutDeviceTrust`): without the field the SDK shows
+  "Trust this device".
+- `enrol-setup-link` is the one entry without `serveApp`: its page must fetch no settings.
 
-The one exception is the enrolment setup-link entry: its page must fetch no settings, so it does not call `serveApp`.
+## Steps
 
-- Steps act in the browser only. Split a helper that also navigates (`enrolDeviceKey`, `underParent`): its routes go in
-  `mocks()`, its browser half in a step titled "Prerequisite: …".
-- Fulfil any landing outside the demo's origin with a one-line page. Any other request to another origin is aborted.
-- Reset any module variable on the first line of `mocks()`, so a second run starts clean.
-- End a sign-in on a `pkce_enabled: true` app with `expectSignedInPkce`, any other with `expectSignedIn`. A hosted entry
-  that should stay on "You're signed in" passes `{ defaults: {} }` as `derived`.
-- A federated or SSO sign-in uses `federatedStart`; copy `federated/federated-google-redirect.catalogue.ts`.
-- Never open Storybook from an entry: `pnpm catalogue` does not start it.
-- `noUnusedParameters` is on: name a parameter you ignore `_config`.
-
-Entries run at en-US, UTC, 715×900. Change that only through the entry's `use` field.
+- A title is what the user does, in plain words. State the flow needs first is a step titled "Prerequisite: …".
+- A step acts in the browser and ends on a visible `expect`. Routes belong in `mocks()`, except those of a second page.
+- A step in a second browser returns that page, so the screenshot shows it.
+- End a sign-in with `expectSignedIn`, or `expectSignedInPkce` when `pkce_enabled` is true. A hosted entry that stays on
+  "You're signed in" passes `{ defaults: {} }` as `derived`.
+- Entries run at en-US, UTC, 715×900. Change that only through `use`.
+- Never open Storybook: `pnpm catalogue` does not start it.
 
 ## Pages this repo cannot run
 
-They are `kind: 'reference'` entries with a `serverTest` link: listed, not run. When the entry shows a `run it` command,
-run it in a usepassflow/passflow checkout to step through the real pages.
+They are `kind: 'reference'` entries: listed and skipped, with a `serverTest` link. When one shows a `run it` command, run
+it in a usepassflow/passflow checkout to step through the real pages.
 
-## Docs links
+## When it fails
 
-`pnpm catalogue:docs` checks every docs link and anchor on the live site (it needs the network). Link a page that is
-merged but not live yet anyway: the check prints it as "not in sitemap" until the docs are released.
+- **"entry …: …" at load time, or in `pnpm test:unit`:** the metadata is wrong. The message names each problem.
+- **The settings check names a field:** put it in `config.app`, or find the helper that answers `/app/settings` after
+  `serveApp`. A page that reads no settings gets a "not fetched" annotation instead, which is fine.
+- **The error points at `runner.ts`:** every test is registered there. The line in your entry is lower in the error.
+- **`catalogue:docs` says "not in sitemap":** the docs page is merged but not released yet. Keep the link.
 
-## Verified on Playwright 1.64.1
-
-- UI mode shows a flow's annotations, with a clickable docs link, before the flow runs, and its screenshots and JSON after.
-- An entry passes twice in a row in UI mode, and again after its file is edited while UI mode is open.
-- `--list --reporter=json` carries the annotations; `check-docs-links.mjs` reads them there.
-- An entry with a docs URL outside docs.usepassflow.com stops Playwright from loading the catalogue and fails `pnpm test:unit`.
-- A helper that answers `/app/settings` after `serveApp` fails the settings check, which names the field.
-- The entry files import outside Playwright, which is how `entries.test.ts` checks them.
-- Every test's reported location is `runner.ts`, where the test is registered. Find an entry by its file in the sidebar, or
-  run one with `pnpm catalogue:run <id>`.
+On a PR, `pnpm test:unit` checks the metadata and `pnpm build` checks the types. The flows run in `pnpm test`, before a release.
