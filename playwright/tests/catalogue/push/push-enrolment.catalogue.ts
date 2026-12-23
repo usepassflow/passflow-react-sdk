@@ -1,27 +1,14 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { type PushEnrolment, pushEnrolments, serveApp, totpWithoutDeviceTrust, VAPID_KEY } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
 import { corsHeaders, factorPaths, onFactorPost } from '../../enrollment-contract.helpers';
-import {
-  assertProof,
-  type BrowserCalls,
-  challengePath,
-  factorBoundary,
-  mockRoute,
-  signed,
-  startPushLogin,
-  stubBrowser,
-  sub,
-} from '../../push-runtime.helpers';
+import { assertProof, type BrowserCalls, factorBoundary, startPushLogin, stubBrowser, sub } from '../../push-runtime.helpers';
 
-const vapidKey = Buffer.from([4, ...Array.from({ length: 64 }, (_, i) => i + 1)]).toString('base64url');
 const serviceWorkerUrl = '/passflow-push-sw.js?approval=/push/push-approval';
 const session = tokens();
 
-// StrictMode can ask for a challenge twice, so the proof is checked against the last one issued.
-let lastChallenge = '';
-let enrolments: { body: Record<string, unknown>; challenge: string }[] = [];
+let enrolments: PushEnrolment[] = [];
 
 catalogueEntry({
   id: 'push-enrolment',
@@ -36,7 +23,6 @@ catalogueEntry({
       two_factor_settings: {
         policy: 'optional',
         enabled_methods: ['totp', 'push_webpush'],
-        push_settings: { webpush_enabled: true, webpush_vapid_public_key: '<vapid-public-key>' },
       },
     },
     props: {
@@ -48,20 +34,12 @@ catalogueEntry({
   },
   mocksFrom: ['push-runtime.helpers.ts', 'push-enrolment.spec.ts', 'enrollment-contract.helpers.ts'],
   mocks: async (page, config) => {
-    lastChallenge = '';
-    enrolments = [];
     await stubBrowser(page, 'supported');
     await factorBoundary(page);
+    await totpWithoutDeviceTrust(page);
     await onFactorPost(page, factorPaths.totp, (route) => route.fulfill({ headers: corsHeaders, json: session }));
-    await mockRoute(page, challengePath, 'POST', (_request, index) => {
-      lastChallenge = `challenge-${index}`;
-      return { json: { challenge: lastChallenge } };
-    });
-    await mockRoute(page, '/user/device/push', 'PUT', (request) => {
-      enrolments.push({ body: signed(request), challenge: lastChallenge });
-      return { status: 204 };
-    });
-    await serveApp(page, config.app, { push: { webpush_vapid_public_key: vapidKey } });
+    enrolments = await pushEnrolments(page);
+    await serveApp(page, config.app, { push: { webpush_vapid_public_key: VAPID_KEY } });
   },
   steps: [
     {
@@ -95,7 +73,7 @@ catalogueEntry({
         expect(calls.registered).toEqual([serviceWorkerUrl]);
         expect(enrolments).toHaveLength(1);
         const [enrolment] = enrolments;
-        expect(enrolment?.body).toMatchObject({ subscription: sub, application_server_key: vapidKey });
+        expect(enrolment?.body).toMatchObject({ subscription: sub, application_server_key: VAPID_KEY });
         assertProof(enrolment?.body.proof, 'push_enrol', enrolment?.challenge ?? '');
       },
     },

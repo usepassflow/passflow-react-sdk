@@ -1,10 +1,8 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { DEVICE_CODE, devicePage, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectedAssertion, passkeyPrompts, publicKeyOptions, stubPasskey } from '../../two-factor-passkey.helpers';
 
-const userCode = 'WDJB-MJHT';
-const appId = 'acme-cli';
 let signIns: unknown[] = [];
 let approvals: unknown[] = [];
 
@@ -32,26 +30,13 @@ catalogueEntry({
   mocksFrom: ['two-factor-passkey.helpers.ts'],
   mocks: async (page, config) => {
     signIns = [];
-    approvals = [];
     await stubPasskey(page);
-    await page.route(
-      (url) => url.pathname === '/oidc/device/info',
-      (route) =>
-        route.fulfill({
-          json: {
-            mode: 'passkey',
-            // The server sends no user_code in passkey mode.
-            app_name: 'Acme CLI',
-            app_id: appId,
-            resources: [],
-            scopes: ['openid'],
-            scope_metadata: [{ scope: 'openid', label: 'Confirm who you are', description: "Lets the app know it's you" }],
-            csrf_token: 'device-csrf',
-            methods: { password: true, passkey: true },
-            bot_mode: 'bot_friendly',
-          },
-        }),
-    );
+    approvals = await devicePage(page, {
+      mode: 'passkey',
+      // The server sends no user_code in passkey mode.
+      user_code: undefined,
+      methods: { password: true, passkey: true },
+    });
     await page.route(
       (url) => url.pathname === '/oidc/device/passkey/start',
       (route) => route.fulfill({ json: { passkey_challenge_id: 'passkey-row', publicKey: publicKeyOptions } }),
@@ -61,13 +46,6 @@ catalogueEntry({
       (route) => {
         signIns.push(route.request().postDataJSON());
         return route.fulfill({ json: { approval_ticket: 'approval-ticket', email: 'mailbox@example.com' } });
-      },
-    );
-    await page.route(
-      (url) => url.pathname === '/oidc/device/approve',
-      (route) => {
-        approvals.push(route.request().postDataJSON());
-        return route.fulfill({ json: {} });
       },
     );
     await serveApp(page, config.app);
@@ -84,7 +62,7 @@ catalogueEntry({
     {
       title: 'Type the code from the terminal',
       run: async (page) => {
-        await page.getByLabel('Code', { exact: true }).fill(userCode);
+        await page.getByLabel('Code', { exact: true }).fill(DEVICE_CODE);
         await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
       },
     },
@@ -94,14 +72,14 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Continue', exact: true }).click();
         await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
-        expect(approvals).toEqual([{ approval_ticket: 'approval-ticket', user_code: userCode }]);
+        expect(approvals).toEqual([{ approval_ticket: 'approval-ticket', user_code: DEVICE_CODE }]);
         expect(await passkeyPrompts(page)).toBe(1);
         expect(signIns).toHaveLength(1);
         expect(signIns[0]).toMatchObject({
           method: 'passkey',
           passkey_challenge_id: 'passkey-row',
           passkey_data: expectedAssertion,
-          user_code: userCode,
+          user_code: DEVICE_CODE,
         });
       },
     },

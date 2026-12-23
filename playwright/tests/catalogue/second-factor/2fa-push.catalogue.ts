@@ -1,4 +1,4 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { serveApp, VAPID_KEY } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
@@ -6,7 +6,6 @@ import { factorChallenge, factorPaths } from '../../enrollment-contract.helpers'
 import { fillCredentials } from '../../passwordless-approval.helpers';
 import { factorBoundary, mockRoute } from '../../push-runtime.helpers';
 
-const vapidKey = Buffer.from([4, ...Array.from({ length: 64 }, (_, i) => i + 1)]).toString('base64url');
 const answer = tokens();
 
 // What the user does in their other browser, which this page only learns by asking for the status.
@@ -59,7 +58,7 @@ catalogueEntry({
       verified.push(request.postDataJSON());
       return { json: answer };
     });
-    await serveApp(page, config.app, { push: { webpush_vapid_public_key: vapidKey } });
+    await serveApp(page, config.app, { push: { webpush_vapid_public_key: VAPID_KEY } });
   },
   steps: [
     {

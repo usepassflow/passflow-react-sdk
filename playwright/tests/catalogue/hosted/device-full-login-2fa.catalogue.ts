@@ -1,10 +1,8 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { DEVICE_CODE, devicePage, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { password } from '../../email-verification.helpers';
 
-const userCode = 'WDJB-MJHT';
-const appId = 'acme-cli';
 let secondFactors: unknown[] = [];
 let approvals: unknown[] = [];
 
@@ -30,25 +28,7 @@ catalogueEntry({
   mocksFrom: ['email-verification.helpers.ts'],
   mocks: async (page, config) => {
     secondFactors = [];
-    approvals = [];
-    await page.route(
-      (url) => url.pathname === '/oidc/device/info',
-      (route) =>
-        route.fulfill({
-          json: {
-            mode: 'full_login',
-            user_code: userCode,
-            app_name: 'Acme CLI',
-            app_id: appId,
-            resources: [],
-            scopes: ['openid'],
-            scope_metadata: [{ scope: 'openid', label: 'Confirm who you are', description: "Lets the app know it's you" }],
-            csrf_token: 'device-csrf',
-            methods: { password: true, passkey: false },
-            bot_mode: 'bot_friendly',
-          },
-        }),
-    );
+    approvals = await devicePage(page, { mode: 'full_login' });
     await page.route(
       (url) => url.pathname === '/oidc/device/authenticate',
       (route) =>
@@ -69,22 +49,15 @@ catalogueEntry({
         return route.fulfill({ json: { approval_ticket: 'both-factors-ticket' } });
       },
     );
-    await page.route(
-      (url) => url.pathname === '/oidc/device/approve',
-      (route) => {
-        approvals.push(route.request().postDataJSON());
-        return route.fulfill({ json: {} });
-      },
-    );
     await serveApp(page, config.app);
   },
   steps: [
     {
       title: 'Open the link from the terminal',
       run: async (page) => {
-        await page.goto(`/oidc/device?user_code=${userCode}`);
+        await page.goto(`/oidc/device?user_code=${DEVICE_CODE}`);
         await expect(page.getByRole('heading', { name: 'Sign in to approve Acme CLI' })).toBeVisible();
-        await expect(page.getByText(userCode, { exact: true })).toBeVisible();
+        await expect(page.getByText(DEVICE_CODE, { exact: true })).toBeVisible();
       },
     },
     {
@@ -102,9 +75,9 @@ catalogueEntry({
       run: async (page) => {
         await page.getByLabel('Authenticator code').pressSequentially('123456');
         await expect(page.getByRole('heading', { name: 'Approve sign-in to Acme CLI' })).toBeVisible();
-        await expect(page.getByText(userCode, { exact: true })).toBeVisible();
+        await expect(page.getByText(DEVICE_CODE, { exact: true })).toBeVisible();
         expect(secondFactors).toEqual([
-          { approval_ticket: 'first-factor-ticket', method: 'totp', code: '123456', user_code: userCode },
+          { approval_ticket: 'first-factor-ticket', method: 'totp', code: '123456', user_code: DEVICE_CODE },
         ]);
         expect(approvals).toEqual([]);
       },
@@ -115,7 +88,7 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Approve this device', exact: true }).click();
         await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
-        expect(approvals).toEqual([{ approval_ticket: 'both-factors-ticket', user_code: userCode }]);
+        expect(approvals).toEqual([{ approval_ticket: 'both-factors-ticket', user_code: DEVICE_CODE }]);
       },
     },
   ],

@@ -1,26 +1,14 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { type PushEnrolment, pushEnrolments, serveApp, totpWithoutDeviceTrust, VAPID_KEY } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { tokens } from '../../email-verification.helpers';
 import { corsHeaders, factorPaths, onFactorPost } from '../../enrollment-contract.helpers';
 import { fillCredentials } from '../../passwordless-approval.helpers';
-import {
-  assertProof,
-  type BrowserCalls,
-  challengePath,
-  factorBoundary,
-  mockRoute,
-  signed,
-  stubBrowser,
-  sub,
-} from '../../push-runtime.helpers';
+import { assertProof, type BrowserCalls, factorBoundary, stubBrowser, sub } from '../../push-runtime.helpers';
 
-const vapidKey = Buffer.from([4, ...Array.from({ length: 64 }, (_, i) => i + 1)]).toString('base64url');
 const enrolmentPage = '/hosted-push/push-enrolment?appid=test_app_id';
 
-// StrictMode can ask for a challenge twice, so the proof is checked against the last one issued.
-let lastChallenge = '';
-let enrolments: { body: Record<string, unknown>; challenge: string }[] = [];
+let enrolments: PushEnrolment[] = [];
 
 catalogueEntry({
   id: 'hosted-push-enrolment',
@@ -35,7 +23,6 @@ catalogueEntry({
       two_factor_settings: {
         policy: 'optional',
         enabled_methods: ['totp', 'push_webpush'],
-        push_settings: { webpush_enabled: true, webpush_vapid_public_key: '<vapid-public-key>' },
       },
     },
     props: {
@@ -50,20 +37,12 @@ catalogueEntry({
   },
   mocksFrom: ['push-runtime.helpers.ts', 'push-enrolment.spec.ts', 'enrollment-contract.helpers.ts'],
   mocks: async (page, config) => {
-    lastChallenge = '';
-    enrolments = [];
     await stubBrowser(page, 'supported');
     await factorBoundary(page);
+    await totpWithoutDeviceTrust(page);
     await onFactorPost(page, factorPaths.totp, (route) => route.fulfill({ headers: corsHeaders, json: tokens() }));
-    await mockRoute(page, challengePath, 'POST', (_request, index) => {
-      lastChallenge = `challenge-${index}`;
-      return { json: { challenge: lastChallenge } };
-    });
-    await mockRoute(page, '/user/device/push', 'PUT', (request) => {
-      enrolments.push({ body: signed(request), challenge: lastChallenge });
-      return { status: 204 };
-    });
-    await serveApp(page, config.app, { push: { webpush_vapid_public_key: vapidKey } });
+    enrolments = await pushEnrolments(page);
+    await serveApp(page, config.app, { push: { webpush_vapid_public_key: VAPID_KEY } });
   },
   steps: [
     {
@@ -83,6 +62,7 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Sign In', exact: true }).click();
         await expect(page).toHaveURL((url) => url.pathname === '/hosted-push/two-factor-verify');
         await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
+        await expect(page.getByRole('switch', { name: 'Trust this device' })).toHaveCount(0);
       },
     },
     {
@@ -102,14 +82,12 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('button', { name: 'Turn on', exact: true }).click();
         await expect(page.getByRole('status')).toContainText('Sign-in approvals are on in this browser.');
-        const calls = await page.evaluate(
-          () => (window as unknown as { pushBrowserCalls: BrowserCalls }).pushBrowserCalls,
-        );
+        const calls = await page.evaluate(() => (window as unknown as { pushBrowserCalls: BrowserCalls }).pushBrowserCalls);
         expect(calls.registered).toEqual(['/web/passflow-push-sw.js?approval=/web/push-approval']);
         expect(calls.scopes).toEqual(['/web/']);
         expect(enrolments).toHaveLength(1);
         const [enrolment] = enrolments;
-        expect(enrolment?.body).toMatchObject({ subscription: sub, application_server_key: vapidKey });
+        expect(enrolment?.body).toMatchObject({ subscription: sub, application_server_key: VAPID_KEY });
         assertProof(enrolment?.body.proof, 'push_enrol', enrolment?.challenge ?? '');
       },
     },

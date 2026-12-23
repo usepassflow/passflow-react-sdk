@@ -1,15 +1,8 @@
-import { type FederatedStart, federatedStart, serveApp } from '../../../catalogue/mocks';
+import { type FederatedStart, federatedStart, serveApp, totpWithoutDeviceTrust } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { appOrigin, jwt, tokens } from '../../email-verification.helpers';
-import {
-  corsHeaders,
-  factorChallenge,
-  factorPaths,
-  installEnrollmentBoundary,
-  onFactorPost,
-  onState,
-} from '../../enrollment-contract.helpers';
+import { corsHeaders, factorPaths, installEnrollmentBoundary, onFactorPost } from '../../enrollment-contract.helpers';
 import { DEFAULT_LOGIN_APP, installDiscovery, SIGNED_IN } from '../../hosted-landing.helpers';
 
 const hostedSignIn = `${appOrigin}/hosted/signin`;
@@ -43,12 +36,7 @@ catalogueEntry({
   mocks: async (page, config) => {
     codes = [];
     await installEnrollmentBoundary(page);
-    // The server always says whether the sign-in may trust the device. Here the app has device trust off.
-    const noTrust = { totp_digits: 6, device_trust_available: false };
-    await onState(page, (route) => route.fulfill({ headers: corsHeaders, json: { enrollment: 'verify', ...noTrust } }));
-    await onFactorPost(page, factorPaths.challenge, (route) =>
-      route.fulfill({ headers: corsHeaders, json: factorChallenge(noTrust) }),
-    );
+    await totpWithoutDeviceTrust(page);
     await onFactorPost(page, factorPaths.totp, (route) => {
       codes.push({ app: route.request().headers()['x-passflow-clientid'], body: route.request().postDataJSON() });
       return route.fulfill({ headers: corsHeaders, json: tokens() });

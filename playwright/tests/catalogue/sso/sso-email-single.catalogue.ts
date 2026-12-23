@@ -1,4 +1,4 @@
-import { type FederatedStart, federatedStart, serveApp } from '../../../catalogue/mocks';
+import { enterpriseLookup, type FederatedStart, federatedStart, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { appOrigin } from '../../email-verification.helpers';
@@ -41,29 +41,17 @@ catalogueEntry({
     },
     props: { PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' } },
     url: '<hosted sign-in page>?state=<state>',
-    account: 'the connection is verified (signsInFor in server/controller/connection/admission.go)',
+    account: 'the connection is verified (signsInFor in server src/server/controller/connection/admission.go)',
   },
   mocksFrom: ['hosted-landing.helpers.ts', 'federated-start-challenge.spec.ts', 'hosted-login-landing.spec.ts'],
   mocks: async (page, config) => {
-    lookups = [];
     await installServerKeys(page);
     starts = await federatedStart(page, {
       path: startPath,
       provider: 'Acme Okta',
       defaultRedirect: hostedSignIn,
     });
-    await page.route(
-      (url) => url.pathname === '/auth/enterprise/resolve',
-      (route) => {
-        lookups.push(route.request().postDataJSON());
-        return route.fulfill({
-          json: {
-            available: true,
-            connections: [{ connection_id: 'okta-1', display_name: 'Acme Okta', protocol: 'oidc' }],
-          },
-        });
-      },
-    );
+    lookups = await enterpriseLookup(page, [{ connection_id: 'okta-1', display_name: 'Acme Okta', protocol: 'oidc' }]);
     await installDiscovery(page);
     await serveApp(page, config.app, {
       defaults: { redirect: hostedSignIn },

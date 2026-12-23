@@ -1,14 +1,7 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { serveApp, totpWithoutDeviceTrust } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
-import {
-  corsHeaders,
-  factorChallenge,
-  factorPaths,
-  installEnrollmentBoundary,
-  onFactorPost,
-  onState,
-} from '../../enrollment-contract.helpers';
+import { corsHeaders, factorPaths, installEnrollmentBoundary, onFactorPost } from '../../enrollment-contract.helpers';
 import { installDiscovery } from '../../hosted-landing.helpers';
 import { fillCredentials } from '../../passwordless-approval.helpers';
 import { callback, expectAtRelyingParty, mockHostedParent, parent } from '../../two-factor-parent.helpers';
@@ -42,12 +35,7 @@ catalogueEntry({
   mocks: async (page, config) => {
     codes = [];
     await installEnrollmentBoundary(page);
-    // The server always says whether the sign-in may trust the device. An OIDC request never may.
-    const noTrust = { totp_digits: 6, device_trust_available: false };
-    await onState(page, (route) => route.fulfill({ headers: corsHeaders, json: { enrollment: 'verify', ...noTrust } }));
-    await onFactorPost(page, factorPaths.challenge, (route) =>
-      route.fulfill({ headers: corsHeaders, json: factorChallenge(noTrust) }),
-    );
+    await totpWithoutDeviceTrust(page);
     landings = await mockHostedParent(page);
     await onFactorPost(page, factorPaths.totp, (route) => {
       codes.push(route.request().postDataJSON());

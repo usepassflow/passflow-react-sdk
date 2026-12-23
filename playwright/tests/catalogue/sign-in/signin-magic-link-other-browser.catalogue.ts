@@ -1,16 +1,8 @@
 import type { Page } from '@playwright/test';
-import { expectSignedInPkce, serveApp } from '../../../catalogue/mocks';
+import { type EmailedLink, expectSignedInPkce, linkApproval, linkSignIn, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
-import {
-  approvalUrl,
-  expectWaitingWithoutCode,
-  expiresAt,
-  info,
-  MATCH_CODE,
-  setupPasswordless,
-  tokens,
-} from '../../passwordless-approval.helpers';
+import { approvalUrl, expectWaitingWithoutCode, tokens } from '../../passwordless-approval.helpers';
 
 const answer = tokens();
 const app = {
@@ -22,8 +14,7 @@ const app = {
 };
 
 // One approval drives both browsers: the second one's decision is what the first one's next poll reads.
-let decided: 'pending' | 'approved' = 'pending';
-let pendingPolls = 0;
+let link: EmailedLink;
 let otherPage: Page;
 
 catalogueEntry({
@@ -35,32 +26,9 @@ catalogueEntry({
     'The user asks for a sign-in link in one browser and opens it in another. The other browser approves the sign-in, and the first one is signed in.',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#approve-a-sign-in-on-another-browser',
   config: { app, props: { PassflowFlow: { pathPrefix: '/web' } } },
-  mocksFrom: [
-    'passwordless-approval.helpers.ts',
-    'passwordless-device-approval.spec.ts',
-    'passwordless-waiting.spec.ts',
-  ],
+  mocksFrom: ['passwordless-approval.helpers.ts', 'passwordless-device-approval.spec.ts', 'passwordless-waiting.spec.ts'],
   mocks: async (page, config) => {
-    decided = 'pending';
-    pendingPolls = 0;
-    await setupPasswordless(page, { magic: true });
-    await page.route(
-      (url) => url.pathname === '/auth/passwordless/start',
-      (route) => route.fulfill({ json: { challenge_id: 'approval-row', expires_at: expiresAt, match_code: MATCH_CODE } }),
-    );
-    await page.route(
-      (url) => url.pathname === '/auth/passwordless/status',
-      (route) => {
-        if (decided === 'pending') pendingPolls += 1;
-        return route.fulfill({
-          json: decided === 'approved' ? { status: 'approved', code: 'approved-authz-code' } : { status: 'pending' },
-        });
-      },
-    );
-    await page.route(
-      (url) => url.pathname === '/auth/pkce_exchange',
-      (route) => route.fulfill({ json: answer }),
-    );
+    link = await linkSignIn(page, answer);
     await serveApp(page, config.app);
   },
   steps: [
@@ -78,7 +46,7 @@ catalogueEntry({
         await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
         await page.getByRole('button', { name: 'Sign In with email link', exact: true }).click();
         await expectWaitingWithoutCode(page);
-        await expect.poll(() => pendingPolls).toBeGreaterThan(0);
+        await expect.poll(() => link.pendingPolls).toBeGreaterThan(0);
       },
     },
     {
@@ -93,22 +61,11 @@ catalogueEntry({
         });
         otherPage = await otherBrowser.newPage();
         await otherPage.emulateMedia({ reducedMotion: 'reduce' });
-        await setupPasswordless(otherPage, { magic: true });
-        await otherPage.route(
-          (url) => url.pathname === '/auth/passwordless/approval/info',
-          (route) => route.fulfill({ json: info() }),
-        );
-        await otherPage.route(
-          (url) => url.pathname === '/auth/passwordless/approval/decide',
-          (route) => {
-            decided = 'approved';
-            return route.fulfill({ json: { state: 'approved' } });
-          },
-        );
+        await linkApproval(otherPage, link);
         await serveApp(otherPage, app);
         await otherPage.goto(approvalUrl());
         await expect(otherPage.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
-        expect(decided).toBe('pending');
+        expect(link.approved).toBe(false);
         return otherPage;
       },
     },

@@ -1,23 +1,15 @@
-import { expectSignedInPkce, serveApp } from '../../../catalogue/mocks';
+import { type EmailedLink, expectSignedInPkce, linkSignIn, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
-import {
-  expectWaitingWithoutCode,
-  expiresAt,
-  MATCH_CODE,
-  setupPasswordless,
-  tokens,
-} from '../../passwordless-approval.helpers';
+import { expectWaitingWithoutCode, tokens } from '../../passwordless-approval.helpers';
 
 const answer = tokens();
 
-// What the waiting page's next poll reads: the user opening the emailed link flips it.
-let opened = false;
-let pendingPolls = 0;
+let link: EmailedLink;
 
 catalogueEntry({
   id: 'signup-passwordless',
-  title: 'Sign up without a password',
+  title: 'Sign up with a magic link',
   surface: 'sdk',
   family: 'sign-up',
   description:
@@ -37,24 +29,7 @@ catalogueEntry({
   },
   mocksFrom: ['passwordless-approval.helpers.ts', 'passwordless-waiting.spec.ts', 'signup.spec.ts'],
   mocks: async (page, config) => {
-    opened = false;
-    pendingPolls = 0;
-    await setupPasswordless(page, { magic: true });
-    await page.route(
-      (url) => url.pathname === '/auth/passwordless/start',
-      (route) => route.fulfill({ json: { challenge_id: 'sign-up-row', expires_at: expiresAt, match_code: MATCH_CODE } }),
-    );
-    await page.route(
-      (url) => url.pathname === '/auth/passwordless/status',
-      (route) => {
-        if (!opened) pendingPolls += 1;
-        return route.fulfill({ json: opened ? { status: 'approved', code: 'approved-authz-code' } : { status: 'pending' } });
-      },
-    );
-    await page.route(
-      (url) => url.pathname === '/auth/pkce_exchange',
-      (route) => route.fulfill({ json: answer }),
-    );
+    link = await linkSignIn(page, answer);
     await serveApp(page, config.app);
   },
   steps: [
@@ -72,13 +47,14 @@ catalogueEntry({
         await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
         await page.getByRole('button', { name: 'Sign Up with email link', exact: true }).click();
         await expectWaitingWithoutCode(page);
-        await expect.poll(() => pendingPolls).toBeGreaterThan(0);
+        await expect.poll(() => link.pendingPolls).toBeGreaterThan(0);
       },
     },
     {
       title: 'Approve the link from the email, signed in',
       run: async (page) => {
-        opened = true;
+        // The user approves on the page the link opens; the waiting page's next poll reads it.
+        link.approved = true;
         await page.clock.runFor(3_100);
         await expectSignedInPkce(page, answer);
       },

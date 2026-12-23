@@ -1,4 +1,4 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { serveApp, totpWithoutDeviceTrust } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
@@ -25,7 +25,6 @@ catalogueEntry({
       two_factor_settings: {
         policy: 'required',
         enabled_methods: ['totp', 'push_webpush'],
-        push_settings: { webpush_enabled: true, webpush_vapid_public_key: '<vapid-public-key>' },
       },
     },
     props: { PassflowProvider: { deviceKey: true }, PassflowFlow: { pathPrefix: '/push' } },
@@ -36,6 +35,7 @@ catalogueEntry({
   mocks: async (page, config) => {
     decisions = [];
     await factorBoundary(page);
+    await totpWithoutDeviceTrust(page);
     await onFactorPost(page, factorPaths.totp, (route) => route.fulfill({ headers: corsHeaders, json: session }));
     await mockRoute(page, '/auth/push/approval/info', 'POST', (request) => {
       const body = signed(request);

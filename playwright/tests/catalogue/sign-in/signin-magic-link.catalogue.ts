@@ -1,16 +1,8 @@
 import type { Page } from '@playwright/test';
-import { expectSignedInPkce, serveApp } from '../../../catalogue/mocks';
+import { type EmailedLink, expectSignedInPkce, linkApproval, linkSignIn, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
-import {
-  approvalUrl,
-  expectWaitingWithoutCode,
-  expiresAt,
-  info,
-  MATCH_CODE,
-  setupPasswordless,
-  tokens,
-} from '../../passwordless-approval.helpers';
+import { approvalUrl, expectWaitingWithoutCode, tokens } from '../../passwordless-approval.helpers';
 
 const answer = tokens();
 const app = {
@@ -22,8 +14,7 @@ const app = {
 };
 
 // One approval drives both tabs: the decision in the link's tab is what the waiting tab's next poll reads.
-let decided: 'pending' | 'approved' = 'pending';
-let pendingPolls = 0;
+let link: EmailedLink;
 let linkTab: Page;
 
 catalogueEntry({
@@ -33,30 +24,11 @@ catalogueEntry({
   family: 'sign-in',
   description:
     'The user asks for a sign-in link by email and opens it in a new tab of the same browser. The user approves the sign-in there, and the tab that asked is signed in.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/magic-links',
+  docs: 'https://docs.usepassflow.com/guides/authentication/magic-links#how-it-works',
   config: { app, props: { PassflowFlow: { pathPrefix: '/web' } } },
   mocksFrom: ['passwordless-approval.helpers.ts', 'passwordless-device-approval.spec.ts', 'passwordless-waiting.spec.ts'],
   mocks: async (page, config) => {
-    decided = 'pending';
-    pendingPolls = 0;
-    await setupPasswordless(page, { magic: true });
-    await page.route(
-      (url) => url.pathname === '/auth/passwordless/start',
-      (route) => route.fulfill({ json: { challenge_id: 'approval-row', expires_at: expiresAt, match_code: MATCH_CODE } }),
-    );
-    await page.route(
-      (url) => url.pathname === '/auth/passwordless/status',
-      (route) => {
-        if (decided === 'pending') pendingPolls += 1;
-        return route.fulfill({
-          json: decided === 'approved' ? { status: 'approved', code: 'approved-authz-code' } : { status: 'pending' },
-        });
-      },
-    );
-    await page.route(
-      (url) => url.pathname === '/auth/pkce_exchange',
-      (route) => route.fulfill({ json: answer }),
-    );
+    link = await linkSignIn(page, answer);
     await serveApp(page, config.app);
   },
   steps: [
@@ -74,7 +46,7 @@ catalogueEntry({
         await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
         await page.getByRole('button', { name: 'Sign In with email link', exact: true }).click();
         await expectWaitingWithoutCode(page);
-        await expect.poll(() => pendingPolls).toBeGreaterThan(0);
+        await expect.poll(() => link.pendingPolls).toBeGreaterThan(0);
       },
     },
     {
@@ -82,22 +54,11 @@ catalogueEntry({
       run: async (page) => {
         linkTab = await page.context().newPage();
         await linkTab.emulateMedia({ reducedMotion: 'reduce' });
-        await setupPasswordless(linkTab, { magic: true });
-        await linkTab.route(
-          (url) => url.pathname === '/auth/passwordless/approval/info',
-          (route) => route.fulfill({ json: info() }),
-        );
-        await linkTab.route(
-          (url) => url.pathname === '/auth/passwordless/approval/decide',
-          (route) => {
-            decided = 'approved';
-            return route.fulfill({ json: { state: 'approved' } });
-          },
-        );
+        await linkApproval(linkTab, link);
         await serveApp(linkTab, app);
         await linkTab.goto(approvalUrl());
         await expect(linkTab.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
-        expect(decided).toBe('pending');
+        expect(link.approved).toBe(false);
         return linkTab;
       },
     },

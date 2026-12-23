@@ -1,12 +1,11 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { codeSignIn, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn } from '../../email-verification.helpers';
-import { expiresAt, OTP, setupPasswordless, successUrl, tokens } from '../../passwordless-approval.helpers';
+import { OTP, tokens } from '../../passwordless-approval.helpers';
 
 const answer = tokens();
-let starts: Record<string, unknown>[] = [];
-let completes: Record<string, unknown>[] = [];
+let sent: Awaited<ReturnType<typeof codeSignIn>>;
 
 catalogueEntry({
   id: 'signin-email-otp',
@@ -28,24 +27,7 @@ catalogueEntry({
   },
   mocksFrom: ['passwordless-approval.helpers.ts', 'validate.spec.ts', 'otp-screens-a11y.spec.ts'],
   mocks: async (page, config) => {
-    starts = [];
-    completes = [];
-    await setupPasswordless(page, { magic: false });
-    await page.route(
-      (url) => url.pathname === '/auth/passwordless/start',
-      (route) => {
-        starts.push(route.request().postDataJSON());
-        return route.fulfill({ json: { challenge_id: 'email-code-row', expires_at: expiresAt } });
-      },
-    );
-    // The start names no address, so the server answers with the app's first one from redirect_urls.
-    await page.route(
-      (url) => url.pathname === '/auth/passwordless/complete',
-      (route) => {
-        completes.push(route.request().postDataJSON());
-        return route.fulfill({ json: { ...answer, redirect_url: successUrl } });
-      },
-    );
+    sent = await codeSignIn(page, answer);
     await serveApp(page, config.app);
   },
   steps: [
@@ -63,7 +45,7 @@ catalogueEntry({
         await page.getByRole('button', { name: 'Sign In with email code', exact: true }).click();
         await expect(page.getByText('Verify your email', { exact: true })).toBeVisible();
         await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
-        expect(starts).toEqual([expect.objectContaining({ email: 'mailbox@example.com', challenge_type: 'otp' })]);
+        expect(sent.starts).toEqual([expect.objectContaining({ email: 'mailbox@example.com', challenge_type: 'otp' })]);
       },
     },
     {
@@ -71,7 +53,7 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially(OTP);
         await expectSignedIn(page, answer);
-        expect(completes).toEqual([expect.objectContaining({ challenge_id: 'email-code-row', otp: OTP })]);
+        expect(sent.completes).toEqual([expect.objectContaining({ challenge_id: 'code-row', otp: OTP })]);
       },
     },
   ],
