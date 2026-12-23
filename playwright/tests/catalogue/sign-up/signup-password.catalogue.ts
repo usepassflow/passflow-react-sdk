@@ -1,0 +1,56 @@
+import { serveApp } from '../../../catalogue/mocks';
+import { catalogueEntry } from '../../../catalogue/runner';
+import { expect } from '../../../fixture';
+import { expectSignedIn, password, tokens } from '../../email-verification.helpers';
+
+const answer = tokens();
+
+catalogueEntry({
+  id: 'signup-password',
+  title: 'Sign up with email and password',
+  surface: 'sdk',
+  family: 'sign-up',
+  description:
+    'A new user types an email and a password on the embedded sign-up form. The form lists the password rules. The account is created and the user is signed in.',
+  docs: 'https://docs.usepassflow.com/guides/authentication/sign-up',
+  config: {
+    app: {
+      auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
+      registration_allowed: true,
+    },
+    props: { PassflowFlow: { pathPrefix: '/web' } },
+  },
+  mocksFrom: ['signup.spec.ts', 'password-policy.spec.ts', 'email-verification.helpers.ts'],
+  mocks: async (page, config) => {
+    await page.route(
+      (url) => url.pathname === '/auth/register',
+      (route) => route.fulfill({ json: answer }),
+    );
+    await serveApp(page, config.app);
+  },
+  steps: [
+    {
+      title: 'Open the sign-up form',
+      run: async (page) => {
+        await page.goto('/web/signup');
+        await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+        await expect(page.getByText('At least 8 characters', { exact: true })).toBeVisible();
+      },
+    },
+    {
+      title: 'Type the email and password',
+      run: async (page) => {
+        await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
+        await page.getByLabel('Password', { exact: true }).fill(password);
+        await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toBeEnabled();
+      },
+    },
+    {
+      title: 'Sign up',
+      run: async (page) => {
+        await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
+        await expectSignedIn(page, answer);
+      },
+    },
+  ],
+});
