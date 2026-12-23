@@ -103,6 +103,7 @@ import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect'
 import { usePassflow } from '@/hooks/use-passflow';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
 import { registerUpgradeAuthInstance, upgradeAuthInstance } from '@/utils/upgrade-auth';
+import { sessionChangeOf } from '@/utils/upgrade-failure';
 import { heldUpgradeFactors, isMethodsReadUnsupported, UpgradeFactorsUnavailableError } from '@/utils/upgrade-held-factors';
 import { startStepUpRedirect, stepsUpByRedirect, UpgradeRedirectFailedError } from '@/utils/upgrade-redirect';
 
@@ -247,10 +248,6 @@ const codeStateOf = (sent: UpgradeCodeSent): UpgradeDialogCodeSent => ({
 });
 
 const asError = (value: unknown): Error => (value instanceof Error ? value : new Error(String(value)));
-
-/** The session change that ended a step-up: the failure itself, or what its prompt was rejected with. */
-const sessionChangeOf = (error: unknown): UpgradeSessionChangedError | undefined =>
-  [error, (error as { cause?: unknown } | null)?.cause].find((e) => e instanceof UpgradeSessionChangedError);
 
 const statedBar = (options?: UpgradeElevateOptions): AssuranceBar | undefined => {
   if (options === undefined) return undefined;

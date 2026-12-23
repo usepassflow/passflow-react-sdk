@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TwoFactorSetupForm } from '@/components/form/two-factor-setup';
 import { routes } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
@@ -30,8 +30,11 @@ const TwoFactorSetupFlowScreen: FC<TwoFactorSetupFlowProps> = ({
 
   // Handle initial verification requirement check
   // User must be in partial auth state (have tfa_token) to access setup
+  // Once per mount: the move can be a page load, and a repeated effect must not start another.
+  const left = useRef(false);
   useEffect(() => {
-    if (!passflow.isTwoFactorVerificationRequired()) {
+    if (!passflow.isTwoFactorVerificationRequired() && !left.current) {
+      left.current = true;
       // Not in partial auth state - redirect to sign-in
       if (passflow.hostedSession) {
         // This exit cannot loop: the form shows whatever session is live. Nothing is counted in the browser's storage.

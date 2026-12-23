@@ -98,7 +98,7 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
         setKeys((current) => [...current, key]);
         setPhase({ kind: 'ready', done: 'added' });
       } catch (error) {
-        setPhase(phaseAfter(bankLockFailureFrom(error)));
+        setPhase(phaseAfter(bankLockFailureFrom(error, passflow.hostedSession !== undefined)));
       }
     },
     [passflow, elevate],

@@ -50,6 +50,7 @@ import {
   getSignUpStrategies,
   getUrlErrors,
   isSignUpClosed,
+  leaveSearch,
   routeToSecondFactor,
   securityKeyIdentifierFrom,
   urlWithoutParentChallenge,
@@ -390,6 +391,9 @@ const SignUpFormScreen: FC<TSignUp> = ({
     },
   });
 
+  // On a page that judges the hosted session the link asks for the form: an older live session must not finish there.
+  const signInLinkSearch = judgesSession ? leaveSearch(searchSource.read()) : searchSource.read();
+
   // The application name set in the admin panel's Login Appearance.
   const appName = loginAppTheme?.application_name?.trim();
   const chrome: LoginScreenChrome = {
@@ -419,7 +423,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
             prompt: 'Already have an account?',
             label: 'Sign In',
             to: signInPath ?? routes.signin.path,
-            search: searchSource.read(),
+            search: signInLinkSearch,
           },
         }}
       />
@@ -489,7 +493,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
           prompt: 'Already have an account?',
           label: 'Sign In',
           to: signInPath ?? routes.signin.path,
-          search: searchSource.read(),
+          search: signInLinkSearch,
         },
         onPassword: (values) => {
           if (beginExplicit()) void handlePassword(values);

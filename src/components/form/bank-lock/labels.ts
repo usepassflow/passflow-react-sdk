@@ -8,6 +8,7 @@ import {
 } from '@passflow/core';
 import { twoFactorTryAgainMessage } from '@/utils/auth-error';
 import type { BankLockFailure } from '@/utils/bank-lock';
+import { personChangedMessage } from '@/utils/same-person';
 
 // The words of the two bank-lock pages. An id the tables do not know shows as itself.
 
@@ -250,6 +251,8 @@ export const bankLockFailureMessage = (failure: BankLockFailure): string => {
     case 'step_up':
     case 'step_up_elsewhere':
       return bankLockKeyStepUpMessage;
+    case 'person_changed':
+      return personChangedMessage;
     case 'error':
       return (failure.id !== null ? ERRORS[failure.id] : undefined) ?? twoFactorTryAgainMessage;
     default:

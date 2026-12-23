@@ -41,11 +41,11 @@ export const hostedEntry = (input: HostedEntryInput): HostedEntry => {
 
 /**
  * The search a step that was left keeps for the sign-in form, "?"-prefixed: with prompt=login, and without the attempt's
- * own identifier and error. An identifier left there would stand in for the one typed next.
+ * own identifier, error and reason. An identifier left there would stand in for the one typed next.
  */
 export const leaveSearch = (search: string): string => {
   const kept = new URLSearchParams(signInSearch(search));
-  for (const name of ['error', 'message', 'email', 'phone', 'username']) kept.delete(name);
+  for (const name of ['error', 'message', 'reason', 'email', 'phone', 'username']) kept.delete(name);
   return withPromptLogin(kept.toString());
 };
 

@@ -14,7 +14,8 @@ type UseHostedPageInput = {
 
 /**
  * The session the hosted login page was loaded with, read once per core instance. Nothing is read while a landing or
- * its next step is owed: an older session must not answer for the person who is signing in.
+ * its next step is owed: an older session must not answer for the person who is signing in. Ending or leaving a second
+ * factor clears the landing, and that new landing object runs the read that waited.
  */
 export const useHostedPage = ({
   enabled,
@@ -42,11 +43,12 @@ export const useHostedPage = ({
     const session = passflow.hostedSession;
     if (!reads || !session || readInstance.current === passflow) return;
     if (landing.kind !== 'none' && landing.kind !== 'signed-in') return;
+    if (passflow.isTwoFactorVerificationRequired()) return;
     readInstance.current = passflow;
-    // The instance that finished the landing has read the session already.
-    if (landing.kind === 'signed-in' && session.state.status !== 'loading') settle(session.state);
+    // An instance that finished a sign-in has read the session already.
+    if (session.state.status !== 'loading') settle(session.state);
     else read(session);
-  }, [passflow, reads, landing.kind, settle, read]);
+  }, [passflow, reads, landing, settle, read]);
 
   const retry = useCallback(() => {
     if (!reads || !passflow.hostedSession) return;

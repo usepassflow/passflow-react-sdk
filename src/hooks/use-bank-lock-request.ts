@@ -106,7 +106,7 @@ export const useBankLockRequest = (tenantId: string, requestId: string): UseBank
   // more. The failure stays on screen either way, and a failed read keeps the request that is shown.
   const failed = useCallback(
     async (error: unknown) => {
-      const failure = bankLockFailureFrom(error);
+      const failure = bankLockFailureFrom(error, passflow.hostedSession !== undefined);
       setPhase(phaseAfter(failure));
       if (failure.kind !== 'error' || failure.status === null || failure.status < 400 || failure.status >= 500) return;
       try {

@@ -82,9 +82,13 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
   const twoFactor = useTwoFactorChallenge({ relyingPartyId });
   const { challenge, offeredMethods } = twoFactor;
 
-  // This cannot loop: the sign-in screen sends the user back here only with a pending sign-in.
+  // This cannot loop: the sign-in screen sends the user back here only with a pending sign-in. Once per mount: the move
+  // can be a page load, and a repeated effect must not start another.
+  const left = useRef(false);
   useEffect(() => {
-    if (!pendingOnLanding) goToSignIn();
+    if (pendingOnLanding || left.current) return;
+    left.current = true;
+    goToSignIn();
   }, [pendingOnLanding, goToSignIn]);
 
   // The held challenge is a refused first code's: no code is pending under it, so it cannot be answered or gone back to.
