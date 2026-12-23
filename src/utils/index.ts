@@ -115,6 +115,7 @@ export {
   securityKeyIdentifierFrom,
   securityKeysSettingOf,
 } from './security-keys';
+export { sentCodeDigits } from './sent-code-digits';
 export { TwoFactorLoopPrevention } from './two-factor-loop-prevention';
 export { undefinedOnCatch } from './undefined-on-catch';
 export {

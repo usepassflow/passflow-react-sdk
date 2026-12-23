@@ -6,6 +6,7 @@ import type { TwoFactorError } from '@/types/two-factor-errors';
 import {
   getUserFriendlyErrorMessage,
   isTerminalTwoFactorError,
+  sentCodeDigits,
   twoFactorBackToSignInLabel,
   twoFactorCodeExpiredNoResendMessage,
   twoFactorCodeExpiredUseAnotherWayMessage,
@@ -18,9 +19,6 @@ import {
 } from '@/utils';
 
 import '@/styles/index.css';
-
-/** Emailed and texted codes carry no length in the challenge, so they are six digits. */
-const SENT_CODE_DIGITS = 6;
 
 export type TwoFactorSentCodeFormProps = {
   /** What `useTwoFactorChallenge` returned; its current challenge is the emailed or texted code. */
@@ -83,6 +81,7 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
   const [trustDevice, setTrustDevice] = useState(false);
   const errorType = errorDetails?.type;
   const challengeId = challenge?.challenge_id;
+  const digits = sentCodeDigits(challenge?.code_digits);
 
   // The server's wait after a refused send, until a new code goes out. Each refusal restarts the countdown from it.
   const [limit, setLimit] = useState<{ refusal: TwoFactorError; seconds: number; count: number } | null>(null);
@@ -119,7 +118,7 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
   const handleCodeChange = (value: string) => {
     if (errorDetails) clearError();
     setCode(value);
-    if (value.length === SENT_CODE_DIGITS) void submit(value);
+    if (value.length === digits) void submit(value);
   };
 
   const locked = isTerminalTwoFactorError(errorType);
@@ -142,7 +141,7 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
       chrome={{ ...appChrome, title, subtitle: texted ? 'Enter the code we texted you' : 'Enter the code we emailed you' }}
       state={{
         kind: 'two-factor-code',
-        factor: { type: 'sent', digits: SENT_CODE_DIGITS },
+        factor: { type: 'sent', digits },
         label: 'Verification code',
         code,
         account: accountHint ? { prompt: twoFactorSigningInAsLabel, hint: accountHint } : undefined,
@@ -152,7 +151,7 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
             : { label: trustDeviceLabel, checked: trustDevice, onChange: setTrustDevice },
         note: twoFactorCodeSentNote(challenge?.code_sent_to, challenge?.expires_in_minutes),
         busy: isLoading,
-        canSubmit: code.length === SENT_CODE_DIGITS,
+        canSubmit: code.length === digits,
         locked,
         alert,
         submitLabel: 'Verify',

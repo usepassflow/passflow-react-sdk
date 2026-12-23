@@ -11,6 +11,8 @@ const boxed = [
   { id: 'challenge-eight-digit-authenticator', factor: 'eight-digit authenticator app', digits: 8 },
   { id: 'challenge-code-sent', factor: 'emailed code', digits: 6 },
   { id: 'challenge-code-sent-no-address', factor: 'texted code', digits: 6 },
+  { id: 'challenge-code-sent-eight-digits', factor: 'eight-digit emailed code', digits: 8 },
+  { id: 'challenge-code-sent-four-digits', factor: 'four-digit texted code', digits: 4 },
 ] as const;
 
 const themes: readonly Theme[] = ['light', 'dark'];

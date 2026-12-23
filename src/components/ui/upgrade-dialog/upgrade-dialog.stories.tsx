@@ -25,7 +25,7 @@ const handlers = {
   onContinue: fn(),
 };
 
-/** An authenticator code whose length the server gave: one box per digit. */
+/** A code whose length the server gave: one box per digit. */
 const digitBoxes = (digits: number): UpgradeFactorCodeContract => ({
   entry: 'boxes',
   maxLength: digits,
@@ -188,6 +188,21 @@ export const ChallengeFactorNotRegistered: Story = {
 /** An emailed code: where it went, under the field, and the way to ask for a new one under Verify. */
 export const ChallengeCodeSent: Story = {
   args: story(emailCodeChallenge({ codeNotice: { kind: 'sent', sentTo: maskedEmail } })),
+};
+
+/** An app that sends eight-digit codes: one box per digit. */
+export const ChallengeCodeSentEightDigits: Story = {
+  args: story(
+    emailCodeChallenge({
+      factors: [{ ...emailCode, code: digitBoxes(8) }, totp],
+      codeNotice: { kind: 'sent', sentTo: maskedEmail },
+    }),
+  ),
+};
+
+/** An app that sends four-digit codes. */
+export const ChallengeCodeSentFourDigits: Story = {
+  args: story(smsCodeChallenge({ factors: [{ ...smsCode, code: digitBoxes(4) }, totp], codeNotice: { kind: 'sent' } })),
 };
 
 /** A texted code the server gave no address for: the line says only that it was sent. */

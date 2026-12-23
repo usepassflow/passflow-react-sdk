@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { FieldOtp, LoginAccountHint } from '@/components/ui';
 import { usePassflow } from '@/hooks/use-passflow';
 import { useTwoFactorChallenge } from '@/hooks/use-two-factor-challenge';
-import { twoFactorSigningInAsLabel } from '@/utils';
+import { sentCodeDigits, twoFactorSigningInAsLabel } from '@/utils';
 import { MethodSelector } from './method-selector';
 
 type TwoFactorChallengeProps = {
@@ -82,8 +82,8 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
     await switchMethod(method);
   };
 
-  // Email and SMS codes carry no length in the challenge, so they stay at six.
-  const codeLength = (selectedMethod || challenge?.method) === 'totp' ? passflow.getTotpDigits() : 6;
+  const codeLength =
+    (selectedMethod || challenge?.method) === 'totp' ? passflow.getTotpDigits() : sentCodeDigits(challenge?.code_digits);
 
   // A form that is gone must not submit a code typed just before it left.
   const autoSubmitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

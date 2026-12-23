@@ -81,6 +81,16 @@ export const TextCodeSent: Story = {
   },
 };
 
+/** An app that sends eight-digit codes: one box per digit. */
+export const EightDigitCode: Story = {
+  args: { chrome: emailChrome, state: sentCode({ factor: { type: 'sent', digits: 8 } }) },
+};
+
+/** An app that sends four-digit codes. */
+export const FourDigitCode: Story = {
+  args: { chrome: textChrome, state: sentCode({ factor: { type: 'sent', digits: 4 } }) },
+};
+
 /** A wrong code marks the field invalid; the resend stays. */
 export const WrongCode: Story = {
   args: { chrome: emailChrome, state: sentCode({ alert: { message: twoFactorWrongSentCodeMessage, tone: 'error' } }) },

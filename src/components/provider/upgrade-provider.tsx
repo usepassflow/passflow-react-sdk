@@ -244,6 +244,7 @@ const sendsCode = (factor: UpgradeFactor): boolean => factor.requiresPrepare && 
 const codeStateOf = (sent: UpgradeCodeSent): UpgradeDialogCodeSent => ({
   factor: sent.factor,
   sentTo: sent.codeSentTo,
+  digits: sent.codeDigits,
   phase: sent.resent ? 'resent' : 'sent',
 });
 
@@ -767,9 +768,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       (sent) => {
         if (requestRef.current !== request) return;
         setCodeState((current) =>
-          current?.factor === factor
-            ? { factor, sentTo: sent.codeSentTo, phase: sent.resent ? 'resent' : 'unchanged' }
-            : current,
+          current?.factor === factor ? { ...codeStateOf(sent), phase: sent.resent ? 'resent' : 'unchanged' } : current,
         );
       },
       (error: unknown) => {
