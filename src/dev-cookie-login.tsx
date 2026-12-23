@@ -43,6 +43,11 @@ const SignedIn: FC<PropsWithChildren> = ({ children }) => {
         <Button size='big' variant='primary' type='button' onClick={retrySession}>
           Try again
         </Button>
+        {sessionError.status === 403 ? (
+          <Button size='big' variant='clean' type='button' onClick={signIn}>
+            Sign in again
+          </Button>
+        ) : null}
       </>
     );
   }

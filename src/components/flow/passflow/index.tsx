@@ -23,6 +23,7 @@ import {
   PassflowContext,
   SearchContext,
   type SearchSource,
+  useSearchSource,
 } from '@/context';
 import '@/styles/index.css';
 import { ErrorComponent } from '@/components/error';
@@ -40,6 +41,7 @@ import {
   inAppPath,
   judgeTarget,
   passwordlessSignInFailedMessage,
+  withPromptLogin,
 } from '@/utils';
 import {
   createBrowserHistory,
@@ -184,6 +186,13 @@ const HostedEntryScreen: FC<{ entry: Exclude<HostedEntry, 'form'>; signInPath: s
   const hosted = useContext(PassflowContext)?.hosted;
   const leaveStep = useLeaveStep(signInPath);
   const retry = () => hosted?.retry();
+  const searchSource = useSearchSource();
+  // The code is gone from the address. After a reload or Back the form must show, not the end of an older live session.
+  useEffect(() => {
+    const search = searchSource.read();
+    if (entry !== 'landing-failed' || new URLSearchParams(search).get('prompt') === 'login') return;
+    searchSource.write(withPromptLogin(search), { replace: true });
+  }, [entry, searchSource]);
 
   switch (entry) {
     case 'pending':

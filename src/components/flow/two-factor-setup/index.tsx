@@ -30,10 +30,10 @@ const TwoFactorSetupFlowScreen: FC<TwoFactorSetupFlowProps> = ({
 
   // Handle initial verification requirement check
   // User must be in partial auth state (have tfa_token) to access setup
-  // Once per mount: the move can be a page load, and a repeated effect must not start another.
+  // On the hosted login page once per mount: the move is a page load, and a repeated effect must not start another.
   const left = useRef(false);
   useEffect(() => {
-    if (!passflow.isTwoFactorVerificationRequired() && !left.current) {
+    if (!passflow.isTwoFactorVerificationRequired() && !(passflow.hostedSession && left.current)) {
       left.current = true;
       // Not in partial auth state - redirect to sign-in
       if (passflow.hostedSession) {

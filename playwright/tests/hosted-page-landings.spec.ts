@@ -3,8 +3,8 @@ import { expect, test } from '../fixture';
 import { appOrigin, jwt } from './email-verification.helpers';
 import { statePath } from './enrollment-contract.helpers';
 import {
-  address, app, exchangePath, expectFactor, expectPrompt, expectSignedIn, factor, formSelector, hold,
-  infoPath, invite, mailed, mockHosted, mount, verifyFactor, watchFor,
+  address, app, exchangePath, expectFactor, expectForm, expectNoDeparture, expectPrompt, expectSignedIn, factor,
+  formSelector, hold, infoPath, invite, mailed, mockHosted, mount, own, verifyFactor, watchFor,
 } from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 
@@ -109,6 +109,45 @@ test('a return code from another tab offers a fresh login without an exchange', 
   expect(server.requests(exchangePath)).toHaveLength(0);
   expect(server.requests('/oidc/token')).toHaveLength(0);
 });
+
+// REQ-landing, REQ-prompt
+for (const exit of ['reload', 'Sign in again then browser Back']) {
+  test(`${exit} after a failed return never resumes an older account`, async ({ page }) => {
+    const server = await mockHosted(page, { pkce: true, account: 'previous-person' });
+    const noSuccess = await watchFor(page, '[data-testid="signed-in"]');
+    const popups: Page[] = [];
+    page.on('popup', (popup) => popups.push(popup));
+
+    // A valid target makes an accidental completion observable even without a success screen.
+    await page.goto(address('/signin', { ...returned, redirectto: own }));
+    await expectFailure(page);
+    await expect(page).toHaveURL((url) => url.searchParams.get('prompt') === 'login');
+    await expect(page.getByTestId('landing-failed')).toBeVisible();
+
+    if (exit === 'reload') {
+      await page.reload();
+    } else {
+      await page.getByRole('button', { name: 'Sign in again', exact: true }).click();
+      await expectPrompt(page);
+      await page.goBack();
+    }
+
+    const failure = page.getByTestId('landing-failed');
+    await expect(failure.or(page.getByLabel('Email', { exact: true }))).toBeVisible({ timeout: 20_000 });
+    if (await failure.isVisible()) await expectFailure(page);
+    else await expectForm(page);
+    await expectClean(page);
+    await expect(page.getByText("You're signed in", { exact: true })).toHaveCount(0);
+    await expectNoDeparture(page, server);
+    await noSuccess();
+    expect(server.requests(exchangePath)).toHaveLength(0);
+    for (const visit of server.visits()) {
+      const { origin, pathname } = new URL(visit);
+      expect(origin + pathname).toBe(appOrigin + mount + '/signin');
+    }
+    expect(popups).toHaveLength(0);
+  });
+}
 
 // REQ-order, REQ-landing
 test('a factor wins over an invitation and an older account', async ({ page }) => {

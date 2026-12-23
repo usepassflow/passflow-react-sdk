@@ -11,8 +11,8 @@ Needs `@passflow/core` 0.56.0-rc.3 (pinned exactly).
 - **`hostedSession` on `PassflowProvider`, for the login page that the Passflow server itself serves.** The browser session is an HttpOnly cookie and React holds no tokens. It needs a Passflow server with the hosted session routes. Do not set it in a normal app; without it this mode is off. See "Hosted login page" in the README.
 - **`useAuth()` returns `isSessionLoading`, `sessionError` and `retrySession`.** A page of your own uses them to wait for the session and to offer "Try again". Without `hostedSession` they are `false`, `undefined` and a function that does nothing.
 - **In this mode a sign-in ends only at a checked address.** That is the address of an invitation or password reset the server accepted, else a page of the login page's own. For any other address the person sees "Start the sign-in from the app".
-- **In this mode a signed-in person does not see the form again.** `prompt=login` in the URL shows it anyway.
-- **In this mode, joining a workspace and turning sign-in approvals on or off first check that the same person is still signed in.** If not, nothing is sent and the page says "Your sign-in changed or could not be checked. Reopen this page."
+- **In this mode a signed-in person does not see the form again.** `prompt=login` in the URL shows it anyway, except over an address that is not allowed or a sign-in that is just coming back.
+- **In this mode, joining a workspace and turning sign-in approvals on or off first check that the same person is still signed in.** If not, nothing is sent. If the person changed or the session could not be read, the page says "Your sign-in changed or could not be checked. Reopen this page." If the session has ended, the page goes to sign-in.
 - `useSignInEnding` has two new endings, `start-from-app` and `session-error`. Only this mode uses them.
 
 ### Fixed

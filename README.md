@@ -368,6 +368,8 @@ import { BankLockKeysPage, PassflowFlow, PassflowProvider, SignOutFlow, useAuth,
 
 const openSignIn = () => {
   const search = new URLSearchParams({ prompt: 'login', redirectto: window.location.href });
+  const appId = new URLSearchParams(window.location.search).get('appid');
+  if (appId) search.set('appid', appId);
   window.location.assign(`/web/signin?${search}`);
 };
 
@@ -379,7 +381,15 @@ const WithSession: FC<PropsWithChildren> = ({ children }) => {
 
   if (opened && !signedOut) return children;
   if (isSessionLoading) return <p>Checking your session</p>;
-  if (sessionError) return <button onClick={retrySession}>{sessionError.message} Try again</button>;
+  if (sessionError) {
+    return (
+      <>
+        <p>{sessionError.message}</p>
+        <button onClick={retrySession}>Try again</button>
+        {sessionError.status === 403 && <button onClick={openSignIn}>Sign in again</button>}
+      </>
+    );
+  }
   return <button onClick={openSignIn}>Sign in</button>;
 };
 
@@ -418,13 +428,14 @@ export const LoginPage = () => (
 
 The app's default redirect is not used, and nothing is added to the address.
 
-**`prompt=login`.** A signed-in person who opens the sign-in page goes straight to the end above, or to the invitation when the URL carries one. Add `prompt=login` to the URL to show the form anyway. The flow adds it itself when someone leaves an unfinished step, so that an older session does not finish that sign-in.
+**`prompt=login`.** A signed-in person who opens the sign-in page goes straight to the end above, or to the invitation when the URL carries one. Add `prompt=login` to the URL to show the form anyway. It does not override an address that is not allowed ("Start the sign-in from the app") or a sign-in that is just coming back to this page. The flow adds it itself when a sign-in fails on its way back or someone leaves an unfinished step, so that an older session does not finish that sign-in.
 
 **Pages of your own.** `PassflowFlow` waits for the session where it needs to. Your own pages, such as bank lock and push enrolment, must wait themselves, as `WithSession` does:
 
 - While `isSessionLoading` is true, nobody knows yet whether the person is signed in. Do not send them to sign-in.
-- `sessionError` means the session could not be read, not that the person is signed out. Show its message and a button that calls `retrySession`.
+- `sessionError` means the session could not be read, not that the person is signed out. Show its message and a button that calls `retrySession`. On a 403 the server refuses this session, so trying again does not help: also show "Sign in again", which opens the sign-in page with `prompt=login`.
 - After the first good read, keep the page mounted, also when a later read fails. Otherwise the person loses what the page was showing.
+- Do not use `code` as a query parameter of your own page. The provider takes it for a returning sign-in and does not read the session.
 
 **`upgrade.onSignInRequired`.** Pass it when a page has no `PassflowFlow`. The provider calls it when the session ends, or when only a new sign-in can meet a [step-up](#step-up). Without it the provider opens the flow's sign-in page, and on a page without a flow it does not know the prefix and opens `/signin`.
 

@@ -82,14 +82,15 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
   const twoFactor = useTwoFactorChallenge({ relyingPartyId });
   const { challenge, offeredMethods } = twoFactor;
 
-  // This cannot loop: the sign-in screen sends the user back here only with a pending sign-in. Once per mount: the move
-  // can be a page load, and a repeated effect must not start another.
+  // This cannot loop: the sign-in screen sends the user back here only with a pending sign-in. On the hosted login page
+  // once per mount: the move is a page load, and a repeated effect must not start another. Any other flow may register
+  // its own router after the first run, so there the repeat makes the move.
   const left = useRef(false);
   useEffect(() => {
-    if (pendingOnLanding || left.current) return;
+    if (pendingOnLanding || (passflow.hostedSession && left.current)) return;
     left.current = true;
     goToSignIn();
-  }, [pendingOnLanding, goToSignIn]);
+  }, [passflow, pendingOnLanding, goToSignIn]);
 
   // The held challenge is a refused first code's: no code is pending under it, so it cannot be answered or gone back to.
   const [noCodePending, setNoCodePending] = useState(false);
