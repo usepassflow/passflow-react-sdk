@@ -79,7 +79,8 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
 
       const refetchResponse = (await refetch(payload, type)) as PassflowPasswordlessResponse;
       if (refetchResponse) {
-        set({ challenge_id: refetchResponse.challenge_id });
+        // Not a new history entry: Back must still lead to the form that asked for the code.
+        set({ challenge_id: refetchResponse.challenge_id }, { replace: true });
       } else {
         setParamsError('Something went wrong. Please try again later.');
       }
@@ -112,7 +113,12 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
-  const onClickNavigateBack = () => navigate({ to: signUpPath });
+  // Sign-in and sign-up both lead here, and the page before this one is the form the user filled in. A flow that keeps its
+  // location in memory is not in the browser's history, where Back would leave the app's page.
+  const onClickNavigateBack = () => {
+    if (challengeId && window.location.href.includes(challengeId)) window.history.back();
+    else navigate({ to: signUpPath });
+  };
 
   return (
     <Wrapper
