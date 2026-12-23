@@ -6,6 +6,44 @@ import { defineConfig, devices } from '@playwright/test';
  */
 // require('dotenv').config();
 
+const demoServer = {
+  command:
+    'pnpm exec vite build --config playwright/demo.vite.config.ts --mode development --logLevel warn && pnpm exec vite preview --config playwright/demo.vite.config.ts --port 5173 --strictPort',
+  cwd: process.cwd(),
+  env: { NODE_ENV: 'development' },
+  url: 'http://localhost:5173',
+  reuseExistingServer: false,
+  timeout: 120_000,
+};
+
+const storybookServer = {
+  // The built catalog: a cold dev Storybook transforms modules while tests wait for
+  // them, and can reload a page under a test. Never 6006 or 6007: another project on
+  // this machine serves its own Storybook on those ports. 6107 belongs to this package alone.
+  command: 'pnpm build-storybook --quiet && pnpm exec vite preview --outDir storybook-static --port 6107 --strictPort',
+  cwd: process.cwd(),
+  url: 'http://localhost:6107',
+  reuseExistingServer: false,
+  timeout: 120_000,
+};
+
+const chromiumProject = {
+  name: 'chromium',
+  testIgnore: '**/catalogue/**',
+  use: { ...devices['Desktop Chrome'] },
+};
+
+/* The UI flow catalogue: see playwright/catalogue/README.md. */
+const catalogueProject = {
+  name: 'catalogue',
+  testDir: './tests/catalogue',
+  testMatch: /\.catalogue\.ts$/,
+  use: { ...devices['Desktop Chrome'], locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } },
+};
+
+/* `pnpm catalogue` opens only catalogue entries, which never use Storybook: skip its build and hide the specs that need it. */
+const catalogueOnly = Boolean(process.env.CATALOGUE_ONLY);
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -33,64 +71,9 @@ export default defineConfig({
   },
 
   /* Configure projects for major browsers */
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-
-    // {
-    //   name: 'firefox',
-    //   use: { ...devices['Desktop Firefox'] },
-    // },
-
-    // {
-    //   name: 'webkit',
-    //   use: { ...devices['Desktop Safari'] },
-    // },
-
-    /* Test against mobile viewports. */
-    // {
-    //   name: 'Mobile Chrome',
-    //   use: { ...devices['Pixel 5'] },
-    // },
-    // {
-    //   name: 'Mobile Safari',
-    //   use: { ...devices['iPhone 12'] },
-    // },
-
-    /* Test against branded browsers. */
-    // {
-    //   name: 'Microsoft Edge',
-    //   use: { ...devices['Desktop Edge'], channel: 'msedge' },
-    // },
-    // {
-    //   name: 'Google Chrome',
-    //   use: { ...devices['Desktop Chrome'], channel: 'chrome' },
-    // },
-  ],
+  projects: catalogueOnly ? [catalogueProject] : [chromiumProject, catalogueProject],
 
   /* Run the demo app and the component catalog for UI tests. Every run starts its own
    * servers, so a port held by another process fails the run instead of being tested. */
-  webServer: [
-    {
-      command:
-        'pnpm exec vite build --config playwright/demo.vite.config.ts --mode development --logLevel warn && pnpm exec vite preview --config playwright/demo.vite.config.ts --port 5173 --strictPort',
-      cwd: process.cwd(),
-      env: { NODE_ENV: 'development' },
-      url: 'http://localhost:5173',
-      reuseExistingServer: false,
-      timeout: 120_000,
-    },
-    {
-      // The built catalog: a cold dev Storybook transforms modules while tests wait for
-      // them, and can reload a page under a test. Never 6006 or 6007: another project on
-      // this machine serves its own Storybook on those ports. 6107 belongs to this package alone.
-      command: 'pnpm build-storybook --quiet && pnpm exec vite preview --outDir storybook-static --port 6107 --strictPort',
-      cwd: process.cwd(),
-      url: 'http://localhost:6107',
-      reuseExistingServer: false,
-      timeout: 120_000,
-    },
-  ],
+  webServer: catalogueOnly ? [demoServer] : [demoServer, storybookServer],
 });
