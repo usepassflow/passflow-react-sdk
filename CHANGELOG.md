@@ -2,6 +2,21 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## Unreleased
+
+### Changed
+
+- **An approver who refuses a held change sees Reject.** On `BankLockRequestPage` the button and its confirmation say **Reject** for an approver. The person who asked for the change still sees **Withdraw**.
+- **The invitation text on sign-in and sign-up says what happens.** It reads "Signing in accepts the invitation." or "Creating your account accepts the invitation." Before, it promised an invitation page that does not follow.
+- **A sign-up without an invitation, on an app that needs one, says "You need an invitation to create an account in this app."** Before, it showed the general error.
+
+### Fixed
+
+- **The email or phone button on the code screen goes back to the form that asked for the code.** Opened directly, with no form behind it, the screen goes to sign-in. `VerifyChallengeOTP` used on its own takes `signInPath` for that and falls back to `signUpPath`. The hosted login page (`hostedSession`) is unchanged.
+- **The label of the "email or username" field on Forgot password focuses its field.**
+- **`FieldPhone` takes a whole number that is pasted or filled in at once,** with or without the leading `+`, and picks its country.
+- **`FieldPhone` calls your `onPaste` first,** and leaves the field alone when you prevent the default. `onChange` always gets a real event.
+
 ## [0.61.0-rc.4] - 2026-12-24
 
 Needs `@passflow/core` 0.56.0-rc.3 (pinned exactly).
