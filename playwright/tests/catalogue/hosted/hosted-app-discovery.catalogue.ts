@@ -1,0 +1,56 @@
+import { serveApp } from '../../../catalogue/mocks';
+import { catalogueEntry } from '../../../catalogue/runner';
+import { expect } from '../../../fixture';
+import { password, tokens } from '../../email-verification.helpers';
+import { DEFAULT_LOGIN_APP, installDiscovery, SIGNED_IN } from '../../hosted-landing.helpers';
+
+catalogueEntry({
+  id: 'hosted-app-discovery',
+  title: 'Hosted login with no app id (default app)',
+  surface: 'hosted',
+  family: 'hosted',
+  description:
+    'The sign-in page is opened with no app id on its address. The page asks the server for the default login app and signs the user in to it.',
+  docs: 'https://docs.usepassflow.com/reference/configuration/settings#login_web_app',
+  config: {
+    server: { login_web_app: { default: { app_id: '<app-id>', scopes: ['openid'] } } },
+    url: '<server>/web/signin',
+  },
+  mocksFrom: ['hosted-landing.helpers.ts', 'hosted-login-landing.spec.ts', 'email-verification.helpers.ts'],
+  mocks: async (page, config) => {
+    await page.route(
+      (url) => url.pathname === '/auth/login',
+      (route) => route.fulfill({ json: tokens() }),
+    );
+    await installDiscovery(page);
+    await serveApp(page, config.app, { defaults: {} });
+  },
+  steps: [
+    {
+      title: 'Open the sign-in page with no app id',
+      run: async (page) => {
+        const appSettings = page.waitForRequest((request) => new URL(request.url()).pathname === '/app/settings');
+        await page.goto('/hosted/signin');
+        await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+        expect((await appSettings).headers()['x-passflow-clientid']).toBe(DEFAULT_LOGIN_APP);
+      },
+    },
+    {
+      title: 'Type the email and password',
+      run: async (page) => {
+        await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
+        await page.getByLabel('Password', { exact: true }).fill(password);
+        await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeEnabled();
+      },
+    },
+    {
+      title: 'Sign in to the default app',
+      run: async (page) => {
+        const login = page.waitForRequest((request) => new URL(request.url()).pathname === '/auth/login');
+        await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+        expect((await login).headers()['x-passflow-clientid']).toBe(DEFAULT_LOGIN_APP);
+        await expect(page.getByRole('heading', { name: SIGNED_IN })).toBeVisible();
+      },
+    },
+  ],
+});

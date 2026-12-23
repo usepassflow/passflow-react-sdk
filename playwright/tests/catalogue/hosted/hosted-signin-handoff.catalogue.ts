@@ -1,0 +1,77 @@
+import { serveApp } from '../../../catalogue/mocks';
+import { catalogueEntry } from '../../../catalogue/runner';
+import { expect } from '../../../fixture';
+import { password, tokens } from '../../email-verification.helpers';
+
+const callback = 'https://app.example/callback';
+const answer = tokens();
+let checked: unknown[] = [];
+
+catalogueEntry({
+  id: 'hosted-signin-handoff',
+  title: 'Hosted login: sign in and return to the app',
+  surface: 'hosted',
+  family: 'hosted',
+  description:
+    'An app sends the user to the hosted login with its return address and a state. After the sign-in the server checks the address, and the browser goes back to the app with the tokens and the state after the #.',
+  docs: 'https://docs.usepassflow.com/get-started/walkthroughs/hosted-sign-in#part-2-the-address-passflow-returns-to',
+  config: {
+    app: { pkce_enabled: false, redirect_urls: [callback] },
+    url: `<server>/web/signin?appid=<app-id>&redirectto=${callback}&scopes=openid,profile&state=<state>`,
+  },
+  mocksFrom: ['hosted-login-landing.spec.ts', 'email-verification.helpers.ts'],
+  mocks: async (page, config) => {
+    checked = [];
+    await page.route(
+      (url) => url.pathname === '/auth/login',
+      (route) => route.fulfill({ json: answer }),
+    );
+    await page.route(
+      (url) => url.pathname === '/auth/redirect/check',
+      (route) => {
+        const { redirect_url } = route.request().postDataJSON();
+        checked.push(redirect_url);
+        return route.fulfill({ json: { redirect_url } });
+      },
+    );
+    await page.route(`${callback}**`, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>App callback</h1>' }));
+    await serveApp(page, config.app);
+  },
+  steps: [
+    {
+      title: 'Open the sign-in link from the app',
+      run: async (page) => {
+        const query = new URLSearchParams({
+          appid: 'test_app_id',
+          redirectto: callback,
+          scopes: 'openid,profile',
+          state: 'catalogue-state',
+        });
+        await page.goto(`/hosted/signin?${query}`);
+        await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+      },
+    },
+    {
+      title: 'Type the email and password',
+      run: async (page) => {
+        await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
+        await page.getByLabel('Password', { exact: true }).fill(password);
+        await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeEnabled();
+        expect(checked).toEqual([]);
+      },
+    },
+    {
+      title: 'Sign in and return to the app',
+      run: async (page) => {
+        await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'App callback' })).toBeVisible();
+        const landed = new URL(page.url());
+        const fragment = new URLSearchParams(landed.hash.slice(1));
+        expect(landed.origin + landed.pathname).toBe(callback);
+        expect(fragment.get('state')).toBe('catalogue-state');
+        expect(fragment.get('access_token')).toBe(answer.access_token);
+        expect(checked).toEqual([callback]);
+      },
+    },
+  ],
+});
