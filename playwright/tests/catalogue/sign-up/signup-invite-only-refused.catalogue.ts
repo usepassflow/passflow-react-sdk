@@ -9,7 +9,7 @@ catalogueEntry({
   surface: 'sdk',
   family: 'sign-up',
   description:
-    'The app takes invited people only. The sign-up form still shows, the server refuses a sign-up with no invitation, and the form shows a general message that does not name the reason.',
+    'The app takes invited people only. The sign-up form still shows, the server refuses a sign-up with no invitation, and the form says that an invitation is needed.',
   docs: 'https://docs.usepassflow.com/guides/apps/registration-policy#close-sign-up-or-make-it-invite-only',
   config: {
     app: {
@@ -56,9 +56,7 @@ catalogueEntry({
       title: 'Sign up and get refused',
       run: async (page) => {
         await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
-        await expect(page.getByRole('alert')).toHaveText(
-          "We couldn't create your account. Check the information you entered and try again.",
-        );
+        await expect(page.getByRole('alert')).toHaveText('You need an invitation to create an account in this app.');
         expect(new URL(page.url()).pathname).toBe('/web/signup');
       },
     },

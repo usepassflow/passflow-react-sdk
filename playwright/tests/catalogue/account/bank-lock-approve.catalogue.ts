@@ -69,6 +69,7 @@ catalogueEntry({
         await expect(region.getByText('Waiting for signatures', { exact: true })).toBeVisible();
         await expect(region.getByTestId('bank-lock-hash')).toHaveText(requestHash);
         await expect(button(region, 'Sign with security key')).toBeEnabled();
+        await expect(button(region, 'Reject')).toBeEnabled();
       },
     },
     {

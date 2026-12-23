@@ -11,11 +11,12 @@ type InvitationAuthChrome = {
 const authAction = {
   'sign-in': {
     title: 'Sign in',
-    completion: 'sign in',
+    next: "After you sign in, you'll continue to the invitation.",
   },
   'sign-up': {
     title: 'Create your account',
-    completion: 'create your account',
+    // The sign-up carries the invitation, so no invitation page follows it.
+    next: 'Creating your account accepts the invitation.',
   },
 } as const;
 
@@ -32,8 +33,6 @@ export const getInvitationAuthChrome = (
 
   return {
     title: tenantName ? `${action.title} to join ${tenantName}.` : `${action.title} to continue your invitation.`,
-    subtitle: inviterName
-      ? `${inviterName} invited you. After you ${action.completion}, you'll continue to the invitation.`
-      : `After you ${action.completion}, you'll continue to the invitation.`,
+    subtitle: inviterName ? `${inviterName} invited you. ${action.next}` : action.next,
   };
 };

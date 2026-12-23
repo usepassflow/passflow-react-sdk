@@ -21,6 +21,7 @@ const CHANGE = 'tenant.delete\n{\n  "tenant_id": "T"\n}';
 const APPROVAL_URL = 'https://auth.example.com/web/bank-lock?appid=D&tenant_id=T&request_id=R';
 const VETO_QUESTION = 'Veto this change? It will never run.';
 const WITHDRAW_QUESTION = 'Withdraw this request? It will never run.';
+const REJECT_QUESTION = 'Reject this request? It will never run.';
 const SIGN_LABEL = 'Sign with security key';
 
 const askedBy: BankLockDetailRow = { label: 'Asked by', value: 'owner@x.test' };
@@ -32,6 +33,7 @@ const signedByTwo: BankLockDetailRow = { label: 'Signed by', value: 'a@x.test, b
 const sign = { label: SIGN_LABEL, onClick: onSign };
 const veto = { label: 'Veto', onClick: onVeto };
 const withdraw = { label: 'Withdraw', onClick: onWithdraw };
+const reject = { label: 'Reject', onClick: onWithdraw };
 
 const request = (overrides: Partial<RequestState> = {}): BankLockRequestViewProps => ({
   title,
@@ -154,7 +156,7 @@ export const NotConfigured: Story = {
   },
 };
 
-/** A new request the viewer can sign and withdraw. Each button reports its press. */
+/** A new request the viewer asked for: they can sign and withdraw it. Each button reports its press. */
 export const Created: Story = {
   args: request({ sign, withdraw }),
   play: async ({ canvasElement }) => {
@@ -169,6 +171,17 @@ export const Created: Story = {
     await userEvent.click(canvas.getByRole('button', { name: SIGN_LABEL }));
     await expect(onSign).toHaveBeenCalledTimes(1);
     await userEvent.click(canvas.getByRole('button', { name: 'Withdraw' }));
+    await expect(onWithdraw).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** A new request someone else asked for: the approver can sign or reject it. */
+export const CreatedForApprover: Story = {
+  args: request({ sign, withdraw: reject }),
+  play: async ({ canvasElement }) => {
+    const canvas = await expectFrame(canvasElement, 'request');
+    await expect(canvas.queryByRole('button', { name: 'Withdraw' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Reject' }));
     await expect(onWithdraw).toHaveBeenCalledTimes(1);
   },
 };
@@ -410,6 +423,16 @@ export const WithdrawBusy: Story = {
     const group = canvas.getByRole('group', { name: WITHDRAW_QUESTION });
     await expect(within(group).getByRole('button', { name: 'Withdraw' })).toHaveAttribute('aria-busy', 'true');
     await expect(within(group).getByRole('button', { name: 'Back' })).toBeDisabled();
+  },
+};
+
+/** An approver's rejection waits for confirmation. */
+export const RejectConfirm: Story = {
+  args: confirm(REJECT_QUESTION, 'Reject'),
+  play: async ({ canvasElement }) => {
+    const canvas = await expectFrame(canvasElement, 'confirm');
+    const group = canvas.getByRole('group', { name: REJECT_QUESTION });
+    await expect(within(group).getByRole('button', { name: 'Reject' })).toHaveFocus();
   },
 };
 

@@ -52,6 +52,7 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('button', { name: 'Sign In with SMS code', exact: true }).click();
         await expect(page.getByText('Verify your phone', { exact: true })).toBeVisible();
+        await expect(page.getByText('We sent a code to your phone number', { exact: true })).toBeVisible();
         await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
         expect(sent.starts).toEqual([expect.objectContaining({ phone, challenge_type: 'otp' })]);
       },

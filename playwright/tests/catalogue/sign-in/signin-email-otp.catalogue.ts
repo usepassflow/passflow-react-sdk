@@ -44,6 +44,7 @@ catalogueEntry({
         await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
         await page.getByRole('button', { name: 'Sign In with email code', exact: true }).click();
         await expect(page.getByText('Verify your email', { exact: true })).toBeVisible();
+        await expect(page.getByText('We sent a code to your email address', { exact: true })).toBeVisible();
         await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
         expect(sent.starts).toEqual([expect.objectContaining({ email: 'mailbox@example.com', challenge_type: 'otp' })]);
       },

@@ -9,6 +9,7 @@ const sign = 'Sign with security key';
 const useKey = 'Use security key';
 const vetoQuestion = 'Veto this change? It will never run.';
 const withdrawQuestion = 'Withdraw this request? It will never run.';
+const rejectQuestion = 'Reject this request? It will never run.';
 const waitingRows = { Runs: 'Dec 6, 2026, 11:00 AM', 'Signed by': 'a@x.test, b@x.test', Vetoes: '0 of 1' };
 
 type Story = {
@@ -32,6 +33,7 @@ const stories: Story[] = [
   { id: 'not-configured', kind: 'failed', text: 'Bank lock is not available on this server.', announcement: 'alert', buttons: [] },
   { id: 'created', kind: 'request', text: 'Waiting for signatures', buttons: [sign, 'Withdraw'], hash: true,
     rows: { 'Asked by': 'owner@x.test', Expires: 'Dec 7, 2026, 10:00 AM' } },
+  { id: 'created-for-approver', kind: 'request', text: 'Waiting for signatures', buttons: [sign, 'Reject'], hash: true },
   { id: 'signing', kind: 'request', text: 'Waiting for the second signature', buttons: [sign], rows: { 'Signed by': 'a@x.test' } },
   { id: 'waiting', kind: 'request', text: 'Signed, waiting to run', buttons: [], rows: waitingRows },
   { id: 'waiting-can-veto', kind: 'request', text: 'Signed, waiting to run', buttons: ['Veto'], rows: waitingRows },
@@ -51,6 +53,7 @@ const stories: Story[] = [
   { id: 'veto-recorded', kind: 'request', text: 'Vetoed.', announcement: 'status', buttons: [] },
   { id: 'withdraw-confirm', kind: 'confirm', question: withdrawQuestion, buttons: ['Withdraw', 'Back'], focus: 'Withdraw' },
   { id: 'withdraw-busy', kind: 'confirm', question: withdrawQuestion, buttons: ['Withdraw', 'Back'], busy: 'Withdraw', disabled: 'Back' },
+  { id: 'reject-confirm', kind: 'confirm', question: rejectQuestion, buttons: ['Reject', 'Back'], focus: 'Reject' },
   { id: 'action-error', kind: 'request', text: 'This request is closed.', announcement: 'alert', buttons: [sign, 'Withdraw'] },
   { id: 'origin-not-allowed', kind: 'origin', text: 'Approve on the Passflow page.', buttons: ['Back'] },
 ];

@@ -60,6 +60,23 @@ describe.each([
   });
 });
 
+describe('an app that takes invited people only', () => {
+  const id = 'error.app.registration.by.invitation.only';
+  const message = 'You need an invitation to create an account in this app.';
+
+  it.each(['password', 'passwordless', 'passkey', 'security-key', 'google-native'] as const)(
+    'says so on a refused %s sign-up',
+    (type) => {
+      const refused = { id, message: 'registration is allowed by invitation only', status: 403 };
+      expect(authErrorFrom(refused, 'sign-up', type)).toEqual({ message, scope: 'form' });
+    },
+  );
+
+  it('says so on a refused provider sign-in in the redirect', () => {
+    expect(authRedirectErrorFrom(id, 'registration is allowed by invitation only')).toBe(message);
+  });
+});
+
 describe('paused app', () => {
   const pausedMessage = 'Sign-ins to this app are paused. Please contact the app’s owner.';
   const paused = { id: 'error.api.plan.upgrade_required', message: pausedMessage, status: 403 };

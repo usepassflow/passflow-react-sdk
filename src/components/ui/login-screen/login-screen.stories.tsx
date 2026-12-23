@@ -627,7 +627,7 @@ export const InvitationCreateAccount: Story = {
     }),
     {
       title: 'Create your account to join My Workspace.',
-      subtitle: "Alex Morgan invited you. After you create your account, you'll continue to the invitation.",
+      subtitle: 'Alex Morgan invited you. Creating your account accepts the invitation.',
       variant: 'sign-in',
     },
   ),

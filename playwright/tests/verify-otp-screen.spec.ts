@@ -52,3 +52,9 @@ test.describe('editing the email on the code screen', () => {
     expect(new URL(page.url()).hash).toContain('/signin');
   });
 });
+
+test('the code screen says where the code went and how to get another', async ({ page }) => {
+  await askForCode(page, `/hosted/signin?appid=${APP}`, 'Sign In with email code');
+  await expect(page.getByText('We sent a code to your email address', { exact: true })).toBeVisible();
+  await expect(page.getByText("Didn't receive a code?")).toBeVisible();
+});

@@ -52,7 +52,7 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('link', { name: 'Sign Up' }).click();
         await expect(page.getByRole('heading', { name: 'Create your account to join My Workspace.' })).toBeVisible();
-        await expect(page.getByText('Alex Morgan invited you.')).toBeVisible();
+        await expect(page.getByText('Alex Morgan invited you. Creating your account accepts the invitation.')).toBeVisible();
       },
     },
     {

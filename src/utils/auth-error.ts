@@ -80,6 +80,10 @@ export const passwordChangeRequiredErrorId = 'error.api.password.change.required
 /** The server refuses a password sign-in because several accounts share the email and none confirmed it; only the email link can continue. */
 export const emailSharedUnverifiedErrorId = 'error.api.login.email_shared_unverified';
 
+/** The app creates accounts for invited people only, and this request carried no invitation. */
+const invitationOnlyErrorId = 'error.app.registration.by.invitation.only';
+export const invitationOnlyMessage = 'You need an invitation to create an account in this app.';
+
 /** The `reason` value that sends a user whose password must change to forgot-password. */
 export const passwordChangeRequiredReason = 'password_change_required';
 
@@ -143,12 +147,14 @@ const readServerError = (error: unknown): unknown => {
  * The server's own message for an allow-listed error id, trimmed; `null` for anything else. Duck-typed on
  * `{ id, message }`, so it reads a `PassflowError`, a raw axios rejection's body, or a plain object such as a
  * redirect's query. A request that Passflow did not answer (no response, or a gateway 502/503/504 without a Passflow
- * body) carries core's service-unavailable id and always gets core's fixed message.
+ * body) carries core's service-unavailable id and always gets core's fixed message. A sign-up that needs an invitation
+ * has the SDK's own copy, because the server's text is not written for the end user.
  */
 export const serverMessageFor = (error: unknown): string | null => {
   const serverError = readServerError(error);
   const id = readField(serverError, 'id');
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
+  if (id === invitationOnlyErrorId) return invitationOnlyMessage;
   const message = readField(serverError, 'message');
   if (typeof id !== 'string' || !SERVER_MESSAGE_ERROR_IDS.has(id)) return null;
   if (typeof message !== 'string') return null;

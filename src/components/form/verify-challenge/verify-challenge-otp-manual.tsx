@@ -123,7 +123,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   return (
     <Wrapper
       title={`Verify your ${identity}`}
-      subtitle={`We sent OTP code to your ${challengeTypeFullString[identity as keyof typeof challengeTypeFullString]}`}
+      subtitle={`We sent a code to your ${challengeTypeFullString[identity as keyof typeof challengeTypeFullString]}`}
       className='passflow-verify-otp'
       customCss={currentStyles?.custom_css}
       customLogo={currentStyles?.logo_url}
@@ -168,7 +168,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
       </div>
       {type === 'passwordless' && (
         <p className='passflow-verify-otp-resend'>
-          Don&apos;t receive a code?
+          Didn&apos;t receive a code?
           <TimerButton totalSecond={30} onClick={() => void onClickResendHandler()} />
         </p>
       )}

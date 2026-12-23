@@ -164,7 +164,7 @@ Both scripts build the demo app and Storybook and serve them on ports 5173 and 6
    - `sign-out-look.spec.ts`: sign-out with an app's own look (light and dark). In `pnpm storybook`, also the stories **Themed** and **ThemedDark** of `Flows/SignOutFlow`
    - `passwordless-waiting.spec.ts` (light)
    - `button-contract.spec.ts`: all buttons on one page. The dark options are the **… Dark** stories of `Components/Button` in `pnpm storybook`
-   - `bank-lock-request.spec.ts`: a locked change in every state, the hash before signing, the veto and withdraw questions (light and dark)
+   - `bank-lock-request.spec.ts`: a locked change in every state, the hash before signing, the veto, withdraw and reject questions (light and dark)
    - `bank-lock-keys.spec.ts`: the bank-lock keys list, adding and removing a key (light and dark)
    - `consent-url-client.spec.ts` (light). Looks wrong on purpose: a client names itself with HTML, and the screen shows it as plain text
    - Also wrong on purpose: states with an error, a locked or limited code, and very long names. Look only at whether the message and layout hold
@@ -487,7 +487,8 @@ export const App = ({ children }: { children: ReactNode }) => (
 | --- | --- | --- |
 | **Sign with security key** | `viewer.can_sign` | Shows the hash to sign, with **Use security key** and **Back**. The browser's key prompt opens only after **Use security key**. |
 | **Veto** | `viewer.can_veto` | Asks first, then vetoes the change. It never runs. |
-| **Withdraw** | `viewer.can_cancel` | Asks first, then cancels the request. It never runs. |
+| **Withdraw** | `viewer.can_cancel`, and the user asked for the change | Asks first, then cancels the request. It never runs. |
+| **Reject** | `viewer.can_cancel`, and someone else asked for it | The same, by an approver. |
 
 A request without `viewer` shows no button. The pages read from the server when they open, never on a timer: reload to see a change someone else made.
 
