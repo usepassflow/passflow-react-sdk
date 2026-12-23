@@ -1,10 +1,10 @@
-import { PUSH_SERVER, serveApp, totpWithoutDeviceTrust } from '../../../catalogue/mocks';
+import { PUSH_SERVER, serveApp, signInWithPassword, totpWithoutDeviceTrust } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
 import { corsHeaders, factorPaths, onFactorPost } from '../../enrollment-contract.helpers';
 import { info } from '../../passwordless-approval.helpers';
-import { assertProof, factorBoundary, mockRoute, proofHash, signed, startPushLogin } from '../../push-runtime.helpers';
+import { assertProof, factorBoundary, mockRoute, proofHash, signed } from '../../push-runtime.helpers';
 
 const challengeId = 'approval-row';
 const shownNumber = '004812';
@@ -53,7 +53,9 @@ catalogueEntry({
     {
       title: 'Prerequisite: this browser holds a device key',
       run: async (page) => {
-        await startPushLogin(page);
+        await page.goto('/push/signin');
+        await signInWithPassword(page);
+        await expect(page).toHaveURL((url) => url.pathname === '/push/two-factor-verify');
         const keyRegistered = page.waitForResponse(
           (response) => new URL(response.url()).pathname === '/user/device/key' && response.status() === 201,
         );

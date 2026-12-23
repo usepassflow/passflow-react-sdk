@@ -1,7 +1,7 @@
 import { serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
-import { expectSignedIn, tokens } from '../../email-verification.helpers';
+import { expectSignedIn, jwt, tokens } from '../../email-verification.helpers';
 import { complete, fallback, openForm, setupNative, start } from '../../google-native.helpers';
 import settings from '../../responses/app-settings-google-native.json';
 
@@ -53,7 +53,9 @@ catalogueEntry({
     {
       title: 'Pick the account and be signed in',
       run: async (page) => {
+        const completed = page.waitForRequest((request) => new URL(request.url()).pathname === complete);
         await page.evaluate(() => window.__fedcm.release?.());
+        expect((await completed).postDataJSON()).toEqual({ challenge_id: 'native-1', id_token: jwt({ nonce: 'nonce-1' }) });
         await expectSignedIn(page, answer);
         expect(native.count(complete)).toBe(1);
         expect(native.count(fallback)).toBe(0);

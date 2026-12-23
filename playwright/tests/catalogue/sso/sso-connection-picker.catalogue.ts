@@ -21,7 +21,9 @@ catalogueEntry({
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#sign-in-through-an-sso-connection',
   config: {
     app: { pkce_enabled: false, redirect_urls: ['<hosted sign-in page>'] },
-    server: { login_web_app: { default: { app_id: '<app-id>', redirect: '<hosted sign-in page>' } } },
+    server: {
+      login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>', redirect: '<hosted sign-in page>' } },
+    },
     resources: {
       idp_connections: [
         {
@@ -58,7 +60,8 @@ catalogueEntry({
     },
     props: { PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' } },
     url: '<hosted sign-in page>?state=<state>',
-    account: 'both connections are verified (signsInFor in server src/server/controller/connection/admission.go)',
+    account:
+      'the client secret of the Okta app is saved in its connection, and both connections are verified (signsInFor in server src/server/controller/connection/admission.go)',
   },
   mocksFrom: ['hosted-landing.helpers.ts', 'federated-start-challenge.spec.ts', 'hosted-login-landing.spec.ts'],
   mocks: async (page, config) => {

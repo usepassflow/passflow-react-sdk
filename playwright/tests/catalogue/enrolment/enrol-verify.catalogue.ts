@@ -1,10 +1,9 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { serveApp, signInWithPassword } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
 import { corsHeaders, factorChallenge, factorPaths, onFactorPost, screen } from '../../enrollment-contract.helpers';
 import { endpoint, noSetupLink, ok, paths, runtime } from '../../enrollment-runtime.helpers';
-import { fillCredentials } from '../../passwordless-approval.helpers';
 
 const answer = tokens();
 let http: Awaited<ReturnType<typeof runtime>>;
@@ -44,8 +43,7 @@ catalogueEntry({
     {
       title: 'Sign in with email and password',
       run: async (page) => {
-        await fillCredentials(page);
-        await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+        await signInWithPassword(page);
         await expect(screen(page, 'verify')).toBeVisible();
         await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Get Started', exact: true })).toHaveCount(0);
@@ -60,7 +58,7 @@ catalogueEntry({
         await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially('123456');
         await expectSignedIn(page, answer);
         expect(http.count(paths.begin)).toBe(0);
-        expect(http.count(paths.verify)).toBe(1);
+        expect(http.posts.filter(({ path }) => path === paths.verify)).toMatchObject([{ body: { code: '123456' } }]);
       },
     },
   ],

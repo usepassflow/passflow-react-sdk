@@ -35,6 +35,7 @@ catalogueEntry({
     'A tenant holds its most sensitive changes until two approvers sign them. The approver reads the change and its hash, then signs it with a hardware security key.',
   docs: 'https://docs.usepassflow.com/guides/tenants/bank-lock#step-4-approve-a-held-change',
   config: {
+    app: { origins: ['<app-origin>'] },
     server: { security: { bank_lock: { rp_id: '<domain>' } } },
     resources: {
       bank_lock: {
@@ -45,7 +46,8 @@ catalogueEntry({
     },
     props: { BankLockRequestPage: { tenantId: '<tenant-id>', requestId: '<request-id>' } },
     url: '<app>/bank-lock?tenant_id=<tenant-id>&request_id=<request-id>',
-    account: "is signed in, is an owner or admin in the tenant's root group, and has a bank-lock key",
+    account:
+      "is signed in, is an owner or admin in the tenant's root group, and has a bank-lock key; the app is on an address under rp_id",
   },
   mocksFrom: ['bank-lock.helpers.ts', 'bank-lock-pages.spec.ts', 'security-keys.helpers.ts'],
   mocks: async (page, config) => {
@@ -95,8 +97,7 @@ catalogueEntry({
         await expect(region.getByText('user@example.test', { exact: true })).toBeVisible();
         await expect(button(region, 'Sign with security key')).toHaveCount(0);
         const signatures = api.traffic.filter(({ route }) => route === complete);
-        expect(signatures).toHaveLength(1);
-        expect(JSON.stringify(signatures[0]?.body)).toContain(expectedAssertion.response.signature);
+        expect(signatures).toMatchObject([{ body: { response: expectedAssertion } }]);
       },
     },
   ],

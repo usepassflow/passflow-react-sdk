@@ -2,7 +2,8 @@
 // LoginButton to a signed-in one, with a provider on the default router. The sign-in returns to a full address on this
 // origin, for the Playwright checks of where a sign-in ends. `?router=hash|memory` picks the flow's history,
 // `?router=controlled-hash` has the page own a hash history and pass the flow its location and navigate, as an app
-// router in hash mode does, and `?to=` names the address; with no `to` it is this page.
+// router in hash mode does, and `?to=` names the address; with no `to` it is this page. `?google=redirect` turns the
+// browser's own Google picker off.
 import { useSyncExternalStore } from 'react';
 import { PassflowFlow } from '@/components/flow';
 import { createHashHistory } from '@/components/flow/passflow/flow-router';
@@ -33,7 +34,7 @@ const InAppPage = () => {
 };
 
 export const InAppSignInApp = () => (
-  <PassflowProvider url={url} appId={appId}>
+  <PassflowProvider url={url} appId={appId} googleNative={params.get('google') !== 'redirect'}>
     <InAppPage />
   </PassflowProvider>
 );

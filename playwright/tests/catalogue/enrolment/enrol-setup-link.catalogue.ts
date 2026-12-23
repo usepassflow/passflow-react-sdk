@@ -5,6 +5,7 @@ import {
   assertLinkRequests,
   type LinkRequest,
   linkBoundary,
+  linkConfirmPath,
   linkSession,
   linkToken,
   openLink,
@@ -56,6 +57,7 @@ catalogueEntry({
         await expectCodes(page);
         await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
         assertLinkRequests(requests, { phase: 'confirmed' });
+        expect(requests.find(({ path }) => path === linkConfirmPath)?.body).toEqual({ code: '123456' });
       },
     },
     {

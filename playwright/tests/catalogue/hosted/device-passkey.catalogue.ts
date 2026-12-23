@@ -1,9 +1,10 @@
-import { DEVICE_CODE, devicePage, serveApp } from '../../../catalogue/mocks';
+import { DEVICE_CODE, devicePage, devicePosts, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectedAssertion, passkeyPrompts, publicKeyOptions, stubPasskey } from '../../two-factor-passkey.helpers';
 
 let sent: Awaited<ReturnType<typeof devicePage>>;
+let prompts: unknown[] = [];
 
 catalogueEntry({
   id: 'device-passkey',
@@ -13,7 +14,7 @@ catalogueEntry({
   tags: ['@passkey'],
   description:
     "The user opens the device page and types the code from the terminal. The browser's passkey prompt opens at once, and the passkey signs the user in and approves the device with no other tap.",
-  docs: 'https://docs.usepassflow.com/guides/oauth/cli-apps#which-screen-the-user-sees',
+  docs: 'https://docs.usepassflow.com/guides/oauth/cli-apps#sign-in-with-the-device-grant',
   config: {
     app: {
       type: 'cli',
@@ -38,10 +39,10 @@ catalogueEntry({
       user_code: undefined,
       methods: { password: true, passkey: true },
     });
-    await page.route(
-      (url) => url.pathname === '/oidc/device/passkey/start',
-      (route) => route.fulfill({ json: { passkey_challenge_id: 'passkey-row', publicKey: publicKeyOptions } }),
-    );
+    prompts = await devicePosts(page, '/oidc/device/passkey/start', {
+      passkey_challenge_id: 'passkey-row',
+      publicKey: publicKeyOptions,
+    });
     await serveApp(page, config.app);
   },
   steps: [
@@ -67,9 +68,10 @@ catalogueEntry({
         await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
         expect(sent.approvals).toEqual([
-          { approval_ticket: 'approval-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },
+          { csrf: 'device-csrf', approval_ticket: 'approval-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },
         ]);
         expect(await passkeyPrompts(page)).toBe(1);
+        expect(prompts).toEqual([{ csrf: 'device-csrf', user_code: DEVICE_CODE }]);
         expect(sent.signIns).toHaveLength(1);
         expect(sent.signIns[0]).toMatchObject({
           csrf: 'device-csrf',

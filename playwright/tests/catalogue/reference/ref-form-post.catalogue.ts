@@ -11,7 +11,7 @@ catalogueEntry({
   config: {
     app: { redirect_urls: ['https://app.example/callback'] },
     server: { oidc: { form_post_enabled: true } },
-    url: '<server>/oidc/authorize?client_id=<app-id>&redirect_uri=https://app.example/callback&response_type=code&scope=openid&state=<state>&response_mode=form_post',
+    url: '<server>/oidc/authorize?client_id=<app-id>&redirect_uri=https://app.example/callback&response_type=code&scope=openid&state=<state>&code_challenge=<generated-challenge>&code_challenge_method=S256&response_mode=form_post',
   },
   serverTest: 'https://github.com/usepassflow/passflow/blob/main/test/ui/tests/hosted-sso.spec.ts',
 });

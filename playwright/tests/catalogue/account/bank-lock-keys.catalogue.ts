@@ -1,5 +1,5 @@
-import { keyFixture } from '../../../../src/test/bank-lock-fixtures';
 import { parseToken } from '@passflow/core';
+import { keyFixture } from '../../../../src/test/bank-lock-fixtures';
 import { serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
@@ -8,6 +8,8 @@ import { stubKeyBrowser } from '../../security-keys.helpers';
 
 const start = `POST ${keysPath}/add/start`;
 const complete = `POST ${keysPath}/add/complete`;
+/** What the stubbed security key answers. */
+const createdKey = { id: 'AQ', rawId: 'AQ', type: 'public-key', response: { attestationObject: 'Aw', clientDataJSON: 'Ag' } };
 
 let api: Awaited<ReturnType<typeof bankLockApi>>;
 
@@ -21,10 +23,12 @@ catalogueEntry({
     'An approver registers a hardware security key for signing held tenant changes. The key signs those changes only; it never signs the user in.',
   docs: 'https://docs.usepassflow.com/guides/tenants/bank-lock#step-2-each-approver-adds-a-bank-lock-key',
   config: {
+    app: { origins: ['<app-origin>'] },
     server: { security: { bank_lock: { rp_id: '<domain>' } } },
     props: { BankLockKeysPage: {} },
     url: '<app>/bank-lock/keys',
-    account: 'signed in with a second factor (not an emailed code) in the last 10 minutes, and has no bank-lock key yet',
+    account:
+      'signed in with a second factor (not an emailed code) in the last 10 minutes, and has no bank-lock key yet; the app is on an address under rp_id',
   },
   mocksFrom: ['bank-lock.helpers.ts', 'bank-lock-pages.spec.ts', 'security-keys.helpers.ts'],
   mocks: async (page, config) => {
@@ -86,9 +90,9 @@ catalogueEntry({
         await expect(region.getByRole('status')).toHaveText('Key added.');
         await expect(region.getByRole('list', { name: 'Bank-lock keys' }).getByRole('listitem')).toContainText('Desk key');
         const added = api.traffic.filter(({ route }) => route === start || route === complete);
-        expect(added).toEqual([
+        expect(added).toMatchObject([
           { route: start, body: { name: 'Desk key' } },
-          { route: complete, body: expect.objectContaining({ name: 'Desk key' }) },
+          { route: complete, body: { name: 'Desk key', response: createdKey } },
         ]);
       },
     },

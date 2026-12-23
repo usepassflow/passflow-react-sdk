@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 import { expect } from '../fixture';
-import { successUrl, type tokens } from '../tests/email-verification.helpers';
+import { password, successUrl, type tokens } from '../tests/email-verification.helpers';
 import { corsHeaders, factorChallenge, factorPaths, onFactorPost, onState } from '../tests/enrollment-contract.helpers';
 import { NEVER_STORED, SIGNED_IN, signedTokens } from '../tests/hosted-landing.helpers';
-import { expiresAt, info, MATCH_CODE, setupPasswordless } from '../tests/passwordless-approval.helpers';
+import { expiresAt, fillCredentials, info, MATCH_CODE, setupPasswordless } from '../tests/passwordless-approval.helpers';
 import { challengePath, mockRoute, signed } from '../tests/push-runtime.helpers';
 import { pickServed, SERVED_BASE } from './entry';
 
@@ -49,6 +49,16 @@ export async function answerPosts(page: Page, path: string, json: unknown, statu
     },
   );
   return bodies;
+}
+
+/** Types the email and password on the sign-in form, signs in, and checks that the request carried both. */
+export async function signInWithPassword(page: Page): Promise<void> {
+  const login = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === '/auth/login' && request.method() === 'POST',
+  );
+  await fillCredentials(page);
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  expect((await login).postDataJSON()).toMatchObject({ email: 'mailbox@example.com', password });
 }
 
 /** The end of a sign-in on a `pkce_enabled: true` app: signed in, and no token in the URL. */
@@ -135,6 +145,16 @@ export async function codeSignIn(page: Page, answer: ReturnType<typeof tokens>) 
 }
 
 /**
+ * A new user asked for a code: one start named `identity`, it may register (the server refuses a new identity when the
+ * intention is `auth`), and nobody is signed in before the code.
+ */
+export async function expectCodeSignUp(page: Page, starts: unknown[], identity: { email: string } | { phone: string }) {
+  expect(starts).toEqual([expect.objectContaining({ ...identity, challenge_type: 'otp' })]);
+  expect(starts[0]).not.toMatchObject({ intention: 'auth' });
+  expect(await page.evaluate(() => localStorage.getItem('access'))).toBeNull();
+}
+
+/**
  * One emailed link: the waiting page's next poll reads `approved`, and `pendingPolls` counts the polls before it. The
  * rest is what was sent: to ask for the link, to approve it, and to exchange the code of the approval.
  */
@@ -163,6 +183,11 @@ export async function linkSignIn(page: Page, answer: ReturnType<typeof tokens>):
   await page.route(
     (url) => url.pathname === '/auth/passwordless/status',
     (route) => {
+      const { challenge_id, code_challenge } = route.request().postDataJSON();
+      const [start] = link.starts as { code_challenge?: string }[];
+      if (challenge_id !== 'approval-row' || !code_challenge || code_challenge !== start?.code_challenge) {
+        return route.fulfill({ status: 404, json: {} });
+      }
       if (link.approved) return route.fulfill({ json: { status: 'approved', code: 'approved-authz-code' } });
       link.pendingPolls += 1;
       return route.fulfill({ json: { status: 'pending' } });
@@ -181,9 +206,10 @@ export async function linkApproval(page: Page, link: EmailedLink): Promise<void>
   await page.route(
     (url) => url.pathname === '/auth/passwordless/approval/decide',
     (route) => {
-      link.decisions.push(route.request().postDataJSON());
-      link.approved = true;
-      return route.fulfill({ json: { state: 'approved' } });
+      const decision = route.request().postDataJSON();
+      link.decisions.push(decision);
+      link.approved = decision.approve === true;
+      return route.fulfill({ json: { state: link.approved ? 'approved' : 'rejected' } });
     },
   );
 }
@@ -203,6 +229,9 @@ export async function totpWithoutDeviceTrust(page: Page): Promise<void> {
 
 /** A Web Push public key of the right form, made up: no private key goes with it. */
 export const VAPID_KEY = Buffer.from([4, ...Array.from({ length: 64 }, (_, i) => i + 1)]).toString('base64url');
+
+/** How the browser must subscribe to push: with a visible notification each time, and the server's key. */
+export const PUSH_SUBSCRIPTION = { userVisibleOnly: true, key: [...Buffer.from(VAPID_KEY, 'base64url')] };
 
 /** What the page sent to turn sign-in approvals on, and the challenge its proof must sign. */
 export type PushEnrolment = { body: Record<string, unknown>; challenge: string };
@@ -237,10 +266,24 @@ export const OPENID_SCOPE = {
 export const scopeClaims = (scope: string, names: string[]) =>
   names.map((name) => ({ entry: `claim:${name}`, name, kind: 'scope', scope }));
 
+/** Answers a POST of the device page. Returns the bodies sent to it, each with the CSRF header it came with. */
+export async function devicePosts(page: Page, path: string, json: unknown): Promise<unknown[]> {
+  const posts: unknown[] = [];
+  await page.route(
+    (url) => url.pathname === path,
+    (route) => {
+      posts.push({ csrf: route.request().headers()['x-passflow-csrf'], ...route.request().postDataJSON() });
+      return route.fulfill({ json });
+    },
+  );
+  return posts;
+}
+
 /**
  * The device page of "Acme CLI"; `deviceInfo` sets the mode and overrides the rest of the answer, and `signIn` is what
  * the sign-in there answers. The default is a first-party app that asks for `openid` alone: the server lists claims only
- * for a third-party app. Returns the sign-ins and the approvals sent. The shapes are the hook's
+ * for a third-party app. Only the right code finds the request. Returns the sign-ins and the approvals sent. The shapes
+ * are the hook's
  * (src/hooks/use-device-verify.ts).
  */
 export async function devicePage(
@@ -256,8 +299,11 @@ export async function devicePage(
 ): Promise<{ signIns: unknown[]; approvals: unknown[] }> {
   await page.route(
     (url) => url.pathname === '/oidc/device/info',
-    (route) =>
-      route.fulfill({
+    (route) => {
+      if (new URL(route.request().url()).searchParams.get('user_code') !== DEVICE_CODE) {
+        return route.fulfill({ status: 404, json: {} });
+      }
+      return route.fulfill({
         json: {
           user_code: DEVICE_CODE,
           app_name: 'Acme CLI',
@@ -271,17 +317,13 @@ export async function devicePage(
           bot_mode: 'bot_friendly',
           ...deviceInfo,
         },
-      }),
-  );
-  const signIns: unknown[] = [];
-  await page.route(
-    (url) => url.pathname === '/oidc/device/authenticate',
-    (route) => {
-      signIns.push({ csrf: route.request().headers()['x-passflow-csrf'], ...route.request().postDataJSON() });
-      return route.fulfill({ json: signIn });
+      });
     },
   );
-  return { signIns, approvals: await answerPosts(page, '/oidc/device/approve', { approved: true }) };
+  return {
+    signIns: await devicePosts(page, '/oidc/device/authenticate', signIn),
+    approvals: await devicePosts(page, '/oidc/device/approve', { approved: true }),
+  };
 }
 
 /** Every push approval flow needs this of the server. The keys it signs with are not on the list: it makes them. */

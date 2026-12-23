@@ -2,11 +2,14 @@ import { type FederatedStart, federatedStart, serveApp } from '../../../catalogu
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { appOrigin } from '../../email-verification.helpers';
+import { stubFedCM } from '../../google-native.helpers';
 import { installServerKeys, signedTokens } from '../../hosted-landing.helpers';
+import settings from '../../responses/app-settings-google-native.json';
 
 const email = 'mailbox@example.com';
 const appSignIn = `${appOrigin}/in-app/signin`;
 let starts: FederatedStart[] = [];
+let picker: Awaited<ReturnType<typeof stubFedCM>>;
 
 catalogueEntry({
   id: 'federated-google-embedded',
@@ -14,8 +17,8 @@ catalogueEntry({
   surface: 'sdk',
   family: 'federated',
   description:
-    'An app shows the sign-in form on its own page. Google sends the user back to the sign-in path of that page, and the page then shows who is signed in.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#check-that-it-works',
+    'An app shows the sign-in form on its own page, with the browser picker for Google turned off. Google sends the user back to the sign-in path of that page, and the page then shows who is signed in.',
+  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#turn-it-off',
   config: {
     app: {
       auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }],
@@ -24,11 +27,21 @@ catalogueEntry({
     },
     server: { federated: { google: { key: '<google-client-id>' } } },
     // The sign-in path of the page that mounts the flow, not the page's own address.
-    props: { PassflowProvider: { appId: '<app-id>' }, PassflowFlow: { successAuthRedirect: '<your app page>/signin' } },
+    props: {
+      PassflowProvider: { appId: '<app-id>', googleNative: false },
+      PassflowFlow: { successAuthRedirect: '<your app page>/signin' },
+    },
     url: '<your app page>',
   },
-  mocksFrom: ['hosted-landing.helpers.ts', 'federated-start-challenge.spec.ts', 'in-app-sign-in.spec.ts'],
+  mocksFrom: [
+    'hosted-landing.helpers.ts',
+    'google-native.helpers.ts',
+    'federated-start-challenge.spec.ts',
+    'in-app-sign-in.spec.ts',
+  ],
   mocks: async (page, config) => {
+    // The browser and the app could both use the picker: only the prop turns it off.
+    picker = await stubFedCM(page, 'hold');
     await installServerKeys(page);
     starts = await federatedStart(page, {
       path: '/auth/federated/start/google',
@@ -36,13 +49,13 @@ catalogueEntry({
       defaultRedirect: appSignIn,
       answer: (start) => signedTokens(undefined, [start.appId], email),
     });
-    await serveApp(page, config.app);
+    await serveApp(page, config.app, { google: settings.google });
   },
   steps: [
     {
       title: 'Open the app signed out',
       run: async (page) => {
-        await page.goto(`/in-app?to=${encodeURIComponent(appSignIn)}`);
+        await page.goto(`/in-app?google=redirect&to=${encodeURIComponent(appSignIn)}`);
         await expect(page.getByRole('button', { name: /google/i })).toBeVisible();
       },
     },
@@ -51,6 +64,7 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('button', { name: /google/i }).click();
         await expect(page.getByRole('heading', { name: 'Google sign-in (simulated)' })).toBeVisible();
+        expect(picker.calls).toEqual([]);
         expect(starts).toEqual([{ method: 'GET', appId: 'test_app_id', state: '', redirectUrl: appSignIn }]);
       },
     },

@@ -62,7 +62,7 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
         await expectSignedIn(page, answer);
-        expect(registrations).toEqual([expect.objectContaining({ invite_token: inviteToken })]);
+        expect(registrations).toEqual([expect.objectContaining({ user: { email, password }, invite_token: inviteToken })]);
       },
     },
   ],

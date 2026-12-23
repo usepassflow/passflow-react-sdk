@@ -15,7 +15,7 @@ catalogueEntry({
     'The sign-in page is opened with no app id on its address. The page asks the server for the default login app and signs the user in to it.',
   docs: 'https://docs.usepassflow.com/reference/configuration/settings#login_web_app',
   config: {
-    server: { login_web_app: { default: { app_id: '<app-id>', scopes: ['openid'] } } },
+    server: { login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>', scopes: ['openid'] } } },
     url: '<server>/web/signin',
   },
   mocksFrom: ['hosted-landing.helpers.ts', 'hosted-login-landing.spec.ts', 'email-verification.helpers.ts'],

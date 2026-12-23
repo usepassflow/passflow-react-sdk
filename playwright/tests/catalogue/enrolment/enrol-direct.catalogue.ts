@@ -1,10 +1,9 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { serveApp, signInWithPassword } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
 import { screen } from '../../enrollment-contract.helpers';
 import { begin, endpoint, enterSetupCode, expectCodes, finish, ok, paths, runtime } from '../../enrollment-runtime.helpers';
-import { fillCredentials } from '../../passwordless-approval.helpers';
 
 const answer = tokens();
 let http: Awaited<ReturnType<typeof runtime>>;
@@ -40,8 +39,7 @@ catalogueEntry({
     {
       title: 'Sign in with email and password',
       run: async (page) => {
-        await fillCredentials(page);
-        await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+        await signInWithPassword(page);
         await expect(screen(page, 'setup-start')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Get Started', exact: true })).toBeEnabled();
         http.readOnly();

@@ -18,6 +18,7 @@ catalogueEntry({
   config: {
     app: {
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
+      pkce_enabled: false,
     },
     props: { PassflowFlow: { pathPrefix: '/web' } },
     url: '<app>/web/password/reset?token=<reset-token>',

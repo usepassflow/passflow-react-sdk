@@ -13,18 +13,19 @@ catalogueEntry({
   family: 'hosted',
   description:
     "The app's sign-in hook adds a claim that the device page could not show before it knew the user. After the user signs in, the page does not approve at once: it shows the full list and waits for a second Approve.",
-  docs: 'https://docs.usepassflow.com/guides/oauth/cli-apps#which-screen-the-user-sees',
+  docs: 'https://docs.usepassflow.com/guides/apps/sign-in-hooks#step-1-turn-the-hook-on-for-the-app',
   config: {
     app: {
       type: 'cli',
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
       cli_settings: { allow_qr_device_code: true },
       oidc_settings: { first_party: false },
-      sign_in_hooks: { url: 'https://hooks.example.com/passflow', events: ['token_claims'] },
+      sign_in_hooks: { url: 'https://hooks.example.com/passflow', enabled: ['token_claims'] },
     },
     resources: { device_authorization: { scope: 'openid email' } },
     url: '<server>/oidc/device?user_code=<code>',
-    account: 'gets the claim "plan" from the hook, described as "Your subscription plan"',
+    account:
+      'gets the claim "plan" from the hook, described as "Your subscription plan"; the app has a generated hook secret, which the server requires before it turns an event on',
   },
   mocksFrom: ['device-claims-flow.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
@@ -63,6 +64,7 @@ catalogueEntry({
         await page.getByLabel('Password', { exact: true }).fill(password);
         await page.getByRole('button', { name: 'Approve', exact: true }).click();
         await expect(page.getByText('Not approved yet. Review the access below.')).toBeVisible();
+        await expect(page.getByTestId('access-scope-email').getByRole('listitem')).toHaveText(['email', 'email_verified']);
         await expect(page.getByRole('list', { name: 'This app will receive' })).toHaveText('Your subscription plan');
         await expect(page.getByRole('button', { name: 'Approve this device', exact: true })).toBeEnabled();
         expect(sent.signIns).toEqual([
@@ -78,7 +80,12 @@ catalogueEntry({
         await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
         expect(sent.signIns).toHaveLength(1);
         expect(sent.approvals).toEqual([
-          { approval_ticket: 'approval-ticket', granted_scopes: ['openid', 'email'], user_code: DEVICE_CODE },
+          {
+            csrf: 'device-csrf',
+            approval_ticket: 'approval-ticket',
+            granted_scopes: ['openid', 'email'],
+            user_code: DEVICE_CODE,
+          },
         ]);
       },
     },

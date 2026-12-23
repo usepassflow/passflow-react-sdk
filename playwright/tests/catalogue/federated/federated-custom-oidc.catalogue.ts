@@ -23,7 +23,7 @@ catalogueEntry({
     },
     server: {
       federated: { oidc: { key: '<oidc-client-id>', other: 'https://idp.example/.well-known/openid-configuration' } },
-      login_web_app: { default: { app_id: '<app-id>', redirect: '<hosted sign-in page>' } },
+      login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>', redirect: '<hosted sign-in page>' } },
     },
     props: { PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' } },
     url: '<hosted sign-in page>?state=<state>',

@@ -1,8 +1,10 @@
 import {
+  PUSH_SERVER,
+  PUSH_SUBSCRIPTION,
   type PushEnrolment,
   pushEnrolments,
-  PUSH_SERVER,
   serveApp,
+  signInWithPassword,
   totpWithoutDeviceTrust,
   VAPID_KEY,
 } from '../../../catalogue/mocks';
@@ -10,7 +12,6 @@ import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { tokens } from '../../email-verification.helpers';
 import { corsHeaders, factorPaths, onFactorPost } from '../../enrollment-contract.helpers';
-import { fillCredentials } from '../../passwordless-approval.helpers';
 import { assertProof, type BrowserCalls, factorBoundary, stubBrowser, sub } from '../../push-runtime.helpers';
 
 const enrolmentPage = '/hosted-push/push-enrolment?appid=test_app_id';
@@ -65,8 +66,7 @@ catalogueEntry({
     {
       title: 'Sign in with email and password',
       run: async (page) => {
-        await fillCredentials(page);
-        await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+        await signInWithPassword(page);
         await expect(page).toHaveURL((url) => url.pathname === '/hosted-push/two-factor-verify');
         await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
         await expect(page.getByRole('switch', { name: 'Trust this device' })).toHaveCount(0);
@@ -92,6 +92,7 @@ catalogueEntry({
         const calls = await page.evaluate(() => (window as unknown as { pushBrowserCalls: BrowserCalls }).pushBrowserCalls);
         expect(calls.registered).toEqual(['/web/passflow-push-sw.js?approval=/web/push-approval']);
         expect(calls.scopes).toEqual(['/web/']);
+        expect(calls.subscriptions).toEqual([PUSH_SUBSCRIPTION]);
         expect(enrolments).toHaveLength(1);
         const [enrolment] = enrolments;
         expect(enrolment?.body).toMatchObject({ subscription: sub, application_server_key: VAPID_KEY });

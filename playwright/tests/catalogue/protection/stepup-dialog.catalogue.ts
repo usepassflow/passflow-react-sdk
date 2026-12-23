@@ -16,7 +16,7 @@ const raised = {
 };
 
 let apiCalls = 0;
-let commits: string[] = [];
+let commits: unknown[] = [];
 
 catalogueEntry({
   id: 'stepup-dialog',
@@ -50,7 +50,7 @@ catalogueEntry({
       };
     });
     await mockRoute(page, '/auth/refresh', 'POST', (request) => {
-      commits.push(request.postData() ?? '');
+      commits.push(request.postDataJSON());
       return { json: raised };
     });
     await serveApp(page, config.app);
@@ -91,7 +91,7 @@ catalogueEntry({
         await page.getByTestId('upgrade-dialog-submit').click();
         await expect(page.getByTestId('protected-result')).toHaveText('200');
         await expect(page.getByTestId('upgrade-dialog')).toHaveCount(0);
-        expect(commits).toEqual([expect.stringContaining('"123456"')]);
+        expect(commits).toMatchObject([{ access: session.access, upgrade: { type: 'totp', assertion: { code: '123456' } } }]);
         expect(apiCalls).toBe(2);
         expect(await page.evaluate(() => localStorage.getItem('access'))).toBe(raised.access_token);
       },

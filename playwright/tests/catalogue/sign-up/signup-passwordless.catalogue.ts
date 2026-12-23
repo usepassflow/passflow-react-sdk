@@ -72,7 +72,7 @@ catalogueEntry({
         await expect(
           linkTab.getByText('Approved. Return to the tab that started sign-in. You can close this tab.'),
         ).toBeVisible();
-        expect(link.decisions).toEqual([expect.objectContaining({ challenge_id: 'approval-row', otp: OTP })]);
+        expect(link.decisions).toEqual([{ challenge_id: 'approval-row', otp: OTP, approve: true }]);
         return linkTab;
       },
     },

@@ -21,7 +21,7 @@ catalogueEntry({
     },
     url: '<server>/oidc/device?user_code=<code>',
   },
-  mocksFrom: ['email-verification.helpers.ts'],
+  mocksFrom: ['device-claims-flow.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
     sent = await devicePage(page, { mode: 'full_login' });
     await serveApp(page, config.app);
@@ -56,7 +56,7 @@ catalogueEntry({
         await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
         expect(sent.approvals).toEqual([
-          { approval_ticket: 'approval-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },
+          { csrf: 'device-csrf', approval_ticket: 'approval-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },
         ]);
       },
     },

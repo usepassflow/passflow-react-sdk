@@ -23,7 +23,7 @@ catalogueEntry({
     },
     server: {
       federated: { apple: { key: '<services-id>', team_id: '<team-id>', key_id: '<key-id>', bundle_id: '<bundle-id>' } },
-      login_web_app: { default: { app_id: '<app-id>', redirect: '<hosted sign-in page>' } },
+      login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>', redirect: '<hosted sign-in page>' } },
     },
     props: { PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' } },
     url: '<hosted sign-in page>?state=<state>',

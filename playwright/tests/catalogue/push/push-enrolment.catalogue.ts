@@ -1,8 +1,10 @@
 import {
+  PUSH_SERVER,
+  PUSH_SUBSCRIPTION,
   type PushEnrolment,
   pushEnrolments,
-  PUSH_SERVER,
   serveApp,
+  signInWithPassword,
   totpWithoutDeviceTrust,
   VAPID_KEY,
 } from '../../../catalogue/mocks';
@@ -10,7 +12,7 @@ import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
 import { corsHeaders, factorPaths, onFactorPost } from '../../enrollment-contract.helpers';
-import { assertProof, type BrowserCalls, factorBoundary, startPushLogin, stubBrowser, sub } from '../../push-runtime.helpers';
+import { assertProof, type BrowserCalls, factorBoundary, stubBrowser, sub } from '../../push-runtime.helpers';
 
 const serviceWorkerUrl = '/passflow-push-sw.js?approval=/push/push-approval';
 const session = tokens();
@@ -52,7 +54,9 @@ catalogueEntry({
     {
       title: 'Prerequisite: this browser holds a device key',
       run: async (page) => {
-        await startPushLogin(page);
+        await page.goto('/push/signin');
+        await signInWithPassword(page);
+        await expect(page).toHaveURL((url) => url.pathname === '/push/two-factor-verify');
         const keyRegistered = page.waitForResponse(
           (response) => new URL(response.url()).pathname === '/user/device/key' && response.status() === 201,
         );
@@ -78,6 +82,7 @@ catalogueEntry({
         const calls = await page.evaluate(() => (window as unknown as { pushBrowserCalls: BrowserCalls }).pushBrowserCalls);
         expect(calls.permission).toBe(1);
         expect(calls.registered).toEqual([serviceWorkerUrl]);
+        expect(calls.subscriptions).toEqual([PUSH_SUBSCRIPTION]);
         expect(enrolments).toHaveLength(1);
         const [enrolment] = enrolments;
         expect(enrolment?.body).toMatchObject({ subscription: sub, application_server_key: VAPID_KEY });

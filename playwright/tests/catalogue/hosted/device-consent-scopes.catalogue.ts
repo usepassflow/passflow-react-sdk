@@ -84,7 +84,12 @@ catalogueEntry({
           { csrf: 'device-csrf', method: 'password', email: 'mailbox@example.com', password, user_code: DEVICE_CODE },
         ]);
         expect(sent.approvals).toEqual([
-          { approval_ticket: 'approval-ticket', granted_scopes: ['openid', 'email'], user_code: DEVICE_CODE },
+          {
+            csrf: 'device-csrf',
+            approval_ticket: 'approval-ticket',
+            granted_scopes: ['openid', 'email'],
+            user_code: DEVICE_CODE,
+          },
         ]);
       },
     },

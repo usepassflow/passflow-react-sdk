@@ -1,11 +1,11 @@
-import { serveApp, totpWithoutDeviceTrust } from '../../../catalogue/mocks';
+import { serveApp, signInWithPassword, totpWithoutDeviceTrust } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { corsHeaders, factorPaths, installEnrollmentBoundary, onFactorPost } from '../../enrollment-contract.helpers';
 import { installDiscovery } from '../../hosted-landing.helpers';
-import { fillCredentials } from '../../passwordless-approval.helpers';
 import { callback, expectAtRelyingParty, mockHostedParent, parent } from '../../two-factor-parent.helpers';
 
+const returned = `${callback}?code=rp-code&state=rp-state&iss=${encodeURIComponent('https://auth.example.com')}`;
 let landings: Awaited<ReturnType<typeof mockHostedParent>> = [];
 let codes: unknown[] = [];
 
@@ -15,7 +15,7 @@ catalogueEntry({
   surface: 'hosted',
   family: 'hosted',
   description:
-    'An app starts an OpenID Connect sign-in and the server opens the hosted login for it. The user signs in with a password and an authenticator code, and the browser goes back to the app with a one-time code.',
+    'An app starts an OpenID Connect sign-in and the server opens the hosted login for it. The user signs in with a password and an authenticator code, and the browser goes back to the app with a one-time code, its state and the server that issued them.',
   docs: 'https://docs.usepassflow.com/reference/api/two-factor#a-sign-in-that-finishes-an-oidc-request',
   config: {
     app: {
@@ -23,7 +23,7 @@ catalogueEntry({
       oidc_settings: { first_party: true },
       two_factor_settings: { policy: 'required', enabled_methods: ['totp'] },
     },
-    url: `<server>/oidc/authorize?client_id=<app-id>&redirect_uri=${callback}&response_type=code&scope=openid&state=<state>`,
+    url: `<server>/oidc/authorize?client_id=<app-id>&redirect_uri=${callback}&response_type=code&scope=openid&state=<state>&code_challenge=<generated-challenge>&code_challenge_method=S256`,
     account: 'has an authenticator app set up, so the sign-in asks for its code',
   },
   mocksFrom: [
@@ -41,7 +41,7 @@ catalogueEntry({
       codes.push(route.request().postDataJSON());
       return route.fulfill({
         headers: corsHeaders,
-        json: { redirect_url: `${callback}?code=rp-code&state=rp-state` },
+        json: { redirect_url: returned },
       });
     });
     await installDiscovery(page);
@@ -58,8 +58,7 @@ catalogueEntry({
     {
       title: 'Sign in with email and password',
       run: async (page) => {
-        await fillCredentials(page);
-        await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+        await signInWithPassword(page);
         await expect(page).toHaveURL((url) => url.pathname === '/hosted/two-factor-verify');
         await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
         await expect(page.getByRole('switch', { name: 'Trust this device' })).toHaveCount(0);
@@ -70,7 +69,7 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially('123456');
         await expectAtRelyingParty(page, landings);
-        expect(landings[0]).toMatchObject({ method: 'GET', url: `${callback}?code=rp-code&state=rp-state` });
+        expect(landings[0]).toMatchObject({ method: 'GET', url: returned });
         expect(codes).toHaveLength(1);
         expect(codes[0]).toMatchObject({ parent_challenge_id: parent, code: '123456' });
       },

@@ -21,7 +21,7 @@ catalogueEntry({
     },
     url: '<server>/oidc/device?user_code=<code>',
   },
-  mocksFrom: ['email-verification.helpers.ts'],
+  mocksFrom: ['device-claims-flow.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
     sent = await devicePage(page, { mode: 'consent' });
     await serveApp(page, config.app);
@@ -54,7 +54,7 @@ catalogueEntry({
           { csrf: 'device-csrf', method: 'password', email: 'mailbox@example.com', password, user_code: DEVICE_CODE },
         ]);
         expect(sent.approvals).toEqual([
-          { approval_ticket: 'approval-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },
+          { csrf: 'device-csrf', approval_ticket: 'approval-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },
         ]);
       },
     },

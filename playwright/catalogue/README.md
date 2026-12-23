@@ -110,7 +110,7 @@ Playwright tries the newest route first, so a later route overrides a helper's.
 - A title is what the user does, in plain words. State the flow needs first is a step titled "Prerequisite: …".
 - A step acts in the browser and ends on a visible `expect`. Routes belong in `mocks()`, except those of a second page.
 - A step in a second browser returns that page, so the screenshot shows it. Open it with `openSecondBrowser(page)`.
-- The step that sends a form checks what the form sent (`answerPosts`).
+- The step that sends a form checks what the form sent (`answerPosts`; `signInWithPassword` for a plain password sign-in).
 - End a sign-in with `expectSignedIn`, or `expectSignedInPkce` when `pkce_enabled` is true. A hosted entry that stays on
   "You're signed in" passes `{ defaults: {} }` as `derived`.
 - Entries run at en-US, UTC, 715×900.

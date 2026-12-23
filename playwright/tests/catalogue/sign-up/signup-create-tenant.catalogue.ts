@@ -55,7 +55,7 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
         await expectSignedIn(page, answer);
-        expect(registrations).toHaveLength(1);
+        expect(registrations).toEqual([expect.objectContaining({ user: { email: 'mailbox@example.com', password } })]);
         expect(registrations[0]?.create_tenant).not.toBe(true);
       },
     },

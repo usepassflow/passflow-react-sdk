@@ -1,9 +1,8 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { serveApp, signInWithPassword } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { screen } from '../../enrollment-contract.helpers';
 import { checkEmailCopy, paths, runtime } from '../../enrollment-runtime.helpers';
-import { fillCredentials } from '../../passwordless-approval.helpers';
 
 let http: Awaited<ReturnType<typeof runtime>>;
 
@@ -37,8 +36,7 @@ catalogueEntry({
     {
       title: 'Sign in with email and password',
       run: async (page) => {
-        await fillCredentials(page);
-        await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+        await signInWithPassword(page);
         await expect(screen(page, 'email-link')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Email me a setup link', exact: true })).toBeEnabled();
         http.readOnly();

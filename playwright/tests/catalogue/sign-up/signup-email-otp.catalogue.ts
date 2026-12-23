@@ -1,4 +1,4 @@
-import { codeSignIn, serveApp } from '../../../catalogue/mocks';
+import { codeSignIn, expectCodeSignUp, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn } from '../../email-verification.helpers';
@@ -48,7 +48,7 @@ catalogueEntry({
         await expect(page.getByText('Verify your email', { exact: true })).toBeVisible();
         await expect(page.getByText('We sent a code to your email address', { exact: true })).toBeVisible();
         await expect(page.getByRole('textbox', { name: 'Verification code', exact: true })).toBeVisible();
-        expect(sent.starts).toEqual([expect.objectContaining({ email: 'mailbox@example.com', challenge_type: 'otp' })]);
+        await expectCodeSignUp(page, sent.starts, { email: 'mailbox@example.com' });
       },
     },
     {

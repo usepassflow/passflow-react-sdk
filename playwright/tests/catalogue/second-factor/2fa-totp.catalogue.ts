@@ -1,4 +1,4 @@
-import { serveApp } from '../../../catalogue/mocks';
+import { serveApp, signInWithPassword } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
@@ -10,7 +10,6 @@ import {
   onFactorPost,
   onState,
 } from '../../enrollment-contract.helpers';
-import { fillCredentials } from '../../passwordless-approval.helpers';
 
 const answer = tokens();
 let verified: unknown[] = [];
@@ -65,8 +64,7 @@ catalogueEntry({
     {
       title: 'Sign in with email and password',
       run: async (page) => {
-        await fillCredentials(page);
-        await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+        await signInWithPassword(page);
         await expect(page).toHaveURL((url) => url.pathname === '/web/two-factor-verify');
         await expect(page.getByRole('heading', { name: 'Two-Factor Authentication' })).toBeVisible();
         await expect(page.getByText('Enter the 6-digit code from your authenticator app')).toBeVisible();

@@ -4,6 +4,7 @@ import { expect } from '../../../fixture';
 import { callback } from '../../two-factor-parent.helpers';
 
 const consentId = 'consent-row';
+const returned = `${callback}?code=rp-code&state=rp-state&iss=${encodeURIComponent('https://auth.example.com')}`;
 /** What `profile` releases when the app has no claim list of its own (the server's src/claims/catalogue.go). */
 const profileClaims = [
   'name',
@@ -33,11 +34,10 @@ catalogueEntry({
   docs: 'https://docs.usepassflow.com/guides/oauth/consent#what-the-user-sees',
   config: {
     app: { oidc_settings: { first_party: false }, redirect_urls: [callback] },
-    url: `<server>/oidc/authorize?client_id=<app-id>&redirect_uri=${callback}&response_type=code&scope=openid%20email%20profile&state=<state>`,
+    url: `<server>/oidc/authorize?client_id=<app-id>&redirect_uri=${callback}&response_type=code&scope=openid%20email%20profile&state=<state>&code_challenge=<generated-challenge>&code_challenge_method=S256`,
     account: 'is signed in and has not allowed this app these scopes before',
   },
-  // The page's own requests have no runtime spec: their shapes are the hook's (src/hooks/use-consent.ts).
-  mocksFrom: ['two-factor-parent.helpers.ts'],
+  mocksFrom: ['consent-claims-flow.spec.ts', 'two-factor-parent.helpers.ts'],
   mocks: async (page, config) => {
     decisions = [];
     await page.route(
@@ -74,7 +74,7 @@ catalogueEntry({
       (route) => {
         const request = route.request();
         decisions.push({ csrf: request.headers()['x-passflow-csrf'], body: request.postDataJSON() });
-        return route.fulfill({ json: { kind: 'redirect', url: `${callback}?code=rp-code&state=rp-state` } });
+        return route.fulfill({ json: { kind: 'redirect', url: returned } });
       },
     );
     await page.route(`${callback}**`, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Relying party</h1>' }));
@@ -107,7 +107,7 @@ catalogueEntry({
       run: async (page) => {
         await page.getByRole('button', { name: 'Allow', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'Relying party' })).toBeVisible();
-        expect(page.url()).toBe(`${callback}?code=rp-code&state=rp-state`);
+        expect(page.url()).toBe(returned);
         expect(decisions).toEqual([{ csrf: 'consent-csrf', body: { granted_scopes: ['openid', 'email'] } }]);
       },
     },

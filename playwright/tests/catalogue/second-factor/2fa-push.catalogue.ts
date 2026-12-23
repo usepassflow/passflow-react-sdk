@@ -1,9 +1,8 @@
-import { PUSH_SERVER, serveApp, VAPID_KEY } from '../../../catalogue/mocks';
+import { PUSH_SERVER, serveApp, signInWithPassword, VAPID_KEY } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
-import { expectSignedIn, tokens } from '../../email-verification.helpers';
+import { expectSignedIn, jwt, tokens } from '../../email-verification.helpers';
 import { factorChallenge, factorPaths } from '../../enrollment-contract.helpers';
-import { fillCredentials } from '../../passwordless-approval.helpers';
 import { factorBoundary, mockRoute } from '../../push-runtime.helpers';
 
 const answer = tokens();
@@ -12,6 +11,7 @@ const answer = tokens();
 let approvedElsewhere = false;
 let pendingPolls = 0;
 let verified: unknown[] = [];
+const factorToken = jwt({ type: 'tfa', challenge_id: 'enrollment-contract-factor' });
 
 catalogueEntry({
   id: '2fa-push',
@@ -50,7 +50,11 @@ catalogueEntry({
         device_trust_available: false,
       }),
     }));
-    await mockRoute(page, '/v2/auth/2fa/push/status', 'POST', () => {
+    await mockRoute(page, '/v2/auth/2fa/push/status', 'POST', (request) => {
+      // The server answers only for the challenge it sent, to the sign-in it sent it to.
+      const { challenge_id } = request.postDataJSON();
+      if (challenge_id !== 'push-row' || request.headers().authorization !== `Bearer ${factorToken}`)
+        return { status: 401, json: {} };
       if (!approvedElsewhere) pendingPolls += 1;
       return { json: { status: approvedElsewhere ? 'approved' : 'pending' } };
     });
@@ -72,8 +76,7 @@ catalogueEntry({
     {
       title: 'Sign in with email and password',
       run: async (page) => {
-        await fillCredentials(page);
-        await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+        await signInWithPassword(page);
         await expect(page).toHaveURL((url) => url.pathname === '/push/two-factor-verify');
         await expect(page.getByText('Approve the sign-in in your other browser')).toBeVisible();
         await expect(page.getByRole('img', { name: 'Number to enter: 4 8 2 1 9 0' })).toBeVisible();

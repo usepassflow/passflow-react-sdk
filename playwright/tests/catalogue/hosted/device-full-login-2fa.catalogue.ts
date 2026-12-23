@@ -1,4 +1,4 @@
-import { answerPosts, DEVICE_CODE, devicePage, serveApp } from '../../../catalogue/mocks';
+import { DEVICE_CODE, devicePage, devicePosts, serveApp } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
 import { password } from '../../email-verification.helpers';
@@ -24,8 +24,7 @@ catalogueEntry({
     url: '<server>/oidc/device?user_code=<code>',
     account: 'has an authenticator app set up',
   },
-  // The page's own requests have no runtime spec: their shapes are the hook's (src/hooks/use-device-verify.ts).
-  mocksFrom: ['email-verification.helpers.ts'],
+  mocksFrom: ['device-claims-flow.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
     sent = await devicePage(
       page,
@@ -39,7 +38,7 @@ catalogueEntry({
         totp_digits: 6,
       },
     );
-    secondFactors = await answerPosts(page, '/oidc/device/second-factor', {
+    secondFactors = await devicePosts(page, '/oidc/device/second-factor', {
       approval_ticket: 'both-factors-ticket',
       claims: [],
       required_scopes: ['openid'],
@@ -75,7 +74,13 @@ catalogueEntry({
         await expect(page.getByRole('heading', { name: 'Approve sign-in to Acme CLI' })).toBeVisible();
         await expect(page.getByText(DEVICE_CODE, { exact: true })).toBeVisible();
         expect(secondFactors).toEqual([
-          { approval_ticket: 'first-factor-ticket', method: 'totp', code: '123456', user_code: DEVICE_CODE },
+          {
+            csrf: 'device-csrf',
+            approval_ticket: 'first-factor-ticket',
+            method: 'totp',
+            code: '123456',
+            user_code: DEVICE_CODE,
+          },
         ]);
         expect(sent.approvals).toEqual([]);
       },
@@ -87,7 +92,7 @@ catalogueEntry({
         await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
         expect(sent.approvals).toEqual([
-          { approval_ticket: 'both-factors-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },
+          { csrf: 'device-csrf', approval_ticket: 'both-factors-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },
         ]);
       },
     },
