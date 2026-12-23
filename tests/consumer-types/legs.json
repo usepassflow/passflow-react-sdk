@@ -15,7 +15,7 @@
     "args": ["--profile", "strict", "--exclude-entrypoints", "./dist/style.css", "./passflow-push-sw.js"]
   },
   "app": {
-    "@passflow/core": "0.56.0-rc.3"
+    "@passflow/core": "0.56.0-rc.4"
   },
   "variants": {
     "react19": {
