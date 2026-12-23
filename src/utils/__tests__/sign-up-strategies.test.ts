@@ -12,6 +12,33 @@ const strategies = [password, otp, magicLink, passkey, social] as unknown as Aut
 const settings = (flags: Partial<AppSettings> = {}) => ({ auth_strategies: strategies, ...flags }) as AppSettings;
 
 describe('isSignUpClosed', () => {
+  const passwordless = [otp, magicLink, passkey];
+  const registration = (methods: unknown[], flags: Partial<AppSettings>) =>
+    settings({ registration_allowed: true, auth_strategies: methods as AuthStrategies[], ...flags });
+
+  it.each([{ methods: [otp] }, { methods: [magicLink] }, { methods: [passkey] }, { methods: passwordless }])(
+    'closes registration when only blocked methods remain: $methods',
+    ({ methods }) => {
+      expect(isSignUpClosed(registration(methods, { passwordless_registration_allowed: false }))).toBe(true);
+    },
+  );
+
+  it.each([
+    ['password', password],
+    ['social', social],
+    ['custom', { type: 'fim', strategy: { fim_type: 'custom', provider: 'external' } }],
+  ] as const)('keeps only the remaining %s option', (_name, remaining) => {
+    const app = registration([...passwordless, remaining], { passwordless_registration_allowed: false });
+    expect(isSignUpClosed(app)).toBe(false);
+    expect(getSignUpStrategies(app)).toEqual([remaining]);
+  });
+
+  it.each([{}, { passwordless_registration_allowed: true }])('keeps passwordless-only registration open with %o', (flags) => {
+    const app = registration(passwordless, flags);
+    expect(isSignUpClosed(app)).toBe(false);
+    expect(getSignUpStrategies(app)).toEqual(passwordless);
+  });
+
   it('is open when the flags are missing', () => {
     expect(isSignUpClosed(settings())).toBe(false);
   });

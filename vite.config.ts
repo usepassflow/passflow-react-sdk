@@ -8,8 +8,52 @@ import { dependencies, peerDependencies } from './package.json';
 
 const baseExternal = [...Object.keys(dependencies), ...Object.keys(peerDependencies), 'react/jsx-runtime'];
 
+const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** An Origin or Referer header as a URL when it parses and names a loopback host (the dev server's demo pages), else undefined. */
+const localUrl = (value: unknown): URL | undefined => {
+  if (typeof value !== 'string' || !value) return undefined;
+  try {
+    const url = new URL(value);
+    return localHosts.has(url.hostname) ? url : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Dev only: with PASSFLOW_PROXY_URL set, the dev server forwards the server paths the OIDC demo pages
+ * (/web/consent, /device) and the provider call to that server. The device POSTs refuse a cross-origin Origin or
+ * Referer, so both are rewritten to the issuer's origin (PASSFLOW_PROXY_ISSUER, else the proxy URL's origin) when they
+ * come from a loopback page; any other value is left for the server to refuse.
+ * Nothing here ships: the library build has no dev server, and `vite preview` gets no proxy.
+ * Point it only at a local or dev server: the rewrite gets past that server's same-origin check on the device POSTs.
+ */
+const proxyUrl = process.env.PASSFLOW_PROXY_URL;
+const devProxy = (() => {
+  if (!proxyUrl) return undefined;
+  const issuer = (process.env.PASSFLOW_PROXY_ISSUER ?? new URL(proxyUrl).origin).replace(/\/+$/, '');
+  const route = {
+    target: proxyUrl,
+    changeOrigin: true,
+    configure: (proxy: { on: (event: 'proxyReq', listener: (req: ProxyRequest) => void) => void }) => {
+      proxy.on('proxyReq', (req) => {
+        if (localUrl(req.getHeader('origin'))) req.setHeader('origin', issuer);
+        const referer = localUrl(req.getHeader('referer'));
+        if (referer) req.setHeader('referer', `${issuer}${referer.pathname}${referer.search}`);
+      });
+    },
+  };
+  return { '/oidc': route, '/settings': route, '/app/settings': route };
+})();
+
+type ProxyRequest = {
+  getHeader: (name: string) => number | string | string[] | undefined;
+  setHeader: (name: string, value: string) => void;
+};
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command, isPreview }) => ({
   // style.css points at dist/fonts/ by a relative url(), so the consumer's bundler resolves it.
   base: './',
   plugins: [
@@ -29,6 +73,8 @@ export default defineConfig({
     },
   ],
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
+  // `vite preview` also runs as 'serve', and would take over the dev server's proxy.
+  ...(devProxy && command === 'serve' && !isPreview && { server: { proxy: devProxy } }),
   build: {
     lib: {
       entry: path.resolve(__dirname, 'src/index.ts'),
@@ -79,4 +125,4 @@ export default defineConfig({
     },
   },
   assetsInclude: ['**/*.svg'],
-});
+}));

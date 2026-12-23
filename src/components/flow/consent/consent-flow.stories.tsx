@@ -174,3 +174,78 @@ export const OldServer: Story = {
     resources: [{ uri: 'https://notes.example/mcp', name: 'Sample notes' }],
   }),
 };
+
+/**
+ * A third-party app with claims: each claim is listed under the scope that releases it,
+ * the rest under "This app will receive". Allow's error names the scopes Allow would have granted.
+ */
+export const ThirdPartyClaims: Story = {
+  beforeEach: serve({
+    ...base,
+    client_id: 'notes-app',
+    app_name: 'Notes',
+    requested_scopes: ['openid', 'profile', 'email', 'notes:read', 'offline_access'],
+    scope_metadata: [
+      { scope: 'openid', label: 'Confirm who you are', description: "Lets the app know it's you", required: true },
+      {
+        scope: 'offline_access',
+        label: 'Stay connected',
+        description: "Keep access when you're not using it, until you remove it",
+        required: true,
+      },
+      { scope: 'profile', label: 'See your name and profile picture', description: '', required: false },
+      { scope: 'email', label: 'See your email address', description: '', required: false },
+    ],
+    redirect_uri: 'https://notes.example/callback',
+    state: 'af0ifjsldkj',
+    issuer: 'https://auth.example.com',
+    client_kind: 'registered',
+    client_host: undefined,
+    redirect_host: 'notes.example',
+    verified: false,
+    resources: [
+      {
+        uri: 'https://api.notes.example',
+        name: 'Notes API',
+        scopes: [{ scope: 'notes:read', label: 'Read notes', required: false, default_on: true }],
+      },
+    ],
+    warnings: [],
+    claims: [
+      {
+        entry: 'resource:https://api.notes.example claim:email',
+        name: 'email',
+        kind: 'access_list',
+        resource: 'https://api.notes.example',
+      },
+      { entry: 'claim:name', name: 'name', kind: 'scope', scope: 'profile' },
+      { entry: 'claim:email', name: 'email', kind: 'scope', scope: 'email' },
+      { entry: 'claim:email_verified', name: 'email_verified', kind: 'scope', scope: 'email' },
+      { entry: 'claim:customer_plan', name: 'customer_plan', kind: 'custom', description: 'Your subscription plan' },
+    ],
+  }),
+};
+
+/**
+ * An access list's `tenants` claim: "Only these tenants" names the tenant scopes that are on, and turning the last one
+ * off changes it to "All your tenants".
+ */
+export const TenantClaims: Story = {
+  beforeEach: serve({
+    ...base,
+    client_id: 'notes-app',
+    app_name: 'Notes',
+    requested_scopes: ['openid', 'tenant:acme', 'tenant:globex'],
+    scope_metadata: [
+      { scope: 'openid', label: 'Confirm who you are', description: "Lets the app know it's you", required: true },
+      { scope: 'tenant:acme', label: 'tenant:acme', description: '', required: false },
+      { scope: 'tenant:globex', label: 'tenant:globex', description: '', required: false },
+    ],
+    redirect_uri: 'https://notes.example/callback',
+    client_kind: 'registered',
+    client_host: undefined,
+    redirect_host: 'notes.example',
+    verified: false,
+    claims: [{ entry: 'claim:tenants', name: 'tenants', kind: 'access_list' }],
+  }),
+};

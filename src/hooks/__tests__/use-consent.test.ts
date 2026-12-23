@@ -256,6 +256,50 @@ describe('useConsent', () => {
   });
 
   describe('allow', () => {
+    it.each<[string, Partial<ConsentInfo>]>([
+      ['missing claims', {}],
+      ['empty claims', { claims: [] }],
+      [
+        'scoped and unconditional claims',
+        {
+          claims: [
+            { entry: 'claim:email', name: 'email', kind: 'scope', scope: 'email' },
+            { entry: 'claim:email', name: 'email', kind: 'access_list' },
+            { entry: 'claim:plan', name: 'plan', kind: 'custom', description: 'Your plan' },
+          ],
+        },
+      ],
+    ])('submits only ordered granted scopes with %s', async (_name, fields) => {
+      const { result } = await mountReady({
+        ...info,
+        requested_scopes: ['profile', 'email', 'openid'],
+        scope_metadata: [
+          { scope: 'openid', label: 'Sign in', description: '', required: true },
+          ...info.scope_metadata,
+          { scope: 'email', label: 'Email', description: '' },
+        ],
+        ...fields,
+      });
+      expect(result.current.claims).toEqual(fields.claims ?? []);
+      act(() => result.current.toggleScope('profile'));
+      act(() => result.current.toggleScope('email'));
+      act(() => result.current.toggleScope('profile'));
+      fetchMock.mockResolvedValueOnce(reply({ kind: 'redirect', url: info.redirect_uri }));
+
+      await act(() => result.current.allow());
+
+      expect(lastPost().body).toEqual({ granted_scopes: ['profile', 'openid'] });
+    });
+
+    it('identifies an empty selection only until a scope is restored', async () => {
+      const { result } = await mountReady({ ...info, requested_scopes: ['profile'] });
+      expect(result.current.noScopeOn).toBe(false);
+      act(() => result.current.toggleScope('profile'));
+      expect(result.current.noScopeOn).toBe(true);
+      act(() => result.current.toggleScope('profile'));
+      expect(result.current.noScopeOn).toBe(false);
+    });
+
     it('submits only the scopes still switched on, carrying the CSRF token', async () => {
       const { result } = await mountReady();
       act(() => result.current.toggleScope('profile'));

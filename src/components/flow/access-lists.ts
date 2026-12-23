@@ -1,13 +1,12 @@
 import type { LoginAccessScope } from '@/components/ui';
 import type { ConsentResource, ConsentScopeMetadata } from '@/hooks/use-consent';
+import { isText } from '@/utils/is-text';
 
 /**
  * Readers for the lists a server response carries about what an approval
  * grants. The body is not checked before these, so each one skips what it
  * cannot show and returns undefined when nothing is left.
  */
-
-export const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
 /** The items the screen can show, or undefined when there are none. */
 export const usable = <T>(list: unknown, read: (item: Partial<T>) => T | undefined): T[] | undefined => {
