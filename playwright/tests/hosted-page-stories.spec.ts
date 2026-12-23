@@ -1,0 +1,134 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixture';
+import { fillCredentials } from './passwordless-approval.helpers';
+import { auditStory, waitForStoryRendered } from './storybook.helpers';
+
+async function openStory(page: Page, story: string, group = '') {
+  const id = 'components-loginscreen' + group + '--' + story;
+  await page.goto(`http://localhost:6107/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`);
+  await waitForStoryRendered(page);
+  return page.locator('#storybook-root');
+}
+
+async function expectAccessible(page: Page) {
+  const { violations } = await auditStory(page);
+  expect(violations.map(({ id, help }) => id + ': ' + help)).toEqual([]);
+}
+
+// REQ-stories
+for (const [name, slug, screen, title, message, actions] of [
+  ['SessionLoading', 'session-loading', 'session-loading', 'Checking your session', 'One moment.', []],
+  [
+    'SessionError', 'session-error', 'session-error', 'We could not check your session',
+    'Something went wrong. Try again later.', ['Try again'],
+  ],
+  [
+    'SessionErrorSignInAgain', 'session-error-sign-in-again', 'session-error', 'We could not check your session',
+    'This account cannot be used here.', ['Try again', 'Sign in again'],
+  ],
+  [
+    'LandingFailed', 'landing-failed', 'landing-failed', 'We could not sign you in',
+    'Sign-in failed. Start again.', ['Sign in again'],
+  ],
+  [
+    'StartFromApp', 'start-from-app', 'start-from-app', 'Start the sign-in from the app',
+    'Open the app you want to use and sign in from there.', [],
+  ],
+] as const) {
+  test(`LoginScreen · ${name} · shows the specified actions`, async ({ page }) => {
+    const story = await openStory(page, slug);
+    await expect(story.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    const status = story.getByTestId(screen);
+    await expect(status).toBeVisible();
+    await expect(story.getByText(message, { exact: true })).toBeVisible();
+    await expect(story.getByRole('button')).toHaveCount(actions.length);
+    for (const label of actions) {
+      const action = story.getByRole('button', { name: label, exact: true });
+      await expect(action).toBeVisible();
+      await expect(action).toBeEnabled();
+    }
+    if (name === 'StartFromApp') await expect(status.getByRole('link')).toHaveCount(0);
+    await expectAccessible(page);
+  });
+}
+
+// REQ-stories
+for (const [name, slug] of [
+  ['InvitationWithoutIdentity', 'invitation-without-identity'],
+  ['InvitationPersonChanged', 'invitation-person-changed'],
+] as const) {
+  test(`LoginScreen · ${name} · offers invitation actions without identity`, async ({ page }) => {
+    const story = await openStory(page, slug);
+    await expect(story.getByRole('heading', { name: "You've been invited to join My Workspace." })).toBeVisible();
+    await expect(story.getByText('Review the invitation before continuing.')).toBeVisible();
+    await expect(story.getByTestId('invitation-join')).toBeVisible();
+    await expect(story.getByText('Alex Morgan sent this invitation.')).toBeVisible();
+    await expect(story.getByText(/signed in as|test\+1@test\.com/i)).toHaveCount(0);
+    const accept = story.getByTestId('invitation-accept');
+    await expect(accept).toBeVisible();
+    await expect(accept).toHaveAccessibleName(/join|accept invitation/i);
+    await expect(accept).toBeEnabled();
+    await expect(story.getByRole('button', { name: /switch account|use another account/i })).toBeEnabled();
+    await expect(story.getByRole('button', { name: 'Create a new account' })).toBeEnabled();
+    if (name === 'InvitationPersonChanged') {
+      await expect(story.getByRole('alert')).toHaveText('Your sign-in changed or could not be checked. Reopen this page.');
+    } else {
+      await expect(story.getByRole('alert')).toHaveCount(0);
+    }
+    await expectAccessible(page);
+  });
+}
+
+// REQ-stories
+test('LoginScreen · UrlErrorOnForm · keeps the form usable', async ({ page }) => {
+  const story = await openStory(page, 'url-error-on-form');
+  await expect(story.getByRole('heading', { name: 'Sign In to your account' })).toBeVisible();
+  await expect(story.getByRole('alert')).toContainText(
+    "We couldn't continue this authentication request. Return to the app and try again.",
+  );
+  await expect(story.getByRole('button', { name: /^google$/i })).toBeEnabled();
+  await expectAccessible(page);
+  await fillCredentials(page);
+  await expect(story.getByRole('button', { name: 'Sign In', exact: true })).toBeEnabled();
+});
+
+// REQ-hint
+for (const [group, name, slug, actions] of [
+  ['-consent-client', 'Consent Client · NoScopeOn', 'no-scope-on', ['Allow']],
+  ['-device-access', 'Device Access · NoScopeOn', 'no-scope-on', ['Approve this device']],
+  ['-device-access', 'Device Access · OneTapNoScopeOn', 'one-tap-no-scope-on', ['Approve', 'Approve with a Passkey']],
+] as const) {
+  test(`${name} · announces the hint in an existing status region`, async ({ page }) => {
+    const story = await openStory(page, slug, group);
+    const email = story.getByRole('switch', { name: 'See your email address', exact: true });
+    const hint = 'Turn on at least one permission to continue.';
+    const status = story.getByRole('status');
+    await expect(email).not.toBeChecked();
+    await email.press('Space');
+    await expect(email).toBeChecked();
+    if (slug === 'one-tap-no-scope-on') {
+      await expect(story.getByRole('button', { name: 'Approve with a Passkey' })).toBeEnabled();
+      await expect(story.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
+      await fillCredentials(page);
+    }
+    for (const label of actions) {
+      const action = story.getByRole('button', { name: label, exact: true });
+      await expect(action).toBeEnabled();
+      await expect(action).not.toHaveAccessibleDescription(hint);
+    }
+
+    // A locator alone would match a replacement node inserted with its text already set.
+    const empty = await status.filter({ hasText: /^\s*$/ }).elementHandles();
+    expect(empty.length).toBeGreaterThan(0);
+    await email.press('Space');
+    const announcement = status.filter({ hasText: hint });
+    await expect(announcement).toBeVisible();
+    await expect(announcement).toHaveText(hint);
+    expect(await announcement.evaluate((node, previous) => previous.some((el) => el === node), empty)).toBe(true);
+    for (const label of actions) {
+      const action = story.getByRole('button', { name: label, exact: true });
+      await expect(action).toBeDisabled();
+      await expect(action).toHaveAccessibleDescription(hint);
+    }
+  });
+}

@@ -97,7 +97,7 @@ describe('tenants on an access list', () => {
   ])('words both app and resource access by the scopes on: %j', (on, label) => {
     expect(claimsReceived([tenants, api], on, on)).toEqual([
       { entry: tenants.entry, label },
-      { entry: api.entry, label },
+      { entry: api.entry, label: `${label} (for ${resource})` },
     ]);
   });
 
