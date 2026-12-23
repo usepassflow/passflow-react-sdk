@@ -8,6 +8,10 @@ import {
   UpgradeUnsatisfiableError,
 } from '@passflow/core';
 
+/** The session change that ended a step-up: the failure itself, or what its prompt was rejected with. */
+export const sessionChangeOf = (error: unknown): UpgradeSessionChangedError | undefined =>
+  [error, (error as { cause?: unknown } | null)?.cause].find((e) => e instanceof UpgradeSessionChangedError);
+
 /** A step-up that core ran for a call and that ended without the call's answer: closed by the user, or failed. */
 export const isUpgradeFailure = (error: unknown): boolean =>
   error instanceof UpgradeCancelledError ||

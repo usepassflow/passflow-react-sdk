@@ -15,6 +15,8 @@ const returnPathKey = 'passflow_return_to';
  * abandoned sign-in stored is forgotten, so that landing goes nowhere else.
  */
 export const startHostedSignIn = (passflow: Passflow, options?: AuthRedirectOptions): Promise<void> => {
+  // The hosted login page itself has no hosted sign-in to go to: core rejects, and no page is stored.
+  if (passflow.hostedSession) return passflow.authRedirect(options);
   if (options?.redirectUrl) {
     try {
       sessionStorage.removeItem(returnPathKey);

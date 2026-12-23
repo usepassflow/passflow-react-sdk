@@ -41,11 +41,13 @@ export type UseBankLockRequestResult = {
 
 /**
  * Where a failed action leaves the page. A step-up that did not succeed shows nothing here: the prompt already told the
- * user why. Where no step-up can run in this app, the page points at the Passflow page.
+ * user why. Where no step-up can run in this app, the page points at the Passflow page. A changed person leaves the
+ * request, which is not theirs.
  */
 const phaseAfter = (failure: BankLockFailure): BankLockRequestPhase => {
   switch (failure.kind) {
     case 'not_configured':
+    case 'person_changed':
       return { kind: 'load_failed', failure };
     case 'origin':
       return { kind: 'origin' };
@@ -90,7 +92,7 @@ export const useBankLockRequest = (tenantId: string, requestId: string): UseBank
       },
       (error: unknown) => {
         if (reading.current !== read) return;
-        setPhase({ kind: 'load_failed', failure: bankLockFailureFrom(error) });
+        setPhase({ kind: 'load_failed', failure: bankLockFailureFrom(error, passflow.hostedSession !== undefined) });
       },
     );
   }, [passflow, tenantId, requestId]);
@@ -106,8 +108,9 @@ export const useBankLockRequest = (tenantId: string, requestId: string): UseBank
   // more. The failure stays on screen either way, and a failed read keeps the request that is shown.
   const failed = useCallback(
     async (error: unknown) => {
-      const failure = bankLockFailureFrom(error);
+      const failure = bankLockFailureFrom(error, passflow.hostedSession !== undefined);
       setPhase(phaseAfter(failure));
+      if (failure.kind === 'person_changed') setRequest(null);
       if (failure.kind !== 'error' || failure.status === null || failure.status < 400 || failure.status >= 500) return;
       try {
         setRequest(await passflow.bankLock.getRequest(tenantId, requestId));

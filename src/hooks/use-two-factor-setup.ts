@@ -55,8 +55,9 @@ export const useTwoFactorSetup: UseTwoFactorSetupProps = () => {
   const [isReplacement] = useState(() => passflow.getMagicLinkSession()?.reset === true);
   // Signed out, as in a setup link or a sign-in waiting on its second factor, there is no status to read.
   // A replacement never reads it either: its user is enrolled, and the enrolled screen has no way to begin.
+  // A hosted session never answers here: it can be another account's than the one setting up a factor.
   const [step, setStep] = useState<TwoFactorSetupStep>(() =>
-    passflow.isAuthenticated() && !isReplacement ? 'checking' : 'idle',
+    !passflow.hostedSession && passflow.isAuthenticated() && !isReplacement ? 'checking' : 'idle',
   );
 
   const checkedRef = useRef(false);

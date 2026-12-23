@@ -62,7 +62,7 @@ describe('useDeviceVerify', () => {
 
   it('approves on one tap when the sign-in owes nothing more', async () => {
     const { result } = await mountReady('consent');
-    fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'ticket', email: 'jack@example.com' }));
+    fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'ticket', email: 'jack@example.com', claims: [] }));
     fetchMock.mockResolvedValueOnce(reply({}));
 
     await act(() => result.current.confirmWithPassword('jack@example.com', 'secret'));
@@ -84,7 +84,7 @@ describe('useDeviceVerify', () => {
     // A first factor alone must not reach the approval.
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'both-factors-ticket' }));
+    fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'both-factors-ticket', claims: [] }));
     fetchMock.mockResolvedValueOnce(reply({}));
     await act(() => result.current.submitSecondFactor('totp', '123456'));
 

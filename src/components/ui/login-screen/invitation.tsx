@@ -5,6 +5,7 @@ import type { LoginInvitationState } from './types';
 
 export const LoginInvitation: FC<LoginInvitationState> = ({
   identity,
+  withoutIdentity = false,
   inviterName,
   busy = false,
   error,
@@ -25,15 +26,17 @@ export const LoginInvitation: FC<LoginInvitationState> = ({
           <strong className='passflow-login-screen-app-name'>{inviterName}</strong> sent this invitation.
         </p>
       ) : null}
-      <p className='passflow-login-screen-text passflow-login-screen-centered-text'>
-        {identity ? (
-          <>
-            You&apos;re signed in as <strong className='passflow-login-screen-app-name'>{identity}</strong>.
-          </>
-        ) : (
-          'You’re already signed in.'
-        )}
-      </p>
+      {withoutIdentity ? null : (
+        <p className='passflow-login-screen-text passflow-login-screen-centered-text'>
+          {identity ? (
+            <>
+              You&apos;re signed in as <strong className='passflow-login-screen-app-name'>{identity}</strong>.
+            </>
+          ) : (
+            'You’re already signed in.'
+          )}
+        </p>
+      )}
       <p className='passflow-login-screen-hint'>Continue with this account, or switch accounts?</p>
       <LoginAlert message={error} />
     </div>

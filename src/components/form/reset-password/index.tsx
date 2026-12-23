@@ -1,12 +1,13 @@
 import { parseToken, type Token } from '@passflow/core';
-import type { FC } from 'react';
+import { type FC, useContext } from 'react';
 import * as Yup from 'yup';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
 import { LoginScreen, type LoginScreenChrome, type LoginScreenState } from '@/components/ui';
-import { routes, useSearchSource } from '@/context';
+import { PassflowContext, routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAppSettings, useNavigation, usePassflow, useResetPassword, useSignInEnding } from '@/hooks';
+import { useLeaveStep } from '@/hooks/use-leave-step';
 import type { SuccessAuthRedirect } from '@/types';
 import { routeToSecondFactor, undefinedOnCatch, useUrlParams } from '@/utils';
 import '@/styles/index.css';
@@ -41,6 +42,8 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
   const { navigate } = useNavigation();
   const { ending, retry, finishSignIn } = useSignInEnding();
   const searchSource = useSearchSource();
+  const leaveStep = useLeaveStep(signInPath);
+  const issuedAddress = useContext(PassflowContext)?.hosted?.issuedAddress;
   const { get } = useUrlParams();
   const { appSettings, passwordPolicy, currentStyles, isError: isErrorApp, error: errorApp, loginAppTheme } = useAppSettings();
 
@@ -78,12 +81,15 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 
   const verifyEmailCode = async (code: string) => {
     const answer = await emailCode.verify(code);
-    if (answer) await completeSignIn(answer.redirect_url);
+    if (!answer) return;
+    // With a hosted session the end of the sign-in reads the address from here, also after a second factor.
+    if (issuedAddress && answer.redirect_url) issuedAddress.current = answer.redirect_url;
+    await completeSignIn(answer.redirect_url);
   };
 
   const backToSignIn = () => {
     emailCode.cancel();
-    navigate({ to: signInPath });
+    leaveStep();
   };
 
   const chrome: LoginScreenChrome = {

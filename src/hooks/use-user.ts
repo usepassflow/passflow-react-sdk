@@ -6,7 +6,7 @@ import { usePassflow } from './use-passflow';
 /**
  * The signed-in user, from the tokens. Every field is absent when no one is signed in. `email` and `phone` come from
  * the ID token, so they need `openid` and the scopes that carry `email` / `phone_number`; the access token carries no
- * profile data.
+ * profile data. With the provider's `hostedSession` there are no tokens and only `id` is known.
  */
 export type PassflowUser = {
   /** The user id, the tokens' `sub` (the ID token's, else the access token's). */
@@ -15,7 +15,7 @@ export type PassflowUser = {
   phone?: string;
 };
 
-/** The core events after which the session's tokens may have changed. Shared with useMembership. Internal: not exported from the package. */
+/** The core events after which the session may have changed. Shared with useMembership. Internal: not exported from the package. */
 export const SESSION_EVENTS = [
   PassflowEvent.SignIn,
   PassflowEvent.Register,
@@ -23,11 +23,14 @@ export const SESSION_EVENTS = [
   PassflowEvent.SignOut,
   PassflowEvent.SessionExpired,
   PassflowEvent.TokenCacheExpired,
+  PassflowEvent.HostedSessionChanged,
 ];
 
 const signedOut: PassflowUser = {};
 
 const readUser = (passflow: Passflow): PassflowUser => {
+  const hosted = passflow.hostedSession?.state;
+  if (hosted?.status === 'signed-in') return { id: hosted.session.sub };
   const tokens = passflow.isAuthenticated() ? passflow.getParsedTokens() : undefined;
   if (!tokens) return signedOut;
   return {

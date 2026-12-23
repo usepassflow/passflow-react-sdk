@@ -4,11 +4,11 @@ import { phone } from 'phone';
 /* eslint-disable react/jsx-props-no-spreading */
 /* eslint-disable complexity */
 /* eslint-disable jsx-a11y/label-has-associated-control */
-import { type FC, useMemo } from 'react';
+import { type FC, useContext, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import * as Yup from 'yup';
 import { AntiBotCheck, Button, FieldPhone, FieldText, Icon, Link, LoginAlert } from '@/components/ui';
-import { routes, useSearchSource } from '@/context';
+import { PassflowContext, routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAntiBot, useAppSettings, useForgotPassword, useNavigation } from '@/hooks';
 import {
@@ -16,6 +16,7 @@ import {
   emailRegex,
   getAuthMethods,
   getIdentityLabel,
+  leaveSearch,
   passwordChangeRequiredMessage,
   passwordChangeRequiredReason,
   useUrlParams,
@@ -65,6 +66,7 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
   const authMethods = useMemo(() => getAuthMethods(appSettings?.auth_strategies), [appSettings]);
   const { navigate } = useNavigation();
   const searchSource = useSearchSource();
+  const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
 
   const params = {
     defaultMethod: get('default_method'),
@@ -226,7 +228,11 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
           </Button>
           <p className='passflow-remember-password'>
             Remember your password?{' '}
-            <Link to={signInPath ?? routes.signin.path} className='passflow-link'>
+            <Link
+              to={signInPath ?? routes.signin.path}
+              search={judgesSession ? leaveSearch(searchSource.read()) : undefined}
+              className='passflow-link'
+            >
               Sign In
             </Link>{' '}
           </p>

@@ -27,6 +27,7 @@ import {
   passwordlessWaitDeniedMessage,
 } from '@/utils';
 import {
+  authRedirectErrorMessage,
   enterpriseConnectionAmbiguousMessage,
   enterpriseContinueLabel,
   enterpriseEmailInvalidMessage,
@@ -49,6 +50,7 @@ import {
   twoFactorWrongCodeMessage,
   twoFactorWrongRecoveryCodeMessage,
 } from '@/utils/auth-error';
+import { personChangedMessage } from '@/utils/same-person';
 import { withProductFont } from '../../../../.storybook/variants';
 import { installFakeAntiBotVendors } from '../anti-bot/fake-vendors';
 import { Button } from '../button';
@@ -65,6 +67,7 @@ import type {
   LoginScreenProps,
   LoginSsoEmailState,
   LoginSsoPickerState,
+  LoginStatusState,
   LoginTwoFactorCodeState,
   LoginTwoFactorRecoveryCodesState,
 } from './types';
@@ -546,6 +549,15 @@ export const ServerError: Story = {
   ),
 };
 
+/** A redirect came back with an error: its message stands on the form, and the form stays usable. */
+export const UrlErrorOnForm: Story = {
+  args: story(
+    credentials(methods({ emailPassword: true, providers: [Providers.google] }), {
+      error: { message: authRedirectErrorMessage, scope: 'form' },
+    }),
+  ),
+};
+
 export const GeneralError: Story = {
   args: story(
     {
@@ -652,6 +664,11 @@ export const InvitationSignedIn: Story = {
   args: story(invitationState, invitationChrome),
 };
 
+/** The session does not name its person: the line about who is signed in is left out. */
+export const InvitationWithoutIdentity: Story = {
+  args: story({ ...invitationState, identity: undefined, withoutIdentity: true }, invitationChrome),
+};
+
 export const InvitationAccepting: Story = {
   args: story({ ...invitationState, busy: true }, invitationChrome),
 };
@@ -662,6 +679,14 @@ export const InvitationError: Story = {
       ...invitationState,
       error: "We couldn't accept this invitation. Try again.",
     },
+    invitationChrome,
+  ),
+};
+
+/** Somebody else signed in on another tab while the invitation was open: nothing was joined. */
+export const InvitationPersonChanged: Story = {
+  args: story(
+    { ...invitationState, identity: undefined, withoutIdentity: true, error: personChangedMessage },
     invitationChrome,
   ),
 };
@@ -2066,6 +2091,68 @@ export const StatusRetryWithSecondaryAction: Story = {
 /** A finished sign-in with nowhere to send the user. */
 export const StatusSignedIn: Story = {
   args: enrollmentScreen({ kind: 'finished' }),
+};
+
+/** The page waits for the first read of its session. */
+export const SessionLoading: Story = {
+  args: story(
+    { kind: 'status', tone: 'working', message: 'One moment.', testId: 'session-loading' },
+    { title: 'Checking your session' },
+  ),
+};
+
+const sessionError = (message: string, overrides: Partial<LoginStatusState> = {}) =>
+  story(
+    {
+      kind: 'status',
+      tone: 'error',
+      message,
+      recoverable: true,
+      onRetry: handlers.onRetry,
+      testId: 'session-error',
+      ...overrides,
+    },
+    { title: 'We could not check your session' },
+  );
+
+/** The session could not be read: the server's message, and another try. */
+export const SessionError: Story = {
+  args: sessionError('Something went wrong. Try again later.'),
+};
+
+/** The server refused the session itself, so signing in again is offered beside the retry. */
+export const SessionErrorSignInAgain: Story = {
+  args: sessionError('This account cannot be used here.', {
+    secondaryAction: { label: 'Sign in again', onClick: handlers.onBackToSignIn },
+  }),
+};
+
+/** A sign-in that came back to the page could not be completed. */
+export const LandingFailed: Story = {
+  args: story(
+    {
+      kind: 'status',
+      tone: 'error',
+      message: passwordlessSignInFailedMessage,
+      primaryAction: { label: 'Sign in again', onClick: handlers.onBackToSignIn },
+      testId: 'landing-failed',
+    },
+    { title: 'We could not sign you in' },
+  ),
+};
+
+/** The page was opened with an address it cannot return to. Nothing to press: the app starts the sign-in. */
+export const StartFromApp: Story = {
+  args: story(
+    {
+      kind: 'status',
+      tone: 'info',
+      infoIcon: 'info',
+      message: 'Open the app you want to use and sign in from there.',
+      testId: 'start-from-app',
+    },
+    { title: 'Start the sign-in from the app' },
+  ),
 };
 
 // SSO sign-in: the entry under the providers, the email step, the connection picker and the not-available message.

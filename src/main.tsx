@@ -2,6 +2,7 @@ import ReactDOM from 'react-dom/client';
 import { App } from './app';
 import { AccountApp } from './dev-account';
 import { BankLockApp } from './dev-bank-lock';
+import { CookieLoginApp } from './dev-cookie-login';
 import { GoogleRedirectApp } from './dev-google-redirect';
 import { HostedLogin } from './dev-hosted-login';
 import { HostedPushApp } from './dev-hosted-push';
@@ -30,7 +31,8 @@ if (!rootElement) throw new Error('Root element not found');
 // UserRecovery, /trusted-devices an app page with the SDK's TrustedDevices, /bank-lock app pages with the SDK's
 // BankLockRequestPage and BankLockKeysPage, /passkeys an app page with the SDK's Passkey, /google-redirect the plain demo with the browser's Google picker turned
 // off, /session the flow with a markup-free probe that writes useUser() and useMembership() to window, /web/consent,
-// /oidc/device and /hosted-push/* the consent, device and sign-in approvals pages as the hosted login app mounts them;
+// /oidc/device and /hosted-push/* the consent, device and sign-in approvals pages as the hosted login app mounts them,
+// /cookie-login the hosted login page with its cookie session;
 // everything else is the plain demo. /device is the device page too: behind the dev proxy, /oidc/* goes to the server.
 // /hosted-push comes before /hosted, which would match it too.
 const { pathname } = window.location;
@@ -70,7 +72,9 @@ const Host = pathname.startsWith('/tanstack')
                                   ? ConsentApp
                                   : pathname.startsWith('/oidc/device') || pathname.startsWith('/device')
                                     ? DeviceApp
-                                    : App;
+                                    : pathname.startsWith('/cookie-login')
+                                      ? CookieLoginApp
+                                      : App;
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <Host />

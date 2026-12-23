@@ -10,6 +10,9 @@
  * flow through the same event.
  */
 import { routes } from '@/context';
+import { urlCarriesAccessToken, urlCarriesEmailChallenge, urlCarriesTwoFactorToken } from '@/utils/second-factor';
+
+export { isUnderPrefix } from '@/utils/is-under-prefix';
 
 export type FlowLocation = { pathname: string; search: string; hash?: string };
 /** `fromForm`: a form opens the next screen. The flow's own histories remember it for `backToForm`; an app can ignore it. */
@@ -111,9 +114,6 @@ export const detectPrefix = (pathname: string): string => {
 export const screenPath = (screen: FlowScreen, prefix: string, params: Record<string, string> = {}): string =>
   `${prefix}${routes[screen].path.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? ''))}`;
 
-export const isUnderPrefix = (pathname: string, prefix: string) =>
-  prefix === '' || pathname === prefix || pathname.startsWith(`${prefix}/`);
-
 export const withQuestionMark = (search: string) => (search && !search.startsWith('?') ? `?${search}` : search);
 
 /** Keeps `read` stable between changes, as `useSyncExternalStore` requires. */
@@ -146,12 +146,16 @@ const browserBackToForm = () => {
   return true;
 };
 
+/** The fragment of a sign-in landing the provider has not read yet: it reads and strips it after the flow's first move. */
+const landingFragment = () =>
+  urlCarriesAccessToken() || urlCarriesTwoFactorToken() || urlCarriesEmailChallenge() ? window.location.hash : '';
+
 export const createBrowserHistory = (): FlowHistory => ({
   read: cached(() => ({ pathname: window.location.pathname, search: window.location.search })),
   subscribe: listenTo(['popstate']),
   backToForm: browserBackToForm,
-  navigate: ({ pathname, search, hash = '' }, { replace, fromForm }) => {
-    const url = `${pathname}${withQuestionMark(search)}${hash}`;
+  navigate: ({ pathname, search, hash }, { replace, fromForm }) => {
+    const url = `${pathname}${withQuestionMark(search)}${hash ?? (replace ? landingFragment() : '')}`;
     // The current state is kept so a host router's own bookkeeping (its history
     // index and key) stays readable after the move.
     if (replace) window.history.replaceState(window.history.state, '', url);

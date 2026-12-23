@@ -1,9 +1,11 @@
-import type { TwoFactorTrustedDevice } from '@passflow/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type Passflow, type TwoFactorTrustedDevice, UpgradeSessionChangedError } from '@passflow/core';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AuthContext } from '@/context/auth-context';
 import { enrolPush, type PushEnrolResult, readVapidKey, turnOffDevicePush } from '@/push/api-enrolment';
 import { getDeviceProofSigner } from '@/push/core-bridge';
 import { pushEnrolmentErrors } from '@/push/messages/enrolment';
 import { serverErrorStatusFrom } from '@/utils/auth-error';
+import { checkPerson, personChangedMessage } from '@/utils/same-person';
 import { usePassflow } from './use-passflow';
 import { useUpgrade } from './use-upgrade';
 
@@ -72,6 +74,17 @@ const removePush = async (passflow: ReturnType<typeof usePassflow>, deviceId: st
   }
 };
 
+/**
+ * With a hosted session: why nothing may be sent now, or undefined when the session is still `shownTo`'s. A session that
+ * ended has no text, because the page goes to sign-in.
+ */
+const refusalOf = async (passflow: Passflow, shownTo: string | undefined): Promise<{ error?: string } | undefined> => {
+  if (!passflow.hostedSession) return undefined;
+  const person = await checkPerson(passflow.hostedSession, shownTo);
+  if (person === 'same') return undefined;
+  return person === 'changed' ? { error: personChangedMessage } : {};
+};
+
 /** Settles once `registration` has an active worker; rejects when its new worker becomes redundant instead. */
 const untilActive = (registration: ServiceWorkerRegistration): Promise<void> => {
   const worker = registration.installing ?? registration.waiting;
@@ -113,10 +126,20 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
   const { elevate } = useUpgrade();
   const [status, setStatus] = useState<PushEnrolmentStatus>({ kind: 'checking' });
   const vapidKey = useRef<string | undefined>(undefined);
+  const isSessionLoading = useContext(AuthContext)?.isSessionLoading;
+
+  // The hosted session's person this screen was first shown to.
+  const shownTo = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const session = passflow.hostedSession?.state;
+    if (session?.status === 'signed-in') shownTo.current ??= session.session.sub;
+  });
 
   // Once per mount and per worker: the settings read counts against the rate limit.
   const checked = useRef<{ passflow: unknown; serviceWorkerUrl: string; serviceWorkerScope?: string } | null>(null);
   useEffect(() => {
+    // The key is read for the session's app.
+    if (isSessionLoading) return;
     if (
       checked.current?.passflow === passflow &&
       checked.current.serviceWorkerUrl === serviceWorkerUrl &&
@@ -146,7 +169,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
     };
 
     void check();
-  }, [passflow, serviceWorkerUrl, serviceWorkerScope]);
+  }, [passflow, serviceWorkerUrl, serviceWorkerScope, isSessionLoading]);
 
   const turnOn = useCallback(() => {
     const run = async () => {
@@ -156,6 +179,11 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
 
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') return setStatus({ kind: 'permission-denied' });
+
+      const refusal = await refusalOf(passflow, shownTo.current);
+      if (refusal) {
+        return setStatus(refusal.error ? { kind: 'error', message: refusal.error, canRetry: false } : { kind: 'idle' });
+      }
 
       let subscription: PushSubscriptionJSON;
       try {
@@ -176,8 +204,12 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
       const sign = getDeviceProofSigner(passflow);
       let result = await enrolPush(passflow, subscription, key, sign);
       if (result.kind === 'step-up') {
-        const settled = await elevate({ acrValues: result.acrValues, maxAge: result.maxAge }).catch(() => null);
-        if (settled?.status !== 'success') return setStatus({ kind: 'step-up' });
+        const { acrValues, maxAge, challenge } = result;
+        const settled = await elevate({ acrValues, maxAge, challenge }).catch((error: unknown) => error);
+        if (settled instanceof UpgradeSessionChangedError) {
+          return setStatus({ kind: 'error', message: personChangedMessage, canRetry: false });
+        }
+        if ((settled as { status?: string } | null)?.status !== 'success') return setStatus({ kind: 'step-up' });
         result = await enrolPush(passflow, subscription, key, sign);
         if (result.kind === 'step-up') return setStatus({ kind: 'step-up' });
       }
@@ -190,12 +222,17 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
 
   const turnOffHere = useCallback(async () => {
     setStatus({ kind: 'enrolled', turningOff: true });
-    let current: TwoFactorTrustedDevice | undefined;
-    try {
-      current = (await passflow.getTrustedDevices()).find((device) => device.current);
-    } catch {
-      return setStatus({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed });
-    }
+    // Before the lookup, which can open a step-up, and again before the write.
+    const isRefused = async () => {
+      const refusal = await refusalOf(passflow, shownTo.current);
+      if (refusal) setStatus({ kind: 'enrolled', ...refusal });
+      return refusal !== undefined;
+    };
+    if (await isRefused()) return;
+    const devices = await passflow.getTrustedDevices().catch(() => undefined);
+    if (await isRefused()) return;
+    if (!devices) return setStatus({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed });
+    const current = devices.find((device) => device.current);
     if (current?.push_approval && !(await removePush(passflow, current.id))) {
       return setStatus({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed });
     }
@@ -211,6 +248,8 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
   const turnOffThere = useCallback(
     async (deviceId: string, browsers: readonly TwoFactorTrustedDevice[]) => {
       setStatus({ kind: 'device-limit', browsers, turningOff: deviceId });
+      const refusal = await refusalOf(passflow, shownTo.current);
+      if (refusal) return setStatus({ kind: 'device-limit', browsers, ...refusal });
       if (await removePush(passflow, deviceId)) return setStatus({ kind: 'idle' });
       setStatus({ kind: 'device-limit', browsers, error: pushEnrolmentErrors.turnOffFailed });
     },

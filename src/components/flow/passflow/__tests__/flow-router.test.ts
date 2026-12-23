@@ -1,6 +1,7 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   createBrowserHistory,
+  createHashHistory,
   createMemoryHistory,
   detectPrefix,
   isUnderPrefix,
@@ -102,6 +103,40 @@ describe.each([
     history.navigate(code, { replace: false, fromForm: true });
     history.navigate({ pathname: '/two-factor-verify', search: '' }, { replace: false });
     expect(history.backToForm()).toBe(false);
+  });
+});
+
+describe('the fragment of a sign-in landing', () => {
+  const signIn = { pathname: '/auth/signin', search: '' };
+  const address = () => window.location.pathname + window.location.hash;
+
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  test.each(['#access_token=a&refresh_token=b', '#tfa_token=a', '#challenge_id=a&email_verification_required=true'])(
+    'browser: a replace keeps %s, a push drops it',
+    (fragment) => {
+      window.history.replaceState(null, '', `/auth${fragment}`);
+      createBrowserHistory().navigate(signIn, { replace: true });
+      expect(address()).toBe(`/auth/signin${fragment}`);
+      createBrowserHistory().navigate({ pathname: '/auth/signup', search: '' }, { replace: false });
+      expect(address()).toBe('/auth/signup');
+    },
+  );
+
+  test('browser: a replace drops any other fragment', () => {
+    window.history.replaceState(null, '', '/auth#section');
+    createBrowserHistory().navigate(signIn, { replace: true });
+    expect(address()).toBe('/auth/signin');
+  });
+
+  test('hash and memory: the move is theirs alone', () => {
+    window.history.replaceState(null, '', '/app#/auth');
+    createHashHistory().navigate(signIn, { replace: true });
+    expect(address()).toBe('/app#/auth/signin');
+
+    window.history.replaceState(null, '', '/app#tfa_token=a');
+    createMemoryHistory().navigate(signIn, { replace: true });
+    expect(address()).toBe('/app#tfa_token=a');
   });
 });
 

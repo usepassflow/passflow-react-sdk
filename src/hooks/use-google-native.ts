@@ -8,7 +8,15 @@ import {
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PassflowContext } from '@/context';
 import type { AuthUiError, FederatedLanding } from '@/types';
-import { authErrorFrom, readEmailVerificationStep, readLastSignInMethod, serverErrorIdFrom, useUrlParams } from '@/utils';
+import {
+  authErrorFrom,
+  readEmailVerificationStep,
+  readLastSignInMethod,
+  redirectOf,
+  serverErrorIdFrom,
+  useUrlParams,
+  withoutOwnRedirect,
+} from '@/utils';
 import { useLoadAppSettings } from './use-app-settings';
 import { usePassflow } from './use-passflow';
 import { useFederatedStartPayload, useProvider } from './use-provider';
@@ -102,8 +110,8 @@ export const useGoogleNative = (
   const oidcParent = context?.oidcParent;
   const underParent = (oidcParent !== undefined && oidcParent !== 'none') || parent_challenge_id !== undefined;
   // The native answer cannot carry an invitation's destination: a standalone invitation keeps the redirect. Under a
-  // parent, the parent decides where the user goes.
-  const keepsRedirect = (inviteToken?: string): boolean => !underParent && Boolean(inviteToken);
+  // parent, the parent decides where the user goes. With a hosted session the page itself keeps the destination.
+  const keepsRedirect = (inviteToken?: string): boolean => !passflow.hostedSession && !underParent && Boolean(inviteToken);
   const gatesOpen =
     googleNative !== false && Boolean(google?.client_id) && handOffState === undefined && !keepsRedirect(inviteTokenFromUrl);
   const gateKey = `${google?.client_id}|${google?.token_delivery}`;
@@ -131,7 +139,13 @@ export const useGoogleNative = (
 
   const nativePayload = (inviteToken?: string) => {
     const { redirect_url, scopes, create_tenant } = startPayload(Providers.google);
-    return { redirect_url, scopes, create_tenant, invite_token: inviteToken || undefined, parent_challenge_id };
+    const payload = { redirect_url, scopes, create_tenant, invite_token: inviteToken || undefined, parent_challenge_id };
+    return passflow.hostedSession ? withoutOwnRedirect(payload, window.location.origin) : payload;
+  };
+
+  // Called only for a sign-in the server accepted: its invitation may say where the sign-in ends.
+  const keepIssuedAddress = (inviteToken?: string) => {
+    if (context?.hosted) context.hosted.issuedAddress.current = redirectOf(inviteToken);
   };
 
   const resultOf = (answer: PassflowAuthorizationResponse): GoogleNativeResult => {
@@ -172,7 +186,9 @@ export const useGoogleNative = (
     inFlightRef.current = true;
     setPending(true);
     try {
-      return resultOf(await passflow.googleNativeSignIn({ mode: 'active', ...nativePayload(inviteToken) }, options));
+      const answer = await passflow.googleNativeSignIn({ mode: 'active', ...nativePayload(inviteToken) }, options);
+      keepIssuedAddress(inviteToken);
+      return resultOf(answer);
     } catch (error) {
       if (error instanceof NativeSignInError) {
         nativeRefused = true;
@@ -218,6 +234,7 @@ export const useGoogleNative = (
           setPending(true);
         },
       });
+      keepIssuedAddress(inviteTokenFromUrl);
       return resultOf(answer);
     } catch (error) {
       // Before a token, a refusal, a closed prompt or an abort says nothing about a click's picker: stay silent.

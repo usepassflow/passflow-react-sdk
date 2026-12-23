@@ -10,8 +10,9 @@ import { type FC, useContext, useEffect, useId, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { followParentAnswer } from '@/components/provider/passflow-provider';
 import { AntiBotCheck, Button, FieldOtp, Icon } from '@/components/ui';
-import { PassflowContext, useSearchSource } from '@/context';
+import { PassflowContext, routes, useSearchSource } from '@/context';
 import { useAntiBot, useAppSettings, useNavigation, usePasswordlessComplete, useSignIn, useSignInEnding } from '@/hooks';
+import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { authRedirectErrorMessage, signInSearch, useUrlParams } from '@/utils';
 import { Wrapper } from '../wrapper';
@@ -27,7 +28,8 @@ type VerifyChallengeOTPManualProps = {
   type: 'passwordless' | 'passkey' | null;
   numInputs: number;
   shouldAutoFocus: boolean;
-  signInPath: string;
+  signUpPath: string;
+  signInPath?: string;
   successAuthRedirect?: string;
   twoFactorVerifyPath?: string;
 };
@@ -46,6 +48,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   numInputs,
   shouldAutoFocus,
   successAuthRedirect,
+  signUpPath,
   signInPath,
   twoFactorVerifyPath,
 }) => {
@@ -63,6 +66,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   const searchSource = useSearchSource();
   const otpId = useId();
   const context = useContext(PassflowContext);
+  const leaveStep = useLeaveStep(signInPath ?? routes.signin.path);
   const otpErrorId = `${otpId}-error`;
 
   const onChangeOTP = (value: string) => setValueOTP(value);
@@ -115,7 +119,10 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
   // Sign-in and sign-up both lead here. A code screen opened directly has no form behind it.
-  const onClickNavigateBack = () => navigate({ to: signInPath, search: signInSearch(searchSource.read()), backToForm: true });
+  const onClickNavigateBack = () =>
+    context?.hosted?.pageSession
+      ? leaveStep()
+      : navigate({ to: signInPath ?? signUpPath, search: signInSearch(searchSource.read()), backToForm: true });
 
   return (
     <Wrapper

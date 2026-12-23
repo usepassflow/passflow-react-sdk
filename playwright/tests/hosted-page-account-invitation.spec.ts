@@ -1,0 +1,80 @@
+import type { Page } from '@playwright/test';
+import { expect } from '../fixture';
+import { errorBody, jwt } from './email-verification.helpers';
+import {
+  account, address, changes, expectForcedForm, guardAction, pageApp, signedIn, signedOut, submitPassword, test,
+} from './hosted-page-account.helpers';
+import { waitForRequestsSoFar } from './network.helpers';
+import { type Answer, mockRoute } from './push-runtime.helpers';
+
+const joinPath = '/user/tenant/join';
+const joinButton = (page: Page) => page.getByTestId('invitation-accept');
+
+async function invitation(page: Page, reply: Answer) {
+  const api = await account(page);
+  const token = jwt({
+    type: 'invite', aud: [pageApp], email: 'mailbox@example.com', invite_id: 'invite-a',
+    inviter_id: 'owner', inviter_name: 'Workspace owner', tenant_name: 'Shared workspace', redirect_url: '',
+  });
+  const url = address('invitation', { invite_token: token });
+  const joins = await mockRoute(page, joinPath, 'POST', () => {
+    if (reply.status === 401) api.state.answer = signedOut;
+    return reply;
+  });
+  await page.goto(url);
+  await expect(page.getByRole('heading', { name: /Shared workspace/ })).toBeVisible();
+  await expect(joinButton(page)).toBeEnabled();
+  expect(joins).toHaveLength(0);
+  return { api, joins, url, token };
+}
+
+// REQ-invite REQ-expired
+test('An expired join returns to the same invitation after sign-in', async ({ page }) => {
+  const { api, joins, url, token } = await invitation(page, signedOut);
+  const logins = await mockRoute(page, '/auth/login', 'POST', () => {
+    api.state.answer = signedIn();
+    return { json: { hosted_session: true, sign_in_method: 'password' } };
+  });
+  await joinButton(page).click();
+  await expectForcedForm(page, api.documents, url);
+  expect(joins.map((r) => r.postDataJSON())).toEqual([expect.objectContaining({ invite_token: token })]);
+
+  await submitPassword(page);
+  await expect(page).toHaveURL(url);
+  await expect(page.getByRole('heading', { name: /Shared workspace/ })).toBeVisible();
+  await expect(joinButton(page)).toBeEnabled();
+  await waitForRequestsSoFar(page);
+  expect(logins).toHaveLength(1);
+  expect(joins).toHaveLength(1);
+});
+
+// REQ-invite
+for (const status of [400, 403]) {
+  test(`Join ${status} keeps the invitation and shows the server message`, async ({ page }) => {
+    const message = status === 400 ? 'Cette invitation a expiré.' : 'Cette adresse ne peut pas rejoindre ce groupe.';
+    const { api, joins, url } = await invitation(page, {
+      status, json: errorBody('error.invite.policy.custom', message, status, joinPath),
+    });
+    await joinButton(page).click();
+
+    await expect(page.getByRole('alert')).toHaveText(message);
+    await expect(joinButton(page)).toBeEnabled();
+    await waitForRequestsSoFar(page);
+    await expect(page).toHaveURL(url);
+    expect(joins).toHaveLength(1);
+    expect(api.documents).toHaveLength(0);
+  });
+}
+
+// REQ-person
+for (const { name, answer } of changes) {
+  test(`Join stops when ${name}`, async ({ page }) => {
+    const { api, joins } = await invitation(page, { json: { tenant_id: 'shared' } });
+    const expectStopped = await guardAction(page, api, answer);
+    api.state.answer = answer;
+    await joinButton(page).click();
+
+    await expectStopped();
+    expect(joins).toHaveLength(0);
+  });
+}

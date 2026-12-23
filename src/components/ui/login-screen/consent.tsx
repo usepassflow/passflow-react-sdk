@@ -158,7 +158,7 @@ export const LoginConsent: FC<LoginConsentState> = ({
 
       {busy ? <LoginProgress message={busyLabel} /> : null}
 
-      {noScopeOn ? <LoginNoScopeHint id={noScopeHintId} /> : null}
+      <LoginNoScopeHint id={noScopeHintId} shown={noScopeOn} />
 
       <div className='passflow-consent-actions'>
         <Button
