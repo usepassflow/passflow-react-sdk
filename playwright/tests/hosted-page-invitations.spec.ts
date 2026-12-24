@@ -3,7 +3,7 @@ import { expect } from '../fixture';
 import { codeInput, codeStep, endpointFor } from './email-verification.helpers';
 import { complete, stubFedCM, start, waitForNativeReady } from './google-native.helpers';
 import {
-  address, app, checkPath, expectDestination, expectNoDeparture, expectPrompt, expectSignedIn, factor,
+  address, app, checkPath, expectDestination, expectNoDeparture, expectPrompt, expectRefusedAddress, expectSignedIn, factor,
   failure, foreign, hold, type HostedServer, invite, joined, joinPath, mockHosted, mount, own, submit, verifyFactor, watchFor,
 } from './hosted-page.helpers';
 import { test } from './hosted-page-account.helpers';
@@ -101,17 +101,19 @@ for (const method of ['signup', 'signin', 'email code', 'second factor', 'accoun
 }
 
 // REQ-issued
-test('a refused invitation address shows the refusal instead of leaving', async ({ page }) => {
-  const server = await mockHosted(page);
-  await page.route('**' + checkPath, (route) =>
-    failure(route, 400, 'error.app.redirect.url.not.registered', 'Not registered'),
-  );
-  await page.goto(address('/signin', { invite_token: invite(foreign) }));
-  await submit(page);
-  await expect(page.getByTestId('sign-in-refused')).toBeVisible();
-  expect(server.requests(checkPath).map((r) => r.postDataJSON())).toMatchObject([{ redirect_url: foreign }]);
-  expect(server.visits().filter((url) => url.startsWith('https://return.example.test/'))).toEqual([]);
-});
+for (const [name, tenant] of [['names the joined workspace', 'team'], ['without a known tenant keeps its text', undefined]] as const) {
+  test(`a refused invitation address shows the refusal instead of leaving: ${name}`, async ({ page }) => {
+    const server = await mockHosted(page);
+    await page.route('**' + checkPath, (route) =>
+      failure(route, 400, 'error.app.redirect.url.not.registered', 'Not registered'),
+    );
+    await page.goto(address('/signin', { invite_token: invite(foreign, tenant) }));
+    await submit(page);
+    await expectRefusedAddress(page, tenant !== undefined);
+    expect(server.requests(checkPath).map((r) => r.postDataJSON())).toMatchObject([{ redirect_url: foreign }]);
+    expect(server.visits().filter((url) => url.startsWith('https://return.example.test/'))).toEqual([]);
+  });
+}
 
 // REQ-untrusted
 test('a forged invitation cannot redirect after a refused sign-in', async ({ page }) => {

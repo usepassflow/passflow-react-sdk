@@ -2167,6 +2167,20 @@ export const JoinedSignedOut: Story = {
   ),
 };
 
+/** The invitation was accepted, and the server refuses its address. Nothing to press: only an administrator can help. */
+export const JoinedAddressRefused: Story = {
+  args: story(
+    {
+      kind: 'status',
+      tone: 'info',
+      infoIcon: 'info',
+      message: 'This app does not allow the address it was asked to return to. Contact your administrator.',
+      testId: 'joined-refused',
+    },
+    { title: "You've joined the workspace" },
+  ),
+};
+
 /** The app is not set up for this page. Nothing to press: only its administrator can help. */
 export const SignInSetupError: Story = {
   args: story(

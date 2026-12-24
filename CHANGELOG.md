@@ -22,7 +22,8 @@ Needs a Passflow server that sends an ID token for the `openid` scope and `token
 - **The console says why a hosted sign-in was refused when the app is not set up for it.** It is one line with core's code and message, for example `[passflow] CONFIDENTIAL_CLIENT: …`. `startHostedSignIn` still rejects with the same error. `useAuthCloudRedirect` still shows nothing on the page: it reports only through core's `Error` event and the console.
 - **In token-exchange mode the step-up no longer needs PKCE on.** Before, an app with PKCE off saw "Verification is unavailable".
 - **The screen for a join that ended the session has a second sentence:** "If your password no longer works, choose Forgot Password."
-- **The hosted sign-in form says when a social or SSO sign-in with an invitation failed and the person has not joined yet,** and asks them to open the invitation link again. An invitation that is for another address, no longer valid, or for a role the person already has gets its own text.
+- **The hosted sign-in form says when a social or SSO sign-in with an invitation failed and the person has not joined yet,** and asks them to open the invitation link again. An invitation that is for another address, no longer valid, or for a role the person already has gets its own text. An invitation without a `redirect_url` keeps the general text.
+- **After an accepted invitation whose address the app does not allow, the hosted login says "You've joined the workspace".** Before, it said "We could not finish your sign-in". It still says that when it cannot be sure that the person joined, for example after a social sign-in with PKCE off.
 
 ### Fixed
 

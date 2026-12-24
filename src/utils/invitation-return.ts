@@ -64,12 +64,17 @@ export const readInvitationReturn = (): InvitationReturn | undefined => {
   }
 };
 
-/** The kept end for a plain return, once the page's session is another one than before the start: only that proves the sign-in. */
+/**
+ * The kept end for a plain return, once the page's session is another one than before the start. Only that speaks for the
+ * sign-in, so the end is marked as inferred. With SSO, the same person coming back through the same session of their
+ * identity provider can have the same `sub` and `authTime`: they have joined and see "You're signed in", not the
+ * invitation's address.
+ */
 export const plainReturnEnd = (
   kept: InvitationReturn | undefined,
   now: HostedSessionState | undefined,
 ): IssuedAddress | undefined => {
   if (!kept?.plain || now?.status !== 'signed-in') return undefined;
   const isSame = now.session.sub === kept.before?.sub && now.session.authTime === kept.before.authTime;
-  return isSame ? undefined : kept;
+  return isSame ? undefined : { ...kept, isInferred: true };
 };

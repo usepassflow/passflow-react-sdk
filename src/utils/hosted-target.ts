@@ -62,8 +62,11 @@ export const redirectOf = (token: string | undefined): string | undefined => {
   return claims?.redirect_url || undefined;
 };
 
-/** Where the server said an accepted sign-in ends, and the tenant it joined when an invitation did that. */
-export type IssuedAddress = { address?: string; tenantId?: string };
+/**
+ * Where the server said an accepted sign-in ends, and the tenant it joined when an invitation did that. `isInferred`: no
+ * answer of the server proves that sign-in.
+ */
+export type IssuedAddress = { address?: string; tenantId?: string; isInferred?: boolean };
 
 /** The tenant an accepted invitation added the person to: the answer names it, else the invitation's only tenant does. */
 export const joinedTenantOf = (inviteToken: string | undefined, answer?: unknown): string | undefined => {

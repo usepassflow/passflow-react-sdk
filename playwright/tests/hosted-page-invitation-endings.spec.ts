@@ -4,6 +4,7 @@ import {
   address,
   checkPath,
   expectDestination,
+  expectRefusedAddress,
   expectSignedIn,
   expectStopped,
   failure,
@@ -18,7 +19,6 @@ import {
 } from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 
-const refusal = 'This app does not allow the address it was asked to return to. Contact your administrator.';
 const sessions = [
   { name: 'live', account: 'original' },
   { name: 'over', account: null },
@@ -83,6 +83,7 @@ for (const session of sessions) {
         const again = page.getByRole('button', { name: 'Sign in again', exact: true });
         await expect(again).toBeEnabled();
         await expect(page.getByTestId('sign-in-refused')).toHaveCount(0);
+        await expect(page.getByTestId('joined-refused')).toHaveCount(0);
         await noFalseSuccess?.();
         await expect(page).toHaveURL(url);
         expect(server.visits()).toEqual(visits);
@@ -99,8 +100,7 @@ for (const session of sessions) {
       } else if (target === 'unusable') {
         await expectStopped(page);
       } else if (target !== 'none') {
-        await expect(page.getByTestId('sign-in-refused')).toBeVisible();
-        await expect(page.getByText(refusal, { exact: true })).toBeVisible();
+        await expectRefusedAddress(page, true);
         await expect(retry).toHaveCount(0);
       } else if (session.name === 'live') {
         await expectSignedIn(page);

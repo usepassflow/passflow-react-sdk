@@ -30,6 +30,7 @@ export type SignInEnding =
   | 'setup'
   | 'start-from-app'
   | 'session-error'
+  | 'joined-refused'
   | 'joined-signed-out';
 
 /**
@@ -55,6 +56,8 @@ export type SignInEnding =
  * After an accepted invitation its address gets the joined tenant (`withJoinedTenant`), last: the server and the flow
  * judge the address without it.
  *
+ * A refused address after a proven join is `joined-refused`: the person has joined, whatever the address.
+ *
  * A join can end the session. So an ending of one that stays here shows only after a read: `joined-signed-out` when the
  * session is over, else the ending itself.
  */
@@ -74,8 +77,10 @@ export const useSignInEnding = () => {
   const latestSignInPath = useRef(signInPath);
   latestSignInPath.current = signInPath;
   const isJoin = useRef(false);
+  // The server accepted the invitation, here or with the sign-in.
+  const hasJoined = useRef(false);
   // What a join shows if its session still lives.
-  const joinEnding = useRef<'signed-in' | 'refused' | 'start-from-app'>('signed-in');
+  const joinEnding = useRef<'signed-in' | 'refused' | 'joined-refused' | 'start-from-app'>('signed-in');
   const signInHold = hosted?.signInHold;
 
   // An effect sees the latest instance: the sign-in may have finished on one the provider has replaced since.
@@ -107,8 +112,9 @@ export const useSignInEnding = () => {
   }, [ending, passflow, signInHold]);
 
   const stop = (reason: 'refused' | 'start-from-app') => {
-    joinEnding.current = reason;
-    setEnding(isJoin.current ? 'confirming' : reason);
+    const shown = reason === 'refused' && hasJoined.current ? 'joined-refused' : reason;
+    joinEnding.current = shown;
+    setEnding(isJoin.current ? 'confirming' : shown);
   };
 
   const handOver = async (address: string) => {
@@ -150,7 +156,8 @@ export const useSignInEnding = () => {
   const finishHosted = async (requested: IssuedAddress | undefined) => {
     const kept = hosted?.issuedAddress.current;
     if (hosted) hosted.issuedAddress.current = undefined;
-    const { address, tenantId } = requested ?? kept ?? {};
+    const { address, tenantId, isInferred } = requested ?? kept ?? {};
+    hasJoined.current = isJoin.current || (tenantId !== undefined && !isInferred);
 
     let verdict: TargetVerdict = { kind: 'none' };
     if (address) {

@@ -35,6 +35,10 @@ for (const [name, slug, screen, title, message, actions] of [
     'Sign in again to continue.', ['Sign in again'],
   ],
   [
+    'JoinedAddressRefused', 'joined-address-refused', 'joined-refused', "You've joined the workspace",
+    'This app does not allow the address it was asked to return to. Contact your administrator.', [],
+  ],
+  [
     'StartFromApp', 'start-from-app', 'start-from-app', 'Start the sign-in from the app',
     'Open the app you want to use and sign in from there.', [],
   ],

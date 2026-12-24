@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect } from '../fixture';
 import { appOrigin, errorBody } from './email-verification.helpers';
 import {
-  address, app, checkPath, exchangePath, expectDestination, expectForm, expectNoDeparture, expectPrompt, expectSignedIn,
+  address, app, checkPath, exchangePath, expectDestination, expectForm, expectNoDeparture, expectPrompt, expectRefusedAddress, expectSignedIn,
   factor, failure, foreign, type HostedServer, invite, joined, mailed, mockHosted, own, submit, urlError, verifyFactor,
 } from './hosted-page.helpers';
 import { test } from './hosted-page-account.helpers';
@@ -115,7 +115,8 @@ for (const pkce of [true, false]) {
         failure(route, 400, 'error.app.redirect.url.not.registered', 'Not registered'),
       );
       await startInvited(page);
-      await expect(page.getByTestId('sign-in-refused')).toBeVisible();
+      // With PKCE off nothing on the return proves the join.
+      await expectRefusedAddress(page, pkce);
       expect(server.visits().filter((url) => url.startsWith('https://return.example.test/'))).toEqual([]);
     });
 

@@ -1,7 +1,8 @@
 import { Providers } from '@passflow/core';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { jwt } from '@/components/provider/__tests__/support/federated-harness';
+import { PassflowFlow } from '@/components/flow/passflow';
+import { appId, jwt, writeSlot } from '@/components/provider/__tests__/support/federated-harness';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useAuth } from '@/hooks/use-auth';
 import { useProvider } from '@/hooks/use-provider';
@@ -9,7 +10,7 @@ import { useSignIn } from '@/hooks/use-signin';
 import { useSignUp } from '@/hooks/use-signup';
 import { clearInvitationReturn, plainReturnEnd, readInvitationReturn, storeInvitationReturn } from '@/utils/invitation-return';
 import { flow } from './support/hosted-flow';
-import { credentials, failure, openPage, provider, settings } from './support/hosted-page';
+import { accepted, calls, credentials, failure, openPage, provider, settings } from './support/hosted-page';
 
 const address = 'https://app.example/after?keep=one#section';
 const invitation = jwt({ redirect_url: address, passflow_tm: { t1: { tenant_id: 't1', groups: {} } } });
@@ -98,7 +99,36 @@ describe('a return with nothing added to the landing', () => {
   ])('with %s', (_name, before, now, used) => {
     storeInvitationReturn(invitation, landing, before);
     visit(own);
-    expect(plainReturnEnd(readInvitationReturn(), now)?.address).toBe(used ? address : undefined);
+    const end = plainReturnEnd(readInvitationReturn(), now);
+    expect(end?.address).toBe(used ? address : undefined);
+    expect(end?.isInferred).toBe(used || undefined);
+  });
+});
+
+describe('the page a redirect start comes back to', () => {
+  const query = '?appid=' + appId + '&redirectto=' + encodeURIComponent(location.origin + '/web/signin');
+  const joined = 'https://app.example/after?keep=one&joined_tenant_id=t1#section';
+
+  async function comeBack(pkce: boolean) {
+    const net = openPage('/web/signin', pkce ? query + '&code=landing-code&user_state=state' : query);
+    if (pkce) writeSlot();
+    storeInvitationReturn(invitation, location.origin + '/web/signin' + query, { status: 'signed-out' });
+    const Provider = provider();
+    render(<Provider><PassflowFlow pathPrefix='/web' /></Provider>);
+    await net.releaseSettings({ ...settings(net), pkce_enabled: pkce });
+    if (pkce) await net.releaseExchange(accepted.data);
+    return net;
+  }
+
+  it('forgets the invitation in the storage at page load', async () => {
+    await comeBack(false);
+    expect(readInvitationReturn()).toBeUndefined();
+  });
+
+  it.each([['off', false], ['on', true]] as const)("opens the invitation's address with PKCE %s", async (_name, pkce) => {
+    const net = await comeBack(pkce);
+    await waitFor(() => expect(net.forwards).toEqual([joined]));
+    expect(calls(net, '/auth/redirect/check').map(({ body }) => body.redirect_url)).toEqual([address]);
   });
 });
 

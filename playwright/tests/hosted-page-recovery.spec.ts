@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { codeInput, codeStep, jwt, password } from './email-verification.helpers';
 import {
-  address, app, checkPath, expectDestination, expectFactor, expectNoDeparture, expectPrompt, expectSignedIn,
-  factor, foreign, mockHosted, own, urlError, verifyFactor,
+  address, app, checkPath, expectDestination, expectFactor, expectNoDeparture, expectPrompt, expectRefusedAddress,
+  expectSignedIn, factor, failure, foreign, mockHosted, own, urlError, verifyFactor,
 } from './hosted-page.helpers';
 import { expiresAt, MATCH_CODE, OTP, setupPasswordless } from './passwordless-approval.helpers';
 
@@ -46,6 +46,17 @@ for (const source of ['answer', 'token', 'neither', 'token after factor']) {
     expect(server.requests(checkPath).map((r) => r.postDataJSON())).toMatchObject([{ redirect_url: foreign }]);
   });
 }
+
+// REQ-reset
+test('a sign-in without an invitation keeps the ordinary text for a refused address', async ({ page }) => {
+  const server = await mockHosted(page);
+  await page.route('**' + checkPath, (route) =>
+    failure(route, 400, 'error.app.redirect.url.not.registered', 'Not registered'),
+  );
+  await savePassword(page, foreign);
+  await expectRefusedAddress(page, false);
+  expect(server.visits().filter((url) => url.startsWith('https://return.example.test/'))).toEqual([]);
+});
 
 // REQ-exit
 test('leaving a reset code forces fresh credentials', async ({ page }) => {

@@ -120,6 +120,36 @@ describe(scenario('Checked destination retry'), () => {
   });
 });
 
+describe('An address the server refuses', () => {
+  const refused = failure(400, 'error.app.redirect.url.not.registered');
+
+  it.each([
+    ['after a sign-in', {}, 'refused'],
+    ['after a sign-in that joined a tenant', { joinedTenantId: 't1' }, 'joined-refused'],
+    ['after a join', { joined: true }, 'joined-refused'],
+  ] as const)('%s, also after a retry', async (_name, options, ending) => {
+    const { net, result, finish } = await ready();
+    net.endpoints.set(check, refused);
+    await finish(foreign, undefined, { issued: true, ...options });
+    await waitFor(() => expect(result.current.ending).toBe(ending));
+    net.endpoints.set(check, failure(500));
+    await finish(foreign, undefined, { issued: true, ...options });
+    expect(result.current.ending).toBe('unavailable');
+    net.endpoints.set(check, refused);
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.ending).toBe(ending));
+    expect(net.forwards).toEqual([]);
+  });
+
+  it('is an ordinary refusal again for a sign-in after a join', async () => {
+    const { net, result, finish } = await ready();
+    net.endpoints.set(check, refused);
+    await finish(foreign, undefined, { issued: true, joinedTenantId: 't1' });
+    await finish(foreign, undefined, { issued: true });
+    expect(result.current.ending).toBe('refused');
+  });
+});
+
 describe('The joined tenant after an accepted invitation', () => {
   const inviteTo = (redirect_url: string | undefined, ...ids: string[]) =>
     jwt({ redirect_url, passflow_tm: Object.fromEntries(ids.map((id) => [id, { tenant_id: id, groups: {} }])) });

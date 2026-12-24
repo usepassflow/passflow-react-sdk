@@ -23,6 +23,14 @@ export const foreign = 'https://return.example.test/done?view=one%20two&mode=ful
 /** Where a person who joined the tenant by invitation goes: the invitation's address with the tenant added. */
 export const joined = (tenant: string) =>
   `https://return.example.test/done?view=one%20two&mode=full&joined_tenant_id=${tenant}#finish`;
+export const refusal = 'This app does not allow the address it was asked to return to. Contact your administrator.';
+/** The server refused the address after a sign-in or a join. Only a proven join says so. */
+export async function expectRefusedAddress(page: Page, hasJoined: boolean) {
+  await expect(page.getByTestId(hasJoined ? 'joined-refused' : 'sign-in-refused')).toBeVisible();
+  const title = hasJoined ? "You've joined the workspace" : 'We could not finish your sign-in';
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  await expect(page.getByText(refusal, { exact: true })).toBeVisible();
+}
 export const own = mount + '/destination';
 export const urlError = {
   error: 'error.federated.connection.email_not_verified',
