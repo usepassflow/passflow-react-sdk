@@ -60,11 +60,11 @@ const component = (ui: ReactElement, actions: Record<string, Step[]>, options: P
   ...options,
 });
 
-/** The last button of that name: a confirmation repeats the name of the button that opened it. */
+/** The last button of that name: a confirmation repeats the name of the button that opened it. It may still be on its way. */
 const click =
   (name: string | RegExp): Step =>
-  () =>
-    fireEvent.click(screen.getAllByRole('button', { name }).at(-1)!);
+  async () =>
+    fireEvent.click((await screen.findAllByRole('button', { name }, { timeout: 5000 })).at(-1)!);
 const type =
   (value: string): Step =>
   () =>
