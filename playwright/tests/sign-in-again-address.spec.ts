@@ -116,3 +116,15 @@ test('"Start again" after a denied link forgets the old email: a phone number re
 test('"Back to sign in" from the second factor forgets the old email: a phone number replaces it', async ({ page }) => {
   await signInByPhone(page, await leftSecondFactor(page));
 });
+
+test('A sign-up by phone number ignores an email left in the URL', async ({ page }) => {
+  await setupPasswordless(page);
+  const starts = await emailAndPhoneApp(page, 'otp');
+  await page.goto(`${appOrigin}/web/signup?${new URLSearchParams({ email: oldEmail })}`);
+  await page.getByRole('button', { name: 'Use phone' }).click();
+  await page.getByLabel('Phone number', { exact: true }).fill(phone);
+  await page.getByRole('button', { name: 'Sign Up with SMS code', exact: true }).click();
+  await expect(page.getByRole('button', { name: phone })).toBeVisible();
+  await expect(page.getByText(oldEmail)).toHaveCount(0);
+  expect(starts).toEqual([expect.objectContaining({ phone })]);
+});

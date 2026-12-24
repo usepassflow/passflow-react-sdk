@@ -31,6 +31,10 @@ for (const [name, slug, screen, title, message, actions] of [
     'Sign-in failed. Start again.', ['Sign in again'],
   ],
   [
+    'JoinedSignedOut', 'joined-signed-out', 'joined-signed-out', "You've joined the workspace",
+    'Sign in again to continue.', ['Sign in again'],
+  ],
+  [
     'StartFromApp', 'start-from-app', 'start-from-app', 'Start the sign-in from the app',
     'Open the app you want to use and sign in from there.', [],
   ],

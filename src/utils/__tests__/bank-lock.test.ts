@@ -1,8 +1,9 @@
+import { type Passflow, UpgradeCancelledError } from '@passflow/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { UseUpgradeResult } from '@/hooks/use-upgrade';
 import { challengeError, elevated, refusal } from '@/test/bank-lock-errors';
 import { closed, keyBlocked, notConfigured, origin } from '@/test/bank-lock-fixtures';
-import { type BankLockFailure, bankLockFailureFrom, withBankLockStepUp } from '@/utils/bank-lock';
+import { type BankLockFailure, bankLockFailureFrom, bankLockFailureOn, withBankLockStepUp } from '@/utils/bank-lock';
 
 describe('bank-lock failure classification', () => {
   it.each<[string, unknown, BankLockFailure]>([
@@ -18,6 +19,18 @@ describe('bank-lock failure classification', () => {
   });
 });
 
+describe('a closed step-up prompt on the hosted login page', () => {
+  const passflow = { hostedSession: { state: { status: 'signed-in', session: { sub: 'reader' } } } } as unknown as Passflow;
+
+  it.each([
+    ['another person is signed in', 'first', 'person_changed'],
+    ['the same person is signed in', 'reader', 'step_up'],
+    ['the first person is not known', undefined, 'step_up'],
+  ])('when %s', (_name, shownTo, kind) => {
+    expect(bankLockFailureOn(passflow, shownTo, new UpgradeCancelledError())).toEqual({ kind });
+  });
+});
+
 describe('bank-lock call across provider step-up', () => {
   const elevateMock = () => vi.fn<UseUpgradeResult['elevate']>();
 
@@ -30,15 +43,14 @@ describe('bank-lock call across provider step-up', () => {
   });
 
   it('REQ-16 reads challenge values from the error and replays exactly once on success', async () => {
-    const challenge = { acrValues: '3', requiredLevel: 3, maxAge: 170 };
-    const call = vi
-      .fn<() => Promise<string>>()
-      .mockRejectedValueOnce(challengeError(keyBlocked, 403, challenge))
-      .mockResolvedValueOnce('server answer');
+    const refused = challengeError(keyBlocked, 403, { acrValues: '3', requiredLevel: 3, maxAge: 170 });
+    Object.assign(refused.challenge, { availableFactors: ['totp'], signInRequired: false });
+    const call = vi.fn<() => Promise<string>>().mockRejectedValueOnce(refused).mockResolvedValueOnce('server answer');
     const elevate = elevateMock().mockResolvedValue(elevated('success'));
 
     await expect(withBankLockStepUp(call, elevate)).resolves.toBe('server answer');
-    expect(elevate.mock.calls).toEqual([[{ acrValues: '3', maxAge: 170 }]]);
+    expect(elevate.mock.calls).toEqual([[{ acrValues: '3', maxAge: 170, challenge: refused.challenge }]]);
+    expect(elevate.mock.calls[0]?.[0]?.challenge).toBe(refused.challenge);
     expect(call).toHaveBeenCalledTimes(2);
   });
 

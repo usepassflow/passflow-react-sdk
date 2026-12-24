@@ -102,6 +102,34 @@ describe('useDeviceVerify', () => {
   });
 
   it.each([
+    ['/x/oidc/device', '/x/oidc/device'],
+    ['/x/oidc/device/', '/x/oidc/device'],
+    ['/activate', '/oidc/device'],
+    ['//evil.example/oidc/device', '/oidc/device'],
+  ])('on %s sends every request under %s', async (pathname, base) => {
+    Object.assign(window.location, { pathname });
+    vi.stubGlobal('PublicKeyCredential', class {});
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = await mountReady('consent');
+    fetchMock.mockResolvedValueOnce(reply({ error: 'access_denied', reason: 'passkey_failed' }, 400));
+    await act(() => result.current.signInWithPasskey());
+    fetchMock.mockResolvedValueOnce(owesSecondFactor);
+    await act(() => result.current.confirmWithPassword('jack@example.com', 'secret'));
+    fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'both-factors-ticket', claims: [] }));
+    fetchMock.mockResolvedValueOnce(reply({}));
+    await act(() => result.current.submitSecondFactor('totp', '123456'));
+
+    expect(result.current.status).toBe('done');
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `${base}/info?user_code=WDJB-MJHT`,
+      `${base}/passkey/start`,
+      `${base}/authenticate`,
+      `${base}/second-factor`,
+      `${base}/approve`,
+    ]);
+  });
+
+  it.each([
     [6, 6],
     [8, 8],
     [undefined, undefined],

@@ -22,7 +22,7 @@ import { useTwoFactorEnrollment } from '@/hooks/use-two-factor-enrollment';
 import type { SuccessAuthRedirect } from '@/types';
 import {
   getUserFriendlyErrorMessage,
-  newSignInSearch,
+  signInSearch,
   twoFactorRateLimitedMessage,
   twoFactorSwitchLimitedMessage,
   twoFactorTryAgainMessage,
@@ -55,7 +55,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
   // Read once: a screen must not blank when core's 5 minute pending state expires under it.
   const [pendingOnLanding] = useState(() => passflow.isTwoFactorVerificationRequired());
 
-  const goToSignIn = useCallback(() => leaveStep(newSignInSearch(searchSource.read())), [leaveStep, searchSource]);
+  const goToSignIn = useCallback(() => leaveStep(signInSearch(searchSource.read())), [leaveStep, searchSource]);
 
   const continueSignIn = async () => {
     // `/auth/2fa/*` is an interceptor-matched endpoint, so an OIDC login that

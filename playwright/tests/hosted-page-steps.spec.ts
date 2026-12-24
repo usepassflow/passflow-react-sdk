@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '../fixture';
+import { expect } from '../fixture';
 import { appOrigin, codeInput, codeStep } from './email-verification.helpers';
 import { failState, onState, screen } from './enrollment-contract.helpers';
 import { linkBeginPath, linkConfirmPath, linkToken, statusPath, validationPath } from './enrollment-link-session.helpers';
@@ -8,9 +8,12 @@ import {
   address, app, expectFactor, expectForm, expectNoDeparture, expectPrompt, factor, failure, type HostedServer, infoPath,
   invite, mailed, mockHosted, mount, own, submit, urlError, watchFor,
 } from './hosted-page.helpers';
+import { test } from './hosted-page-account.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 import { expiresAt, setupPasswordless } from './passwordless-approval.helpers';
 import appSettings from './responses/app-settings-default.json';
+
+test.use({ storageApp: app });
 
 declare global {
   interface Window {

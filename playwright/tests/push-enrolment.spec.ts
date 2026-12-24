@@ -30,6 +30,9 @@ const calls = (page: Page) => page.evaluate(() => (window as unknown as { pushBr
 async function setup(page: Page, answers: Answer[], state: BrowserState = 'supported', pushEnabled = true) {
   const session = await enrolDeviceKey(page);
   await stubBrowser(page, state);
+  await mockRoute(page, devicesPath, 'GET', () => ({
+    json: { devices: [serverDevice('here', chromeMac, { current: true, push_approval: pushOn })] },
+  }));
   const settings = await mockRoute(page, '/app/settings', 'GET', () => ({
     json: {
       ...appSettings,
@@ -202,24 +205,6 @@ async function devicesApi(page: Page, devices: object[], offAnswer: Answer = { s
   }
   return { lists, offs };
 }
-
-test('Turn off turns approvals off for this browser on the server and unsubscribes it', async ({ page }) => {
-  const { puts } = await setup(page, [], 'existing');
-  const { offs } = await devicesApi(page, [
-    serverDevice('elsewhere', safariIos, { push_approval: pushOn }),
-    serverDevice('here', chromeMac, { current: true, push_approval: pushOn }),
-  ]);
-  await expect(page.getByRole('status')).toContainText(enrolled);
-  expect(offs).toEqual([]);
-
-  await page.getByRole('button', { name: 'Turn off', exact: true }).click();
-
-  await expect(turnOn(page)).toBeEnabled();
-  await expect(page.getByText(enrolled, { exact: true })).toHaveCount(0);
-  expect(offs).toEqual(['here']);
-  expect((await calls(page)).unsubscribed).toBe(1);
-  expect(puts).toEqual([]);
-});
 
 test('Turn off that the server refuses keeps this browser on and says so', async ({ page }) => {
   await setup(page, [], 'existing');

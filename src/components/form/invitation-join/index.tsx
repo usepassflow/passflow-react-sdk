@@ -9,7 +9,7 @@ import { withError } from '@/hocs';
 import { useAppSettings, useAuth, useEmailCodeStep, useJoinInvite, useNavigation, usePassflow, useSignInEnding } from '@/hooks';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useLeaveStep } from '@/hooks/use-leave-step';
-import { invitationLinkErrorMessage, undefinedOnCatch, useUrlParams, withPromptLogin } from '@/utils';
+import { invitationLinkErrorMessage, undefinedOnCatch, useUrlParams, withoutRedirectErrors, withPromptLogin } from '@/utils';
 import { checkPerson, personChangedMessage } from '@/utils/same-person';
 
 export type TInvitationJoinFlow = {
@@ -53,7 +53,8 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   useEffect(() => {
     if (invitationTokenData && !hasAuthenticatedSession && !isSessionUnknown) {
       // The form by name: the session this page was loaded with may have ended, and would lead back here.
-      navigate({ to: signInPath, search: judgesSession ? withPromptLogin(searchSource.read()) : searchSource.read() });
+      const search = withoutRedirectErrors(searchSource.read());
+      navigate({ to: signInPath, search: judgesSession ? withPromptLogin(search) : search });
     }
   }, [hasAuthenticatedSession, isSessionUnknown, invitationTokenData, judgesSession, navigate, searchSource, signInPath]);
 
@@ -76,7 +77,7 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   // With a hosted session only the invitation the server accepted names an address, and the join has no other.
   const finishJoin = () =>
     passflow.hostedSession
-      ? finishSignIn(redirectUrl, undefined, { issued: true })
+      ? finishSignIn(redirectUrl, undefined, { issued: true, joined: judgesSession })
       : finishSignIn(redirectUrl ?? successAuthRedirect, appSettings?.defaults?.redirect);
 
   const acceptInvitation = async () => {
@@ -101,10 +102,13 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     if (answer) await finishJoin();
   };
 
-  const navigateToSignIn = () => leaveStep(searchSource.read());
-  const navigateToSignUp = () => navigate({ to: signUpPath, search: searchSource.read() });
+  const navigateToSignIn = () => leaveStep(withoutRedirectErrors(searchSource.read()));
+  const navigateToSignUp = () => navigate({ to: signUpPath, search: withoutRedirectErrors(searchSource.read()) });
 
-  if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
+  if (ending !== 'none') {
+    const signInAgain = () => leaveStep(undefined, { dropInvitation: true });
+    return <SignInEndingScreen ending={ending} onRetry={retry} onSignInAgain={signInAgain} />;
+  }
 
   const chrome: LoginScreenChrome = {
     title: `You've been invited to join ${tenantName}.`,

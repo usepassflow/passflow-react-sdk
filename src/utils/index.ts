@@ -108,7 +108,13 @@ export {
   recordLastSignInMethod,
 } from './last-sign-in-method';
 export { isSafeTarget } from './safe-target';
-export { newSignInSearch, routeToSecondFactor, signInSearch, urlCarriesTwoFactorToken } from './second-factor';
+export {
+  freshSignInSearch,
+  routeToSecondFactor,
+  signInSearch,
+  urlCarriesTwoFactorToken,
+  withoutRedirectErrors,
+} from './second-factor';
 export {
   canManageSecurityKeys,
   canSignInWithSecurityKey,

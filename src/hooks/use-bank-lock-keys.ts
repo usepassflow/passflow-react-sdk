@@ -1,8 +1,9 @@
 import type { BankLockKey } from '@passflow/core';
 import { useCallback, useRef, useState } from 'react';
-import { type BankLockFailure, bankLockFailureFrom, withBankLockStepUp } from '@/utils/bank-lock';
+import { type BankLockFailure, bankLockFailureOn, requirePerson, withBankLockStepUp } from '@/utils/bank-lock';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
+import { useShownTo } from './use-shown-to';
 import { useUpgrade } from './use-upgrade';
 
 /** Where the page of the user's bank-lock keys stands. */
@@ -21,7 +22,7 @@ export type UseBankLockKeysResult = {
   /** The user's keys as the server sent them. */
   keys: BankLockKey[];
   phase: BankLockKeysPhase;
-  /** Reads the list again. */
+  /** Reads the list again, for the person signed in now. */
   reload: () => void;
   /** Registers a security key under `name`; a name of only spaces counts as none. On success the key joins `keys`. */
   add: (name?: string) => Promise<void>;
@@ -53,7 +54,8 @@ const phaseAfter = (failure: BankLockFailure): BankLockKeysPhase => {
 
 /**
  * The signed-in user's bank-lock security keys: lists them, registers a new one and removes one. An add the server
- * refuses for a weak or old sign-in opens the step-up prompt and is sent once more.
+ * refuses for a weak or old sign-in opens the step-up prompt and is sent once more. With a hosted session, each write
+ * first checks that the same person is signed in.
  *
  * The list is read on mount, never on a timer.
  */
@@ -62,11 +64,12 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
   const { elevate } = useUpgrade();
   const [keys, setKeys] = useState<BankLockKey[]>([]);
   const [phase, setPhase] = useState<BankLockKeysPhase>({ kind: 'loading' });
+  const shownTo = useShownTo();
 
   // The read whose answer still counts: an earlier one is dropped.
   const reading = useRef<object | null>(null);
 
-  const reload = useCallback(() => {
+  const load = useCallback(() => {
     const read = {};
     reading.current = read;
     setPhase({ kind: 'loading' });
@@ -78,31 +81,59 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
       },
       (error: unknown) => {
         if (reading.current !== read) return;
-        setPhase({ kind: 'load_failed', failure: bankLockFailureFrom(error, passflow.hostedSession !== undefined) });
+        setPhase({ kind: 'load_failed', failure: bankLockFailureOn(passflow, shownTo.current, error) });
       },
     );
-  }, [passflow]);
+  }, [passflow, shownTo]);
 
   useIsomorphicLayoutEffect(() => {
-    reload();
+    load();
     return () => {
       reading.current = null;
     };
-  }, [reload]);
+  }, [load]);
+
+  const reload = useCallback(() => {
+    const session = passflow.hostedSession;
+    if (!session) return load();
+    const read = {};
+    reading.current = read;
+    setKeys([]);
+    setPhase({ kind: 'loading' });
+    void session.refresh().then((state) => {
+      // A signed-out page stays on loading: the provider goes to sign-in.
+      if (reading.current !== read || state.status === 'signed-out') return;
+      if (state.status !== 'signed-in') return setPhase({ kind: 'load_failed', failure: { kind: 'person_changed' } });
+      shownTo.current = state.session.sub;
+      load();
+    });
+  }, [passflow, shownTo, load]);
+
+  const failed = useCallback(
+    (error: unknown) => {
+      const failure = bankLockFailureOn(passflow, shownTo.current, error);
+      if (failure.kind === 'person_changed') setKeys([]);
+      setPhase(phaseAfter(failure));
+    },
+    [passflow, shownTo],
+  );
 
   const add = useCallback(
     async (name?: string) => {
       const given = name?.trim() || undefined;
       setPhase({ kind: 'adding' });
       try {
-        const key = await withBankLockStepUp(() => passflow.bankLock.addKey(given), elevate);
+        const key = await withBankLockStepUp(async () => {
+          await requirePerson(passflow, shownTo.current);
+          return passflow.bankLock.addKey(given);
+        }, elevate);
         setKeys((current) => [...current, key]);
         setPhase({ kind: 'ready', done: 'added' });
       } catch (error) {
-        setPhase(phaseAfter(bankLockFailureFrom(error, passflow.hostedSession !== undefined)));
+        failed(error);
       }
     },
-    [passflow, elevate],
+    [passflow, elevate, shownTo, failed],
   );
 
   const askRemove = useCallback((keyId: string) => setPhase({ kind: 'confirm_remove', keyId, busy: false }), []);
@@ -112,13 +143,14 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
     const { keyId } = phase;
     setPhase({ kind: 'confirm_remove', keyId, busy: true });
     try {
+      await requirePerson(passflow, shownTo.current);
       await passflow.bankLock.deleteKey(keyId);
       setKeys((current) => current.filter((key) => key.id !== keyId));
       setPhase({ kind: 'ready', done: 'removed' });
     } catch (error) {
-      setPhase(phaseAfter(bankLockFailureFrom(error, passflow.hostedSession !== undefined)));
+      failed(error);
     }
-  }, [passflow, phase]);
+  }, [passflow, phase, shownTo, failed]);
 
   const back = useCallback(() => setPhase({ kind: 'ready' }), []);
 

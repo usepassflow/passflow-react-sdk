@@ -1,6 +1,6 @@
 import { type FC, useContext } from 'react';
 import { LoginScreen } from '@/components/ui';
-import { InAppAddressContext } from '@/context';
+import { FlowExitContext, InAppAddressContext } from '@/context';
 import { useAppSettings, useNavigation } from '@/hooks';
 import { inAppPath, isSameOriginPath } from '@/utils';
 
@@ -16,6 +16,7 @@ export const ErrorComponent: FC<TError> = ({ error = defaultErrorMessage, goBack
   const { currentStyles, loginAppTheme } = useAppSettings();
 
   const inAppAddress = useContext(InAppAddressContext);
+  const leaveFlowError = useContext(FlowExitContext);
 
   // The target can come from the request, so this only ever follows a path on this origin. The flow's own full address
   // counts as its path, as it does at the end of a sign-in.
@@ -36,7 +37,7 @@ export const ErrorComponent: FC<TError> = ({ error = defaultErrorMessage, goBack
       state={{
         kind: 'general-error',
         message: error,
-        onAction: handleGoBack,
+        onAction: leaveFlowError ?? handleGoBack,
       }}
     />
   );

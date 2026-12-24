@@ -32,7 +32,7 @@ describe('REQ-1 core dependency for security keys', () => {
     expect(locked).not.toBeNull();
     if (locked?.[2] !== undefined) {
       expect(Number(locked[1])).toBe(0);
-      expect(Number(locked[2])).toBeGreaterThanOrEqual(3);
+      expect(Number(locked[2])).toBeGreaterThanOrEqual(4);
     }
   });
 });

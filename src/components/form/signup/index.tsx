@@ -55,6 +55,7 @@ import {
   securityKeyIdentifierFrom,
   urlWithoutParentChallenge,
   useUrlParams,
+  withoutRedirectErrors,
 } from '@/utils';
 import {
   AGENT_TOOL_OPTIONS,
@@ -263,6 +264,8 @@ const SignUpFormScreen: FC<TSignUp> = ({
     const params = new URLSearchParams(searchSource.read());
     // The attempt's own address is the one sent at start, not one left on this page's URL.
     params.delete('redirect_url');
+    // The next screen reads the email first: one left there would stand in for the phone number typed now.
+    if (userPayload.phone) params.delete('email');
     const newParams = queryString.stringify({
       ...Object.fromEntries(params.entries()),
       ...payload,
@@ -392,7 +395,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
   });
 
   // On a page that judges the hosted session the link asks for the form: an older live session must not finish there.
-  const signInLinkSearch = judgesSession ? leaveSearch(searchSource.read()) : searchSource.read();
+  const signInLinkSearch = judgesSession ? leaveSearch(searchSource.read()) : withoutRedirectErrors(searchSource.read());
 
   // The application name set in the admin panel's Login Appearance.
   const appName = loginAppTheme?.application_name?.trim();

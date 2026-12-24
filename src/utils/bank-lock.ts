@@ -1,10 +1,14 @@
 import {
   BANK_LOCK_NOT_CONFIGURED_ERROR_ID,
   BANK_LOCK_ORIGIN_NOT_ALLOWED_ERROR_ID,
+  type Passflow,
   PassflowBankLockStepUpRequiredError,
+  UpgradeCancelledError,
+  UpgradeSessionChangedError,
 } from '@passflow/core';
 import type { UseUpgradeResult } from '@/hooks/use-upgrade';
 import { serverErrorIdFrom, serverErrorStatusFrom } from './auth-error';
+import { checkPerson } from './same-person';
 import { isUpgradeFailure, sessionChangeOf } from './upgrade-failure';
 import { isStepUpUnavailableHere } from './upgrade-redirect';
 
@@ -18,7 +22,7 @@ export type BankLockFailure =
   | { kind: 'step_up' }
   /** The server wants a stronger or fresher sign-in and no step-up can run in this app: the Passflow page can. */
   | { kind: 'step_up_elsewhere' }
-  /** On the hosted login page: the person signed in changed while the step-up ran, and the prompt closed without a word. */
+  /** On the hosted login page: the person signed in changed, or the session could not be read, so nothing was sent. */
   | { kind: 'person_changed' }
   /** The key prompt closed or returned nothing. */
   | { kind: 'ceremony' }
@@ -68,6 +72,28 @@ export const bankLockFailureFrom = (error: unknown, isHosted = false): BankLockF
 };
 
 /**
+ * `bankLockFailureFrom` for a page first shown to `shownTo`. A person who changed while the step-up waited closes its
+ * prompt as a cancel does, so the session tells the two apart.
+ */
+export const bankLockFailureOn = (passflow: Passflow, shownTo: string | undefined, error: unknown): BankLockFailure => {
+  const session = passflow.hostedSession;
+  const failure = bankLockFailureFrom(error, session !== undefined);
+  if (failure.kind !== 'step_up' || shownTo === undefined || session?.state.status !== 'signed-in') return failure;
+  return session.state.session.sub === shownTo ? failure : { kind: 'person_changed' };
+};
+
+/**
+ * With a hosted session: reads it again and rejects unless it is still `shownTo`'s. An ended session reads as a closed
+ * step-up, which has no text, because the page goes to sign-in.
+ */
+export const requirePerson = async (passflow: Passflow, shownTo: string | undefined): Promise<void> => {
+  if (!passflow.hostedSession) return;
+  const person = await checkPerson(passflow.hostedSession, shownTo);
+  if (person === 'changed') throw new UpgradeSessionChangedError();
+  if (person === 'signed-out') throw new UpgradeCancelledError();
+};
+
+/**
  * Runs `call`. When it rejects with `PassflowBankLockStepUpRequiredError`, asks the step-up prompt for the error's own
  * challenge and runs `call` once more.
  *
@@ -81,7 +107,8 @@ export const withBankLockStepUp = async <T>(call: () => Promise<T>, elevate: Use
     return await call();
   } catch (error) {
     if (!(error instanceof PassflowBankLockStepUpRequiredError)) throw error;
-    const settled = await elevate({ acrValues: error.challenge.acrValues, maxAge: error.challenge.maxAge });
+    const { challenge } = error;
+    const settled = await elevate({ acrValues: challenge.acrValues, maxAge: challenge.maxAge, challenge });
     if (settled?.status === 'idle' || (settled?.status === 'error' && settled.kind === 'unavailable')) {
       throw new BankLockStepUpElsewhereError();
     }

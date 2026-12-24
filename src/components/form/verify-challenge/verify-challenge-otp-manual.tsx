@@ -14,7 +14,7 @@ import { PassflowContext, routes, useSearchSource } from '@/context';
 import { useAntiBot, useAppSettings, useNavigation, usePasswordlessComplete, useSignIn, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
-import { authRedirectErrorMessage, newSignInSearch, useUrlParams } from '@/utils';
+import { authRedirectErrorMessage, freshSignInSearch, useUrlParams } from '@/utils';
 import { Wrapper } from '../wrapper';
 import { TimerButton } from './timer-button';
 
@@ -124,7 +124,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
       leaveStep();
       return;
     }
-    navigate({ to: signInPath ?? signUpPath, search: newSignInSearch(searchSource.read()), backToForm: true });
+    navigate({ to: signInPath ?? signUpPath, search: freshSignInSearch(searchSource.read()), backToForm: true });
   };
 
   return (

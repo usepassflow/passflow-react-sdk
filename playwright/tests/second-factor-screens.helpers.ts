@@ -124,6 +124,7 @@ export const pushEnrolment: StoryGroup = {
     'unsupported',
     'unavailable',
     'idle',
+    'idle-other-app',
     'working',
     'permission-denied',
     'step-up',

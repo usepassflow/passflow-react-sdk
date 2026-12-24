@@ -15,10 +15,35 @@ All notable changes to `@passflow/react` are documented in this file.
 
 - **An emailed or texted second-factor code can have 4 to 8 digits.** The code boxes follow the length that the server says at sign-in, in the step-up dialog and for recovery codes, also after a new code is sent. Before, they always took six digits, so a code of another length could not be used. A server that does not say the length gets six boxes.
 - **The email or phone button on the code screen goes back to the form that asked for the code.** Opened directly, with no form behind it, the screen goes to sign-in. So does a screen reloaded in an app that passes `location` and `navigate`. `VerifyChallengeOTP` used on its own takes `signInPath` for that and falls back to `signUpPath`. The hosted login page (`hostedSession`) is unchanged.
-- **"Start again" after an emailed link, and "Back to sign in" from the second factor, forget the old address.** Before, a person who then signed in with a phone number saw the old email on the code screen, and **Resend** sent a code to it.
+- **A sign-in or sign-up with a phone number ignores an email that an earlier attempt left in the URL.** Before, after "Start again" on an emailed link or "Back to sign in" from the second factor, the code screen showed the old email, and **Resend** sent a code to it.
 - **The label of the "email or username" field on Forgot password focuses its field.**
 - **`FieldPhone` takes a whole number that is pasted or filled in at once.** With a leading `+` it picks the country. Without one, only a number of the selected country works.
 - **`FieldPhone` calls your `onPaste` first,** and leaves the field alone when you prevent the default. `onChange` always gets a real event.
+
+## [0.61.0-rc.5] - 2026-12-24
+
+Needs `@passflow/core` 0.56.0-rc.4 (pinned exactly).
+
+### Changed
+
+- **The sign-in approvals card follows the server's device list.** It showed "on" for any push subscription in the browser, also another person's. Now it shows "on" only when the server lists approvals for the signed-in person in this browser, else **Turn on**. When the list cannot be read, the subscription decides, as before. This is one more request when the card opens, only in a browser with a subscription. Without `hostedSession`, a failed read is also reported as core's `Error` event.
+- **Turning approvals off no longer cancels the browser's push subscription.** It ends the approvals of the signed-in person only. Another person who uses the same browser keeps theirs.
+- **The approvals card warns before it replaces a subscription made through another app.** A browser registered through one app approves the person's sign-ins for every app that has push approvals on. When approvals are off for this person and the browser's subscription was made through another app, the card shows "Turning this on stops sign-in approvals for anyone else who uses this browser." above **Turn on**. The `idle` state of `usePushEnrolment` and `PushEnrolmentView` has a new optional `replacesOtherApp` for this.
+- **"Go back" on the general error screen opens the sign-in form of the same flow, without the old error.** Inside `PassflowFlow` it went to `successAuthRedirect` or `/`. In browser and hash flows it loads the page. A second factor still owed is given up. An error your app passes itself shows again. Outside `PassflowFlow` nothing changes.
+- `useSignInEnding` has a new ending, `joined-signed-out`. Only `hostedSession` uses it.
+- **From core: the session ends at the first refused refresh when the server says that the access was ended.**
+
+### Fixed
+
+- **An old redirect error no longer follows the person to the next screen.** The links between sign-in, sign-up, forgot password, invitation and second factor drop `code`, `error`, `error_description`, `error_uri` and `message` from the URL.
+- **"Sign In" on the forgot password page and "Back to sign in" on the reset page keep the rest of the URL,** such as `state` and `parent_challenge_id`. Before, they dropped all of it.
+- **The device page works under a gateway prefix, where the app mounts `DeviceVerifyFlow` at that path.** On a path such as `/x/oidc/device` its requests now keep the prefix, and an existing session is never used without asking. See the README for the cookie path.
+- **With `hostedSession`, turning approvals on checks the person again right before it registers the browser.** If the person changed while the request was prepared, nothing is registered.
+- **With `hostedSession`, the bank-lock pages check the person before they add or remove a key, start a signature, veto or withdraw.** If the person changed or the session could not be read, nothing is sent and the page says so. "Try again" loads the page for the person signed in now.
+- **With `hostedSession`, the bank-lock pages say when the person changed while the step-up dialog was open.** Before, the dialog closed with no message.
+- **The step-up dialog on the bank-lock pages gets the server's whole challenge,** with its factor list when the server sends one.
+- **With `hostedSession`, a join that ends the session says so.** The person sees "You've joined the workspace" and **Sign in again**, not "You're signed in".
+- **With `hostedSession`, the approvals card gives the reason when no factor on the account can meet the step-up.** Before, it offered "Confirm it's you" again and again.
 
 ## [0.61.0-rc.4] - 2026-12-24
 

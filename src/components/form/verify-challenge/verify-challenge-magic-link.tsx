@@ -11,11 +11,11 @@ import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { Wrapper } from '../wrapper';
 import '@/styles/index.css';
 import {
-  newSignInSearch,
   passwordlessLinkExpiredMessage,
   passwordlessSignInFailedMessage,
   passwordlessWaitCompletedMessage,
   passwordlessWaitDeniedMessage,
+  signInSearch,
   useUrlParams,
 } from '@/utils';
 
@@ -180,7 +180,7 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
           testId: 'passwordless-wait-failure',
           primaryAction: {
             label: 'Start again',
-            onClick: () => leaveStep(newSignInSearch(searchSource.read())),
+            onClick: () => leaveStep(signInSearch(searchSource.read())),
           },
         }}
       />

@@ -1,12 +1,21 @@
 import { type Passflow, type TwoFactorTrustedDevice, UpgradeSessionChangedError } from '@passflow/core';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { UPGRADE_UNSATISFIABLE_DETAIL } from '@/components/ui/upgrade-dialog/state-mapping';
 import { AuthContext } from '@/context/auth-context';
-import { enrolPush, type PushEnrolResult, readVapidKey, turnOffDevicePush } from '@/push/api-enrolment';
+import {
+  enrolPush,
+  type PushEnrolResult,
+  type PushRefusal,
+  readTrustedDevices,
+  readVapidKey,
+  turnOffDevicePush,
+} from '@/push/api-enrolment';
 import { getDeviceProofSigner } from '@/push/core-bridge';
 import { pushEnrolmentErrors } from '@/push/messages/enrolment';
 import { serverErrorStatusFrom } from '@/utils/auth-error';
 import { checkPerson, personChangedMessage } from '@/utils/same-person';
 import { usePassflow } from './use-passflow';
+import { useShownTo } from './use-shown-to';
 import { useUpgrade } from './use-upgrade';
 
 /**
@@ -17,7 +26,11 @@ export type PushEnrolmentStatus =
   | { kind: 'checking' }
   | { kind: 'unsupported' }
   | { kind: 'unavailable' }
-  | { kind: 'idle' }
+  /**
+   * `replacesOtherApp`: approvals are off for this person, and the browser's subscription was made through another app.
+   * Turning on replaces it, which stops approvals for anyone else who uses this browser.
+   */
+  | { kind: 'idle'; replacesOtherApp?: boolean }
   | { kind: 'working' }
   | { kind: 'permission-denied' }
   | { kind: 'step-up' }
@@ -31,8 +44,9 @@ export type UsePushEnrolmentReturn = {
   /** Asks for notification permission, subscribes this browser and registers it with Passflow. */
   turnOn: () => void;
   /**
-   * Turns sign-in approvals off: in this browser without `deviceId`, from `enrolled`; in the given browser from
-   * `device-limit`, after which this browser can be turned on.
+   * Turns this person's sign-in approvals off: in this browser without `deviceId`, from `enrolled`; in the given browser
+   * from `device-limit`, after which this browser can be turned on. The browser keeps its push subscription, which
+   * another person may use.
    */
   turnOff: (deviceId?: string) => void;
 };
@@ -53,6 +67,15 @@ const base64UrlToBytes = (value: string): Uint8Array<ArrayBuffer> => {
   const bytes = new Uint8Array(new ArrayBuffer(text.length));
   for (let index = 0; index < text.length; index++) bytes[index] = text.charCodeAt(index);
   return bytes;
+};
+
+/** Whether `subscription` was made with this app's key; undefined when the browser does not tell the key. */
+const isOwnSubscription = (subscription: PushSubscription, key: string): boolean | undefined => {
+  const madeWith = subscription.options?.applicationServerKey;
+  if (!madeWith) return undefined;
+  const theirs = new Uint8Array(madeWith);
+  const ours = base64UrlToBytes(key);
+  return theirs.length === ours.length && theirs.every((byte, index) => byte === ours[index]);
 };
 
 /** The user's devices with approvals on, or none when the list can't be read. */
@@ -78,7 +101,7 @@ const removePush = async (passflow: ReturnType<typeof usePassflow>, deviceId: st
  * With a hosted session: why nothing may be sent now, or undefined when the session is still `shownTo`'s. A session that
  * ended has no text, because the page goes to sign-in.
  */
-const refusalOf = async (passflow: Passflow, shownTo: string | undefined): Promise<{ error?: string } | undefined> => {
+const refusalOf = async (passflow: Passflow, shownTo: string | undefined): Promise<PushRefusal | undefined> => {
   if (!passflow.hostedSession) return undefined;
   const person = await checkPerson(passflow.hostedSession, shownTo);
   if (person === 'same') return undefined;
@@ -101,6 +124,8 @@ const statusOf = (result: Exclude<PushEnrolResult, { kind: 'step-up' | 'device-l
   switch (result.kind) {
     case 'enrolled':
       return { kind: 'enrolled' };
+    case 'refused':
+      return result.error ? { kind: 'error', message: result.error, canRetry: false } : { kind: 'idle' };
     case 'not-enabled':
       return { kind: 'unavailable' };
     case 'cannot-enrol':
@@ -127,13 +152,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
   const [status, setStatus] = useState<PushEnrolmentStatus>({ kind: 'checking' });
   const vapidKey = useRef<string | undefined>(undefined);
   const isSessionLoading = useContext(AuthContext)?.isSessionLoading;
-
-  // The hosted session's person this screen was first shown to.
-  const shownTo = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    const session = passflow.hostedSession?.state;
-    if (session?.status === 'signed-in') shownTo.current ??= session.session.sub;
-  });
+  const shownTo = useShownTo();
 
   // Once per mount and per worker: the settings read counts against the rate limit.
   const checked = useRef<{ passflow: unknown; serviceWorkerUrl: string; serviceWorkerScope?: string } | null>(null);
@@ -162,7 +181,13 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
       try {
         const registration = await navigator.serviceWorker.getRegistration(serviceWorkerScope ?? serviceWorkerUrl);
         const subscription = await registration?.pushManager.getSubscription();
-        settle(subscription ? { kind: 'enrolled' } : { kind: 'idle' });
+        if (!subscription) return settle({ kind: 'idle' });
+        // The subscription may be another person's: the server's list says whose approvals are on. Made through another
+        // app, it still serves every app of the person.
+        const devices = await readTrustedDevices(passflow);
+        const isOn = !devices || devices.some((device) => device.current && device.push_approval);
+        if (isOn) return settle({ kind: 'enrolled' });
+        settle(isOwnSubscription(subscription, key) === false ? { kind: 'idle', replacesOtherApp: true } : { kind: 'idle' });
       } catch {
         settle({ kind: 'idle' });
       }
@@ -171,19 +196,22 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
     void check();
   }, [passflow, serviceWorkerUrl, serviceWorkerScope, isSessionLoading]);
 
+  const replacesOtherApp = status.kind === 'idle' && status.replacesOtherApp;
+  // This card removed another app's subscription, and none of its own is registered yet.
+  const hasReplaced = useRef(false);
   const turnOn = useCallback(() => {
-    const run = async () => {
+    let made: PushSubscription | undefined;
+    const run = async (): Promise<PushEnrolmentStatus> => {
       const key = vapidKey.current;
-      if (!key) return setStatus({ kind: 'unavailable' });
+      if (!key) return { kind: 'unavailable' };
       setStatus({ kind: 'working' });
 
       const permission = await Notification.requestPermission();
-      if (permission !== 'granted') return setStatus({ kind: 'permission-denied' });
+      if (permission !== 'granted') return { kind: 'permission-denied' };
 
-      const refusal = await refusalOf(passflow, shownTo.current);
-      if (refusal) {
-        return setStatus(refusal.error ? { kind: 'error', message: refusal.error, canRetry: false } : { kind: 'idle' });
-      }
+      const check = () => refusalOf(passflow, shownTo.current);
+      const refusal = await check();
+      if (refusal) return statusOf({ kind: 'refused', ...refusal });
 
       let subscription: PushSubscriptionJSON;
       try {
@@ -192,33 +220,53 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
           serviceWorkerScope === undefined ? undefined : { scope: serviceWorkerScope },
         );
         await untilActive(registration);
-        const current = await registration.pushManager.subscribe({
+        const held = replacesOtherApp ? await registration.pushManager.getSubscription() : null;
+        if (held && !isOwnSubscription(held, key) && (await held.unsubscribe())) hasReplaced.current = true;
+        made = await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: base64UrlToBytes(key),
         });
-        subscription = current.toJSON();
-      } catch {
-        return setStatus({ kind: 'error', message: pushEnrolmentErrors.subscribeFailed, canRetry: true });
+        subscription = made.toJSON();
+      } catch (error) {
+        // The browser holds a subscription made with another key: say what turning on replaces before the next click.
+        if ((error as { name?: unknown } | null)?.name === 'InvalidStateError') {
+          return { kind: 'idle', replacesOtherApp: true };
+        }
+        return { kind: 'error', message: pushEnrolmentErrors.subscribeFailed, canRetry: true };
       }
 
       const sign = getDeviceProofSigner(passflow);
-      let result = await enrolPush(passflow, subscription, key, sign);
+      let result = await enrolPush(passflow, subscription, key, sign, check);
       if (result.kind === 'step-up') {
         const { acrValues, maxAge, challenge } = result;
         const settled = await elevate({ acrValues, maxAge, challenge }).catch((error: unknown) => error);
         if (settled instanceof UpgradeSessionChangedError) {
-          return setStatus({ kind: 'error', message: personChangedMessage, canRetry: false });
+          return { kind: 'error', message: personChangedMessage, canRetry: false };
         }
-        if ((settled as { status?: string } | null)?.status !== 'success') return setStatus({ kind: 'step-up' });
-        result = await enrolPush(passflow, subscription, key, sign);
-        if (result.kind === 'step-up') return setStatus({ kind: 'step-up' });
+        const outcome = settled as { status?: string; kind?: string } | null;
+        // Nothing on this account can answer, so asking again would only show the same dialog.
+        if (passflow.hostedSession && outcome?.status === 'error' && outcome.kind === 'unsatisfiable') {
+          return { kind: 'error', message: UPGRADE_UNSATISFIABLE_DETAIL, canRetry: false };
+        }
+        if (outcome?.status !== 'success') return { kind: 'step-up' };
+        result = await enrolPush(passflow, subscription, key, sign, check);
+        if (result.kind === 'step-up') return { kind: 'step-up' };
       }
-      if (result.kind === 'device-limit') return setStatus({ kind: 'device-limit', browsers: await pushBrowsers(passflow) });
-      setStatus(statusOf(result));
+      if (result.kind === 'device-limit') return { kind: 'device-limit', browsers: await pushBrowsers(passflow) };
+      return statusOf(result);
     };
 
-    void run().catch(() => setStatus({ kind: 'error', message: pushEnrolmentErrors.failed, canRetry: true }));
-  }, [passflow, serviceWorkerUrl, serviceWorkerScope, elevate]);
+    const finish = async () => {
+      const next = await run().catch(
+        (): PushEnrolmentStatus => ({ kind: 'error', message: pushEnrolmentErrors.failed, canRetry: true }),
+      );
+      if (next.kind === 'enrolled') hasReplaced.current = false;
+      // The server does not know it, and the one it replaced is gone.
+      else if (hasReplaced.current) await made?.unsubscribe().catch(() => false);
+      setStatus(next);
+    };
+    void finish();
+  }, [passflow, serviceWorkerUrl, serviceWorkerScope, elevate, shownTo, replacesOtherApp]);
 
   const turnOffHere = useCallback(async () => {
     setStatus({ kind: 'enrolled', turningOff: true });
@@ -236,14 +284,8 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
     if (current?.push_approval && !(await removePush(passflow, current.id))) {
       return setStatus({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed });
     }
-    try {
-      const registration = await navigator.serviceWorker.getRegistration(serviceWorkerScope ?? serviceWorkerUrl);
-      await (await registration?.pushManager.getSubscription())?.unsubscribe();
-    } catch {
-      // The server no longer sends here; a subscription left behind only shows this browser as on until it is replaced.
-    }
     setStatus({ kind: 'idle' });
-  }, [passflow, serviceWorkerUrl, serviceWorkerScope]);
+  }, [passflow, shownTo]);
 
   const turnOffThere = useCallback(
     async (deviceId: string, browsers: readonly TwoFactorTrustedDevice[]) => {
@@ -253,7 +295,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
       if (await removePush(passflow, deviceId)) return setStatus({ kind: 'idle' });
       setStatus({ kind: 'device-limit', browsers, error: pushEnrolmentErrors.turnOffFailed });
     },
-    [passflow],
+    [passflow, shownTo],
   );
 
   const turnOff = useCallback(
