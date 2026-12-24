@@ -19,7 +19,8 @@ export type Derived = Partial<
     | 'anti_bot'
     | 'attack_protection'
     | 'public_client'
-    | 'login_app_theme',
+    | 'login_app_theme'
+    | 'token_delivery',
     unknown
   >
 >;
