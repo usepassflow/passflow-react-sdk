@@ -23,6 +23,9 @@ describe.each([
   ['error.api.app.cookie.requires.pkce', refusal('error.api.app.cookie.requires.pkce', 400)],
   ['error.api.origin.not.allowed', refusal('error.api.origin.not.allowed')],
   ['COOKIE_DELIVERY_NOT_SUPPORTED', new PassflowOidcError('COOKIE_DELIVERY_NOT_SUPPORTED', 'Operator detail')],
+  ['CONFIDENTIAL_CLIENT', new PassflowOidcError('CONFIDENTIAL_CLIENT', 'Operator detail')],
+  ['SECURE_CONTEXT_REQUIRED', new PassflowOidcError('SECURE_CONTEXT_REQUIRED', 'Operator detail')],
+  ['APP_ID_MISSING', new PassflowOidcError('APP_ID_MISSING', 'Operator detail')],
 ])('a setup error shows the setup text: %s', (_id, error) => {
   it.each<[string, (error: unknown) => string | null]>([
     ['setupErrorMessageFrom', setupErrorMessageFrom],

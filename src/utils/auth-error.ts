@@ -149,8 +149,11 @@ export const setupErrorMessage = 'This app is not set up correctly. Contact its 
 const SETUP_ERROR_IDS: ReadonlySet<unknown> = new Set([
   'error.api.app.cookie.requires.pkce',
   'error.api.origin.not.allowed',
-  // Core's own refusal of a hosted sign-in, which carries a `code` and no `id`.
+  // Core's own refusals of a hosted sign-in, which carry a `code` and no `id`.
   'COOKIE_DELIVERY_NOT_SUPPORTED',
+  'CONFIDENTIAL_CLIENT',
+  'SECURE_CONTEXT_REQUIRED',
+  'APP_ID_MISSING',
 ]);
 
 const readField = (value: unknown, field: string): unknown =>

@@ -260,10 +260,10 @@ Leave `scopes` out and `@passflow/core` asks for its `DEFAULT_SCOPES`: `openid o
 
 1. The `scopes` prop, sent as given. Server settings never replace it, and under a hosted-login hand-off it wins over the scopes the app asked for, even a narrower list: an explicit prop is the integrator's choice.
 2. Under a hosted-login hand-off with no `scopes` prop, the scopes the app asked for; unset, the app's configured scopes plus `openid`; nothing configured, `openid profile`. The sign-in adds `offline`.
-3. The first non-empty list the server supplies: `/settings` discovery (no `appId`), then the app's `defaults.scopes`. A PKCE app adds `openid` and `offline` to the defaults. An empty list counts as none.
+3. The first non-empty list the server supplies: `/settings` discovery (no `appId`), then the app's `defaults.scopes`. A PKCE app adds `openid` and `offline` to the defaults. An empty list counts as none. An app with PKCE off gets a refresh token only when the list that applies names `offline` and the app allows refresh tokens. The app's defaults are read only when a Passflow form or `useAppSettings()` is on the page; with only a `LoginButton`, step 4 applies.
 4. Core's `DEFAULT_SCOPES`.
 
-The server refuses `id`, `access:*`, `claim:*` and `2fa_setup` (400). `openid` gives the ID token, and the ID token is where `useUser()` reads `email` and `phone` and where `useMembership()` finds the tenants. A server-configured list is sent as it is: without `openid` there is no ID token. On JSON-body token delivery the user still signs in, with no email, phone or ID-token membership. On cookie or BFF delivery core does not count the session as signed in without an ID token, so such an app needs `openid` in whichever list applies. See [Cookie apps](#cookie-apps).
+The server refuses `id`, `access:*`, `claim:*` and `2fa_setup` (400). `openid` gives the ID token, and the ID token is where `useUser()` reads `email` and `phone` and where `useMembership()` finds the tenants. In the sign-in forms a server-configured list is sent as it is: without `openid` there is no ID token. A hosted sign-in always asks for `openid`. On JSON-body token delivery the user still signs in, with no email, phone or ID-token membership. On cookie or BFF delivery core does not count the session as signed in without an ID token, so such an app needs `openid` in whichever list applies. See [Cookie apps](#cookie-apps).
 
 ### Built-in OIDC RP integration
 
@@ -343,7 +343,7 @@ const authRoute = createRoute({ getParentRoute: () => rootRoute, path: '/auth/$'
 <Route path="/auth" nest><PassflowFlow /></Route>
 ```
 
-**`routerType`.** `browser` (default) uses the address bar. `hash` keeps the flow's path after `#`. `memory` leaves the URL alone, for an embedded widget or tests. Do not use `hash` for a page that receives a sign-in redirect: tokens arrive in the address fragment, which the hash router uses for its own path, so they are lost. Use a path router there.
+**`routerType`.** `browser` (default) uses the address bar. `hash` keeps the flow's path after `#`. `memory` leaves the URL alone, for an embedded widget or tests. Do not use `hash` for a page that receives a redirect from a federated sign-in or your own link to the login page: with PKCE off, tokens can arrive in the address fragment, which the hash router uses for its own path, so they are lost. Use a path router there.
 
 **Full control.** When the app's router does not use the address bar (it runs in hash or memory mode), hand the flow its location and a way to move it. `routerType` is then not used:
 
@@ -476,7 +476,7 @@ import { LoginButton } from '@passflow/react';
 <LoginButton />;
 ```
 
-Signed out, it shows **Sign in** (`signInLabel`) and a click starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events. When a sign-out fails, the user stays signed in and an alert beside the button says "We couldn't sign you out. Try again." When the app is not set up for this page, the alert says "This app is not set up correctly. Contact its administrator.", for a sign-in too. Any other sign-in that fails to start shows nothing and is reported as core's `Error` event. The alert stays until the next click, or until the user signs in or out.
+Signed out, it shows **Sign in** (`signInLabel`) and a click starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events. When a sign-out fails, the user stays signed in and an alert beside the button says "We couldn't sign you out. Try again." When the app is not set up for this page, the alert says "This app is not set up correctly. Contact its administrator.", for a sign-in too. For example, the app is confidential, the page is on plain `http` and not on localhost, or the app has no app id. The browser console then has the reason, in one line that starts with `[passflow]`. Any other sign-in that fails to start shows nothing and is reported as core's `Error` event. The alert stays until the next click, or until the user signs in or out.
 
 To use your own button, wrap it. Your element becomes the button: it keeps its props, content and look, and gets a click handler that calls its own `onClick` first, then signs in or out unless that called `event.preventDefault()` (a component that calls `onClick()` with no event still signs in or out). No label is injected, so its text stays as you wrote it. While the sign-out is in flight it gets `disabled` and `aria-busy`; otherwise those stay as you passed them. For text that switches, pass a function, which also receives `busy` and `error`, the alert's text. The button shows the alert itself, after your element:
 
@@ -496,16 +496,42 @@ In an app styled with shadcn/ui, `appearance="shadcn"` takes `--primary`, `--pri
 
 #### Where the hosted sign-in returns
 
-The redirect URL the SDK sends is the app root, `${origin}/`, unless `authRedirectOptions.redirectUrl` is given. Register `${origin}/` as a redirect URL of the app. The page the user started on is kept in sessionStorage, and once the provider has taken the sign-in at `/` it navigates back there with `replace`, so a sign-in started on `/account/settings?tab=2` ends on that page. A `redirectUrl` you pass is sent as it is, and the user lands there instead. An app served under a sub-path (Vite `base: '/app/'`) is not at the origin root, so it passes its own `redirectUrl`, such as `${origin}/app/`, in `LoginButton`'s `authRedirectOptions` or to `startHostedSignIn()`.
+The redirect URL the SDK sends is the app root, `${origin}/`, unless `authRedirectOptions.redirectUrl` is given. Register `${origin}/` as a redirect URL of the app. The page the user started on is kept in sessionStorage, and once the provider has taken the sign-in at `/` it navigates back there with `replace`, so a sign-in started on `/account/settings?tab=2` ends on that page. A `redirectUrl` you pass is sent as it is, and the user lands there instead. It must be on the same origin as the page that starts the sign-in. The key that finishes the sign-in stays in that origin's sessionStorage, so on another origin nobody is signed in, and core sends neither `SignIn` nor `Error`. An app served under a sub-path (Vite `base: '/app/'`) is not at the origin root, so it passes its own `redirectUrl`, such as `${origin}/app/`, in `LoginButton`'s `authRedirectOptions` or to `startHostedSignIn()`.
 
-Every hosted sign-in the SDK starts works this way: `LoginButton`, `useAuthCloudRedirect`, and the step-up and "sign in again" fallbacks. None of them works in a [cookie app](#cookie-apps) yet. For a button of your own, call the same function:
+Every hosted sign-in goes to the server's `/oidc/authorize` and comes back with a code, with PKCE on or off for the app. The page needs `https` or localhost.
+
+For a sign-up link, open the hosted login on its sign-up page:
+
+```tsx
+<LoginButton signInLabel='Sign up' authRedirectOptions={{ prompt: 'create' }} />
+```
+
+When the app's registration is closed or by invitation only, the user comes back to "Sign-in failed. Start again." and can sign in from there.
+
+Every hosted sign-in the SDK starts works this way: `LoginButton`, `useAuthCloudRedirect`, and the step-up and "sign in again" fallbacks. None of them works in a [cookie app](#cookie-apps) yet. For a button of your own, call the same function. It rejects when the sign-in cannot start, so catch that and tell the user:
 
 ```tsx
 import { startHostedSignIn, usePassflow } from '@passflow/react';
+import { useState } from 'react';
 
-const passflow = usePassflow();
-<button type='button' onClick={() => void startHostedSignIn(passflow)}>Sign in</button>;
+const SignInButton = () => {
+  const passflow = usePassflow();
+  const [error, setError] = useState('');
+  const signIn = () => {
+    setError('');
+    startHostedSignIn(passflow).catch(() => setError("We couldn't open the sign-in page. Try again later."));
+  };
+
+  return (
+    <>
+      <button type='button' onClick={signIn}>Sign in</button>
+      {error && <p role='alert'>{error}</p>}
+    </>
+  );
+};
 ```
+
+When the app is not set up for hosted sign-in, the console also has the reason. `useAuthCloudRedirect` gives you nothing to catch: it reports a failure only as core's `Error` event, and a setup error in the console too.
 
 ### Cookie apps
 
@@ -520,7 +546,7 @@ In a cookie app the server keeps the access and refresh tokens in HttpOnly cooki
 
 When the server refuses a request because of PKCE or the origin, the sign-in screens say "This app is not set up correctly. Contact its administrator." The device, two-factor and bank-lock cards keep their own error texts. An origin the server does not trust at all gives only a network error, because the browser hides the answer. With PKCE off, a federated sign-in ends on the server's own error page.
 
-**Hosted sign-in does not work yet.** `LoginButton`, `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. Use `PassflowFlow` or the `SignIn` form. `LoginButton` shows the text above, and still signs out. `useAuthCloudRedirect` reports the refusal only as core's `Error` event, with operation `auth-redirect`. A server that does not send `token_delivery` in the app settings does not refuse: the hosted sign-in then runs and stores its tokens in the page. Do not start one there.
+**Hosted sign-in does not work yet.** `LoginButton`, `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. Use `PassflowFlow` or the `SignIn` form. `LoginButton` shows the text above, and still signs out. `useAuthCloudRedirect` shows nothing: it reports the refusal only as core's `Error` event, with operation `auth-redirect`, and in the console. A server that does not send `token_delivery` in the app settings does not refuse: the hosted sign-in then runs and stores its tokens in the page. Do not start one there.
 
 **No access token in the page.** Ask `useAuth().isSignedIn` who is signed in, and call your own API through `withAuth`, `attachAuth` or the client's `createClient`:
 
@@ -666,7 +692,7 @@ A request without `viewer` shows no button. The pages read from the server when 
 
 On the [hosted login page](#hosted-login-page), both pages read the session again before they add or remove a key, start a signature, veto or withdraw; if the person changed or the read failed, nothing is sent.
 
-When no step-up can run in the app (outside a `PassflowProvider`, or in token-exchange mode for an app whose hosted sign-in cannot ask for a level), the request page says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert: "This app can't confirm it's you. (error.banklock.key.step_up_required)".
+When no step-up can run in the app (outside a `PassflowProvider`, or in token-exchange mode when the hosted sign-in cannot start), the request page says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert: "This app can't confirm it's you. (error.banklock.key.step_up_required)".
 
 **Allowed origins.** The server accepts security-key ceremonies (signing, adding a key) only from the origins it allows. On any other origin the request page says "Approve on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`. The keys page says "Add the key on the Passflow page." and has no link, because the server gives no address for that page. It says the same when the server takes new keys only on the Passflow page (`error.banklock.key.hosted_only`).
 
@@ -737,9 +763,9 @@ The step-up dialog is always on for Passflow's own API. It needs no prop, and no
 
 `upgrade={true}` and `upgrade={false}` are deprecated and ignored. An `upgrade` options object still configures the dialog.
 
-In token-exchange mode (`tokenExchange.enabled`) the tokens live on your server, so the step-up runs on the hosted sign-in. The dialog says "Confirm it's you on the sign-in page" with **Continue** and **Cancel**. **Continue** sends the browser to the hosted login with the challenge's level and age (`acr_values`, `max_age`). Core's landing then hands the new tokens to `tokenExchange.callbackUrl`, as after a sign-in, and the provider opens the page the user was on. The user repeats the action; nothing is sent again by itself. This needs the app in SDK mode (PKCE on). For an app with PKCE off the dialog shows "Verification is unavailable" with "The sign-in page for extra verification can't be opened.", and nothing navigates.
+In token-exchange mode (`tokenExchange.enabled`) the tokens live on your server, so the step-up runs on the hosted sign-in. The dialog says "Confirm it's you on the sign-in page" with **Continue** and **Cancel**. **Continue** sends the browser to the hosted login with the challenge's level and age (`acr_values`, `max_age`). Core's landing then hands the new tokens to `tokenExchange.callbackUrl`, as after a sign-in, and the provider opens the page the user was on. The user repeats the action; nothing is sent again by itself. It works with PKCE on or off. When the hosted sign-in cannot start, the dialog shows "Verification is unavailable" and nothing navigates. Below that it says "This app is not set up correctly. Contact its administrator." when the app is not set up for hosted sign-in, else "The sign-in page for extra verification can't be opened."
 
-The step-up comes back to where the hosted sign-in does, the origin root, `${origin}/`. That URL must be one of the app's registered redirect URLs. An app served under a sub-path sets `upgrade.stepUpRedirectUrl`:
+The step-up comes back to where the hosted sign-in does, the origin root, `${origin}/`. That URL must be one of the app's registered redirect URLs. An app served under a sub-path sets `upgrade.stepUpRedirectUrl`, on the same origin:
 
 ```tsx
 <PassflowProvider {...config} tokenExchange={{ enabled: true, callbackUrl: '/api/auth/callback' }} upgrade={{ stepUpRedirectUrl: `${window.location.origin}/app/` }}>
@@ -1817,7 +1843,7 @@ const { appSettings, passwordPolicy } = useAppSettings();
 | scopes | `string[] \| undefined` | The sign-in scopes. `undefined` when neither the app nor the server set scopes; core then uses its defaults. Use `scopes ?? []` where an array is needed |
 
 ### useAuthCloudRedirect
-Hook for redirecting to Passflow Cloud. A redirect that cannot start is reported only as core's `Error` event, with operation `auth-redirect`. It does not work in a [cookie app](#cookie-apps) yet.
+Hook for redirecting to Passflow Cloud. The page shows nothing when the redirect cannot start. The failure is reported only as core's `Error` event, with operation `auth-redirect`, and a setup error also in the console. It does not work in a [cookie app](#cookie-apps) yet.
 
 ```typescript
 const redirect = useAuthCloudRedirect(cloudPassflowUrl);
@@ -1825,7 +1851,7 @@ const redirect = useAuthCloudRedirect(cloudPassflowUrl);
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| cloudPassflowUrl | `string` | Passflow Cloud URL |
+| cloudPassflowUrl | `string` | Passflow Cloud URL. It must be the provider's `url`: core refuses another one |
 
 **Returns:**
 

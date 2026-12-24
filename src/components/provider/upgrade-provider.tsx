@@ -52,8 +52,7 @@
  * **Token-exchange (BFF) mode steps up on the hosted sign-in.** The page holds
  * no tokens, so the dialog asks the user to continue there, with the
  * challenge's level and age. The user repeats the action after coming back;
- * nothing is replayed. A redirect that cannot start (the app has PKCE off)
- * shows `unavailable`.
+ * nothing is replayed. A redirect that cannot start shows `unavailable`.
  */
 
 import {
@@ -155,7 +154,7 @@ export type UpgradeProviderProps = {
   onSignInRequired?: () => void;
   /**
    * Token-exchange (BFF) mode: where the hosted step-up sends the browser back. It must be one of the app's registered
-   * redirect URLs. Default: where the hosted sign-in lands, `${origin}/`, and the page the user was on is opened again
+   * redirect URLs, on this page's origin. Default: where the hosted sign-in lands, `${origin}/`, and the page the user was on is opened again
    * after it. Set it when the app is served under a sub-path, such as `${origin}/app/`.
    */
   stepUpRedirectUrl?: string;

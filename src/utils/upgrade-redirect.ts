@@ -1,5 +1,6 @@
 import { type Passflow, TokenDeliveryMode, type UpgradeChallenge } from '@passflow/core';
 import { dialogOutcomeFromError, UPGRADE_REDIRECT_FAILED_DETAIL } from '@/components/ui/upgrade-dialog/state-mapping';
+import { setupErrorMessageFrom } from './auth-error';
 import { startHostedSignIn } from './hosted-sign-in';
 import { isUpgradeFailure } from './upgrade-failure';
 
@@ -8,7 +9,7 @@ export class UpgradeRedirectFailedError extends Error {
   readonly cause?: unknown;
 
   constructor(cause?: unknown) {
-    super(UPGRADE_REDIRECT_FAILED_DETAIL);
+    super(setupErrorMessageFrom(cause) ?? UPGRADE_REDIRECT_FAILED_DETAIL);
     this.name = 'UpgradeRedirectFailedError';
     this.cause = cause;
   }
