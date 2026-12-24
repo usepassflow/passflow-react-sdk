@@ -1,5 +1,6 @@
-import type { Passflow } from '@passflow/core';
+import { type AuthRedirectOptions, Passflow, PassflowError, PassflowOidcError } from '@passflow/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setupErrorMessage, setupErrorMessageFrom } from '../auth-error';
 import { startHostedSignIn, takeReturnPath } from '../hosted-sign-in';
 
 const returnKey = 'passflow_return_to';
@@ -78,6 +79,58 @@ describe('startHostedSignIn', () => {
     authRedirect.mockRejectedValueOnce(new Error('settings unavailable'));
 
     await expect(startHostedSignIn(passflow)).rejects.toThrow('settings unavailable');
+  });
+
+  describe('when core refuses the start', () => {
+    const refuseWith = async (error: unknown, options?: AuthRedirectOptions) => {
+      const { passflow, authRedirect } = fakePassflow();
+      authRedirect.mockRejectedValueOnce(error);
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      await expect(startHostedSignIn(passflow, options)).rejects.toBe(error);
+      return log.mock.calls;
+    };
+
+    it.each<[string, AuthRedirectOptions | undefined]>([
+      ['with no redirect URL', undefined],
+      ['with its own redirect URL', { redirectUrl: 'https://app.example.com/callback' }],
+    ])('writes the code and message of a setup error to the console once, %s', async (_case, options) => {
+      const error = new PassflowOidcError('CONFIDENTIAL_CLIENT', 'This app is confidential');
+
+      expect(await refuseWith(error, options)).toEqual([['[passflow] CONFIDENTIAL_CLIENT: This app is confidential']]);
+    });
+
+    it('writes the id of a setup error the server sent', async () => {
+      const id = 'error.api.origin.not.allowed';
+      const error = new PassflowError({ id, message: 'Origin refused', status: 403, location: '/app/settings', time: '' });
+
+      expect(await refuseWith(error)).toEqual([[`[passflow] ${id}: Origin refused`]]);
+    });
+
+    it('writes an address in the message without its query and fragment', async () => {
+      const error = new PassflowOidcError(
+        'SECURE_CONTEXT_REQUIRED',
+        'Open https://app.example.com/a?token=one#two or http://other.example.com#three instead',
+      );
+
+      expect(await refuseWith(error)).toEqual([
+        ['[passflow] SECURE_CONTEXT_REQUIRED: Open https://app.example.com/a or http://other.example.com instead'],
+      ]);
+    });
+
+    it('gets a setup error from the real client when it has no app id', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const passflow = new Passflow({ url: 'https://auth.example.com', parseQueryParams: false });
+
+      const error = await startHostedSignIn(passflow).catch((reason: unknown) => reason);
+
+      expect(error).toMatchObject({ name: 'PassflowOidcError', code: 'APP_ID_MISSING' });
+      expect(setupErrorMessageFrom(error)).toBe(setupErrorMessage);
+      expect(log.mock.calls).toEqual([[expect.stringMatching(/^\[passflow\] APP_ID_MISSING: /)]]);
+    });
+
+    it('writes nothing for any other failure', async () => {
+      expect(await refuseWith(new Error('settings unavailable'))).toEqual([]);
+    });
   });
 });
 

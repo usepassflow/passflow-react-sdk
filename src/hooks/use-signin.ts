@@ -13,13 +13,14 @@ import {
   authErrorFor,
   authErrorFrom,
   emailSharedUnverifiedErrorId,
+  invitationEnd,
   passwordChangeRequiredErrorId,
   passwordChangeRequiredMessage,
-  redirectOf,
   serverErrorIdFrom,
   serverMessageFor,
   withoutOwnRedirect,
 } from '@/utils';
+import { clearInvitationReturn } from '@/utils/invitation-return';
 import { lacksSession } from '@/utils/lacks-session';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
@@ -132,9 +133,10 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
       const sent = requested as SignInPayload & { redirect_url?: string; invite_token?: string };
       const payload = passflow.hostedSession ? withoutOwnRedirect(sent, window.location.origin) : sent;
       // Only a request the server accepted may say where its sign-in ends.
-      const keepIssuedAddress = () => {
-        if (issuedAddress) issuedAddress.current = redirectOf(payload.invite_token);
+      const keepIssuedAddress = (answer: unknown) => {
+        if (issuedAddress) issuedAddress.current = invitationEnd(payload.invite_token, answer);
       };
+      if (issuedAddress) clearInvitationReturn();
       setIsLoading(true);
       setPendingOperation(type);
       setIsError(false);
@@ -145,7 +147,7 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
           const answer = await passflow.signIn(payload as PassflowSignInPayload, options);
           if (!isCurrent()) return false;
           if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
-          keepIssuedAddress();
+          keepIssuedAddress(answer);
           // Held before entering: a link answer releases it at once, a code answer keeps it for resend.
           lastPasswordPayloadRef.current = payload as PassflowSignInPayload;
           if (emailCode.enter(answer)) return false;
@@ -157,13 +159,13 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
               : await passflow.securityKeyAuthenticate(payload as PassflowSecurityKeyAuthenticateStartPayload, options);
           if (!isCurrent()) return false;
           if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
-          keepIssuedAddress();
+          keepIssuedAddress(answer);
           // Repeating the request would open another browser prompt, so this step cannot resend.
           if (emailCode.enter(answer, { canResend: false })) return false;
         } else {
           const answer = await passflow.passwordlessSignIn(payload as PassflowPasswordlessSignInPayload, options);
           if (!isCurrent()) return false;
-          keepIssuedAddress();
+          keepIssuedAddress(answer);
           return answer;
         }
         if (!isCurrent()) return false;

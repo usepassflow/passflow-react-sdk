@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect } from '../fixture';
-import { endpointFor } from './email-verification.helpers';
+import { codeInput, codeStep, endpointFor } from './email-verification.helpers';
 import { complete, stubFedCM, start, waitForNativeReady } from './google-native.helpers';
 import {
-  address, app, checkPath, expectDestination, expectNoDeparture, expectPrompt, expectSignedIn, factor,
-  failure, foreign, hold, type HostedServer, invite, joinPath, mockHosted, mount, own, submit, verifyFactor, watchFor,
+  address, app, checkPath, expectDestination, expectNoDeparture, expectPrompt, expectRefusedAddress, expectSignedIn, factor,
+  failure, foreign, hold, type HostedServer, invite, joined, joinPath, mockHosted, mount, own, submit, verifyFactor, watchFor,
 } from './hosted-page.helpers';
 import { test } from './hosted-page-account.helpers';
 import nativeSettings from './responses/app-settings-google-native.json';
@@ -14,8 +14,9 @@ test.use({ storageApp: app });
 const accept = (page: Page) => page.getByRole('button', { name: /^(Join|Accept invitation)$/i });
 const switchAccount = (page: Page) => page.getByRole('button', { name: /^(Use another account|Switch account)$/i });
 
-async function expectChecked(page: Page, server: HostedServer) {
-  await expectDestination(page, foreign);
+// The server checks the invitation's own address; the browser opens it with the tenant.
+async function expectChecked(page: Page, server: HostedServer, tenant: string) {
+  await expectDestination(page, joined(tenant));
   expect(server.requests(checkPath).map((request) => request.postDataJSON())).toMatchObject([{ redirect_url: foreign }]);
   expect(server.visits().filter((url) => url.startsWith('https://return.example.test/'))).toHaveLength(1);
 }
@@ -45,14 +46,17 @@ test('a signed-out invite finishes by password without flashing the join screen'
 });
 
 // REQ-issued
-for (const method of ['signup', 'signin', 'second factor', 'account picker'] as const) {
-  test(`${method} opens only the checked invitation address`, async ({ page }) => {
+for (const method of ['signup', 'signin', 'email code', 'second factor', 'account picker'] as const) {
+  test(`${method} opens only the checked invitation address, with the joined tenant`, async ({ page }) => {
     const server = await mockHosted(page);
     const flow = method === 'signup' ? 'signup' : 'signin';
-    const token = invite(foreign);
+    const token = invite(foreign, 'team');
     const picker = method === 'account picker';
     if (method === 'second factor') {
       await page.route('**/auth/login', (route) => route.fulfill({ json: factor }));
+    }
+    if (method === 'email code') {
+      await page.route('**/auth/login', (route) => route.fulfill({ json: codeStep() }));
     }
     if (picker) {
       await stubFedCM(page, 'token');
@@ -87,22 +91,29 @@ for (const method of ['signup', 'signin', 'second factor', 'account picker'] as 
       await expectNoDeparture(page, server);
       await verifyFactor(page);
     }
-    await expectChecked(page, server);
+    if (method === 'email code') {
+      await expect(codeInput(page)).toBeVisible();
+      await expectNoDeparture(page, server);
+      await codeInput(page).fill('123456');
+    }
+    await expectChecked(page, server, 'team');
   });
 }
 
 // REQ-issued
-test('a refused invitation address shows the refusal instead of leaving', async ({ page }) => {
-  const server = await mockHosted(page);
-  await page.route('**' + checkPath, (route) =>
-    failure(route, 400, 'error.app.redirect.url.not.registered', 'Not registered'),
-  );
-  await page.goto(address('/signin', { invite_token: invite(foreign) }));
-  await submit(page);
-  await expect(page.getByTestId('sign-in-refused')).toBeVisible();
-  expect(server.requests(checkPath).map((r) => r.postDataJSON())).toMatchObject([{ redirect_url: foreign }]);
-  expect(server.visits().filter((url) => url.startsWith('https://return.example.test/'))).toEqual([]);
-});
+for (const [name, tenant] of [['names the joined workspace', 'team'], ['without a known tenant keeps its text', undefined]] as const) {
+  test(`a refused invitation address shows the refusal instead of leaving: ${name}`, async ({ page }) => {
+    const server = await mockHosted(page);
+    await page.route('**' + checkPath, (route) =>
+      failure(route, 400, 'error.app.redirect.url.not.registered', 'Not registered'),
+    );
+    await page.goto(address('/signin', { invite_token: invite(foreign, tenant) }));
+    await submit(page);
+    await expectRefusedAddress(page, tenant !== undefined);
+    expect(server.requests(checkPath).map((r) => r.postDataJSON())).toMatchObject([{ redirect_url: foreign }]);
+    expect(server.visits().filter((url) => url.startsWith('https://return.example.test/'))).toEqual([]);
+  });
+}
 
 // REQ-untrusted
 test('a forged invitation cannot redirect after a refused sign-in', async ({ page }) => {
@@ -147,7 +158,7 @@ test('a live invitation beats immediate completion and waits for join acceptance
   await expect(page).toHaveURL(current);
   await expectNoDeparture(page, server);
   release();
-  await expectChecked(page, server);
+  await expectChecked(page, server, 'workspace');
 });
 
 // REQ-untrusted, REQ-invitation
@@ -168,6 +179,16 @@ for (const [status, id, message] of [
     await expectNoDeparture(page, server);
   });
 }
+
+// REQ-invitation
+test('a sign-in after switching accounts goes to the invitation address with the joined tenant', async ({ page }) => {
+  const server = await mockHosted(page, { account: 'previous-person' });
+  await openInvitation(page, invite(foreign, 'team'));
+  await switchAccount(page).click();
+  await expectPrompt(page);
+  await submit(page);
+  await expectChecked(page, server, 'team');
+});
 
 // REQ-invitation
 test('switching accounts keeps the invitation and forces the form', async ({ page }) => {

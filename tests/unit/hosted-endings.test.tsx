@@ -120,6 +120,80 @@ describe(scenario('Checked destination retry'), () => {
   });
 });
 
+describe('An address the server refuses', () => {
+  const refused = failure(400, 'error.app.redirect.url.not.registered');
+
+  it.each([
+    ['after a sign-in', {}, 'refused'],
+    ['after a sign-in that joined a tenant', { joinedTenantId: 't1' }, 'joined-refused'],
+    ['after a join', { joined: true }, 'joined-refused'],
+  ] as const)('%s, also after a retry', async (_name, options, ending) => {
+    const { net, result, finish } = await ready();
+    net.endpoints.set(check, refused);
+    await finish(foreign, undefined, { issued: true, ...options });
+    await waitFor(() => expect(result.current.ending).toBe(ending));
+    net.endpoints.set(check, failure(500));
+    await finish(foreign, undefined, { issued: true, ...options });
+    expect(result.current.ending).toBe('unavailable');
+    net.endpoints.set(check, refused);
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.ending).toBe(ending));
+    expect(net.forwards).toEqual([]);
+  });
+
+  it('is an ordinary refusal again for a sign-in after a join', async () => {
+    const { net, result, finish } = await ready();
+    net.endpoints.set(check, refused);
+    await finish(foreign, undefined, { issued: true, joinedTenantId: 't1' });
+    await finish(foreign, undefined, { issued: true });
+    expect(result.current.ending).toBe('refused');
+  });
+});
+
+describe('The joined tenant after an accepted invitation', () => {
+  const inviteTo = (redirect_url: string | undefined, ...ids: string[]) =>
+    jwt({ redirect_url, passflow_tm: Object.fromEntries(ids.map((id) => [id, { tenant_id: id, groups: {} }])) });
+  const joined = 'https://app.example/after?keep=one&joined_tenant_id=t1#section';
+
+  it.each([
+    ['of the invitation', foreign, ['t1'], {}, joined],
+    ['of the answer', foreign, ['t2'], { tenant_id: 't1' }, joined],
+    ['on an own page', location.origin + own, ['t1'], {}, location.origin + own + '?joined_tenant_id=t1'],
+    ['not for two tenants', foreign, ['t1', 't2'], {}, foreign],
+    ['not on the page target', undefined, ['t1'], {}, location.origin + own],
+  ] as const)('goes with the address: %s', async (_name, address, ids, extra, expected) => {
+    const { net, result, finish } = await ready();
+    net.endpoints.set(login, { data: { ...accepted.data, ...extra } });
+    await act(async () => {
+      await result.current.signIn.fetch({ ...credentials, invite_token: inviteTo(address, ...ids) }, 'password');
+    });
+    await finish();
+    expect(net.forwards).toEqual([expected]);
+    expect(calls(net, check).map(({ body }) => body.redirect_url)).toEqual(address === foreign ? [foreign] : []);
+  });
+
+  it('is still there after a retry', async () => {
+    const { net, result, finish } = await ready();
+    net.endpoints.set(check, failure(500));
+    await finish(foreign, undefined, { issued: true, joinedTenantId: 't1' });
+    expect(net.forwards).toEqual([]);
+    net.endpoints.delete(check);
+    act(() => result.current.retry());
+    await waitFor(() => expect(net.forwards).toEqual([joined]));
+    expect(calls(net, check).map(({ body }) => body.redirect_url)).toEqual([foreign, foreign]);
+  });
+
+  it('is not added after a password reset', async () => {
+    const { net, result, finish } = await ready();
+    net.endpoints.set('/auth/password/change', accepted);
+    await act(async () => {
+      await result.current.reset.fetch('NewPassword1!', inviteTo(foreign, 't1'));
+    });
+    await finish();
+    expect(net.forwards).toEqual([foreign]);
+  });
+});
+
 describe(scenario('Issued address lifetime'), () => {
   it('never treats a token in the query as an accepted invitation', async () => {
     const { net, finish } = await ready(own, '?invite_token=' + invite(foreign));

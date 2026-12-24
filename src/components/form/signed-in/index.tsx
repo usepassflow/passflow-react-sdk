@@ -9,6 +9,8 @@ import { SessionErrorScreen } from '../hosted-session';
 export const SIGNED_IN_MESSAGE = "You're signed in";
 
 const COULD_NOT_FINISH = 'We could not finish your sign-in';
+const JOINED = "You've joined the workspace";
+const ADDRESS_REFUSED = 'This app does not allow the address it was asked to return to. Contact your administrator.';
 
 type ScreenEnding = Exclude<SignInEnding, 'none' | 'session-error'>;
 
@@ -29,7 +31,7 @@ const screens: Record<
     state: {
       kind: 'status',
       tone: 'error',
-      message: 'This app does not allow the address it was asked to return to. Contact your administrator.',
+      message: ADDRESS_REFUSED,
       testId: 'sign-in-refused',
     },
   }),
@@ -71,12 +73,17 @@ const screens: Record<
       testId: 'start-from-app',
     },
   }),
+  'joined-refused': () => ({
+    title: JOINED,
+    state: { kind: 'status', tone: 'info', infoIcon: 'info', message: ADDRESS_REFUSED, testId: 'joined-refused' },
+  }),
   'joined-signed-out': (_onRetry, onSignInAgain) => ({
-    title: "You've joined the workspace",
+    title: JOINED,
     state: {
       kind: 'status',
       tone: 'success',
       message: 'Sign in again to continue.',
+      detail: 'If your password no longer works, choose Forgot Password.',
       primaryAction: onSignInAgain && { label: 'Sign in again', onClick: onSignInAgain },
       testId: 'joined-signed-out',
     },

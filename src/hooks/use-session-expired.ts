@@ -70,7 +70,9 @@ export function useSessionExpired(options?: UseSessionExpiredOptions): UseSessio
         } else if (
           eventType === PassflowEvent.SignIn ||
           eventType === PassflowEvent.Register ||
-          eventType === PassflowEvent.SessionRestored
+          eventType === PassflowEvent.SessionRestored ||
+          // How a sign-in in another tab can arrive here.
+          (eventType === PassflowEvent.Refresh && passflow.isAuthenticated())
         ) {
           // Reset once there is a session again
           setIsSessionExpired(false);
@@ -83,6 +85,7 @@ export function useSessionExpired(options?: UseSessionExpiredOptions): UseSessio
       PassflowEvent.SessionExpired,
       PassflowEvent.SignIn,
       PassflowEvent.Register,
+      PassflowEvent.Refresh,
       PassflowEvent.SessionRestored,
     ]);
 

@@ -21,6 +21,7 @@ import {
   approvalUnavailableMessage,
   authErrorFrom,
   deviceErrorOfType,
+  invitationNotJoinedMessage,
   passwordlessLinkExpiredMessage,
   passwordlessSignInFailedMessage,
   passwordlessWaitCompletedMessage,
@@ -555,6 +556,15 @@ export const UrlErrorOnForm: Story = {
   args: story(
     credentials(methods({ emailPassword: true, providers: [Providers.google] }), {
       error: { message: authRedirectErrorMessage, scope: 'form' },
+    }),
+  ),
+};
+
+/** The same, for a sign-in that started from an invitation. */
+export const InvitationNotJoined: Story = {
+  args: story(
+    credentials(methods({ emailPassword: true, providers: [Providers.google] }), {
+      error: { message: invitationNotJoinedMessage, scope: 'form' },
     }),
   ),
 };
@@ -2149,8 +2159,23 @@ export const JoinedSignedOut: Story = {
       kind: 'status',
       tone: 'success',
       message: 'Sign in again to continue.',
+      detail: 'If your password no longer works, choose Forgot Password.',
       primaryAction: { ...backToSignIn, label: 'Sign in again' },
       testId: 'joined-signed-out',
+    },
+    { title: "You've joined the workspace" },
+  ),
+};
+
+/** The invitation was accepted, and the server refuses its address. Nothing to press: only an administrator can help. */
+export const JoinedAddressRefused: Story = {
+  args: story(
+    {
+      kind: 'status',
+      tone: 'info',
+      infoIcon: 'info',
+      message: 'This app does not allow the address it was asked to return to. Contact your administrator.',
+      testId: 'joined-refused',
     },
     { title: "You've joined the workspace" },
   ),

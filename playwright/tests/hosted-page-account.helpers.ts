@@ -47,6 +47,8 @@ export const test = base.extend<{ writes: Write[]; storageApp: string }>({
         'local:passflowDeviceId',
         'local:' + methodKey,
         'tab:passflow_federated_pkce',
+        // Where an invitation's sign-in ends, while a redirect start is away. Never the token.
+        'tab:passflow_invitation_return',
         'tab:passflow_pwless_pending',
         'tab:passflow_2fa_pkce',
       ]);

@@ -327,6 +327,7 @@ const DIALOG_KIND_BY_UPGRADE_KIND: Readonly<Record<UpgradeErrorKind, UpgradeDial
  */
 const PROMPT_FAILURE_OUTCOMES: Readonly<Record<string, UpgradeDialogErrorKind>> = Object.freeze({
   UpgradeRedirectFailedError: 'unavailable',
+  UpgradeUnavailableError: 'unavailable',
   UpgradeFactorsUnavailableError: 'transport',
 });
 

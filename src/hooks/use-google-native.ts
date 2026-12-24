@@ -10,13 +10,14 @@ import { PassflowContext } from '@/context';
 import type { AuthUiError, FederatedLanding } from '@/types';
 import {
   authErrorFrom,
+  invitationEnd,
   readEmailVerificationStep,
   readLastSignInMethod,
-  redirectOf,
   serverErrorIdFrom,
   useUrlParams,
   withoutOwnRedirect,
 } from '@/utils';
+import { clearInvitationReturn } from '@/utils/invitation-return';
 import { lacksSession } from '@/utils/lacks-session';
 import { useLoadAppSettings } from './use-app-settings';
 import { usePassflow } from './use-passflow';
@@ -145,8 +146,8 @@ export const useGoogleNative = (
   };
 
   // Called only for a sign-in the server accepted: its invitation may say where the sign-in ends.
-  const keepIssuedAddress = (inviteToken?: string) => {
-    if (context?.hosted) context.hosted.issuedAddress.current = redirectOf(inviteToken);
+  const keepIssuedAddress = (inviteToken: string | undefined, answer: PassflowAuthorizationResponse) => {
+    if (context?.hosted) context.hosted.issuedAddress.current = invitationEnd(inviteToken, answer);
   };
 
   const resultOf = (answer: PassflowAuthorizationResponse): GoogleNativeResult => {
@@ -185,11 +186,12 @@ export const useGoogleNative = (
     if (!available || options?.agentTool || nativeRefused || keepsRedirect(inviteToken)) {
       return redirect(inviteToken, options);
     }
+    if (context?.hosted) clearInvitationReturn();
     inFlightRef.current = true;
     setPending(true);
     try {
       const answer = await passflow.googleNativeSignIn({ mode: 'active', ...nativePayload(inviteToken) }, options);
-      keepIssuedAddress(inviteToken);
+      keepIssuedAddress(inviteToken, answer);
       return resultOf(answer);
     } catch (error) {
       if (error instanceof NativeSignInError) {
@@ -220,6 +222,7 @@ export const useGoogleNative = (
     // A page open must not spend an anti-bot solution or show a captcha.
     if (appSettings?.bot_mode === 'human_only') return NONE;
     if (readLastSignInMethod(appId) !== 'google') return NONE;
+    if (context?.hosted) clearInvitationReturn();
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal.addEventListener('abort', abort, { once: true });
@@ -236,7 +239,7 @@ export const useGoogleNative = (
           setPending(true);
         },
       });
-      keepIssuedAddress(inviteTokenFromUrl);
+      keepIssuedAddress(inviteTokenFromUrl, answer);
       return resultOf(answer);
     } catch (error) {
       // Before a token, a refusal, a closed prompt or an abort says nothing about a click's picker: stay silent.

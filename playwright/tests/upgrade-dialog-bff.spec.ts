@@ -10,7 +10,7 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 
 const appId = 'step-up-app';
 const redirectCopy = "Confirm it's you on the sign-in page";
-const redirectFailedCopy = "The sign-in page for extra verification can't be opened.";
+const setupCopy = 'This app is not set up correctly. Contact its administrator.';
 
 /** An app API's RFC 9470 answer: level 2, with a freshness limit, and no factor list. */
 const stepUp = (maxAge?: number) => ({
@@ -29,12 +29,12 @@ const continueButton = (page: Page) => dialog(page).getByTestId('upgrade-dialog-
 const cancelButton = (page: Page) => dialog(page).getByTestId('upgrade-dialog-cancel');
 
 /**
- * The BFF page with its app's settings: `pkce` on is SDK mode, where a hosted step-up can ask for a level; off is
- * Simple mode, where it cannot. Records every request the step-up must not make.
+ * The BFF page with its app's settings: `pkce` is about the app's own sign-in form, so the hosted step-up works with it
+ * on or off; a `confidential` app cannot start one. Records every request the step-up must not make.
  */
 const bffStepUp = async (
   page: Page,
-  options: { pkce: boolean; maxAge?: number; landing?: string },
+  options: { pkce: boolean; confidential?: boolean; maxAge?: number; landing?: string },
 ) => {
   await setupPasswordless(page, { pkce: options.pkce });
   await page.route('**/app/settings', (route) =>
@@ -43,7 +43,7 @@ const bffStepUp = async (
         ...appSettings,
         active: true,
         pkce_enabled: options.pkce,
-        public_client: true,
+        public_client: !options.confidential,
         force_passwordless_login: false,
         defaults: { redirect: successUrl },
       },
@@ -137,14 +137,33 @@ test('REQ-1 the step-up comes back to the landing the app gave', async ({ page }
   expect(app.forbidden).toEqual([]);
 });
 
-test('REQ-2 an app with PKCE off stays on the page and says the step-up is unavailable', async ({ page }) => {
+test('REQ-1 an app with PKCE off steps up on the hosted sign-in too, with a code challenge', async ({ page }) => {
   const app = await bffStepUp(page, { pkce: false, maxAge: 300 });
+  await loadProtected(page);
+  await expectRedirectState(page);
+
+  const leaving = page.waitForRequest((request) => new URL(request.url()).pathname === '/oidc/authorize');
+  await continueButton(page).click();
+  const authorize = new URL((await leaving).url());
+
+  expect(authorize.searchParams.get('acr_values')).toBe('2');
+  expect(authorize.searchParams.get('max_age')).toBe('300');
+  expect(authorize.searchParams.get('code_challenge')).toMatch(/^[\w-]{43}$/);
+  expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
+  await expect(page.getByRole('heading', { name: 'Hosted sign-in' })).toBeVisible();
+  expect(app.authorize).toHaveLength(1);
+  expect(app.forbidden).toEqual([]);
+  expect(app.calls()).toBe(1);
+});
+
+test('REQ-2 a confidential app stays on the page and says the app is not set up', async ({ page }) => {
+  const app = await bffStepUp(page, { pkce: true, confidential: true, maxAge: 300 });
   await loadProtected(page);
   await expectRedirectState(page);
 
   await continueButton(page).click();
 
-  await expect(dialog(page).getByText(redirectFailedCopy, { exact: true })).toBeVisible();
+  await expect(dialog(page).getByText(setupCopy, { exact: true })).toBeVisible();
   await expect(dialog(page).getByText('Verification is unavailable', { exact: true })).toBeVisible();
   await expect(continueButton(page)).toHaveCount(0);
   await expect(page).toHaveURL((url) => url.pathname === '/step-up');

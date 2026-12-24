@@ -2,6 +2,38 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.61.0-rc.9] - 2026-12-24
+
+Needs `@passflow/core` 0.56.0-rc.13 or later 0.56 versions.
+
+Needs a Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings, also for JSON apps: without the ID token, `useUser()` has no email there.
+
+### Added
+
+- **`LoginButton` can open the hosted sign-up page:** pass `authRedirectOptions={{ prompt: 'create' }}`. The option is new in core.
+- **The hosted login names the joined tenant:** after an accepted invitation it opens the invitation's address with `joined_tenant_id=<tenant id>` added. It is a hint, not proof: see the README.
+
+### Changed
+
+- **From core: a hosted sign-in starts at `/oidc/authorize` in every app mode.** Before, an app with PKCE off went to the `/web` login page and got its tokens in the URL. Now it comes back with a code, as an app with PKCE on does. Check these for an app with PKCE off: the page is on `https` or localhost, it may call the Passflow server (`connect-src` in your CSP), `${origin}/` or your `redirectUrl` is registered exactly and is on the origin of the page that starts the sign-in, and no code of yours reads tokens from the URL.
+- **From core: `passflow.authRedirectUrl()` is gone.** Use `startHostedSignIn(passflow)` or `passflow.authRedirect()`.
+- **From core: a session whose refresh token the server refuses ends at once, in every tab,** with `SessionExpired` and reason `refresh_failed`. Before, one tab ended after 20 seconds with `successor_timeout`. A server that is down or busy (5xx, 429) still signs nobody out.
+- **From core: Firefox no longer reports an `Error` event for a request it cancelled because the page was left,** for example when a hosted sign-in goes on to its start page.
+- **The console says why a hosted sign-in was refused when the app is not set up for it.** It is one line with core's code and message, for example `[passflow] CONFIDENTIAL_CLIENT: …`. `startHostedSignIn` still rejects with the same error. `useAuthCloudRedirect` still shows nothing on the page: it reports only through core's `Error` event and the console.
+- **In token-exchange mode the step-up no longer needs PKCE on.** Before, an app with PKCE off saw "Verification is unavailable".
+- **The screen for a join that ended the session has a second sentence:** "If your password no longer works, choose Forgot Password."
+- **The hosted sign-in form says when a social or SSO sign-in with an invitation failed and the person has not joined yet,** and asks them to open the invitation link again. An invitation that is for another address, no longer valid, or for a role the person already has gets its own text. An invitation without a `redirect_url` keeps the general text.
+- **After an accepted invitation whose address the app does not allow, the hosted login says "You've joined the workspace".** Before, it said "We could not finish your sign-in". It still says that when it cannot be sure that the person joined, for example after a social sign-in with PKCE off.
+
+### Fixed
+
+- **On the hosted login a social or SSO sign-in with an invitation ends at the invitation's address again.** Before, the person stayed on "You're signed in".
+- **`useSessionExpired` and `useAuth().isSessionExpired` clear when the user signs in again in another tab.** Before, they could stay true in this tab.
+- **The step-up dialog no longer asks for a code it cannot use.** With tokens in the page and no refresh token, it says "This app is not set up correctly. Contact its administrator." Before, it asked for the code and then failed.
+- **A hosted sign-in that the app is not set up for now says so.** A confidential app, a page on plain `http` that is not localhost, and an app with no app id show "This app is not set up correctly. Contact its administrator." in `LoginButton`, and in the step-up dialog when it sends the user to a new hosted sign-in. Before, nothing happened on the screen.
+- **"Sign in again" after a failed hosted sign-in shows the same text when the app is not set up,** and the button goes away. Before, the click did nothing. After any other failure the button stays, so the user can try again.
+- **In token-exchange mode the step-up dialog shows that text too.** Before, it said "The sign-in page for extra verification can't be opened." for every failure.
+
 ## [0.61.0-rc.8] - 2026-12-24
 
 Needs `@passflow/core` 0.56.0-rc.9 or later 0.56 versions.

@@ -295,3 +295,66 @@ test.describe('LoginButton in a cookie app whose sign-out or sign-in is refused'
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 });
+
+test('LoginButton in a confidential app shows the setup text when the hosted sign-in is refused', async ({ page }) => {
+  await page.route('**/app/settings', (route) =>
+    route.fulfill({ json: { ...appSettings, pkce_enabled: true, public_client: false } }));
+  await page.goto(`${appOrigin}/in-app?button`);
+  const button = page.getByRole('button', { name: 'Sign in', exact: true });
+
+  await button.click();
+  await expect(page.getByRole('alert')).toHaveText('This app is not set up correctly. Contact its administrator.');
+  await expect(button).toBeEnabled();
+  // The flow's own sign-in route: the browser did not leave.
+  await expect(page).toHaveURL((url) => url.origin === appOrigin && url.pathname === '/in-app/signin');
+});
+
+test.describe('LoginButton in an app with PKCE off starts the hosted sign-in with a code challenge', () => {
+  const start = async (page: Page, path: string, hasForm: boolean) => {
+    await page.route('**/app/settings', (route) =>
+      route.fulfill({
+        json: { ...appSettings, pkce_enabled: false, public_client: true, defaults: { scopes: ['email', 'profile'] } },
+      }));
+    await page.route('**/oidc/authorize**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>Hosted sign-in</h1>' }));
+    await page.goto(appOrigin + path);
+    // The form shows only once it has the app's settings.
+    await expect(page.getByLabel('Email', { exact: true })).toHaveCount(hasForm ? 1 : 0);
+
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Hosted sign-in' })).toBeVisible();
+    const authorize = new URL(page.url());
+    expect(authorize.pathname).toBe('/oidc/authorize');
+    expect(authorize.searchParams.get('code_challenge')).toMatch(/^[\w-]{43}$/);
+    expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
+    return (authorize.searchParams.get('scope') ?? '').split(' ');
+  };
+
+  test('with no form on the page, and asks for openid once', async ({ page }) => {
+    const scopes = await start(page, '/cookie-app/signin/signin', false);
+    expect(scopes.filter((scope) => scope === 'openid')).toHaveLength(1);
+  });
+
+  test('after a form has read the app defaults, and adds openid but not offline to them', async ({ page }) => {
+    const scopes = await start(page, '/in-app?button', true);
+    expect(scopes.sort()).toEqual(['email', 'openid', 'profile']);
+  });
+});
+
+for (const [name, search, label, prompt] of [
+  ["LoginButton with prompt 'create' opens the hosted sign-up", '?create', 'Sign up', ['create']],
+  ['LoginButton without a prompt sends none', '', 'Sign in', []],
+] as const) {
+  test(name, async ({ page }) => {
+    await page.route('**/app/settings', (route) => route.fulfill({ json: { ...appSettings, public_client: true } }));
+    await page.route('**/oidc/authorize**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>Hosted sign-in</h1>' }));
+    await page.goto(`${appOrigin}/cookie-app/signin/signin${search}`);
+
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Hosted sign-in' })).toBeVisible();
+    const authorize = new URL(page.url());
+    expect(authorize.pathname).toBe('/oidc/authorize');
+    expect(authorize.searchParams.getAll('prompt')).toEqual(prompt);
+  });
+}

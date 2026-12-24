@@ -402,20 +402,23 @@ describe('LoginButton busy state for children', () => {
 });
 
 describe('LoginButton with a refused action', () => {
-  const setupError = () => Object.assign(new Error('Internal diagnostics'), { code: 'COOKIE_DELIVERY_NOT_SUPPORTED' });
+  const setupError = (code: string) => Object.assign(new Error('Internal diagnostics'), { code });
 
-  it('shows the setup text for a sign-in refused with a setup error, until the next click', async () => {
-    const session = createSession(false);
-    const { container } = renderWith(session, <LoginButton />);
-    const before = container.innerHTML;
-    session.passflow.authRedirect.mockRejectedValueOnce(setupError());
+  it.each(['COOKIE_DELIVERY_NOT_SUPPORTED', 'CONFIDENTIAL_CLIENT', 'SECURE_CONTEXT_REQUIRED', 'APP_ID_MISSING'])(
+    'shows the setup text for a sign-in refused with %s, until the next click',
+    async (code) => {
+      const session = createSession(false);
+      const { container } = renderWith(session, <LoginButton />);
+      const before = container.innerHTML;
+      session.passflow.authRedirect.mockRejectedValueOnce(setupError(code));
 
-    await click('Sign in');
-    expect(screen.getByRole('alert')).toHaveTextContent(setupErrorMessage);
+      await click('Sign in');
+      expect(screen.getByRole('alert')).toHaveTextContent(setupErrorMessage);
 
-    await click('Sign in');
-    expect(container.innerHTML).toBe(before);
-  });
+      await click('Sign in');
+      expect(container.innerHTML).toBe(before);
+    },
+  );
 
   it('shows nothing for any other failed sign-in start', async () => {
     const session = createSession(false);

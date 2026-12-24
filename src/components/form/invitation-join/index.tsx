@@ -9,7 +9,14 @@ import { withError } from '@/hocs';
 import { useAppSettings, useAuth, useEmailCodeStep, useJoinInvite, useNavigation, usePassflow, useSignInEnding } from '@/hooks';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useLeaveStep } from '@/hooks/use-leave-step';
-import { invitationLinkErrorMessage, undefinedOnCatch, useUrlParams, withoutRedirectErrors, withPromptLogin } from '@/utils';
+import {
+  invitationLinkErrorMessage,
+  joinedTenantOf,
+  undefinedOnCatch,
+  useUrlParams,
+  withoutRedirectErrors,
+  withPromptLogin,
+} from '@/utils';
 import { checkPerson, personChangedMessage } from '@/utils/same-person';
 
 export type TInvitationJoinFlow = {
@@ -80,9 +87,13 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   } = invitationTokenData as InvitationToken;
 
   // With a hosted session only the invitation the server accepted names an address, and the join has no other.
-  const finishJoin = () =>
+  const finishJoin = (answer: unknown) =>
     passflow.hostedSession
-      ? finishSignIn(redirectUrl, undefined, { issued: true, joined: judgesSession })
+      ? finishSignIn(redirectUrl, undefined, {
+          issued: true,
+          joined: judgesSession,
+          joinedTenantId: joinedTenantOf(invitationToken ?? undefined, answer),
+        })
       : finishSignIn(redirectUrl ?? successAuthRedirect, appSettings?.defaults?.redirect);
 
   const acceptInvitation = async () => {
@@ -99,12 +110,12 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     // An account the server has not verified an address for gets an emailed code before the join completes.
     if (emailCode.enter(answer)) return;
 
-    await finishJoin();
+    await finishJoin(answer);
   };
 
   const verifyEmailCode = async (code: string) => {
     const answer = await emailCode.verify(code);
-    if (answer) await finishJoin();
+    if (answer) await finishJoin(answer);
   };
 
   const navigateToSignIn = () => leaveStep(withoutRedirectErrors(searchSource.read()));

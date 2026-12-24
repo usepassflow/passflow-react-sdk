@@ -5,6 +5,7 @@ import { HostedFlowContext, InAppAddressContext, PassflowContext, routes } from 
 import {
   getUrlWithTokens,
   type HostedPlace,
+  type IssuedAddress,
   inAppPath,
   isSafeTarget,
   isSameOriginPath,
@@ -12,6 +13,7 @@ import {
   judgeTarget,
   setupErrorMessageFrom,
   type TargetVerdict,
+  withJoinedTenant,
 } from '@/utils';
 import { useNavigation } from './use-navigation';
 import { usePassflow } from './use-passflow';
@@ -28,6 +30,7 @@ export type SignInEnding =
   | 'setup'
   | 'start-from-app'
   | 'session-error'
+  | 'joined-refused'
   | 'joined-signed-out';
 
 /**
@@ -50,6 +53,11 @@ export type SignInEnding =
  * is on another origin. Then comes the flow's own target, as the flow judged it. "Signed in" shows only once the
  * session has been read.
  *
+ * After an accepted invitation its address gets the joined tenant (`withJoinedTenant`), last: the server and the flow
+ * judge the address without it.
+ *
+ * A refused address after a proven join is `joined-refused`: the person has joined, whatever the address.
+ *
  * A join can end the session. So an ending of one that stays here shows only after a read: `joined-signed-out` when the
  * session is over, else the ending itself.
  */
@@ -64,13 +72,15 @@ export const useSignInEnding = () => {
   // `confirming` shows as `checking`: the sign-in is done and its session is not confirmed yet.
   const [ending, setEnding] = useState<SignInEnding | 'confirming'>('none');
   // The external ending last started, for `retry`: a requested target is checked again, the app default is not.
-  const lastEnding = useRef<{ target: string; checked: boolean } | null>(null);
+  const lastEnding = useRef<{ target: string; checked: boolean; tenantId?: string } | null>(null);
   // A screen that starts its request on mount holds this render's closure, from before the flow registered its path.
   const latestSignInPath = useRef(signInPath);
   latestSignInPath.current = signInPath;
   const isJoin = useRef(false);
+  // The server accepted the invitation, here or with the sign-in.
+  const hasJoined = useRef(false);
   // What a join shows if its session still lives.
-  const joinEnding = useRef<'signed-in' | 'refused' | 'start-from-app'>('signed-in');
+  const joinEnding = useRef<'signed-in' | 'refused' | 'joined-refused' | 'start-from-app'>('signed-in');
   const signInHold = hosted?.signInHold;
 
   // An effect sees the latest instance: the sign-in may have finished on one the provider has replaced since.
@@ -102,8 +112,9 @@ export const useSignInEnding = () => {
   }, [ending, passflow, signInHold]);
 
   const stop = (reason: 'refused' | 'start-from-app') => {
-    joinEnding.current = reason;
-    setEnding(isJoin.current ? 'confirming' : reason);
+    const shown = reason === 'refused' && hasJoined.current ? 'joined-refused' : reason;
+    joinEnding.current = shown;
+    setEnding(isJoin.current ? 'confirming' : shown);
   };
 
   const handOver = async (address: string) => {
@@ -127,7 +138,7 @@ export const useSignInEnding = () => {
     window.location.href = pkceEnabled === false ? await getUrlWithTokens(passflow, address, 'hash', handOff) : address;
   };
 
-  const leaveFor = async (target: string) => {
+  const leaveFor = async (target: string, tenantId?: string) => {
     setEnding('checking');
     let address: string;
     try {
@@ -139,13 +150,14 @@ export const useSignInEnding = () => {
       else setEnding(setupErrorMessageFrom(error) === null ? 'unavailable' : 'setup');
       return;
     }
-    await handOver(address);
+    await handOver(withJoinedTenant(address, tenantId));
   };
 
-  const finishHosted = async (requested: string | null | undefined, issued: boolean) => {
+  const finishHosted = async (requested: IssuedAddress | undefined) => {
     const kept = hosted?.issuedAddress.current;
     if (hosted) hosted.issuedAddress.current = undefined;
-    const address = issued ? requested : kept;
+    const { address, tenantId, isInferred } = requested ?? kept ?? {};
+    hasJoined.current = isJoin.current || (tenantId !== undefined && !isInferred);
 
     let verdict: TargetVerdict = { kind: 'none' };
     if (address) {
@@ -155,20 +167,21 @@ export const useSignInEnding = () => {
       }
       const { href, origin } = window.location;
       if (new URL(address, href).origin !== origin) {
-        lastEnding.current = { target: address, checked: true };
-        await leaveFor(address);
+        lastEnding.current = { target: address, checked: true, tenantId };
+        await leaveFor(address, tenantId);
         return;
       }
       const path = latestSignInPath.current ?? routes.signin.path;
       const place: HostedPlace = flow?.place ?? { href, mount: path.replace(/\/[^/]*$/, ''), signInPath: path };
       verdict = judgeTarget(address, place);
-    } else if (!issued && flow) {
+    } else if (!requested && flow) {
       verdict = flow.target;
     }
 
     if (verdict.kind === 'valid') {
       setEnding('checking');
-      window.location.assign(verdict.url);
+      // The flow's own target is no invitation's address.
+      window.location.assign(address ? withJoinedTenant(verdict.url, tenantId) : verdict.url);
     } else if (verdict.kind === 'invalid') {
       stop('start-from-app');
     } else {
@@ -181,13 +194,13 @@ export const useSignInEnding = () => {
   const finishSignIn = async (
     requested?: string | null,
     appDefault?: string | null,
-    { issued = false, joined = false }: { issued?: boolean; joined?: boolean } = {},
+    { issued = false, joined = false, joinedTenantId }: { issued?: boolean; joined?: boolean; joinedTenantId?: string } = {},
   ) => {
     isJoin.current = joined;
     // An OIDC parent's redirect is already under way: a second navigation would break it.
     if (hasFollowedOIDCRedirect()) return;
     if (passflow.hostedSession) {
-      await finishHosted(requested, issued);
+      await finishHosted(issued ? { address: requested || undefined, tenantId: joinedTenantId } : undefined);
       return;
     }
     const target = requested || appDefault;
@@ -213,7 +226,7 @@ export const useSignInEnding = () => {
     }
     const last = lastEnding.current;
     if (!last) return;
-    void (last.checked ? leaveFor(last.target) : handOver(last.target));
+    void (last.checked ? leaveFor(last.target, last.tenantId) : handOver(last.target));
   };
 
   /** For a start that must not happen: the page's own target is not one a sign-in here can end at. */
