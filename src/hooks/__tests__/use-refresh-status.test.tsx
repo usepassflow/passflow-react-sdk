@@ -13,6 +13,7 @@ const createFakePassflow = () => {
     subscribe: vi.fn((s: PassflowSubscriber) => {
       subscriber = s;
     }),
+    isAuthenticated: vi.fn(() => false),
     unsubscribe: vi.fn((s: PassflowSubscriber) => {
       if (subscriber === s) subscriber = null;
     }),
@@ -140,6 +141,20 @@ describe('useSessionExpired with core 0.21 reasons', () => {
     expect(result.current.isSessionExpired).toBe(true);
     expect(result.current.expiredReason).toBe(reason);
     expect(onSessionExpired).toHaveBeenCalledWith(reason);
+  });
+
+  it.each([true, false])('Refresh clears only a tab that is signed in again: %s', (signedIn) => {
+    const onSessionExpired = vi.fn();
+    const { result } = renderHook(() => useSessionExpired({ onSessionExpired }), { wrapper });
+    passflow.fire(PassflowEvent.SessionExpired, { reason: 'refresh_failed', origin: 'other-tab' });
+
+    passflow.fake.isAuthenticated.mockReturnValue(signedIn);
+    passflow.fire(PassflowEvent.Refresh, {});
+
+    expect(result.current.isSessionExpired).toBe(!signedIn);
+    expect(result.current.expiredReason).toBe(signedIn ? null : 'refresh_failed');
+    expect(passflow.fake.subscribe).toHaveBeenCalledWith(expect.any(Object), expect.arrayContaining([PassflowEvent.Refresh]));
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
   });
 
   it('resets on SignIn after identity_changed', () => {
