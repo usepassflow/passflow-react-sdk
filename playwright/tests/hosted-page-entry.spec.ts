@@ -1,7 +1,7 @@
 import { expect, test } from '../fixture';
 import { appOrigin, codeInput, codeStep, password } from './email-verification.helpers';
 import {
-  address, expectDestination, expectForm, expectNoDeparture, expectPrompt, expectSignedIn, expectStopped,
+  address, app, expectDestination, expectForm, expectNoDeparture, expectPrompt, expectSignedIn, expectStopped,
   foreign, formSelector, hold, infoPath, invite, mockHosted, own, readMessage, submit, urlError, watchFor,
 } from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
@@ -116,6 +116,22 @@ for (const provider of ['Google', 'SSO']) {
       .toHaveLength(0);
   });
 }
+
+test('the Sign In link leaves the redirect error behind', async ({ page }) => {
+  await mockHosted(page);
+  const kept = { state: 'parent-state', invite_token: invite(), unrelated: 'keep me' };
+  await page.goto(address('/signup', {
+    ...urlError, code: 'old-code', error_description: 'Old detail.', error_uri: 'https://return.example.test/why', ...kept,
+  }));
+  await expect(page.getByText(urlError.message, { exact: true })).toBeVisible();
+  const link = page.getByRole('link', { name: 'Sign In', exact: true });
+  const href = new URL((await link.getAttribute('href')) ?? '', appOrigin);
+  expect(Object.fromEntries(href.searchParams)).toEqual({ appid: app, ...kept, prompt: 'login' });
+  await link.click();
+  await expect(page).toHaveURL((url) => url.pathname === href.pathname);
+  await expect(page.locator('#email_or_username')).toBeVisible();
+  await expect(page.getByText(urlError.message, { exact: true })).toHaveCount(0);
+});
 
 // REQ-order, REQ-error-form, REQ-navigation
 test('a URL error beats a return code and password sign-in loads the target', async ({ page }) => {

@@ -1,12 +1,15 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '../fixture';
+import { expect } from '../fixture';
 import { appOrigin, jwt } from './email-verification.helpers';
 import { statePath } from './enrollment-contract.helpers';
 import {
   address, app, exchangePath, expectFactor, expectForm, expectNoDeparture, expectPrompt, expectSignedIn, factor,
   formSelector, hold, infoPath, invite, mailed, mockHosted, mount, own, verifyFactor, watchFor,
 } from './hosted-page.helpers';
+import { test } from './hosted-page-account.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
+
+test.use({ storageApp: app });
 
 const returned = { code: 'returned-code', user_state: 'state' };
 const verifier = 'test-verifier-' + 'v'.repeat(43);

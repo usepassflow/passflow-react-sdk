@@ -1,8 +1,9 @@
 import type { BankLockRequest, BankLockSignStart } from '@passflow/core';
 import { useCallback, useRef, useState } from 'react';
-import { type BankLockFailure, bankLockFailureFrom, withBankLockStepUp } from '@/utils/bank-lock';
+import { type BankLockFailure, bankLockFailureOn, requirePerson, withBankLockStepUp } from '@/utils/bank-lock';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
+import { useShownTo } from './use-shown-to';
 import { useUpgrade } from './use-upgrade';
 
 /** Where the page of one bank-lock request stands. */
@@ -25,7 +26,7 @@ export type UseBankLockRequestResult = {
   phase: BankLockRequestPhase;
   /** True between pressing Sign and the sign start's answer. */
   signStarting: boolean;
-  /** Reads the request again. */
+  /** Reads the request again, for the person signed in now. */
   reload: () => void;
   /** Asks the server for a sign start and moves to the `sign` phase. The security key is not touched. */
   startSign: () => Promise<void>;
@@ -63,7 +64,8 @@ const phaseAfter = (failure: BankLockFailure): BankLockRequestPhase => {
 /**
  * One held bank-lock request of a tenant for the signed-in user: reads it, signs it with a security key in two steps
  * (the hash first, the key second), vetoes it and withdraws it. A veto the server refuses for a weak sign-in opens the
- * step-up prompt and is sent once more.
+ * step-up prompt and is sent once more. With a hosted session, each write but the signature itself first checks that the
+ * same person is signed in.
  *
  * The request is read on mount and when an id changes, never on a timer. A successful action replaces it with the
  * server's answer. An action the server refused reads the request once more, so the page shows what can still be done.
@@ -75,11 +77,12 @@ export const useBankLockRequest = (tenantId: string, requestId: string): UseBank
   const [request, setRequest] = useState<BankLockRequest | null>(null);
   const [phase, setPhase] = useState<BankLockRequestPhase>({ kind: 'loading' });
   const [signStarting, setSignStarting] = useState<boolean>(false);
+  const shownTo = useShownTo();
 
   // The read whose answer still counts: one for other ids, or an earlier one, is dropped.
   const reading = useRef<object | null>(null);
 
-  const reload = useCallback(() => {
+  const load = useCallback(() => {
     const read = {};
     reading.current = read;
     setRequest(null);
@@ -92,23 +95,39 @@ export const useBankLockRequest = (tenantId: string, requestId: string): UseBank
       },
       (error: unknown) => {
         if (reading.current !== read) return;
-        setPhase({ kind: 'load_failed', failure: bankLockFailureFrom(error, passflow.hostedSession !== undefined) });
+        setPhase({ kind: 'load_failed', failure: bankLockFailureOn(passflow, shownTo.current, error) });
       },
     );
-  }, [passflow, tenantId, requestId]);
+  }, [passflow, tenantId, requestId, shownTo]);
 
   useIsomorphicLayoutEffect(() => {
-    reload();
+    load();
     return () => {
       reading.current = null;
     };
-  }, [reload]);
+  }, [load]);
+
+  const reload = useCallback(() => {
+    const session = passflow.hostedSession;
+    if (!session) return load();
+    const read = {};
+    reading.current = read;
+    setRequest(null);
+    setPhase({ kind: 'loading' });
+    void session.refresh().then((state) => {
+      // A signed-out page stays on loading: the provider goes to sign-in.
+      if (reading.current !== read || state.status === 'signed-out') return;
+      if (state.status !== 'signed-in') return setPhase({ kind: 'load_failed', failure: { kind: 'person_changed' } });
+      shownTo.current = state.session.sub;
+      load();
+    });
+  }, [passflow, shownTo, load]);
 
   // A 4xx answer is the server refusing the action: its copy of the request may have moved on, so it is read once
   // more. The failure stays on screen either way, and a failed read keeps the request that is shown.
   const failed = useCallback(
     async (error: unknown) => {
-      const failure = bankLockFailureFrom(error, passflow.hostedSession !== undefined);
+      const failure = bankLockFailureOn(passflow, shownTo.current, error);
       setPhase(phaseAfter(failure));
       if (failure.kind === 'person_changed') setRequest(null);
       if (failure.kind !== 'error' || failure.status === null || failure.status < 400 || failure.status >= 500) return;
@@ -118,13 +137,14 @@ export const useBankLockRequest = (tenantId: string, requestId: string): UseBank
         // The request on screen stays.
       }
     },
-    [passflow, tenantId, requestId],
+    [passflow, tenantId, requestId, shownTo],
   );
 
   const startSign = useCallback(async () => {
     setSignStarting(true);
     setPhase({ kind: 'ready' });
     try {
+      await requirePerson(passflow, shownTo.current);
       const start = await passflow.bankLock.startSign(tenantId, requestId);
       setPhase({ kind: 'sign', start, busy: false });
     } catch (error) {
@@ -132,13 +152,14 @@ export const useBankLockRequest = (tenantId: string, requestId: string): UseBank
     } finally {
       setSignStarting(false);
     }
-  }, [passflow, tenantId, requestId, failed]);
+  }, [passflow, tenantId, requestId, shownTo, failed]);
 
   const finishSign = useCallback(async () => {
     if (phase.kind !== 'sign' || phase.busy) return;
     const { start } = phase;
     setPhase({ kind: 'sign', start, busy: true });
     try {
+      // No session read here: the key prompt needs the click, startSign has checked, and the challenge is that person's.
       setRequest(await passflow.bankLock.finishSign(tenantId, requestId, start));
       setPhase({ kind: 'ready', done: 'signed' });
     } catch (error) {
@@ -154,16 +175,21 @@ export const useBankLockRequest = (tenantId: string, requestId: string): UseBank
     setPhase({ kind: 'confirm', action, busy: true });
     try {
       if (action === 'veto') {
-        setRequest(await withBankLockStepUp(() => passflow.bankLock.veto(tenantId, requestId), elevate));
+        const vetoed = await withBankLockStepUp(async () => {
+          await requirePerson(passflow, shownTo.current);
+          return passflow.bankLock.veto(tenantId, requestId);
+        }, elevate);
+        setRequest(vetoed);
         setPhase({ kind: 'ready', done: 'vetoed' });
       } else {
+        await requirePerson(passflow, shownTo.current);
         setRequest(await passflow.bankLock.cancelRequest(tenantId, requestId));
         setPhase({ kind: 'ready', done: 'withdrawn' });
       }
     } catch (error) {
       void failed(error);
     }
-  }, [passflow, tenantId, requestId, phase, elevate, failed]);
+  }, [passflow, tenantId, requestId, phase, elevate, shownTo, failed]);
 
   const back = useCallback(() => setPhase({ kind: 'ready' }), []);
 

@@ -37,6 +37,8 @@ export type NavigationContextType = {
   setSignInPath?: (path: string | null) => void;
   /** How a PKCE federated redirect that landed on this page ended. A second factor owed is not an outcome here. */
   federatedLandingOutcome?: FederatedLandingOutcome;
+  /** Forgets that outcome, so a flow left after a failed landing can start again. */
+  clearLandingOutcome?: () => void;
 };
 
 export const defaultNavigate: NavigateFunction = ({ to, search, replace }) => {

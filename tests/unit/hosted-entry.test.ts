@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hostedEntry, type HostedEntry, type HostedEntryInput, withPromptLogin } from '@/utils/hosted-entry';
+import { withoutRedirectErrors } from '@/utils/second-factor';
 import { scenario } from './support/hosted-scenarios';
 
 const visit: HostedEntryInput = {
@@ -49,5 +50,14 @@ describe(scenario('Entry precedence'), () => {
     expect(new URLSearchParams(search).getAll('prompt')).toEqual(['login']);
     expect(new URLSearchParams(search).getAll('x')).toEqual(['1', '2']);
     expect(Object.fromEntries(new URLSearchParams(search))).toMatchObject({ error: 'e', message: 'old' });
+  });
+
+  const redirectErrors = 'code=c&error=e&error_description=d&error_uri=u&message=m&error=e2';
+
+  it('takes only the redirect error out of a search and keeps repeated values in order', () => {
+    const kept = [['x', '2'], ['state', 's'], ['x', '1'], ['token', 't'], ['email', 'a+b@example.com'], ['empty', '']];
+    const search = '?' + new URLSearchParams(kept) + '&' + redirectErrors;
+    expect([...new URLSearchParams(withoutRedirectErrors(search))]).toEqual(kept);
+    expect(withoutRedirectErrors('?' + redirectErrors)).toBe('');
   });
 });

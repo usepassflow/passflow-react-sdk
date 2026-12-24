@@ -191,3 +191,19 @@ test.describe('forgot password sends only the shown identifier', () => {
     expect(new URL(page.url()).searchParams.get('email')).toBeNull();
   });
 });
+
+test.describe('back to sign in from forgot password', () => {
+  const parent = { state: 'parent-state', parent_challenge_id: 'parent-row' };
+
+  test('the parent request survives the way there and back', async ({ page }) => {
+    await openForgotPassword(page, { default_method: 'email_or_username' });
+    await page.goto(`http://localhost:5173/web/signin?${new URLSearchParams(parent)}`);
+    await page.locator('label div').click();
+    await page.getByRole('link', { name: 'Forgot password' }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/web/forgot-password');
+    await page.getByRole('link', { name: 'Sign In' }).click();
+
+    await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject(parent);
+  });
+});

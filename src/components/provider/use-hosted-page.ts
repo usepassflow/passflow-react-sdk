@@ -26,6 +26,7 @@ export const useHostedPage = ({
 }: UseHostedPageInput): HostedPage | undefined => {
   const [pageSession, setPageSession] = useState<HostedSessionState>({ status: 'loading' });
   const issuedAddress = useRef<string | undefined>(undefined);
+  const signInHold = useRef<object | undefined>(undefined);
   const current = useRef(passflow);
   current.current = passflow;
   const readInstance = useRef<Passflow | null>(null);
@@ -57,7 +58,10 @@ export const useHostedPage = ({
   }, [passflow, reads, read]);
 
   return useMemo(
-    () => (enabled ? { pageSession: reads ? pageSession : undefined, landing, retry, clearLanding, issuedAddress } : undefined),
+    () =>
+      enabled
+        ? { pageSession: reads ? pageSession : undefined, landing, retry, clearLanding, issuedAddress, signInHold }
+        : undefined,
     [enabled, reads, pageSession, landing, retry, clearLanding],
   );
 };

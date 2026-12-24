@@ -14,6 +14,7 @@ import {
   VerifyChallengeOTP,
 } from '@/components/form';
 import {
+  FlowExitContext,
   type HostedFlow,
   HostedFlowContext,
   type HostedPage,
@@ -43,6 +44,7 @@ import {
   passwordlessSignInFailedMessage,
   withPromptLogin,
 } from '@/utils';
+import { cleanPageAddress, flowAddress, signInAddress } from '@/utils/flow-exit';
 import {
   createBrowserHistory,
   createHashHistory,
@@ -539,4 +541,48 @@ const PassflowWrapper: FC<PassflowProps> = ({
   );
 };
 
-export const PassflowFlow = withError(PassflowWrapper, ErrorComponent);
+const GuardedFlow = withError(PassflowWrapper, ErrorComponent);
+
+export const PassflowFlow = (props: PassflowProps) => {
+  const { pathPrefix, routerType = 'browser', location: appLocation, navigate: appNavigate } = props;
+  const [attempt, setAttempt] = useState(0);
+  // Read without a hook that throws: a missing provider is the guarded flow's own error.
+  const context = useContext(PassflowContext);
+  const { clearLandingOutcome } = useContext(NavigationContext);
+
+  const leaveError = () => {
+    const hosted = context?.hosted;
+    const judgesSession = hosted?.pageSession !== undefined;
+    context?.passflow.twoFactor.clearPartialAuthState();
+
+    const from = flowAddress(routerType, appLocation);
+    const signIn = from && signInAddress(from, pathPrefix, judgesSession);
+
+    if (signIn && !appNavigate) {
+      const address = `${signIn.pathname}${signIn.search}`;
+      if (routerType === 'hash') {
+        cleanPageAddress(`#${address}`);
+        window.location.reload();
+      } else {
+        // With the origin: a path that starts with // would load another host.
+        window.location.assign(`${window.location.origin}${address}`);
+      }
+      return;
+    }
+
+    cleanPageAddress();
+    clearLandingOutcome?.();
+    hosted?.clearLanding();
+    if (hosted) hosted.issuedAddress.current = undefined;
+    // A failed settings read is read again. No settings hook here: it would read them where the flow renders nothing.
+    context?.dispatch({ type: 'SET_PASSFLOW_STATE', payload: { hasSettingsError: false, settingsErrorMessage: '' } });
+    if (signIn) appNavigate?.(signIn, { replace: false });
+    setAttempt((count) => count + 1);
+  };
+
+  return (
+    <FlowExitContext.Provider value={leaveError}>
+      <GuardedFlow key={attempt} {...props} />
+    </FlowExitContext.Provider>
+  );
+};

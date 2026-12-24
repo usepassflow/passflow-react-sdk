@@ -79,6 +79,17 @@ export const Idle: Story = {
   },
 };
 
+/** The browser's subscription was made through another app: the card says what turning on stops. */
+export const IdleOtherApp: Story = {
+  args: { state: { kind: 'idle', onTurnOn, replacesOtherApp: true } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent(pushEnrolmentMessages.replacesOtherApp);
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn on' }));
+    await expect(onTurnOn).toHaveBeenCalledTimes(1);
+  },
+};
+
 /** Asking for permission, subscribing and registering. */
 export const Working: Story = {
   args: { state: { kind: 'working' } },
@@ -111,8 +122,8 @@ export const StepUp: Story = {
 };
 
 /**
- * This browser has a push subscription. Setting up again replaces it, for a browser the server no longer knows; turning
- * off removes it here and on the server. Both are quiet actions: the state has no primary one.
+ * Approvals are on in this browser. Setting up again registers it once more, for a browser the server no longer knows;
+ * turning off ends this person's approvals on the server. Both are quiet actions: the state has no primary one.
  */
 export const Enrolled: Story = {
   args: { state: { kind: 'enrolled', onTurnOnAgain, onTurnOff } },

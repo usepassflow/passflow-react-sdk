@@ -1,12 +1,15 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '../fixture';
+import { expect } from '../fixture';
 import { endpointFor } from './email-verification.helpers';
 import { complete, stubFedCM, start, waitForNativeReady } from './google-native.helpers';
 import {
   address, app, checkPath, expectDestination, expectNoDeparture, expectPrompt, expectSignedIn, factor,
   failure, foreign, hold, type HostedServer, invite, joinPath, mockHosted, mount, own, submit, verifyFactor, watchFor,
 } from './hosted-page.helpers';
+import { test } from './hosted-page-account.helpers';
 import nativeSettings from './responses/app-settings-google-native.json';
+
+test.use({ storageApp: app });
 
 const accept = (page: Page) => page.getByRole('button', { name: /^(Join|Accept invitation)$/i });
 const switchAccount = (page: Page) => page.getByRole('button', { name: /^(Use another account|Switch account)$/i });

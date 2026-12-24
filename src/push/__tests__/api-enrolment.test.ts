@@ -10,7 +10,7 @@ const pf = {
 } as Passflow;
 const sub = { endpoint: 'https://notify.example.test/42', keys: { p256dh: 'key', auth: 'auth' } };
 const enrol = (sign = async (use: string, id: string): Promise<string | undefined> => use + ':' + id) =>
-  enrolPush(pf, sub, 'vapid', sign);
+  enrolPush(pf, sub, 'vapid', sign, async () => undefined);
 const www = 'Bearer error="insufficient_user_authentication", acr_values="2", max_age=600';
 function server(status: number, id = '', headers: Record<string, string> = {}, challenge: object = { challenge: 'dc-5' }) {
   const sent: Request[] = [];

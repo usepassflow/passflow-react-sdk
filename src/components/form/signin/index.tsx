@@ -58,6 +58,7 @@ import {
   securityKeyIdentifierFrom,
   urlWithoutParentChallenge,
   useUrlParams,
+  withoutRedirectErrors,
   withPromptLogin,
 } from '@/utils';
 import {
@@ -177,7 +178,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   const passwordIdentityRef = useRef<Pick<PassflowSignInPayload, 'email' | 'username' | 'phone'>>({});
   const goToPasswordReset = () => {
     const identity = passwordIdentityRef.current;
-    const params = new URLSearchParams(searchSource.read());
+    const params = new URLSearchParams(withoutRedirectErrors(searchSource.read()));
     for (const name of ['email', 'username', 'phone']) params.delete(name);
     navigate({
       to: forgotPasswordPath ?? routes.forgot_password.path,
@@ -601,7 +602,7 @@ const SignInFormScreen: FC<TSignIn> = ({
           to: forgotPasswordPath ?? routes.forgot_password.path,
           getSearch: (method) =>
             queryString.stringify({
-              ...queryString.parse(searchSource.read()),
+              ...queryString.parse(withoutRedirectErrors(searchSource.read())),
               default_method: method,
             }),
         },
@@ -612,7 +613,7 @@ const SignInFormScreen: FC<TSignIn> = ({
               prompt: "Don't have an account?",
               label: 'Sign Up',
               to: signUpPath ?? routes.signup.path,
-              search: searchSource.read(),
+              search: withoutRedirectErrors(searchSource.read()),
             },
           }),
         onPassword: (values) => {

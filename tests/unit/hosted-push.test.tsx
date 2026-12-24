@@ -64,6 +64,8 @@ function browser(subscribed: boolean) {
   };
 }
 
+const puts = (wire: Request[]) => wire.filter((request) => new URL(request.url).pathname === push);
+
 function setup(options: {
   enrolled?: boolean;
   info?: HttpReply | Promise<HttpReply>;
@@ -71,6 +73,8 @@ function setup(options: {
   plain?: boolean;
   freshSignIn?: boolean;
   maxAge?: number;
+  /** Only the first registration is refused. */
+  once?: boolean;
   tokenMode?: boolean;
 } = {}) {
   const net = openPage('/web/push-enrolment', '', options.info, !options.tokenMode);
@@ -96,7 +100,7 @@ function setup(options: {
     }
     if (path !== push) return original(input, init);
     wire.push(request);
-    if (!options.refusal) return new Response(null, { status: 204 });
+    if (!options.refusal || (options.once && puts(wire).length > 1)) return new Response(null, { status: 204 });
     const id = options.plain ? 'error.device.key.reused' : 'error.2fa.push.step_up_required';
     const headers = new Headers();
     if (!options.plain) {
@@ -122,14 +126,14 @@ function setup(options: {
       upgrade: { renderDialog: () => null, onSignInRequired: () => { events.push('sign-in'); } },
     }),
   });
-  const ready = async () => {
+  const ready = async (kind: PushEnrolmentStatus['kind'] = options.enrolled ? 'enrolled' : 'idle') => {
     if (options.tokenMode) {
       act(() => result.current.core.setTokens(authTokens()));
       await net.releaseSettings({ ...settings(net), push: { webpush_vapid_public_key: 'AQID' } });
     } else {
       await net.releaseSettings(settings(net));
     }
-    await waitFor(() => expect(result.current.status.kind).toBe(options.enrolled ? 'enrolled' : 'idle'));
+    await waitFor(() => expect(result.current.status.kind).toBe(kind));
   };
   return { net, result, ready, device, events, wire, prompts };
 }
@@ -256,24 +260,82 @@ describe(scenario('Push challenge'), () => {
   });
 });
 
+describe('Approvals on opening the page', () => {
+  it('stays on when the answer never comes', async () => {
+    const { net, ready } = setup({ enrolled: true });
+    net.endpoints.set(devices, () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await ready();
+    expect(calls(net, devices)).toHaveLength(1);
+  });
+});
+
 function errorOf(status: PushEnrolmentStatus) {
   if (status.kind === 'error') return status.message;
   if (status.kind === 'enrolled' || status.kind === 'device-limit') return status.error;
   return undefined;
 }
 
+async function enterCode(net: ReturnType<typeof setup>['net'], result: ReturnType<typeof setup>['result']) {
+  net.endpoints.set('/auth/session/upgrade', { status: 204, data: undefined });
+  net.endpoints.set(infoPath, person('reader', '2'));
+  act(() => result.current.upgrade.selectFactor('totp'));
+  await act(async () => result.current.upgrade.submit('123456'));
+}
+
+describe(scenario('Same person before writing') + ' push registration', () => {
+  it.each(['changes', 'ends'] as const)('sends no PUT when the session %s while the proof is pending', async (reason) => {
+    const { net, result, ready, device, events, wire } = setup();
+    await ready();
+    const proof = deferred<string>();
+    vi.mocked(Passflow.prototype.devicePushProof).mockReturnValueOnce(proof.promise);
+    act(() => result.current.turnOn());
+    await device.allow();
+    await waitFor(() => expect(Passflow.prototype.devicePushProof).toHaveBeenCalledTimes(1));
+
+    net.endpoints.set(infoPath, reason === 'ends' ? signedOut : person('other'));
+    await act(async () => proof.resolve('late-proof'));
+    await waitFor(() => expect(result.current.status.kind).not.toBe('working'));
+    if (reason === 'ends') {
+      expect(result.current.status).toEqual({ kind: 'idle' });
+      expect(events).toEqual(['sign-in']);
+    } else {
+      expect(result.current.status).toEqual({ kind: 'error', message, canRetry: false });
+      expect(events).toEqual([]);
+    }
+    expect(puts(wire)).toEqual([]);
+  });
+
+  it('sends no second PUT when the person changes while the second proof is pending', async () => {
+    const { net, result, ready, device, wire } = setup({ refusal: 403, once: true });
+    await ready();
+    const proof = deferred<string>();
+    vi.mocked(Passflow.prototype.devicePushProof)
+      .mockResolvedValueOnce('first-proof')
+      .mockReturnValueOnce(proof.promise);
+    act(() => result.current.turnOn());
+    await device.allow();
+    await waitFor(() => expect(result.current.upgrade.status).toBe('challenged'));
+    await enterCode(net, result);
+    await waitFor(() => expect(Passflow.prototype.devicePushProof).toHaveBeenCalledTimes(2));
+
+    net.endpoints.set(infoPath, person('other'));
+    await act(async () => proof.resolve('late-proof'));
+    await waitFor(() => expect(result.current.status.kind).not.toBe('working'));
+    expect(result.current.status).toEqual({ kind: 'error', message, canRetry: false });
+    expect(puts(wire)).toHaveLength(1);
+  });
+});
+
 describe(scenario('Same person before writing') + ' push preferences', () => {
-  for (const step of ['permission', 'turn off', 'device lookup'] as const) {
+  for (const step of ['turn off', 'device lookup'] as const) {
     it.each(['changed', 'failed', 'ended'] as const)(step + ': blocks the write when identity is %s', async (reason) => {
-      const { net, result, ready, device, events, wire } = setup({ enrolled: step !== 'permission' });
+      const { net, result, ready, device, events, wire } = setup({ enrolled: true });
       await ready();
       const next = reason === 'ended' ? signedOut : reason === 'failed' ? failure(500) : person('other');
       const count = calls(net, infoPath).length;
-      if (step === 'permission') {
-        act(() => result.current.turnOn());
-        net.endpoints.set(infoPath, next);
-        await device.allow();
-      } else if (step === 'device lookup') {
+      if (step === 'device lookup') {
         const lookup = deferred<HttpReply>();
         net.endpoints.set(devices, lookup.promise);
         const before = calls(net, devices).length;

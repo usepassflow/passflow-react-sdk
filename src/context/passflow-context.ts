@@ -54,6 +54,8 @@ export type HostedPage = {
   clearLanding: () => void;
   /** Where the server said the sign-in it accepted last ends. In memory only. */
   issuedAddress: { current: string | undefined };
+  /** Set while a join reads the session it may have ended: that end opens no sign-in. The object is the read's own. */
+  signInHold: { current: object | undefined };
 };
 
 export type PassflowContextType = {
