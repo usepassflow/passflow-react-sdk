@@ -15,7 +15,7 @@ catalogueEntry({
   family: 'sign-up',
   description:
     'A person with no account opens an invitation link. The page leads to sign-in, then to a sign-up form that names the tenant. The sign-up carries the invitation, so the new user joins the tenant.',
-  docs: 'https://docs.usepassflow.com/guides/tenants/invitations#step-2-let-the-user-accept',
+  docs: 'https://docs.usepassflow.com/guides/tenants/invitations#what-the-user-sees',
   config: {
     app: {
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],

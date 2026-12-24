@@ -15,7 +15,7 @@ catalogueEntry({
   family: 'enrolment',
   description:
     'The app requires a second factor and the user has none. The sign-in shows a QR code, checks the first code, shows the recovery codes and then signs the user in.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-totp#step-2-let-users-set-up-the-authenticator-app',
+  docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-totp#step-2-add-the-authenticator-app-setup',
   config: {
     app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } },
     props: { PassflowFlow: { pathPrefix: '/web' } },

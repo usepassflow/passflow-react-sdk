@@ -21,7 +21,7 @@ catalogueEntry({
   family: 'hosted',
   description:
     'While an invitation is open, someone else signs in in another tab. Accept invitation checks the session first, joins nobody and says to reopen the page.',
-  docs: 'https://docs.usepassflow.com/guides/tenants/invitations#step-2-let-the-user-accept',
+  docs: 'https://docs.usepassflow.com/guides/tenants/invitations#what-the-user-sees',
   config: {
     app: { redirect_urls: ['<app-callback>'] },
     resources: { invitation: { callback: '<app-callback>' } },
