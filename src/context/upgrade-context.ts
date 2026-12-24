@@ -38,7 +38,9 @@ export type UpgradeErrorStatusKind =
  * from the controller's outcome summary (§13.4).
  *
  * `idle` is also where a flight abandoned by a session change lands: nothing
- * happened, and nothing is reported as though it had.
+ * happened, and nothing is reported as though it had. A flight whose
+ * verification passed and whose repeated request then failed lands there too:
+ * that error belongs to the request's caller.
  */
 export type UpgradeHookState =
   | { status: 'idle' }

@@ -348,6 +348,26 @@ test('REQ-12 a refused key answer leaves the list with one alert', async ({ page
   expect(api.traffic.find((entry) => entry.route === add)?.body).toEqual({});
 });
 
+test('a key add refused after a passed step-up closes the dialog and shows the page\'s own error', async ({ page }) => {
+  const api = await bankLockApi(page, {
+    [listKeys]: mountReplies(deskList),
+    [add]: [stepUpReply(403, keyBlocked), err(409, 'error.banklock.key.invalid')],
+  });
+  const commits = await mockTotpCommit(page);
+  await stubRegisteredMethods(page);
+  await page.goto(keysUrl);
+  const region = keysRegion(page);
+  await button(region, 'Add a key').click();
+  await expect(dialog(page)).toBeVisible();
+  await submitTotp(page);
+
+  await expect(region.getByRole('alert')).toHaveText("The key's answer was refused. Try again.");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(button(region, 'Add a key')).toBeEnabled();
+  expect(commits).toHaveLength(1);
+  expect(api.routes()).toEqual([...keysMountTraffic, add, add]);
+});
+
 for (const url of [requestUrl, keysUrl]) {
   test(`REQ-1 REQ-8 signed-out demo sends no bank-lock request at ${new URL(url).pathname}`, async ({ page }) => {
     const api = await bankLockApi(page, {}, false);

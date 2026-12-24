@@ -558,7 +558,7 @@ const Orders = () => {
 
 **Do not sign the user out on a setup error.** An `Error` event with `refresh.classification === 'setup'` means that the app's `origins` are wrong. The session has not ended.
 
-**Step-up** runs in the [dialog](#step-up). When only a new sign-in can meet it and no `PassflowFlow` is mounted, the dialog shows the text above. Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.
+**Step-up** runs in the [dialog](#step-up). Hosted sign-in is not in this release, so when only a new sign-in can meet the step-up, or the user clicks **Sign in again**, and no `PassflowFlow` is mounted, the dialog says "This app is not set up correctly. Contact its administrator." Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.
 
 ### Two-factor setup for a signed-in user
 
@@ -759,6 +759,8 @@ When the step-up cannot go ahead, it ends in one of four ways:
 | Unsatisfiable (no factor reaches the level) | "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.", with **Close**. Nothing navigates. |
 | Rate limited | "Too many attempts. Try again in 30 seconds.", with the wait in seconds, minutes, hours or days, rounded up ("15 minutes", "1 day"), or the server's own text when it names no wait. No new code is asked for. |
 | Insufficient (verified, but the call was challenged again) | The levels reached and required, with **Sign in again**, which calls `upgrade.onSignInRequired`. |
+
+When the user verifies and the repeated call then fails for another reason, such as a 409 or a lost connection, the dialog reports no failure: the call gets its own response or error.
 
 `upgrade.onSignInRequired` is where those sign-ins go. By default it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow)`. If that is refused because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This app is not set up correctly. Contact its administrator." Pass your own to send the user somewhere else:
 

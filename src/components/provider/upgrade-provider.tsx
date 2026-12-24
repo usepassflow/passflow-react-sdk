@@ -216,9 +216,17 @@ const summaryError = (summary: UpgradeFlightSummary): Error =>
   (summary.proof.status === 'failed' ? summary.proof.reason : undefined) ??
   new Error('The verification flight failed without reporting a reason.');
 
+/**
+ * The verification passed, and a request repeated after it failed for a reason of its own. The request's caller has that
+ * error, so nothing is shown here.
+ */
+const onlyRepeatFailed = (summary: UpgradeFlightSummary): boolean =>
+  summary.terminal === 'failed' && summary.proof.status === 'proven';
+
 /** One terminal state per flight, taken from the controller's summary (§13.4). */
 const summaryToState = (summary: UpgradeFlightSummary): UpgradeSettledState => {
   if (summary.terminal === 'success') return { status: 'success' };
+  if (onlyRepeatFailed(summary)) return { status: 'idle' };
   if (summary.terminal === 'insufficient') {
     return {
       status: 'insufficient',
@@ -595,7 +603,12 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       userCancelledRef.current = false;
       const session = passflow.hostedSession;
       const sessionChanged = session !== undefined && sessionChangeOf(summary.error) !== undefined;
-      if (userCancelled || sessionChanged || (failuresRef.current === 'caller' && summary.terminal !== 'success')) {
+      if (
+        userCancelled ||
+        sessionChanged ||
+        onlyRepeatFailed(summary) ||
+        (failuresRef.current === 'caller' && summary.terminal !== 'success')
+      ) {
         setOutcome(undefined);
       } else if (signInRequired) {
         setOutcome(undefined);

@@ -2,6 +2,16 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.61.0-rc.7] - 2026-12-24
+
+Needs `@passflow/core` 0.56.0-rc.5 (pinned exactly).
+
+Needs a Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings, also for JSON apps: without the ID token, `useUser()` has no email there.
+
+### Fixed
+
+- **A request that fails after a passed step-up shows its own error.** When the server refused the repeated request, or it got no answer, the dialog stayed open and said "Verification could not be completed". Now the dialog closes, the caller gets the request's error, and `useUpgrade().status` is `idle`. For example, the bank-lock keys page shows why a key was not added.
+
 ## [0.61.0-rc.6] - 2026-12-24
 
 Needs `@passflow/core` 0.56.0-rc.5 (pinned exactly).
