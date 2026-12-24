@@ -2,7 +2,7 @@ import type { HostedSession, HostedSessionState, Passflow } from '@passflow/core
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { HostedLanding, HostedPage } from '@/context';
 import type { IssuedAddress } from '@/utils/hosted-target';
-import { type InvitationReturn, takeInvitationReturn } from '@/utils/invitation-return';
+import { clearInvitationReturn, readInvitationReturn } from '@/utils/invitation-return';
 
 type UseHostedPageInput = {
   /** The provider's `hostedSession`, read once. */
@@ -28,10 +28,10 @@ export const useHostedPage = ({
 }: UseHostedPageInput): HostedPage | undefined => {
   const [pageSession, setPageSession] = useState<HostedSessionState>({ status: 'loading' });
   const issuedAddress = useRef<IssuedAddress | undefined>(undefined);
-  const invitationReturn = useRef<InvitationReturn | undefined>(undefined);
-  // Every page load forgets it in the storage; StrictMode's second run finds none there.
+  // Read in the first render: the sign-in form's error text needs it there. Every page load then forgets it in the storage.
+  const [invitationReturn] = useState(() => ({ current: reads ? readInvitationReturn() : undefined }));
   useEffect(() => {
-    if (reads) invitationReturn.current ??= takeInvitationReturn();
+    if (reads) clearInvitationReturn();
   }, [reads]);
   const signInHold = useRef<object | undefined>(undefined);
   const current = useRef(passflow);
@@ -77,6 +77,6 @@ export const useHostedPage = ({
             signInHold,
           }
         : undefined,
-    [enabled, reads, pageSession, landing, retry, clearLanding],
+    [enabled, reads, pageSession, landing, retry, clearLanding, invitationReturn],
   );
 };

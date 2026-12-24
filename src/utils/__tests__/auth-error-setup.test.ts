@@ -126,4 +126,46 @@ describe('the error a redirect came back with', () => {
   ])('%s has a fixed text', (id, text) => {
     expect(authRedirectErrorFrom(id)).toBe(text);
   });
+
+  const link = 'This invitation link is invalid or has expired.';
+  const notJoined = "The sign-in was not completed, so you haven't joined yet. To join, open your invitation link again.";
+  const domain = "Your email domain can't be used for this invitation.";
+  const otherAddress = 'This invitation is for another email address. Open your invitation link again and use that address.';
+  const member = 'You already belong to this workspace. Open the app and sign in there.';
+
+  it.each([
+    // [id, text on an ordinary return, text when the sign-in started from an invitation]
+    ['error.federated.access_denied.error', generic, notJoined],
+    ['error.api.token.parse.error', generic, link],
+    ['error.token.invalid.error', generic, link],
+    ['error.api.invite.archived', link, link],
+    ['error.invalid.invite.token.bad.invitee', link, link],
+    ['error.api.invite.email.mismatch', otherAddress, otherAddress],
+    ['error.api.invite.user.already.has.role', member, member],
+    ['error.invite.email.domain_not_allowed', domain, domain],
+  ])('%s after a sign-in with an invitation', (id, ordinary, invited) => {
+    expect(authRedirectErrorFrom(id)).toBe(ordinary);
+    expect(authRedirectErrorFrom(id, true)).toBe(invited);
+  });
+
+  const refused = "Your organization's sign-in refused the request. Contact your administrator.";
+
+  it.each([
+    // [id, text on an ordinary return, whether opening the invitation again can help]
+    ['error.federated.connection.upstream_refused', refused, true],
+    ['error.registration.email.domain_not_allowed', "Your email domain can't be used to sign up here.", false],
+    ['error.invite.email.domain_not_allowed', domain, false],
+    ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator.", false],
+    ['error.api.sign_in.refused', "We couldn't sign you in. Contact support.", false],
+    ['error.service.unavailable', 'Passflow is temporarily unavailable. Please try again in a moment.', false],
+    ['error.api.origin.not.allowed', setupText, false],
+  ])('%s asks an invited person to open the invitation again only where that helps', (id, text, helps) => {
+    expect(authRedirectErrorFrom(id)).toBe(text);
+    expect(authRedirectErrorFrom(id, true)).toBe(helps ? `${text} To join, open your invitation link again.` : text);
+  });
+
+  it("keeps the server's own words for a refused invitation out of an API answer", () => {
+    const error = { id: 'error.api.invite.email.mismatch', message: 'Invite email and user email are not equal.' };
+    expect(serverMessageFor(error)).toBeNull();
+  });
 });

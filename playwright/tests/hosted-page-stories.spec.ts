@@ -103,6 +103,12 @@ test('LoginScreen · UrlErrorOnForm · keeps the form usable', async ({ page }) 
   await expect(story.getByRole('button', { name: 'Sign In', exact: true })).toBeEnabled();
 });
 
+test('LoginScreen · InvitationNotJoined · says to open the invitation again', async ({ page }) => {
+  const story = await openStory(page, 'invitation-not-joined');
+  await expect(story.getByRole('alert')).toContainText('To join, open your invitation link again.');
+  await expectAccessible(page);
+});
+
 // REQ-hint
 for (const [group, name, slug, actions] of [
   ['-consent-client', 'Consent Client · NoScopeOn', 'no-scope-on', ['Allow']],

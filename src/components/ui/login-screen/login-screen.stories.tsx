@@ -21,6 +21,7 @@ import {
   approvalUnavailableMessage,
   authErrorFrom,
   deviceErrorOfType,
+  invitationNotJoinedMessage,
   passwordlessLinkExpiredMessage,
   passwordlessSignInFailedMessage,
   passwordlessWaitCompletedMessage,
@@ -555,6 +556,15 @@ export const UrlErrorOnForm: Story = {
   args: story(
     credentials(methods({ emailPassword: true, providers: [Providers.google] }), {
       error: { message: authRedirectErrorMessage, scope: 'form' },
+    }),
+  ),
+};
+
+/** The same, for a sign-in that started from an invitation. */
+export const InvitationNotJoined: Story = {
+  args: story(
+    credentials(methods({ emailPassword: true, providers: [Providers.google] }), {
+      error: { message: invitationNotJoinedMessage, scope: 'form' },
     }),
   ),
 };

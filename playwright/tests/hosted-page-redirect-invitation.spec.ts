@@ -9,6 +9,9 @@ import { test } from './hosted-page-account.helpers';
 
 test.use({ storageApp: app });
 
+const general = "We couldn't continue this authentication request. Return to the app and try again.";
+const notJoined = "The sign-in was not completed, so you haven't joined yet. To join, open your invitation link again.";
+
 type Return =
   | 'signed in' | 'same person again' | 'session unchanged' | 'cancelled' | 'second factor' | 'emailed code' | 'stays';
 
@@ -19,7 +22,7 @@ type Return =
 async function open(page: Page, pkce: boolean, account: string | null = null) {
   const server = await mockHosted(page, { pkce, providers: true, account });
   server.state.authTime = 1000;
-  const state: { back: Return } = { back: 'signed in' };
+  const state: { back: Return; error: string } = { back: 'signed in', error: urlError.error };
   await page.route('**/auth/enterprise/resolve', (route) => route.fulfill({
     json: { available: true, connections: [{ connection_id: 'work', display_name: 'Work', protocol: 'oidc' }] },
   }));
@@ -28,7 +31,7 @@ async function open(page: Page, pkce: boolean, account: string | null = null) {
     const redirect = new URL(new URL(route.request().url()).searchParams.get('redirect_url') ?? '');
     const query = new URLSearchParams(redirect.search);
     let hash = '';
-    if (state.back === 'cancelled') for (const [name, value] of Object.entries(urlError)) query.set(name, value);
+    if (state.back === 'cancelled') for (const [name, value] of Object.entries({ ...urlError, error: state.error })) query.set(name, value);
     else if (state.back === 'emailed code') hash = mailed;
     else if (state.back === 'second factor' && !pkce) hash = '#tfa_token=' + factor.tfa_token;
     else if (pkce) {
@@ -125,6 +128,18 @@ for (const pkce of [true, false]) {
       await expectNoDeparture(page, server);
     });
 
+    test('a cancelled return says the person has not joined, until a reload', async ({ page }) => {
+      const { state } = await open(page, pkce);
+      Object.assign(state, { back: 'cancelled', error: 'error.federated.access_denied.error' });
+      await startInvited(page);
+      await expect(page.getByText(notJoined, { exact: true })).toBeVisible();
+      await expectForm(page);
+      await page.reload();
+      await expect(page.getByText(general, { exact: true })).toBeVisible();
+      await expect(page.getByText(notJoined, { exact: true })).toHaveCount(0);
+      await expectForm(page);
+    });
+
     test('a plain start after an abandoned invitation does not go to its address', async ({ page }) => {
       const { server, state } = await open(page, pkce);
       await abandon(page, state);
@@ -136,6 +151,44 @@ for (const pkce of [true, false]) {
     });
   });
 }
+
+for (const [error, text] of [
+  ['error.api.invite.email.mismatch', 'This invitation is for another email address. Open your invitation link again and use that address.'],
+  ['error.token.invalid.error', 'This invitation link is invalid or has expired.'],
+  ['error.api.invite.archived', 'This invitation link is invalid or has expired.'],
+] as const) {
+  test(`a refused invitation shows its own reason: ${error}`, async ({ page }) => {
+    const { state } = await open(page, true);
+    Object.assign(state, { back: 'cancelled', error });
+    await startInvited(page);
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await expectForm(page);
+  });
+}
+
+test('a refused SSO sign-in with an invitation shows its reason and says to open the invitation again', async ({ page }) => {
+  const { state } = await open(page, true);
+  Object.assign(state, { back: 'cancelled', error: 'error.federated.connection.upstream_refused' });
+  await page.goto(invited());
+  await page.getByRole('button', { name: 'Sign In with SSO', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Email', exact: true }).fill('mailbox@example.com');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByText(
+    "Your organization's sign-in refused the request. Contact your administrator. To join, open your invitation link again.",
+    { exact: true },
+  )).toBeVisible();
+  await expectForm(page);
+});
+
+test('a cancelled start without an invitation shows the general text', async ({ page }) => {
+  const { state } = await open(page, true);
+  await abandon(page, state);
+  Object.assign(state, { back: 'cancelled', error: 'error.federated.access_denied.error' });
+  await page.goto(address('/signin'));
+  await google(page);
+  await expect(page.getByText(general, { exact: true })).toBeVisible();
+  await expectForm(page);
+});
 
 test('a refused exchange forgets the invitation address', async ({ page }) => {
   const { server } = await open(page, true);

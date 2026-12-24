@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useProvider } from '@/hooks/use-provider';
 import { useSignIn } from '@/hooks/use-signin';
 import { useSignUp } from '@/hooks/use-signup';
-import { clearInvitationReturn, plainReturnEnd, storeInvitationReturn, takeInvitationReturn } from '@/utils/invitation-return';
+import { clearInvitationReturn, plainReturnEnd, readInvitationReturn, storeInvitationReturn } from '@/utils/invitation-return';
 import { flow } from './support/hosted-flow';
 import { credentials, failure, openPage, provider, settings } from './support/hosted-page';
 
@@ -25,29 +25,29 @@ describe('the invitation address kept over a redirect', () => {
   it('is read once, and never holds the token', () => {
     storeInvitationReturn(invitation);
     expect(JSON.stringify({ ...sessionStorage })).not.toContain(invitation);
-    expect(takeInvitationReturn()).toEqual({ address, tenantId: 't1', plain: false });
-    expect(takeInvitationReturn()).toBeUndefined();
+    expect(readInvitationReturn()).toEqual({ address, tenantId: 't1', plain: false });
+    clearInvitationReturn();
+    expect(readInvitationReturn()).toBeUndefined();
     expect(sessionStorage).toHaveLength(0);
   });
 
   it.each([undefined, 'unreadable', jwt({})])('is removed by a start with no address to keep: %s', (token) => {
     storeInvitationReturn(invitation);
     storeInvitationReturn(token);
-    expect(takeInvitationReturn()).toBeUndefined();
+    expect(readInvitationReturn()).toBeUndefined();
   });
 
   it('is removed by clear', () => {
     storeInvitationReturn(invitation);
     clearInvitationReturn();
-    expect(takeInvitationReturn()).toBeUndefined();
+    expect(readInvitationReturn()).toBeUndefined();
   });
 
   it.each([[9, true], [11, false]])('after %s minutes counts: %s', (age, counts) => {
     vi.useFakeTimers();
     storeInvitationReturn(invitation);
     vi.advanceTimersByTime(minutes(age));
-    expect(takeInvitationReturn()?.address).toBe(counts ? address : undefined);
-    expect(sessionStorage).toHaveLength(0);
+    expect(readInvitationReturn()?.address).toBe(counts ? address : undefined);
   });
 
   it('ignores a storage that throws', () => {
@@ -58,7 +58,7 @@ describe('the invitation address kept over a redirect', () => {
     }
     expect(() => storeInvitationReturn(invitation)).not.toThrow();
     expect(() => clearInvitationReturn()).not.toThrow();
-    expect(takeInvitationReturn()).toBeUndefined();
+    expect(readInvitationReturn()).toBeUndefined();
   });
 });
 
@@ -85,7 +85,7 @@ describe('a return with nothing added to the landing', () => {
   ] as const)('at %s', (_name, query, plain) => {
     storeInvitationReturn(invitation, landing, { status: 'signed-out' });
     visit(query);
-    expect(takeInvitationReturn()?.plain).toBe(plain);
+    expect(readInvitationReturn()?.plain).toBe(plain);
   });
 
   it.each([
@@ -98,7 +98,7 @@ describe('a return with nothing added to the landing', () => {
   ])('with %s', (_name, before, now, used) => {
     storeInvitationReturn(invitation, landing, before);
     visit(own);
-    expect(plainReturnEnd(takeInvitationReturn(), now)?.address).toBe(used ? address : undefined);
+    expect(plainReturnEnd(readInvitationReturn(), now)?.address).toBe(used ? address : undefined);
   });
 });
 
@@ -119,10 +119,10 @@ describe('sign-in starts on the hosted page', () => {
   it('a redirect start keeps its invitation, and a plain one after it forgets it', async () => {
     const { result } = await open();
     act(() => result.current.provider.federatedWithRedirect(Providers.google, invitation));
-    expect(takeInvitationReturn()).toMatchObject({ address, tenantId: 't1' });
+    expect(readInvitationReturn()).toMatchObject({ address, tenantId: 't1' });
     storeInvitationReturn(invitation);
     act(() => result.current.provider.federatedWithRedirect(Providers.google));
-    expect(takeInvitationReturn()).toBeUndefined();
+    expect(readInvitationReturn()).toBeUndefined();
   });
 
   it.each(['signIn', 'signUp'] as const)('%s forgets it, also when refused', async (name) => {
@@ -134,12 +134,12 @@ describe('sign-in starts on the hosted page', () => {
       if (name === 'signIn') await result.current.signIn.fetch(credentials, 'password');
       else await result.current.signUp.fetch({ user: credentials }, 'password');
     });
-    expect(takeInvitationReturn()).toBeUndefined();
+    expect(readInvitationReturn()).toBeUndefined();
   });
 
   it("an app's own page keeps nothing", async () => {
     const { result } = await open(false);
     act(() => result.current.provider.federatedWithRedirect(Providers.google, invitation));
-    expect(takeInvitationReturn()).toBeUndefined();
+    expect(readInvitationReturn()).toBeUndefined();
   });
 });

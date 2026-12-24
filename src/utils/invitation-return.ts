@@ -52,11 +52,10 @@ const isPlainReturn = (landing: string | undefined): boolean => {
   return ['appid', 'redirectto'].every((name) => here.get(name) === sent.get(name));
 };
 
-/** Reads and forgets the kept address. Undefined when there is none, or it is older than 10 minutes. */
-export const takeInvitationReturn = (): InvitationReturn | undefined => {
+/** Reads the kept address. Undefined when there is none, or it is older than 10 minutes. */
+export const readInvitationReturn = (): InvitationReturn | undefined => {
   try {
     const value = sessionStorage.getItem(key);
-    clearInvitationReturn();
     if (!value) return undefined;
     const { address, tenantId, before, landing, storedAt } = JSON.parse(value);
     return Date.now() - storedAt <= maxAge ? { address, tenantId, before, plain: isPlainReturn(landing) } : undefined;

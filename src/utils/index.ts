@@ -20,6 +20,7 @@ export {
   emailSharedUnverifiedErrorId,
   invitationJoinErrorFrom,
   invitationLinkErrorMessage,
+  invitationNotJoinedMessage,
   isApprovalMatchError,
   isPasswordSavedRateLimit,
   newPasswordErrorMessage,
