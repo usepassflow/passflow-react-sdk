@@ -1,9 +1,19 @@
 import { type Passflow, PassflowEvent, PassflowFlow, useAppSettings } from '@passflow/react';
-import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import { type PropsWithChildren, useLayoutEffect } from 'react';
 import { describe, expect, it } from 'vitest';
-import { cookie, deferred, json, observe, page, type Reply, usePage } from '../../../../tests/unit/support/cookie-page';
-import { APP_ID, TARGET } from '../../../../tests/unit/support/handoff-harness';
+import {
+  cookie,
+  credentials,
+  deferred,
+  json,
+  observe,
+  page,
+  type Reply,
+  refused,
+  usePage,
+} from '../../../../tests/unit/support/cookie-page';
+import { APP_ID, jwt, TARGET } from '../../../../tests/unit/support/handoff-harness';
 
 // Session state. A hosted *return* is distinct from starting hosted
 // sign-in in a cookie app, and from running the provider with hostedSession.
@@ -13,7 +23,7 @@ const returns = [
 ] as const;
 const scopes = ['openid', 'email', 'offline'];
 
-async function landing(route: (typeof returns)[number], mode: 'json_body' | 'cookie') {
+async function landing(route: (typeof returns)[number], mode: 'json_body' | 'cookie', strict = false) {
   const path = '/web/signin';
   const query = new URLSearchParams({ appid: APP_ID, code: 'landing-code', redirectto: TARGET });
   const net = page({
@@ -55,6 +65,8 @@ async function landing(route: (typeof returns)[number], mode: 'json_body' | 'coo
           {children}
         </net.Provider>
       ),
+      // At the root: React replays no effects for a StrictMode below it.
+      reactStrictMode: strict,
     },
   );
   const original = result.current.core;
@@ -79,7 +91,15 @@ async function landing(route: (typeof returns)[number], mode: 'json_body' | 'coo
     rerender();
     expect(net.calls(route.endpoint)).toHaveLength(1);
   }
-  return { net, result, finish, rerender, events };
+  // Ends the exchange without a session.
+  async function release(reply: Reply, event: PassflowEvent) {
+    await act(async () => {
+      exchange.resolve(reply);
+    });
+    await waitFor(() => expect(events).toContain(event));
+    expect(net.calls(route.endpoint)).toHaveLength(1);
+  }
+  return { net, original, result, finish, release, rerender, events };
 }
 
 describe.each(returns)('A $name return while settings are loading', (route) => {
@@ -99,6 +119,44 @@ describe.each(returns)('A $name return while settings are loading', (route) => {
       expect(net.calls(route.endpoint)).toHaveLength(1);
     },
   );
+
+  it('runs one exchange on one client in StrictMode', async () => {
+    // `landing` checks that the settings did not replace the client while the exchange runs.
+    const { net, result, finish } = await landing(route, 'json_body', true);
+    await finish(json());
+    await waitFor(() => expect(net.navigations).toEqual([TARGET]));
+    expect(result.current.core.isAuthenticated()).toBe(true);
+  });
+
+  it('applies the held settings after a failed exchange', async () => {
+    const { net, original, result, release } = await landing(route, 'json_body');
+    await release(refused(400), PassflowEvent.Error);
+    if (route.name === 'hosted') {
+      // The provider shows its own screen in place of the page, so the client is seen through what it sends.
+      fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+      await waitFor(() => expect(net.navigations).toHaveLength(1));
+      expect(new URL(net.navigations[0]).searchParams.get('scope')).toBe(scopes.join(' '));
+      return;
+    }
+    await waitFor(() => expect(result.current.core).not.toBe(original));
+    expect(result.current.core.isAuthenticated()).toBe(false);
+    net.routes.set('/auth/login', { data: json() });
+    await act(async () => {
+      await result.current.core.signIn(credentials);
+    });
+    expect(net.calls('/auth/login')[0].body).toMatchObject({ scopes });
+  });
+
+  if (route.name === 'federated') {
+    it('applies the held settings after a landing that owes a second factor', async () => {
+      const { original, result, release } = await landing(route, 'json_body');
+      const tfa_token = jwt({ type: 'tfa', challenge_id: 'factor', aud: [APP_ID] });
+      await release({ data: { requires_2fa: true, tfa_token, challenge_id: 'factor' } }, PassflowEvent.TwoFactorRequired);
+      await waitFor(() => expect(result.current.core).not.toBe(original));
+      expect(result.current.core.isTwoFactorVerificationRequired()).toBe(true);
+      expect(result.current.auth.isSignedIn).toBe(false);
+    });
+  }
 
   if (route.name === 'hosted') {
     it('refuses a hosted cookie return with one error, no session and no navigation', async () => {
