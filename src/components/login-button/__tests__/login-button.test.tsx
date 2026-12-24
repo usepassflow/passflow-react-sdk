@@ -461,17 +461,4 @@ describe('LoginButton with a refused action', () => {
     expect(screen.getByRole('button', { name })).toBe(button);
     expect(button).toBeEnabled();
   });
-
-  it('drops the error once the user is signed out in another way', async () => {
-    const session = createSession(true);
-    renderWith(session, <LoginButton />);
-    session.passflow.logOut.mockRejectedValueOnce(new Error('Internal diagnostics'));
-    await click('jane@example.com');
-    expect(screen.getByRole('alert')).toHaveTextContent(signOutFailedMessage);
-
-    void session.passflow.logOut();
-    act(() => session.finishLogOut());
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
 });

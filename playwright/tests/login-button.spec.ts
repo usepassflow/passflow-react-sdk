@@ -216,12 +216,12 @@ test.describe('LoginButton appearance="shadcn" follows a theme switch', () => {
   });
 });
 
-test.describe('LoginButton in a cookie app whose sign-out is refused', () => {
+test.describe('LoginButton in a cookie app whose sign-out or sign-in is refused', () => {
   const failed = "We couldn't sign you out. Try again.";
 
-  const signIn = async (page: Page) => {
+  const openApp = async (page: Page, search = '') => {
     await page.route('**/app/settings', (route) =>
-      route.fulfill({ json: { ...appSettings, pkce_enabled: true, defaults: { redirect: `${appOrigin}/in-app` } } }));
+      route.fulfill({ json: { ...appSettings, pkce_enabled: true, token_delivery: 'cookie', defaults: { redirect: `${appOrigin}/in-app` } } }));
     await page.route('**/auth/login', (route) => route.fulfill({
       json: {
         token_delivery: 'cookie',
@@ -230,7 +230,10 @@ test.describe('LoginButton in a cookie app whose sign-out is refused', () => {
         expires_in: 3600,
       },
     }));
-    await page.goto(`${appOrigin}/in-app`);
+    await page.goto(`${appOrigin}/in-app${search}`);
+  };
+
+  const signIn = async (page: Page) => {
     await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Sign In', exact: true }).click();
@@ -262,6 +265,7 @@ test.describe('LoginButton in a cookie app whose sign-out is refused', () => {
         await held;
         return route.fulfill({ status: 204 });
       });
+      await openApp(page);
       await signIn(page);
       const button = page.getByRole('button', { name: 'mailbox@example.com', exact: true });
       await expect(page.getByRole('alert')).toHaveCount(0);
@@ -280,4 +284,14 @@ test.describe('LoginButton in a cookie app whose sign-out is refused', () => {
       expect(requests).toBe(2);
     });
   }
+
+  test('a sign-in clears the error of a refused hosted sign-in', async ({ page }) => {
+    await openApp(page, '?button');
+    // The flow's own button is "Sign In".
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText('This app is not set up correctly. Contact its administrator.');
+
+    await signIn(page);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
 });

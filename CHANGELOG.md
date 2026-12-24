@@ -6,6 +6,8 @@ All notable changes to `@passflow/react` are documented in this file.
 
 Needs `@passflow/core` 0.56.0-rc.5 (pinned exactly).
 
+Needs a Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings, also for JSON apps: without the ID token, `useUser()` has no email there.
+
 This release supports cookie apps: the server keeps the access and refresh tokens in HttpOnly cookies, and the page has only the ID token. Hosted sign-in does not work for them yet. See "Cookie apps" in the README.
 
 ### Breaking
@@ -17,8 +19,8 @@ This release supports cookie apps: the server keeps the access and refresh token
 
 ### Added
 
-- **`LoginButton` shows an alert when a sign-out fails:** "We couldn't sign you out. Try again." The next click clears it, and so does any sign-in or sign-out. A function child gets the same text as `error`, and `LoginButtonView` takes an `error` prop.
-- **A setup error has one text: "This app is not set up correctly. Contact its administrator."** It shows for `error.api.app.cookie.requires.pkce`, `error.api.origin.not.allowed` and `COOKIE_DELIVERY_NOT_SUPPORTED`, in every app: on the sign-in screens, in the step-up dialog and in `LoginButton`. Before, the person saw a general "Try again" text or the raw message.
+- **`LoginButton` shows an alert when a sign-out fails:** "We couldn't sign you out. Try again." It stays until the next click, or until the user signs in or out. A function child gets the same text as `error`, and `LoginButtonView` takes an `error` prop.
+- **A setup error has one text: "This app is not set up correctly. Contact its administrator."** It shows for `error.api.app.cookie.requires.pkce`, `error.api.origin.not.allowed` and `COOKIE_DELIVERY_NOT_SUPPORTED`, in every app: on the sign-in screens, in the step-up dialog, on the sign-in approvals card and in `LoginButton`. Before, the person saw a general "Try again" text or the raw message.
 
 ### Changed
 
@@ -40,7 +42,7 @@ In cookie apps only:
 - **A signed-in person who opens an invitation sees the join screen,** not the sign-in form.
 - **`useAuthLevel` and `readAuthLevel` read the level from the ID token.** It was always None.
 - **Sign-in approvals can be turned on.** The card registers the browser with the session cookie. If that cookie has expired, it refreshes the session once and tries again.
-- **`SignOutFlow` with `passflow` ends the app's session on the server before the hosted one.** If the first fails, the hosted session stays and the person can try again. Before, the cookies stayed.
+- **`SignOutFlow` with `passflow` asks the server to end the app's session before the hosted one.** If the first fails, the hosted session stays. `SignOutFlow` still does not work in a cookie app: use `LoginButton` or `useAuth().logout()`.
 - **A sign-in answer with no cookies and no next step is an error on the same screen.** Before, it counted as signed in.
 - **The address opened after a sign-in never carries the ID token.**
 

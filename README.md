@@ -476,7 +476,7 @@ import { LoginButton } from '@passflow/react';
 <LoginButton />;
 ```
 
-Signed out, it shows **Sign in** (`signInLabel`) and a click starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events. When a sign-out fails, the user stays signed in and an alert beside the button says "We couldn't sign you out. Try again." When the app is not set up for this page, the alert says "This app is not set up correctly. Contact its administrator.", for a sign-in too. Any other sign-in that fails to start shows nothing and is reported as core's `Error` event. The next click clears the alert.
+Signed out, it shows **Sign in** (`signInLabel`) and a click starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events. When a sign-out fails, the user stays signed in and an alert beside the button says "We couldn't sign you out. Try again." When the app is not set up for this page, the alert says "This app is not set up correctly. Contact its administrator.", for a sign-in too. Any other sign-in that fails to start shows nothing and is reported as core's `Error` event. The alert stays until the next click, or until the user signs in or out.
 
 To use your own button, wrap it. Your element becomes the button: it keeps its props, content and look, and gets a click handler that calls its own `onClick` first, then signs in or out unless that called `event.preventDefault()` (a component that calls `onClick()` with no event still signs in or out). No label is injected, so its text stays as you wrote it. While the sign-out is in flight it gets `disabled` and `aria-busy`; otherwise those stay as you passed them. For text that switches, pass a function, which also receives `busy` and `error`, the alert's text. The button shows the alert itself, after your element:
 
@@ -513,6 +513,7 @@ In a cookie app the server keeps the access and refresh tokens in HttpOnly cooki
 
 **What it needs**
 
+- A Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings. On an older server nobody shows as signed in.
 - PKCE on for the app.
 - The exact origin of every page in the app's `origins`. A wildcard entry does not count.
 - The `openid` scope. Without an ID token nobody shows as signed in. See [Scopes](#scopes).
@@ -552,7 +553,7 @@ const Orders = () => {
 |------------|-------------|
 | The access token from `getTokens()` or `usePassflowStore()`: they give the ID token only | `useAuth().isSignedIn`, and `withAuth` for requests |
 | `passflow.reset()` to sign out: the cookies stay | `useAuth().logout` or `useLogout` |
-| `SignOutFlow` without its `passflow` prop: only the hosted session ends | `<SignOutFlow passflow={passflow} />` |
+| `SignOutFlow`: it does not work in a cookie app yet | `LoginButton` or `useAuth().logout()` |
 | `createUserRecoveryClient` with this app's session: it needs a bearer token | An admin token from elsewhere, see [User recovery](#user-recovery-admin-consoles-only) |
 
 **Do not sign the user out on a setup error.** An `Error` event with `refresh.classification === 'setup'` means that the app's `origins` are wrong. The session has not ended.

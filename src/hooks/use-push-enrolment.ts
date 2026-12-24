@@ -12,7 +12,7 @@ import {
 } from '@/push/api-enrolment';
 import { getDeviceProofSigner } from '@/push/core-bridge';
 import { pushEnrolmentErrors } from '@/push/messages/enrolment';
-import { serverErrorStatusFrom, setupErrorMessageFrom } from '@/utils/auth-error';
+import { serverErrorStatusFrom, setupErrorMessage, setupErrorMessageFrom } from '@/utils/auth-error';
 import { checkPerson, personChangedMessage } from '@/utils/same-person';
 import { usePassflow } from './use-passflow';
 import { useShownTo } from './use-shown-to';
@@ -130,6 +130,8 @@ const statusOf = (result: Exclude<PushEnrolResult, { kind: 'step-up' | 'device-l
       return { kind: 'unavailable' };
     case 'cannot-enrol':
       return { kind: 'error', message: pushEnrolmentErrors.cannotEnrol, canRetry: false };
+    case 'setup':
+      return { kind: 'error', message: setupErrorMessage, canRetry: false };
     case 'email-required':
       return { kind: 'error', message: pushEnrolmentErrors.emailRequired, canRetry: true };
     case 'rate-limited':

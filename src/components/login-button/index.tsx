@@ -15,7 +15,7 @@ export type LoginButtonRenderProps = {
   user: PassflowUser;
   /** True while the sign-out is in flight; a click then does nothing. */
   busy: boolean;
-  /** Why the last click failed, until the next one. The button shows it too, as an alert beside what you return. */
+  /** Why the last click failed, until the next click, or until the user signs in or out. The button shows it too, as an alert beside what you return. */
   error?: string;
 };
 

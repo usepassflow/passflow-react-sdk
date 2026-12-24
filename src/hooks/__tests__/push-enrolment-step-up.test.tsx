@@ -10,6 +10,7 @@ const harness = vi.hoisted(() => ({
   elevate: vi.fn(),
   mode: 'json_body',
   refreshToken: vi.fn(),
+  steps: [] as string[],
   pf: {
     url: 'https://auth.example.test',
     appId: 'app',
@@ -18,7 +19,10 @@ const harness = vi.hoisted(() => ({
     getDeliveryMode: () => harness.mode,
     refreshToken: () => harness.refreshToken(),
     getTokensWithRefresh: async () => (harness.mode === 'cookie' ? { id_token: 'id' } : { access_token: 'signed-in' }),
-    devicePushProof: async (use: string, jti: string) => `${use}:${jti}`,
+    devicePushProof: async (use: string, jti: string) => {
+      harness.steps.push('sign');
+      return `${use}:${jti}`;
+    },
   },
 }));
 vi.mock('@/hooks/use-passflow', () => ({ usePassflow: () => harness.pf }));
@@ -111,10 +115,11 @@ describe('registration across a step-up prompt', () => {
   );
 
   describe('in a cookie app', () => {
-    const steps: string[] = [];
-    const attempt = ['POST /auth/device/challenge', 'PUT /user/device/push'];
+    const { steps } = harness;
+    const attempt = ['POST /auth/device/challenge', 'sign', 'PUT /user/device/push'];
     const expired = () => new Response(null, { status: 401 });
     const enrolled = () => new Response(null, { status: 204 });
+    const originRefused = () => Response.json({ error: { id: 'error.api.origin.not.allowed', status: 403 } }, { status: 403 });
     let puts: (() => Response)[] = [];
     let proofs: string[] = [];
     beforeEach(() => {
@@ -168,18 +173,52 @@ describe('registration across a step-up prompt', () => {
       }
     });
 
+    it('asks for no challenge and signs nothing before the refresh ends', async () => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      puts = [expired];
+      harness.refreshToken.mockImplementation(() => {
+        steps.push('refresh');
+        return held;
+      });
+      await turnOn();
+      await waitFor(() => expect(steps).toContain('refresh'));
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+      expect(steps).toEqual([...attempt, 'refresh']);
+
+      release();
+      await waitFor(() => expect(harness.state?.kind).toBe('enrolled'));
+      expect(steps).toEqual([...attempt, 'refresh', ...attempt]);
+    });
+
+    it.each(['cookie', 'json_body'])('shows the setup text when the PUT refuses the origin (%s)', async (mode) => {
+      harness.mode = mode;
+      puts = [originRefused];
+      await turnOn();
+      await waitFor(() => expect(harness.state?.kind).toBe('error'));
+      expect(harness.state).toEqual({
+        kind: 'error',
+        message: 'This app is not set up correctly. Contact its administrator.',
+        onRetry: undefined,
+      });
+      expect(steps).toEqual(attempt);
+    });
+
     it.each([
       ['error.api.origin.not.allowed', 403, 'This app is not set up correctly. Contact its administrator.', false],
       ['error.server', 500, "We couldn't turn on sign-in approvals.", true],
     ])('sends nothing more when the refresh is refused with %s', async (id, status, message, canRetry) => {
       puts = [expired];
-      harness.refreshToken.mockRejectedValue(
-        new PassflowError({ id, status, message: 'Operator detail', location: '', time: '' }),
-      );
+      harness.refreshToken.mockImplementation(async () => {
+        steps.push('refresh');
+        throw new PassflowError({ id, status, message: 'Operator detail', location: '', time: '' });
+      });
       await turnOn();
       await waitFor(() => expect(harness.state?.kind).toBe('error'));
       expect(harness.state).toEqual({ kind: 'error', message, onRetry: canRetry ? expect.any(Function) : undefined });
-      expect(steps).toEqual(attempt);
+      expect(steps).toEqual([...attempt, 'refresh']);
     });
   });
 });

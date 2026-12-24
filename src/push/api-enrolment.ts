@@ -5,6 +5,7 @@ import {
   type TwoFactorTrustedDevice,
   type UpgradeChallenge,
 } from '@passflow/core';
+import { setupErrorMessageFrom } from '@/utils/auth-error';
 import type { DeviceProofSigner } from './core-bridge';
 import { hostedPushRequest, type PushHttpAnswer, pushErrorId, pushRequest } from './transport';
 
@@ -28,12 +29,14 @@ const ERROR_DEVICE_ID_REQUIRED = 'error.device.id.required';
 const ERROR_DEVICE_KEY_REQUIRED = 'error.device.key.required';
 const ERROR_DEVICE_PROOF_INVALID = 'error.device.proof.invalid';
 const ERROR_DEVICE_KEY_REUSED = 'error.device.key.reused';
+const ERROR_DEVICE_DETACHED = 'error.device.is.detached';
 
 const CANNOT_ENROL_ERRORS = new Set([
   ERROR_DEVICE_ID_REQUIRED,
   ERROR_DEVICE_KEY_REQUIRED,
   ERROR_DEVICE_PROOF_INVALID,
   ERROR_DEVICE_KEY_REUSED,
+  ERROR_DEVICE_DETACHED,
 ]);
 
 const DEFAULT_STEP_UP_ACR = '2';
@@ -72,6 +75,8 @@ export type PushEnrolResult =
   /** `challenge` is the server's own, with a hosted session only: its factor list and its fresh sign-in mark count. */
   | { kind: 'step-up'; acrValues: string; maxAge: number; challenge?: UpgradeChallenge }
   | { kind: 'cannot-enrol' }
+  /** The app is not set up for this page, so trying again cannot help. */
+  | { kind: 'setup' }
   | { kind: 'not-enabled' }
   | { kind: 'email-required' }
   | { kind: 'subscription-invalid' }
@@ -99,6 +104,7 @@ const resultOf = (answer: PushHttpAnswer, hosted: boolean): PushEnrolResult => {
   if (hosted && challengeOf(answer)) return stepUpFrom(answer, hosted);
   const errorId = pushErrorId(answer);
   if (answer.status === 403 && errorId === ERROR_STEP_UP_REQUIRED) return stepUpFrom(answer, hosted);
+  if (setupErrorMessageFrom(answer.body.error)) return { kind: 'setup' };
   if (errorId && CANNOT_ENROL_ERRORS.has(errorId)) return { kind: 'cannot-enrol' };
   if (errorId === ERROR_METHOD_NOT_ENABLED || errorId === ERROR_NOT_CONFIGURED || answer.status === 501) {
     return { kind: 'not-enabled' };

@@ -82,6 +82,7 @@ describe('signed-in push registration', () => {
   it.each([
     [TokenDeliveryMode.Cookie, '', 'session-expired'],
     [TokenDeliveryMode.Cookie, 'error.device.key.reused', 'cannot-enrol'],
+    [TokenDeliveryMode.Cookie, 'error.device.is.detached', 'cannot-enrol'],
     [TokenDeliveryMode.JsonBody, '', 'failed'],
   ] as const)('maps a 401 in %s mode with the id "%s" to %s', async (mode, id, kind) => {
     server(401, id);
@@ -106,6 +107,8 @@ describe('signed-in push registration', () => {
     [400, 'error.device.key.required', 'cannot-enrol'],
     [400, 'error.device.proof.invalid', 'cannot-enrol'],
     [401, 'error.device.key.reused', 'cannot-enrol'],
+    [401, 'error.device.is.detached', 'cannot-enrol'],
+    [403, 'error.api.origin.not.allowed', 'setup'],
     [400, 'error.2fa.push.email_required', 'email-required'],
     [400, 'error.2fa.push.subscription.invalid', 'subscription-invalid'],
     [409, 'error.2fa.push.device_limit', 'device-limit'],
@@ -115,6 +118,18 @@ describe('signed-in push registration', () => {
   ] as const)('maps %i %s to %s', async (status, id, kind) => {
     server(status, id);
     expect(await enrol()).toEqual({ kind });
+  });
+  it('maps a refused origin to setup with a hosted session', async () => {
+    server(403, 'error.api.origin.not.allowed');
+    const hosted = { ...pf, hostedSession: { fetch: (path: string, init: RequestInit) => fetch(pf.url + path, init) } };
+    const answer = await enrolPush(
+      hosted as unknown as Passflow,
+      sub,
+      'vapid',
+      async () => 'proof',
+      async () => undefined,
+    );
+    expect(answer).toEqual({ kind: 'setup' });
   });
   it('maps a failed PUT connection to failed', async () => {
     vi.stubGlobal('fetch', async (url: string) => {
