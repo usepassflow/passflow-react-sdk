@@ -2,6 +2,7 @@ import type { PassflowAuthorizationResponse } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import { invitationJoinErrorFrom } from '@/utils';
 import { serverErrorStatusFrom } from '@/utils/auth-error';
+import { lacksSession } from '@/utils/lacks-session';
 import { membershipChanged } from './use-membership';
 import { usePassflow } from './use-passflow';
 
@@ -36,6 +37,7 @@ export const useJoinInvite: UseJoinInviteProps = () => {
 
       try {
         const answer = await passflow.joinInvitation(token);
+        if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
         // Core stores the join's tokens but emits no event: mounted useMembership hooks read the membership again.
         membershipChanged(passflow);
         return answer;

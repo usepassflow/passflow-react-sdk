@@ -1,5 +1,6 @@
 import type { TwoFactorMethod } from '@passflow/core';
 import { useCallback, useMemo, useState } from 'react';
+import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 import { useTwoFactorMethods } from './use-two-factor-methods';
@@ -104,7 +105,7 @@ export const useTwoFactorPreferredMethod: UseTwoFactorPreferredMethodProps = () 
     isLoading,
     isSaving,
     isError: readError !== null,
-    errorMessage: readError?.message ?? '',
+    errorMessage: setupErrorMessageFrom(readError) ?? readError?.message ?? '',
     saveError,
   };
 };

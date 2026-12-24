@@ -4,7 +4,7 @@ import { button, dialog, stepUpReply } from './bank-lock.helpers';
 import { watchFor } from './hosted-page.helpers';
 import { changes, expectForcedForm, guardAction, infoPath, pageApp, test } from './hosted-page-account.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
-import { endpoint, hostedPush, on, push, pushPage, turnOn, upgrade } from './push-enrolment.helpers';
+import { endpoint, hostedPush, on, push, pushPage, turnOn, unanswerable, upgrade } from './push-enrolment.helpers';
 import { challengePath } from './push-runtime.helpers';
 
 const impossible =
@@ -105,7 +105,7 @@ test('Turning approvals on when only a new sign-in helps opens the form once, wi
 });
 
 test('Turning approvals on when nothing can answer says why in the prompt and then on the card', async ({ page }) => {
-  const card = await hostedPush(page, { firstPut: upgrade([]) });
+  const card = await hostedPush(page, { firstPut: unanswerable });
   const noCode = await watchFor(page, '[data-testid="upgrade-dialog-code"]');
   await turnOn(page).click();
   await expect(dialog(page).getByText(impossible, { exact: true })).toBeVisible();

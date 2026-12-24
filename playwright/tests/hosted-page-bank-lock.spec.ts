@@ -75,6 +75,12 @@ const challenge = (available_factors: string[] = ['totp'], sign_in_required = fa
   status: 403,
   json: { error: 'upgrade_required', acr_values: '2', max_age: 600, available_factors, sign_in_required, totp_digits: 8 },
 });
+// What the server sends when no factor can answer: the reason also in the header, and no age.
+const unanswerable: Answer = {
+  status: 403,
+  json: { error: 'upgrade_required', acr_values: '2', available_factors: [], sign_in_required: false },
+  headers: { 'WWW-Authenticate': 'Bearer error="insufficient_user_authentication", acr_values="2"' },
+};
 
 function bankPage(page: Page, action: Action) {
   const keys = action === 'add' || action === 'remove';
@@ -344,7 +350,7 @@ for (const action of ['add', 'veto'] as const) {
     test(`Bank lock ${action} with no factor to offer ${fresh ? 'opens the sign-in form' : 'says that extra security is not set up'}`, async ({
       page,
     }) => {
-      const bank = await hosted(page, action, challenge([], fresh));
+      const bank = await hosted(page, action, fresh ? challenge([], true) : unanswerable);
       await stubRegisteredMethods(page);
       const noCode = await watchFor(page, '[data-testid="upgrade-dialog-code"]');
       await (await bank.prepare()).click();

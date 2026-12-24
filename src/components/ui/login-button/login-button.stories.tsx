@@ -88,6 +88,23 @@ export const WrappedChildSigningOut: Story = {
   },
 };
 
+/** The server refused the sign-out: the user is still signed in, and the reason is an alert beside the button. */
+export const SignOutFailed: Story = {
+  args: { state: 'signed-in', label: 'jane@example.com', error: "We couldn't sign you out. Try again." },
+};
+
+/** The same beside a wrapped child, which stays as it is. */
+export const WrappedChildSignOutFailed: Story = {
+  args: {
+    ...SignOutFailed.args,
+    children: (
+      <button type='button' className='app-button' data-variant='ghost'>
+        Continue with Passflow
+      </button>
+    ),
+  },
+};
+
 /** An older shadcn theme: colours are bare HSL triplets, used by the app as `hsl(var(--primary))`. */
 export const ShadcnHslTriplet: Story = {
   args: { appearance: 'shadcn' },
@@ -141,6 +158,8 @@ const variants = {
   SigningOut,
   WrappedChild,
   WrappedChildSigningOut,
+  SignOutFailed,
+  WrappedChildSignOutFailed,
   ShadcnHslTriplet,
   ShadcnOklchHex,
   ShadcnMissingVariables,

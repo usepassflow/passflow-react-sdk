@@ -93,7 +93,10 @@ test('a phone number replaces the email of a code screen that no form opened', a
   await page.goto(`${appOrigin}/hosted/verify-challenge-otp?${new URLSearchParams({ appid: APP, keep: 'this', ...attempt })}`);
   await editEmail(page);
   await expect(page.getByRole('heading', { name: 'Sign In to your account' })).toBeVisible();
-  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ appid: APP, keep: 'this' });
+  const { searchParams } = new URL(page.url());
+  expect(searchParams.get('appid')).toBe(APP);
+  expect(searchParams.get('keep')).toBe('this');
+  for (const name of ['email', 'challenge_id']) expect(searchParams.has(name), name).toBe(false);
 
   const phone = '+14155552671';
   await page.getByRole('button', { name: 'Use phone' }).click();

@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { appOrigin, jwt, successUrl } from './email-verification.helpers';
+import { corsHeaders } from './enrollment-contract.helpers';
+import { waitForRequestsSoFar } from './network.helpers';
 import appSettings from './responses/app-settings-default.json';
 import {
   type Answer,
@@ -117,6 +119,41 @@ for (const [state, enabled, click, message] of [
     if (message === blocked) expect((await calls(page)).subscriptions).toEqual([]);
   });
 }
+test('Signing out in another tab while approvals are turned on takes the card away quietly', async ({ page, context }) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  await setup(page, []);
+  let answerPut = () => {};
+  const held = new Promise<void>((resolve) => {
+    answerPut = resolve;
+  });
+  let puts = 0;
+  await page.route('**/user/device/push', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    puts += 1;
+    await held;
+    await route.fulfill({ status: 204, headers: corsHeaders });
+  });
+  await turnOn(page).click();
+  await expect.poll(() => puts).toBe(1);
+
+  const otherTab = await context.newPage();
+  await otherTab.route('**/app/settings', (route) =>
+    route.fulfill({ json: { ...appSettings, active: true, pkce_enabled: false, defaults: { redirect: successUrl } } }),
+  );
+  await otherTab.route('**/user/logout', (route) => route.fulfill({ json: {} }));
+  await otherTab.goto(appOrigin + '/in-app');
+  await otherTab.getByRole('button', { name: /mailbox@example\.com/ }).click();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign-in approvals' })).toHaveCount(0);
+
+  const answered = page.waitForResponse('**/user/device/push');
+  answerPut();
+  await (await answered).finished();
+  await waitForRequestsSoFar(page);
+  expect(puts).toBe(1);
+  expect(errors).toEqual([]);
+});
 test('Set up again registers an enrolled browser once more', async ({ page }) => {
   const { challenges, puts } = await setup(page, [{ status: 204 }], 'existing');
   await expect(page.getByRole('status')).toContainText(enrolled);

@@ -95,36 +95,66 @@ export const authErrorFor = (flow: AuthFlow, operation: AuthOperation): AuthUiEr
 
 /**
  * Server error ids whose `message` is written for the end user (localized, no operator detail) and may be shown as
- * is. Every other id keeps the SDK's fixed copy, so server text that was not meant for a sign-in screen never reaches
- * one. `error.not.found` is deliberately absent: it is a generic id across the API (its text can name a missing user).
+ * is when it comes in an API answer. Every other id keeps the SDK's fixed copy, so server text that was not meant for a
+ * sign-in screen never reaches one. `error.not.found` is deliberately absent: it is a generic id across the API (its
+ * text can name a missing user).
+ *
+ * Beside each id is the text for the same error in the address after a redirect, where anyone can write the message.
  */
-export const SERVER_MESSAGE_ERROR_IDS: ReadonlySet<string> = new Set([
-  'error.registration.email.domain_not_allowed',
-  'error.registration.email.required',
-  'error.registration.email.not_verified_by_provider',
-  'error.invite.email.domain_not_allowed',
-  'error.verification.code.rate_limited',
-  'error.otp.incorrect',
-  'error.otp.expired',
-  'error.otp.already.used',
-  'error.challenge.address.changed',
-  'error.challenge.app_mismatch',
-  'error.email.verification.required',
-  'error.registration.continuation.invalid',
-  'error.api.plan.upgrade_required',
+const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
+  ['error.registration.email.domain_not_allowed', "Your email domain can't be used to sign up here."],
+  ['error.registration.email.required', 'An email address is required to sign up.'],
+  [
+    'error.registration.email.not_verified_by_provider',
+    "Your sign-in provider hasn't verified your email address. Verify it there, then try again.",
+  ],
+  ['error.invite.email.domain_not_allowed', "Your email domain can't be used for this invitation."],
+  ['error.verification.code.rate_limited', 'Too many codes were requested. Wait a few minutes, then try again.'],
+  ['error.otp.incorrect', 'The code is wrong. Start again.'],
+  ['error.otp.expired', 'The code or link has expired. Start again.'],
+  ['error.otp.already.used', 'The code or link was already used. Start again.'],
+  ['error.challenge.address.changed', 'Your address changed during the sign-in. Start again.'],
+  ['error.challenge.app_mismatch', 'This sign-in belongs to another app. Start again from the app you want to use.'],
+  ['error.email.verification.required', 'Verify your email address first, then sign in.'],
+  ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
+  ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator."],
   // A refused SSO sign-in: the server names why, and a failure of its own comes with its generic text instead.
-  'error.federated.connection.unavailable',
-  'error.federated.connection.upstream_refused',
-  'error.federated.connection.token_invalid',
-  'error.federated.connection.email_not_verified',
-  'error.federated.connection.identity_mismatch',
-  'error.federated.connection.reauthentication_required',
+  ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
+  [
+    'error.federated.connection.upstream_refused',
+    "Your organization's sign-in refused the request. Contact your administrator.",
+  ],
+  [
+    'error.federated.connection.token_invalid',
+    "We couldn't verify the answer from your organization's sign-in. Contact your administrator.",
+  ],
+  [
+    'error.federated.connection.email_not_verified',
+    "Your organization's sign-in hasn't verified your email address. Contact your administrator.",
+  ],
+  [
+    'error.federated.connection.identity_mismatch',
+    'You signed in with a different account than expected. Sign in with the right one.',
+  ],
+  ['error.federated.connection.reauthentication_required', "Sign in again with your organization's account."],
   // A Google sign-in through the browser's picker that can only succeed when started again.
-  'error.federated.native.start_again',
-  passwordChangeRequiredErrorId,
-  emailSharedUnverifiedErrorId,
+  ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],
+  [passwordChangeRequiredErrorId, passwordChangeRequiredMessage],
+  [emailSharedUnverifiedErrorId, 'More than one account uses this email address. Sign in with a link sent to your email.'],
   // Attack protection refused the sign-in; the server's text says what to do next.
-  SIGN_IN_REFUSED_ERROR_ID,
+  [SIGN_IN_REFUSED_ERROR_ID, "We couldn't sign you in. Contact support."],
+]);
+
+export const SERVER_MESSAGE_ERROR_IDS: ReadonlySet<string> = new Set(REDIRECT_ERROR_COPY.keys());
+
+/** The app's settings refuse the request: only its administrator can help, so no retry is offered beside this. */
+export const setupErrorMessage = 'This app is not set up correctly. Contact its administrator.';
+
+const SETUP_ERROR_IDS: ReadonlySet<unknown> = new Set([
+  'error.api.app.cookie.requires.pkce',
+  'error.api.origin.not.allowed',
+  // Core's own refusal of a hosted sign-in, which carries a `code` and no `id`.
+  'COOKIE_DELIVERY_NOT_SUPPORTED',
 ]);
 
 const readField = (value: unknown, field: string): unknown =>
@@ -143,14 +173,23 @@ const readServerError = (error: unknown): unknown => {
   return { status: readField(response, 'status'), ...body };
 };
 
+/** {@link setupErrorMessage} when the error says the app is not set up for this page, else `null`. */
+export const setupErrorMessageFrom = (error: unknown): string | null =>
+  SETUP_ERROR_IDS.has(readField(readServerError(error), 'id')) || SETUP_ERROR_IDS.has(readField(error, 'code'))
+    ? setupErrorMessage
+    : null;
+
 /**
  * The server's own message for an allow-listed error id, trimmed; `null` for anything else. Duck-typed on
- * `{ id, message }`, so it reads a `PassflowError`, a raw axios rejection's body, or a plain object such as a
- * redirect's query. A request that Passflow did not answer (no response, or a gateway 502/503/504 without a Passflow
- * body) carries core's service-unavailable id and always gets core's fixed message. A sign-up that needs an invitation
- * has the SDK's own copy, because the server's text is not written for the end user.
+ * `{ id, message }`, so it reads a `PassflowError`, a raw axios rejection's body, or a plain object. A setup error
+ * always gets its fixed text. A request that Passflow did not answer (no response, or a gateway 502/503/504 without a
+ * Passflow body) carries core's service-unavailable id and always gets core's fixed message. A sign-up that needs
+ * an invitation has the SDK's own copy, because the server's text is not written for the end user.
  */
 export const serverMessageFor = (error: unknown): string | null => {
+  const setupMessage = setupErrorMessageFrom(error);
+  if (setupMessage !== null) return setupMessage;
+
   const serverError = readServerError(error);
   const id = readField(serverError, 'id');
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
@@ -205,11 +244,11 @@ export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOpe
 };
 
 /**
- * The message for a federated redirect that came back as `?error=<id>&message=<text>`: the server's text when the id
- * is allow-listed, else the generic redirect copy.
+ * The message for a federated redirect that came back as `?error=<id>`: the fixed text of a known id, else the generic
+ * redirect copy. Never the address's own `message`: a crafted link could put any words on the page.
  */
-export const authRedirectErrorFrom = (error: string, message: string | null): string =>
-  serverMessageFor({ id: error, message }) ?? authRedirectErrorMessage;
+export const authRedirectErrorFrom = (error: string): string =>
+  serverMessageFor({ id: error }) ?? REDIRECT_ERROR_COPY.get(error) ?? authRedirectErrorMessage;
 
 export const invitationJoinErrorMessage = "We couldn't accept this invitation. Try again.";
 
@@ -282,6 +321,9 @@ export const isApprovalMatchError = (error: unknown): boolean =>
  * `error.passwordless.approval` or with status 0. Nothing was decided in either case, so the screen stays.
  */
 export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): ApprovalError => {
+  const setupMessage = setupErrorMessageFrom(error);
+  if (setupMessage !== null) return { message: setupMessage, terminal: true };
+
   const serverError = readServerError(error);
   const id = readField(serverError, 'id');
 
@@ -316,6 +358,9 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
  * `error.passwordless.complete`: the code was not refused, so the user can try again.
  */
 export const passwordlessCompleteErrorMessage = (error: unknown): string => {
+  const setupMessage = setupErrorMessageFrom(error);
+  if (setupMessage !== null) return setupMessage;
+
   const serverError = readServerError(error);
   const id = readField(serverError, 'id');
   const refusedMessage = id === SIGN_IN_REFUSED_ERROR_ID ? serverMessageFor(error) : null;
@@ -549,6 +594,9 @@ const ENTERPRISE_ERROR_COPY: ReadonlyMap<unknown, string> = new Map([
  * failure. No other server text is shown.
  */
 export const enterpriseErrorMessage = (error: unknown): string => {
+  const setupMessage = setupErrorMessageFrom(error);
+  if (setupMessage !== null) return setupMessage;
+
   const antiBotMessage = antiBotErrorMessageFrom(error);
   if (antiBotMessage !== null) return antiBotMessage;
 
@@ -567,6 +615,9 @@ export const federatedStartFailedMessage = "We couldn't start the sign-in. Try a
  * everything else shows the fixed copy.
  */
 export const federatedStartErrorMessage = (error: unknown): string => {
+  const setupMessage = setupErrorMessageFrom(error);
+  if (setupMessage !== null) return setupMessage;
+
   const antiBotMessage = antiBotErrorMessageFrom(error);
   if (antiBotMessage !== null) return antiBotMessage;
 

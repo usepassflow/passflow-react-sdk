@@ -4,6 +4,7 @@
 // `?router=controlled-hash` has the page own a hash history and pass the flow its location and navigate, as an app
 // router in hash mode does, and `?to=` names the address; with no `to` it is this page. `?google=redirect` turns the
 // browser's own Google picker off.
+// `?button` shows the LoginButton above the flow too, and keeps it mounted across the sign-in.
 import { useSyncExternalStore } from 'react';
 import { PassflowFlow } from '@/components/flow';
 import { createHashHistory } from '@/components/flow/passflow/flow-router';
@@ -28,9 +29,18 @@ const ControlledHashFlow = () => {
 
 const InAppPage = () => {
   const { isSignedIn } = useAuth();
-  if (isSignedIn) return <LoginButton />;
-  if (router === 'controlled-hash') return <ControlledHashFlow />;
-  return <PassflowFlow routerType={routerType} successAuthRedirect={target} />;
+  const flow =
+    router === 'controlled-hash' ? (
+      <ControlledHashFlow />
+    ) : (
+      <PassflowFlow routerType={routerType} successAuthRedirect={target} />
+    );
+  return (
+    <>
+      {(isSignedIn || params.has('button')) && <LoginButton />}
+      {!isSignedIn && flow}
+    </>
+  );
 };
 
 export const InAppSignInApp = () => (

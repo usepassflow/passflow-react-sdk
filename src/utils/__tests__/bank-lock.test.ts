@@ -9,6 +9,7 @@ describe('bank-lock failure classification', () => {
   it.each<[string, unknown, BankLockFailure]>([
     ['unconfigured response', refusal(notConfigured, 501), { kind: 'not_configured' }],
     ['origin not allowed', refusal(origin, 400), { kind: 'origin' }],
+    ['key only on the Passflow page', refusal('error.banklock.key.hosted_only', 403), { kind: 'origin' }],
     ['step-up challenge', challengeError(keyBlocked, 403), { kind: 'step_up' }],
     ['closed key prompt', Object.assign(new Error('The user cancelled'), { name: 'NotAllowedError' }), { kind: 'ceremony' }],
     ['unsupported key ceremony', new Error('Passkeys are not supported on this platform'), { kind: 'unsupported' }],

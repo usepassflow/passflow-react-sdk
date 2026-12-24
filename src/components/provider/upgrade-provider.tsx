@@ -31,7 +31,7 @@
  * **The session-change reset.** A challenge is server-bound to the session, so
  * an abandoned flight must never elevate a NEW session. The core discards its
  * controller on `SignIn` / `SignOut`; this provider discards its view of it in
- * the same breath, and the waiter that was mid-flight settles as
+ * the same breath (and on `SessionExpired`), and the waiter that was mid-flight settles as
  * `session changed`, which the hook reports as `idle` — nothing that did not
  * happen is reported as though it had. The hosted step-up
  * (`passflow.hostedUpgrade`) is bound to the hosted session cookie instead, so
@@ -74,6 +74,7 @@ import {
   type UpgradePromptResult,
   type UpgradeReplayInfo,
   UpgradeSessionChangedError,
+  UpgradeUnavailableError,
   type Waiter,
 } from '@passflow/core';
 import { type FC, type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -101,7 +102,10 @@ import {
 } from '@/context/upgrade-context';
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { usePassflow } from '@/hooks/use-passflow';
+import { isPushEnrolmentUrl } from '@/push/api-enrolment';
+import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
+import { hasCookieSessionEnded } from '@/utils/session-ended';
 import { registerUpgradeAuthInstance, upgradeAuthInstance } from '@/utils/upgrade-auth';
 import { sessionChangeOf } from '@/utils/upgrade-failure';
 import { heldUpgradeFactors, isMethodsReadUnsupported, UpgradeFactorsUnavailableError } from '@/utils/upgrade-held-factors';
@@ -145,7 +149,8 @@ export type UpgradeProviderProps = {
   title?: string;
   /**
    * Where a step-up that only a fresh sign-in can meet sends the user, and the "Sign in again" action of an
-   * insufficient one. Called once, with the dialog closed; nothing is retried. Default: `startHostedSignIn(passflow)`.
+   * insufficient one. Called once, with the dialog closed; nothing is retried. Default: `startHostedSignIn(passflow)`;
+   * when the app is not set up for it, the dialog says so.
    */
   onSignInRequired?: () => void;
   /**
@@ -212,9 +217,17 @@ const summaryError = (summary: UpgradeFlightSummary): Error =>
   (summary.proof.status === 'failed' ? summary.proof.reason : undefined) ??
   new Error('The verification flight failed without reporting a reason.');
 
+/**
+ * The verification passed, and a request repeated after it failed for a reason of its own. The request's caller has that
+ * error, so nothing is shown here.
+ */
+const onlyRepeatFailed = (summary: UpgradeFlightSummary): boolean =>
+  summary.terminal === 'failed' && summary.proof.status === 'proven';
+
 /** One terminal state per flight, taken from the controller's summary (§13.4). */
 const summaryToState = (summary: UpgradeFlightSummary): UpgradeSettledState => {
   if (summary.terminal === 'success') return { status: 'success' };
+  if (onlyRepeatFailed(summary)) return { status: 'idle' };
   if (summary.terminal === 'insufficient') {
     return {
       status: 'insufficient',
@@ -384,7 +397,13 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   diagnosticRef.current = onUpgradeDiagnostic;
 
   const signInRef = useRef<() => void>(() => undefined);
-  signInRef.current = onSignInRequired ?? (() => void startHostedSignIn(passflow).catch(() => undefined));
+  const signInHosted = () => {
+    startHostedSignIn(passflow).catch((error: unknown) => {
+      const message = setupErrorMessageFrom(error);
+      if (message !== null) setOutcome({ kind: 'failed', error: new UpgradeUnavailableError(message) });
+    });
+  };
+  signInRef.current = onSignInRequired ?? signInHosted;
   const failuresRef = useRef(failures);
   failuresRef.current = failures;
   const stepUpRedirectRef = useRef(stepUpRedirectUrl);
@@ -502,8 +521,9 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       new Promise<UpgradePromptResult>((resolve, reject) => {
         // H11: the user cancelled after submitting and the controller came back
         // for another answer. Answer the cancellation instead of re-opening a
-        // dialog they already closed.
-        if (cancelRequestedRef.current) {
+        // dialog they already closed. A cookie tab whose session has ended has nobody to verify.
+        if (cancelRequestedRef.current || hasCookieSessionEnded(passflow)) {
+          userCancelledRef.current = true;
           resolve({ type: 'cancel' });
           return;
         }
@@ -585,7 +605,12 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       userCancelledRef.current = false;
       const session = passflow.hostedSession;
       const sessionChanged = session !== undefined && sessionChangeOf(summary.error) !== undefined;
-      if (userCancelled || sessionChanged || (failuresRef.current === 'caller' && summary.terminal !== 'success')) {
+      if (
+        userCancelled ||
+        sessionChanged ||
+        onlyRepeatFailed(summary) ||
+        (failuresRef.current === 'caller' && summary.terminal !== 'success')
+      ) {
         setOutcome(undefined);
       } else if (signInRequired) {
         setOutcome(undefined);
@@ -612,7 +637,8 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       backend,
       interceptFetch,
       requireChallengeChannel,
-      shouldIntercept: shouldIntercept === undefined ? undefined : (url) => shouldInterceptRef.current?.(url) !== false,
+      // usePushEnrolment does its own step-up: a replay would send the old device proof, and the server ends the session.
+      shouldIntercept: (url) => !isPushEnrolmentUrl(url) && shouldInterceptRef.current?.(url) !== false,
       replay: typeof replayRef.current === 'function' ? replayPredicate : replayRef.current,
       onCancel,
       onUpgradeDiagnostic: onUpgradeDiagnostic === undefined ? undefined : (d) => diagnosticRef.current?.(d),
@@ -631,12 +657,12 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
     };
     // `backend` is compared by value so a fresh array literal does not reinstall.
   }, [
+    passflow,
     upgradeFacade,
     enabled,
     Array.isArray(backend) ? backend.join('\u0000') : backend,
     interceptFetch,
     requireChallengeChannel,
-    shouldIntercept === undefined,
     onUpgradeDiagnostic === undefined,
     // H13: compared by value, never by identity — an inline policy object, an
     // inline predicate or a fresh factor array must not reinstall.
@@ -701,8 +727,14 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   }, [settlePrompt, clearPromptView]);
   useEffect(() => {
     if (elevatesHostedSession) return;
-    const subscriber: PassflowSubscriber = { onAuthChange: resetView };
-    const events = [PassflowEvent.SignIn, PassflowEvent.SignOut];
+    const subscriber: PassflowSubscriber = {
+      onAuthChange: (event) => {
+        resetView();
+        // Core keeps this flight, unlike on SignIn and SignOut: when it settles, the dialog stays closed.
+        userCancelledRef.current = event === PassflowEvent.SessionExpired;
+      },
+    };
+    const events = [PassflowEvent.SignIn, PassflowEvent.SignOut, PassflowEvent.SessionExpired];
     passflow.subscribe(subscriber, events);
     return () => passflow.unsubscribe(subscriber, events);
   }, [passflow, elevatesHostedSession, resetView]);

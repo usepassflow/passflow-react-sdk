@@ -12,8 +12,9 @@ import {
 } from '@/push/api-enrolment';
 import { getDeviceProofSigner } from '@/push/core-bridge';
 import { pushEnrolmentErrors } from '@/push/messages/enrolment';
-import { serverErrorStatusFrom } from '@/utils/auth-error';
+import { serverErrorStatusFrom, setupErrorMessage, setupErrorMessageFrom } from '@/utils/auth-error';
 import { checkPerson, personChangedMessage } from '@/utils/same-person';
+import { hasCookieSessionEnded } from '@/utils/session-ended';
 import { usePassflow } from './use-passflow';
 import { useShownTo } from './use-shown-to';
 import { useUpgrade } from './use-upgrade';
@@ -130,11 +131,14 @@ const statusOf = (result: Exclude<PushEnrolResult, { kind: 'step-up' | 'device-l
       return { kind: 'unavailable' };
     case 'cannot-enrol':
       return { kind: 'error', message: pushEnrolmentErrors.cannotEnrol, canRetry: false };
+    case 'setup':
+      return { kind: 'error', message: setupErrorMessage, canRetry: false };
     case 'email-required':
       return { kind: 'error', message: pushEnrolmentErrors.emailRequired, canRetry: true };
     case 'rate-limited':
       return { kind: 'error', message: pushEnrolmentErrors.rateLimited, canRetry: true };
     case 'subscription-invalid':
+    case 'session-expired':
     case 'failed':
       return { kind: 'error', message: pushEnrolmentErrors.failed, canRetry: true };
   }
@@ -204,6 +208,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
     const run = async (): Promise<PushEnrolmentStatus> => {
       const key = vapidKey.current;
       if (!key) return { kind: 'unavailable' };
+      if (hasCookieSessionEnded(passflow)) return statusOf({ kind: 'failed' });
       setStatus({ kind: 'working' });
 
       const permission = await Notification.requestPermission();
@@ -236,7 +241,18 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
       }
 
       const sign = getDeviceProofSigner(passflow);
-      let result = await enrolPush(passflow, subscription, key, sign, check);
+      const enrol = () => enrolPush(passflow, subscription, key, sign, check);
+      let result = await enrol();
+      if (result.kind === 'session-expired') {
+        // Not before the first try: without a refresh cookie, a refresh ends a session that still works.
+        try {
+          await passflow.refreshToken();
+        } catch (error) {
+          const setupMessage = setupErrorMessageFrom(error);
+          return { kind: 'error', message: setupMessage ?? pushEnrolmentErrors.failed, canRetry: setupMessage === null };
+        }
+        result = await enrol();
+      }
       if (result.kind === 'step-up') {
         const { acrValues, maxAge, challenge } = result;
         const settled = await elevate({ acrValues, maxAge, challenge }).catch((error: unknown) => error);
@@ -248,8 +264,9 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
         if (passflow.hostedSession && outcome?.status === 'error' && outcome.kind === 'unsatisfiable') {
           return { kind: 'error', message: UPGRADE_UNSATISFIABLE_DETAIL, canRetry: false };
         }
-        if (outcome?.status !== 'success') return { kind: 'step-up' };
-        result = await enrolPush(passflow, subscription, key, sign, check);
+        // In an ended session `enrol` sends nothing and fails.
+        if (outcome?.status !== 'success' && !hasCookieSessionEnded(passflow)) return { kind: 'step-up' };
+        result = await enrol();
         if (result.kind === 'step-up') return { kind: 'step-up' };
       }
       if (result.kind === 'device-limit') return { kind: 'device-limit', browsers: await pushBrowsers(passflow) };

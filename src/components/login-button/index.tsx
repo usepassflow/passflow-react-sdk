@@ -4,6 +4,7 @@ import { type LoginButtonAppearance, LoginButtonView } from '@/components/ui/log
 import { useAuth } from '@/hooks/use-auth';
 import { usePassflow } from '@/hooks/use-passflow';
 import { type PassflowUser, useUser } from '@/hooks/use-user';
+import { setupErrorMessageFrom, signOutFailedMessage } from '@/utils/auth-error';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
 
 /** What a function child of `LoginButton` receives. */
@@ -14,6 +15,8 @@ export type LoginButtonRenderProps = {
   user: PassflowUser;
   /** True while the sign-out is in flight; a click then does nothing. */
   busy: boolean;
+  /** Why the last click failed, until the next click, or until the user signs in or out. The button shows it too, as an alert beside what you return. */
+  error?: string;
 };
 
 export type LoginButtonProps = {
@@ -47,7 +50,7 @@ export type LoginButtonProps = {
    * is: no label is injected. While the sign-out is in flight it gets
    * `disabled` and `aria-busy`; otherwise those stay as you passed them. For a
    * label that switches, pass a function that returns the element; it also
-   * receives `busy`.
+   * receives `busy` and `error`.
    */
   children?: ReactElement | ((props: LoginButtonRenderProps) => ReactElement);
 };
@@ -59,7 +62,8 @@ const defaultSignedInLabel = (user: PassflowUser): ReactNode => user.email ?? us
  * sign-in (`startHostedSignIn()`); signed in, it shows who is signed in and
  * a click signs out (`useAuth().logout()`), at the identity provider too when the session came from a SAML connection
  * with SP-initiated logout (`followSamlLogout`). It switches on sign-in and
- * sign-out events.
+ * sign-out events. A refused sign-out keeps the user signed in and shows an
+ * error beside the button.
  *
  * @example
  * ```tsx
@@ -83,19 +87,27 @@ export const LoginButton: FC<LoginButtonProps> = ({
   const { isSignedIn, logout } = useAuth();
   const user = useUser();
   const [signingOut, setSigningOut] = useState(false);
+  const [error, setError] = useState<string>();
+  // An error is about the session it was shown for.
+  const [errorSession, setErrorSession] = useState(isSignedIn);
+  if (errorSession !== isSignedIn) {
+    setErrorSession(isSignedIn);
+    setError(undefined);
+  }
 
   const label = isSignedIn ? signedInLabel(user) : signInLabel;
 
-  // A failure is reported by core's Error event; the button only returns to its idle state.
   const handleClick = () => {
     if (signingOut) return;
+    setError(undefined);
     if (!isSignedIn) {
-      startHostedSignIn(passflow, authRedirectOptions).catch(() => undefined);
+      // Any failure but a setup error is reported only by core's Error event.
+      startHostedSignIn(passflow, authRedirectOptions).catch((e) => setError(setupErrorMessageFrom(e) ?? undefined));
       return;
     }
     setSigningOut(true);
     logout({ ...(postLogoutRedirectUri ? { postLogoutRedirectUri } : {}), followSamlLogout })
-      .catch(() => undefined)
+      .catch((e) => setError(setupErrorMessageFrom(e) ?? signOutFailedMessage))
       .finally(() => setSigningOut(false));
   };
 
@@ -105,9 +117,10 @@ export const LoginButton: FC<LoginButtonProps> = ({
       label={label}
       signOutDescription={signOutDescription}
       appearance={appearance}
+      error={error}
       onClick={handleClick}
     >
-      {typeof children === 'function' ? children({ isSignedIn, label, user, busy: signingOut }) : children}
+      {typeof children === 'function' ? children({ isSignedIn, label, user, busy: signingOut, error }) : children}
     </LoginButtonView>
   );
 };

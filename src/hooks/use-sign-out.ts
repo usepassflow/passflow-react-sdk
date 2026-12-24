@@ -1,6 +1,6 @@
-import { type Passflow, TokenType } from '@passflow/core';
+import { type Passflow, TokenDeliveryMode, TokenType } from '@passflow/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { serverMessageFor, signOutFailedMessage, signOutInfoFailedMessage } from '@/utils/auth-error';
+import { serverMessageFor, setupErrorMessageFrom, signOutFailedMessage, signOutInfoFailedMessage } from '@/utils/auth-error';
 import { isSafeTarget } from '@/utils/safe-target';
 
 /**
@@ -20,6 +20,9 @@ import { isSafeTarget } from '@/utils/safe-target';
  * When the revoke answers a `saml_logout_url` (a session from a SAML connection with SP-initiated logout), the browser
  * goes there instead of `redirect_url`, so the identity provider ends its session too. The revoke carries the page's
  * `post_logout_redirect_uri`, where the server sends the browser once the identity provider has answered.
+ *
+ * In a cookie app only the server can end the client's session, so `passflow.logOut()` runs first. When it is refused,
+ * neither session has ended and the user can try again.
  */
 
 /** What GET /oidc/end_session/info answers. */
@@ -150,6 +153,8 @@ export const useSignOut = ({ passflow }: UseSignOutOptions = {}): UseSignOutProp
   const [attempt, setAttempt] = useState(0);
   // A failed sign-out may have spent or outlived its token, so the next one reads a fresh token first.
   const tokenStale = useRef(false);
+  // Set once a cookie app's own session has ended: a next confirm then only has the hosted one left to end.
+  const endedCookieSession = useRef<{ samlLogoutUrl?: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -178,6 +183,18 @@ export const useSignOut = ({ passflow }: UseSignOutOptions = {}): UseSignOutProp
     if (!info) return;
     setStatus('signing-out');
     setError(null);
+    if (passflow && !endedCookieSession.current && passflow.getDeliveryMode() === TokenDeliveryMode.Cookie) {
+      try {
+        const { samlLogoutUrl } = await passflow.logOut({
+          postLogoutRedirectUri: params.postLogoutRedirectUri || undefined,
+        });
+        endedCookieSession.current = samlLogoutUrl && isSafeTarget(samlLogoutUrl) ? { samlLogoutUrl } : {};
+      } catch (e) {
+        setError(setupErrorMessageFrom(e) ?? signOutFailedMessage);
+        setStatus('ready');
+        return;
+      }
+    }
     try {
       let token = info.csrf_token;
       if (tokenStale.current) {
@@ -202,8 +219,10 @@ export const useSignOut = ({ passflow }: UseSignOutOptions = {}): UseSignOutProp
       const redirectUrl = data?.redirect_url;
       if (res.ok && typeof redirectUrl === 'string' && isSafeTarget(redirectUrl)) {
         setStatus('redirecting');
-        const samlLogoutUrl =
-          passflow && !passflow.hostedSession ? await endStoredSession(passflow, params.postLogoutRedirectUri) : undefined;
+        let samlLogoutUrl = endedCookieSession.current?.samlLogoutUrl;
+        if (passflow && !passflow.hostedSession && !endedCookieSession.current) {
+          samlLogoutUrl = await endStoredSession(passflow, params.postLogoutRedirectUri);
+        }
         window.location.href = samlLogoutUrl ?? redirectUrl;
         return;
       }

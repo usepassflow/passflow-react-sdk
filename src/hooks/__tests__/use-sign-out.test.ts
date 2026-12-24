@@ -1,8 +1,8 @@
-import { Passflow, TokenType } from '@passflow/core';
+import { type LogOutOptions, type LogOutResult, Passflow, TokenDeliveryMode, TokenType } from '@passflow/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type SignOutInfo, useSignOut } from '@/hooks/use-sign-out';
-import { signOutFailedMessage, signOutInfoFailedMessage } from '@/utils/auth-error';
+import { setupErrorMessage, signOutFailedMessage, signOutInfoFailedMessage } from '@/utils/auth-error';
 
 const info: SignOutInfo = { csrf_token: 'csrf-1', app_name: 'Acme Notes', account: 'alex@example.com' };
 
@@ -558,6 +558,118 @@ describe('useSignOut', () => {
       expect(requestTo('/user/logout')).toBeUndefined();
       expect(client.getToken(TokenType.refresh_token)).toBe(tokens.refresh_token);
       expect(result.current.status).toBe('ready');
+    });
+  });
+
+  describe("a cookie app's client", () => {
+    const samlLogoutUrl = 'https://idp.test/slo?SAMLRequest=abc';
+
+    // Follows core's contract: a sign-out that succeeds leaves the client in JSON mode, a refused one changes nothing.
+    const cookieClient = (...answers: (LogOutResult | Error)[]) => {
+      let mode = TokenDeliveryMode.Cookie;
+      const client = {
+        url: 'https://auth.test',
+        getDeliveryMode: () => mode,
+        getToken: () => undefined,
+        logOut: vi.fn(async (_options?: LogOutOptions) => {
+          const answer = answers.shift() ?? {};
+          if (answer instanceof Error) throw answer;
+          mode = TokenDeliveryMode.JsonBody;
+          return answer;
+        }),
+        reset: vi.fn(),
+      };
+      return client;
+    };
+
+    const mountWith = async (client: ReturnType<typeof cookieClient>) => {
+      fetchMock.mockResolvedValueOnce(reply(info));
+      const { result } = renderHook(() => useSignOut({ passflow: client as unknown as Passflow }));
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      return result;
+    };
+
+    it.each<[string, LogOutResult, string]>([
+      ['the redirect_url', {}, 'https://acme.test/bye'],
+      ["the identity provider's sign-out", { samlLogoutUrl }, samlLogoutUrl],
+      ['the redirect_url when the saml address is unsafe', { samlLogoutUrl: 'javascript:alert(1)' }, 'https://acme.test/bye'],
+    ])('ends its session first, then the hosted one, and goes to %s', async (_name, answer, target) => {
+      const client = cookieClient(answer);
+      const result = await mountWith(client);
+      client.logOut.mockImplementationOnce(async () => {
+        expect(posts()).toHaveLength(0);
+        return answer;
+      });
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+
+      await act(async () => result.current.confirm());
+
+      expect(client.logOut).toHaveBeenCalledTimes(1);
+      expect(client.logOut.mock.calls[0]?.[0]?.postLogoutRedirectUri).toBeUndefined();
+      expect(posts().map(({ url }) => url)).toEqual(['/oidc/end_session']);
+      expect(client.reset).not.toHaveBeenCalled();
+      expect(result.current.status).toBe('redirecting');
+      expect(window.location.href).toBe(target);
+    });
+
+    it("passes on the page's post_logout_redirect_uri", async () => {
+      stubLocation('?post_logout_redirect_uri=https%3A%2F%2Facme.test%2Fbye');
+      const client = cookieClient();
+      const result = await mountWith(client);
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+
+      await act(async () => result.current.confirm());
+
+      expect(client.logOut).toHaveBeenCalledWith({ postLogoutRedirectUri: 'https://acme.test/bye' });
+    });
+
+    it.each<[string, Error, string]>([
+      ['the generic error', new Error('Internal diagnostics'), signOutFailedMessage],
+      [
+        'the setup text',
+        Object.assign(new Error('Internal diagnostics'), { id: 'error.api.origin.not.allowed' }),
+        setupErrorMessage,
+      ],
+    ])('refused, shows %s and leaves both sessions; the next confirm asks again', async (_name, refusal, message) => {
+      const client = cookieClient(refusal);
+      const result = await mountWith(client);
+
+      await act(async () => result.current.confirm());
+
+      expect(result.current.status).toBe('ready');
+      expect(result.current.error).toBe(message);
+      expect(posts()).toHaveLength(0);
+      expect(client.reset).not.toHaveBeenCalled();
+      expect(window.location.href).toBe('');
+
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+      await act(async () => result.current.confirm());
+
+      expect(client.logOut).toHaveBeenCalledTimes(2);
+      expect(result.current.status).toBe('redirecting');
+    });
+
+    it('after a failed end_session, the next confirm sends only that and keeps the first saml address', async () => {
+      const client = cookieClient({ samlLogoutUrl });
+      const result = await mountWith(client);
+      fetchMock.mockResolvedValueOnce(reply({}, 500));
+      await act(async () => result.current.confirm());
+      expect(result.current.status).toBe('ready');
+      expect(result.current.error).toBe(signOutFailedMessage);
+      const callsBefore = fetchMock.mock.calls.length;
+
+      fetchMock.mockResolvedValueOnce(reply({ ...info, csrf_token: 'csrf-2' }));
+      fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
+      await act(async () => result.current.confirm());
+
+      expect(client.logOut).toHaveBeenCalledTimes(1);
+      expect(client.reset).not.toHaveBeenCalled();
+      expect(fetchMock.mock.calls.slice(callsBefore).map((_, index) => call(callsBefore + index).url)).toEqual([
+        '/oidc/end_session/info?client_id=app-1',
+        '/oidc/end_session',
+      ]);
+      expect(formOf(posts().at(-1)?.init ?? {}).get('csrf_token')).toBe('csrf-2');
+      expect(window.location.href).toBe(samlLogoutUrl);
     });
   });
 

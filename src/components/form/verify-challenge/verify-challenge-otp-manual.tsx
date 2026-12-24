@@ -14,7 +14,7 @@ import { PassflowContext, routes, useSearchSource } from '@/context';
 import { useAntiBot, useAppSettings, useNavigation, usePasswordlessComplete, useSignIn, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
-import { authRedirectErrorMessage, signInSearch, useUrlParams } from '@/utils';
+import { authRedirectErrorMessage, freshSignInSearch, useUrlParams } from '@/utils';
 import { Wrapper } from '../wrapper';
 import { TimerButton } from './timer-button';
 
@@ -119,16 +119,14 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
   // Sign-in and sign-up both lead here. A code screen opened directly has no form behind it.
-  const onClickNavigateBack = () => {
-    if (context?.hosted?.pageSession) {
-      leaveStep();
-      return;
-    }
-    const search = new URLSearchParams(signInSearch(searchSource.read()));
-    // The form copies its search to the next code screen, which would show this email over a new phone number.
-    for (const key of ['email', 'phone', 'type', 'challenge_type', 'create_tenant']) search.delete(key);
-    navigate({ to: signInPath ?? signUpPath, search: search.toString(), backToForm: true });
-  };
+  const onClickNavigateBack = () =>
+    context?.hosted?.pageSession
+      ? leaveStep()
+      : navigate({
+          to: signInPath ?? signUpPath,
+          search: freshSignInSearch(searchSource.read()) || undefined,
+          backToForm: true,
+        });
 
   return (
     <Wrapper

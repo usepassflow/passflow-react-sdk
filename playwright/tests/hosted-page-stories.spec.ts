@@ -38,6 +38,10 @@ for (const [name, slug, screen, title, message, actions] of [
     'StartFromApp', 'start-from-app', 'start-from-app', 'Start the sign-in from the app',
     'Open the app you want to use and sign in from there.', [],
   ],
+  [
+    'SignInSetupError', 'sign-in-setup-error', 'sign-in-setup', 'We could not finish your sign-in',
+    'This app is not set up correctly. Contact its administrator.', [],
+  ],
 ] as const) {
   test(`LoginScreen · ${name} · shows the specified actions`, async ({ page }) => {
     const story = await openStory(page, slug);

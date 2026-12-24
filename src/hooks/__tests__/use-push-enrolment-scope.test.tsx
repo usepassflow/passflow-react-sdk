@@ -8,6 +8,7 @@ const harness = vi.hoisted(() => ({
     appId: 'app',
     getDeviceId: () => 'scope-device',
     getAppSettings: async () => ({ push: { webpush_vapid_public_key: 'AQID' } }),
+    getDeliveryMode: () => 'json_body',
     getTokensWithRefresh: async () => ({ access_token: 'signed-in' }),
     devicePushProof: async (use: string, jti: string) => `${use}:${jti}`,
   },

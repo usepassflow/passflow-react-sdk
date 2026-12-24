@@ -3,6 +3,7 @@ import { expect, test } from '../fixture';
 import { jwt } from './email-verification.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 import { appOrigin, setupPasswordless } from './passwordless-approval.helpers';
+import appSettings from './responses/app-settings-default.json';
 
 // The in-app step-up dialog on an app page (/step-up, see src/dev-step-up.tsx) whose own API answers 403 with the
 // server's challenge body. The page mounts PassflowFlow under /step-up/auth unless `?flow=0`.
@@ -31,9 +32,14 @@ const dialog = (page: Page) => page.getByTestId('upgrade-dialog');
 const signedInOnStepUp = async (
   page: Page,
   protectedReplies: Array<{ status: number; json: unknown }>,
-  options: { flow?: boolean } = {},
+  options: { flow?: boolean; cookies?: boolean } = {},
 ) => {
   await setupPasswordless(page, { pkce: false });
+  if (options.cookies) {
+    await page.route('**/app/settings', (route) =>
+      route.fulfill({ json: { ...appSettings, active: true, pkce_enabled: true, token_delivery: 'cookie' } }),
+    );
+  }
   await page.addInitScript(
     ({ access, refresh }) => {
       localStorage.setItem('access', access);
@@ -107,6 +113,21 @@ test('sign-in required on an app with no sign-in route of its own goes to the ho
   await loadProtected(page);
 
   await expect(page).toHaveURL((url) => url.pathname.startsWith('/web') && url.searchParams.get('appId') === appId);
+});
+
+test('sign-in required in a cookie app with no sign-in route of its own says that the app is not set up', async ({ page }) => {
+  const api = await signedInOnStepUp(page, [signInAgain], { flow: false, cookies: true });
+  await loadProtected(page);
+
+  await expect(dialog(page).getByText('Verification is unavailable', { exact: true })).toBeVisible();
+  await expect(
+    dialog(page).getByText('This app is not set up correctly. Contact its administrator.', { exact: true }),
+  ).toBeVisible();
+  await expect(dialog(page).getByRole('button', { name: /try again/i })).toHaveCount(0);
+  await dialog(page).getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page).toHaveURL((url) => url.pathname === '/step-up');
+  expect(api.calls()).toBe(1);
 });
 
 test('an older server that sends an empty list is sign-in required too', async ({ page }) => {

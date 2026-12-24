@@ -2,7 +2,7 @@ import { expect, test } from '../fixture';
 import { appOrigin, codeInput, codeStep, password } from './email-verification.helpers';
 import {
   address, app, expectDestination, expectForm, expectNoDeparture, expectPrompt, expectSignedIn, expectStopped,
-  foreign, formSelector, hold, infoPath, invite, mockHosted, own, readMessage, submit, urlError, watchFor,
+  foreign, formSelector, hold, infoPath, invite, mockHosted, own, readMessage, submit, urlError, urlErrorText, watchFor,
 } from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 
@@ -98,7 +98,7 @@ for (const provider of ['Google', 'SSO']) {
       json: { available: true, connections: [{ connection_id: 'work', display_name: 'Work', protocol: 'oidc' }] },
     }));
     await page.goto(address('/signin', { ...urlError, redirectto: foreign }));
-    await expect(page.getByText(urlError.message, { exact: true })).toBeVisible();
+    await expect(page.getByText(urlErrorText, { exact: true })).toBeVisible();
     if (provider === 'Google') {
       await page.getByRole('button', { name: /google/i }).click();
     } else {
@@ -123,21 +123,21 @@ test('the Sign In link leaves the redirect error behind', async ({ page }) => {
   await page.goto(address('/signup', {
     ...urlError, code: 'old-code', error_description: 'Old detail.', error_uri: 'https://return.example.test/why', ...kept,
   }));
-  await expect(page.getByText(urlError.message, { exact: true })).toBeVisible();
+  await expect(page.getByText(urlErrorText, { exact: true })).toBeVisible();
   const link = page.getByRole('link', { name: 'Sign In', exact: true });
   const href = new URL((await link.getAttribute('href')) ?? '', appOrigin);
   expect(Object.fromEntries(href.searchParams)).toEqual({ appid: app, ...kept, prompt: 'login' });
   await link.click();
   await expect(page).toHaveURL((url) => url.pathname === href.pathname);
   await expect(page.locator('#email_or_username')).toBeVisible();
-  await expect(page.getByText(urlError.message, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(urlErrorText, { exact: true })).toHaveCount(0);
 });
 
 // REQ-order, REQ-error-form, REQ-navigation
 test('a URL error beats a return code and password sign-in loads the target', async ({ page }) => {
   await mockHosted(page);
   await page.goto(address('/signin', { ...urlError, code: 'unclaimed', user_state: 'missing', redirectto: own + '/' }));
-  await expect(page.getByText(urlError.message, { exact: true })).toBeVisible();
+  await expect(page.getByText(urlErrorText, { exact: true })).toBeVisible();
   await expectForm(page);
   await submit(page);
   await expectDestination(page, appOrigin + own);
@@ -148,7 +148,7 @@ test('the error form keeps the email step over an invalid target', async ({ page
   const server = await mockHosted(page);
   await page.route('**/auth/login', (route) => route.fulfill({ json: codeStep('from-error') }));
   await page.goto(address('/signin', { ...urlError, redirectto: foreign }));
-  await expect(page.getByText(urlError.message, { exact: true })).toBeVisible();
+  await expect(page.getByText(urlErrorText, { exact: true })).toBeVisible();
   await submit(page);
   await expect(codeInput(page)).toBeVisible();
   await expect(page).toHaveURL((url) => url.searchParams.get('prompt') === 'login');

@@ -1,6 +1,11 @@
 import type { TwoFactorCodeMethod, TwoFactorConfirmResponse, TwoFactorSetupResponse } from '@passflow/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { enrollmentFailureFrom, twoFactorRateLimitedMessage, twoFactorWrongCodeMessage } from '@/utils/auth-error';
+import {
+  enrollmentFailureFrom,
+  setupErrorMessageFrom,
+  twoFactorRateLimitedMessage,
+  twoFactorWrongCodeMessage,
+} from '@/utils/auth-error';
 import { useHydrated } from './use-hydrated';
 import { usePassflow } from './use-passflow';
 
@@ -37,7 +42,7 @@ const setupErrorMessage = (e: unknown): string => {
   const failure = enrollmentFailureFrom(e);
   if (failure === 'rate_limited') return twoFactorRateLimitedMessage;
   if (failure === 'wrong_code') return twoFactorWrongCodeMessage;
-  return (e as Error).message;
+  return setupErrorMessageFrom(e) ?? (e as Error).message;
 };
 
 /**
