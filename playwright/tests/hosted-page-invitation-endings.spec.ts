@@ -10,6 +10,7 @@ import {
   foreign,
   infoPath,
   invite,
+  joined as joinedAddress,
   joinPath,
   mockHosted,
   mount,
@@ -72,12 +73,13 @@ for (const session of sessions) {
       }
 
       if (target === 'accepted') {
-        await expectDestination(page, foreign);
+        await expectDestination(page, joinedAddress('workspace'));
         expect(server.visits().filter((visit) => visit.startsWith('https://return.example.test/'))).toHaveLength(1);
       } else if (session.name === 'over') {
         await expect(page.getByTestId('joined-signed-out')).toBeVisible();
         await expect(page.getByRole('heading', { name: "You've joined the workspace", exact: true })).toBeVisible();
         await expect(page.getByText('Sign in again to continue.', { exact: true })).toBeVisible();
+        await expect(page.getByText('If your password no longer works, choose Forgot Password.', { exact: true })).toBeVisible();
         const again = page.getByRole('button', { name: 'Sign in again', exact: true });
         await expect(again).toBeEnabled();
         await expect(page.getByTestId('sign-in-refused')).toHaveCount(0);

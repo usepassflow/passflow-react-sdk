@@ -2149,6 +2149,7 @@ export const JoinedSignedOut: Story = {
       kind: 'status',
       tone: 'success',
       message: 'Sign in again to continue.',
+      detail: 'If your password no longer works, choose Forgot Password.',
       primaryAction: { ...backToSignIn, label: 'Sign in again' },
       testId: 'joined-signed-out',
     },

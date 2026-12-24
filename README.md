@@ -439,7 +439,9 @@ export const LoginPage = () => (
 2. `redirectto` in the URL, else `successAuthRedirect`. It must be one of your own pages: this origin, under the flow's mount prefix (`/web` here), with no `%` or `//` in the path. For any other address the person sees "Start the sign-in from the app" in place of the form. Give the login page a mount prefix, such as `/web`. Mounted at the root, every path of the origin counts as one of your own pages and is an allowed target.
 3. With no address, or the sign-in page's own, the person sees "You're signed in".
 
-The app's default redirect is not used, and nothing is added to the address.
+The app's default redirect is not used. Nothing is added to the address, except after an accepted invitation.
+
+<a id="joined_tenant_id"></a>**`joined_tenant_id`.** When a person accepts an invitation, the hosted login opens the invitation's address with `joined_tenant_id=<tenant id>` added: the tenant they have just joined. It comes only after an accepted invitation, and not when the tenant is unknown or the invitation names more than one. In your app, treat it as a hint. Anyone can write it into a link, and the person who accepted the invitation can be another person than the one signed in to your app. So start your app's own sign-in first, and open that tenant only if the signed-in person belongs to it.
 
 **`prompt=login`.** A signed-in person who opens the sign-in page goes straight to the end above, or to the invitation when the URL carries one. Add `prompt=login` to the URL to show the form anyway. It does not override an address that is not allowed ("Start the sign-in from the app") or a sign-in that is just coming back to this page. The flow adds it itself when a sign-in fails on its way back or someone leaves an unfinished step, so that an older session does not finish that sign-in.
 
@@ -497,6 +499,8 @@ In an app styled with shadcn/ui, `appearance="shadcn"` takes `--primary`, `--pri
 #### Where the hosted sign-in returns
 
 The redirect URL the SDK sends is the app root, `${origin}/`, unless `authRedirectOptions.redirectUrl` is given. Register `${origin}/` as a redirect URL of the app. The page the user started on is kept in sessionStorage, and once the provider has taken the sign-in at `/` it navigates back there with `replace`, so a sign-in started on `/account/settings?tab=2` ends on that page. A `redirectUrl` you pass is sent as it is, and the user lands there instead. It must be on the same origin as the page that starts the sign-in. The key that finishes the sign-in stays in that origin's sessionStorage, so on another origin nobody is signed in, and core sends neither `SignIn` nor `Error`. An app served under a sub-path (Vite `base: '/app/'`) is not at the origin root, so it passes its own `redirectUrl`, such as `${origin}/app/`, in `LoginButton`'s `authRedirectOptions` or to `startHostedSignIn()`.
+
+A person who accepted an invitation on the hosted login arrives at the invitation's address with [`joined_tenant_id`](#joined_tenant_id) in the query. Read there how to use it safely.
 
 Every hosted sign-in goes to the server's `/oidc/authorize` and comes back with a code, with PKCE on or off for the app. The page needs `https` or localhost.
 
@@ -762,6 +766,8 @@ When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired
 The step-up dialog is always on for Passflow's own API. It needs no prop, and no prop turns it off. When the Passflow server answers a call with a step-up challenge (a 401 or 403 that asks for a stronger or more recent sign-in), `PassflowProvider` opens the dialog, and the call is sent once more after the user verifies. When no challenge arrives, nothing happens. A call the user does not confirm rejects with one of core's `Upgrade…Error` classes, for example `UpgradeCancelledError`.
 
 `upgrade={true}` and `upgrade={false}` are deprecated and ignored. An `upgrade` options object still configures the dialog.
+
+An in-app step-up needs a refresh token: an app with PKCE off gets one when `offline` is in its default scopes or in the `scopes` prop, and the app allows refresh tokens. When the page holds the tokens and has no refresh token, the dialog says "Verification is unavailable" and "This app is not set up correctly. Contact its administrator." It asks for no code.
 
 In token-exchange mode (`tokenExchange.enabled`) the tokens live on your server, so the step-up runs on the hosted sign-in. The dialog says "Confirm it's you on the sign-in page" with **Continue** and **Cancel**. **Continue** sends the browser to the hosted login with the challenge's level and age (`acr_values`, `max_age`). Core's landing then hands the new tokens to `tokenExchange.callbackUrl`, as after a sign-in, and the provider opens the page the user was on. The user repeats the action; nothing is sent again by itself. It works with PKCE on or off. When the hosted sign-in cannot start, the dialog shows "Verification is unavailable" and nothing navigates. Below that it says "This app is not set up correctly. Contact its administrator." when the app is not set up for hosted sign-in, else "The sign-in page for extra verification can't be opened."
 
@@ -1942,7 +1948,7 @@ const { isSessionExpired, expiredReason, resetSessionExpired } = useSessionExpir
 });
 ```
 
-`SessionExpired` fires only when the session has really ended: the server refused the refresh token, or the last auth strike (`'refresh_failed'`), no successor token pair in time (`'successor_timeout'`, only without Web Locks or with `refreshCoordination: 'none'`), or another user's tokens in storage (`'identity_changed'`). A transient refresh failure (network error, 5xx) keeps the session and shows up as `RefreshFailing` / `RefreshRecovered` instead; use [useRefreshStatus](#userefreshstatus) for that. The state resets on `SignIn`, `Register` and `SessionRestored`.
+`SessionExpired` fires only when the session has really ended: the server refused the refresh token, or the last auth strike (`'refresh_failed'`), no successor token pair in time (`'successor_timeout'`, only without Web Locks or with `refreshCoordination: 'none'`), or another user's tokens in storage (`'identity_changed'`). A transient refresh failure (network error, 5xx) keeps the session and shows up as `RefreshFailing` / `RefreshRecovered` instead; use [useRefreshStatus](#userefreshstatus) for that. The state resets on `SignIn`, `Register` and `SessionRestored`, and on a `Refresh` that finds the user signed in, which is how a sign-in in another tab can arrive.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|

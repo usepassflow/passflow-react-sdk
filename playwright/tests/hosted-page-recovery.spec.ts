@@ -11,7 +11,8 @@ const change = '/auth/password/change';
 const start = '/auth/passwordless/start';
 
 async function savePassword(page: Page, redirect_url?: string) {
-  const token = jwt({ type: 'password_reset', redirect_url });
+  // A tenant here must not reach the address: a reset is no join.
+  const token = jwt({ type: 'password_reset', redirect_url, passflow_tm: { team: { tenant_id: 'team', groups: {} } } });
   await page.goto(address('/password/reset', { token }));
   await page.getByLabel('New password', { exact: true }).fill(password);
   const sent = page.waitForRequest('**' + change);

@@ -83,7 +83,7 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
     const answer = await emailCode.verify(code);
     if (!answer) return;
     // With a hosted session the end of the sign-in reads the address from here, also after a second factor.
-    if (issuedAddress && answer.redirect_url) issuedAddress.current = answer.redirect_url;
+    if (issuedAddress && answer.redirect_url) issuedAddress.current = { address: answer.redirect_url };
     await completeSignIn(answer.redirect_url);
   };
 

@@ -4,6 +4,7 @@ import { HostedFlowContext, PassflowContext, routes } from '@/context';
 import type { FederatedLanding } from '@/types';
 import { hostedLandingUrl, isValidUrl, readParentChallengeIdFromURL } from '@/utils';
 import { handOffScopes } from '@/utils/hand-off';
+import { clearInvitationReturn, storeInvitationReturn } from '@/utils/invitation-return';
 import { useNavigation } from './use-navigation';
 import { usePassflow } from './use-passflow';
 
@@ -113,19 +114,28 @@ export const useFederatedStartPayload = (
 export const useProvider: UseProviderProps = (redirectUrl, createTenant, federatedLanding = 'app') => {
   const passflow = usePassflow();
   const startPayload = useFederatedStartPayload(redirectUrl, createTenant, federatedLanding);
+  const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
 
   const federatedWithPopup = (
     provider: FederatedProvider,
     inviteToken?: string,
     options?: PassflowAuthOptions,
     loginHint?: string,
-  ) => passflow.federatedAuthWithPopup(startPayload(provider, inviteToken, loginHint), options);
+  ) => {
+    if (judgesSession) clearInvitationReturn();
+    passflow.federatedAuthWithPopup(startPayload(provider, inviteToken, loginHint), options);
+  };
   const federatedWithRedirect = (
     provider: FederatedProvider,
     inviteToken?: string,
     options?: PassflowAuthOptions,
     loginHint?: string,
-  ) => passflow.federatedAuthWithRedirect(startPayload(provider, inviteToken, loginHint), options);
+  ) => {
+    // The page is loaded again at the landing, which is where the provider reads this.
+    const payload = startPayload(provider, inviteToken, loginHint);
+    if (judgesSession) storeInvitationReturn(inviteToken, payload.redirect_url, passflow.hostedSession?.state);
+    passflow.federatedAuthWithRedirect(payload, options);
+  };
 
   return {
     federatedWithPopup,

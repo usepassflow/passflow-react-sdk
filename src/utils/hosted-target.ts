@@ -1,4 +1,4 @@
-import { parseToken } from '@passflow/core';
+import { type InvitationToken, parseToken } from '@passflow/core';
 import { isUnderPrefix } from './is-under-prefix';
 import { undefinedOnCatch } from './undefined-on-catch';
 
@@ -60,4 +60,36 @@ export const redirectOf = (token: string | undefined): string | undefined => {
   if (!token) return undefined;
   const claims = undefinedOnCatch(parseToken)(token) as { redirect_url?: string } | undefined;
   return claims?.redirect_url || undefined;
+};
+
+/** Where the server said an accepted sign-in ends, and the tenant it joined when an invitation did that. */
+export type IssuedAddress = { address?: string; tenantId?: string };
+
+/** The tenant an accepted invitation added the person to: the answer names it, else the invitation's only tenant does. */
+export const joinedTenantOf = (inviteToken: string | undefined, answer?: unknown): string | undefined => {
+  if (!inviteToken) return undefined;
+  const named = (answer as { tenant_id?: string } | undefined)?.tenant_id;
+  if (named) return named;
+  const claims = undefinedOnCatch(parseToken)(inviteToken) as Partial<InvitationToken> | undefined;
+  const tenants = Object.values(claims?.passflow_tm ?? {});
+  return tenants.length === 1 ? tenants[0]?.tenant_id : undefined;
+};
+
+/** Where a sign-in that accepted this invitation ends. */
+export const invitationEnd = (inviteToken: string | undefined, answer?: unknown): IssuedAddress => ({
+  address: redirectOf(inviteToken),
+  tenantId: joinedTenantOf(inviteToken, answer),
+});
+
+const JOINED_TENANT = 'joined_tenant_id';
+
+/** The address with the joined tenant in its query. Text only: a URL parser would rewrite the rest of the query. */
+export const withJoinedTenant = (address: string, tenantId: string | undefined): string => {
+  if (!tenantId) return address;
+  const fragmentAt = address.search(/#|$/);
+  const [page, ...rest] = address.slice(0, fragmentAt).split('?');
+  const query = rest.join('?');
+  const kept = query ? query.split('&').filter((pair) => !new URLSearchParams(pair).has(JOINED_TENANT)) : [];
+  const pairs = [...kept, `${JOINED_TENANT}=${encodeURIComponent(tenantId)}`];
+  return `${page}?${pairs.join('&')}${address.slice(fragmentAt)}`;
 };

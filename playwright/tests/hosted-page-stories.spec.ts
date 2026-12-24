@@ -55,6 +55,9 @@ for (const [name, slug, screen, title, message, actions] of [
       await expect(action).toBeVisible();
       await expect(action).toBeEnabled();
     }
+    if (name === 'JoinedSignedOut') {
+      await expect(story.getByText('If your password no longer works, choose Forgot Password.', { exact: true })).toBeVisible();
+    }
     if (name === 'StartFromApp') await expect(status.getByRole('link')).toHaveCount(0);
     await expectAccessible(page);
   });

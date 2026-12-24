@@ -1040,6 +1040,8 @@ const useSecondFactorLanding = (
   // Set on a page that judges the hosted session itself.
   landing: HostedLanding,
   setLanding: ((landing: HostedLanding) => void) | undefined,
+  // Called when the server accepted the landing's sign-in, before anything it still owes.
+  onAccepted: () => void,
   exchangeRef: { current: boolean },
 ): {
   federatedLandingOutcome?: FederatedLandingOutcome;
@@ -1094,12 +1096,14 @@ const useSecondFactorLanding = (
         if (eventType === PassflowEvent.TwoFactorRequired) {
           passflow.unsubscribe(subscriber);
           exchangeRef.current = false;
+          onAccepted();
           setPending(true);
         } else if (eventType === PassflowEvent.EmailVerificationRequired) {
           const challengeId = (payload as PassflowEventPayload[PassflowEvent.EmailVerificationRequired] | undefined)
             ?.challengeId;
           if (!challengeId) return;
           passflow.unsubscribe(subscriber);
+          onAccepted();
           setLanding?.({ kind: 'email-code', challengeId });
         } else if (eventType === PassflowEvent.Error) {
           const operation = (payload as ErrorPayload | undefined)?.operation;
@@ -1125,6 +1129,7 @@ const useSecondFactorLanding = (
             return;
           }
           if (signIn.provider) recordLastSignInMethod(landingAppId, lastSignInMethodOf(signIn.provider));
+          onAccepted();
           if (setLanding) setLanding({ kind: 'signed-in' });
           else setFederatedLandingOutcome('signed-in');
         }
@@ -1468,6 +1473,12 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const resolvedTwoFactorVerifyPath = flowTwoFactorVerifyPath ?? twoFactorVerifyPath ?? routes.two_factor_verify.path;
   const [flowSignInPath, setFlowSignInPath] = useState<string | null>(null);
   useLastSignInRecorder(passflow, appIdRef);
+  const keepInvitationReturn = () => {
+    if (!hosted) return;
+    hosted.issuedAddress.current = hosted.invitationReturn.current;
+    hosted.invitationReturn.current = undefined;
+  };
+
   const { federatedLandingOutcome, federatedLandingError, clearLandingOutcome, signInReturnFailed } = useSecondFactorLanding(
     landedWithTwoFactorToken,
     passflow,
@@ -1480,6 +1491,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     state.appId,
     landing,
     judgesSession ? setLanding : undefined,
+    keepInvitationReturn,
     landingExchangeRef,
   );
 

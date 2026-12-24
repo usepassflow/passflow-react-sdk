@@ -20,6 +20,9 @@ export const checkPath = '/auth/redirect/check';
 export const exchangePath = '/auth/pkce_exchange';
 export const joinPath = '/user/tenant/join';
 export const foreign = 'https://return.example.test/done?view=one%20two&mode=full#finish';
+/** Where a person who joined the tenant by invitation goes: the invitation's address with the tenant added. */
+export const joined = (tenant: string) =>
+  `https://return.example.test/done?view=one%20two&mode=full&joined_tenant_id=${tenant}#finish`;
 export const own = mount + '/destination';
 export const urlError = {
   error: 'error.federated.connection.email_not_verified',
@@ -39,8 +42,12 @@ export function address(path: string, query: Record<string, string> = {}) {
   return appOrigin + mount + path + '?' + new URLSearchParams({ appid: app, ...query });
 }
 
-export const invite = (redirect_url?: string) =>
-  jwt({ type: 'invite', invite_id: 'invite-1', tenant_name: 'My Workspace', aud: [app], redirect_url });
+/** `tenant` names the one tenant the invitation is for. */
+export const invite = (redirect_url?: string, tenant?: string) =>
+  jwt({
+    type: 'invite', invite_id: 'invite-1', tenant_name: 'My Workspace', aud: [app], redirect_url,
+    ...(tenant ? { passflow_tm: { [tenant]: { tenant_id: tenant, groups: {} } } } : {}),
+  });
 
 export function failure(route: Route, status: number, id: string, message: string) {
   return route.fulfill({ status, json: errorBody(id, message, status, new URL(route.request().url()).pathname) });
@@ -58,7 +65,7 @@ type Options = {
 };
 
 export async function mockHosted(page: Page, options: Options = {}) {
-  const state: { account: Account } = { account: options.account ?? null };
+  const state: { account: Account; authTime?: number } = { account: options.account ?? null };
   const traffic: Request[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'OPTIONS') traffic.push(request);
@@ -100,7 +107,7 @@ export async function mockHosted(page: Page, options: Options = {}) {
     }
     return route.fulfill({ json: {
       sub: person, acr: '1', amr: ['pwd'], methods: ['password'],
-      auth_time: Math.floor(Date.now() / 1000), expires_at: 4102444800, app_id: app,
+      auth_time: state.authTime ?? Math.floor(Date.now() / 1000), expires_at: 4102444800, app_id: app,
     } });
   });
 

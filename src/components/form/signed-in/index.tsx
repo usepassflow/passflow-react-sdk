@@ -77,6 +77,7 @@ const screens: Record<
       kind: 'status',
       tone: 'success',
       message: 'Sign in again to continue.',
+      detail: 'If your password no longer works, choose Forgot Password.',
       primaryAction: onSignInAgain && { label: 'Sign in again', onClick: onSignInAgain },
       testId: 'joined-signed-out',
     },

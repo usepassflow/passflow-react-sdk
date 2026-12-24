@@ -11,6 +11,7 @@ Needs a Passflow server that sends an ID token for the `openid` scope and `token
 ### Added
 
 - **`LoginButton` can open the hosted sign-up page:** pass `authRedirectOptions={{ prompt: 'create' }}`. The option is new in core.
+- **The hosted login names the joined tenant:** after an accepted invitation it opens the invitation's address with `joined_tenant_id=<tenant id>` added. It is a hint, not proof: see the README.
 
 ### Changed
 
@@ -19,9 +20,13 @@ Needs a Passflow server that sends an ID token for the `openid` scope and `token
 - **From core: a session whose refresh token the server refuses ends at once, in every tab,** with `SessionExpired` and reason `refresh_failed`. Before, one tab ended after 20 seconds with `successor_timeout`. A server that is down or busy (5xx, 429) still signs nobody out.
 - **The console says why a hosted sign-in was refused when the app is not set up for it.** It is one line with core's code and message, for example `[passflow] CONFIDENTIAL_CLIENT: …`. `startHostedSignIn` still rejects with the same error. `useAuthCloudRedirect` still shows nothing on the page: it reports only through core's `Error` event and the console.
 - **In token-exchange mode the step-up no longer needs PKCE on.** Before, an app with PKCE off saw "Verification is unavailable".
+- **The screen for a join that ended the session has a second sentence:** "If your password no longer works, choose Forgot Password."
 
 ### Fixed
 
+- **On the hosted login a social or SSO sign-in with an invitation ends at the invitation's address again.** Before, the person stayed on "You're signed in".
+- **`useSessionExpired` and `useAuth().isSessionExpired` clear when the user signs in again in another tab.** Before, they could stay true in this tab.
+- **The step-up dialog no longer asks for a code it cannot use.** With tokens in the page and no refresh token, it says "This app is not set up correctly. Contact its administrator." Before, it asked for the code and then failed.
 - **A hosted sign-in that the app is not set up for now says so.** A confidential app, a page on plain `http` that is not localhost, and an app with no app id show "This app is not set up correctly. Contact its administrator." in `LoginButton`, and in the step-up dialog when it sends the user to a new hosted sign-in. Before, nothing happened on the screen.
 - **"Sign in again" after a failed hosted sign-in shows the same text when the app is not set up,** and the button goes away. Before, the click did nothing. After any other failure the button stays, so the user can try again.
 - **In token-exchange mode the step-up dialog shows that text too.** Before, it said "The sign-in page for extra verification can't be opened." for every failure.

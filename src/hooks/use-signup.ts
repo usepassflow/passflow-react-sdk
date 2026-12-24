@@ -9,7 +9,8 @@ import type {
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PassflowContext } from '@/context';
 import type { AuthUiError, CredentialAuthOperation } from '@/types';
-import { authErrorFrom, redirectOf, withoutOwnRedirect } from '@/utils';
+import { authErrorFrom, invitationEnd, withoutOwnRedirect } from '@/utils';
+import { clearInvitationReturn } from '@/utils/invitation-return';
 import { lacksSession } from '@/utils/lacks-session';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
@@ -85,6 +86,7 @@ export const useSignUp: UseSignUpProps = () => {
       type: CredentialAuthOperation,
       options?: PassflowAuthOptions,
     ): Promise<false | SignInOutcome | PassflowPasswordlessResponse> => {
+      if (issuedAddress) clearInvitationReturn();
       setIsLoading(true);
       setIsError(false);
       setError(null);
@@ -92,15 +94,15 @@ export const useSignUp: UseSignUpProps = () => {
       const sent = requested as SignUpPayload & { redirect_url?: string; invite_token?: string };
       const payload = passflow.hostedSession ? withoutOwnRedirect(sent, window.location.origin) : sent;
       // Only a request the server accepted may say where its sign-in ends.
-      const keepIssuedAddress = () => {
-        if (issuedAddress) issuedAddress.current = redirectOf(payload.invite_token);
+      const keepIssuedAddress = (answer: unknown) => {
+        if (issuedAddress) issuedAddress.current = invitationEnd(payload.invite_token, answer);
       };
 
       try {
         if (type === 'password') {
           const answer = await passflow.signUp(payload as PassflowSignUpPayload, options);
           if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
-          keepIssuedAddress();
+          keepIssuedAddress(answer);
           // Held before entering: a link answer releases it at once, a code answer keeps it for resend.
           lastPasswordPayloadRef.current = payload as PassflowSignUpPayload;
           if (emailCode.enter(answer)) return false;
@@ -111,13 +113,13 @@ export const useSignUp: UseSignUpProps = () => {
               ? await passflow.passkeyRegister(payload as PassflowPasskeyRegisterStartPayload, options)
               : await passflow.securityKeyRegister(payload as PassflowSecurityKeyRegisterStartPayload, options);
           if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
-          keepIssuedAddress();
+          keepIssuedAddress(answer);
           // Repeating the request would open another browser prompt and create another credential, so this step
           // cannot resend.
           if (emailCode.enter(answer, { canResend: false })) return false;
         } else {
           const passwordlessResponse = await passflow.passwordlessSignIn(payload as PassflowPasswordlessSignInPayload, options);
-          keepIssuedAddress();
+          keepIssuedAddress(passwordlessResponse);
           cleanup();
           return passwordlessResponse;
         }
