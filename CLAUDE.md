@@ -27,5 +27,5 @@ pnpm lint
 pnpm test:unit
 pnpm build
 pnpm build-storybook
-pnpm test
+pnpm test:container
 ```
