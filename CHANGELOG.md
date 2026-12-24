@@ -2,6 +2,17 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.61.0-rc.10] - 2026-12-24
+
+Needs `@passflow/core` 0.56.0-rc.13 or later 0.56 versions.
+
+Needs a Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings, also for JSON apps: without the ID token, `useUser()` has no email there.
+
+### Fixed
+
+- **PKCE off: a signed-in person who accepts an invitation through SSO again now arrives at the invitation's address.** Before, they joined but stayed on "You're signed in" when their identity provider did not ask them to sign in again.
+- **PKCE on: after a refused social or SSO sign-in with an invitation, the hosted login no longer opens the invitation's address by mistake.** Before, that could happen when the person then signed in in another tab and opened the sign-in page again in the first one. The address got a `joined_tenant_id` although nobody had joined.
+
 ## [0.61.0-rc.9] - 2026-12-24
 
 Needs `@passflow/core` 0.56.0-rc.13 or later 0.56 versions.

@@ -3,7 +3,7 @@ import { expect } from '../fixture';
 import { appOrigin, errorBody } from './email-verification.helpers';
 import {
   address, app, checkPath, exchangePath, expectDestination, expectForm, expectNoDeparture, expectPrompt, expectRefusedAddress, expectSignedIn,
-  factor, failure, foreign, type HostedServer, invite, joined, mailed, mockHosted, own, submit, urlError, verifyFactor,
+  factor, failure, foreign, type HostedServer, invite, joined, mailed, mockHosted, own, submit, urlError, urlErrorText, verifyFactor,
 } from './hosted-page.helpers';
 import { test } from './hosted-page-account.helpers';
 
@@ -13,7 +13,7 @@ const general = "We couldn't continue this authentication request. Return to the
 const notJoined = "The sign-in was not completed, so you haven't joined yet. To join, open your invitation link again.";
 
 type Return =
-  | 'signed in' | 'same person again' | 'session unchanged' | 'cancelled' | 'second factor' | 'emailed code' | 'stays';
+  | 'signed in' | 'same person again' | 'same provider session' | 'session unchanged' | 'cancelled' | 'second factor' | 'emailed code' | 'stays';
 
 /**
  * The provider's page sends the browser back as the server does. With PKCE on the address carries a code. With PKCE off
@@ -37,6 +37,8 @@ async function open(page: Page, pkce: boolean, account: string | null = null) {
     else if (pkce) {
       query.set('code', 'returned-code');
       query.set('user_state', 'state');
+    } else if (state.back === 'same provider session') {
+      server.state.expiresAt = 4102444801;
     } else if (state.back !== 'session unchanged') {
       server.state.authTime = 2000;
       if (state.back === 'signed in') server.state.account = 'new-person';
@@ -212,6 +214,35 @@ test('PKCE off: the session from before the start does not open the invitation a
   state.back = 'session unchanged';
   await switchAccount(page);
   await expectSignedIn(page);
+  await expectNoDeparture(page, server);
+});
+
+test('PKCE off: a new session from the same provider session ends at the invitation address once', async ({ page }) => {
+  const { server, state } = await open(page, false, 'previous-person');
+  state.back = 'same provider session';
+  await switchAccount(page);
+  await expectJoined(page, server);
+  await page.goBack();
+  await expectSignedIn(page);
+  expect(server.visits().filter((url) => url.startsWith('https://return.example.test/'))).toHaveLength(1);
+});
+
+test('PKCE on: a refused start and then a sign-in elsewhere do not open the invitation address', async ({ page }) => {
+  const { server, state } = await open(page, true);
+  await abandon(page, state);
+  const landing = new URL(page.url()).searchParams.get('redirect_url') ?? '';
+  expect(landing).toContain('/signin?appid=');
+  server.state.account = 'new-person';
+  await page.goto(landing);
+  await expectSignedIn(page);
+  await expectNoDeparture(page, server);
+});
+
+test('PKCE off: a cancel by a signed-in person does not open the invitation address', async ({ page }) => {
+  const { server, state } = await open(page, false, 'previous-person');
+  state.back = 'cancelled';
+  await switchAccount(page);
+  await expect(page.getByText(urlErrorText + ' To join, open your invitation link again.', { exact: true })).toBeVisible();
   await expectNoDeparture(page, server);
 });
 

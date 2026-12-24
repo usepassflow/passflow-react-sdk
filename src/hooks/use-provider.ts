@@ -114,7 +114,8 @@ export const useFederatedStartPayload = (
 export const useProvider: UseProviderProps = (redirectUrl, createTenant, federatedLanding = 'app') => {
   const passflow = usePassflow();
   const startPayload = useFederatedStartPayload(redirectUrl, createTenant, federatedLanding);
-  const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
+  const context = useContext(PassflowContext);
+  const judgesSession = context?.hosted?.pageSession !== undefined;
 
   const federatedWithPopup = (
     provider: FederatedProvider,
@@ -133,7 +134,9 @@ export const useProvider: UseProviderProps = (redirectUrl, createTenant, federat
   ) => {
     // The page is loaded again at the landing, which is where the provider reads this.
     const payload = startPayload(provider, inviteToken, loginHint);
-    if (judgesSession) storeInvitationReturn(inviteToken, payload.redirect_url, passflow.hostedSession?.state);
+    // With PKCE on a return always carries a code: a plain landing there is no return.
+    const landing = context?.state.appSettings?.pkce_enabled === false ? payload.redirect_url : undefined;
+    if (judgesSession) storeInvitationReturn(inviteToken, landing, passflow.hostedSession?.state);
     passflow.federatedAuthWithRedirect(payload, options);
   };
 
