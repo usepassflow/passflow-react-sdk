@@ -4,7 +4,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ## [0.61.0-rc.9] - 2026-12-24
 
-Needs `@passflow/core` 0.56.0-rc.11 or later 0.56 versions.
+Needs `@passflow/core` 0.56.0-rc.12 or later 0.56 versions.
 
 Needs a Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings, also for JSON apps: without the ID token, `useUser()` has no email there.
 
@@ -16,6 +16,7 @@ Needs a Passflow server that sends an ID token for the `openid` scope and `token
 
 - **From core: a hosted sign-in starts at `/oidc/authorize` in every app mode.** Before, an app with PKCE off went to the `/web` login page and got its tokens in the URL. Now it comes back with a code, as an app with PKCE on does. Check these for an app with PKCE off: the page is on `https` or localhost, it may call the Passflow server (`connect-src` in your CSP), `${origin}/` or your `redirectUrl` is registered exactly and is on the origin of the page that starts the sign-in, and no code of yours reads tokens from the URL.
 - **From core: `passflow.authRedirectUrl()` is gone.** Use `startHostedSignIn(passflow)` or `passflow.authRedirect()`.
+- **From core: a session whose refresh token the server refuses ends at once, in every tab,** with `SessionExpired` and reason `refresh_failed`. Before, one tab ended after 20 seconds with `successor_timeout`. A server that is down or busy (5xx, 429) still signs nobody out.
 - **The console says why a hosted sign-in was refused when the app is not set up for it.** It is one line with core's code and message, for example `[passflow] CONFIDENTIAL_CLIENT: …`. `startHostedSignIn` still rejects with the same error. `useAuthCloudRedirect` still shows nothing on the page: it reports only through core's `Error` event and the console.
 - **In token-exchange mode the step-up no longer needs PKCE on.** Before, an app with PKCE off saw "Verification is unavailable".
 

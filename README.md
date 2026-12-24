@@ -1942,7 +1942,7 @@ const { isSessionExpired, expiredReason, resetSessionExpired } = useSessionExpir
 });
 ```
 
-`SessionExpired` fires only when the session has really ended: the last auth strike (`'refresh_failed'`), no successor token pair in time (`'successor_timeout'`), or another user's tokens in storage (`'identity_changed'`). A transient refresh failure (network error, 5xx) keeps the session and shows up as `RefreshFailing` / `RefreshRecovered` instead; use [useRefreshStatus](#userefreshstatus) for that. The state resets on `SignIn`, `Register` and `SessionRestored`.
+`SessionExpired` fires only when the session has really ended: the server refused the refresh token, or the last auth strike (`'refresh_failed'`), no successor token pair in time (`'successor_timeout'`, only without Web Locks or with `refreshCoordination: 'none'`), or another user's tokens in storage (`'identity_changed'`). A transient refresh failure (network error, 5xx) keeps the session and shows up as `RefreshFailing` / `RefreshRecovered` instead; use [useRefreshStatus](#userefreshstatus) for that. The state resets on `SignIn`, `Register` and `SessionRestored`.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
