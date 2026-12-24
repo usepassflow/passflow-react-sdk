@@ -1,4 +1,4 @@
-import type { Passflow } from '@passflow/core';
+import { type Passflow, TokenDeliveryMode } from '@passflow/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { enrolPush, readVapidKey } from '../api-enrolment';
 
@@ -6,6 +6,8 @@ const pf = {
   url: 'https://auth.example.test',
   appId: 'app',
   getDeviceId: () => 'device',
+  getDeliveryMode: () => TokenDeliveryMode.JsonBody,
+  isAuthenticated: () => true,
   getTokensWithRefresh: async () => ({ access_token: 'access' }),
 } as Passflow;
 const sub = { endpoint: 'https://notify.example.test/42', keys: { p256dh: 'key', auth: 'auth' } };
@@ -55,6 +57,45 @@ describe('signed-in push registration', () => {
     expect(sent[1].headers.get('authorization')).toBe('Bearer access');
     expect(sent[1].headers.get('x-passflow-deviceid')).toBe('device');
     expect(sent[1].credentials).toBe('include');
+    expect(sent[1].headers.has('x-passflow-csrf')).toBe(false);
+  });
+  it('in a cookie app sends the session cookies with the CSRF header and no bearer', async () => {
+    const sent = server(204);
+    const cookieApp = {
+      ...pf,
+      getDeliveryMode: () => TokenDeliveryMode.Cookie,
+      getTokensWithRefresh: async () => ({ id_token: 'id' }),
+    } as Passflow;
+    expect(
+      await enrolPush(
+        cookieApp,
+        sub,
+        'vapid',
+        async () => 'proof',
+        async () => undefined,
+      ),
+    ).toEqual({ kind: 'enrolled' });
+    expect(sent[1].method).toBe('PUT');
+    expect(sent[1].credentials).toBe('include');
+    expect(sent[1].headers.get('x-passflow-csrf')).toBe('1');
+    expect(sent[1].headers.has('authorization')).toBe(false);
+  });
+  it.each([
+    [TokenDeliveryMode.Cookie, '', 'session-expired'],
+    [TokenDeliveryMode.Cookie, 'error.device.key.reused', 'cannot-enrol'],
+    [TokenDeliveryMode.Cookie, 'error.device.is.detached', 'cannot-enrol'],
+    [TokenDeliveryMode.JsonBody, '', 'failed'],
+  ] as const)('maps a 401 in %s mode with the id "%s" to %s', async (mode, id, kind) => {
+    server(401, id);
+    const app = { ...pf, getDeliveryMode: () => mode } as Passflow;
+    const answer = await enrolPush(
+      app,
+      sub,
+      'vapid',
+      async () => 'proof',
+      async () => undefined,
+    );
+    expect(answer).toEqual({ kind });
   });
   it.each(['challenge', 'proof'])('does not register without a %s', async (missing) => {
     const sent = server(204, '', {}, missing === 'challenge' ? {} : { challenge: 'dc-5' });
@@ -67,6 +108,8 @@ describe('signed-in push registration', () => {
     [400, 'error.device.key.required', 'cannot-enrol'],
     [400, 'error.device.proof.invalid', 'cannot-enrol'],
     [401, 'error.device.key.reused', 'cannot-enrol'],
+    [401, 'error.device.is.detached', 'cannot-enrol'],
+    [403, 'error.api.origin.not.allowed', 'setup'],
     [400, 'error.2fa.push.email_required', 'email-required'],
     [400, 'error.2fa.push.subscription.invalid', 'subscription-invalid'],
     [409, 'error.2fa.push.device_limit', 'device-limit'],
@@ -76,6 +119,18 @@ describe('signed-in push registration', () => {
   ] as const)('maps %i %s to %s', async (status, id, kind) => {
     server(status, id);
     expect(await enrol()).toEqual({ kind });
+  });
+  it('maps a refused origin to setup with a hosted session', async () => {
+    server(403, 'error.api.origin.not.allowed');
+    const hosted = { ...pf, hostedSession: { fetch: (path: string, init: RequestInit) => fetch(pf.url + path, init) } };
+    const answer = await enrolPush(
+      hosted as unknown as Passflow,
+      sub,
+      'vapid',
+      async () => 'proof',
+      async () => undefined,
+    );
+    expect(answer).toEqual({ kind: 'setup' });
   });
   it('maps a failed PUT connection to failed', async () => {
     vi.stubGlobal('fetch', async (url: string) => {

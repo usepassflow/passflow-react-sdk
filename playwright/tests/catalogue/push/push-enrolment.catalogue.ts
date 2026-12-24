@@ -26,7 +26,7 @@ catalogueEntry({
   family: 'push',
   description:
     "The app's own page shows the sign-in approvals card. The signed-in user turns approvals on, and this browser can then approve sign-ins started in another one.",
-  docs: 'https://docs.usepassflow.com/guides/authentication/push-approval#step-3-let-a-user-turn-approvals-on',
+  docs: 'https://docs.usepassflow.com/guides/authentication/push-approval#step-3-add-the-card-that-turns-approvals-on',
   config: {
     app: {
       two_factor_settings: {

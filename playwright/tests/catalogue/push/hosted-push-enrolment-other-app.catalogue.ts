@@ -36,7 +36,7 @@ catalogueEntry({
   family: 'push',
   description:
     'Someone turned approvals on in this browser through another app of the same login page. The card warns that turning them on here stops approvals for anyone else who uses the browser, and the user goes on.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/push-approval#step-3-let-a-user-turn-approvals-on',
+  docs: 'https://docs.usepassflow.com/guides/authentication/push-approval#step-3-add-the-card-that-turns-approvals-on',
   config: {
     app: {
       two_factor_settings: {

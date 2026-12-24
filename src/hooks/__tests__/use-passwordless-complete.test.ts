@@ -85,6 +85,28 @@ describe('usePasswordlessComplete', () => {
     consoleError.mockRestore();
   });
 
+  it.each([
+    ['cookie', { token_delivery: 'cookie', cookies: [] }],
+    ['JSON', {}],
+  ])('treats an emailed-code step in a %s answer as a failure', async (_name, delivery) => {
+    mockPassflow.passwordlessSignInComplete.mockResolvedValue({
+      ...delivery,
+      email_verification_required: true,
+      challenge_id: 'row',
+      message: 'We sent a code.',
+    });
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = renderHook(() => usePasswordlessComplete());
+
+    await act(async () => {
+      expect(await result.current.fetch(payload)).toBeNull();
+    });
+
+    expect(result.current.isError).toBe(true);
+    expect(result.current.error).toBe(verificationRequestErrorMessage);
+    consoleError.mockRestore();
+  });
+
   it('announces loading while verification is pending', async () => {
     let resolveVerification: ((value: { redirect_url: string }) => void) | undefined;
     mockPassflow.passwordlessSignInComplete.mockReturnValue(

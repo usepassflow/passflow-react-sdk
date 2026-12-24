@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vitest';
 import {
   antiBotErrorMessageFrom,
   authErrorFrom,
-  authRedirectErrorFrom,
   emailCodeErrorMessage,
   enterpriseErrorMessage,
   invitationJoinErrorFrom,
@@ -69,10 +68,6 @@ describe('a sign-in refused by attack protection', () => {
     expect(authErrorFrom(refused(), 'sign-in', operation)).toEqual({ message: refusedCopy, scope: 'form' });
   });
 
-  it("shows the server's message from a federated callback redirect", () => {
-    expect(authRedirectErrorFrom(SIGN_IN_REFUSED_ERROR_ID, refusedCopy)).toBe(refusedCopy);
-  });
-
   it("shows the server's message on the email-code, invitation, passwordless-verify and enterprise screens", () => {
     expect(emailCodeErrorMessage(refused())).toBe(refusedCopy);
     expect(invitationJoinErrorFrom(refused())).toBe(refusedCopy);
@@ -87,7 +82,6 @@ describe('a sign-in refused by attack protection', () => {
       expect(message.trim()).not.toBe('');
       expect(message).not.toBe('   ');
     }
-    expect(authRedirectErrorFrom(SIGN_IN_REFUSED_ERROR_ID, '  ').trim()).not.toBe('');
   });
 
   it('keeps the credentials copy for a wrong-password 401 on password sign-in', () => {

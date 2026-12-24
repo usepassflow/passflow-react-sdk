@@ -51,6 +51,7 @@ function core() {
       return navigate(payload, options);
     },
     isTwoFactorVerificationRequired: vi.fn().mockReturnValue(false),
+    getDeliveryMode: () => 'json_body',
     getAppSettings: vi.fn().mockResolvedValue({ google }),
     getPasswordPolicySettings: vi.fn().mockResolvedValue(null),
   };
@@ -148,6 +149,13 @@ describe('REQ-1 REQ-5 REQ-10 availability and outgoing sign-in', () => {
     expect(h.instance.nativeRequests).toHaveLength(Number(available));
     expect(h.instance.redirects).toHaveLength(Number(!available));
     if (!available) expect(h.instance.redirects[0].payload).toMatchObject({ state: 'xyz' });
+  });
+  it('an answer that set no cookies and names no step is a failure', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const h = mount();
+    h.instance.nativeAnswer.mockResolvedValue({ token_delivery: 'cookie', cookies: [] });
+    await h.ready();
+    expect(await h.click()).toMatchObject({ status: 'failed', error: { message: copy } });
   });
   it('standalone invitation keeps the redirect and its token', async () => {
     const h = mount({ search: '?invite_token=join-me' });

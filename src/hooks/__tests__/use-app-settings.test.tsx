@@ -504,6 +504,19 @@ describe('REQ-4 shared app settings load', () => {
     }
   });
 
+  it('a read refused with a setup error reports the setup text', async () => {
+    core.appSettings = async () => {
+      throw { id: 'error.api.origin.not.allowed', message: 'Operator detail', status: 403 };
+    };
+    render(
+      <PassflowProvider appId='known-app' url='https://auth.example.com'>
+        <Probe />
+      </PassflowProvider>,
+    );
+    await waitFor(() => expect(observed.context?.state.hasSettingsError).toBe(true));
+    expect(observed.context?.state.settingsErrorMessage).toBe('This app is not set up correctly. Contact its administrator.');
+  });
+
   it('an old settings failure cannot replace the new app’s successful load', async () => {
     const old = deferred<void>();
     core.appSettings = async (id) => {

@@ -20,6 +20,7 @@ import {
   serverMessageFor,
   withoutOwnRedirect,
 } from '@/utils';
+import { lacksSession } from '@/utils/lacks-session';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
 
@@ -143,6 +144,7 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
         if (type === 'password') {
           const answer = await passflow.signIn(payload as PassflowSignInPayload, options);
           if (!isCurrent()) return false;
+          if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
           keepIssuedAddress();
           // Held before entering: a link answer releases it at once, a code answer keeps it for resend.
           lastPasswordPayloadRef.current = payload as PassflowSignInPayload;
@@ -154,6 +156,7 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
               ? await passflow.passkeyAuthenticate(payload as PassflowPasskeyAuthenticateStartPayload, options)
               : await passflow.securityKeyAuthenticate(payload as PassflowSecurityKeyAuthenticateStartPayload, options);
           if (!isCurrent()) return false;
+          if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
           keepIssuedAddress();
           // Repeating the request would open another browser prompt, so this step cannot resend.
           if (emailCode.enter(answer, { canResend: false })) return false;

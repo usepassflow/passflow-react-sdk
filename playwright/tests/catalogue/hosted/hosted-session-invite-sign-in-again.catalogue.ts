@@ -19,7 +19,7 @@ catalogueEntry({
   family: 'hosted',
   description:
     "A signed-in person accepts an emailed invitation, which also proves the account's unverified email. The server then ends every older session, so the page says they joined and offers a new sign-in.",
-  docs: 'https://docs.usepassflow.com/guides/tenants/invitations#step-2-let-the-user-accept',
+  docs: 'https://docs.usepassflow.com/guides/tenants/invitations#what-the-user-sees',
   config: {
     props: HOSTED_SESSION_PROPS,
     url: '<server>/web/invitation?appid=<app-id>&invite_token=<invite-token>',

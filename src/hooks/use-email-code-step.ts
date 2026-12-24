@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useReducer, useRef, useState } from
 import { PassflowContext } from '@/context';
 import type { EmailCodeStep } from '@/types';
 import { emailCodeErrorMessage, emailCodeStepReducer, initialEmailCodeStepState, readEmailVerificationStep } from '@/utils';
+import { lacksSession } from '@/utils/lacks-session';
 import { usePassflow } from './use-passflow';
 
 export type UseEmailCodeStepOptions = {
@@ -111,6 +112,7 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
           enter(answer, { canResend: resendableRef.current });
           return null;
         }
+        if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
 
         // Stays "verifying" until the screen leaves: the caller now runs its post-auth path.
         dispatch({ type: 'VERIFY_OK' });
@@ -140,6 +142,7 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
     try {
       const answer = await repeat();
       if (epoch !== epochRef.current) return null;
+      if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
       const next = readEmailVerificationStep(answer);
       if (next?.kind === 'code') dispatch({ type: 'RESENT', challengeId: next.challengeId, message: next.message });
       else if (next?.kind === 'link') {
@@ -162,7 +165,7 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
         setIsResending(false);
       }
     }
-  }, []);
+  }, [passflow]);
 
   const cancel = useCallback(() => {
     if (verifyingRef.current) return;

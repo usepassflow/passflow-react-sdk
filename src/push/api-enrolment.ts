@@ -1,4 +1,12 @@
-import { type Passflow, parseUpgradeChallenge, type TwoFactorTrustedDevice, type UpgradeChallenge } from '@passflow/core';
+import {
+  type Passflow,
+  parseUpgradeChallenge,
+  TokenDeliveryMode,
+  type TwoFactorTrustedDevice,
+  type UpgradeChallenge,
+} from '@passflow/core';
+import { setupErrorMessageFrom } from '@/utils/auth-error';
+import { hasCookieSessionEnded } from '@/utils/session-ended';
 import type { DeviceProofSigner } from './core-bridge';
 import { hostedPushRequest, type PushHttpAnswer, pushErrorId, pushRequest } from './transport';
 
@@ -6,6 +14,11 @@ const APP_SETTINGS_PATH = '/app/settings';
 const DEVICE_CHALLENGE_PATH = '/auth/device/challenge';
 const PUSH_DEVICE_PATH = '/user/device/push';
 const TRUSTED_DEVICES_PATH = '/v2/user/2fa/trusted-devices';
+
+const PUSH_DEVICE_URL = /^[^?#]*\/user\/device\/push(?:[?#]|$)/;
+
+/** Whether the path of `url` ends with the push enrolment route. */
+export const isPushEnrolmentUrl = (url: string): boolean => PUSH_DEVICE_URL.test(url);
 
 const ERROR_STEP_UP_REQUIRED = 'error.2fa.push.step_up_required';
 const ERROR_METHOD_NOT_ENABLED = 'error.2fa.method.not_enabled';
@@ -17,12 +30,14 @@ const ERROR_DEVICE_ID_REQUIRED = 'error.device.id.required';
 const ERROR_DEVICE_KEY_REQUIRED = 'error.device.key.required';
 const ERROR_DEVICE_PROOF_INVALID = 'error.device.proof.invalid';
 const ERROR_DEVICE_KEY_REUSED = 'error.device.key.reused';
+const ERROR_DEVICE_DETACHED = 'error.device.is.detached';
 
 const CANNOT_ENROL_ERRORS = new Set([
   ERROR_DEVICE_ID_REQUIRED,
   ERROR_DEVICE_KEY_REQUIRED,
   ERROR_DEVICE_PROOF_INVALID,
   ERROR_DEVICE_KEY_REUSED,
+  ERROR_DEVICE_DETACHED,
 ]);
 
 const DEFAULT_STEP_UP_ACR = '2';
@@ -61,11 +76,15 @@ export type PushEnrolResult =
   /** `challenge` is the server's own, with a hosted session only: its factor list and its fresh sign-in mark count. */
   | { kind: 'step-up'; acrValues: string; maxAge: number; challenge?: UpgradeChallenge }
   | { kind: 'cannot-enrol' }
+  /** The app is not set up for this page, so trying again cannot help. */
+  | { kind: 'setup' }
   | { kind: 'not-enabled' }
   | { kind: 'email-required' }
   | { kind: 'subscription-invalid' }
   | { kind: 'device-limit' }
   | { kind: 'rate-limited' }
+  /** Cookie apps only: the access cookie has expired, so refresh the session and enrol again. */
+  | { kind: 'session-expired' }
   | { kind: 'failed' };
 
 const challengeOf = (answer: PushHttpAnswer) =>
@@ -86,6 +105,7 @@ const resultOf = (answer: PushHttpAnswer, hosted: boolean): PushEnrolResult => {
   if (hosted && challengeOf(answer)) return stepUpFrom(answer, hosted);
   const errorId = pushErrorId(answer);
   if (answer.status === 403 && errorId === ERROR_STEP_UP_REQUIRED) return stepUpFrom(answer, hosted);
+  if (setupErrorMessageFrom(answer.body.error)) return { kind: 'setup' };
   if (errorId && CANNOT_ENROL_ERRORS.has(errorId)) return { kind: 'cannot-enrol' };
   if (errorId === ERROR_METHOD_NOT_ENABLED || errorId === ERROR_NOT_CONFIGURED || answer.status === 501) {
     return { kind: 'not-enabled' };
@@ -112,7 +132,8 @@ const challengeFailure = (answer: PushHttpAnswer, hosted: boolean): PushEnrolRes
 /**
  * Registers this browser's push subscription for sign-in approvals: a one-use device challenge, a `push_enrol` proof over
  * it, then `PUT /user/device/push`. With a hosted session `check`, which must not throw, runs right before the PUT and can
- * refuse it. Never throws; every answer maps to a result.
+ * refuse it. In a cookie app's tab whose session has ended it sends nothing and fails. Never throws; every answer maps to
+ * a result.
  */
 export const enrolPush = async (
   passflow: Passflow,
@@ -121,6 +142,7 @@ export const enrolPush = async (
   sign: DeviceProofSigner,
   check: () => Promise<PushRefusal | undefined>,
 ): Promise<PushEnrolResult> => {
+  if (hasCookieSessionEnded(passflow)) return { kind: 'failed' };
   const hosted = passflow.hostedSession !== undefined;
   const challengeAnswer = await (hosted ? hostedPushRequest : pushRequest)(passflow, 'POST', DEVICE_CHALLENGE_PATH, {});
   const challenge = challengeAnswer.body.challenge;
@@ -141,6 +163,13 @@ export const enrolPush = async (
     const refusal = await check();
     if (refusal) return { kind: 'refused', ...refusal };
     return resultOf(await hostedPushRequest(passflow, 'PUT', PUSH_DEVICE_PATH, body), hosted);
+  }
+
+  if (passflow.getDeliveryMode() === TokenDeliveryMode.Cookie) {
+    if (hasCookieSessionEnded(passflow)) return { kind: 'failed' };
+    const answer = await pushRequest(passflow, 'PUT', PUSH_DEVICE_PATH, body, { 'X-Passflow-CSRF': '1' });
+    const result = resultOf(answer, hosted);
+    return answer.status === 401 && result.kind === 'failed' ? { kind: 'session-expired' } : result;
   }
 
   let accessToken: string | undefined;

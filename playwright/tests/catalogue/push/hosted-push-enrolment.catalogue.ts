@@ -25,7 +25,7 @@ catalogueEntry({
   family: 'push',
   description:
     'The hosted page that turns on sign-in approvals. A signed-out user signs in with a second factor first, comes back to the page and turns approvals on in this browser.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/push-approval#step-3-let-a-user-turn-approvals-on',
+  docs: 'https://docs.usepassflow.com/guides/authentication/push-approval#step-3-add-the-card-that-turns-approvals-on',
   config: {
     app: {
       two_factor_settings: {

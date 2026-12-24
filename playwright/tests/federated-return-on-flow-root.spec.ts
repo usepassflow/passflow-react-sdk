@@ -1,7 +1,7 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { appOrigin, jwt, tokens } from './email-verification.helpers';
+import { appOrigin, errorBody, jwt, tokens } from './email-verification.helpers';
 import { factorChallenge, factorPaths } from './enrollment-contract.helpers';
 
 // A sign-in that returns to the flow's root (/in-app, /cookie-login), which names no screen: the flow moves on to its
@@ -34,7 +34,7 @@ const tokenFragment = () =>
     id_token: signed({ type: 'id_token', email: EMAIL }),
   });
 
-const installServer = async (page: Page, options: { pkce: boolean }) => {
+const installServer = async (page: Page, options: { pkce: boolean; scopes?: string[] }) => {
   await page.route('**/.well-known/openid-configuration', (route) => route.fulfill({ json: { issuer: `${appOrigin}/` } }));
   await page.route('**/.well-known/jwks.json', (route) =>
     route.fulfill({
@@ -48,7 +48,7 @@ const installServer = async (page: Page, options: { pkce: boolean }) => {
         active: true,
         pkce_enabled: options.pkce,
         auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password' } }],
-        defaults: {},
+        defaults: { scopes: options.scopes },
       },
     }),
   );
@@ -138,6 +138,41 @@ for (const [name, slot, query, endpoint] of [
     });
   }
 }
+
+test('a federated return whose code is refused because the app is not set up says so, and Go back opens the form', async ({
+  page,
+}) => {
+  await installServer(page, { pkce: true });
+  await seedProofKey(page, 'passflow_federated_pkce');
+  await page.route('**/auth/pkce_exchange', (route) =>
+    route.fulfill({ status: 403, json: errorBody('error.api.origin.not.allowed', 'Operator detail', 403, '/auth/pkce_exchange') }),
+  );
+  await land(page, '/in-app?code=landing-code&user_state=state');
+  await expect(
+    page.getByText('This app is not set up correctly. Contact its administrator.', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('Operator detail')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /try again/i })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Go back', exact: true }).click();
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+});
+
+test("a federated return to a cookie app signs the user in, also when the app's scopes arrive first", async ({ page }) => {
+  await installServer(page, { pkce: true, scopes: ['openid', 'email', 'custom.read'] });
+  await seedProofKey(page, 'passflow_federated_pkce');
+  const settingsRead = page.waitForResponse('**/app/settings');
+  let exchanges = 0;
+  await page.route('**/auth/pkce_exchange', async (route) => {
+    exchanges += 1;
+    await settingsRead;
+    const { id_token, expires_in } = tokens();
+    await route.fulfill({ json: { token_delivery: 'cookie', cookies: ['access', 'refresh'], id_token, expires_in } });
+  });
+  await page.route('**/user/me', (route) => route.fulfill({ json: { id: 'email-code-test-user' } }));
+  await land(page, '/in-app?code=landing-code&user_state=state');
+  await expect(accountButton(page, 'mailbox@example.com')).toBeVisible();
+  expect(exchanges).toBe(1);
+});
 
 for (const path of ['/in-app', '/cookie-login']) {
   test(`an error answer to ${path} shows the error`, async ({ page }) => {

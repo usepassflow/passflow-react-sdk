@@ -168,7 +168,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   // On a page that judges the hosted session the error shows on the form instead.
   if (errorUrl && !judgesSession) {
     console.error('[passflow] sign-in redirect returned an error', { error: errorUrl, message: messageUrl });
-    throw new Error(authRedirectErrorFrom(errorUrl, messageUrl));
+    throw new Error(authRedirectErrorFrom(errorUrl));
   }
 
   const { get } = useUrlParams({ invite_token: '' });
@@ -224,7 +224,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   const providerStart = useFederatedStartError();
   // Google's own error, or at first the one the redirect to this page came back with.
   const [startError, setStartError] = useState<AuthUiError | null>(() =>
-    errorUrl ? { message: authRedirectErrorFrom(errorUrl, messageUrl), scope: 'form' } : null,
+    errorUrl ? { message: authRedirectErrorFrom(errorUrl), scope: 'form' } : null,
   );
 
   /** Starts every explicit sign-in action, from the screen or an agent tool. `false`: a sign-in is in progress. */

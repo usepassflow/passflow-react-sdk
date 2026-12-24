@@ -24,6 +24,8 @@ export type LoginButtonViewProps = {
   /** Read by assistive technology after the name while signed in, since clicking signs out. */
   signOutDescription?: string;
   appearance?: LoginButtonAppearance;
+  /** Why the last click failed, shown as an alert beside the button or the wrapped child. */
+  error?: string;
   /** The sign-in or sign-out. Not called when a wrapped child's own `onClick` calls `preventDefault()`. */
   onClick: () => void;
   /**
@@ -49,6 +51,7 @@ export const LoginButtonView: FC<LoginButtonViewProps> = ({
   label,
   signOutDescription = 'Sign out',
   appearance = 'passflow',
+  error,
   onClick,
   children,
 }) => {
@@ -57,10 +60,20 @@ export const LoginButtonView: FC<LoginButtonViewProps> = ({
   useShadcnTheme(buttonRef, appearance === 'shadcn' && !children);
 
   const busy = state === 'signing-out';
+  const alert = error ? (
+    <span
+      role='alert'
+      className={cn('passflow-login-button-error', {
+        'passflow-login-button-error--shadcn': appearance === 'shadcn',
+      })}
+    >
+      {error}
+    </span>
+  ) : null;
 
   if (children) {
     const own = (children.props as ClickableProps).onClick;
-    return cloneElement(children as ReactElement<ChildProps>, {
+    const child = cloneElement(children as ReactElement<ChildProps>, {
       // Some UI libraries call `onClick()` with no event; then there is nothing to have been prevented.
       onClick: (event?: MouseEvent<HTMLElement>) => {
         own?.(event);
@@ -69,6 +82,12 @@ export const LoginButtonView: FC<LoginButtonViewProps> = ({
       // Set only while busy, so an idle child keeps its own `disabled` and `aria-busy`.
       ...(busy ? { disabled: true, 'aria-busy': true } : {}),
     });
+    return (
+      <>
+        {child}
+        {alert}
+      </>
+    );
   }
 
   const signedIn = state !== 'signed-out';
@@ -90,6 +109,7 @@ export const LoginButtonView: FC<LoginButtonViewProps> = ({
         {label}
       </button>
       {signedIn ? <VisuallyHidden id={descriptionId}>{signOutDescription}</VisuallyHidden> : null}
+      {alert}
     </>
   );
 };

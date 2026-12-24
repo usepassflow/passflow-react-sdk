@@ -1,13 +1,13 @@
 import type { FC } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TwoFactorSetupForm } from '@/components/form/two-factor-setup';
-import { routes } from '@/context';
+import { routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useNavigation, usePassflow } from '@/hooks';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import type { SuccessAuthRedirect } from '@/types';
-import { TwoFactorLoopPrevention } from '@/utils';
+import { signInSearch, TwoFactorLoopPrevention } from '@/utils';
 
 import '@/styles/index.css';
 
@@ -24,7 +24,9 @@ const TwoFactorSetupFlowScreen: FC<TwoFactorSetupFlowProps> = ({
   const [shouldBlockRender, setShouldBlockRender] = useState(false);
   const { navigate } = useNavigation();
   const passflow = usePassflow();
+  const searchSource = useSearchSource();
   const leaveStep = useLeaveStep(signInPath);
+  const goToSignIn = useCallback(() => leaveStep(signInSearch(searchSource.read()) || undefined), [leaveStep, searchSource]);
   // A page that opens on the setup has no earlier screen to load the app's look.
   useAppSettings();
 
@@ -38,17 +40,17 @@ const TwoFactorSetupFlowScreen: FC<TwoFactorSetupFlowProps> = ({
       // Not in partial auth state - redirect to sign-in
       if (passflow.hostedSession) {
         // This exit cannot loop: the form shows whatever session is live. Nothing is counted in the browser's storage.
-        leaveStep();
+        goToSignIn();
       } else if (TwoFactorLoopPrevention.canRedirect()) {
         TwoFactorLoopPrevention.incrementRedirect();
-        leaveStep();
+        goToSignIn();
         setShouldBlockRender(true);
       } else {
         // Loop detected - let component handle gracefully
         setShouldBlockRender(false);
       }
     }
-  }, [passflow, leaveStep]);
+  }, [passflow, goToSignIn]);
 
   const handleSetupComplete = () => {
     // After setup is complete, redirect back to verify flow
@@ -59,7 +61,7 @@ const TwoFactorSetupFlowScreen: FC<TwoFactorSetupFlowProps> = ({
   const handleCancel = () => {
     // User cancelled setup - reset loop prevention and go back to sign-in
     if (!passflow.hostedSession) TwoFactorLoopPrevention.reset();
-    leaveStep();
+    goToSignIn();
   };
 
   // Don't render if we're redirecting

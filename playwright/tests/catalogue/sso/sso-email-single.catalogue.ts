@@ -18,7 +18,7 @@ catalogueEntry({
   family: 'sso',
   description:
     'The user chooses SSO and types a work email. One connection serves its domain, so the sign-in starts there at once, with no picker.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/saml-sign-in#let-users-start-from-their-email',
+  docs: 'https://docs.usepassflow.com/guides/authentication/saml-sign-in#start-the-sign-in-from-the-users-email',
   config: {
     app: { pkce_enabled: false, redirect_urls: ['<hosted sign-in page>'] },
     server: {

@@ -4,7 +4,8 @@ import type {
   PassflowValidationResponse,
 } from '@passflow/core';
 import { useCallback, useRef, useState } from 'react';
-import { passwordlessCompleteErrorMessage } from '@/utils';
+import { passwordlessCompleteErrorMessage, readEmailVerificationStep } from '@/utils';
+import { lacksSession } from '@/utils/lacks-session';
 import { usePassflow } from './use-passflow';
 
 export type UsePasswordlessCompleteProps = () => {
@@ -43,7 +44,11 @@ export const usePasswordlessComplete: UsePasswordlessCompleteProps = () => {
       setErrorMessage('');
 
       try {
-        return await passflow.passwordlessSignInComplete(payload, options);
+        const answer = await passflow.passwordlessSignInComplete(payload, options);
+        if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
+        // No screen using this hook routes an emailed-code step.
+        if (readEmailVerificationStep(answer) !== null) throw new Error('Unexpected email verification step');
+        return answer;
       } catch (error) {
         console.error('[passflow] passwordless verification failed', error);
         setIsError(true);

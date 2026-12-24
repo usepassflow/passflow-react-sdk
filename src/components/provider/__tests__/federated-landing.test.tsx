@@ -1,8 +1,8 @@
-import { Passflow, PassflowEvent } from '@passflow/core';
+import { Passflow, PassflowEvent, TokenDeliveryMode } from '@passflow/core';
 import { act, screen, waitFor } from '@testing-library/react';
 import { useContext, useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PassflowContext, type PassflowContextType } from '@/context';
+import { NavigationContext, PassflowContext, type PassflowContextType } from '@/context';
 import { useAuth, usePassflow, useSessionExpired, useUser } from '@/hooks';
 import {
   appId,
@@ -167,7 +167,7 @@ const ContextProbe = () => {
 describe('SDK-mode landing (authorization code with state)', () => {
   const sdkLanding = `?code=oidc-code&state=sign-in-state&appid=${appId}`;
 
-  it('signs in on the instance that survives a replacement during the token call', async () => {
+  it('keeps its instance during the token call and applies new scopes after it', async () => {
     network = installLandingEnvironment({ search: sdkLanding });
     writeOidcSlot({ state: 'sign-in-state' });
     const token = deferred<HttpReply>();
@@ -181,7 +181,7 @@ describe('SDK-mode landing (authorization code with state)', () => {
     await act(async () => {
       context!.dispatch({ type: 'SET_PASSFLOW_STATE', payload: { scopes: ['openid', 'email', 'id'] } });
     });
-    expect(observed.current).not.toBe(first);
+    expect(observed.current).toBe(first);
 
     const response = authTokens();
     await act(async () => {
@@ -189,10 +189,9 @@ describe('SDK-mode landing (authorization code with state)', () => {
     });
 
     await waitFor(() => expect(observed.outcome).toBe('signed-in'));
-    await waitFor(async () => {
-      expect(observed.current!.isAuthenticated()).toBe(true);
-      expect((await observed.current!.getTokens(false))?.access_token).toBe(response.access_token);
-    });
+    expect(observed.current).not.toBe(first);
+    expect(observed.current!.isAuthenticated()).toBe(true);
+    expect((await observed.current!.getTokens(false))?.access_token).toBe(response.access_token);
     expect(sessionStorage.getItem(oidcSlotKey)).toBeNull();
     expect(new URLSearchParams(window.location.search).has('code')).toBe(false);
     expect(new URLSearchParams(window.location.search).has('state')).toBe(false);
@@ -310,6 +309,95 @@ describe('REQ-20 no explicit redirect target does not depend on appSettings rend
   });
 });
 
+describe('a federated landing whose scopes arrive during the exchange', () => {
+  const land = async (answer: Record<string, unknown>) => {
+    network = installLandingEnvironment();
+    network.endpoints.set('/user/me', { data: { id: 'federated-test-user' } });
+    writeSlot();
+    const observed = makeObserved();
+    renderLanding({ observed, children: <ContextProbe /> });
+    await network.releaseSettings();
+    await waitFor(() => expect(network!.requests.some((request) => request.path === '/auth/pkce_exchange')).toBe(true));
+    const first = observed.current;
+    await act(async () => {
+      context!.dispatch({ type: 'SET_PASSFLOW_STATE', payload: { scopes: ['openid', 'email', 'id'] } });
+    });
+    expect(observed.current).toBe(first);
+    await network.releaseExchange(answer);
+    await waitFor(() => expect(observed.outcome).toBeDefined());
+    expect(observed.current).not.toBe(first);
+    return observed;
+  };
+
+  it('signs in on the new instance in a cookie app, and goes on once', async () => {
+    const { id_token, expires_in } = authTokens();
+    const observed = await land({ token_delivery: 'cookie', cookies: ['access', 'refresh'], id_token, expires_in });
+    expect(observed.outcome).toBe('signed-in');
+    expect(observed.current!.getDeliveryMode()).toBe(TokenDeliveryMode.Cookie);
+    expect(observed.current!.isAuthenticated()).toBe(true);
+    await waitFor(() => expect(network!.forwards).toEqual([target]));
+  });
+
+  it('signs in on the new instance in a JSON app, and a later sign-out is not a failed landing', async () => {
+    const observed = await land(authTokens());
+    expect(observed.outcome).toBe('signed-in');
+    expect(observed.current!.isAuthenticated()).toBe(true);
+    await waitFor(() => expect(network!.forwards).toEqual([target]));
+    act(() => observed.current!.reset());
+    expect(observed.current!.isAuthenticated()).toBe(false);
+    expect(observed.outcome).toBe('signed-in');
+  });
+});
+
+describe('a landing that leaves no one signed in', () => {
+  // A JSON app is signed in by its access token.
+  const { id_token } = authTokens();
+
+  it('fails a federated return and goes nowhere', async () => {
+    network = installLandingEnvironment();
+    writeSlot();
+    const observed = makeObserved();
+    renderLanding({ observed, flow: false });
+    await network.releaseSettings();
+    await network.releaseExchange({ id_token });
+    await waitFor(() => expect(observed.outcome).toBe('failed'));
+    expect(network.forwards).toEqual([]);
+    expect(localStorage.getItem(`passflow_last_sign_in_method_${appId}`)).toBeNull();
+  });
+
+  it('shows a hosted return as failed and does not go back to the start page', async () => {
+    network = installLandingEnvironment({ pathname: '/', search: '?code=oidc-code&state=sign-in-state' });
+    writeOidcSlot({ state: 'sign-in-state' });
+    sessionStorage.setItem('passflow_return_to', '/account');
+    network.endpoints.set('/oidc/token', { data: { access_token: jwt({ type: 'access', exp: 1 }), token_type: 'Bearer' } });
+    const observed = makeObserved();
+    renderLanding({ observed, flow: false });
+    await network.releaseSettings();
+    await waitFor(() => expect(screen.getByTestId('sign-in-return-failed')).toBeTruthy());
+    expect(observed.navigations).toEqual([]);
+  });
+});
+
+describe('the error text of a refused landing', () => {
+  it.each([
+    ['error.api.origin.not.allowed', 'This app is not set up correctly. Contact its administrator.'],
+    ['error.pkce.exchange', undefined],
+  ])('%s', async (id, text) => {
+    network = installLandingEnvironment();
+    writeSlot();
+    let shown: string | undefined = 'not read';
+    const ErrorProbe = () => {
+      const { federatedLandingOutcome, federatedLandingError } = useContext(NavigationContext);
+      if (federatedLandingOutcome === 'failed') shown = federatedLandingError;
+      return null;
+    };
+    renderLanding({ observed: makeObserved(), flow: false, children: <ErrorProbe /> });
+    await network.releaseSettings();
+    await network.releaseExchange({ error: { id, message: 'Operator detail', status: 403, location: '', time: '' } }, 403);
+    await waitFor(() => expect(shown).toBe(text));
+  });
+});
+
 let events: PassflowEvent[] = [];
 const onSessionExpired = vi.fn();
 afterEach(() => {
@@ -393,8 +481,8 @@ describe('a page brought to the foreground', () => {
   });
 });
 
-describe('a hosted sign-in replayed to an instance that replaced the first one', () => {
-  // A previous session with a refresh token is stored; the instance is replaced while the token call runs.
+describe('a hosted sign-in whose instance is replaced once it ended', () => {
+  // A previous session with a refresh token is stored; new scopes arrive while the token call runs.
   async function land(response: Record<string, unknown>) {
     network = installLandingEnvironment({ search: `?code=oidc-code&state=sign-in-state&appid=${appId}` });
     newInstance().setTokens(authTokens());
@@ -409,11 +497,12 @@ describe('a hosted sign-in replayed to an instance that replaced the first one',
     await act(async () => {
       context!.dispatch({ type: 'SET_PASSFLOW_STATE', payload: { scopes: ['openid', 'email', 'id'] } });
     });
-    expect(observed.current).not.toBe(first);
+    expect(observed.current).toBe(first);
     await act(async () => {
       token.resolve({ data: response });
     });
     await waitFor(() => expect(observed.outcome).toBe('signed-in'));
+    expect(observed.current).not.toBe(first);
     return observed.current!;
   }
 

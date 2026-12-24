@@ -30,6 +30,9 @@ export type BankLockFailure =
   | { kind: 'unsupported' }
   | { kind: 'error'; id: string | null; status: number | null };
 
+/** A key can be added on the Passflow page only. Core exports no constant for it. */
+const KEY_HOSTED_ONLY_ERROR_ID = 'error.banklock.key.hosted_only';
+
 /** What core's bank-lock service throws when the authenticator gives it nothing. */
 const CEREMONY_MESSAGES: ReadonlySet<string> = new Set([
   'Security key signature was not completed',
@@ -59,7 +62,7 @@ export const bankLockFailureFrom = (error: unknown, isHosted = false): BankLockF
 
   const id = serverErrorIdFrom(error);
   if (id === BANK_LOCK_NOT_CONFIGURED_ERROR_ID) return { kind: 'not_configured' };
-  if (id === BANK_LOCK_ORIGIN_NOT_ALLOWED_ERROR_ID) return { kind: 'origin' };
+  if (id === BANK_LOCK_ORIGIN_NOT_ALLOWED_ERROR_ID || id === KEY_HOSTED_ONLY_ERROR_ID) return { kind: 'origin' };
   if (isCeremonyFailure(error)) return { kind: 'ceremony' };
   if (error instanceof Error && error.message === UNSUPPORTED_MESSAGE) return { kind: 'unsupported' };
 

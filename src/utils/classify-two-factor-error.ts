@@ -3,6 +3,7 @@ import type { TwoFactorError, TwoFactorErrorType, TwoFactorRefusedChallenge } fr
 import {
   enrollmentFailureFrom,
   serverErrorIdFrom,
+  setupErrorMessageFrom,
   twoFactorCodeExpiredMessage,
   twoFactorNotEnabledMessage,
   twoFactorRateLimitedMessage,
@@ -69,7 +70,7 @@ export function classifyTwoFactorError(error: unknown): TwoFactorError {
   const type = challenge && (known === 'generic' || known === 'rate_limited') ? 'send_refused' : known;
   const classified: TwoFactorError = {
     type,
-    message: (error as Error | null)?.message || twoFactorTryAgainMessage,
+    message: setupErrorMessageFrom(error) ?? ((error as Error | null)?.message || twoFactorTryAgainMessage),
     isRecoverable: type !== 'not_enabled',
   };
   if (type === 'send_limited') {

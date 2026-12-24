@@ -25,7 +25,7 @@ catalogueEntry({
   family: 'protection',
   description:
     "A signed-in user does something the app's API protects more strongly. The API asks for a second factor, the SDK opens its dialog, and after the code it raises the session and repeats the request.",
-  docs: 'https://docs.usepassflow.com/guides/authentication/step-up#step-3-let-the-react-sdk-do-it',
+  docs: 'https://docs.usepassflow.com/guides/authentication/step-up#step-3-turn-on-step-up-in-the-react-sdk',
   config: {
     props: {
       PassflowProvider: { appId: '<app-id>', backend: '/api', upgrade: { interceptFetch: true }, parseQueryParams: false },

@@ -176,21 +176,18 @@ for (const flow of ['signup', 'signin'] as const) {
   });
 
   for (const listed of [true, false]) {
-    test(`REQ-12 ${flow}: federated ${listed ? 'allow-listed message stays localized' : 'unknown error hides raw message'}`, async ({ page }) => {
+    test(`REQ-12 ${flow}: federated ${listed ? 'known error has its own text' : 'unknown error has the generic text'}, never the message in the address`, async ({ page }) => {
       const message = 'Le fournisseur ne confirme pas cette adresse.';
       const query = new URLSearchParams({
         error: listed ? 'error.registration.email.not_verified_by_provider' : 'error.federated.app.redirect.not.allowed',
         message,
       });
       await page.goto(`${appOrigin}/web/${flow}?${query}`);
-      if (listed) {
-        await expect(page.getByText(message, { exact: true })).toBeVisible();
-      } else {
-        await expect(page.getByText(message, { exact: true })).toHaveCount(0);
-        await expect(page.getByText("We couldn't continue this authentication request. Return to the app and try again.", {
-          exact: true,
-        })).toBeVisible();
-      }
+      const text = listed
+        ? "Your sign-in provider hasn't verified your email address. Verify it there, then try again."
+        : "We couldn't continue this authentication request. Return to the app and try again.";
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+      await expect(page.getByText(message, { exact: true })).toHaveCount(0);
     });
   }
 }

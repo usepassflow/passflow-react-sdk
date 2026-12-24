@@ -1,4 +1,4 @@
-import { type Passflow, PassflowEvent, type PassflowSubscriber } from '@passflow/core';
+import { type Passflow, PassflowEvent, type PassflowSubscriber, TokenDeliveryMode } from '@passflow/core';
 import { useEffect, useState } from 'react';
 import { type AuthLevel, authLevelFromAcr } from '@/components/ui/auth-level-badge/auth-level';
 import { useHydrated } from './use-hydrated';
@@ -8,6 +8,7 @@ const LEVEL_EVENTS = [
   PassflowEvent.SignIn,
   PassflowEvent.Register,
   PassflowEvent.Refresh,
+  PassflowEvent.SessionRestored,
   PassflowEvent.SignOut,
   PassflowEvent.SessionExpired,
   PassflowEvent.HostedSessionChanged,
@@ -16,11 +17,16 @@ const LEVEL_EVENTS = [
 const NONE = authLevelFromAcr(undefined);
 
 /** The sign-in strength of the stored session. None when no one is signed in or the token says nothing usable. */
-export const readAuthLevel = (passflow: Pick<Passflow, 'isAuthenticated' | 'getParsedTokens' | 'hostedSession'>): AuthLevel => {
+export const readAuthLevel = (
+  passflow: Pick<Passflow, 'isAuthenticated' | 'getParsedTokens' | 'hostedSession'> &
+    Partial<Pick<Passflow, 'getDeliveryMode'>>,
+): AuthLevel => {
   const hosted = passflow.hostedSession?.state;
   if (hosted?.status === 'signed-in') return authLevelFromAcr(hosted.session.acr);
   // The parsed token carries the whole payload; the claim is read even though the token type does not declare it.
-  const token = passflow.isAuthenticated() ? passflow.getParsedTokens()?.access_token : undefined;
+  const tokens = passflow.isAuthenticated() ? passflow.getParsedTokens() : undefined;
+  // A cookie app has no access token in the page.
+  const token = passflow.getDeliveryMode?.() === TokenDeliveryMode.Cookie ? tokens?.id_token : tokens?.access_token;
   return authLevelFromAcr((token as { acr?: unknown } | undefined)?.acr);
 };
 

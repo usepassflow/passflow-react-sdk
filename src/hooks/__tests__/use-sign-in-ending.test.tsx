@@ -39,6 +39,7 @@ const storedTokens = () => ({ access_token: 'access123', refresh_token: 'refresh
 const makePassflow = () => ({
   getAppSettings: vi.fn(),
   checkRedirectUrl: vi.fn(async (target: string) => target),
+  getDeliveryMode: () => 'json_body',
   getTokens: vi.fn(async () => storedTokens()),
   passwordlessSignInComplete: vi.fn(),
   isTwoFactorVerificationRequired: vi.fn(() => false),
@@ -230,6 +231,23 @@ describe('useSignInEnding to an external target', () => {
     expect(forwards[0].startsWith(`${APP_DEFAULT}#`)).toBe(true);
     expect(passflow.checkRedirectUrl).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['check of a requested target', 'checkRedirectUrl', REQUESTED, null],
+    ['settings read before leaving', 'getAppSettings', null, APP_DEFAULT],
+  ] as const)(
+    'a %s refused with a setup error ends in setup, and nothing is sent',
+    async (_case, call, requested, appDefault) => {
+      sdk();
+      passflow[call].mockRejectedValue({ id: 'error.api.origin.not.allowed', message: 'Operator detail', status: 403 });
+      const { result } = renderEnding();
+
+      await act(() => result.current.finishSignIn(requested, appDefault));
+
+      expect(result.current.ending).toBe('setup');
+      expect(forwards).toEqual([]);
+    },
+  );
 
   it('an OIDC parent redirect already under way: nothing', async () => {
     parent.followed = true;

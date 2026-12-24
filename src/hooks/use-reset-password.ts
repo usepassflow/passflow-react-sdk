@@ -1,6 +1,7 @@
 import { useCallback, useContext, useState } from 'react';
 import { PassflowContext } from '@/context';
 import { isPasswordSavedRateLimit, newPasswordErrorMessage, redirectOf } from '@/utils';
+import { lacksSession } from '@/utils/lacks-session';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
 
@@ -42,6 +43,7 @@ export const useResetPassword: UseResetPasswordProps = () => {
         const answer = resetToken
           ? await passflow.resetPassword(newPassword, undefined, resetToken)
           : await passflow.resetPassword(newPassword);
+        if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
         // Kept for the end of this sign-in, which may still owe a code or a second factor.
         if (issuedAddress) issuedAddress.current = answer.redirect_url || redirectOf(resetToken);
         return !emailCode.enter(answer);

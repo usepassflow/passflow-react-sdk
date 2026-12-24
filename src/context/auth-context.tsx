@@ -30,7 +30,10 @@ export type AuthContextValue = {
    * output that calls this during render differs between the server and the browser.
    */
   isAuthenticated: () => boolean;
-  /** Whether a user is signed in. Updates on sign-in, sign-up, sign-out and session expiry, so a component can render on it. */
+  /**
+   * Whether a user is signed in. Updates on sign-in, sign-up, token refresh, a restored session, sign-out and session
+   * expiry, so a component can render on it.
+   */
   isSignedIn: boolean;
   /**
    * Signs the user out. After a hosted sign-in core then leaves the page for the hosted login's sign-out, which ends
@@ -84,8 +87,12 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
           const reason = (payload as { reason?: SessionExpiredReason })?.reason ?? 'refresh_failed';
           setIsSessionExpired(true);
           onSessionExpired?.(reason);
-        } else if (eventType === PassflowEvent.SignIn || eventType === PassflowEvent.Register) {
-          // Reset session expired state on successful auth
+        } else if (
+          eventType === PassflowEvent.SignIn ||
+          eventType === PassflowEvent.Register ||
+          eventType === PassflowEvent.SessionRestored
+        ) {
+          // Reset session expired state once there is a session again
           setIsSessionExpired(false);
         }
       },
@@ -95,6 +102,8 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
       PassflowEvent.SessionExpired,
       PassflowEvent.SignIn,
       PassflowEvent.Register,
+      PassflowEvent.Refresh,
+      PassflowEvent.SessionRestored,
       PassflowEvent.SignOut,
       PassflowEvent.TokenCacheExpired,
     ]);

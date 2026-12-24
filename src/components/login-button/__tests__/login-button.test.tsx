@@ -4,6 +4,7 @@ import type { MouseEvent, ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/context/auth-context';
 import { initialState, PassflowContext, type PassflowContextType } from '@/context/passflow-context';
+import { setupErrorMessage, signOutFailedMessage } from '@/utils/auth-error';
 import { LoginButton } from '..';
 
 const token = (claims: { sub: string; email?: string }) => ({
@@ -397,5 +398,67 @@ describe('LoginButton busy state for children', () => {
     const last = seenProps.at(-1) ?? {};
     expect('disabled' in last).toBe(false);
     expect('aria-busy' in last).toBe(false);
+  });
+});
+
+describe('LoginButton with a refused action', () => {
+  const setupError = () => Object.assign(new Error('Internal diagnostics'), { code: 'COOKIE_DELIVERY_NOT_SUPPORTED' });
+
+  it('shows the setup text for a sign-in refused with a setup error, until the next click', async () => {
+    const session = createSession(false);
+    const { container } = renderWith(session, <LoginButton />);
+    const before = container.innerHTML;
+    session.passflow.authRedirect.mockRejectedValueOnce(setupError());
+
+    await click('Sign in');
+    expect(screen.getByRole('alert')).toHaveTextContent(setupErrorMessage);
+
+    await click('Sign in');
+    expect(container.innerHTML).toBe(before);
+  });
+
+  it('shows nothing for any other failed sign-in start', async () => {
+    const session = createSession(false);
+    const { container } = renderWith(session, <LoginButton />);
+    const before = container.innerHTML;
+    session.passflow.authRedirect.mockRejectedValueOnce(new Error('Internal diagnostics'));
+
+    await click('Sign in');
+    expect(container.innerHTML).toBe(before);
+  });
+
+  it('gives a function child the error text, and none before', async () => {
+    const session = createSession(true);
+    const errors: (string | undefined)[] = [];
+    session.passflow.logOut.mockRejectedValueOnce(new Error('Internal diagnostics'));
+    renderWith(
+      session,
+      <LoginButton>
+        {({ error, label }) => {
+          errors.push(error);
+          return <button type='button'>{label}</button>;
+        }}
+      </LoginButton>,
+    );
+    expect(errors.at(-1)).toBeUndefined();
+
+    await click('jane@example.com');
+    expect(errors.at(-1)).toBe(signOutFailedMessage);
+    expect(screen.getByRole('alert')).toHaveTextContent(signOutFailedMessage);
+  });
+
+  it.each([
+    ['a wrapped child', 'Account', true],
+    ['its own button', 'jane@example.com', false],
+  ])('keeps the same element when the error appears: %s', async (_name, name, wrapped) => {
+    const session = createSession(true);
+    session.passflow.logOut.mockRejectedValueOnce(new Error('Internal diagnostics'));
+    renderWith(session, <LoginButton>{wrapped ? <button type='button'>{name}</button> : undefined}</LoginButton>);
+    const button = screen.getByRole('button', { name });
+
+    await click(name);
+    expect(screen.getByRole('alert')).toHaveTextContent(signOutFailedMessage);
+    expect(screen.getByRole('button', { name })).toBe(button);
+    expect(button).toBeEnabled();
   });
 });

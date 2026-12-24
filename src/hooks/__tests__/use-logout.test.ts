@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setupErrorMessage } from '@/utils/auth-error';
 import { useLogout } from '../use-logout';
 
 // Mock the usePassflow hook
@@ -55,8 +56,47 @@ describe('useLogout', () => {
     expect(logoutResult).toBe(false);
     expect(result.current.isError).toBe(true);
     expect(result.current.error).toBe(errorMessage);
-    // Note: The hook doesn't set isLoading to false in the error case (a potential bug)
-    expect(result.current.isLoading).toBe(true);
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  it('shows the setup text for a setup error', async () => {
+    mockPassflow.logOut.mockRejectedValue(
+      Object.assign(new Error('origin not allowed'), { id: 'error.api.origin.not.allowed', status: 403 }),
+    );
+    const { result } = renderHook(() => useLogout());
+
+    await act(async () => {
+      await result.current.fetch();
+    });
+
+    expect(result.current.error).toBe(setupErrorMessage);
+  });
+
+  it('clears the last failure when the next call starts, and stays clear after it succeeds', async () => {
+    mockPassflow.logOut.mockRejectedValueOnce(new Error('Failed to log out'));
+    const { result } = renderHook(() => useLogout());
+    await act(async () => {
+      await result.current.fetch();
+    });
+    expect(result.current.isError).toBe(true);
+
+    let finish: () => void = () => undefined;
+    mockPassflow.logOut.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    let pending: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      pending = result.current.fetch();
+    });
+    expect(result.current).toMatchObject({ isLoading: true, isError: false, error: '' });
+
+    await act(async () => {
+      finish();
+      expect(await pending).toBe(true);
+    });
+    expect(result.current).toMatchObject({ isLoading: false, isError: false, error: '' });
   });
 
   it('should set loading state during logout', async () => {

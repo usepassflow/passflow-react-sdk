@@ -20,6 +20,70 @@ All notable changes to `@passflow/react` are documented in this file.
 - **`FieldPhone` takes a whole number that is pasted or filled in at once.** With a leading `+` it picks the country. Without one, only a number of the selected country works.
 - **`FieldPhone` calls your `onPaste` first,** and leaves the field alone when you prevent the default. `onChange` always gets a real event.
 
+## [0.61.0-rc.8] - 2026-12-24
+
+Needs `@passflow/core` 0.56.0-rc.9 or later 0.56 versions.
+
+Needs a Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings, also for JSON apps: without the ID token, `useUser()` has no email there.
+
+### Changed
+
+- **An app now picks up later 0.56 versions of `@passflow/core` without upgrading `@passflow/react`.** The dependency is `^0.56.0-rc.9` instead of an exact version.
+- **From core, cookie apps only: when another user signs in in another tab, this tab signs out.** `SessionExpired` comes with reason `identity_changed`. `logout()` in this tab then ends only this tab, not the other user's session.
+- **From core, cookie apps only: in a tab whose session has ended, the client's signed-in calls and the requests through `withAuth`, `attachAuth` and `createClient` send nothing.** They fail with 401 `error.api.request.token.invalid` until a new sign-in in that tab, and so does `setTokens()` without an `id_token`. `withAuth`, `attachAuth` and `createClient` still send a request with its own `Authorization` header or to an origin that is not listed. They also send, without the session, when nobody has signed in or after an ordinary sign-out, until a user signs in in another tab.
+- **In a cookie app the step-up dialog says "This app is not set up correctly. Contact its administrator."** when only a new sign-in can meet the step-up, or the user clicks **Sign in again**, and no `PassflowFlow` is mounted. Hosted sign-in does not work there yet. Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.
+
+### Fixed
+
+- **A request that fails after a passed step-up shows its own error.** When the server refused the repeated request, or it got no answer, the dialog stayed open and said "Verification could not be completed". Now the dialog closes, the caller gets the request's error, and `useUpgrade().status` is `idle`. For example, the bank-lock keys page shows why a key was not added.
+- **Cookie apps: "Turn on" on the sign-in approvals card asks and sends nothing in a tab whose session has ended.** When another user had signed in in another tab, it could turn approvals on for that user. Now the browser does not ask for notification permission, and the card says "We couldn't turn on sign-in approvals."
+- **The step-up dialog closes when the session ends in its tab.** Before, it stayed open and asked for a code, for example when another user had signed in in another tab of a cookie app. In a cookie app it also does not open after that: a step-up that starts later settles as cancelled: `elevate()` gives `null`, and a request gets its own answer or error.
+
+## [0.61.0-rc.6] - 2026-12-24
+
+Needs `@passflow/core` 0.56.0-rc.5 (pinned exactly).
+
+Needs a Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings, also for JSON apps: without the ID token, `useUser()` has no email there.
+
+This release supports cookie apps: the server keeps the access and refresh tokens in HttpOnly cookies, and the page has only the ID token. Hosted sign-in does not work for them yet. See "Cookie apps" in the README.
+
+### Breaking
+
+- **An error in the address after a redirect shows a fixed text for its id, in English.** The `message` in the address is never shown, because anyone can write it into a link. An id without a text of its own shows the general redirect error. Errors in an API answer still show the server's text for the same ids as before.
+- **`useSignInEnding` has a new ending, `setup`.** A `switch` over the endings with no default needs a case for it. It means that the app is not set up for this page, so the screen has no "Try again".
+- **From core, cookie apps only: hosted sign-in is refused** with `COOKIE_DELIVERY_NOT_SUPPORTED`. `LoginButton`, `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. Use `PassflowFlow` or `SignIn`.
+- **From core, cookie apps only: a sign-out that the server refuses or that cannot reach it fails.** `useAuth().logout()` rejects, `useLogout().fetch()` resolves `false`, and the user stays signed in.
+
+### Added
+
+- **`LoginButton` shows an alert when a sign-out fails:** "We couldn't sign you out. Try again." It stays until the next click, or until the user signs in or out. A function child gets the same text as `error`, and `LoginButtonView` takes an `error` prop.
+- **A setup error has one text: "This app is not set up correctly. Contact its administrator."** It shows for `error.api.app.cookie.requires.pkce`, `error.api.origin.not.allowed` and `COOKIE_DELIVERY_NOT_SUPPORTED`, in every app: on the sign-in screens, in the step-up dialog, on the sign-in approvals card and in `LoginButton`. Before, the person saw a general "Try again" text or the raw message.
+
+### Changed
+
+- **`isSignedIn` also follows token refreshes and restored sessions.** After an outage, a signed-in person could show as signed out until the next sign-in. `useUser`, `useMembership` and `useAuthLevel` follow a restored session too, and it clears `isSessionExpired`.
+- **Settings that arrive while a federated or hosted sign-in comes back apply after it ends (without `hostedSession`).** The client from `usePassflow()` stays the same until then. If that client is not signed in afterwards, the return counts as failed and the page goes nowhere.
+- **When a step-up needs a new sign-in and the hosted sign-in is refused with a setup error, the dialog says so.** Before, nothing happened on the screen.
+- From core: `withAuth`, `attachAuth` and `createClient` resolve a relative address with the page's `<base href>`. The request that saves a new password goes with credentials.
+
+### Fixed
+
+- **`useLogout` ends its loading state after a failed sign-out.** `isLoading` stayed `true`, and `isError` stayed set after a later success.
+- **Cancel in the second-factor setup keeps the rest of the URL.** So does the address button on the manual code screen, without the old `email`, `phone` and `username`. Before, both dropped all of it.
+- **The bank-lock keys page says "Add the key on the Passflow page."** when the server takes new keys only there (`error.banklock.key.hosted_only`). Before, it showed a general error.
+- **Opening the second-factor setup with no sign-in pending goes to sign-in inside the app, once.** Before, it could also load the page twice.
+- **Turning on sign-in approvals in an app with `interceptFetch` no longer signs the user out after the extra verification.**
+- **`usePasswordlessComplete` fails when the answer asks for an emailed code,** because no screen that uses it can ask for one. Before, it counted as signed in.
+
+In cookie apps only:
+
+- **A signed-in person who opens an invitation sees the join screen,** not the sign-in form.
+- **`useAuthLevel` and `readAuthLevel` read the level from the ID token.** It was always None.
+- **Sign-in approvals can be turned on.** The card registers the browser with the session cookie. If that cookie has expired, it refreshes the session once and tries again.
+- **`SignOutFlow` with `passflow` asks the server to end the app's session before the hosted one.** If the first fails, the hosted session stays. `SignOutFlow` still does not work in a cookie app: use `LoginButton` or `useAuth().logout()`.
+- **A sign-in answer with no cookies and no next step is an error on the same screen.** Before, it counted as signed in.
+- **The address opened after a sign-in never carries the ID token.**
+
 ## [0.61.0-rc.5] - 2026-12-24
 
 Needs `@passflow/core` 0.56.0-rc.4 (pinned exactly).

@@ -72,6 +72,14 @@ describe('useUser', () => {
     expect(shown()).toEqual({ id: 'user-1', email: 'embedded@example.com', phone: '+15550100' });
   });
 
+  it('shows the user once a session check that failed before succeeds', () => {
+    const session = createSession();
+    renderUser(session);
+    expect(shown().id).toBe('none');
+    act(() => session.change({ access_token: token({}), id_token: token({ sub: 'user-1' }) }, PassflowEvent.SessionRestored));
+    expect(shown().id).toBe('user-1');
+  });
+
   it('REQ-3 never takes profile claims from the access token', () => {
     renderUser(
       createSession({

@@ -119,13 +119,14 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
   // Sign-in and sign-up both lead here. A code screen opened directly has no form behind it.
-  const onClickNavigateBack = () => {
-    if (context?.hosted?.pageSession) {
-      leaveStep();
-      return;
-    }
-    navigate({ to: signInPath ?? signUpPath, search: freshSignInSearch(searchSource.read()), backToForm: true });
-  };
+  const onClickNavigateBack = () =>
+    context?.hosted?.pageSession
+      ? leaveStep()
+      : navigate({
+          to: signInPath ?? signUpPath,
+          search: freshSignInSearch(searchSource.read()) || undefined,
+          backToForm: true,
+        });
 
   return (
     <Wrapper

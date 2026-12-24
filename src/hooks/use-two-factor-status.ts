@@ -1,5 +1,6 @@
 import type { TwoFactorStatusResponse } from '@passflow/core';
 import { useCallback, useState } from 'react';
+import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
@@ -31,8 +32,7 @@ export const useTwoFactorStatus: UseTwoFactorStatusProps = () => {
       return response;
     } catch (e) {
       setIsError(true);
-      const error = e as Error;
-      setErrorMessage(error.message);
+      setErrorMessage(setupErrorMessageFrom(e) ?? (e as Error).message);
       return null;
     } finally {
       setIsLoading(false);

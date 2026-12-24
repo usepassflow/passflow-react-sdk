@@ -1,5 +1,7 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { appOrigin, errorBody, jwt, password } from './email-verification.helpers';
+import appSettings from './responses/app-settings-default.json';
 import { waitForStoryRendered } from './storybook.helpers';
 
 const storybookUrl = process.env.STORYBOOK_URL ?? 'http://localhost:6107';
@@ -96,6 +98,20 @@ test('LoginButton · every state has its name and its state', async ({ page }) =
     await expect.soft(button).toHaveAttribute('aria-busy', 'true');
     await expect.soft(button).toHaveClass('app-button');
     await expect.soft(button).toHaveAttribute('data-variant', 'ghost');
+  });
+
+  for (const [name, label] of [
+    ['SignOutFailed', 'jane@example.com'],
+    ['WrappedChildSignOutFailed', 'Continue with Passflow'],
+  ] as const) {
+    await test.step(`${name} shows the error as an alert beside an enabled button`, async () => {
+      await expect.soft(state(name).getByRole('button', { name: label, exact: true })).toBeEnabled();
+      await expect.soft(state(name).getByRole('alert')).toHaveText("We couldn't sign you out. Try again.");
+    });
+  }
+
+  await test.step('No other state has an alert', async () => {
+    await expect.soft(page.getByRole('alert')).toHaveCount(2);
   });
 
   for (const name of ['ShadcnHslTriplet', 'ShadcnOklchHex', 'ShadcnMissingVariables']) {
@@ -197,5 +213,85 @@ test.describe('LoginButton appearance="shadcn" follows a theme switch', () => {
     expect(dark.backgroundColor).not.toBe(light.backgroundColor);
     expect(dark.color).not.toBe(light.color);
     await expectColours(button, { backgroundColor: dark.backgroundColor, color: dark.color });
+  });
+});
+
+test.describe('LoginButton in a cookie app whose sign-out or sign-in is refused', () => {
+  const failed = "We couldn't sign you out. Try again.";
+
+  const openApp = async (page: Page, search = '') => {
+    await page.route('**/app/settings', (route) =>
+      route.fulfill({ json: { ...appSettings, pkce_enabled: true, token_delivery: 'cookie', defaults: { redirect: `${appOrigin}/in-app` } } }));
+    await page.route('**/auth/login', (route) => route.fulfill({
+      json: {
+        token_delivery: 'cookie',
+        cookies: ['access', 'refresh'],
+        id_token: jwt({ type: 'id_token', email: 'mailbox@example.com' }),
+        expires_in: 3600,
+      },
+    }));
+    await page.goto(`${appOrigin}/in-app${search}`);
+  };
+
+  const signIn = async (page: Page) => {
+    await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'mailbox@example.com', exact: true })).toBeVisible();
+  };
+
+  const serverText = 'Do not expose server diagnostics';
+  const refusals: [string, (route: Route) => Promise<void>, string][] = [
+    ['a 500', (route) => route.fulfill({ status: 500, json: errorBody('error.internal', serverText, 500, '/auth/logout') }), failed],
+    ['no network', (route) => route.abort(), failed],
+    [
+      'an origin that is not allowed',
+      (route) =>
+        route.fulfill({ status: 403, json: errorBody('error.api.origin.not.allowed', serverText, 403, '/auth/logout') }),
+      'This app is not set up correctly. Contact its administrator.',
+    ],
+  ];
+
+  for (const [name, refuse, text] of refusals) {
+    test(`${name}: shows the error and keeps the user signed in, and the next click clears it`, async ({ page }) => {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let requests = 0;
+      await page.route('**/auth/logout', async (route) => {
+        requests += 1;
+        if (requests === 1) return refuse(route);
+        await held;
+        return route.fulfill({ status: 204 });
+      });
+      await openApp(page);
+      await signIn(page);
+      const button = page.getByRole('button', { name: 'mailbox@example.com', exact: true });
+      await expect(page.getByRole('alert')).toHaveCount(0);
+
+      await button.click();
+      await expect(page.getByRole('alert')).toHaveText(text);
+      await expect(button).toBeEnabled();
+      await expect(page.getByText(serverText)).toHaveCount(0);
+
+      await button.click();
+      await expect(button).toBeDisabled();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+
+      release();
+      await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+      expect(requests).toBe(2);
+    });
+  }
+
+  test('a sign-in clears the error of a refused hosted sign-in', async ({ page }) => {
+    await openApp(page, '?button');
+    // The flow's own button is "Sign In".
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText('This app is not set up correctly. Contact its administrator.');
+
+    await signIn(page);
+    await expect(page.getByRole('alert')).toHaveCount(0);
   });
 });
