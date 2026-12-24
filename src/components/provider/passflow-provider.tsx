@@ -992,10 +992,9 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current:
  * with that off, the token is adopted here through `handleTokensRedirect()`.
  *
  * The navigation runs one render after mount, not in the mount effect: the
- * flow's router and its 2FA route register themselves in their own mount
- * effects, which run before this one, and their state lands in the next
- * render. Navigating at mount would go through the default full-page
- * navigation to the unprefixed route. App-id discovery would hold the flow back
+ * flow's 2FA route registers itself in its own mount effect, which runs
+ * before this one, and its state lands in the next render. Navigating at
+ * mount would go to the unprefixed route. App-id discovery would hold the flow back
  * the same way, so a `#tfa_token=` landing on the hosted login never runs it: the
  * app comes from the token. That app goes onto the URL here, where the hosted login
  * reads it after a reload.
@@ -1267,12 +1266,9 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     });
   }, [config.appId]);
 
-  const [navigate, setNavigate] = useState<NavigateFunction>(() => {
-    if (initialNavigate) {
-      return initialNavigate;
-    }
-    return defaultNavigate;
-  });
+  // A ref, not state: a navigation registered in an effect is in use at once, before any later effect navigates.
+  const currentNavigateRef = useRef<NavigateFunction>(initialNavigate || defaultNavigate);
+  const navigate = useCallback<NavigateFunction>((options) => currentNavigateRef.current(options), []);
 
   // Read once, at mount, like every other prop that seeds the reducer.
   const [fixedConfig] = useState<PassflowConfig>(() => ({
@@ -1459,7 +1455,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   }, [state.appId]);
 
   const handleSetNavigate = useCallback((newNavigate: NavigateFunction | null) => {
-    setNavigate(() => newNavigate || defaultNavigate);
+    currentNavigateRef.current = newNavigate || defaultNavigate;
   }, []);
 
   const [flowTwoFactorVerifyPath, setFlowTwoFactorVerifyPath] = useState<string | null>(null);

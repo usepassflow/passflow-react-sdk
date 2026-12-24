@@ -34,6 +34,7 @@ This release supports cookie apps: the server keeps the access and refresh token
 - **`useLogout` ends its loading state after a failed sign-out.** `isLoading` stayed `true`, and `isError` stayed set after a later success.
 - **Cancel in the second-factor setup keeps the rest of the URL.** So does the address button on the manual code screen, without the old `email`, `phone` and `username`. Before, both dropped all of it.
 - **The bank-lock keys page says "Add the key on the Passflow page."** when the server takes new keys only there (`error.banklock.key.hosted_only`). Before, it showed a general error.
+- **Opening the second-factor setup with no sign-in pending goes to sign-in inside the app, once.** Before, it could also load the page twice.
 - **Turning on sign-in approvals in an app with `interceptFetch` no longer signs the user out after the extra verification.**
 - **`usePasswordlessComplete` fails when the answer asks for an emailed code,** because no screen that uses it can ask for one. Before, it counted as signed in.
 
