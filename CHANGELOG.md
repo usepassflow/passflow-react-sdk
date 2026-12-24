@@ -2,15 +2,24 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.61.0-rc.7] - 2026-12-24
+## [0.61.0-rc.8] - 2026-12-24
 
-Needs `@passflow/core` 0.56.0-rc.5 (pinned exactly).
+Needs `@passflow/core` 0.56.0-rc.9 or later 0.56 versions.
 
 Needs a Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings, also for JSON apps: without the ID token, `useUser()` has no email there.
+
+### Changed
+
+- **An app now picks up later 0.56 versions of `@passflow/core` without upgrading `@passflow/react`.** The dependency is `^0.56.0-rc.9` instead of an exact version.
+- **From core, cookie apps only: when another user signs in in another tab, this tab signs out.** `SessionExpired` comes with reason `identity_changed`. `logout()` in this tab then ends only this tab, not the other user's session.
+- **From core, cookie apps only: in a tab whose session has ended, the client's signed-in calls and the requests through `withAuth`, `attachAuth` and `createClient` send nothing.** They fail with 401 `error.api.request.token.invalid` until a new sign-in in that tab, and so does `setTokens()` without an `id_token`. `withAuth`, `attachAuth` and `createClient` still send a request with its own `Authorization` header or to an origin that is not listed. They also send, without the session, when nobody has signed in or after an ordinary sign-out, until a user signs in in another tab.
+- **In a cookie app the step-up dialog says "This app is not set up correctly. Contact its administrator."** when only a new sign-in can meet the step-up, or the user clicks **Sign in again**, and no `PassflowFlow` is mounted. Hosted sign-in does not work there yet. Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.
 
 ### Fixed
 
 - **A request that fails after a passed step-up shows its own error.** When the server refused the repeated request, or it got no answer, the dialog stayed open and said "Verification could not be completed". Now the dialog closes, the caller gets the request's error, and `useUpgrade().status` is `idle`. For example, the bank-lock keys page shows why a key was not added.
+- **Cookie apps: "Turn on" on the sign-in approvals card asks and sends nothing in a tab whose session has ended.** When another user had signed in in another tab, it could turn approvals on for that user. Now the browser does not ask for notification permission, and the card says "We couldn't turn on sign-in approvals."
+- **The step-up dialog closes when the session ends in its tab.** Before, it stayed open and asked for a code, for example when another user had signed in in another tab of a cookie app. In a cookie app it also does not open after that: a step-up that starts later settles as cancelled: `elevate()` gives `null`, and a request gets its own answer or error.
 
 ## [0.61.0-rc.6] - 2026-12-24
 

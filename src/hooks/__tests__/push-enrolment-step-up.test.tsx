@@ -17,6 +17,7 @@ const harness = vi.hoisted(() => ({
     getDeviceId: () => 'step-up-device',
     getAppSettings: async () => ({ push: { webpush_vapid_public_key: 'AQID' } }),
     getDeliveryMode: () => harness.mode,
+    isAuthenticated: () => true,
     refreshToken: () => harness.refreshToken(),
     getTokensWithRefresh: async () => (harness.mode === 'cookie' ? { id_token: 'id' } : { access_token: 'signed-in' }),
     devicePushProof: async (use: string, jti: string) => {

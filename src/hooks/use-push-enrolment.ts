@@ -14,6 +14,7 @@ import { getDeviceProofSigner } from '@/push/core-bridge';
 import { pushEnrolmentErrors } from '@/push/messages/enrolment';
 import { serverErrorStatusFrom, setupErrorMessage, setupErrorMessageFrom } from '@/utils/auth-error';
 import { checkPerson, personChangedMessage } from '@/utils/same-person';
+import { hasCookieSessionEnded } from '@/utils/session-ended';
 import { usePassflow } from './use-passflow';
 import { useShownTo } from './use-shown-to';
 import { useUpgrade } from './use-upgrade';
@@ -207,6 +208,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
     const run = async (): Promise<PushEnrolmentStatus> => {
       const key = vapidKey.current;
       if (!key) return { kind: 'unavailable' };
+      if (hasCookieSessionEnded(passflow)) return statusOf({ kind: 'failed' });
       setStatus({ kind: 'working' });
 
       const permission = await Notification.requestPermission();
@@ -262,7 +264,8 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
         if (passflow.hostedSession && outcome?.status === 'error' && outcome.kind === 'unsatisfiable') {
           return { kind: 'error', message: UPGRADE_UNSATISFIABLE_DETAIL, canRetry: false };
         }
-        if (outcome?.status !== 'success') return { kind: 'step-up' };
+        // In an ended session `enrol` sends nothing and fails.
+        if (outcome?.status !== 'success' && !hasCookieSessionEnded(passflow)) return { kind: 'step-up' };
         result = await enrol();
         if (result.kind === 'step-up') return { kind: 'step-up' };
       }

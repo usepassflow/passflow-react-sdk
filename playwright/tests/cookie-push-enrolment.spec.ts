@@ -14,6 +14,7 @@ import {
   setCookies,
   settled,
 } from './cookie-app.helpers';
+import { appOrigin, jwt } from './email-verification.helpers';
 import { factorChallenge, factorPaths, statePath } from './enrollment-contract.helpers';
 import { hold, submit } from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
@@ -232,6 +233,31 @@ test('step-up commits the code and repeats enrolment with a new proof but no ses
   await expectSession(commit);
   expect(commit.postDataJSON()).toHaveProperty('upgrade');
   expect(commit.postData()).toContain('123456');
+});
+
+test('another user who signs in in another tab closes the step-up, and nothing more is sent', async ({ page }) => {
+  const traffic = await card(page, { elevate: true });
+  await turnOn(page).click();
+  const dialog = page.getByTestId('upgrade-dialog');
+  await expect(dialog).toBeVisible();
+
+  const other = await page.context().newPage();
+  await other.route('**/*', (route) => route.fulfill({ contentType: 'text/html', body: 'Another tab' }));
+  await other.goto(appOrigin);
+  await other.evaluate(
+    (token) => {
+      const key = Object.keys(localStorage).find((name) => name.includes('id_token'));
+      if (!key) throw new Error('No ID token in the shared storage');
+      localStorage.setItem(key, token);
+    },
+    jwt({ type: 'id_token', aud: ['test_app_id'], sub: 'another-user' }),
+  );
+
+  await expect(dialog).toHaveCount(0);
+  // This app shows the card only while signed in.
+  await expect(button(page, 'Sign In')).toBeVisible();
+  await settled(page);
+  await expectCookieTraffic(page, traffic, firstEnrolment);
 });
 
 for (const [status, id] of [

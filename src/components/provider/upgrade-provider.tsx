@@ -31,7 +31,7 @@
  * **The session-change reset.** A challenge is server-bound to the session, so
  * an abandoned flight must never elevate a NEW session. The core discards its
  * controller on `SignIn` / `SignOut`; this provider discards its view of it in
- * the same breath, and the waiter that was mid-flight settles as
+ * the same breath (and on `SessionExpired`), and the waiter that was mid-flight settles as
  * `session changed`, which the hook reports as `idle` — nothing that did not
  * happen is reported as though it had. The hosted step-up
  * (`passflow.hostedUpgrade`) is bound to the hosted session cookie instead, so
@@ -105,6 +105,7 @@ import { usePassflow } from '@/hooks/use-passflow';
 import { isPushEnrolmentUrl } from '@/push/api-enrolment';
 import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
+import { hasCookieSessionEnded } from '@/utils/session-ended';
 import { registerUpgradeAuthInstance, upgradeAuthInstance } from '@/utils/upgrade-auth';
 import { sessionChangeOf } from '@/utils/upgrade-failure';
 import { heldUpgradeFactors, isMethodsReadUnsupported, UpgradeFactorsUnavailableError } from '@/utils/upgrade-held-factors';
@@ -520,8 +521,9 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       new Promise<UpgradePromptResult>((resolve, reject) => {
         // H11: the user cancelled after submitting and the controller came back
         // for another answer. Answer the cancellation instead of re-opening a
-        // dialog they already closed.
-        if (cancelRequestedRef.current) {
+        // dialog they already closed. A cookie tab whose session has ended has nobody to verify.
+        if (cancelRequestedRef.current || hasCookieSessionEnded(passflow)) {
+          userCancelledRef.current = true;
           resolve({ type: 'cancel' });
           return;
         }
@@ -725,8 +727,14 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   }, [settlePrompt, clearPromptView]);
   useEffect(() => {
     if (elevatesHostedSession) return;
-    const subscriber: PassflowSubscriber = { onAuthChange: resetView };
-    const events = [PassflowEvent.SignIn, PassflowEvent.SignOut];
+    const subscriber: PassflowSubscriber = {
+      onAuthChange: (event) => {
+        resetView();
+        // Core keeps this flight, unlike on SignIn and SignOut: when it settles, the dialog stays closed.
+        userCancelledRef.current = event === PassflowEvent.SessionExpired;
+      },
+    };
+    const events = [PassflowEvent.SignIn, PassflowEvent.SignOut, PassflowEvent.SessionExpired];
     passflow.subscribe(subscriber, events);
     return () => passflow.unsubscribe(subscriber, events);
   }, [passflow, elevatesHostedSession, resetView]);

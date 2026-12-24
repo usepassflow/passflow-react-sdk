@@ -1,21 +1,23 @@
-import { usePushEnrolment, useUpgrade } from '@passflow/react';
+import { PassflowEvent, usePushEnrolment, useUpgrade } from '@passflow/react';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   api,
   type Call,
   cookie,
   deferred,
+  endSession,
   expectSessionRequest,
   json,
   noContent,
+  observe,
   originId,
   page,
   type Reply,
   refused,
   setupText,
   signIn,
+  stubPushBrowser,
   usePage,
 } from '../../../tests/unit/support/cookie-page';
 
@@ -31,53 +33,21 @@ const expired = {
 };
 const generalFailure = "We couldn't turn on sign-in approvals.";
 
-function browser() {
-  vi.stubGlobal('indexedDB', new IDBFactory());
-  vi.stubGlobal('IDBKeyRange', IDBKeyRange);
-  vi.stubGlobal('isSecureContext', true);
-  const permission = deferred<NotificationPermission>();
-  let asked = false;
-  const notification = {
-    permission: 'default',
-    requestPermission() {
-      asked = true;
-      return permission.promise;
-    },
-  };
-  vi.stubGlobal('Notification', notification);
-  vi.stubGlobal('PushManager', class {});
-  const data = { endpoint: 'https://push.example/device', keys: { auth: 'auth', p256dh: 'key' } };
-  const registration = {
-    active: { state: 'activated' },
-    pushManager: {
-      getSubscription: async () => null,
-      subscribe: async () => ({ ...data, toJSON: () => data, unsubscribe: async () => true }),
-    },
-  };
-  const nav = Object.create(navigator);
-  Object.defineProperty(nav, 'serviceWorker', {
-    value: {
-      getRegistration: async () => registration,
-      register: async () => registration,
-      ready: Promise.resolve(registration),
-    },
-  });
-  vi.stubGlobal('navigator', nav);
-  return {
-    asked: () => asked,
-    allow() {
-      notification.permission = 'granted';
-      permission.resolve('granted');
-    },
-  };
-}
-
 async function setup(mode: 'cookie' | 'json_body' = 'cookie', cookies = ['access', 'refresh']) {
+  const dialog = { open: false };
   const net = page({
     settings: { token_delivery: mode, push: { webpush_vapid_public_key: 'AQID' } },
-    provider: { deviceKey: true, upgrade: { renderDialog: () => null } },
+    provider: {
+      deviceKey: true,
+      upgrade: {
+        renderDialog: ({ open }) => {
+          dialog.open = open;
+          return null;
+        },
+      },
+    },
   });
-  const permission = browser();
+  const permission = stubPushBrowser();
   const tokens = json();
   const grant = mode === 'cookie' ? { ...cookie('1'), cookies } : tokens;
   // Supply the refresh challenge so signing a refresh needs no device-challenge round trip.
@@ -115,7 +85,7 @@ async function setup(mode: 'cookie' | 'json_body' = 'cookie', cookies = ['access
     net.requests.filter((r) => [refresh, challenge, push].includes(r.path)).map((r) => `${r.method} ${r.path}`);
   async function turnOn() {
     act(() => result.current.turnOn());
-    await waitFor(() => expect(permission.asked()).toBe(true));
+    await waitFor(() => expect(permission.asked).toHaveBeenCalled());
     expect(trace()).toEqual([]);
     await act(async () => {
       permission.allow();
@@ -147,7 +117,10 @@ async function setup(mode: 'cookie' | 'json_body' = 'cookie', cookies = ['access
     }
   }
 
-  return { net, result, trace, turnOn, enrolled, expectEnrolments, expectRefreshes };
+  const failed = () =>
+    waitFor(() => expect(result.current.status).toEqual({ kind: 'error', message: generalFailure, canRetry: true }));
+
+  return { net, result, core, permission, dialog, trace, turnOn, enrolled, failed, expectEnrolments, expectRefreshes };
 }
 
 function expectProof(request: Call, jti: string) {
@@ -273,5 +246,88 @@ describe('Turning on sign-in approvals', () => {
     expect(trace()).toEqual([...registered, refreshPost]);
     expectEnrolments(1);
     expectRefreshes(1);
+  });
+
+  it('asks nothing and sends nothing in a tab whose session has ended', async () => {
+    const { result, permission, trace, core, failed, dialog } = await setup();
+    await endSession(core);
+    act(() => result.current.turnOn());
+    await failed();
+    expect(permission.asked).not.toHaveBeenCalled();
+    expect(permission.subscribe).not.toHaveBeenCalled();
+    expect(trace()).toEqual([]);
+    expect(dialog.open).toBe(false);
+  });
+
+  it('sends nothing when the session ends while the browser asks for permission', async () => {
+    const { result, turnOn, trace, core, failed } = await setup();
+    act(() => result.current.turnOn());
+    await endSession(core);
+    await turnOn();
+    await failed();
+    expect(trace()).toEqual([]);
+  });
+
+  it('sends no PUT when the session ends during the device challenge', async () => {
+    const { net, turnOn, trace, core, failed } = await setup();
+    const answer = deferred<Reply>();
+    net.routes.set(challenge, answer.promise);
+    await turnOn();
+    await waitFor(() => expect(trace()).toEqual([`POST ${challenge}`]));
+    await endSession(core);
+    await act(async () => {
+      answer.resolve({ data: { challenge: 'late' } });
+    });
+    await failed();
+    expect(trace()).toEqual([`POST ${challenge}`]);
+  });
+
+  it('closes the step-up and sends nothing more when the session ends while it is open', async () => {
+    const { net, result, dialog, turnOn, trace, core, failed } = await setup();
+    net.routes.set(push, refused(403, 'error.2fa.push.step_up_required'));
+    await turnOn();
+    await waitFor(() => expect(result.current.upgrade.status).toBe('challenged'));
+    expect(dialog.open).toBe(true);
+    await endSession(core);
+    await failed();
+    expect(dialog.open).toBe(false);
+    expect(trace()).toEqual(registered);
+  });
+
+  it('keeps the dialog closed when the session ends while the code is checked', async () => {
+    const { net, result, dialog, turnOn, trace, core, failed } = await setup();
+    const commit = deferred<Reply>();
+    net.routes.set(push, refused(403, 'error.2fa.push.step_up_required'));
+    net.routes.set(refresh, commit.promise);
+    await turnOn();
+    await waitFor(() => expect(result.current.upgrade.status).toBe('challenged'));
+    act(() => result.current.upgrade.selectFactor('totp'));
+    act(() => result.current.upgrade.submit('123456'));
+    await waitFor(() => expect(net.calls(refresh)).toHaveLength(1));
+    await endSession(core);
+    expect(dialog.open).toBe(false);
+    await act(async () => {
+      commit.resolve({ data: cookie('2') });
+    });
+    await failed();
+    expect(dialog.open).toBe(false);
+    expect(trace()).toEqual([...registered, refreshPost]);
+  });
+
+  it('keeps the step-up open after a wrong code, which does not end the session', async () => {
+    const { net, result, dialog, turnOn } = await setup();
+    net.routes.set(push, refused(403, 'error.2fa.push.step_up_required'));
+    net.routes.set(refresh, refused(401, 'error.2fa.code.invalid'));
+    await turnOn();
+    await waitFor(() => expect(result.current.upgrade.status).toBe('challenged'));
+    const { events } = observe(result.current.core);
+    act(() => result.current.upgrade.selectFactor('totp'));
+    await act(async () => {
+      await result.current.upgrade.submit('000000');
+    });
+    await waitFor(() => expect(net.calls(refresh)).toHaveLength(1));
+    await waitFor(() => expect(result.current.upgrade.status).not.toBe('submitting'));
+    expect(events).not.toContain(PassflowEvent.SessionExpired);
+    expect(dialog.open).toBe(true);
   });
 });
