@@ -1,12 +1,12 @@
 import { PassflowEvent, type PassflowSubscriber } from '@passflow/core';
-import { type RefObject, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePassflow } from './use-passflow';
 
 /**
  * With a hosted session: the person this screen was first shown to, for `checkPerson`. Filled from the session's own
  * event, so a screen mounted while the session loads learns its person without a render.
  */
-export const useShownTo = (): RefObject<string | undefined> => {
+export const useShownTo = (): { current: string | undefined } => {
   const passflow = usePassflow();
   const shownTo = useRef<string | undefined>(undefined);
   useEffect(() => {
