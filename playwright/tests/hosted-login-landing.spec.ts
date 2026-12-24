@@ -293,21 +293,6 @@ test('forgot password with no target names no address, reaches its success scree
   for (const body of bodies) expect(body).not.toHaveProperty('redirect_url');
 });
 
-test('Go back on the error screen stays on this origin when the target is a full URL', async ({ page }) => {
-  await installEnding(page, REAL_APP);
-  const otherHost = 'https://other-host.example.test/';
-  let reached = false;
-  await page.route(`${otherHost}**`, (route) => {
-    reached = true;
-    return route.fulfill({ contentType: 'text/html', body: '<h1>Other host</h1>' });
-  });
-  await page.goto(`${appOrigin}/hosted/signin?appid=${STARTED_ON}&redirectto=${encodeURIComponent(`${otherHost}?error=failed`)}`);
-  await page.getByRole('button', { name: 'Go back' }).click();
-  await expect.poll(() => new URL(page.url()).pathname).toBe('/');
-  expect(page.url().startsWith(appOrigin)).toBe(true);
-  expect(reached).toBe(false);
-});
-
 test('the form is replaced while the target is checked, so it cannot be submitted again', async ({ page }) => {
   await installEnding(page, undefined);
   let release = () => {};

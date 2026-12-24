@@ -2,7 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { signInSearch } from '@/utils/second-factor';
 
 // TEST-U2 REQ-6 REQ-16 / architecture §3: compare query semantics, not serialization order.
-const dropped = ['challenge_id', 'expires_at', 'match_code', 'otp', 'flow', 'token', 'redirect_url'];
+const dropped = [
+  'challenge_id',
+  'expires_at',
+  'match_code',
+  'otp',
+  'flow',
+  'token',
+  'redirect_url',
+  'code',
+  'error',
+  'error_description',
+  'error_uri',
+  'message',
+];
 const kept: Array<[string, string]> = [
   ['appid', 'lower-app'],
   ['appId', 'camel-app'],

@@ -11,7 +11,10 @@ const COULD_NOT_FINISH = 'We could not finish your sign-in';
 
 type ScreenEnding = Exclude<SignInEnding, 'none' | 'session-error'>;
 
-const screens: Record<ScreenEnding, (onRetry: () => void) => Pick<LoginScreenProps, 'state'> & { title: string }> = {
+const screens: Record<
+  ScreenEnding,
+  (onRetry: () => void, onSignInAgain?: () => void) => Pick<LoginScreenProps, 'state'> & { title: string }
+> = {
   checking: () => ({
     title: 'Finishing your sign-in',
     state: { kind: 'status', tone: 'working', message: 'One moment.', testId: 'sign-in-checking' },
@@ -63,6 +66,16 @@ const screens: Record<ScreenEnding, (onRetry: () => void) => Pick<LoginScreenPro
       testId: 'start-from-app',
     },
   }),
+  'joined-signed-out': (_onRetry, onSignInAgain) => ({
+    title: "You've joined the workspace",
+    state: {
+      kind: 'status',
+      tone: 'success',
+      message: 'Sign in again to continue.',
+      primaryAction: onSignInAgain && { label: 'Sign in again', onClick: onSignInAgain },
+      testId: 'joined-signed-out',
+    },
+  }),
 };
 
 /** The sign-in was accepted, but the session it made could not be read. */
@@ -71,9 +84,16 @@ const SessionErrorEnding: FC<{ onRetry: () => void }> = ({ onRetry }) => {
   return <SessionErrorScreen error={session?.status === 'error' ? session.error : undefined} onRetry={onRetry} />;
 };
 
-const EndingScreen: FC<{ ending: ScreenEnding; onRetry: () => void }> = ({ ending, onRetry }) => {
+type EndingScreenProps<Ending> = {
+  ending: Ending;
+  onRetry: () => void;
+  /** For `joined-signed-out`, which only a join ends in. */
+  onSignInAgain?: () => void;
+};
+
+const EndingScreen: FC<EndingScreenProps<ScreenEnding>> = ({ ending, onRetry, onSignInAgain }) => {
   const { currentStyles, loginAppTheme } = useAppSettings();
-  const { title, state } = screens[ending](onRetry);
+  const { title, state } = screens[ending](onRetry, onSignInAgain);
 
   return (
     <LoginScreen
@@ -90,5 +110,9 @@ const EndingScreen: FC<{ ending: ScreenEnding; onRetry: () => void }> = ({ endin
 };
 
 /** How a sign-in ended, when that is not a redirect. See `useSignInEnding`. */
-export const SignInEndingScreen: FC<{ ending: Exclude<SignInEnding, 'none'>; onRetry: () => void }> = ({ ending, onRetry }) =>
-  ending === 'session-error' ? <SessionErrorEnding onRetry={onRetry} /> : <EndingScreen ending={ending} onRetry={onRetry} />;
+export const SignInEndingScreen: FC<EndingScreenProps<Exclude<SignInEnding, 'none'>>> = ({ ending, onRetry, onSignInAgain }) =>
+  ending === 'session-error' ? (
+    <SessionErrorEnding onRetry={onRetry} />
+  ) : (
+    <EndingScreen ending={ending} onRetry={onRetry} onSignInAgain={onSignInAgain} />
+  );

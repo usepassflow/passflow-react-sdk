@@ -2,15 +2,29 @@ import { isValidJWTFormat, type Passflow, parseToken } from '@passflow/core';
 import type { NavigateFunction } from '@/context';
 import { undefinedOnCatch } from './undefined-on-catch';
 
+const without = (search: string, names: string[]): string => {
+  const params = new URLSearchParams(search);
+  for (const name of names) params.delete(name);
+  return params.toString();
+};
+
+/** The search without what a failed redirect put there. On another screen it would show the old error again. */
+export const withoutRedirectErrors = (search: string): string =>
+  without(search, ['code', 'error', 'error_description', 'error_uri', 'message']);
+
 /**
  * The search for a new sign-in or its 2FA step: the original one, without anything that belonged to this attempt. A
  * reset token must not reach the verify URL, and the attempt's own destination is not carried across 2FA.
  */
-export const signInSearch = (search: string): string => {
-  const params = new URLSearchParams(search);
-  for (const key of ['challenge_id', 'expires_at', 'match_code', 'otp', 'flow', 'token', 'redirect_url']) params.delete(key);
-  return params.toString();
-};
+export const signInSearch = (search: string): string =>
+  without(withoutRedirectErrors(search), ['challenge_id', 'expires_at', 'match_code', 'otp', 'flow', 'token', 'redirect_url']);
+
+/**
+ * `signInSearch` without the identifier and the reason of the attempt. An identifier left there would stand in for the
+ * one typed next.
+ */
+export const freshSignInSearch = (search: string): string =>
+  without(signInSearch(search), ['reason', 'email', 'phone', 'username']);
 
 /**
  * Sends a sign-in that still owes its second factor to the 2FA screen.

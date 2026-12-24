@@ -5,7 +5,9 @@ import { installEnrollmentBoundary, onState } from './enrollment-contract.helper
 import {
   account, address, methodKey, pageApp, root, signedIn, signedOut, submitPassword, test,
 } from './hosted-page-account.helpers';
+import { exchangePath, expectSignedIn } from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
+import { setupPasswordless } from './passwordless-approval.helpers';
 import { mockRoute } from './push-runtime.helpers';
 
 // REQ-logout
@@ -84,6 +86,30 @@ test('The last method survives a password sign-in without other browser data', a
   await page.reload();
   await expect(page.getByTestId('signed-in')).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), methodKey)).toBe('other');
+});
+
+test('Coming back from Google stores only what the page may keep', async ({ page, writes }) => {
+  const api = await account(page, signedOut);
+  await setupPasswordless(page, { pkce: true });
+  const verifier = 'landing-' + 'v'.repeat(48);
+  // Seed from an already loaded page so the write observer is installed first.
+  await page.goto(address('signin', { prompt: 'login' }));
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+  await page.evaluate((verifier) => {
+    sessionStorage.setItem('passflow_federated_pkce', JSON.stringify({
+      verifier, scopes: ['openid'], expiresAt: Date.now() + 600_000,
+    }));
+  }, verifier);
+  const exchanges = await mockRoute(page, exchangePath, 'POST', () => {
+    api.state.answer = signedIn();
+    return { json: { hosted_session: true, sign_in_method: 'google' } };
+  });
+  await page.goto(address('signin', { code: 'returned-code', user_state: 'state' }));
+  await expectSignedIn(page);
+  expect(exchanges).toHaveLength(1);
+  expect(exchanges[0]?.postDataJSON()).toMatchObject({ authz_code: 'returned-code' });
+  expect(exchanges[0]?.postData()).toContain(verifier);
+  expect(writes).toContainEqual(expect.objectContaining({ area: 'tab', key: 'passflow_federated_pkce' }));
 });
 
 // REQ-storage

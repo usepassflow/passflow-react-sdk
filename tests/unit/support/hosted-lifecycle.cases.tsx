@@ -174,8 +174,8 @@ export function hostedLifecycle(version: string) {
       expect(calls(net, infoPath)).toEqual([]);
     });
 
-    it(scenario('Read boundaries') + ': a device page does not read or wait', async () => {
-      const net = openPage('/oidc/device', '?user_code=WDJB-MJHT');
+    it.each(['/oidc/device', '/oidc/device/', '/x/oidc/device'])(scenario('Read boundaries') + ': a device page at %s does not read or wait', async (pathname) => {
+      const net = openPage(pathname, '?user_code=WDJB-MJHT');
       const { result } = mount();
       await net.releaseSettings(rebuiltSettings(net));
       await waitFor(() => expect(result.current.app).toBeTruthy());

@@ -27,7 +27,7 @@ const viewStateOf = (
 ): PushEnrolmentViewState => {
   switch (status.kind) {
     case 'idle':
-      return { kind: 'idle', onTurnOn: turnOn };
+      return { kind: 'idle', onTurnOn: turnOn, replacesOtherApp: status.replacesOtherApp };
     case 'permission-denied':
       return { kind: 'permission-denied', onRetry: turnOn };
     case 'enrolled':

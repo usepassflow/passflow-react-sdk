@@ -11,14 +11,17 @@ export const address = (path: string, query: Record<string, string> = {}) =>
   root + '/' + path + '?' + new URLSearchParams({ appid: pageApp, ...query });
 
 export const reopen = 'Your sign-in changed or could not be checked. Reopen this page.';
-export const methodKey = 'passflow_last_sign_in_method_' + pageApp;
+const methodKeyOf = (app: string) => 'passflow_last_sign_in_method_' + app;
+export const methodKey = methodKeyOf(pageApp);
 
 type Write = { area: string; key: string; method?: string };
 
 // REQ-storage: record writes outside the document, including keys removed before navigation.
-export const test = base.extend<{ writes: Write[] }>({
+export const test = base.extend<{ writes: Write[]; storageApp: string }>({
+  storageApp: [pageApp, { option: true }],
   writes: [
-    async ({ page }, use) => {
+    async ({ page, storageApp }, use) => {
+      const methodKey = methodKeyOf(storageApp);
       const writes: Write[] = [];
       await page.exposeFunction('recordStorageWrite', (write: Write) => {
         writes.push(write);

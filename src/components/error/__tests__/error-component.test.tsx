@@ -1,7 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LoginScreenProps } from '@/components/ui';
-import { InAppAddressContext } from '@/context';
+import { FlowExitContext, InAppAddressContext } from '@/context';
 import { ErrorComponent } from '..';
 
 const screen = vi.hoisted(() => ({ props: undefined as LoginScreenProps | undefined, navigate: vi.fn() }));
@@ -50,6 +50,20 @@ describe('ErrorComponent go back', () => {
     goBack();
 
     expect(screen.navigate).toHaveBeenCalledWith({ to: '/account' });
+  });
+
+  it('leaves the error the way the flow around it does', () => {
+    const leaveFlow = vi.fn();
+    render(
+      <FlowExitContext.Provider value={leaveFlow}>
+        <ErrorComponent goBackRedirectTo='/account' />
+      </FlowExitContext.Provider>,
+    );
+
+    goBack();
+
+    expect(leaveFlow).toHaveBeenCalledOnce();
+    expect(screen.navigate).not.toHaveBeenCalled();
   });
 
   it('never follows a full address outside a flow that names it', () => {

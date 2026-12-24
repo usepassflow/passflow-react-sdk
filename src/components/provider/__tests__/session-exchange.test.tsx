@@ -69,6 +69,18 @@ describe('session exchange under an OIDC parent', () => {
     expect(network.requests.filter((request) => request.path === '/auth/refresh')).toEqual([]);
   });
 
+  it.each(['/oidc/device', '/oidc/device/', '/x/oidc/device'])('never exchanges on the device page at %s', async (pathname) => {
+    network = installLandingEnvironment({ pathname, search: `?appid=${appId}&parent_challenge_id=parent-1` });
+    network.endpoints.set('/oidc/requests/parent-1', { data: {}, status: 404 });
+    network.endpoints.set('/auth/session/exchange', { data: { redirect_url: destination } });
+    renderLanding({ observed: makeObserved(), flow: false });
+    await network.releaseSettings();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(network.requests.filter((request) => request.path === '/auth/session/exchange')).toEqual([]);
+    expect(network.forwards).toEqual([]);
+  });
+
   it('sends the exchange once more with an anti-bot token when the server asks for one', async () => {
     const token = vi.spyOn(Passflow.prototype, 'antiBotToken').mockResolvedValue('solved-token');
     const exchanges = await runExchange(antiBotRequired);

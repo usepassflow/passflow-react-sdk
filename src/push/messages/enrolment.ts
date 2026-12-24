@@ -5,6 +5,7 @@ export const pushEnrolmentMessages = {
   unsupported: "This browser doesn't support sign-in approvals.",
   unavailable: "Sign-in approvals aren't set up. Contact customer support.",
   idle: 'Approve your sign-ins from this browser.',
+  replacesOtherApp: 'Turning this on stops sign-in approvals for anyone else who uses this browser.',
   turnOn: 'Turn on',
   turningOn: 'Turning on…',
   permissionDenied: 'This browser blocks notifications for this site. Allow them in the browser settings, then try again.',

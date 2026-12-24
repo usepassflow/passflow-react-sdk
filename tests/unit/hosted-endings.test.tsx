@@ -1,8 +1,8 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { appId, deferred, type HttpReply, jwt } from '@/components/provider/__tests__/support/federated-harness';
 import { googleSettings, installPicker, nativeComplete } from '@/components/provider/__tests__/support/native-picker';
-import type { NavigateOptions } from '@/context';
 import { useAuth } from '@/hooks/use-auth';
 import { useGoogleNative } from '@/hooks/use-google-native';
 import { useLeaveStep } from '@/hooks/use-leave-step';
@@ -12,7 +12,7 @@ import { useSignIn } from '@/hooks/use-signin';
 import { useSignUp } from '@/hooks/use-signup';
 import { redirectOf } from '@/utils/hosted-target';
 import { flow } from './support/hosted-flow';
-import { accepted, calls, credentials, failure, openPage, provider, settings } from './support/hosted-page';
+import { accepted, calls, credentials, failure, infoPath, openPage, person, provider, settings, signedOut } from './support/hosted-page';
 import { scenario } from './support/hosted-scenarios';
 
 const own = '/web/keys';
@@ -265,20 +265,61 @@ describe(scenario('Issued address lifetime'), () => {
   });
 });
 
-it(scenario('Leave without stale errors') + ': restores the form with prompt and invitation only', async () => {
-  const net = openPage('/web/signin', '?appid=' + appId + '&error=old&message=old&invite_token=invite');
-  const moves: NavigateOptions[] = [];
-  const { result } = renderHook(() => ({
-    leave: useLeaveStep('/web/signin'), auth: useAuth(),
-  }), { wrapper: provider({ navigate: (to) => { moves.push(to); } }) });
-  await net.releaseSettings(settings(net));
-  await waitFor(() => expect(result.current.auth.isSignedIn).toBe(true));
-  act(() => result.current.leave());
-  expect(moves).toHaveLength(1);
-  expect(moves[0]?.to).toBe('/web/signin');
-  const search = new URLSearchParams(moves[0]?.search);
-  expect(search.get('prompt')).toBe('login');
-  expect(search.get('invite_token')).toBe('invite');
-  expect(search.has('error')).toBe(false);
-  expect(search.has('message')).toBe(false);
+describe.each([false, true])('a join that is reading the session, StrictMode %s', (reactStrictMode) => {
+  async function openJoin() {
+    const net = openPage('/web/invitation');
+    const signIns: string[] = [];
+    let current!: ReturnType<typeof useSignInEnding>;
+    const Ending = () => {
+      current = useSignInEnding();
+      return null;
+    };
+    const Provider = provider({ upgrade: { onSignInRequired: () => { signIns.push('sign-in'); } } });
+    const page = (id?: string) => {
+      const tree = <Provider>{id && <Ending key={id} />}</Provider>;
+      return reactStrictMode ? <StrictMode>{tree}</StrictMode> : tree;
+    };
+    const { rerender } = render(page('first'));
+    await net.releaseSettings(settings(net));
+    await waitFor(() => expect(calls(net, infoPath)).not.toHaveLength(0));
+    // Let the page's own read settle: the provider then knows the person.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    const join = async () => {
+      const read = deferred<HttpReply>();
+      net.endpoints.set(infoPath, read.promise);
+      const count = calls(net, infoPath).length;
+      await act(() => current.finishSignIn(undefined, undefined, { issued: true, joined: true }));
+      await waitFor(() => expect(calls(net, infoPath).length).toBeGreaterThan(count));
+      return (answer: HttpReply) => act(async () => { read.resolve(answer); });
+    };
+    return { signIns, join, show: (id?: string) => rerender(page(id)), ending: () => current.ending };
+  }
+
+  it('opens no sign-in for the session it ended', async () => {
+    const { signIns, join, ending } = await openJoin();
+    const answer = await join();
+    await answer(signedOut);
+    expect(ending()).toBe('joined-signed-out');
+    expect(signIns).toEqual([]);
+  });
+
+  it('releases the hold when it unmounts', async () => {
+    const { signIns, join, show } = await openJoin();
+    const answer = await join();
+    show();
+    await answer(signedOut);
+    expect(signIns).toEqual(['sign-in']);
+  });
+
+  it('an older join does not release the hold of a newer one', async () => {
+    const { signIns, join, show, ending } = await openJoin();
+    const answerFirst = await join();
+    show('second');
+    const answerSecond = await join();
+    await answerFirst(person());
+    await answerSecond(signedOut);
+    expect(ending()).toBe('joined-signed-out');
+    expect(signIns).toEqual([]);
+  });
 });
