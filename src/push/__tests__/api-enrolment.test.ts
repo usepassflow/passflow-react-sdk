@@ -7,6 +7,7 @@ const pf = {
   appId: 'app',
   getDeviceId: () => 'device',
   getDeliveryMode: () => TokenDeliveryMode.JsonBody,
+  isAuthenticated: () => true,
   getTokensWithRefresh: async () => ({ access_token: 'access' }),
 } as Passflow;
 const sub = { endpoint: 'https://notify.example.test/42', keys: { p256dh: 'key', auth: 'auth' } };

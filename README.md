@@ -556,6 +556,10 @@ const Orders = () => {
 | `SignOutFlow`: it does not work in a cookie app yet | `LoginButton` or `useAuth().logout()` |
 | `createUserRecoveryClient` with this app's session: it needs a bearer token | An admin token from elsewhere, see [User recovery](#user-recovery-admin-consoles-only) |
 
+**Two tabs share one session.** When another user signs in in another tab, this tab signs out: `useSessionExpired` gives the reason `identity_changed`, and the client's signed-in calls and the requests through `withAuth`, `attachAuth` and `createClient` send nothing and fail with 401 `error.api.request.token.invalid` until a new sign-in in this tab. A request with its own `Authorization` header or to an origin that is not listed still goes out, and so does any request when nobody has signed in or after an ordinary sign-out, until a user signs in in another tab. `logout()` here ends only this tab, and a reload shows the other user.
+
+**Show account components only while `useAuth().isSignedIn` is true.** Lists and recovery codes that are already on screen stay there after the session has ended.
+
 **Do not sign the user out on a setup error.** An `Error` event with `refresh.classification === 'setup'` means that the app's `origins` are wrong. The session has not ended.
 
 **Step-up** runs in the [dialog](#step-up). Hosted sign-in is not in this release, so when only a new sign-in can meet the step-up, or the user clicks **Sign in again**, and no `PassflowFlow` is mounted, the dialog says "This app is not set up correctly. Contact its administrator." Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.

@@ -6,6 +6,7 @@ import {
   type UpgradeChallenge,
 } from '@passflow/core';
 import { setupErrorMessageFrom } from '@/utils/auth-error';
+import { hasCookieSessionEnded } from '@/utils/session-ended';
 import type { DeviceProofSigner } from './core-bridge';
 import { hostedPushRequest, type PushHttpAnswer, pushErrorId, pushRequest } from './transport';
 
@@ -131,7 +132,8 @@ const challengeFailure = (answer: PushHttpAnswer, hosted: boolean): PushEnrolRes
 /**
  * Registers this browser's push subscription for sign-in approvals: a one-use device challenge, a `push_enrol` proof over
  * it, then `PUT /user/device/push`. With a hosted session `check`, which must not throw, runs right before the PUT and can
- * refuse it. Never throws; every answer maps to a result.
+ * refuse it. In a cookie app's tab whose session has ended it sends nothing and fails. Never throws; every answer maps to
+ * a result.
  */
 export const enrolPush = async (
   passflow: Passflow,
@@ -140,6 +142,7 @@ export const enrolPush = async (
   sign: DeviceProofSigner,
   check: () => Promise<PushRefusal | undefined>,
 ): Promise<PushEnrolResult> => {
+  if (hasCookieSessionEnded(passflow)) return { kind: 'failed' };
   const hosted = passflow.hostedSession !== undefined;
   const challengeAnswer = await (hosted ? hostedPushRequest : pushRequest)(passflow, 'POST', DEVICE_CHALLENGE_PATH, {});
   const challenge = challengeAnswer.body.challenge;
@@ -163,6 +166,7 @@ export const enrolPush = async (
   }
 
   if (passflow.getDeliveryMode() === TokenDeliveryMode.Cookie) {
+    if (hasCookieSessionEnded(passflow)) return { kind: 'failed' };
     const answer = await pushRequest(passflow, 'PUT', PUSH_DEVICE_PATH, body, { 'X-Passflow-CSRF': '1' });
     const result = resultOf(answer, hosted);
     return answer.status === 401 && result.kind === 'failed' ? { kind: 'session-expired' } : result;

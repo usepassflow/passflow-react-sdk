@@ -2,6 +2,7 @@ import { webcrypto } from 'node:crypto';
 import { type Passflow, PassflowEvent, PassflowProvider, useAppSettings, useAuth, usePassflow } from '@passflow/react';
 import { act, cleanup, waitFor } from '@testing-library/react';
 import axios, { AxiosError } from 'axios';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { type ComponentProps, type PropsWithChildren, useLayoutEffect } from 'react';
 import { afterEach, expect, vi } from 'vitest';
 import { APP_ID, installLocation, jwt, sessionTokens } from './handoff-harness';
@@ -244,6 +245,59 @@ export function observe(core: Passflow) {
   };
   core.subscribe(subscriber);
   return { events, errors, stop: () => core.unsubscribe(subscriber) };
+}
+
+/** Another user signs in in another tab: their ID token takes the place of this one's in the shared storage. */
+export async function endSession(core: Passflow) {
+  const { events, stop } = observe(core);
+  const key = Object.keys(localStorage).find((name) => name.includes('id_token'))!;
+  const oldValue = localStorage.getItem(key);
+  const newValue = jwt({ ...claims(), sub: 'other', sid: 'session-b' });
+  await act(async () => {
+    localStorage.setItem(key, newValue);
+    window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue, storageArea: localStorage }));
+  });
+  stop();
+  expect(events).toEqual([PassflowEvent.SessionExpired]);
+  expect(localStorage.getItem(key)).toBe(newValue);
+}
+
+/** A browser that can enrol a device key and hold a push subscription. The permission prompt waits for `allow`. */
+export function stubPushBrowser() {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  vi.stubGlobal('IDBKeyRange', IDBKeyRange);
+  vi.stubGlobal('isSecureContext', true);
+  const permission = deferred<NotificationPermission>();
+  const notification = { permission: 'default', requestPermission: vi.fn(() => permission.promise) };
+  vi.stubGlobal('Notification', notification);
+  vi.stubGlobal('PushManager', class {});
+  const data = { endpoint: 'https://push.example/device', keys: { auth: 'auth', p256dh: 'key' } };
+  let held: object | null = null;
+  const subscribe = vi.fn(async () => {
+    held = { ...data, toJSON: () => data, unsubscribe: async () => true };
+    return held;
+  });
+  const registration = {
+    active: { state: 'activated' },
+    pushManager: { getSubscription: async () => held, subscribe },
+  };
+  const nav = Object.create(navigator);
+  Object.defineProperty(nav, 'serviceWorker', {
+    value: {
+      getRegistration: async () => registration,
+      register: async () => registration,
+      ready: Promise.resolve(registration),
+    },
+  });
+  vi.stubGlobal('navigator', nav);
+  return {
+    asked: notification.requestPermission,
+    subscribe,
+    allow() {
+      notification.permission = 'granted';
+      permission.resolve('granted');
+    },
+  };
 }
 
 export function expectSessionRequest(request: Call) {
