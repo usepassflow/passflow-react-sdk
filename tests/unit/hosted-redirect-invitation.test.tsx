@@ -1,5 +1,5 @@
-import { Providers } from '@passflow/core';
-import { act, render, renderHook, waitFor } from '@testing-library/react';
+import { type HostedSessionState, Providers } from '@passflow/core';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PassflowFlow } from '@/components/flow/passflow';
 import { appId, jwt, writeSlot } from '@/components/provider/__tests__/support/federated-harness';
@@ -10,7 +10,7 @@ import { useSignIn } from '@/hooks/use-signin';
 import { useSignUp } from '@/hooks/use-signup';
 import { clearInvitationReturn, plainReturnEnd, readInvitationReturn, storeInvitationReturn } from '@/utils/invitation-return';
 import { flow } from './support/hosted-flow';
-import { accepted, calls, credentials, failure, openPage, provider, settings } from './support/hosted-page';
+import { accepted, calls, credentials, failure, openPage, person, provider, settings } from './support/hosted-page';
 
 const address = 'https://app.example/after?keep=one#section';
 const invitation = jwt({ redirect_url: address, passflow_tm: { t1: { tenant_id: 't1', groups: {} } } });
@@ -63,9 +63,9 @@ describe('the invitation address kept over a redirect', () => {
   });
 });
 
-const live = (sub: string, authTime: number) => ({
+const live = (sub: string, authTime: number, expiresAt = 9) => ({
   status: 'signed-in' as const,
-  session: { sub, authTime, acr: '1', amr: [], methods: [], expiresAt: 9 },
+  session: { sub, authTime, acr: '1', amr: [], methods: [], expiresAt },
 });
 
 describe('a return with nothing added to the landing', () => {
@@ -93,6 +93,7 @@ describe('a return with nothing added to the landing', () => {
     ['nobody before', { status: 'signed-out' as const }, live('one', 1), true],
     ['the same session', live('one', 1), live('one', 1), false],
     ['a new session of the same person', live('one', 1), live('one', 2), true],
+    ['a new session from the same provider session', live('one', 1), live('one', 1, 10), true],
     ['another person', live('one', 1), live('two', 1), true],
     ['no session now', live('one', 1), { status: 'signed-out' as const }, false],
     ['an unknown session before', { status: 'loading' as const }, live('one', 1), false],
@@ -109,10 +110,10 @@ describe('the page a redirect start comes back to', () => {
   const query = '?appid=' + appId + '&redirectto=' + encodeURIComponent(location.origin + '/web/signin');
   const joined = 'https://app.example/after?keep=one&joined_tenant_id=t1#section';
 
-  async function comeBack(pkce: boolean) {
-    const net = openPage('/web/signin', pkce ? query + '&code=landing-code&user_state=state' : query);
+  async function comeBack(pkce: boolean, before: HostedSessionState = { status: 'signed-out' }, info = person()) {
+    const net = openPage('/web/signin', pkce ? query + '&code=landing-code&user_state=state' : query, info);
     if (pkce) writeSlot();
-    storeInvitationReturn(invitation, location.origin + '/web/signin' + query, { status: 'signed-out' });
+    storeInvitationReturn(invitation, location.origin + '/web/signin' + query, before);
     const Provider = provider();
     render(<Provider><PassflowFlow pathPrefix='/web' /></Provider>);
     await net.releaseSettings({ ...settings(net), pkce_enabled: pkce });
@@ -130,16 +131,46 @@ describe('the page a redirect start comes back to', () => {
     await waitFor(() => expect(net.forwards).toEqual([joined]));
     expect(calls(net, '/auth/redirect/check').map(({ body }) => body.redirect_url)).toEqual([address]);
   });
+
+  it.each([
+    ['a new session with the same sub and auth time ends at the address', 1, [joined]],
+    ['the same session stays', 0, []],
+  ] as const)('PKCE off: %s', async (_name, older, forwards) => {
+    const info = person();
+    const { sub, auth_time, expires_at } = info.data;
+    const net = await comeBack(false, live(sub, auth_time, expires_at - older), info);
+    if (!forwards.length) expect(await screen.findByText("You're signed in")).toBeVisible();
+    await waitFor(() => expect(net.forwards).toEqual(forwards));
+  });
+
+  // A return with PKCE on always carries a code: this one is a refused start, then a sign-in in another tab.
+  it.each([
+    ['on', true, []],
+    ['off', false, [joined]],
+  ] as const)('a start with PKCE %s, then a new session at the plain landing', async (_name, pkce, forwards) => {
+    const start = await open(true, pkce);
+    act(() => start.result.current.provider.federatedWithRedirect(Providers.google, invitation));
+    await waitFor(() => expect(start.net.forwards).toHaveLength(1));
+    const record = { ...sessionStorage };
+    start.net.restore();
+    const net = openPage('/web/signin', query, person('another'));
+    for (const [name, value] of Object.entries(record)) sessionStorage.setItem(name, value);
+    const Provider = provider();
+    render(<Provider><PassflowFlow pathPrefix='/web' /></Provider>);
+    await net.releaseSettings({ ...settings(net), pkce_enabled: pkce });
+    if (!forwards.length) expect(await screen.findByText("You're signed in")).toBeVisible();
+    await waitFor(() => expect(net.forwards).toEqual(forwards));
+  });
 });
 
 const useStarts = () => ({
   auth: useAuth(), settings: useAppSettings(), provider: useProvider(), signIn: useSignIn(), signUp: useSignUp(),
 });
 
-async function open(hosted = true) {
+async function open(hosted = true, pkce = false) {
   const net = openPage('/web/signin', '', undefined, hosted);
   const { result } = renderHook(useStarts, { wrapper: hosted ? flow() : provider({ hostedSession: undefined }) });
-  await net.releaseSettings(settings(net));
+  await net.releaseSettings({ ...settings(net), pkce_enabled: pkce });
   await waitFor(() => expect(result.current.settings.appSettings).toBeTruthy());
   if (hosted) await waitFor(() => expect(result.current.auth.isSignedIn).toBe(true));
   return { net, result };

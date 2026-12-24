@@ -73,7 +73,7 @@ type Options = {
 };
 
 export async function mockHosted(page: Page, options: Options = {}) {
-  const state: { account: Account; authTime?: number } = { account: options.account ?? null };
+  const state: { account: Account; authTime?: number; expiresAt?: number } = { account: options.account ?? null };
   const traffic: Request[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'OPTIONS') traffic.push(request);
@@ -115,7 +115,7 @@ export async function mockHosted(page: Page, options: Options = {}) {
     }
     return route.fulfill({ json: {
       sub: person, acr: '1', amr: ['pwd'], methods: ['password'],
-      auth_time: state.authTime ?? Math.floor(Date.now() / 1000), expires_at: 4102444800, app_id: app,
+      auth_time: state.authTime ?? Math.floor(Date.now() / 1000), expires_at: state.expiresAt ?? 4102444800, app_id: app,
     } });
   });
 
