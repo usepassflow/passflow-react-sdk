@@ -112,17 +112,26 @@ describe('registration across a step-up prompt', () => {
 
   describe('in a cookie app', () => {
     const steps: string[] = [];
+    const attempt = ['POST /auth/device/challenge', 'PUT /user/device/push'];
+    const expired = () => new Response(null, { status: 401 });
+    const enrolled = () => new Response(null, { status: 204 });
+    let puts: (() => Response)[] = [];
+    let proofs: string[] = [];
     beforeEach(() => {
       steps.length = 0;
+      proofs = [];
       harness.mode = 'cookie';
       harness.refreshToken.mockImplementation(async () => void steps.push('refresh'));
-      harness.elevate.mockResolvedValue({ status: 'success' });
+      harness.elevate.mockImplementation(async () => {
+        steps.push('step-up');
+        return { status: 'success' };
+      });
       vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
         const req = new Request(input, init);
         steps.push(`${req.method} ${new URL(req.url).pathname}`);
-        if (req.method === 'POST') return Response.json({ challenge: 'dc' });
-        const isFirst = steps.filter((step) => step.startsWith('PUT')).length === 1;
-        return isFirst ? challenge() : new Response(null, { status: 204 });
+        if (req.method === 'POST') return Response.json({ challenge: `dc-${proofs.length + 1}` });
+        proofs.push((await req.json()).proof);
+        return (puts.shift() ?? enrolled)();
       });
     });
     const turnOn = async () => {
@@ -133,24 +142,44 @@ describe('registration across a step-up prompt', () => {
       });
     };
 
-    it('refreshes the session once per click, before the challenge, and not again after a step-up', async () => {
+    it.each([
+      ['a session that works is not refreshed', [], attempt, 'enrolled'],
+      ['a step-up needs no refresh', [challenge], [...attempt, 'step-up', ...attempt], 'enrolled'],
+      ['a 401 refreshes once and enrols again', [expired], [...attempt, 'refresh', ...attempt], 'enrolled'],
+      ['a second 401 is the general failure', [expired, expired], [...attempt, 'refresh', ...attempt], 'error'],
+      [
+        'a step-up after the refresh still opens',
+        [expired, challenge],
+        [...attempt, 'refresh', ...attempt, 'step-up', ...attempt],
+        'enrolled',
+      ],
+      ['a 401 after a step-up is the general failure', [challenge, expired], [...attempt, 'step-up', ...attempt], 'error'],
+    ])('%s', async (_name, answers, expected, kind) => {
+      puts = [...answers];
       await turnOn();
-      await waitFor(() => expect(harness.state?.kind).toBe('enrolled'));
-      const attempt = ['POST /auth/device/challenge', 'PUT /user/device/push'];
-      expect(steps).toEqual(['refresh', ...attempt, ...attempt]);
+      await waitFor(() => expect(harness.state?.kind).toBe(kind));
+      expect(steps).toEqual(expected);
+      expect(proofs).toEqual(proofs.map((_, index) => `push_enrol:dc-${index + 1}`));
+      if (kind === 'error') {
+        expect(harness.state).toMatchObject({
+          message: "We couldn't turn on sign-in approvals.",
+          onRetry: expect.any(Function),
+        });
+      }
     });
 
     it.each([
       ['error.api.origin.not.allowed', 403, 'This app is not set up correctly. Contact its administrator.', false],
       ['error.server', 500, "We couldn't turn on sign-in approvals.", true],
     ])('sends nothing more when the refresh is refused with %s', async (id, status, message, canRetry) => {
+      puts = [expired];
       harness.refreshToken.mockRejectedValue(
         new PassflowError({ id, status, message: 'Operator detail', location: '', time: '' }),
       );
       await turnOn();
       await waitFor(() => expect(harness.state?.kind).toBe('error'));
       expect(harness.state).toEqual({ kind: 'error', message, onRetry: canRetry ? expect.any(Function) : undefined });
-      expect(steps).toEqual([]);
+      expect(steps).toEqual(attempt);
     });
   });
 });

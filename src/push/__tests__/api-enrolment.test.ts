@@ -79,6 +79,22 @@ describe('signed-in push registration', () => {
     expect(sent[1].headers.get('x-passflow-csrf')).toBe('1');
     expect(sent[1].headers.has('authorization')).toBe(false);
   });
+  it.each([
+    [TokenDeliveryMode.Cookie, '', 'session-expired'],
+    [TokenDeliveryMode.Cookie, 'error.device.key.reused', 'cannot-enrol'],
+    [TokenDeliveryMode.JsonBody, '', 'failed'],
+  ] as const)('maps a 401 in %s mode with the id "%s" to %s', async (mode, id, kind) => {
+    server(401, id);
+    const app = { ...pf, getDeliveryMode: () => mode } as Passflow;
+    const answer = await enrolPush(
+      app,
+      sub,
+      'vapid',
+      async () => 'proof',
+      async () => undefined,
+    );
+    expect(answer).toEqual({ kind });
+  });
   it.each(['challenge', 'proof'])('does not register without a %s', async (missing) => {
     const sent = server(204, '', {}, missing === 'challenge' ? {} : { challenge: 'dc-5' });
     expect(await enrol(missing === 'proof' ? async () => undefined : undefined)).toEqual({ kind: 'cannot-enrol' });

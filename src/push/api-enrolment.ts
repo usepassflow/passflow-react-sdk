@@ -13,9 +13,10 @@ const DEVICE_CHALLENGE_PATH = '/auth/device/challenge';
 const PUSH_DEVICE_PATH = '/user/device/push';
 const TRUSTED_DEVICES_PATH = '/v2/user/2fa/trusted-devices';
 
-/** Whether an absolute URL is the push enrolment route of this Passflow server. */
-export const isPushEnrolmentUrl = (passflow: Passflow, url: string): boolean =>
-  url === new URL(`${passflow.url.replace(/\/$/, '')}${PUSH_DEVICE_PATH}`, window.location.href).href;
+const PUSH_DEVICE_URL = /^[^?#]*\/user\/device\/push(?:[?#]|$)/;
+
+/** Whether the path of `url` ends with the push enrolment route. */
+export const isPushEnrolmentUrl = (url: string): boolean => PUSH_DEVICE_URL.test(url);
 
 const ERROR_STEP_UP_REQUIRED = 'error.2fa.push.step_up_required';
 const ERROR_METHOD_NOT_ENABLED = 'error.2fa.method.not_enabled';
@@ -76,6 +77,8 @@ export type PushEnrolResult =
   | { kind: 'subscription-invalid' }
   | { kind: 'device-limit' }
   | { kind: 'rate-limited' }
+  /** Cookie apps only: the access cookie has expired, so refresh the session and enrol again. */
+  | { kind: 'session-expired' }
   | { kind: 'failed' };
 
 const challengeOf = (answer: PushHttpAnswer) =>
@@ -154,7 +157,9 @@ export const enrolPush = async (
   }
 
   if (passflow.getDeliveryMode() === TokenDeliveryMode.Cookie) {
-    return resultOf(await pushRequest(passflow, 'PUT', PUSH_DEVICE_PATH, body, { 'X-Passflow-CSRF': '1' }), hosted);
+    const answer = await pushRequest(passflow, 'PUT', PUSH_DEVICE_PATH, body, { 'X-Passflow-CSRF': '1' });
+    const result = resultOf(answer, hosted);
+    return answer.status === 401 && result.kind === 'failed' ? { kind: 'session-expired' } : result;
   }
 
   let accessToken: string | undefined;

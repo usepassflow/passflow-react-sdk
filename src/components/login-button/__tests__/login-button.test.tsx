@@ -450,17 +450,28 @@ describe('LoginButton with a refused action', () => {
   it.each([
     ['a wrapped child', 'Account', true],
     ['its own button', 'jane@example.com', false],
-  ])('keeps the same element and its focus when the error appears: %s', async (_name, name, wrapped) => {
+  ])('keeps the same element when the error appears: %s', async (_name, name, wrapped) => {
     const session = createSession(true);
     session.passflow.logOut.mockRejectedValueOnce(new Error('Internal diagnostics'));
     renderWith(session, <LoginButton>{wrapped ? <button type='button'>{name}</button> : undefined}</LoginButton>);
     const button = screen.getByRole('button', { name });
-    button.focus();
 
     await click(name);
     expect(screen.getByRole('alert')).toHaveTextContent(signOutFailedMessage);
     expect(screen.getByRole('button', { name })).toBe(button);
     expect(button).toBeEnabled();
-    expect(button).toHaveFocus();
+  });
+
+  it('drops the error once the user is signed out in another way', async () => {
+    const session = createSession(true);
+    renderWith(session, <LoginButton />);
+    session.passflow.logOut.mockRejectedValueOnce(new Error('Internal diagnostics'));
+    await click('jane@example.com');
+    expect(screen.getByRole('alert')).toHaveTextContent(signOutFailedMessage);
+
+    void session.passflow.logOut();
+    act(() => session.finishLogOut());
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

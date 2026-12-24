@@ -27,16 +27,17 @@ const installedFilter = (url: string, shouldIntercept?: (url: string) => boolean
 };
 
 describe('the fetch interceptor and the push enrolment request', () => {
-  it.each(['https://auth.example.com', 'https://auth.example.com/', 'https://AUTH.example.com:443'])(
-    'leaves the push enrolment on %s to its own hook, and no other URL',
-    (url) => {
-      const filter = installedFilter(url);
-
-      expect(filter?.('https://auth.example.com/user/device/push')).toBe(false);
-      expect(filter?.('https://auth.example.com/v2/user/2fa/trusted-devices')).toBe(true);
-      expect(filter?.('https://api.example.com/user/device/push')).toBe(true);
-    },
-  );
+  it.each([
+    ['https://auth.example.com/user/device/push', false],
+    ['https://auth.example.com/user/device/push?a=1', false],
+    ['/passflow/user/device/push', false],
+    ['http://[malformed/user/device/push', false],
+    ['https://auth.example.com/v2/user/2fa/trusted-devices', true],
+    ['https://auth.example.com/user/device/push/more', true],
+    ['https://auth.example.com/other?next=/user/device/push', true],
+  ])('intercepts %s: %s', (url, intercepted) => {
+    expect(installedFilter('https://auth.example.com')?.(url)).toBe(intercepted);
+  });
 
   it("still asks the app's own shouldIntercept, which cannot bring the push enrolment back", () => {
     const own = vi.fn((url: string) => !url.endsWith('/skip'));

@@ -17,7 +17,7 @@ This release supports cookie apps: the server keeps the access and refresh token
 
 ### Added
 
-- **`LoginButton` shows an alert when a sign-out fails:** "We couldn't sign you out. Try again." The next click clears it. A function child gets the same text as `error`, and `LoginButtonView` takes an `error` prop.
+- **`LoginButton` shows an alert when a sign-out fails:** "We couldn't sign you out. Try again." The next click clears it, and so does any sign-in or sign-out. A function child gets the same text as `error`, and `LoginButtonView` takes an `error` prop.
 - **A setup error has one text: "This app is not set up correctly. Contact its administrator."** It shows for `error.api.app.cookie.requires.pkce`, `error.api.origin.not.allowed` and `COOKIE_DELIVERY_NOT_SUPPORTED`, in every app: on the sign-in screens, in the step-up dialog and in `LoginButton`. Before, the person saw a general "Try again" text or the raw message.
 
 ### Changed
@@ -33,12 +33,13 @@ This release supports cookie apps: the server keeps the access and refresh token
 - **Cancel in the second-factor setup keeps the rest of the URL.** So does the address button on the manual code screen, without the old `email`, `phone` and `username`. Before, both dropped all of it.
 - **The bank-lock keys page says "Add the key on the Passflow page."** when the server takes new keys only there (`error.banklock.key.hosted_only`). Before, it showed a general error.
 - **Turning on sign-in approvals in an app with `interceptFetch` no longer signs the user out after the extra verification.**
+- **`usePasswordlessComplete` fails when the answer asks for an emailed code,** because no screen that uses it can ask for one. Before, it counted as signed in.
 
 In cookie apps only:
 
 - **A signed-in person who opens an invitation sees the join screen,** not the sign-in form.
 - **`useAuthLevel` and `readAuthLevel` read the level from the ID token.** It was always None.
-- **Sign-in approvals can be turned on.** The card refreshes the session once, then registers the browser with the session cookie.
+- **Sign-in approvals can be turned on.** The card registers the browser with the session cookie. If that cookie has expired, it refreshes the session once and tries again.
 - **`SignOutFlow` with `passflow` ends the app's session on the server before the hosted one.** If the first fails, the hosted session stays and the person can try again. Before, the cookies stayed.
 - **A sign-in answer with no cookies and no next step is an error on the same screen.** Before, it counted as signed in.
 - **The address opened after a sign-in never carries the ID token.**

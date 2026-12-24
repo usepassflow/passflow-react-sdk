@@ -623,7 +623,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       interceptFetch,
       requireChallengeChannel,
       // usePushEnrolment does its own step-up: a replay would send the old device proof, and the server ends the session.
-      shouldIntercept: (url) => !isPushEnrolmentUrl(passflow, url) && shouldInterceptRef.current?.(url) !== false,
+      shouldIntercept: (url) => !isPushEnrolmentUrl(url) && shouldInterceptRef.current?.(url) !== false,
       replay: typeof replayRef.current === 'function' ? replayPredicate : replayRef.current,
       onCancel,
       onUpgradeDiagnostic: onUpgradeDiagnostic === undefined ? undefined : (d) => diagnosticRef.current?.(d),

@@ -46,8 +46,8 @@ const sameUser = (a: PassflowUser, b: PassflowUser) => a.id === b.id && a.email 
 type Snapshot = { passflow: Passflow; user: PassflowUser };
 
 /**
- * The signed-in user's id, email and phone. Re-renders on sign-in, sign-up, refresh, sign-out, session expiry, and
- * when the access token expires with no refresh token.
+ * The signed-in user's id, email and phone. Re-renders on sign-in, sign-up, refresh, a restored session, sign-out,
+ * session expiry, and when the access token expires with no refresh token.
  */
 export const useUser = (): PassflowUser => {
   const passflow = usePassflow();

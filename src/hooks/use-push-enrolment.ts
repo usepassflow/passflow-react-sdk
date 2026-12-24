@@ -1,4 +1,4 @@
-import { type Passflow, TokenDeliveryMode, type TwoFactorTrustedDevice, UpgradeSessionChangedError } from '@passflow/core';
+import { type Passflow, type TwoFactorTrustedDevice, UpgradeSessionChangedError } from '@passflow/core';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { UPGRADE_UNSATISFIABLE_DETAIL } from '@/components/ui/upgrade-dialog/state-mapping';
 import { AuthContext } from '@/context/auth-context';
@@ -135,6 +135,7 @@ const statusOf = (result: Exclude<PushEnrolResult, { kind: 'step-up' | 'device-l
     case 'rate-limited':
       return { kind: 'error', message: pushEnrolmentErrors.rateLimited, canRetry: true };
     case 'subscription-invalid':
+    case 'session-expired':
     case 'failed':
       return { kind: 'error', message: pushEnrolmentErrors.failed, canRetry: true };
   }
@@ -213,17 +214,6 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
       const refusal = await check();
       if (refusal) return statusOf({ kind: 'refused', ...refusal });
 
-      if (passflow.getDeliveryMode() === TokenDeliveryMode.Cookie) {
-        // The enrolment is a plain fetch, so core does not renew an expired access cookie before it. Done before the
-        // device proof is signed, because the refresh is signed with the same key's rising counter.
-        try {
-          await passflow.refreshToken();
-        } catch (error) {
-          const setupMessage = setupErrorMessageFrom(error);
-          return { kind: 'error', message: setupMessage ?? pushEnrolmentErrors.failed, canRetry: setupMessage === null };
-        }
-      }
-
       let subscription: PushSubscriptionJSON;
       try {
         const registration = await navigator.serviceWorker.register(
@@ -247,7 +237,18 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
       }
 
       const sign = getDeviceProofSigner(passflow);
-      let result = await enrolPush(passflow, subscription, key, sign, check);
+      const enrol = () => enrolPush(passflow, subscription, key, sign, check);
+      let result = await enrol();
+      if (result.kind === 'session-expired') {
+        // Not before the first try: without a refresh cookie, a refresh ends a session that still works.
+        try {
+          await passflow.refreshToken();
+        } catch (error) {
+          const setupMessage = setupErrorMessageFrom(error);
+          return { kind: 'error', message: setupMessage ?? pushEnrolmentErrors.failed, canRetry: setupMessage === null };
+        }
+        result = await enrol();
+      }
       if (result.kind === 'step-up') {
         const { acrValues, maxAge, challenge } = result;
         const settled = await elevate({ acrValues, maxAge, challenge }).catch((error: unknown) => error);
@@ -260,7 +261,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
           return { kind: 'error', message: UPGRADE_UNSATISFIABLE_DETAIL, canRetry: false };
         }
         if (outcome?.status !== 'success') return { kind: 'step-up' };
-        result = await enrolPush(passflow, subscription, key, sign, check);
+        result = await enrol();
         if (result.kind === 'step-up') return { kind: 'step-up' };
       }
       if (result.kind === 'device-limit') return { kind: 'device-limit', browsers: await pushBrowsers(passflow) };

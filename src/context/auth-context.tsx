@@ -30,7 +30,10 @@ export type AuthContextValue = {
    * output that calls this during render differs between the server and the browser.
    */
   isAuthenticated: () => boolean;
-  /** Whether a user is signed in. Updates on sign-in, sign-up, sign-out and session expiry, so a component can render on it. */
+  /**
+   * Whether a user is signed in. Updates on sign-in, sign-up, token refresh, a restored session, sign-out and session
+   * expiry, so a component can render on it.
+   */
   isSignedIn: boolean;
   /**
    * Signs the user out. After a hosted sign-in core then leaves the page for the hosted login's sign-out, which ends

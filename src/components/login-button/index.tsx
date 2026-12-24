@@ -50,7 +50,7 @@ export type LoginButtonProps = {
    * is: no label is injected. While the sign-out is in flight it gets
    * `disabled` and `aria-busy`; otherwise those stay as you passed them. For a
    * label that switches, pass a function that returns the element; it also
-   * receives `busy`.
+   * receives `busy` and `error`.
    */
   children?: ReactElement | ((props: LoginButtonRenderProps) => ReactElement);
 };
@@ -88,6 +88,12 @@ export const LoginButton: FC<LoginButtonProps> = ({
   const user = useUser();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string>();
+  // An error is about the session it was shown for.
+  const [errorSession, setErrorSession] = useState(isSignedIn);
+  if (errorSession !== isSignedIn) {
+    setErrorSession(isSignedIn);
+    setError(undefined);
+  }
 
   const label = isSignedIn ? signedInLabel(user) : signInLabel;
 
