@@ -25,7 +25,8 @@ export type SignInEnding =
   | 'unavailable'
   | 'service-unavailable'
   | 'start-from-app'
-  | 'session-error';
+  | 'session-error'
+  | 'joined-signed-out';
 
 /**
  * How every sign-in ends once the user holds tokens, in this order:
@@ -45,6 +46,9 @@ export type SignInEnding =
  * `issued`: an address the server gave with the sign-in it accepted. That one goes first, checked by the server when it
  * is on another origin. Then comes the flow's own target, as the flow judged it. "Signed in" shows only once the
  * session has been read.
+ *
+ * A join can end the session. So an ending of one that stays here shows only after a read: `joined-signed-out` when the
+ * session is over, else the ending itself.
  */
 export const useSignInEnding = () => {
   const passflow = usePassflow();
@@ -61,27 +65,47 @@ export const useSignInEnding = () => {
   // A screen that starts its request on mount holds this render's closure, from before the flow registered its path.
   const latestSignInPath = useRef(signInPath);
   latestSignInPath.current = signInPath;
+  const isJoin = useRef(false);
+  // What a join shows if its session still lives.
+  const joinEnding = useRef<'signed-in' | 'refused' | 'start-from-app'>('signed-in');
+  const signInHold = hosted?.signInHold;
 
   // An effect sees the latest instance: the sign-in may have finished on one the provider has replaced since.
   useEffect(() => {
     if (ending !== 'confirming') return;
     const session = passflow.hostedSession;
-    if (!session || session.state.status === 'signed-in') {
+    const joined = isJoin.current;
+    if (!session || (!joined && session.state.status === 'signed-in')) {
       setEnding('signed-in');
       return;
     }
+    const kept = joined ? joinEnding.current : 'signed-in';
+    const hold = {};
+    if (joined && signInHold) signInHold.current = hold;
+    const release = () => {
+      if (signInHold?.current === hold) signInHold.current = undefined;
+    };
     let current = true;
     void session.refresh().then(({ status }) => {
-      if (current) setEnding(status === 'signed-in' ? 'signed-in' : 'session-error');
+      release();
+      if (!current) return;
+      if (joined && status === 'signed-out') setEnding('joined-signed-out');
+      else setEnding(status !== 'signed-in' && kept === 'signed-in' ? 'session-error' : kept);
     });
     return () => {
       current = false;
+      release();
     };
-  }, [ending, passflow]);
+  }, [ending, passflow, signInHold]);
+
+  const stop = (reason: 'refused' | 'start-from-app') => {
+    joinEnding.current = reason;
+    setEnding(isJoin.current ? 'confirming' : reason);
+  };
 
   const handOver = async (address: string) => {
     if (!isSafeTarget(address)) {
-      setEnding('refused');
+      stop('refused');
       return;
     }
     setEnding('checking');
@@ -107,7 +131,7 @@ export const useSignInEnding = () => {
       address = await passflow.checkRedirectUrl(target);
     } catch (error) {
       const id = (error as { id?: string } | undefined)?.id;
-      if (id === REDIRECT_NOT_REGISTERED) setEnding('refused');
+      if (id === REDIRECT_NOT_REGISTERED) stop('refused');
       else if (id === SERVICE_UNAVAILABLE_ERROR_ID) setEnding('service-unavailable');
       else setEnding('unavailable');
       return;
@@ -123,7 +147,7 @@ export const useSignInEnding = () => {
     let verdict: TargetVerdict = { kind: 'none' };
     if (address) {
       if (!isSafeTarget(address)) {
-        setEnding('refused');
+        stop('refused');
         return;
       }
       const { href, origin } = window.location;
@@ -143,8 +167,9 @@ export const useSignInEnding = () => {
       setEnding('checking');
       window.location.assign(verdict.url);
     } else if (verdict.kind === 'invalid') {
-      setEnding('start-from-app');
+      stop('start-from-app');
     } else {
+      joinEnding.current = 'signed-in';
       // A page that does not read the session has nothing to confirm.
       setEnding(hosted?.pageSession ? 'confirming' : 'signed-in');
     }
@@ -153,8 +178,9 @@ export const useSignInEnding = () => {
   const finishSignIn = async (
     requested?: string | null,
     appDefault?: string | null,
-    { issued = false }: { issued?: boolean } = {},
+    { issued = false, joined = false }: { issued?: boolean; joined?: boolean } = {},
   ) => {
+    isJoin.current = joined;
     // An OIDC parent's redirect is already under way: a second navigation would break it.
     if (hasFollowedOIDCRedirect()) return;
     if (passflow.hostedSession) {

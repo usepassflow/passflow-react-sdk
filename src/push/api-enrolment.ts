@@ -1,10 +1,11 @@
-import { type Passflow, parseUpgradeChallenge, type UpgradeChallenge } from '@passflow/core';
+import { type Passflow, parseUpgradeChallenge, type TwoFactorTrustedDevice, type UpgradeChallenge } from '@passflow/core';
 import type { DeviceProofSigner } from './core-bridge';
 import { hostedPushRequest, type PushHttpAnswer, pushErrorId, pushRequest } from './transport';
 
 const APP_SETTINGS_PATH = '/app/settings';
 const DEVICE_CHALLENGE_PATH = '/auth/device/challenge';
 const PUSH_DEVICE_PATH = '/user/device/push';
+const TRUSTED_DEVICES_PATH = '/v2/user/2fa/trusted-devices';
 
 const ERROR_STEP_UP_REQUIRED = 'error.2fa.push.step_up_required';
 const ERROR_METHOD_NOT_ENABLED = 'error.2fa.method.not_enabled';
@@ -42,8 +43,21 @@ export const readVapidKey = async (passflow: Passflow): Promise<string | undefin
   }
 };
 
+/** The user's trusted devices, or undefined when the list can't be read. With a hosted session it opens no step-up. */
+export const readTrustedDevices = async (passflow: Passflow): Promise<TwoFactorTrustedDevice[] | undefined> => {
+  if (!passflow.hostedSession) return passflow.getTrustedDevices().catch(() => undefined);
+  const { status, body } = await hostedPushRequest(passflow, 'GET', TRUSTED_DEVICES_PATH);
+  const devices = body.devices ?? [];
+  return status === 200 && Array.isArray(devices) ? devices : undefined;
+};
+
+/** Why nothing may be sent for the person signed in now; without `error` the page is leaving for sign-in. */
+export type PushRefusal = { error?: string };
+
 export type PushEnrolResult =
   | { kind: 'enrolled' }
+  /** `check` refused: nothing was registered. */
+  | ({ kind: 'refused' } & PushRefusal)
   /** `challenge` is the server's own, with a hosted session only: its factor list and its fresh sign-in mark count. */
   | { kind: 'step-up'; acrValues: string; maxAge: number; challenge?: UpgradeChallenge }
   | { kind: 'cannot-enrol' }
@@ -97,13 +111,15 @@ const challengeFailure = (answer: PushHttpAnswer, hosted: boolean): PushEnrolRes
 
 /**
  * Registers this browser's push subscription for sign-in approvals: a one-use device challenge, a `push_enrol` proof over
- * it, then `PUT /user/device/push`. Never throws; every answer maps to a result.
+ * it, then `PUT /user/device/push`. With a hosted session `check`, which must not throw, runs right before the PUT and can
+ * refuse it. Never throws; every answer maps to a result.
  */
 export const enrolPush = async (
   passflow: Passflow,
   subscription: PushSubscriptionJSON,
   applicationServerKey: string,
   sign: DeviceProofSigner,
+  check: () => Promise<PushRefusal | undefined>,
 ): Promise<PushEnrolResult> => {
   const hosted = passflow.hostedSession !== undefined;
   const challengeAnswer = await (hosted ? hostedPushRequest : pushRequest)(passflow, 'POST', DEVICE_CHALLENGE_PATH, {});
@@ -121,7 +137,11 @@ export const enrolPush = async (
     application_server_key: applicationServerKey,
     proof,
   };
-  if (hosted) return resultOf(await hostedPushRequest(passflow, 'PUT', PUSH_DEVICE_PATH, body), hosted);
+  if (hosted) {
+    const refusal = await check();
+    if (refusal) return { kind: 'refused', ...refusal };
+    return resultOf(await hostedPushRequest(passflow, 'PUT', PUSH_DEVICE_PATH, body), hosted);
+  }
 
   let accessToken: string | undefined;
   try {

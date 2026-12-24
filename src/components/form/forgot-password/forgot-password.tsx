@@ -14,6 +14,7 @@ import { useAntiBot, useAppSettings, useForgotPassword, useNavigation } from '@/
 import {
   cn,
   emailRegex,
+  freshSignInSearch,
   getAuthMethods,
   getIdentityLabel,
   leaveSearch,
@@ -227,7 +228,7 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
             Remember your password?{' '}
             <Link
               to={signInPath ?? routes.signin.path}
-              search={judgesSession ? leaveSearch(searchSource.read()) : undefined}
+              search={judgesSession ? leaveSearch(searchSource.read()) : freshSignInSearch(searchSource.read())}
               className='passflow-link'
             >
               Sign In

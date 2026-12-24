@@ -149,3 +149,13 @@ test('a bank-lock 403 offers a fresh sign-in with the app and full return addres
   expect(url.searchParams.getAll('appid')).toEqual([app]);
   expect(url.searchParams.getAll('redirectto')).toEqual([original]);
 });
+
+test('Go back from an unreadable invitation asks for a new sign-in, whoever is signed in', async ({ page }) => {
+  await mockHosted(page, { account: 'older-person' });
+  await page.goto(address('/invitation', { invite_token: 'broken' }));
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expectPrompt(page);
+  await waitForRequestsSoFar(page);
+  await expectPrompt(page);
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ appid: app, prompt: 'login' });
+});

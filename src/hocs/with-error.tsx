@@ -30,8 +30,7 @@ export const withError =
     if (excludeRoutes.some((route) => pathname.includes(route))) {
       return (
         <ErrorBoundary
-          // eslint-disable-next-line react/no-unstable-nested-components
-          FallbackComponent={({ error }: FallbackProps) => (
+          fallbackRender={({ error }: FallbackProps) => (
             <ErrorComponent goBackRedirectTo={successAuthRedirect ?? '/'} error={toErrorMessage(error)} />
           )}
         >
@@ -54,8 +53,7 @@ export const withError =
 
     return (
       <ErrorBoundary
-        // eslint-disable-next-line react/no-unstable-nested-components
-        FallbackComponent={({ error }: FallbackProps) => (
+        fallbackRender={({ error }: FallbackProps) => (
           <ErrorComponent goBackRedirectTo={successAuthRedirect ?? '/'} error={toErrorMessage(error)} />
         )}
       >

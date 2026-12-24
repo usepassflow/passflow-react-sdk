@@ -342,7 +342,7 @@ const authRoute = createRoute({ getParentRoute: () => rootRoute, path: '/auth/$'
 <Route path="/auth" nest><PassflowFlow /></Route>
 ```
 
-**`routerType`.** `browser` (default) uses the address bar. `hash` keeps the flow's path after `#`. `memory` leaves the URL alone, for an embedded widget or tests.
+**`routerType`.** `browser` (default) uses the address bar. `hash` keeps the flow's path after `#`. `memory` leaves the URL alone, for an embedded widget or tests. Do not use `hash` for a page that receives a sign-in redirect: tokens arrive in the address fragment, which the hash router uses for its own path, so they are lost. Use a path router there.
 
 **Full control.** When the app's router does not use the address bar (it runs in hash or memory mode), hand the flow its location and a way to move it. `routerType` is then not used:
 
@@ -435,7 +435,7 @@ export const LoginPage = () => (
 **Where a sign-in ends.** A sign-in that an app started goes back to that app. For any other sign-in, the first of these that applies decides:
 
 1. The address in an invitation or a password reset, once the server has accepted it. The server checks an address on another origin again before the page opens it.
-2. `redirectto` in the URL, else `successAuthRedirect`. It must be one of your own pages: this origin, under the flow's mount prefix (`/web` here), with no `%` or `//` in the path. For any other address the person sees "Start the sign-in from the app" in place of the form.
+2. `redirectto` in the URL, else `successAuthRedirect`. It must be one of your own pages: this origin, under the flow's mount prefix (`/web` here), with no `%` or `//` in the path. For any other address the person sees "Start the sign-in from the app" in place of the form. Give the login page a mount prefix, such as `/web`. Mounted at the root, every path of the origin counts as one of your own pages and is an allowed target.
 3. With no address, or the sign-in page's own, the person sees "You're signed in".
 
 The app's default redirect is not used, and nothing is added to the address.
@@ -549,7 +549,7 @@ const Devices = () => (useAuth().isSignedIn ? <TrustedDevices onRevoke={(id) => 
 
 Each row shows the browser (read from the device's user agent), then the platform and when it was last seen, then a line of plain-text labels joined with " · ": **Trusted** or **Not trusted**, and **This device** for the one the page runs on. **Revoke** on a row and **Revoke all** under the list each ask for confirmation first. That device's next sign-in asks for the second factor again.
 
-A device with sign-in approvals on adds **Sign-in approvals** to its labels. Every such device but this one also offers **Turn off approvals**. It asks first, and the confirmation button reads **Turn off**, since only that browser can turn them on again. That turns off only the approvals; the device keeps its key and stays trusted. This browser turns them off from the sign-in approvals card (`PushEnrolment`), which also drops its push subscription. It needs a Passflow server v0.138.0 or later.
+A device with sign-in approvals on adds **Sign-in approvals** to its labels. Every such device but this one also offers **Turn off approvals**. It asks first, and the confirmation button reads **Turn off**, since only that browser can turn them on again. That turns off only the approvals; the device keeps its key and stays trusted. This browser turns them off from the sign-in approvals card (`PushEnrolment`), which keeps the browser's push subscription. It needs a Passflow server v0.138.0 or later.
 
 | Prop | Type | Description |
 |------|------|-------------|
@@ -604,7 +604,9 @@ A request without `viewer` shows no button. The pages read from the server when 
 
 **Requirements.** `@passflow/core` 0.50.0 and a Passflow server v0.159.1 or later with the bank lock configured. On any other server both pages say "Bank lock is not available on this server."
 
-**Step-up.** A veto and a key add need a recent sign-in with two-factor. When the server asks for one, the provider's [step-up dialog](#step-up) opens, and the action is sent once more after it succeeds. When the user closes the dialog, or the step-up fails, the page returns to the request or the key list and adds no message: the dialog already said why.
+**Step-up.** A veto and a key add need a recent sign-in with two-factor. When the server asks for one, the provider's [step-up dialog](#step-up) opens, and the action is sent once more after it succeeds. When the user closes the dialog, or the step-up fails, the page returns to the request or the key list and adds no message: the dialog already said why. On the [hosted login page](#hosted-login-page), a person who changed while the dialog was open gets the page's own message: "Your sign-in changed or could not be checked. Reopen this page."
+
+On the [hosted login page](#hosted-login-page), both pages read the session again before they add or remove a key, start a signature, veto or withdraw; if the person changed or the read failed, nothing is sent.
 
 When no step-up can run in the app (outside a `PassflowProvider`, or in token-exchange mode for an app whose hosted sign-in cannot ask for a level), the request page says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert: "This app can't confirm it's you. (error.banklock.key.step_up_required)".
 
@@ -771,8 +773,9 @@ The card asks for notification permission, subscribes the browser and registers 
 
 | State | What the user sees |
 |-------|--------------------|
-| Turned on | "Sign-in approvals are on in this browser.", **Set up again** and **Turn off** |
-| Not turned on yet | "Approve your sign-ins from this browser." and **Turn on** |
+| Turned on, by the server's list of the person's devices | "Sign-in approvals are on in this browser.", **Set up again** and **Turn off** |
+| Not turned on yet, by the same list | "Approve your sign-ins from this browser." and **Turn on** |
+| Not turned on for this person, in a browser registered through another app | "Turning this on stops sign-in approvals for anyone else who uses this browser." and **Turn on** |
 | Notifications blocked | "This browser blocks notifications for this site. Allow them in the browser settings, then try again." and **Try again** |
 | Needs a fresh second factor | "Confirm it's you to turn on sign-in approvals." and **Confirm it's you**, after the step-up prompt was closed |
 | Browser can't do it | "This browser doesn't support sign-in approvals." |
@@ -780,9 +783,11 @@ The card asks for notification permission, subscribes the browser and registers 
 | Ten browsers already | "The sign-in approval screen already opens in 10 browsers, the most allowed. Turn off sign-in approvals in one of those browsers to use this one.", and a list of those browsers, each with its platform, when it was last seen and **Turn off** |
 | Email not verified | "Verify your email first. We email you if you refuse a sign-in." and **Try again** |
 
-The card reads "turned on" from this browser's push subscription. If the server dropped the browser since (its key was replaced or the device removed), **Set up again** subscribes and registers it once more; the server replaces the browser's earlier subscription.
+In a browser that has a push subscription, the card reads "turned on" from the server's list of the person's devices, and from the subscription when the list cannot be read. If the server dropped the browser since (its key was replaced or the device removed), the card shows **Turn on** again. **Set up again** subscribes and registers the browser once more; the server replaces the browser's earlier subscription. A person whose registration somebody else replaced in this browser can still read "on" until the server's next push to it fails.
 
-**Turn off** turns approvals off on the server for this browser and drops its push subscription. The browser keeps its device key and stays trusted. At the 10-browser limit, turning approvals off in one of the listed browsers lets this one turn on.
+A browser registered through one app approves the person's sign-ins for every app that has push approvals on. The card warns about other people only when approvals are off for this person and the browser's subscription was made through another app: **Turn on** then replaces that subscription. **Set up again** in such a browser shows the same text first.
+
+**Turn off** turns approvals off on the server in this browser, for the signed-in person only. The browser keeps its push subscription, because another person may use it. It also keeps its device key and stays trusted. At the 10-browser limit, turning approvals off in one of the listed browsers lets this one turn on.
 
 For your own UI, `PushEnrolmentView` draws the same states from a typed `state` prop.
 
@@ -838,6 +843,8 @@ Passkey mode (`mode: 'passkey'`) shows no switches and no claims, and its approv
 The consent-mode one-tap **Approve** and **Approve with a Passkey**, and the passkey of passkey mode, stop once the person is signed in when sign-in (or the second factor) returns a claim the page did not show, or when the server requires a scope the person turned off. They also stop when the answer has no `claims` list. The page then shows the full list, with the scope switches, and waits for **Approve**.
 
 If you render `LoginScreen` yourself: since 0.61.0 the `scopes` field of `LoginScreenNotice` (exported as `LoginScreenNoticeProps`) and `LoginDeviceApprovalState` is named `choices` and takes a `LoginScopeChoicesProps`, which holds the same scopes with their switches and claims.
+
+The device page works under a gateway prefix, such as `/x/oidc/device`, where your app mounts `DeviceVerifyFlow` at that path. The gateway must also rewrite the path of the page's cookie (`/oidc/device`) to that prefix. The [built-in human check](#bot-mode-and-webmcp-tools) asks for its challenge at `/oidc/device/anti-bot/challenge` on the provider's `url`, without the prefix, so the gateway must route that path too. This setup has not been tested.
 
 ### Google sign-in with the browser's account picker
 

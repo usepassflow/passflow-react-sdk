@@ -257,5 +257,36 @@ describe('withError HOC', () => {
 
       expect(screen.getByText('Redirect to: /')).toBeInTheDocument();
     });
+
+    it.each([
+      ['an excluded route', '/auth/verify-challenge-otp'],
+      ['a normal route', '/auth'],
+    ])('keeps the same error screen node when the wrapper renders again on %s', (_name, pathname) => {
+      Object.defineProperty(window, 'location', { value: { pathname }, writable: true });
+      const ThrowingComponent: FC<{ successAuthRedirect?: string }> = () => {
+        throw new Error('Component error');
+      };
+      const WrappedComponent = withError(ThrowingComponent, MockErrorComponent);
+      const mockContext = createMockContext({ appId: 'test-app' });
+      const tree = (successAuthRedirect: string) => (
+        <PassflowContext.Provider value={mockContext}>
+          <WrappedComponent successAuthRedirect={successAuthRedirect} />
+        </PassflowContext.Provider>
+      );
+
+      // Suppress console.error for this test
+      const originalError = console.error;
+      console.error = vi.fn();
+
+      const { rerender } = render(tree('/first'));
+      const errorScreen = screen.getByTestId('error-component');
+      rerender(tree('/second'));
+
+      console.error = originalError;
+
+      // The new target shows that the wrapper did render again.
+      expect(screen.getByText('Redirect to: /second')).toBeInTheDocument();
+      expect(screen.getByTestId('error-component')).toBe(errorScreen);
+    });
   });
 });

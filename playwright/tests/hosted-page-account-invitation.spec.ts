@@ -5,12 +5,13 @@ import {
   account, address, changes, expectForcedForm, guardAction, pageApp, signedIn, signedOut, submitPassword, test,
 } from './hosted-page-account.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
-import { type Answer, mockRoute } from './push-runtime.helpers';
+import { type Answer, err, mockRoute } from './push-runtime.helpers';
 
 const joinPath = '/user/tenant/join';
 const joinButton = (page: Page) => page.getByTestId('invitation-accept');
 
-async function invitation(page: Page, reply: Answer) {
+// `after` is how the session answers once the server has the join.
+async function invitation(page: Page, reply: Answer, after?: Answer) {
   const api = await account(page);
   const token = jwt({
     type: 'invite', aud: [pageApp], email: 'mailbox@example.com', invite_id: 'invite-a',
@@ -19,6 +20,7 @@ async function invitation(page: Page, reply: Answer) {
   const url = address('invitation', { invite_token: token });
   const joins = await mockRoute(page, joinPath, 'POST', () => {
     if (reply.status === 401) api.state.answer = signedOut;
+    else if (after) api.state.answer = after;
     return reply;
   });
   await page.goto(url);
@@ -78,3 +80,24 @@ for (const { name, answer } of changes) {
     expect(joins).toHaveLength(0);
   });
 }
+
+async function expectJoinedSignedOut(page: Page, { api, url }: Awaited<ReturnType<typeof invitation>>) {
+  await expect(page.getByRole('heading', { name: "You've joined the workspace", exact: true })).toBeVisible();
+  await expect(page.getByTestId('joined-signed-out')).toBeVisible();
+  await expect(page.getByText('Sign in again to continue.', { exact: true })).toBeVisible();
+  await expect(page.getByText("You're signed in")).toHaveCount(0);
+  await expect(page.getByTestId('sign-in-refused')).toHaveCount(0);
+  await waitForRequestsSoFar(page);
+  await expect(page).toHaveURL(url);
+  expect(api.documents).toHaveLength(0);
+}
+
+test('Join with the session unreadable asks to try again, and reads it again', async ({ page }) => {
+  const opened = await invitation(page, { json: { tenant_id: 'shared' } }, err(500, 'error.server'));
+  await joinButton(page).click();
+  await expect(page.getByTestId('session-error')).toBeVisible();
+
+  opened.api.state.answer = signedOut;
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expectJoinedSignedOut(page, opened);
+});

@@ -9,7 +9,7 @@ import { withHydration } from '@/hocs/with-hydration';
 import { useAppSettings, useNavigation, usePassflow, useResetPassword, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import type { SuccessAuthRedirect } from '@/types';
-import { routeToSecondFactor, undefinedOnCatch, useUrlParams } from '@/utils';
+import { freshSignInSearch, routeToSecondFactor, undefinedOnCatch, useUrlParams } from '@/utils';
 import '@/styles/index.css';
 
 const searchParamsResetPasswordSchema = Yup.object().shape({
@@ -89,7 +89,7 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 
   const backToSignIn = () => {
     emailCode.cancel();
-    leaveStep();
+    leaveStep(freshSignInSearch(searchSource.read()));
   };
 
   const chrome: LoginScreenChrome = {

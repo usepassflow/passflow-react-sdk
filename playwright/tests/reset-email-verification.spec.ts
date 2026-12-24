@@ -113,3 +113,17 @@ test('REQ-17 reset failure uses safe copy and unlocks the form for a retry', asy
   await expect(page.locator('#password')).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Save new password', exact: true })).toBeEnabled();
 });
+
+test('back to sign in keeps the parent request and drops the reset token', async ({ page }) => {
+  const parent = { state: 'parent-state', parent_challenge_id: 'parent-row' };
+  await page.route('**/auth/password/change', (route) => route.fulfill({ json: codeStep('reset-challenge') }));
+  await page.goto(`${appOrigin}/web/password/reset?${new URLSearchParams({ token: resetToken(true), ...parent })}`);
+  await page.locator('#password').fill(password);
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to sign in' }).click();
+
+  await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
+  const search = Object.fromEntries(new URL(page.url()).searchParams);
+  expect(search).toMatchObject(parent);
+  expect(search).not.toHaveProperty('token');
+});

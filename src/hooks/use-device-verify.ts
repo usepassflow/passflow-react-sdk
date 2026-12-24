@@ -5,6 +5,7 @@ import { type ConsentResource, type ConsentScopeMetadata, requiredResourceScopes
 import type { DeviceError } from '@/types/device-errors';
 import { classifyDeviceError, DeviceApiError } from '@/utils';
 import { type ClaimDisclosure, readClaims, releasedEntries } from '@/utils/claim-disclosure';
+import { devicePageBase } from '@/utils/device-page';
 import { isText } from '@/utils/is-text';
 import { riskIdHeaders, warmRiskAgents } from '@/utils/risk-ids';
 import { usePassflow } from './use-passflow';
@@ -165,13 +166,16 @@ export type UseDeviceVerifyProps = {
   toggleScope: (scope: string) => void;
 };
 
+/** Relative to the device page's own path. */
 const DEVICE_ENDPOINTS = {
-  info: '/oidc/device/info',
-  authenticate: '/oidc/device/authenticate',
-  approve: '/oidc/device/approve',
-  passkeyStart: '/oidc/device/passkey/start',
-  secondFactor: '/oidc/device/second-factor',
+  info: '/info',
+  authenticate: '/authenticate',
+  approve: '/approve',
+  passkeyStart: '/passkey/start',
+  secondFactor: '/second-factor',
 } as const;
+
+const deviceUrl = (endpoint: string): string => `${devicePageBase(window.location.pathname)}${endpoint}`;
 
 /** What /oidc/device/authenticate and /oidc/device/second-factor answer with. */
 type DeviceSignInAnswer = {
@@ -310,8 +314,8 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
    * the user_code that scopes it.
    */
   const post = useCallback(
-    async <T>(path: string, body: Record<string, unknown>, headers: Record<string, string> = {}): Promise<T> => {
-      const res = await fetch(path, {
+    async <T>(endpoint: string, body: Record<string, unknown>, headers: Record<string, string> = {}): Promise<T> => {
+      const res = await fetch(deviceUrl(endpoint), {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
@@ -436,7 +440,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
     setStatus('loading');
     setError(null);
     try {
-      const res = await fetch(`${DEVICE_ENDPOINTS.info}?user_code=${encodeURIComponent(code)}`, {
+      const res = await fetch(`${deviceUrl(DEVICE_ENDPOINTS.info)}?user_code=${encodeURIComponent(code)}`, {
         method: 'GET',
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },

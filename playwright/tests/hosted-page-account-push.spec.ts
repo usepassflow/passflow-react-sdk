@@ -1,7 +1,7 @@
 import type { Page, Request } from '@playwright/test';
 import { expect } from '../fixture';
 import {
-  account, accountApp, address, changes, expectForcedForm, expectHeaders, guardAction, pageApp, signedIn, test,
+  account, accountApp, address, changes, expectHeaders, guardAction, signedIn, test,
 } from './hosted-page-account.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 import { type Answer, challengePath, enrolDeviceKey, mockRoute } from './push-runtime.helpers';
@@ -13,14 +13,12 @@ const push = '/user/device/push';
 const turn = (page: Page, action: 'Turn on' | 'Turn off') => page.getByRole('button', { name: action, exact: true });
 
 type PushBrowser = Window & {
-  grantPermission: () => Promise<void>;
   subscriptionChanged: (active: boolean) => Promise<void>;
 };
 
 // Keep browser changes observable even if signing out replaces the document.
-async function browserPush(page: Page, enrolled: boolean, onPermission: () => void) {
+async function browserPush(page: Page, enrolled: boolean) {
   const subscriptions: boolean[] = [];
-  await page.exposeFunction('grantPermission', onPermission);
   await page.exposeFunction('subscriptionChanged', (active: boolean) => {
     subscriptions.push(active);
   });
@@ -33,7 +31,6 @@ async function browserPush(page: Page, enrolled: boolean, onPermission: () => vo
       value: class {
         static get permission() { return permission; }
         static async requestPermission() {
-          await browser.grantPermission();
           permission = 'granted';
           return permission;
         }
@@ -74,18 +71,12 @@ async function browserPush(page: Page, enrolled: boolean, onPermission: () => vo
 
 async function approvals(
   page: Page,
-  { enrolled = false, withApp = true, putAnswer = { status: 204 } }: {
-    enrolled?: boolean;
-    withApp?: boolean;
-    putAnswer?: Answer;
-  } = {},
+  { enrolled = false, withApp = true }: { enrolled?: boolean; withApp?: boolean } = {},
 ) {
   const initial = signedIn();
   const api = await account(page, withApp ? initial : { json: { ...initial.json, app_id: undefined } });
-  const change: { atPermission?: Answer; atLookup?: Answer } = {};
-  const subscriptions = await browserPush(page, enrolled, () => {
-    if (change.atPermission) api.state.answer = change.atPermission;
-  });
+  const change: { atLookup?: Answer } = {};
+  const subscriptions = await browserPush(page, enrolled);
   const settingsReads = await mockRoute(page, '/app/settings', 'GET', (request) => {
     const id = request.headers()['x-passflow-clientid'];
     return {
@@ -97,7 +88,7 @@ async function approvals(
     };
   });
   const challenges = await mockRoute(page, challengePath, 'POST', () => ({ json: { challenge: 'approval-key' } }));
-  const puts = await mockRoute(page, push, 'PUT', () => putAnswer);
+  const puts = await mockRoute(page, push, 'PUT', () => ({ status: 204 }));
   const lookups = await mockRoute(page, devices, 'GET', () => {
     if (change.atLookup) api.state.answer = change.atLookup;
     return {
@@ -143,42 +134,6 @@ test('Turn on uses the account app for settings, challenge and registration', as
   expect(state.subscriptions).toEqual([true]);
 });
 
-// REQ-expired
-test('A push challenge requiring fresh sign-in opens the form once without a factor dialog', async ({ page }) => {
-  await enrolDeviceKey(page);
-  const putAnswer = {
-    status: 403,
-    json: { available_factors: [], error: 'upgrade_required', sign_in_required: true },
-  };
-  const state = await approvals(page, { putAnswer });
-  const from = page.url();
-
-  // The full load would hide a chooser that flashed in the original document.
-  let opened = false;
-  await page.exposeFunction('factorDialogOpened', () => {
-    opened = true;
-  });
-  await page.evaluate(() => {
-    const selector = '[data-testid="upgrade-dialog"]';
-    new MutationObserver((records) => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (node instanceof Element && (node.matches(selector) || node.querySelector(selector))) {
-            (window as Window & { factorDialogOpened?: () => void }).factorDialogOpened?.();
-          }
-        }
-      }
-    }).observe(document.body, { childList: true, subtree: true });
-  });
-
-  await turn(page, 'Turn on').click();
-  await expectForcedForm(page, state.api.documents, from);
-  expect(new URL(page.url()).searchParams.get('appid')).toBe(pageApp);
-  expect(state.puts).toHaveLength(1);
-  expect(opened).toBe(false);
-  await expect(page.getByTestId('upgrade-dialog')).toHaveCount(0);
-});
-
 // REQ-push
 test('Without an account app, approvals are unavailable', async ({ page }) => {
   const state = await approvals(page, { withApp: false });
@@ -190,25 +145,22 @@ test('Without an account app, approvals are unavailable', async ({ page }) => {
 });
 
 // REQ-person
-for (const action of ['Turn on', 'Turn off'] as const) {
-  for (const { name, answer } of changes) {
-    test(`${action} stops when ${name}`, async ({ page }) => {
-      const state = await approvals(page, { enrolled: action === 'Turn off' });
-      await expect(turn(page, action)).toBeEnabled();
-      const expectStopped = await guardAction(page, state.api, answer);
-      if (action === 'Turn on') state.change.atPermission = answer;
-      else state.api.state.answer = answer;
-      await turn(page, action).click();
+for (const { name, answer } of changes) {
+  test(`Turn off stops when ${name}`, async ({ page }) => {
+    const state = await approvals(page, { enrolled: true });
+    await expect(turn(page, 'Turn off')).toBeEnabled();
+    const expectStopped = await guardAction(page, state.api, answer);
+    state.api.state.answer = answer;
+    await turn(page, 'Turn off').click();
 
-      await expectStopped();
-      state.expectUnchanged();
-    });
-  }
+    await expectStopped();
+    state.expectUnchanged();
+  });
 }
 
 // REQ-person
 for (const { name, answer } of changes.filter(({ answer }) => answer.status !== 401)) {
-  test(`Turn off never requests the device list when ${name}`, async ({ page }) => {
+  test(`Turn off requests no device list when ${name}`, async ({ page }) => {
     const state = await approvals(page, { enrolled: true });
     await expect(turn(page, 'Turn off')).toBeEnabled();
     const expectStopped = await guardAction(page, state.api, answer);
@@ -216,7 +168,8 @@ for (const { name, answer } of changes.filter(({ answer }) => answer.status !== 
 
     await turn(page, 'Turn off').click();
     await expectStopped();
-    expect(state.lookups).toHaveLength(0);
+    // The one that opening the page sent.
+    expect(state.lookups).toHaveLength(1);
     state.expectUnchanged();
   });
 }

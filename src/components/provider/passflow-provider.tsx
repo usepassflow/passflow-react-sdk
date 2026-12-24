@@ -47,6 +47,7 @@ import { useAntiBotFor } from '@/hooks/use-anti-bot';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { authRedirectErrorMessage, passwordlessSignInFailedMessage } from '@/utils/auth-error';
+import { isDevicePagePath } from '@/utils/device-page';
 import { submitFormPost } from '@/utils/form-post';
 import { startScopes } from '@/utils/hand-off';
 import { leaveSearch } from '@/utils/hosted-entry';
@@ -244,7 +245,7 @@ export const PASSWORDLESS_STATUS_PATTERN = /\/auth\/passwordless\/status\b/;
 const bootParentChallengeId = readParentChallengeIdFromURL();
 
 /**
- * The RFC 8628 device verification page (`/oidc/device`) is the ONE auth surface
+ * The RFC 8628 device verification page (`/oidc/device`, under any prefix) is the ONE auth surface
  * that must never silently exchange an existing session. A device grant is
  * approved only through the explicit authenticate → user_code confirmation →
  * approve path (see `useDeviceVerify` + src/web/oidc/device_verify.go). Letting
@@ -253,7 +254,7 @@ const bootParentChallengeId = readParentChallengeIdFromURL();
  * now refuses this at `/auth/session/exchange` too; this is the client half of
  * the same guard, so the probe never even fires here.
  */
-const isDeviceVerificationURL = (): boolean => typeof window !== 'undefined' && window.location.pathname === '/oidc/device';
+const isDeviceVerificationURL = (): boolean => typeof window !== 'undefined' && isDevicePagePath(window.location.pathname);
 
 /**
  * Set once the OIDC interceptor has started following a server-issued
@@ -1033,9 +1034,10 @@ const useSecondFactorLanding = (
   // Set on a page that judges the hosted session itself.
   landing: HostedLanding,
   setLanding: ((landing: HostedLanding) => void) | undefined,
-): { federatedLandingOutcome?: FederatedLandingOutcome; signInReturnFailed: boolean } => {
+): { federatedLandingOutcome?: FederatedLandingOutcome; clearLandingOutcome: () => void; signInReturnFailed: boolean } => {
   const [pending, setPending] = useState(false);
   const [federatedLandingOutcome, setFederatedLandingOutcome] = useState<FederatedLandingOutcome>();
+  const clearLandingOutcome = useCallback(() => setFederatedLandingOutcome(undefined), []);
   const [signInReturnFailed, setSignInReturnFailed] = useState(false);
 
   const takenRef = useRef(false);
@@ -1172,7 +1174,7 @@ const useSecondFactorLanding = (
     navigate({ to: twoFactorVerifyPath, search: search.toString() || undefined, replace: true });
   }, [pending, navigate, twoFactorVerifyPath, appIdFromToken]);
 
-  return { federatedLandingOutcome, signInReturnFailed };
+  return { federatedLandingOutcome, clearLandingOutcome, signInReturnFailed };
 };
 
 export const OIDCExchangeContext = React.createContext<OIDCExchangeContextValue>({
@@ -1427,7 +1429,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const resolvedTwoFactorVerifyPath = flowTwoFactorVerifyPath ?? twoFactorVerifyPath ?? routes.two_factor_verify.path;
   const [flowSignInPath, setFlowSignInPath] = useState<string | null>(null);
   useLastSignInRecorder(passflow, appIdRef);
-  const { federatedLandingOutcome, signInReturnFailed } = useSecondFactorLanding(
+  const { federatedLandingOutcome, clearLandingOutcome, signInReturnFailed } = useSecondFactorLanding(
     landedWithTwoFactorToken,
     passflow,
     navigate,
@@ -1451,8 +1453,17 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
       signInPath: flowSignInPath ?? routes.signin.path,
       setSignInPath: setFlowSignInPath,
       federatedLandingOutcome,
+      clearLandingOutcome,
     }),
-    [navigate, handleSetNavigate, router, resolvedTwoFactorVerifyPath, flowSignInPath, federatedLandingOutcome],
+    [
+      navigate,
+      handleSetNavigate,
+      router,
+      resolvedTwoFactorVerifyPath,
+      flowSignInPath,
+      federatedLandingOutcome,
+      clearLandingOutcome,
+    ],
   );
 
   const oidcExchangeValue = useMemo<OIDCExchangeContextValue>(
@@ -1493,10 +1504,12 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     else void startHostedSignIn(passflow).catch(() => undefined);
   }, [flowSignInPath, navigate, passflow]);
   const askForSignIn = upgradeOptions.onSignInRequired ?? signInForStepUp;
+  const signInHold = hosted?.signInHold;
   // The sign-in form is already there, and may be in use.
   const askForSignInElsewhere = useCallback(() => {
+    if (signInHold?.current) return;
     if (!isSignInPage(window.location.href, flowSignInPath ?? routes.signin.path)) askForSignIn();
-  }, [flowSignInPath, askForSignIn]);
+  }, [flowSignInPath, askForSignIn, signInHold]);
 
   // Render the continuing status while the exchange is in flight or the
   // step-up dialog is open over it. Once it resolves (either via navigation

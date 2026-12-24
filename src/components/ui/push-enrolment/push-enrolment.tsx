@@ -27,7 +27,8 @@ export type PushEnrolmentViewState =
   | { kind: 'checking' }
   | { kind: 'unsupported' }
   | { kind: 'unavailable' }
-  | { kind: 'idle'; onTurnOn: () => void }
+  /** `replacesOtherApp` says above the button that turning on stops approvals for anyone else who uses this browser. */
+  | { kind: 'idle'; onTurnOn: () => void; replacesOtherApp?: boolean }
   | { kind: 'working' }
   | { kind: 'permission-denied'; onRetry: () => void }
   | { kind: 'step-up'; onConfirm: () => void }
@@ -111,6 +112,7 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
       return (
         <>
           <p className='passflow-push-enrolment__text'>{copy.idle}</p>
+          {state.replacesOtherApp ? <LoginAlert tone='info' message={copy.replacesOtherApp} /> : null}
           <LoginActionStack>
             <Button size='big' variant='primary' type='button' onClick={state.onTurnOn}>
               {copy.turnOn}

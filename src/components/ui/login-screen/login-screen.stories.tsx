@@ -2141,6 +2141,20 @@ export const LandingFailed: Story = {
   ),
 };
 
+/** The invitation was accepted, and accepting it ended the session. */
+export const JoinedSignedOut: Story = {
+  args: story(
+    {
+      kind: 'status',
+      tone: 'success',
+      message: 'Sign in again to continue.',
+      primaryAction: { ...backToSignIn, label: 'Sign in again' },
+      testId: 'joined-signed-out',
+    },
+    { title: "You've joined the workspace" },
+  ),
+};
+
 /** The page was opened with an address it cannot return to. Nothing to press: the app starts the sign-in. */
 export const StartFromApp: Story = {
   args: story(

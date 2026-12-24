@@ -19,6 +19,12 @@ for (const theme of themes) {
     ['unsupported', 'status', "This browser doesn't support sign-in approvals.", []],
     ['unavailable', 'status', "Sign-in approvals aren't set up. Contact customer support.", []],
     ['idle', null, 'Approve your sign-ins from this browser.', ['Turn on']],
+    [
+      'idle-other-app',
+      'status',
+      'Turning this on stops sign-in approvals for anyone else who uses this browser.',
+      ['Turn on'],
+    ],
     ['working', null, 'Turning on…', ['Turning on…']],
     ['permission-denied', 'alert', 'This browser blocks notifications for this site.', ['Try again']],
     ['step-up', null, "Confirm it's you to turn on sign-in approvals.", ["Confirm it's you"]],
