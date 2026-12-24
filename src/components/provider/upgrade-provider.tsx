@@ -62,6 +62,7 @@ import {
   type RegisteredTwoFactorMethod,
   type ReplayPolicy,
   requiredAcrLevel,
+  TokenDeliveryMode,
   type UpgradeChallenge,
   type UpgradeCodeSent,
   type UpgradeDiagnosticSink,
@@ -102,7 +103,7 @@ import {
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { usePassflow } from '@/hooks/use-passflow';
 import { isPushEnrolmentUrl } from '@/push/api-enrolment';
-import { setupErrorMessageFrom } from '@/utils/auth-error';
+import { setupErrorMessage, setupErrorMessageFrom } from '@/utils/auth-error';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
 import { hasCookieSessionEnded } from '@/utils/session-ended';
 import { registerUpgradeAuthInstance, upgradeAuthInstance } from '@/utils/upgrade-auth';
@@ -584,8 +585,18 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
           else update(next.factors);
         };
 
-        if (narrow) showHeld(request.factors, request.challenge, (held) => openPrompt(request, held));
-        else openPrompt(request, request.factors);
+        const open = () => {
+          if (narrow) showHeld(request.factors, request.challenge, (held) => openPrompt(request, held));
+          else openPrompt(request, request.factors);
+        };
+        // The new level comes with a token refresh, so without a refresh token the code would be asked for in vain.
+        const readsTokens = ownSession && !isHosted && passflow.getDeliveryMode() === TokenDeliveryMode.JsonBody;
+        if (!readsTokens || passflow.getCachedTokens()?.refresh_token) return open();
+        passflow.getTokens(false).then((tokens) => {
+          if (!current()) return;
+          if (tokens && !tokens.refresh_token) failPrompt(new UpgradeUnavailableError(setupErrorMessage));
+          else open();
+        }, open);
       }),
     [passflow, openPrompt, heldFactors, failPrompt],
   );
