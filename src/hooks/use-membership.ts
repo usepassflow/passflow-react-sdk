@@ -23,9 +23,9 @@ type Snapshot = { passflow: Passflow; membership: UserMembership | undefined };
 /**
  * The signed-in user's tenant membership, from core's getMembership(): the ID token's `tenants` claim, else the
  * access token's. `undefined` when signed out, before hydration, or when neither token carries membership (the
- * scopes leave it out, or the user is in no tenant). Re-reads on sign-in, sign-up, refresh, sign-out, session
- * expiry, access-token expiry, and after useJoinInvite's join resolves. Display data: the server authorizes every
- * tenant call.
+ * scopes leave it out, or the user is in no tenant). Re-reads on sign-in, sign-up, refresh, a restored
+ * session, sign-out, session expiry, access-token expiry, and after useJoinInvite's join resolves. Display data: the
+ * server authorizes every tenant call.
  */
 export const useMembership = (): UserMembership | undefined => {
   const passflow = usePassflow();

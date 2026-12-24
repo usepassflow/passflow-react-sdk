@@ -1,10 +1,13 @@
-import type { Passflow } from '@passflow/core';
+import { type Passflow, TokenDeliveryMode } from '@passflow/core';
 import { describe, expect, it, vi } from 'vitest';
 import { getUrlWithTokens } from '../get-url-with-tokens';
+
+const getDeliveryMode = () => TokenDeliveryMode.JsonBody;
 
 describe('getUrlWithTokens', () => {
   it('should append tokens as query parameters when tokens are available', async () => {
     const mockPassflow = {
+      getDeliveryMode,
       getTokens: vi.fn().mockResolvedValue({
         access_token: 'access123',
         refresh_token: 'refresh456',
@@ -25,6 +28,7 @@ describe('getUrlWithTokens', () => {
 
   it('should return original URL when tokens are null', async () => {
     const mockPassflow = {
+      getDeliveryMode,
       getTokens: vi.fn().mockResolvedValue(null),
     } as unknown as Passflow;
 
@@ -37,6 +41,7 @@ describe('getUrlWithTokens', () => {
 
   it('should return original URL when tokens are undefined', async () => {
     const mockPassflow = {
+      getDeliveryMode,
       getTokens: vi.fn().mockResolvedValue(undefined),
     } as unknown as Passflow;
 
@@ -48,6 +53,7 @@ describe('getUrlWithTokens', () => {
 
   it('should filter out falsy token values', async () => {
     const mockPassflow = {
+      getDeliveryMode,
       getTokens: vi.fn().mockResolvedValue({
         access_token: 'access123',
         refresh_token: '',
@@ -67,6 +73,7 @@ describe('getUrlWithTokens', () => {
 
   it('should URL encode token values', async () => {
     const mockPassflow = {
+      getDeliveryMode,
       getTokens: vi.fn().mockResolvedValue({
         access_token: 'token with spaces',
         refresh_token: 'token&with=special',
@@ -83,6 +90,7 @@ describe('getUrlWithTokens', () => {
 
   it('should handle URLs with existing query parameters', async () => {
     const mockPassflow = {
+      getDeliveryMode,
       getTokens: vi.fn().mockResolvedValue({
         access_token: 'access123',
         scopes: undefined,
@@ -98,6 +106,7 @@ describe('getUrlWithTokens', () => {
 
   it('should handle empty token object', async () => {
     const mockPassflow = {
+      getDeliveryMode,
       getTokens: vi.fn().mockResolvedValue({
         scopes: undefined,
       }),
@@ -111,6 +120,20 @@ describe('getUrlWithTokens', () => {
   });
 });
 
+describe.each(['query', 'hash'] as const)('getUrlWithTokens in a cookie app, as %s', (format) => {
+  const url = 'https://example.com/callback?existing=param';
+  const passflow = (mode: TokenDeliveryMode) =>
+    ({ getDeliveryMode: () => mode, getTokens: async () => ({ id_token: 'id789' }) }) as unknown as Passflow;
+
+  it('returns the address as it is', async () => {
+    expect(await getUrlWithTokens(passflow(TokenDeliveryMode.Cookie), url, format, { state: 'xyz' })).toBe(url);
+  });
+
+  it('still adds the tokens of a JSON app', async () => {
+    expect(await getUrlWithTokens(passflow(TokenDeliveryMode.JsonBody), url, format)).toContain('id_token=id789');
+  });
+});
+
 describe('getUrlWithTokens with a hand-off', () => {
   const stored = () => ({
     access_token: 'access123',
@@ -119,7 +142,7 @@ describe('getUrlWithTokens with a hand-off', () => {
     scopes: ['openid', 'offline'],
   });
   const passflowWith = (tokens: ReturnType<typeof stored>) =>
-    ({ getTokens: vi.fn().mockResolvedValue(tokens) }) as unknown as Passflow;
+    ({ getDeliveryMode, getTokens: vi.fn().mockResolvedValue(tokens) }) as unknown as Passflow;
   const fragment = (url: string) => new URLSearchParams(url.split('#')[1]);
 
   it('without a hand-off includes the refresh token as before', async () => {

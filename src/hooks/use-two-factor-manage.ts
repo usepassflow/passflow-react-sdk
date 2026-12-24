@@ -1,5 +1,6 @@
 import type { TwoFactorRegenerateResponse } from '@passflow/core';
 import { useCallback, useState } from 'react';
+import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { usePassflow } from './use-passflow';
 
 export type UseTwoFactorManageProps = () => {
@@ -32,8 +33,7 @@ export const useTwoFactorManage: UseTwoFactorManageProps = () => {
         return true;
       } catch (e) {
         setIsError(true);
-        const err = e as Error;
-        setError(err.message);
+        setError(setupErrorMessageFrom(e) ?? (e as Error).message);
         return false;
       } finally {
         setIsLoading(false);
@@ -53,8 +53,7 @@ export const useTwoFactorManage: UseTwoFactorManageProps = () => {
         return response;
       } catch (e) {
         setIsError(true);
-        const err = e as Error;
-        setError(err.message);
+        setError(setupErrorMessageFrom(e) ?? (e as Error).message);
         return null;
       } finally {
         setIsLoading(false);

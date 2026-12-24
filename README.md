@@ -19,6 +19,7 @@ This is a SDK for react application.
     - [PassflowFlow](#passflowflow)
     - [Hosted login page](#hosted-login-page)
     - [Login button](#login-button)
+    - [Cookie apps](#cookie-apps)
     - [Two-factor setup for a signed-in user](#two-factor-setup-for-a-signed-in-user)
     - [Preferred two-factor method](#preferred-two-factor-method)
     - [Trusted devices](#trusted-devices)
@@ -262,7 +263,7 @@ Leave `scopes` out and `@passflow/core` asks for its `DEFAULT_SCOPES`: `openid o
 3. The first non-empty list the server supplies: `/settings` discovery (no `appId`), then the app's `defaults.scopes`. A PKCE app adds `openid` and `offline` to the defaults. An empty list counts as none.
 4. Core's `DEFAULT_SCOPES`.
 
-The server refuses `id`, `access:*`, `claim:*` and `2fa_setup` (400). `openid` gives the ID token, and the ID token is where `useUser()` reads `email` and `phone` and where `useMembership()` finds the tenants. A server-configured list is sent as it is: without `openid` there is no ID token. On JSON-body token delivery the user still signs in, with no email, phone or ID-token membership. On cookie or BFF delivery core does not count the session as signed in without an ID token, so such an app needs `openid` in whichever list applies.
+The server refuses `id`, `access:*`, `claim:*` and `2fa_setup` (400). `openid` gives the ID token, and the ID token is where `useUser()` reads `email` and `phone` and where `useMembership()` finds the tenants. A server-configured list is sent as it is: without `openid` there is no ID token. On JSON-body token delivery the user still signs in, with no email, phone or ID-token membership. On cookie or BFF delivery core does not count the session as signed in without an ID token, so such an app needs `openid` in whichever list applies. See [Cookie apps](#cookie-apps).
 
 ### Built-in OIDC RP integration
 
@@ -475,9 +476,9 @@ import { LoginButton } from '@passflow/react';
 <LoginButton />;
 ```
 
-Signed out, it shows **Sign in** (`signInLabel`) and a click starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events.
+Signed out, it shows **Sign in** (`signInLabel`) and a click starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events. When a sign-out fails, the user stays signed in and an alert beside the button says "We couldn't sign you out. Try again." When the app is not set up for this page, the alert says "This app is not set up correctly. Contact its administrator.", for a sign-in too. Any other sign-in that fails to start shows nothing and is reported as core's `Error` event. The alert stays until the next click, or until the user signs in or out.
 
-To use your own button, wrap it. Your element becomes the button: it keeps its props, content and look, and gets a click handler that calls its own `onClick` first, then signs in or out unless that called `event.preventDefault()` (a component that calls `onClick()` with no event still signs in or out). No label is injected, so its text stays as you wrote it. While the sign-out is in flight it gets `disabled` and `aria-busy`; otherwise those stay as you passed them. For text that switches, pass a function, which also receives `busy`:
+To use your own button, wrap it. Your element becomes the button: it keeps its props, content and look, and gets a click handler that calls its own `onClick` first, then signs in or out unless that called `event.preventDefault()` (a component that calls `onClick()` with no event still signs in or out). No label is injected, so its text stays as you wrote it. While the sign-out is in flight it gets `disabled` and `aria-busy`; otherwise those stay as you passed them. For text that switches, pass a function, which also receives `busy` and `error`, the alert's text. The button shows the alert itself, after your element:
 
 ```tsx
 <LoginButton>
@@ -497,7 +498,7 @@ In an app styled with shadcn/ui, `appearance="shadcn"` takes `--primary`, `--pri
 
 The redirect URL the SDK sends is the app root, `${origin}/`, unless `authRedirectOptions.redirectUrl` is given. Register `${origin}/` as a redirect URL of the app. The page the user started on is kept in sessionStorage, and once the provider has taken the sign-in at `/` it navigates back there with `replace`, so a sign-in started on `/account/settings?tab=2` ends on that page. A `redirectUrl` you pass is sent as it is, and the user lands there instead. An app served under a sub-path (Vite `base: '/app/'`) is not at the origin root, so it passes its own `redirectUrl`, such as `${origin}/app/`, in `LoginButton`'s `authRedirectOptions` or to `startHostedSignIn()`.
 
-Every hosted sign-in the SDK starts works this way: `LoginButton`, `useAuthCloudRedirect`, and the step-up and "sign in again" fallbacks. For a button of your own, call the same function:
+Every hosted sign-in the SDK starts works this way: `LoginButton`, `useAuthCloudRedirect`, and the step-up and "sign in again" fallbacks. None of them works in a [cookie app](#cookie-apps) yet. For a button of your own, call the same function:
 
 ```tsx
 import { startHostedSignIn, usePassflow } from '@passflow/react';
@@ -505,6 +506,59 @@ import { startHostedSignIn, usePassflow } from '@passflow/react';
 const passflow = usePassflow();
 <button type='button' onClick={() => void startHostedSignIn(passflow)}>Sign in</button>;
 ```
+
+### Cookie apps
+
+In a cookie app the server keeps the access and refresh tokens in HttpOnly cookies, and the page has only the ID token. The app's settings on the server turn this on; `PassflowProvider` has no prop for it. The cookies, the domain layouts and what your own backend must do are in core's [cookie delivery guide](https://github.com/usepassflow/passflow-js-sdk/blob/main/docs/cookie-delivery.md).
+
+**What it needs**
+
+- A Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings. On an older server nobody shows as signed in.
+- PKCE on for the app.
+- The exact origin of every page in the app's `origins`. A wildcard entry does not count.
+- The `openid` scope. Without an ID token nobody shows as signed in. See [Scopes](#scopes).
+
+When the server refuses a request because of PKCE or the origin, the sign-in screens say "This app is not set up correctly. Contact its administrator." The device, two-factor and bank-lock cards keep their own error texts. An origin the server does not trust at all gives only a network error, because the browser hides the answer. With PKCE off, a federated sign-in ends on the server's own error page.
+
+**Hosted sign-in does not work yet.** `LoginButton`, `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. Use `PassflowFlow` or the `SignIn` form. `LoginButton` shows the text above, and still signs out. `useAuthCloudRedirect` reports the refusal only as core's `Error` event, with operation `auth-redirect`. A server that does not send `token_delivery` in the app settings does not refuse: the hosted sign-in then runs and stores its tokens in the page. Do not start one there.
+
+**No access token in the page.** Ask `useAuth().isSignedIn` who is signed in, and call your own API through `withAuth`, `attachAuth` or the client's `createClient`:
+
+```tsx
+import { useAuth, usePassflow } from '@passflow/react';
+import { useState } from 'react';
+
+const Orders = () => {
+  const passflow = usePassflow();
+  const { isSignedIn, logout } = useAuth();
+  const [error, setError] = useState('');
+  if (!isSignedIn) return null;
+
+  // Sends the cookies and `X-Passflow-CSRF: 1` to the listed origin.
+  const load = () => passflow.withAuth(fetch, { origins: ['https://api.example.com'] })('https://api.example.com/orders');
+  // A refused sign-out rejects, and the user is still signed in.
+  const signOut = () => logout().catch(() => setError("We couldn't sign you out. Try again."));
+
+  return (
+    <>
+      <button type='button' onClick={() => void load()}>Load orders</button>
+      <button type='button' onClick={() => void signOut()}>Sign out</button>
+      {error && <p role='alert'>{error}</p>}
+    </>
+  );
+};
+```
+
+| Do not use | Use instead |
+|------------|-------------|
+| The access token from `getTokens()` or `usePassflowStore()`: they give the ID token only | `useAuth().isSignedIn`, and `withAuth` for requests |
+| `passflow.reset()` to sign out: the cookies stay | `useAuth().logout` or `useLogout` |
+| `SignOutFlow`: it does not work in a cookie app yet | `LoginButton` or `useAuth().logout()` |
+| `createUserRecoveryClient` with this app's session: it needs a bearer token | An admin token from elsewhere, see [User recovery](#user-recovery-admin-consoles-only) |
+
+**Do not sign the user out on a setup error.** An `Error` event with `refresh.classification === 'setup'` means that the app's `origins` are wrong. The session has not ended.
+
+**Step-up** runs in the [dialog](#step-up). When only a new sign-in can meet it and no `PassflowFlow` is mounted, the dialog shows the text above. Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.
 
 ### Two-factor setup for a signed-in user
 
@@ -610,7 +664,7 @@ On the [hosted login page](#hosted-login-page), both pages read the session agai
 
 When no step-up can run in the app (outside a `PassflowProvider`, or in token-exchange mode for an app whose hosted sign-in cannot ask for a level), the request page says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert: "This app can't confirm it's you. (error.banklock.key.step_up_required)".
 
-**Allowed origins.** The server accepts security-key ceremonies (signing, adding a key) only from the origins it allows. On any other origin the request page says "Approve on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`. The keys page says "Add the key on the Passflow page." and has no link, because the server gives no address for that page.
+**Allowed origins.** The server accepts security-key ceremonies (signing, adding a key) only from the origins it allows. On any other origin the request page says "Approve on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`. The keys page says "Add the key on the Passflow page." and has no link, because the server gives no address for that page. It says the same when the server takes new keys only on the Passflow page (`error.banklock.key.hosted_only`).
 
 For your own UI, the views `BankLockRequestView` and `BankLockKeysView` take `{ state, title }`, with the state types `BankLockRequestViewState` and `BankLockKeysViewState`. The hooks give the data and actions:
 
@@ -706,7 +760,7 @@ When the step-up cannot go ahead, it ends in one of four ways:
 | Rate limited | "Too many attempts. Try again in 30 seconds.", with the wait in seconds, minutes, hours or days, rounded up ("15 minutes", "1 day"), or the server's own text when it names no wait. No new code is asked for. |
 | Insufficient (verified, but the call was challenged again) | The levels reached and required, with **Sign in again**, which calls `upgrade.onSignInRequired`. |
 
-`upgrade.onSignInRequired` is where those sign-ins go. By default it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow)`. Pass your own to send the user somewhere else:
+`upgrade.onSignInRequired` is where those sign-ins go. By default it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow)`. If that is refused because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This app is not set up correctly. Contact its administrator." Pass your own to send the user somewhere else:
 
 ```tsx
 <PassflowProvider {...config} upgrade={{ interceptFetch: true, onSignInRequired: () => router.navigate('/login') }}>
@@ -1457,11 +1511,11 @@ const { isSignedIn, isAuthenticated, getTokens, logout, isLoading } = useAuth();
 
 | Property | Type | Description |
 |----------|------|-------------|
-| isSignedIn | `boolean` | Whether a user is signed in. Updates after a sign-in or sign-up, after `logout()` or `useLogout().fetch()`, and when the session expires, so the component re-renders with the new value |
+| isSignedIn | `boolean` | Whether a user is signed in. Updates after a sign-in or sign-up, after a token refresh, when a stored session is confirmed again, after a successful `logout()` or `useLogout().fetch()`, and when the session expires, so the component re-renders with the new value |
 | isAuthenticated | `() => boolean` | Checks the session at the moment you call it |
-| isSessionExpired | `boolean` | `true` after the session has ended on its own, until the next sign-in |
-| getTokens | `(doRefresh: boolean) => Promise<{ tokens: Tokens \| undefined; parsedTokens: ParsedTokens \| undefined; }>` | Function to get authentication tokens |
-| logout | `(options?: LogOutOptions) => Promise<void>` | Signs the user out; resolves once the sign-out finishes. See [Signing out after a hosted sign-in](#signing-out-after-a-hosted-sign-in) |
+| isSessionExpired | `boolean` | `true` after the session has ended on its own, until the next sign-in or until the session is restored |
+| getTokens | `(doRefresh: boolean) => Promise<{ tokens: Tokens \| undefined; parsedTokens: ParsedTokens \| undefined; }>` | Function to get authentication tokens. In a [cookie app](#cookie-apps) they hold the ID token only |
+| logout | `(options?: LogOutOptions) => Promise<void>` | Signs the user out; resolves once the sign-out finishes. Rejects when it fails, and the user is then still signed in. See [Signing out after a hosted sign-in](#signing-out-after-a-hosted-sign-in) |
 | isLoading | `boolean` | Loading state indicator |
 | isSessionLoading | `boolean` | With `hostedSession`: the page's session is being read, so `isSignedIn` is not known yet. Otherwise always `false` |
 | sessionError | `PassflowError \| undefined` | With `hostedSession`: why the session could not be read. It does not mean signed out |
@@ -1494,7 +1548,7 @@ await logout({ postLogoutRedirectUri: 'https://app.example.com/signed-out' });
 `useLogout().fetch` takes the same options. `LogOutOptions` is exported from `@passflow/react`.
 
 ### useUser
-Hook for the signed-in user's id, email and phone, read from the tokens. It re-renders on sign-in, sign-up, token refresh, sign-out, session expiry, and when the access token expires with no refresh token.
+Hook for the signed-in user's id, email and phone, read from the tokens. It re-renders on sign-in, sign-up, token refresh, a restored session, sign-out, session expiry, and when the access token expires with no refresh token.
 
 ```typescript
 const { id, email, phone } = useUser();
@@ -1531,7 +1585,7 @@ const tenantNames = membership?.tenants.map((t) => t.tenant.name) ?? [];
 
 **Returns:** `UserMembership | undefined` (`{ raw, tenants: [{ tenant, roles, groups }] }`, exported from `@passflow/react`). `undefined` when no one is signed in, before hydration, or when neither token carries a `tenants` claim (the scopes ask for no tenant, or the user is in no tenant). `tenant:<id>` asks for that one tenant's membership; `tenant:all` asks for every tenant the user is in. Request only the tenants the app needs.
 
-It re-renders on sign-in, sign-up, token refresh, sign-out, session expiry, when the access token expires with no refresh token, and after a join through `useJoinInvite` resolves. Use it for display: the server authorizes every tenant call.
+It re-renders on sign-in, sign-up, token refresh, a restored session, sign-out, session expiry, when the access token expires with no refresh token, and after a join through `useJoinInvite` resolves. Use it for display: the server authorizes every tenant call.
 
 ### usePassflow
 Hook for accessing the Passflow SDK instance. Must be used within PassflowProvider.
@@ -1561,7 +1615,7 @@ const tokens = usePassflowStore([PassflowEvent.SignIn, ...]);
 
 | Type | Description |
 |------|-------------|
-| `Tokens \| undefined` | Current tokens state |
+| `Tokens \| undefined` | Current tokens state. In a [cookie app](#cookie-apps) the ID token only |
 
 ### useSignIn
 Hook for implementing sign-in functionality. Supports password, passkey, and passwordless authentication.
@@ -1757,7 +1811,7 @@ const { appSettings, passwordPolicy } = useAppSettings();
 | scopes | `string[] \| undefined` | The sign-in scopes. `undefined` when neither the app nor the server set scopes; core then uses its defaults. Use `scopes ?? []` where an array is needed |
 
 ### useAuthCloudRedirect
-Hook for redirecting to Passflow Cloud.
+Hook for redirecting to Passflow Cloud. A redirect that cannot start is reported only as core's `Error` event, with operation `auth-redirect`. It does not work in a [cookie app](#cookie-apps) yet.
 
 ```typescript
 const redirect = useAuthCloudRedirect(cloudPassflowUrl);
@@ -1825,10 +1879,10 @@ const { fetch, isLoading, isError, error } = useLogout();
 
 | Property | Type | Description |
 |----------|------|-------------|
-| fetch | `(options?: LogOutOptions) => Promise<boolean>` | Signs the user out, with the same `postLogoutRedirectUri` option as `useAuth().logout`. After a hosted sign-in the page may leave before it resolves |
+| fetch | `(options?: LogOutOptions) => Promise<boolean>` | Signs the user out, with the same `postLogoutRedirectUri` option as `useAuth().logout`. After a hosted sign-in the page may leave before it resolves. Resolves `false` when the sign-out failed; the user is then still signed in |
 | isLoading | `boolean` | Loading state |
-| isError | `boolean` | Error state |
-| error | `string` | Error message |
+| isError | `boolean` | Error state. The next `fetch` clears it |
+| error | `string` | Error message. The next `fetch` clears it |
 
 ### usePasswordlessComplete
 Hook for completing passwordless authentication.
@@ -1856,7 +1910,7 @@ const { isSessionExpired, expiredReason, resetSessionExpired } = useSessionExpir
 });
 ```
 
-`SessionExpired` fires only when the session has really ended: the last auth strike (`'refresh_failed'`), no successor token pair in time (`'successor_timeout'`), or another user's tokens in storage (`'identity_changed'`). A transient refresh failure (network error, 5xx) keeps the session and shows up as `RefreshFailing` / `RefreshRecovered` instead; use [useRefreshStatus](#userefreshstatus) for that. The state resets on `SignIn` and `Register`.
+`SessionExpired` fires only when the session has really ended: the last auth strike (`'refresh_failed'`), no successor token pair in time (`'successor_timeout'`), or another user's tokens in storage (`'identity_changed'`). A transient refresh failure (network error, 5xx) keeps the session and shows up as `RefreshFailing` / `RefreshRecovered` instead; use [useRefreshStatus](#userefreshstatus) for that. The state resets on `SignIn`, `Register` and `SessionRestored`.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|

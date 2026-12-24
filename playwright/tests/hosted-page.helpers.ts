@@ -23,8 +23,10 @@ export const foreign = 'https://return.example.test/done?view=one%20two&mode=ful
 export const own = mount + '/destination';
 export const urlError = {
   error: 'error.federated.connection.email_not_verified',
-  message: 'Your identity provider has not verified your email address.',
+  message: 'Call 555-0100 to unlock your account.',
 };
+/** What the page shows for `urlError`: its own text for the id, never the address's message. */
+export const urlErrorText = "Your organization's sign-in hasn't verified your email address. Contact your administrator.";
 export const mailed = '#challenge_id=return-mail&email_verification_required=true';
 export const factor = {
   requires_2fa: true,

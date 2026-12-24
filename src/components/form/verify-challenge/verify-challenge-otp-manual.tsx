@@ -10,11 +10,11 @@ import { type FC, useContext, useEffect, useId, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { followParentAnswer } from '@/components/provider/passflow-provider';
 import { AntiBotCheck, Button, FieldOtp, Icon } from '@/components/ui';
-import { PassflowContext } from '@/context';
+import { PassflowContext, useSearchSource } from '@/context';
 import { useAntiBot, useAppSettings, useNavigation, usePasswordlessComplete, useSignIn, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
-import { authRedirectErrorMessage, useUrlParams } from '@/utils';
+import { authRedirectErrorMessage, freshSignInSearch, useUrlParams } from '@/utils';
 import { Wrapper } from '../wrapper';
 import { TimerButton } from './timer-button';
 
@@ -66,6 +66,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   const otpId = useId();
   const context = useContext(PassflowContext);
   const leaveStep = useLeaveStep(signInPath);
+  const searchSource = useSearchSource();
   const otpErrorId = `${otpId}-error`;
 
   const onChangeOTP = (value: string) => setValueOTP(value);
@@ -116,7 +117,10 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
-  const onClickNavigateBack = () => (context?.hosted?.pageSession ? leaveStep() : navigate({ to: signUpPath }));
+  const onClickNavigateBack = () =>
+    context?.hosted?.pageSession
+      ? leaveStep()
+      : navigate({ to: signUpPath, search: freshSignInSearch(searchSource.read()) || undefined });
 
   return (
     <Wrapper

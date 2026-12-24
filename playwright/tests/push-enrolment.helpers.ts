@@ -24,6 +24,12 @@ export const upgrade = (available_factors: string[], sign_in_required = false, t
   status: 403,
   json: { error: 'upgrade_required', available_factors, sign_in_required, acr_values: '2', max_age: 600, totp_digits },
 });
+/** What the server sends when no factor can answer: the reason also in the header, and no age. */
+export const unanswerable: Answer = {
+  status: 403,
+  json: { error: 'upgrade_required', available_factors: [], sign_in_required: false, acr_values: '2' },
+  headers: { 'WWW-Authenticate': 'Bearer error="insufficient_user_authentication", acr_values="2"' },
+};
 
 type StoredSubscription = { endpoint: string; bytes: number[] | null };
 

@@ -2,6 +2,7 @@ import ReactDOM from 'react-dom/client';
 import { App } from './app';
 import { AccountApp } from './dev-account';
 import { BankLockApp } from './dev-bank-lock';
+import { CookieApp } from './dev-cookie-app';
 import { CookieLoginApp } from './dev-cookie-login';
 import { GoogleRedirectApp } from './dev-google-redirect';
 import { HostedLogin } from './dev-hosted-login';
@@ -31,7 +32,7 @@ if (!rootElement) throw new Error('Root element not found');
 // BankLockRequestPage and BankLockKeysPage, /passkeys an app page with the SDK's Passkey, /google-redirect the plain demo with the browser's Google picker turned
 // off, /session the flow with a markup-free probe that writes useUser() and useMembership() to window, /web/consent the
 // OIDC consent page and /device the device verification page (both through the dev proxy), /cookie-login the hosted login page with its
-// cookie session; everything else is the plain demo.
+// cookie session, /cookie-app/<view> an app whose tokens stay in cookies, one SDK part per view; everything else is the plain demo.
 const { pathname } = window.location;
 const Host = pathname.startsWith('/tanstack')
   ? TanStackHostApp
@@ -69,7 +70,9 @@ const Host = pathname.startsWith('/tanstack')
                                   ? SessionApp
                                   : pathname.startsWith('/cookie-login')
                                     ? CookieLoginApp
-                                    : App;
+                                    : pathname.startsWith('/cookie-app')
+                                      ? CookieApp
+                                      : App;
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <Host />

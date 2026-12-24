@@ -137,12 +137,16 @@ describe('REQ-4 REQ-6 a landing owns its page and its app', () => {
           ...googleSettings(network),
           defaults: { scopes: ['openid', 'email', 'profile', 'custom.read'] },
         });
-        await waitFor(() => expect(h.current).not.toBe(first));
+        await waitFor(() => expect(context!.state.scopes).toContain('custom.read'));
       };
-      if (order === 'settings-first') await releaseSettings();
+      if (order === 'settings-first') {
+        await releaseSettings();
+        expect(h.current).toBe(first);
+      }
       await network.releaseExchange(authTokens());
       await waitFor(() => expect(localStorage.getItem(key(appId))).toBe('google'));
       if (order === 'exchange-first') await releaseSettings();
+      await waitFor(() => expect(h.current).not.toBe(first));
       expect(localStorage.getItem(key(appId))).toBe('google');
     },
   );
@@ -164,8 +168,9 @@ describe('REQ-4 REQ-6 a landing owns its page and its app', () => {
     const first = h.current;
     network.endpoints.set('/app/settings', { data: { ...googleSettings(network), id: 'next-app' } });
     act(() => context!.dispatch({ type: 'SET_PASSFLOW_STATE', payload: { appId: 'next-app' } }));
-    await waitFor(() => expect(h.current).not.toBe(first));
+    expect(h.current).toBe(first);
     await network.releaseExchange();
+    await waitFor(() => expect(h.current).not.toBe(first));
     await waitFor(() => expect(localStorage.getItem(key(appId))).toBe('google'));
     expect(localStorage.getItem(key('next-app'))).toBeNull();
   });

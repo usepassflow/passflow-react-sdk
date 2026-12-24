@@ -46,7 +46,7 @@ import { antiBotHostFor } from '@/hooks/anti-bot-host';
 import { useAntiBotFor } from '@/hooks/use-anti-bot';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
-import { authRedirectErrorMessage, passwordlessSignInFailedMessage } from '@/utils/auth-error';
+import { authRedirectErrorMessage, passwordlessSignInFailedMessage, setupErrorMessageFrom } from '@/utils/auth-error';
 import { isDevicePagePath } from '@/utils/device-page';
 import { submitFormPost } from '@/utils/form-post';
 import { startScopes } from '@/utils/hand-off';
@@ -992,10 +992,9 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current:
  * with that off, the token is adopted here through `handleTokensRedirect()`.
  *
  * The navigation runs one render after mount, not in the mount effect: the
- * flow's router and its 2FA route register themselves in their own mount
- * effects, which run before this one, and their state lands in the next
- * render. Navigating at mount would go through the default full-page
- * navigation to the unprefixed route. App-id discovery would hold the flow back
+ * flow's 2FA route registers itself in its own mount effect, which runs
+ * before this one, and its state lands in the next render. Navigating at
+ * mount would go to the unprefixed route. App-id discovery would hold the flow back
  * the same way, so a `#tfa_token=` landing on the hosted login never runs it: the
  * app comes from the token. That app goes onto the URL here, where the hosted login
  * reads it after a reload.
@@ -1006,7 +1005,8 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current:
  * constructor. So is the landing of a hosted sign-in in SDK mode (`?code=&state=`,
  * started by `authRedirect()` in this tab), which core takes after the federated
  * one. Taking either can end in that same 2FA navigation; returned is how it
- * ended otherwise, and a refused landing is `'failed'`.
+ * ended otherwise, and a refused landing is `'failed'`. `exchangeRef` is true
+ * while the exchange runs: the provider then keeps the instance that took it.
  *
  * Under an OIDC parent the 2FA landing goes on even with a stored session: the
  * parent's sign-in is the one owing the factor.
@@ -1034,10 +1034,22 @@ const useSecondFactorLanding = (
   // Set on a page that judges the hosted session itself.
   landing: HostedLanding,
   setLanding: ((landing: HostedLanding) => void) | undefined,
-): { federatedLandingOutcome?: FederatedLandingOutcome; clearLandingOutcome: () => void; signInReturnFailed: boolean } => {
+  exchangeRef: { current: boolean },
+): {
+  federatedLandingOutcome?: FederatedLandingOutcome;
+  federatedLandingError?: string;
+  clearLandingOutcome: () => void;
+  signInReturnFailed: boolean;
+} => {
   const [pending, setPending] = useState(false);
   const [federatedLandingOutcome, setFederatedLandingOutcome] = useState<FederatedLandingOutcome>();
-  const clearLandingOutcome = useCallback(() => setFederatedLandingOutcome(undefined), []);
+  const [federatedLandingError, setFederatedLandingError] = useState<string>();
+  const clearLandingOutcome = useCallback(() => {
+    setFederatedLandingOutcome(undefined);
+    setFederatedLandingError(undefined);
+  }, []);
+  // A finished exchange, until the instance in use has been asked whether it is signed in.
+  const [landedSignIn, setLandedSignIn] = useState<{ source: string; provider?: string; appId?: string }>();
   const [signInReturnFailed, setSignInReturnFailed] = useState(false);
 
   const takenRef = useRef(false);
@@ -1063,9 +1075,9 @@ const useSecondFactorLanding = (
 
   // Per instance: under app-id discovery the first one has no app id
   // and leaves the landing to the next one. The ref makes StrictMode's replay a
-  // no-op. No cleanup on purpose: settings can replace the instance while its
-  // exchange runs, and the events still fire on the store of the one that took
-  // the landing. The listener removes itself on its first outcome.
+  // no-op. No cleanup on purpose: settings can replace the hosted login page's
+  // instance while its exchange runs, and the events still fire on the store of the
+  // one that took the landing. The listener removes itself on its first outcome.
   useEffect(() => {
     if (!ready || takenRef.current || (setLanding && landing.kind !== 'pending')) return;
     // The app of the instance that takes the landing: the app id may change while its exchange runs.
@@ -1075,6 +1087,7 @@ const useSecondFactorLanding = (
       onAuthChange: (eventType, payload) => {
         if (eventType === PassflowEvent.TwoFactorRequired) {
           passflow.unsubscribe(subscriber);
+          exchangeRef.current = false;
           setPending(true);
         } else if (eventType === PassflowEvent.EmailVerificationRequired) {
           const challengeId = (payload as PassflowEventPayload[PassflowEvent.EmailVerificationRequired] | undefined)
@@ -1088,24 +1101,26 @@ const useSecondFactorLanding = (
           const isBadToken = isHosted && operation === 'tokens.from-url';
           if (operation !== 'federated.redirect' && operation !== 'oidc.redirect' && !isBadToken) return;
           passflow.unsubscribe(subscriber);
+          exchangeRef.current = false;
           if (setLanding) setLanding({ kind: 'failed' });
-          else if (!isBadToken) setFederatedLandingOutcome('failed');
+          else if (!isBadToken) {
+            setFederatedLandingOutcome('failed');
+            setFederatedLandingError(setupErrorMessageFrom((payload as ErrorPayload).originalError) ?? undefined);
+          }
           // Core reports a refused hosted sign-in return only as this event: the provider shows it.
           if (operation === 'oidc.redirect') setSignInReturnFailed(true);
         } else if (eventType === PassflowEvent.SignIn) {
           const signIn = payload as PassflowEventPayload[PassflowEvent.SignIn] | undefined;
           if (signIn?.source !== 'federated-landing' && signIn?.source !== 'oidc-landing') return;
           passflow.unsubscribe(subscriber);
-          // A replaced instance's session start is a no-op, and the current one
-          // read storage before these tokens existed. The hosted session is a cookie: there is nothing to copy.
-          const current = currentPassflowRef.current;
-          if (current !== passflow && signIn.tokens && !isHosted) current.setTokens(signIn.tokens);
-          if (signIn.source === 'federated-landing' && signIn.provider) {
-            recordLastSignInMethod(landingAppId, lastSignInMethodOf(signIn.provider));
+          exchangeRef.current = false;
+          if (!isHosted) {
+            setLandedSignIn({ source: signIn.source, provider: signIn.provider, appId: landingAppId });
+            return;
           }
+          if (signIn.provider) recordLastSignInMethod(landingAppId, lastSignInMethodOf(signIn.provider));
           if (setLanding) setLanding({ kind: 'signed-in' });
           else setFederatedLandingOutcome('signed-in');
-          if (signIn.source === 'oidc-landing') returnToStartPage();
         }
       },
     };
@@ -1116,13 +1131,30 @@ const useSecondFactorLanding = (
       PassflowEvent.Error,
       ...(isHosted ? [PassflowEvent.EmailVerificationRequired] : []),
     ]);
+    exchangeRef.current = !isHosted;
     if (passflow.completeFederatedLanding()) {
       takenRef.current = true;
       return;
     }
+    exchangeRef.current = false;
     passflow.unsubscribe(subscriber);
     setLanding?.({ kind: 'none' });
   }, [passflow, ready]);
+
+  // Runs once per landing, after the render that applied the settings the exchange held back, so it asks the instance
+  // in use. Not derived in render: a later sign-out does not make the landing a failed one.
+  useEffect(() => {
+    if (!landedSignIn) return;
+    const isHostedSignIn = landedSignIn.source === 'oidc-landing';
+    if (!currentPassflowRef.current.isAuthenticated()) {
+      setFederatedLandingOutcome('failed');
+      if (isHostedSignIn) setSignInReturnFailed(true);
+      return;
+    }
+    if (landedSignIn.provider) recordLastSignInMethod(landedSignIn.appId, lastSignInMethodOf(landedSignIn.provider));
+    setFederatedLandingOutcome('signed-in');
+    if (isHostedSignIn) returnToStartPage();
+  }, [landedSignIn]);
 
   // Same shape as the federated landing above: once, on the instance that has
   // the app id (or the last one, if discovery failed), with no cleanup.
@@ -1174,7 +1206,7 @@ const useSecondFactorLanding = (
     navigate({ to: twoFactorVerifyPath, search: search.toString() || undefined, replace: true });
   }, [pending, navigate, twoFactorVerifyPath, appIdFromToken]);
 
-  return { federatedLandingOutcome, clearLandingOutcome, signInReturnFailed };
+  return { federatedLandingOutcome, federatedLandingError, clearLandingOutcome, signInReturnFailed };
 };
 
 export const OIDCExchangeContext = React.createContext<OIDCExchangeContextValue>({
@@ -1234,12 +1266,9 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     });
   }, [config.appId]);
 
-  const [navigate, setNavigate] = useState<NavigateFunction>(() => {
-    if (initialNavigate) {
-      return initialNavigate;
-    }
-    return defaultNavigate;
-  });
+  // A ref, not state: a navigation registered in an effect is in use at once, before any later effect navigates.
+  const currentNavigateRef = useRef<NavigateFunction>(initialNavigate || defaultNavigate);
+  const navigate = useCallback<NavigateFunction>((options) => currentNavigateRef.current(options), []);
 
   // Read once, at mount, like every other prop that seeds the reducer.
   const [fixedConfig] = useState<PassflowConfig>(() => ({
@@ -1300,8 +1329,9 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
 
   // The fields core reads. While the step-up dialog is open they stay as they were: the dialog is the current
   // instance's hosted step-up, and replacing the instance would cancel it. What arrived meanwhile, such as the app's
-  // settings, applies once the dialog closes. On the hosted login page they also stay while a landing's exchange runs
-  // or a second factor is owed: core keeps that step in the memory of one instance.
+  // settings, applies once the dialog closes. They also stay while a landing's exchange runs: an instance built before
+  // the sign-in ended would not know its session. On the hosted login page they stay while a second factor is owed too:
+  // core keeps that step in the memory of one instance.
   const liveInstanceConfig = {
     url: state.url,
     appId: state.appId,
@@ -1314,7 +1344,10 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     isHosted &&
     ((landing.kind === 'pending' && instanceConfigRef.current.appId !== undefined) ||
       passflowRef.current?.isTwoFactorVerificationRequired());
-  if (exchangeState !== 'upgrade_required' && !owesStep) instanceConfigRef.current = liveInstanceConfig;
+  const landingExchangeRef = useRef(false);
+  if (exchangeState !== 'upgrade_required' && !owesStep && !landingExchangeRef.current) {
+    instanceConfigRef.current = liveInstanceConfig;
+  }
   const instanceConfig = instanceConfigRef.current;
 
   // Rebuilt only when a field core reads changes. Settings arriving, discovery ending or an equal scopes array keep
@@ -1422,14 +1455,14 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   }, [state.appId]);
 
   const handleSetNavigate = useCallback((newNavigate: NavigateFunction | null) => {
-    setNavigate(() => newNavigate || defaultNavigate);
+    currentNavigateRef.current = newNavigate || defaultNavigate;
   }, []);
 
   const [flowTwoFactorVerifyPath, setFlowTwoFactorVerifyPath] = useState<string | null>(null);
   const resolvedTwoFactorVerifyPath = flowTwoFactorVerifyPath ?? twoFactorVerifyPath ?? routes.two_factor_verify.path;
   const [flowSignInPath, setFlowSignInPath] = useState<string | null>(null);
   useLastSignInRecorder(passflow, appIdRef);
-  const { federatedLandingOutcome, clearLandingOutcome, signInReturnFailed } = useSecondFactorLanding(
+  const { federatedLandingOutcome, federatedLandingError, clearLandingOutcome, signInReturnFailed } = useSecondFactorLanding(
     landedWithTwoFactorToken,
     passflow,
     navigate,
@@ -1441,6 +1474,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     state.appId,
     landing,
     judgesSession ? setLanding : undefined,
+    landingExchangeRef,
   );
 
   const navigationValue = useMemo(
@@ -1453,6 +1487,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
       signInPath: flowSignInPath ?? routes.signin.path,
       setSignInPath: setFlowSignInPath,
       federatedLandingOutcome,
+      federatedLandingError,
       clearLandingOutcome,
     }),
     [
@@ -1462,6 +1497,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
       resolvedTwoFactorVerifyPath,
       flowSignInPath,
       federatedLandingOutcome,
+      federatedLandingError,
       clearLandingOutcome,
     ],
   );
@@ -1491,8 +1527,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
       '[passflow] `upgrade={true}` and `upgrade={false}` are deprecated and ignored: the step-up dialog is always on. Remove the prop, or pass an options object to configure the dialog.',
     );
   }, [upgradeIsBoolean]);
-  // A step-up only a fresh sign-in can meet: the app's own sign-in route when a mounted flow registered one, else the
-  // hosted login. The hosted login page itself shows its sign-in form from the exchange instead, and for its own
+  // A step-up only a fresh sign-in can meet: the app's own sign-in route when a mounted flow registered one, else
+  // `UpgradeProvider` starts the hosted login. The hosted login page itself shows its sign-in form from the exchange instead, and for its own
   // session loads that form anew, to come back to this page. The invitation, if any, is in this page's address.
   const signInForStepUp = useCallback(() => {
     if (passflow.hostedSession) {
@@ -1501,14 +1537,13 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
       search.set('redirectto', window.location.href);
       window.location.assign(`${flowSignInPath ?? routes.signin.path}?${search}`);
     } else if (flowSignInPath) navigate({ to: flowSignInPath });
-    else void startHostedSignIn(passflow).catch(() => undefined);
   }, [flowSignInPath, navigate, passflow]);
-  const askForSignIn = upgradeOptions.onSignInRequired ?? signInForStepUp;
+  const askForSignIn = upgradeOptions.onSignInRequired ?? (isHosted || flowSignInPath ? signInForStepUp : undefined);
   const signInHold = hosted?.signInHold;
   // The sign-in form is already there, and may be in use.
   const askForSignInElsewhere = useCallback(() => {
     if (signInHold?.current) return;
-    if (!isSignInPage(window.location.href, flowSignInPath ?? routes.signin.path)) askForSignIn();
+    if (!isSignInPage(window.location.href, flowSignInPath ?? routes.signin.path)) askForSignIn?.();
   }, [flowSignInPath, askForSignIn, signInHold]);
 
   // Render the continuing status while the exchange is in flight or the

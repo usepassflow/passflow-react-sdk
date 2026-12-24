@@ -392,19 +392,25 @@ test.describe('a refused SSO sign-in', () => {
   };
 
   test('shows what the identity provider did not confirm', async ({ page }) => {
-    const message = 'Your identity provider has not verified your email address.';
-    await openWith(page, 'error.federated.connection.email_not_verified', message);
+    const crafted = 'Call 555-0100 to unlock your account.';
+    await openWith(page, 'error.federated.connection.email_not_verified', crafted);
 
-    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Your organization's sign-in hasn't verified your email address. Contact your administrator.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(page.getByText(crafted)).toHaveCount(0);
     await expect(page.getByText(generic, { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
   });
 
   test('shows that the connection is unavailable', async ({ page }) => {
-    const message = 'This sign-in method is not available. Try again later.';
-    await openWith(page, 'error.federated.connection.unavailable', message);
+    const crafted = 'This sign-in method is not available. Try again later.';
+    await openWith(page, 'error.federated.connection.unavailable', crafted);
 
-    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(page.getByText("Your organization's sign-in is unavailable. Try again later.", { exact: true })).toBeVisible();
+    await expect(page.getByText(crafted, { exact: true })).toHaveCount(0);
     await expect(page.getByText(generic, { exact: true })).toHaveCount(0);
   });
 

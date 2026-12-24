@@ -10,6 +10,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PassflowContext } from '@/context';
 import type { AuthUiError, CredentialAuthOperation } from '@/types';
 import { authErrorFrom, redirectOf, withoutOwnRedirect } from '@/utils';
+import { lacksSession } from '@/utils/lacks-session';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
 import type { SignInOutcome } from './use-signin';
@@ -98,6 +99,7 @@ export const useSignUp: UseSignUpProps = () => {
       try {
         if (type === 'password') {
           const answer = await passflow.signUp(payload as PassflowSignUpPayload, options);
+          if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
           keepIssuedAddress();
           // Held before entering: a link answer releases it at once, a code answer keeps it for resend.
           lastPasswordPayloadRef.current = payload as PassflowSignUpPayload;
@@ -108,6 +110,7 @@ export const useSignUp: UseSignUpProps = () => {
             type === 'passkey'
               ? await passflow.passkeyRegister(payload as PassflowPasskeyRegisterStartPayload, options)
               : await passflow.securityKeyRegister(payload as PassflowSecurityKeyRegisterStartPayload, options);
+          if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
           keepIssuedAddress();
           // Repeating the request would open another browser prompt and create another credential, so this step
           // cannot resend.

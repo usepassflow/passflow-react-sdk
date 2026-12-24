@@ -32,6 +32,7 @@ import { LandingFailedScreen, SessionErrorScreen, SessionLoadingScreen } from '@
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { withError } from '@/hocs';
 import { useNavigation, usePassflow, useSignInEnding } from '@/hooks';
+import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import type { FederatedLanding, SuccessAuthRedirect } from '@/types';
 import {
@@ -247,12 +248,13 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   );
 
   // The forms navigate through the provider. Registered once, reading the latest
-  // `navigate` through a ref: an app's inline `navigate` prop changes every render,
-  // and re-registering it would re-render the provider and loop.
+  // `navigate` through a ref: an app's inline `navigate` prop changes every render.
+  // A layout effect, so it is there before a screen's first effect navigates; an app
+  // that registers its own in an effect above the flow still comes later and wins.
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
   const { setNavigate } = useContext(NavigationContext);
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     setNavigate(({ to, search = '', replace = false }) => {
       const hashAt = to.indexOf('#');
       const hash = hashAt >= 0 ? to.slice(hashAt) : '';
@@ -465,7 +467,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
   );
   const { location, navigate } = useFlowLocation(routerType, controlledLocation, controlledNavigate);
   const passflow = usePassflow();
-  const { federatedLandingOutcome } = useContext(NavigationContext);
+  const { federatedLandingOutcome, federatedLandingError } = useContext(NavigationContext);
   const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
   const { ending, retry, finishSignIn } = useSignInEnding();
 
@@ -492,7 +494,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
     void forward();
   }, [federatedLandingOutcome]);
 
-  if (federatedLandingOutcome === 'failed') throw new Error(passwordlessSignInFailedMessage);
+  if (federatedLandingOutcome === 'failed') throw new Error(federatedLandingError ?? passwordlessSignInFailedMessage);
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
@@ -502,8 +504,8 @@ const PassflowWrapper: FC<PassflowProps> = ({
       error: errorUrlSuccess,
       message: messageUrlSuccess,
     });
-    // A federated redirect lands here before SignIn / SignUp mount: allow-listed ids keep the server's localized text.
-    throw new Error(authRedirectErrorFrom(errorUrlSuccess, messageUrlSuccess));
+    // A federated redirect lands here before SignIn / SignUp mount.
+    throw new Error(authRedirectErrorFrom(errorUrlSuccess));
   }
 
   if (error) throw new Error(error);

@@ -64,14 +64,17 @@ describe('REQ-4 useMembership', () => {
     expect(renderHook(useMembership, s).result.current).toBeUndefined();
   });
 
-  it.each([PassflowEvent.SignIn, PassflowEvent.Register, PassflowEvent.Refresh])('reads updated membership on %s', (event) => {
-    const s = session('old', event === PassflowEvent.Refresh);
-    const { result } = renderHook(useMembership, s);
-    s.state.authenticated = true;
-    s.state.value = membership('new');
-    s.emit(event);
-    expect(result.current).toEqual(membership('new'));
-  });
+  it.each([PassflowEvent.SignIn, PassflowEvent.Register, PassflowEvent.Refresh, PassflowEvent.SessionRestored])(
+    'reads updated membership on %s',
+    (event) => {
+      const s = session('old', event === PassflowEvent.Refresh);
+      const { result } = renderHook(useMembership, s);
+      s.state.authenticated = true;
+      s.state.value = membership('new');
+      s.emit(event);
+      expect(result.current).toEqual(membership('new'));
+    },
+  );
 
   it.each([PassflowEvent.SignOut, PassflowEvent.SessionExpired, PassflowEvent.TokenCacheExpired])(
     'clears the previous membership on %s without needing another event',

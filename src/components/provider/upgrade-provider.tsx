@@ -74,6 +74,7 @@ import {
   type UpgradePromptResult,
   type UpgradeReplayInfo,
   UpgradeSessionChangedError,
+  UpgradeUnavailableError,
   type Waiter,
 } from '@passflow/core';
 import { type FC, type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -101,6 +102,8 @@ import {
 } from '@/context/upgrade-context';
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { usePassflow } from '@/hooks/use-passflow';
+import { isPushEnrolmentUrl } from '@/push/api-enrolment';
+import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
 import { registerUpgradeAuthInstance, upgradeAuthInstance } from '@/utils/upgrade-auth';
 import { sessionChangeOf } from '@/utils/upgrade-failure';
@@ -145,7 +148,8 @@ export type UpgradeProviderProps = {
   title?: string;
   /**
    * Where a step-up that only a fresh sign-in can meet sends the user, and the "Sign in again" action of an
-   * insufficient one. Called once, with the dialog closed; nothing is retried. Default: `startHostedSignIn(passflow)`.
+   * insufficient one. Called once, with the dialog closed; nothing is retried. Default: `startHostedSignIn(passflow)`;
+   * when the app is not set up for it, the dialog says so.
    */
   onSignInRequired?: () => void;
   /**
@@ -384,7 +388,13 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   diagnosticRef.current = onUpgradeDiagnostic;
 
   const signInRef = useRef<() => void>(() => undefined);
-  signInRef.current = onSignInRequired ?? (() => void startHostedSignIn(passflow).catch(() => undefined));
+  const signInHosted = () => {
+    startHostedSignIn(passflow).catch((error: unknown) => {
+      const message = setupErrorMessageFrom(error);
+      if (message !== null) setOutcome({ kind: 'failed', error: new UpgradeUnavailableError(message) });
+    });
+  };
+  signInRef.current = onSignInRequired ?? signInHosted;
   const failuresRef = useRef(failures);
   failuresRef.current = failures;
   const stepUpRedirectRef = useRef(stepUpRedirectUrl);
@@ -612,7 +622,8 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       backend,
       interceptFetch,
       requireChallengeChannel,
-      shouldIntercept: shouldIntercept === undefined ? undefined : (url) => shouldInterceptRef.current?.(url) !== false,
+      // usePushEnrolment does its own step-up: a replay would send the old device proof, and the server ends the session.
+      shouldIntercept: (url) => !isPushEnrolmentUrl(url) && shouldInterceptRef.current?.(url) !== false,
       replay: typeof replayRef.current === 'function' ? replayPredicate : replayRef.current,
       onCancel,
       onUpgradeDiagnostic: onUpgradeDiagnostic === undefined ? undefined : (d) => diagnosticRef.current?.(d),
@@ -631,12 +642,12 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
     };
     // `backend` is compared by value so a fresh array literal does not reinstall.
   }, [
+    passflow,
     upgradeFacade,
     enabled,
     Array.isArray(backend) ? backend.join('\u0000') : backend,
     interceptFetch,
     requireChallengeChannel,
-    shouldIntercept === undefined,
     onUpgradeDiagnostic === undefined,
     // H13: compared by value, never by identity — an inline policy object, an
     // inline predicate or a fresh factor array must not reinstall.

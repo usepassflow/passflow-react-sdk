@@ -33,6 +33,8 @@ export {
   passwordlessWaitDeniedMessage,
   serverErrorIdFrom,
   serverMessageFor,
+  setupErrorMessage,
+  setupErrorMessageFrom,
   twoFactorAdminCodeNoTrustMessage,
   twoFactorBackToSignInLabel,
   twoFactorCodeExpiredMessage,

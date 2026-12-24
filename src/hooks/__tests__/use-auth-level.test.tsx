@@ -1,4 +1,4 @@
-import { type ParsedTokens, PassflowEvent, type PassflowSubscriber } from '@passflow/core';
+import { type ParsedTokens, PassflowEvent, type PassflowSubscriber, TokenDeliveryMode } from '@passflow/core';
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { initialState, PassflowContext, type PassflowContextType } from '@/context/passflow-context';
@@ -81,9 +81,32 @@ for (const [scenario, session, value, name] of cases) {
   });
 }
 
+describe('in a cookie app, which has no access token in the page', () => {
+  const cookieSession = (acr: string, authenticated = true) => {
+    const session = createSession({ id_token: token({ acr }) }, authenticated);
+    return { ...session, passflow: { ...session.passflow, getDeliveryMode: () => TokenDeliveryMode.Cookie } };
+  };
+
+  it('reads the level from the ID token', () => {
+    const session = cookieSession('2');
+    expect(readAuthLevel(session.passflow)).toMatchObject({ value: 2, name: 'Multi-factor' });
+    renderLevel(session);
+    expect(screen.getByRole('status').textContent).toBe('2: Multi-factor');
+  });
+
+  it('is None when no one is signed in', () => {
+    expect(readAuthLevel(cookieSession('2', false).passflow)).toMatchObject({ value: 0, name: 'None' });
+  });
+});
+
+it('the level of a JSON app does not come from its ID token', () => {
+  const { passflow } = createSession({ id_token: token({ acr: '3' }) }, true);
+  expect(readAuthLevel({ ...passflow, getDeliveryMode: () => TokenDeliveryMode.JsonBody })).toMatchObject({ value: 0 });
+});
+
 // TEST-5: REQ-8
 describe('useAuthLevel on a mounted consumer', () => {
-  for (const event of [PassflowEvent.SignIn, PassflowEvent.Register]) {
+  for (const event of [PassflowEvent.SignIn, PassflowEvent.Register, PassflowEvent.SessionRestored]) {
     it(`shows Multi-factor after ${event} from a signed-out session`, () => {
       const session = createSession();
       renderLevel(session);

@@ -1,5 +1,6 @@
 import type { PassflowUserSession } from '@passflow/core';
 import { useCallback, useState } from 'react';
+import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
@@ -44,7 +45,7 @@ export const useSessions: UseSessionsProps = () => {
 
   const fail = useCallback((e: unknown) => {
     setIsError(true);
-    setErrorMessage((e as Error).message);
+    setErrorMessage(setupErrorMessageFrom(e) ?? (e as Error).message);
   }, []);
 
   const fetch = useCallback(async (): Promise<PassflowUserSession[] | null> => {

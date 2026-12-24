@@ -10,6 +10,7 @@ import {
   isSameOriginPath,
   isSignInPage,
   judgeTarget,
+  setupErrorMessageFrom,
   type TargetVerdict,
 } from '@/utils';
 import { useNavigation } from './use-navigation';
@@ -24,6 +25,7 @@ export type SignInEnding =
   | 'refused'
   | 'unavailable'
   | 'service-unavailable'
+  | 'setup'
   | 'start-from-app'
   | 'session-error'
   | 'joined-signed-out';
@@ -37,7 +39,8 @@ export type SignInEnding =
  * 3. Anything else is left for. A target that came with the request (a prop, the URL, a token or a response) is
  *    validated by the server first and the user goes to the address it returns. If the server refuses, fails, or
  *    Passflow cannot be reached at all, nothing is sent: `ending` says which, and `retry` asks again. The app's own
- *    default redirect is its operator's configuration and is not checked. The source decides, not the value.
+ *    default redirect is its operator's configuration and is not checked. The source decides, not the value. A refusal
+ *    because the app is not set up for this page is `setup`, which asking again cannot change.
  * 4. Tokens go in the URL only for an app in Simple mode; in SDK mode the user goes to the address with nothing, and
  *    the app's SDK starts the sign-in. If the app's mode cannot be read, nothing is sent and `ending` is
  *    `unavailable`.
@@ -116,8 +119,8 @@ export const useSignInEnding = () => {
     let pkceEnabled: boolean | undefined;
     try {
       pkceEnabled = (await passflow.getAppSettings())?.pkce_enabled;
-    } catch {
-      setEnding('unavailable');
+    } catch (error) {
+      setEnding(setupErrorMessageFrom(error) === null ? 'unavailable' : 'setup');
       return;
     }
     // Only a mode positively known to be Simple gets tokens in the URL.
@@ -133,7 +136,7 @@ export const useSignInEnding = () => {
       const id = (error as { id?: string } | undefined)?.id;
       if (id === REDIRECT_NOT_REGISTERED) stop('refused');
       else if (id === SERVICE_UNAVAILABLE_ERROR_ID) setEnding('service-unavailable');
-      else setEnding('unavailable');
+      else setEnding(setupErrorMessageFrom(error) === null ? 'unavailable' : 'setup');
       return;
     }
     await handOver(address);

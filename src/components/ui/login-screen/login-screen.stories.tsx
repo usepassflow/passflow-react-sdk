@@ -39,6 +39,7 @@ import {
   enterprisePickerTitle,
   enterpriseSsoFailedMessage,
   enterpriseUseDifferentEmailLabel,
+  setupErrorMessage,
   twoFactorBackToSignInLabel,
   twoFactorRateLimitedMessage,
   twoFactorRecoverySubtitle,
@@ -2152,6 +2153,14 @@ export const JoinedSignedOut: Story = {
       testId: 'joined-signed-out',
     },
     { title: "You've joined the workspace" },
+  ),
+};
+
+/** The app is not set up for this page. Nothing to press: only its administrator can help. */
+export const SignInSetupError: Story = {
+  args: story(
+    { kind: 'status', tone: 'error', message: setupErrorMessage, testId: 'sign-in-setup' },
+    { title: 'We could not finish your sign-in' },
   ),
 };
 
