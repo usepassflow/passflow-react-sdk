@@ -1,4 +1,4 @@
-import type { Passflow } from '@passflow/core';
+import { type Passflow, TokenDeliveryMode } from '@passflow/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { enrolPush, readVapidKey } from '../api-enrolment';
 
@@ -6,6 +6,7 @@ const pf = {
   url: 'https://auth.example.test',
   appId: 'app',
   getDeviceId: () => 'device',
+  getDeliveryMode: () => TokenDeliveryMode.JsonBody,
   getTokensWithRefresh: async () => ({ access_token: 'access' }),
 } as Passflow;
 const sub = { endpoint: 'https://notify.example.test/42', keys: { p256dh: 'key', auth: 'auth' } };
@@ -55,6 +56,28 @@ describe('signed-in push registration', () => {
     expect(sent[1].headers.get('authorization')).toBe('Bearer access');
     expect(sent[1].headers.get('x-passflow-deviceid')).toBe('device');
     expect(sent[1].credentials).toBe('include');
+    expect(sent[1].headers.has('x-passflow-csrf')).toBe(false);
+  });
+  it('in a cookie app sends the session cookies with the CSRF header and no bearer', async () => {
+    const sent = server(204);
+    const cookieApp = {
+      ...pf,
+      getDeliveryMode: () => TokenDeliveryMode.Cookie,
+      getTokensWithRefresh: async () => ({ id_token: 'id' }),
+    } as Passflow;
+    expect(
+      await enrolPush(
+        cookieApp,
+        sub,
+        'vapid',
+        async () => 'proof',
+        async () => undefined,
+      ),
+    ).toEqual({ kind: 'enrolled' });
+    expect(sent[1].method).toBe('PUT');
+    expect(sent[1].credentials).toBe('include');
+    expect(sent[1].headers.get('x-passflow-csrf')).toBe('1');
+    expect(sent[1].headers.has('authorization')).toBe(false);
   });
   it.each(['challenge', 'proof'])('does not register without a %s', async (missing) => {
     const sent = server(204, '', {}, missing === 'challenge' ? {} : { challenge: 'dc-5' });

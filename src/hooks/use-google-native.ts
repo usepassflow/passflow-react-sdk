@@ -17,6 +17,7 @@ import {
   useUrlParams,
   withoutOwnRedirect,
 } from '@/utils';
+import { lacksSession } from '@/utils/lacks-session';
 import { useLoadAppSettings } from './use-app-settings';
 import { usePassflow } from './use-passflow';
 import { useFederatedStartPayload, useProvider } from './use-provider';
@@ -149,6 +150,7 @@ export const useGoogleNative = (
   };
 
   const resultOf = (answer: PassflowAuthorizationResponse): GoogleNativeResult => {
+    if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
     if (readEmailVerificationStep(answer) !== null) return { status: 'email-code-required', answer };
     if (passflow.isTwoFactorVerificationRequired()) return { status: 'two-factor-required', answer };
     return { status: 'signed-in', answer };

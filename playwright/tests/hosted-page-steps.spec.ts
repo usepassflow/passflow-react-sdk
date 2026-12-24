@@ -6,7 +6,7 @@ import { linkBeginPath, linkConfirmPath, linkToken, statusPath, validationPath }
 import { confirmData, finish, paths, setupData, showCodes } from './enrollment-runtime.helpers';
 import {
   address, app, expectFactor, expectForm, expectNoDeparture, expectPrompt, factor, failure, type HostedServer, infoPath,
-  invite, mailed, mockHosted, mount, own, submit, urlError, watchFor,
+  invite, mailed, mockHosted, mount, own, submit, urlError, urlErrorText, watchFor,
 } from './hosted-page.helpers';
 import { test } from './hosted-page-account.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
@@ -87,7 +87,7 @@ async function expectPromptReturn(page: Page, server: HostedServer) {
   for (const name of ['error', 'message', 'challenge_id', 'otp']) {
     expect(url.searchParams.has(name), name).toBe(false);
   }
-  await expect(page.getByText(urlError.message, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(urlErrorText, { exact: true })).toHaveCount(0);
   await expect(page.locator('[autocomplete="one-time-code"]')).toHaveCount(0);
   await expectNoDeparture(page, server);
   return url;
@@ -170,7 +170,7 @@ test('Back to sign in after an email verification link restores the form without
   );
   const original = address('/signin', oldQuery);
   await page.goto(original);
-  await expect(page.getByText(urlError.message, { exact: true })).toBeVisible();
+  await expect(page.getByText(urlErrorText, { exact: true })).toBeVisible();
   await submit(page);
   await expect(page.getByRole('status')).toContainText(message);
   await expect(page.getByRole('textbox')).toHaveCount(0);

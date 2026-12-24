@@ -63,3 +63,16 @@
   background-color: var(--passflow-login-button-background, var(--passflow-primary-color));
   opacity: 0.5;
 }
+
+.passflow-login-button-error {
+  margin-inline-start: var(--passflow-spacing-2);
+  font-family: var(--passflow-font-family);
+  font-size: var(--passflow-caption);
+  font-weight: var(--passflow-medium);
+  line-height: 1.5;
+  color: var(--passflow-warning);
+}
+
+.passflow-login-button-error--shadcn {
+  font-family: var(--font-sans, inherit);
+}

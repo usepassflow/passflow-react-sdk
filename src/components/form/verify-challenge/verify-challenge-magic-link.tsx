@@ -15,6 +15,7 @@ import {
   passwordlessSignInFailedMessage,
   passwordlessWaitCompletedMessage,
   passwordlessWaitDeniedMessage,
+  setupErrorMessageFrom,
   signInSearch,
   useUrlParams,
 } from '@/utils';
@@ -147,7 +148,7 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
       } catch (error) {
         if (signal.aborted) return;
         console.error('[passflow] waiting for the passwordless sign-in failed', error);
-        setFailure(passwordlessSignInFailedMessage);
+        setFailure(setupErrorMessageFrom(error) ?? passwordlessSignInFailedMessage);
       }
     };
     void wait();

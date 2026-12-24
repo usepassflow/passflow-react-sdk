@@ -1,4 +1,4 @@
-import { type InvitationToken, parseToken } from '@passflow/core';
+import { type InvitationToken, parseToken, TokenDeliveryMode } from '@passflow/core';
 import { type FC, useContext, useEffect, useRef, useState } from 'react';
 import { ErrorComponent } from '@/components/error';
 import { SessionErrorScreen, SessionLoadingScreen } from '@/components/form/hosted-session';
@@ -47,7 +47,12 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   const session = passflow.hostedSession?.state;
   if (judgesSession && session?.status === 'signed-in') shownTo.current ??= session.session.sub;
 
-  const hasAuthenticatedSession = judgesSession ? shownTo.current !== undefined : Boolean(parsedTokenCache?.access_token);
+  // A cookie app has no access token in the page.
+  const isSignedIn =
+    passflow.getDeliveryMode() === TokenDeliveryMode.Cookie
+      ? passflow.isAuthenticated()
+      : Boolean(parsedTokenCache?.access_token);
+  const hasAuthenticatedSession = judgesSession ? shownTo.current !== undefined : isSignedIn;
   const isSessionUnknown = isSessionLoading || sessionError !== undefined;
 
   useEffect(() => {

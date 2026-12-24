@@ -1,7 +1,7 @@
 import type { TwoFactorTrustedDevice } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import { turnOffDevicePush } from '@/push/api-enrolment';
-import { serverErrorStatusFrom } from '@/utils/auth-error';
+import { serverErrorStatusFrom, setupErrorMessageFrom } from '@/utils/auth-error';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
@@ -79,7 +79,7 @@ export const useTrustedDevices: UseTrustedDevicesProps = () => {
       return devices;
     } catch (e) {
       setIsError(true);
-      setErrorMessage((e as Error).message);
+      setErrorMessage(setupErrorMessageFrom(e) ?? (e as Error).message);
       return null;
     } finally {
       setIsLoading(false);

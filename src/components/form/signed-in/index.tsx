@@ -3,6 +3,7 @@ import type { FC } from 'react';
 import { LoginScreen, type LoginScreenProps } from '@/components/ui';
 import { useAppSettings, usePassflow } from '@/hooks';
 import type { SignInEnding } from '@/hooks/use-sign-in-ending';
+import { setupErrorMessage } from '@/utils';
 import { SessionErrorScreen } from '../hosted-session';
 
 export const SIGNED_IN_MESSAGE = "You're signed in";
@@ -55,6 +56,10 @@ const screens: Record<
       onRetry,
       testId: 'sign-in-service-unavailable',
     },
+  }),
+  setup: () => ({
+    title: COULD_NOT_FINISH,
+    state: { kind: 'status', tone: 'error', message: setupErrorMessage, testId: 'sign-in-setup' },
   }),
   'start-from-app': () => ({
     title: 'Start the sign-in from the app',

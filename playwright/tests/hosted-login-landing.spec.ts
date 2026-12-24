@@ -698,6 +698,35 @@ for (const [name, fail, screen] of [
   });
 }
 
+const refuseSetup = (route: Route) =>
+  route.fulfill({
+    status: 403,
+    json: errorBody('error.api.origin.not.allowed', 'Operator detail', 403, new URL(route.request().url()).pathname),
+  });
+
+const expectSetupEnding = async (page: Page) => {
+  await expect(page.getByTestId('sign-in-setup')).toContainText('This app is not set up correctly. Contact its administrator.');
+  await expect(page.getByText('Operator detail')).toHaveCount(0);
+  await expect(page.getByRole('button')).toHaveCount(0);
+  expect(page.url()).not.toContain('access_token');
+};
+
+test('a check refused because the app is not set up says so, with no retry', async ({ page }) => {
+  await installEnding(page, undefined);
+  await onCheck(page, refuseSetup);
+  await submit(page, 'signin', REAL_APP);
+  await expectSetupEnding(page);
+});
+
+test('settings refused before leaving because the app is not set up say so, with no retry', async ({ page }) => {
+  await installEnding(page, undefined);
+  // An emailed link completes the sign-in without the settings.
+  await page.route('**/app/settings', refuseSetup);
+  await page.route('**/auth/passwordless/complete', (route) => route.fulfill({ json: { ...tokens(), redirect_url: REAL_APP } }));
+  await page.goto(`${appOrigin}/hosted/verify-challenge-otp?appid=${STARTED_ON}&app_id=${STARTED_ON}&challenge_id=row&otp=123456`);
+  await expectSetupEnding(page);
+});
+
 test('a check that gets no answer says Passflow is unavailable', async ({ page }) => {
   await installEnding(page, undefined);
   await onCheck(page, (route) => route.abort('failed'));

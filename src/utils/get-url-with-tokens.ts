@@ -1,4 +1,4 @@
-import type { Passflow } from '@passflow/core';
+import { type Passflow, TokenDeliveryMode } from '@passflow/core';
 import type { HandOff } from '@/context/passflow-context';
 import { handOffScopes } from './hand-off';
 
@@ -8,7 +8,8 @@ const grantsRefreshToken = (scopes: string[]): boolean => scopes.includes('offli
 
 /**
  * `url` with the stored tokens appended. Without `handOff` every token goes. With it, the refresh token goes only
- * when the app asked for `offline` or `offline_access`, and the app's `state` is appended.
+ * when the app asked for `offline` or `offline_access`, and the app's `state` is appended. A cookie app's `url` stays as
+ * it is: its tokens travel in cookies, and the ID token must not end up in an address.
  */
 export const getUrlWithTokens = async (
   passflow: Passflow,
@@ -16,6 +17,7 @@ export const getUrlWithTokens = async (
   format: TokenUrlFormat = 'hash',
   handOff?: HandOff,
 ): Promise<string> => {
+  if (passflow.getDeliveryMode() === TokenDeliveryMode.Cookie) return url;
   const tokens = await passflow.getTokens(false);
 
   if (tokens) {

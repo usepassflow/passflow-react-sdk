@@ -1,6 +1,7 @@
 import type { AppSettings, LoginWebAppStyle, LoginWebAppTheme, PassflowPasswordPolicySettings } from '@passflow/core';
 import { type Dispatch, useContext } from 'react';
 import { initialState, type PassflowAction, PassflowContext, type PassflowState } from '@/context';
+import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { withScope } from '@/utils/hand-off';
 import { applyLoginThemeStyles, type CompatibleLoginWebAppStyle } from '@/utils/login-theme';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
@@ -154,7 +155,11 @@ export const useLoadAppSettings = () => {
         // The error flag also stops an endless retry loop.
         forApp({
           type: 'SET_PASSFLOW_STATE',
-          payload: { isLoadingSettings: false, hasSettingsError: true, settingsErrorMessage: (e as Error).message },
+          payload: {
+            isLoadingSettings: false,
+            hasSettingsError: true,
+            settingsErrorMessage: setupErrorMessageFrom(e) ?? (e as Error).message,
+          },
         });
       } finally {
         if (fetchingFor.get(dispatch) === read) fetchingFor.delete(dispatch);

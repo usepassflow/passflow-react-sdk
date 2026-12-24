@@ -67,15 +67,24 @@ export function useSessionExpired(options?: UseSessionExpiredOptions): UseSessio
           setIsSessionExpired(true);
           setExpiredReason(reason);
           options?.onSessionExpired?.(reason);
-        } else if (eventType === PassflowEvent.SignIn || eventType === PassflowEvent.Register) {
-          // Reset on successful auth
+        } else if (
+          eventType === PassflowEvent.SignIn ||
+          eventType === PassflowEvent.Register ||
+          eventType === PassflowEvent.SessionRestored
+        ) {
+          // Reset once there is a session again
           setIsSessionExpired(false);
           setExpiredReason(null);
         }
       },
     };
 
-    passflow.subscribe(subscriber, [PassflowEvent.SessionExpired, PassflowEvent.SignIn, PassflowEvent.Register]);
+    passflow.subscribe(subscriber, [
+      PassflowEvent.SessionExpired,
+      PassflowEvent.SignIn,
+      PassflowEvent.Register,
+      PassflowEvent.SessionRestored,
+    ]);
 
     return () => {
       passflow.unsubscribe(subscriber);

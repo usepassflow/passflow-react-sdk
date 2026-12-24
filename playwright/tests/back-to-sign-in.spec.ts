@@ -23,6 +23,7 @@ import {
   own,
   submit,
   urlError,
+  urlErrorText,
 } from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 import { expiresAt, MATCH_CODE, setupPasswordless } from './passwordless-approval.helpers';
@@ -181,7 +182,7 @@ for (const hosted of [true, false]) {
         redirectto: hosted ? own : '/web/destination',
       };
       await page.goto(url('/signin', { ...keep, ...diagnostics }));
-      if (hosted) await expect(page.getByText(urlError.message, { exact: true })).toBeVisible();
+      if (hosted) await expect(page.getByText(urlErrorText, { exact: true })).toBeVisible();
       const link = page.getByRole('link', { name: label, exact: true });
       await expect(link).toBeVisible();
       const href = await link.getAttribute('href');
@@ -197,7 +198,7 @@ for (const hosted of [true, false]) {
       else await expect(page.getByRole('button', { name: 'Send reset instructions' })).toBeVisible();
       await waitForRequestsSoFar(page);
       expectQuery(new URL(page.url()), keep, errors);
-      await expect(page.getByText(urlError.message, { exact: true })).toHaveCount(0);
+      await expect(page.getByText(urlErrorText, { exact: true })).toHaveCount(0);
       traffic.noSubmissions();
       expect(traffic.posts).not.toContain('/auth/login');
     });
@@ -302,3 +303,48 @@ for (const source of ['signup', 'invitation'] as const) {
     expect(traffic.posts).not.toContain('/auth/login');
   });
 }
+
+// The setup during a pending sign-in: one Back away, without reloading the document that holds the pending factor.
+async function openPendingSetup(page: Page, query: Query) {
+  await installEnrollmentBoundary(page);
+  await signInToFactor(page);
+  await page.evaluate((url) => {
+    const current = location.href;
+    history.replaceState(null, '', url);
+    history.pushState(null, '', current);
+  }, web('/two-factor-setup', query));
+  await page.goBack();
+  await expect(screen(page, 'setup-start')).toBeVisible();
+}
+
+test('Cancel in the second-factor setup keeps the query and the identity', async ({ page }) => {
+  const keep = { ...context, ...identity, redirectto: '/web/destination' };
+  await openPendingSetup(page, { ...keep, ...attempt, ...residual });
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expectSignIn(page, '/web', keep, { ...errors, ...attempt });
+});
+
+test('Cancel in the second-factor setup with nothing to keep leaves a bare address', async ({ page }) => {
+  await openPendingSetup(page, attempt);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expectSignIn(page, '/web', {}, attempt);
+  expect(page.url()).toBe(appOrigin + '/web/signin');
+});
+
+test('The second-factor setup with no sign-in pending goes to sign-in with the query', async ({ page }) => {
+  await setupPasswordless(page, { pkce: false });
+  const keep = { ...context, ...identity };
+  await page.goto(web('/two-factor-setup', { ...keep, ...attempt, ...residual }));
+  await expectSignIn(page, '/web', keep, { ...errors, ...attempt });
+});
+
+test('The address on the code screen goes to sign-up with the query and without the identity', async ({ page }) => {
+  await setupPasswordless(page, { pkce: false });
+  const keep = { ...context, invite_token: invite() };
+  const pending = { ...attempt, ...residual, type: 'passwordless', challenge_type: 'otp' };
+  await page.goto(web('/verify-challenge-otp', { ...keep, ...identity, ...pending }));
+  await page.getByRole('button', { name: identity.email }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/web/signup');
+  await expect(page.getByLabel('Email', { exact: true })).toHaveValue('');
+  expectQuery(new URL(page.url()), keep, { ...identity, ...attempt, ...errors });
+});

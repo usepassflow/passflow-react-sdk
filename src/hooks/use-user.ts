@@ -20,6 +20,7 @@ export const SESSION_EVENTS = [
   PassflowEvent.SignIn,
   PassflowEvent.Register,
   PassflowEvent.Refresh,
+  PassflowEvent.SessionRestored,
   PassflowEvent.SignOut,
   PassflowEvent.SessionExpired,
   PassflowEvent.TokenCacheExpired,

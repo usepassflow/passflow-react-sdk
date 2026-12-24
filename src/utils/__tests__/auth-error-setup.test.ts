@@ -1,0 +1,126 @@
+import { PassflowError, PassflowOidcError } from '@passflow/core';
+import { describe, expect, it } from 'vitest';
+import {
+  approvalErrorFrom,
+  authErrorFrom,
+  authRedirectErrorFrom,
+  emailCodeErrorMessage,
+  enterpriseErrorMessage,
+  federatedStartErrorMessage,
+  invitationJoinErrorFrom,
+  newPasswordErrorMessage,
+  passwordlessCompleteErrorMessage,
+  serverMessageFor,
+  setupErrorMessageFrom,
+} from '../auth-error';
+import { classifyTwoFactorError, getUserFriendlyErrorMessage } from '../classify-two-factor-error';
+
+const setupText = 'This app is not set up correctly. Contact its administrator.';
+const refusal = (id: string, status = 403) =>
+  new PassflowError({ id, message: 'Operator detail', status, location: '', time: '' });
+
+describe.each([
+  ['error.api.app.cookie.requires.pkce', refusal('error.api.app.cookie.requires.pkce', 400)],
+  ['error.api.origin.not.allowed', refusal('error.api.origin.not.allowed')],
+  ['COOKIE_DELIVERY_NOT_SUPPORTED', new PassflowOidcError('COOKIE_DELIVERY_NOT_SUPPORTED', 'Operator detail')],
+])('a setup error shows the setup text: %s', (_id, error) => {
+  it.each<[string, (error: unknown) => string | null]>([
+    ['setupErrorMessageFrom', setupErrorMessageFrom],
+    ['serverMessageFor', serverMessageFor],
+    ['invitationJoinErrorFrom', invitationJoinErrorFrom],
+    ['emailCodeErrorMessage', emailCodeErrorMessage],
+    ['newPasswordErrorMessage', newPasswordErrorMessage],
+    ['passwordlessCompleteErrorMessage', passwordlessCompleteErrorMessage],
+    ['enterpriseErrorMessage', enterpriseErrorMessage],
+    ['federatedStartErrorMessage', federatedStartErrorMessage],
+  ])('%s', (_name, messageOf) => {
+    expect(messageOf(error)).toBe(setupText);
+  });
+
+  it('authErrorFrom, as a form error on every flow and operation', () => {
+    for (const flow of ['sign-in', 'sign-up'] as const) {
+      for (const operation of ['password', 'passwordless', 'passkey', 'security-key', 'google-native'] as const) {
+        expect(authErrorFrom(error, flow, operation)).toEqual({ message: setupText, scope: 'form' });
+      }
+    }
+  });
+
+  it('approvalErrorFrom, with nothing more to do on the screen', () => {
+    expect(approvalErrorFrom(error)).toEqual({ message: setupText, terminal: true });
+  });
+
+  it('classifyTwoFactorError', () => {
+    const classified = classifyTwoFactorError(error);
+    expect(classified.type).toBe('generic');
+    expect(getUserFriendlyErrorMessage(classified)).toBe(setupText);
+  });
+});
+
+it.each([
+  refusal('error.internal', 500),
+  new PassflowOidcError('STORAGE_UNAVAILABLE', 'No storage'),
+  new Error('x'),
+  null,
+  undefined,
+])('no other error is a setup error: %s', (error) => {
+  expect(setupErrorMessageFrom(error)).toBeNull();
+});
+
+const generic = "We couldn't continue this authentication request. Return to the app and try again.";
+
+describe('the error a redirect came back with', () => {
+  it.each([
+    ['error.registration.email.domain_not_allowed', "Your email domain can't be used to sign up here."],
+    ['error.registration.email.required', 'An email address is required to sign up.'],
+    [
+      'error.registration.email.not_verified_by_provider',
+      "Your sign-in provider hasn't verified your email address. Verify it there, then try again.",
+    ],
+    ['error.invite.email.domain_not_allowed', "Your email domain can't be used for this invitation."],
+    ['error.verification.code.rate_limited', 'Too many codes were requested. Wait a few minutes, then try again.'],
+    ['error.otp.incorrect', 'The code is wrong. Start again.'],
+    ['error.otp.expired', 'The code or link has expired. Start again.'],
+    ['error.otp.already.used', 'The code or link was already used. Start again.'],
+    ['error.challenge.address.changed', 'Your address changed during the sign-in. Start again.'],
+    ['error.challenge.app_mismatch', 'This sign-in belongs to another app. Start again from the app you want to use.'],
+    ['error.email.verification.required', 'Verify your email address first, then sign in.'],
+    ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
+    ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator."],
+    ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
+    [
+      'error.federated.connection.upstream_refused',
+      "Your organization's sign-in refused the request. Contact your administrator.",
+    ],
+    [
+      'error.federated.connection.token_invalid',
+      "We couldn't verify the answer from your organization's sign-in. Contact your administrator.",
+    ],
+    [
+      'error.federated.connection.email_not_verified',
+      "Your organization's sign-in hasn't verified your email address. Contact your administrator.",
+    ],
+    [
+      'error.federated.connection.identity_mismatch',
+      'You signed in with a different account than expected. Sign in with the right one.',
+    ],
+    ['error.federated.connection.reauthentication_required', "Sign in again with your organization's account."],
+    ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],
+    [
+      'error.api.password.change.required',
+      'You must change your password before you can sign in. Reset your password to continue.',
+    ],
+    [
+      'error.api.login.email_shared_unverified',
+      'More than one account uses this email address. Sign in with a link sent to your email.',
+    ],
+    ['error.api.sign_in.refused', "We couldn't sign you in. Contact support."],
+    ['error.service.unavailable', 'Passflow is temporarily unavailable. Please try again in a moment.'],
+    ['error.api.app.cookie.requires.pkce', setupText],
+    ['error.api.origin.not.allowed', setupText],
+    ['COOKIE_DELIVERY_NOT_SUPPORTED', setupText],
+    ['error.federated.connection.something_new', generic],
+    ['constructor', generic],
+  ])('%s has a fixed text', (id, text) => {
+    expect(authRedirectErrorFrom(id)).toBe(text);
+  });
+});

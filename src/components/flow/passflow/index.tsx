@@ -465,7 +465,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
   );
   const { location, navigate } = useFlowLocation(routerType, controlledLocation, controlledNavigate);
   const passflow = usePassflow();
-  const { federatedLandingOutcome } = useContext(NavigationContext);
+  const { federatedLandingOutcome, federatedLandingError } = useContext(NavigationContext);
   const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
   const { ending, retry, finishSignIn } = useSignInEnding();
 
@@ -492,7 +492,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
     void forward();
   }, [federatedLandingOutcome]);
 
-  if (federatedLandingOutcome === 'failed') throw new Error(passwordlessSignInFailedMessage);
+  if (federatedLandingOutcome === 'failed') throw new Error(federatedLandingError ?? passwordlessSignInFailedMessage);
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
@@ -502,8 +502,8 @@ const PassflowWrapper: FC<PassflowProps> = ({
       error: errorUrlSuccess,
       message: messageUrlSuccess,
     });
-    // A federated redirect lands here before SignIn / SignUp mount: allow-listed ids keep the server's localized text.
-    throw new Error(authRedirectErrorFrom(errorUrlSuccess, messageUrlSuccess));
+    // A federated redirect lands here before SignIn / SignUp mount.
+    throw new Error(authRedirectErrorFrom(errorUrlSuccess));
   }
 
   if (error) throw new Error(error);

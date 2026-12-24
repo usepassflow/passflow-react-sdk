@@ -1,3 +1,4 @@
+import { PassflowError } from '@passflow/core';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PushEnrolment } from '@/components/form/push-enrolment';
@@ -7,12 +8,16 @@ import type { PushEnrolmentViewState } from '@/components/ui/push-enrolment';
 const harness = vi.hoisted(() => ({
   state: undefined as PushEnrolmentViewState | undefined,
   elevate: vi.fn(),
+  mode: 'json_body',
+  refreshToken: vi.fn(),
   pf: {
     url: 'https://auth.example.test',
     appId: 'app',
     getDeviceId: () => 'step-up-device',
     getAppSettings: async () => ({ push: { webpush_vapid_public_key: 'AQID' } }),
-    getTokensWithRefresh: async () => ({ access_token: 'signed-in' }),
+    getDeliveryMode: () => harness.mode,
+    refreshToken: () => harness.refreshToken(),
+    getTokensWithRefresh: async () => (harness.mode === 'cookie' ? { id_token: 'id' } : { access_token: 'signed-in' }),
     devicePushProof: async (use: string, jti: string) => `${use}:${jti}`,
   },
 }));
@@ -40,6 +45,8 @@ describe('registration across a step-up prompt', () => {
   beforeEach(() => {
     harness.state = undefined;
     harness.elevate.mockReset();
+    harness.mode = 'json_body';
+    harness.refreshToken.mockReset();
     vi.stubGlobal('Notification', { permission: 'granted', requestPermission: async () => 'granted' });
     vi.stubGlobal('PushManager', class {});
     const registration = {
@@ -99,6 +106,51 @@ describe('registration across a step-up prompt', () => {
       expect(harness.elevate).toHaveBeenCalledTimes(1);
       expect(proofs).toEqual(outcome === 'cancel' ? ['push_enrol:dc-1'] : ['push_enrol:dc-1', 'push_enrol:dc-2']);
       expect(issued).toBe(proofs.length);
+      expect(harness.refreshToken).not.toHaveBeenCalled();
     },
   );
+
+  describe('in a cookie app', () => {
+    const steps: string[] = [];
+    beforeEach(() => {
+      steps.length = 0;
+      harness.mode = 'cookie';
+      harness.refreshToken.mockImplementation(async () => void steps.push('refresh'));
+      harness.elevate.mockResolvedValue({ status: 'success' });
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const req = new Request(input, init);
+        steps.push(`${req.method} ${new URL(req.url).pathname}`);
+        if (req.method === 'POST') return Response.json({ challenge: 'dc' });
+        const isFirst = steps.filter((step) => step.startsWith('PUT')).length === 1;
+        return isFirst ? challenge() : new Response(null, { status: 204 });
+      });
+    });
+    const turnOn = async () => {
+      render(<PushEnrolment serviceWorkerUrl={worker} />);
+      await waitFor(() => expect(harness.state?.kind).toBe('idle'));
+      act(() => {
+        if (harness.state?.kind === 'idle') harness.state.onTurnOn();
+      });
+    };
+
+    it('refreshes the session once per click, before the challenge, and not again after a step-up', async () => {
+      await turnOn();
+      await waitFor(() => expect(harness.state?.kind).toBe('enrolled'));
+      const attempt = ['POST /auth/device/challenge', 'PUT /user/device/push'];
+      expect(steps).toEqual(['refresh', ...attempt, ...attempt]);
+    });
+
+    it.each([
+      ['error.api.origin.not.allowed', 403, 'This app is not set up correctly. Contact its administrator.', false],
+      ['error.server', 500, "We couldn't turn on sign-in approvals.", true],
+    ])('sends nothing more when the refresh is refused with %s', async (id, status, message, canRetry) => {
+      harness.refreshToken.mockRejectedValue(
+        new PassflowError({ id, status, message: 'Operator detail', location: '', time: '' }),
+      );
+      await turnOn();
+      await waitFor(() => expect(harness.state?.kind).toBe('error'));
+      expect(harness.state).toEqual({ kind: 'error', message, onRetry: canRetry ? expect.any(Function) : undefined });
+      expect(steps).toEqual([]);
+    });
+  });
 });

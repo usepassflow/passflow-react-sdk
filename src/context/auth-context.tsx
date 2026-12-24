@@ -84,8 +84,12 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
           const reason = (payload as { reason?: SessionExpiredReason })?.reason ?? 'refresh_failed';
           setIsSessionExpired(true);
           onSessionExpired?.(reason);
-        } else if (eventType === PassflowEvent.SignIn || eventType === PassflowEvent.Register) {
-          // Reset session expired state on successful auth
+        } else if (
+          eventType === PassflowEvent.SignIn ||
+          eventType === PassflowEvent.Register ||
+          eventType === PassflowEvent.SessionRestored
+        ) {
+          // Reset session expired state once there is a session again
           setIsSessionExpired(false);
         }
       },
@@ -95,6 +99,8 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
       PassflowEvent.SessionExpired,
       PassflowEvent.SignIn,
       PassflowEvent.Register,
+      PassflowEvent.Refresh,
+      PassflowEvent.SessionRestored,
       PassflowEvent.SignOut,
       PassflowEvent.TokenCacheExpired,
     ]);

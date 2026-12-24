@@ -1,4 +1,4 @@
-import { type Passflow, type TwoFactorTrustedDevice, UpgradeSessionChangedError } from '@passflow/core';
+import { type Passflow, TokenDeliveryMode, type TwoFactorTrustedDevice, UpgradeSessionChangedError } from '@passflow/core';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { UPGRADE_UNSATISFIABLE_DETAIL } from '@/components/ui/upgrade-dialog/state-mapping';
 import { AuthContext } from '@/context/auth-context';
@@ -12,7 +12,7 @@ import {
 } from '@/push/api-enrolment';
 import { getDeviceProofSigner } from '@/push/core-bridge';
 import { pushEnrolmentErrors } from '@/push/messages/enrolment';
-import { serverErrorStatusFrom } from '@/utils/auth-error';
+import { serverErrorStatusFrom, setupErrorMessageFrom } from '@/utils/auth-error';
 import { checkPerson, personChangedMessage } from '@/utils/same-person';
 import { usePassflow } from './use-passflow';
 import { useShownTo } from './use-shown-to';
@@ -212,6 +212,17 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
       const check = () => refusalOf(passflow, shownTo.current);
       const refusal = await check();
       if (refusal) return statusOf({ kind: 'refused', ...refusal });
+
+      if (passflow.getDeliveryMode() === TokenDeliveryMode.Cookie) {
+        // The enrolment is a plain fetch, so core does not renew an expired access cookie before it. Done before the
+        // device proof is signed, because the refresh is signed with the same key's rising counter.
+        try {
+          await passflow.refreshToken();
+        } catch (error) {
+          const setupMessage = setupErrorMessageFrom(error);
+          return { kind: 'error', message: setupMessage ?? pushEnrolmentErrors.failed, canRetry: setupMessage === null };
+        }
+      }
 
       let subscription: PushSubscriptionJSON;
       try {

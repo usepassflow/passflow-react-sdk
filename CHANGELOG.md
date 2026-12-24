@@ -2,6 +2,47 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.61.0-rc.6] - 2026-12-24
+
+Needs `@passflow/core` 0.56.0-rc.5 (pinned exactly).
+
+This release supports cookie apps: the server keeps the access and refresh tokens in HttpOnly cookies, and the page has only the ID token. Hosted sign-in does not work for them yet. See "Cookie apps" in the README.
+
+### Breaking
+
+- **An error in the address after a redirect shows a fixed text for its id, in English.** The `message` in the address is never shown, because anyone can write it into a link. An id without a text of its own shows the general redirect error. Errors in an API answer still show the server's text for the same ids as before.
+- **`useSignInEnding` has a new ending, `setup`.** A `switch` over the endings with no default needs a case for it. It means that the app is not set up for this page, so the screen has no "Try again".
+- **From core, cookie apps only: hosted sign-in is refused** with `COOKIE_DELIVERY_NOT_SUPPORTED`. `LoginButton`, `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. Use `PassflowFlow` or `SignIn`.
+- **From core, cookie apps only: a sign-out that the server refuses or that cannot reach it fails.** `useAuth().logout()` rejects, `useLogout().fetch()` resolves `false`, and the user stays signed in.
+
+### Added
+
+- **`LoginButton` shows an alert when a sign-out fails:** "We couldn't sign you out. Try again." The next click clears it. A function child gets the same text as `error`, and `LoginButtonView` takes an `error` prop.
+- **A setup error has one text: "This app is not set up correctly. Contact its administrator."** It shows for `error.api.app.cookie.requires.pkce`, `error.api.origin.not.allowed` and `COOKIE_DELIVERY_NOT_SUPPORTED`, in every app: on the sign-in screens, in the step-up dialog and in `LoginButton`. Before, the person saw a general "Try again" text or the raw message.
+
+### Changed
+
+- **`isSignedIn` also follows token refreshes and restored sessions.** After an outage, a signed-in person could show as signed out until the next sign-in. `useUser`, `useMembership` and `useAuthLevel` follow a restored session too, and it clears `isSessionExpired`.
+- **Settings that arrive while a federated or hosted sign-in comes back apply after it ends (without `hostedSession`).** The client from `usePassflow()` stays the same until then. If that client is not signed in afterwards, the return counts as failed and the page goes nowhere.
+- **When a step-up needs a new sign-in and the hosted sign-in is refused with a setup error, the dialog says so.** Before, nothing happened on the screen.
+- From core: `withAuth`, `attachAuth` and `createClient` resolve a relative address with the page's `<base href>`. The request that saves a new password goes with credentials.
+
+### Fixed
+
+- **`useLogout` ends its loading state after a failed sign-out.** `isLoading` stayed `true`, and `isError` stayed set after a later success.
+- **Cancel in the second-factor setup keeps the rest of the URL.** So does the address button on the manual code screen, without the old `email`, `phone` and `username`. Before, both dropped all of it.
+- **The bank-lock keys page says "Add the key on the Passflow page."** when the server takes new keys only there (`error.banklock.key.hosted_only`). Before, it showed a general error.
+- **Turning on sign-in approvals in an app with `interceptFetch` no longer signs the user out after the extra verification.**
+
+In cookie apps only:
+
+- **A signed-in person who opens an invitation sees the join screen,** not the sign-in form.
+- **`useAuthLevel` and `readAuthLevel` read the level from the ID token.** It was always None.
+- **Sign-in approvals can be turned on.** The card refreshes the session once, then registers the browser with the session cookie.
+- **`SignOutFlow` with `passflow` ends the app's session on the server before the hosted one.** If the first fails, the hosted session stays and the person can try again. Before, the cookies stayed.
+- **A sign-in answer with no cookies and no next step is an error on the same screen.** Before, it counted as signed in.
+- **The address opened after a sign-in never carries the ID token.**
+
 ## [0.61.0-rc.5] - 2026-12-24
 
 Needs `@passflow/core` 0.56.0-rc.4 (pinned exactly).

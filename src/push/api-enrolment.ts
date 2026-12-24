@@ -1,4 +1,10 @@
-import { type Passflow, parseUpgradeChallenge, type TwoFactorTrustedDevice, type UpgradeChallenge } from '@passflow/core';
+import {
+  type Passflow,
+  parseUpgradeChallenge,
+  TokenDeliveryMode,
+  type TwoFactorTrustedDevice,
+  type UpgradeChallenge,
+} from '@passflow/core';
 import type { DeviceProofSigner } from './core-bridge';
 import { hostedPushRequest, type PushHttpAnswer, pushErrorId, pushRequest } from './transport';
 
@@ -6,6 +12,10 @@ const APP_SETTINGS_PATH = '/app/settings';
 const DEVICE_CHALLENGE_PATH = '/auth/device/challenge';
 const PUSH_DEVICE_PATH = '/user/device/push';
 const TRUSTED_DEVICES_PATH = '/v2/user/2fa/trusted-devices';
+
+/** Whether an absolute URL is the push enrolment route of this Passflow server. */
+export const isPushEnrolmentUrl = (passflow: Passflow, url: string): boolean =>
+  url === new URL(`${passflow.url.replace(/\/$/, '')}${PUSH_DEVICE_PATH}`, window.location.href).href;
 
 const ERROR_STEP_UP_REQUIRED = 'error.2fa.push.step_up_required';
 const ERROR_METHOD_NOT_ENABLED = 'error.2fa.method.not_enabled';
@@ -141,6 +151,10 @@ export const enrolPush = async (
     const refusal = await check();
     if (refusal) return { kind: 'refused', ...refusal };
     return resultOf(await hostedPushRequest(passflow, 'PUT', PUSH_DEVICE_PATH, body), hosted);
+  }
+
+  if (passflow.getDeliveryMode() === TokenDeliveryMode.Cookie) {
+    return resultOf(await pushRequest(passflow, 'PUT', PUSH_DEVICE_PATH, body, { 'X-Passflow-CSRF': '1' }), hosted);
   }
 
   let accessToken: string | undefined;

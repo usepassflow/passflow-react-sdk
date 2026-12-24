@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   approvalErrorFrom,
   authErrorFrom,
-  authRedirectErrorFrom,
   emailCodeErrorMessage,
   invitationJoinErrorFrom,
   newPasswordErrorMessage,
@@ -55,10 +54,4 @@ describe.each([0, 503])('Passflow unavailable (status %i) shows core message', (
       expect(invitationJoinErrorFrom(error)).toBe(SERVICE_UNAVAILABLE_MESSAGE);
     });
   }
-});
-
-describe('Passflow unavailable on a redirect query', () => {
-  it('authRedirectErrorFrom shows core message', () => {
-    expect(authRedirectErrorFrom(SERVICE_UNAVAILABLE_ERROR_ID, null)).toBe(SERVICE_UNAVAILABLE_MESSAGE);
-  });
 });

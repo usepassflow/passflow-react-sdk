@@ -1,5 +1,6 @@
 import type { Passflow, PassflowUserPasskey } from '@passflow/core';
 import { useState } from 'react';
+import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
@@ -67,7 +68,7 @@ const coreCallsFor = (passflow: Passflow, kind: WebAuthnKeyKind): KeyCalls =>
         remove: (id) => passflow.deleteUserSecurityKey(id),
       };
 
-const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const messageOf = (e: unknown): string => setupErrorMessageFrom(e) ?? (e instanceof Error ? e.message : String(e));
 
 const isNotFound = (e: unknown): boolean => typeof e === 'object' && e !== null && (e as { status?: unknown }).status === 404;
 

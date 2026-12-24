@@ -77,6 +77,25 @@ test.describe('invitation join flow', () => {
     expect(accessibility.violations).toEqual([]);
   });
 
+  test('a user of a cookie app, whose page has only an ID token, sees the invitation', async ({ page }) => {
+    await page.addInitScript(
+      ([app, token]) => {
+        window.localStorage.removeItem('access');
+        window.localStorage.removeItem('id_token');
+        window.localStorage.setItem(`passflow_id_token:${app}`, token);
+        window.localStorage.setItem(`passflow_delivery_mode:${app}`, 'cookie');
+      },
+      [DEV_APP_ID, ID_TOKEN] as const,
+    );
+    await page.route('**/user/me', (route) => route.fulfill({ json: { id: '2wJAn8A8y6Kbg0ks1bK7dQkdFBv' } }));
+
+    await page.goto(`http://localhost:5173/web/invitation?appId=${APP_ID}&invite_token=${VALID_INVITE_TOKEN}`);
+
+    await expect(page.getByText("You're signed in as test+1@test.com.")).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Accept invitation' })).toBeEnabled();
+    await expect(page).toHaveURL(/\/web\/invitation\?/);
+  });
+
   test('keeps the invitation actions usable on mobile', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`http://localhost:5173/web/invitation?appId=${APP_ID}&invite_token=${VALID_INVITE_TOKEN}`);
