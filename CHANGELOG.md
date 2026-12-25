@@ -9,6 +9,7 @@ Needs a Passflow server that takes the email address with a passkey sign-up (ver
 ### Fixed
 
 - **"Sign Up with a Passkey" sends the email address typed in the form,** so the new account has it, and the usual email verification follows. Before, the address was dropped and the account had no email. An address that is not valid is now reported under the field before the passkey prompt opens. With an empty field nothing changes.
+- **One mouse press on a button of the sign-in or sign-up form works while the email field holds an address that is not valid.** Before, "Invalid email" appeared during the press and moved the button away, so the press did nothing.
 
 ## [0.62.1] - 2026-12-26
 
