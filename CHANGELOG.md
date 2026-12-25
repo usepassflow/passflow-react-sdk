@@ -2,6 +2,16 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## Unreleased
+
+### Added
+
+- **The hosted invitation page and the consent screen say which account is signed in,** by a masked address such as `m***@example.com`. It needs a server that sends `account_hint` with the session and the consent request. Without it, both screens stay as they were. When another person signs in in another tab, the invitation page names nobody.
+
+### Fixed
+
+- **Outlined, secondary and disabled buttons follow an app's dark theme.** Before, outlined and secondary buttons stayed white on it. The buttons follow the theme that the app settings choose. The page around them keeps its own `color-scheme`.
+
 ## [0.62.0-rc.1] - 2026-12-25
 
 Needs `@passflow/core` 0.56.0-rc.13 or later 0.56 versions.
