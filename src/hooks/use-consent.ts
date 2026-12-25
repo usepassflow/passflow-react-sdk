@@ -67,6 +67,8 @@ export type ConsentInfo = {
   response_mode: '' | 'query' | 'form_post';
   first_party: boolean;
   csrf_token: string;
+  /** The signed-in account: an email, else a username, a phone or a name. An older server does not send it. */
+  account?: string;
   issuer?: string;
   client_kind?: 'registered' | 'dynamic' | 'metadata_document';
   /** The host of the URL that identifies the client. Only a `metadata_document` client has one. */

@@ -32,8 +32,14 @@ export const getLoginThemeCssVariables = (style: CompatibleLoginWebAppStyle): Re
   '--passflow-federated_button_text_color': nonEmpty(style.federated_button_text_color),
 });
 
-export const applyLoginThemeStyles = (root: HTMLElement, style: CompatibleLoginWebAppStyle): void => {
-  for (const [property, value] of Object.entries(getLoginThemeCssVariables(style))) {
+/** `scheme` is the side of the theme `style` came from: the kit's buttons follow it (see src/styles/index.css). */
+export const applyLoginThemeStyles = (
+  root: HTMLElement,
+  style: CompatibleLoginWebAppStyle,
+  scheme?: 'light' | 'dark',
+): void => {
+  const variables = { ...getLoginThemeCssVariables(style), '--passflow-color-scheme': scheme ?? null };
+  for (const [property, value] of Object.entries(variables)) {
     if (value === null) root.style.removeProperty(property);
     else root.style.setProperty(property, value);
   }

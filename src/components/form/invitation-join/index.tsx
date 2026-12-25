@@ -17,7 +17,7 @@ import {
   withoutRedirectErrors,
   withPromptLogin,
 } from '@/utils';
-import { checkPerson, personChangedMessage } from '@/utils/same-person';
+import { accountOfIdToken, checkPerson, personChangedMessage } from '@/utils/same-person';
 
 export type TInvitationJoinFlow = {
   successAuthRedirect?: string;
@@ -53,6 +53,9 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   const shownTo = useRef<string | undefined>(undefined);
   const session = passflow.hostedSession?.state;
   if (judgesSession && session?.status === 'signed-in') shownTo.current ??= session.session.sub;
+  // Only the person the join acts for is named.
+  const account =
+    session?.status === 'signed-in' && session.session.sub === shownTo.current ? session.session.account : undefined;
 
   // A cookie app has no access token in the page.
   const isSignedIn =
@@ -169,8 +172,9 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
       chrome={chrome}
       state={{
         kind: 'invitation',
-        identity: parsedTokenCache?.id_token?.email,
-        withoutIdentity: judgesSession,
+        identity: judgesSession ? account : accountOfIdToken(parsedTokenCache?.id_token),
+        withoutIdentity: judgesSession && !account,
+        personChanged: personCheck === 'changed',
         inviterName: inviterName || undefined,
         busy: isLoading || personCheck === 'checking',
         error: personCheck === 'changed' ? personChangedMessage : isError ? error : null,

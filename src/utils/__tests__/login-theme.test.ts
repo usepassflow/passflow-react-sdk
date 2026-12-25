@@ -25,6 +25,20 @@ describe('login theme compatibility', () => {
     expect(getLoginThemeCssVariables({})['--passflow-background-image']).toBeNull();
   });
 
+  it('writes the chosen scheme for the buttons, and removes it with the look', () => {
+    const root = document.createElement('div');
+    const scheme = () => root.style.getPropertyValue('--passflow-color-scheme');
+
+    applyLoginThemeStyles(root, {}, 'dark');
+    expect(scheme()).toBe('dark');
+    applyLoginThemeStyles(root, {}, 'light');
+    expect(scheme()).toBe('light');
+    applyLoginThemeStyles(root, {}, undefined);
+    expect(scheme()).toBe('');
+    // The page around the kit keeps its own scheme.
+    expect(root.style.colorScheme ?? '').toBe('');
+  });
+
   it('removes missing inline values so stylesheet defaults remain active', () => {
     const root = document.createElement('div');
     root.style.setProperty('--passflow-button-text-color', 'undefined');

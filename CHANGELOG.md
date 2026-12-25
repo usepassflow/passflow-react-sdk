@@ -2,6 +2,27 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.62.0] - 2026-12-26
+
+Needs `@passflow/core` 0.57.0 or later 0.57 versions, and Passflow server v0.182.0 or later. For an older server stay on 0.60.4.
+
+The section of rc.1 below lists the other changes since 0.61.0.
+
+### Added
+
+- **The hosted invitation page and the consent screen say which account is signed in,** in full: the email, else the username, the phone or the name. It needs a server that sends `account` with the session and the consent request. Without it, both screens stay as they were. When another person signs in in another tab, the invitation page names nobody.
+- **Outside the hosted login page, the invitation page also names an account that has no email,** by the username, phone or name in its ID token. Before, it said only "You're already signed in."
+
+### Changed
+
+- **The ways back to a new sign-in, such as "Start again" and "Back to sign in", also drop `type`, `challenge_type` and `create_tenant` from the address,** so a new sign-in does not take them from the attempt before. If your app puts a parameter of its own with one of these names on the sign-in address, it is dropped too.
+- **Types: `UseRecoveryCodesByCodeReturn` has a new required field `codeDigits`,** the length of the code that was sent. `UpgradeDialogCodeSent` has a new optional field `digits`. A mock or an object of your own of the first type needs the new field.
+
+### Fixed
+
+- **Outlined, secondary and disabled buttons follow an app's dark theme.** Before, outlined and secondary buttons stayed white on it. The buttons follow the theme that the app settings choose. The page around them keeps its own `color-scheme`. An app with no dark theme of its own gets the server's default one, which looks light: for a user on a dark system, a secondary button's label is then in the text colour instead of blue, and a disabled button has a light tint.
+- **The hosted invitation page no longer asks "Continue with this account, or switch accounts?" when the sign-in changed or could not be checked.**
+
 ## [0.62.0-rc.1] - 2026-12-25
 
 Needs `@passflow/core` 0.56.0-rc.13 or later 0.56 versions.

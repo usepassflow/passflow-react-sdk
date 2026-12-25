@@ -17,7 +17,7 @@ export type LoginScreenChrome = {
   customLogoAlt?: string;
   removeBranding?: boolean;
   /**
-   * The account the screen is for, masked by the server: a line of the heading, under the subtitle. A two-factor
+   * The account the screen is for, as the server sent it: a line of the heading, under the subtitle. A two-factor
    * state's own `account` wins over it.
    */
   account?: LoginTwoFactorCodeAccount;
@@ -317,7 +317,7 @@ export type LoginTwoFactorCodeAlternate = {
   onClick: () => void;
 };
 
-/** Who is signing in: `prompt` is the words before `hint`, the account as the server masked it. */
+/** Who is signing in: `prompt` is the words before `hint`, the account as the server sent it. */
 export type LoginTwoFactorCodeAccount = {
   prompt: string;
   hint: string;
@@ -474,6 +474,8 @@ export type LoginInvitationState = {
   identity?: string | null;
   /** Leaves out the line about who is signed in, for a session that does not name its person. */
   withoutIdentity?: boolean;
+  /** The session is no longer the shown person's, or could not be checked: leaves out who is signed in and the question. */
+  personChanged?: boolean;
   inviterName?: string | null;
   busy?: boolean;
   error?: string | null;
