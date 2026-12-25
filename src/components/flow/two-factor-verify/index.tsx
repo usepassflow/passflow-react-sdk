@@ -21,6 +21,7 @@ import { isSignInMethod, useTwoFactorChallenge } from '@/hooks/use-two-factor-ch
 import { useTwoFactorEnrollment } from '@/hooks/use-two-factor-enrollment';
 import type { SuccessAuthRedirect } from '@/types';
 import {
+  endsTwoFactorSignIn,
   getUserFriendlyErrorMessage,
   signInSearch,
   twoFactorRateLimitedMessage,
@@ -116,7 +117,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
         setNoCodePending(true);
         setStep({ kind: 'choosing', error: message, refused: refused.suggested_method });
       } else setStep({ kind: 'refused', message, canRetry: type === 'send_limited' });
-    } else if (type === 'expired' || type === 'rate_limited') enrollment.end(type);
+    } else if (endsTwoFactorSignIn(type)) enrollment.end(type, getUserFriendlyErrorMessage(result.error));
     else setStep({ kind: type === 'not_enabled' ? 'not_enabled' : 'failed' });
   };
 
@@ -135,7 +136,12 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
   // The finished screen already says the user is signed in; only a target that could not be used needs its own.
   if (ending !== 'none' && ending !== 'signed-in') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
-  const enrollmentProps = getTwoFactorEnrollmentScreenProps(enrollment, goToSignIn);
+  const { screen } = enrollment;
+  const invitationRefused = screen.kind === 'ended' && screen.invitationRefused;
+  const enrollmentProps = getTwoFactorEnrollmentScreenProps(
+    enrollment,
+    invitationRefused ? () => leaveStep(signInSearch(searchSource.read()), { dropInvitation: true }) : goToSignIn,
+  );
   if (enrollmentProps) return <LoginScreen {...enrollmentProps} chrome={{ ...appChrome, ...enrollmentProps.chrome }} />;
 
   const canAnswer = challenge !== null && !noCodePending && isSignInMethod(challenge.method);
@@ -150,8 +156,8 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
     // The failure is shown here; the current method's form must not take it for its own.
     twoFactor.clearError();
     const { type } = result.error;
-    if (type === 'expired') {
-      enrollment.end(type);
+    if (type === 'expired' || type === 'invitation_refused') {
+      enrollment.end(type, getUserFriendlyErrorMessage(result.error));
     } else if (type === 'send_limited' && canAnswer && challenge.method !== method) {
       // Nothing new was sent, and the current challenge still works.
       setStep({ kind: 'answer', notice: getUserFriendlyErrorMessage(result.error) });
@@ -186,7 +192,6 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
   });
   if (challengeProps) return <LoginScreen {...challengeProps} chrome={{ ...appChrome, ...challengeProps.chrome }} />;
 
-  const { screen } = enrollment;
   const enrolled = screen.kind === 'verify' ? screen : undefined;
   const formProps = {
     notice: step.kind === 'answer' ? step.notice : undefined,

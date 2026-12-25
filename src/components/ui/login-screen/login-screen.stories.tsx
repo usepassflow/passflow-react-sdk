@@ -40,6 +40,7 @@ import {
   enterprisePickerTitle,
   enterpriseSsoFailedMessage,
   enterpriseUseDifferentEmailLabel,
+  invitationLinkErrorMessage,
   setupErrorMessage,
   twoFactorBackToSignInLabel,
   twoFactorRateLimitedMessage,
@@ -47,6 +48,7 @@ import {
   twoFactorSendFailedMessage,
   twoFactorSetupCodeChangedMessage,
   twoFactorSetupSavedNewCodeMessage,
+  twoFactorSignInLabel,
   twoFactorSignInOverMessage,
   twoFactorTryAgainMessage,
   twoFactorWrongCodeMessage,
@@ -2117,6 +2119,17 @@ export const StatusSecondaryActionOnly: Story = {
 /** A failed read: the retry, and the way back beside it. */
 export const StatusRetryWithSecondaryAction: Story = {
   args: enrollmentScreen({ kind: 'read_failed' }),
+};
+
+/** The server refused the invitation in the second factor: only a new sign-in, without it, goes on. */
+export const StatusInvitationRefused: Story = {
+  args: enrollmentScreen({ kind: 'ended', message: invitationLinkErrorMessage, invitationRefused: true }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent(invitationLinkErrorMessage);
+    await userEvent.click(canvas.getByRole('button', { name: twoFactorSignInLabel }));
+    await expect(handlers.onBackToSignIn).toHaveBeenCalled();
+  },
 };
 
 /** A finished sign-in with nowhere to send the user. */

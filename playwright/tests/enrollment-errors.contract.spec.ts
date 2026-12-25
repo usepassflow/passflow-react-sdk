@@ -1,9 +1,10 @@
 import { expect, test } from '../fixture';
-import { chooseRecoveryMethod, onState, overCopy, rateCopy, screen, unavailableCopy } from './enrollment-contract.helpers';
+import { chooseRecoveryMethod, onState, overCopy, rateCopy, screen, signInToFactor, unavailableCopy } from './enrollment-contract.helpers';
 import {
   begin, endpoint, enterSetupCode, failure, finish, genericCopy, land, noSetupLink,
   ok, paths, rawRateLimit, respond, runtime, savedOverCopy, showCodes,
 } from './enrollment-runtime.helpers';
+import { invitationRefusal, invited, signInWithoutInvitation } from './refused-invitation.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 
@@ -131,3 +132,12 @@ for (const [id, status, copy] of [
     await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
   });
 }
+
+test('first-time setup with a refused invitation ends the sign-in, and the next one goes without it', async ({ page }) => {
+  await runtime(page, 'direct');
+  await endpoint(page, paths.verify, [invitationRefusal]);
+  await signInToFactor(page, invited);
+  await showCodes(page);
+  await finish(page);
+  await signInWithoutInvitation(page);
+});

@@ -7,6 +7,7 @@ const passflow = { twoFactor: core };
 vi.mock('@/hooks/use-passflow', () => ({ usePassflow: () => passflow }));
 vi.mock('@/hooks/use-login-chrome', () => ({ useLoginChrome: () => ({}) }));
 
+import { classifyTwoFactorError } from '@/utils/classify-two-factor-error';
 import { TwoFactorPushForm } from '../two-factor-push-form';
 
 const challenge = {
@@ -16,6 +17,10 @@ const challenge = {
   expires_in_seconds: 120,
   expires_at: '',
 } as TwoFactorChallengeResponse;
+
+const text = 'This invitation link is invalid or has expired.';
+const refused = () =>
+  new PassflowError({ id: 'error.api.invite.archived', message: 'Operator detail', status: 400, location: '', time: '' });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -34,4 +39,37 @@ it.each([
   await act(() => vi.advanceTimersByTimeAsync(2000));
   expect(screen.getByRole('alert')).toHaveTextContent(text);
   expect(document.body.textContent).not.toContain('Operator detail');
+});
+
+it('an approved push with a refused invitation offers only the way back, and reports the end once', async () => {
+  const onEnded = vi.fn();
+  core.pushStatus.mockResolvedValue({ status: 'approved' });
+  core.verifyV2.mockRejectedValue(refused());
+  render(
+    <TwoFactorPushForm
+      challenge={{ challenge, resend: vi.fn(), isResending: false }}
+      onEnded={onEnded}
+      onUseAnotherWay={vi.fn()}
+      onBackToSignIn={vi.fn()}
+    />,
+  );
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Back to sign in']);
+  expect(onEnded.mock.calls).toEqual([['invitation_refused', text]]);
+});
+
+it('a new request refused for the invitation ends the same way', async () => {
+  const onEnded = vi.fn();
+  core.pushStatus.mockRejectedValue(
+    new PassflowError({ id: 'error.2fa.push.expired', message: '', status: 401, location: '', time: '' }),
+  );
+  const resend = vi.fn().mockResolvedValue({ ok: false, error: classifyTwoFactorError(refused()) });
+  render(
+    <TwoFactorPushForm challenge={{ challenge, resend, isResending: false }} onEnded={onEnded} onBackToSignIn={vi.fn()} />,
+  );
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  await act(async () => screen.getByRole('button', { name: 'Send a new request' }).click());
+  expect(screen.getByRole('alert')).toHaveTextContent(text);
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Back to sign in']);
+  expect(onEnded.mock.calls).toEqual([['invitation_refused', text]]);
 });

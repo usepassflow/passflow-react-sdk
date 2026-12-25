@@ -2,12 +2,14 @@ import type { Page } from '@playwright/test';
 import { expect } from '../fixture';
 import { contrast, drawn } from './colour.helpers';
 import { codeInput, codeStep, endpointFor } from './email-verification.helpers';
+import { factorPaths } from './enrollment-contract.helpers';
 import { complete, stubFedCM, start, waitForNativeReady } from './google-native.helpers';
 import {
   address, app, checkPath, expectDestination, expectNoDeparture, expectPrompt, expectRefusedAddress, expectSignedIn, factor,
   failure, foreign, hold, type HostedServer, invite, joined, joinPath, mockHosted, mount, own, submit, verifyFactor, watchFor,
 } from './hosted-page.helpers';
 import { test } from './hosted-page-account.helpers';
+import { leaveRefusedInvitation } from './refused-invitation.helpers';
 import appSettings from './responses/app-settings-default.json';
 import nativeSettings from './responses/app-settings-google-native.json';
 
@@ -78,6 +80,23 @@ test('a signed-out invite finishes by password without flashing the join screen'
   await neverJoined();
   expect(server.requests(joinPath)).toHaveLength(0);
   await expectNoDeparture(page, server);
+});
+
+test('an invitation refused in the second factor ends the sign-in, and the next one goes without it', async ({ page }) => {
+  const server = await mockHosted(page);
+  await page.route('**/auth/login', (route) => route.fulfill({ json: factor }));
+  await page.route('**' + factorPaths.totp, (route) => failure(route, 400, 'error.api.invite.archived', 'Private translated server diagnostic'));
+  await page.goto(address('/signin', { invite_token: invite() }));
+  await submit(page);
+  await verifyFactor(page);
+
+  await leaveRefusedInvitation(page);
+  await expectPrompt(page);
+  await page.route('**/auth/login', (route) => server.complete(route));
+  const login = page.waitForRequest('**/auth/login');
+  await submit(page);
+  expect((await login).postDataJSON()).not.toHaveProperty('invite_token');
+  await expectSignedIn(page);
 });
 
 // REQ-issued

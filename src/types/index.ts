@@ -20,7 +20,7 @@ export type { UseTwoFactorChallengeReturn } from '@/hooks/use-two-factor-challen
 export type { AuthErrorScope, AuthFlow, AuthOperation, AuthUiError, CredentialAuthOperation } from './auth-errors';
 export type { DeviceError, DeviceErrorType } from './device-errors';
 export type { EmailCodeStep, EmailVerificationStep } from './email-verification';
-export type { TwoFactorError, TwoFactorErrorType } from './two-factor-errors';
+export type { TwoFactorEndedType, TwoFactorError, TwoFactorErrorType } from './two-factor-errors';
 
 // React-specific hook return types
 export interface UseTwoFactorMethodsReturn {
