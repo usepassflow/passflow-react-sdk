@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+Needs the same `@passflow/core` and server as 0.62.0.
+
+### Fixed
+
+- **The provider and SSO buttons stay readable under the pointer and with keyboard focus when a light theme gives them a dark fill.** Before, they turned light under a light label.
+
 ## [0.62.1] - 2026-12-26
 
 Needs the same `@passflow/core` and server as 0.62.0.
