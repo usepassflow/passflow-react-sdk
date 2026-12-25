@@ -12,7 +12,7 @@ catalogueEntry({
   family: 'hosted',
   description:
     'A sign-in link names an address outside the hosted login in redirectto. The page shows no form and tells the person to start from the app.',
-  docs: 'https://docs.usepassflow.com/get-started/walkthroughs/hosted-sign-in#part-3-sign-in-with-a-code',
+  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#a-sign-in-link-with-redirectto',
   config: {
     props: HOSTED_SESSION_PROPS,
     url: '<server>/web/signin?appid=<app-id>&redirectto=https://<another-site>/done',

@@ -23,7 +23,7 @@ catalogueEntry({
   family: 'hosted',
   description:
     'A person signs in with a password while another session is live, and leaves the second-factor screen. A reload ends the sign-in and shows the form, with prompt=login. Back shows the form too, but Forward returns to the code. The older session never finishes the sign-in.',
-  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#choose-another-second-factor',
+  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#leave-or-reload-the-second-factor-screen',
   config: {
     app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } },
     props: HOSTED_SESSION_PROPS,
