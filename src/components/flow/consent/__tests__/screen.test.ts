@@ -110,6 +110,22 @@ describe('getConsentLoginScreenProps', () => {
     });
   });
 
+  it('names the signed-in account by its masked address, on the decision screen only', () => {
+    const named = { ...info, account_hint: 'm***@example.com' };
+
+    expect(consentState(consent({ info: named })).screen.chrome.account).toEqual({
+      prompt: 'Signed in as',
+      hint: 'm***@example.com',
+    });
+    expect(getConsentLoginScreenProps(consent({ status: 'redirecting', info: named }))?.chrome.account).toBeUndefined();
+  });
+
+  it.each([[undefined], [''], [null], [7], [{}]])('names no account for the hint %j', (account_hint) => {
+    const { screen } = consentState(consent({ info: { ...info, account_hint: account_hint as never } }));
+
+    expect(screen.chrome.account).toBeUndefined();
+  });
+
   it('falls back to the client id when the app has no name, and omits an empty logo', () => {
     const { screen, state } = consentState(consent({ info: { ...info, app_name: '', app_logo_url: '' } }));
 

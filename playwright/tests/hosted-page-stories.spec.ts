@@ -94,6 +94,13 @@ for (const [name, slug] of [
   });
 }
 
+test('LoginScreen · InvitationAccountHint · names the account by its masked address', async ({ page }) => {
+  const story = await openStory(page, 'invitation-account-hint');
+  await expect(story.getByText("You're signed in as m***@example.com.", { exact: true })).toBeVisible();
+  await expect(story.getByText('Continue with this account, or switch accounts?', { exact: true })).toBeVisible();
+  await expectAccessible(page);
+});
+
 // REQ-stories
 test('LoginScreen · UrlErrorOnForm · keeps the form usable', async ({ page }) => {
   const story = await openStory(page, 'url-error-on-form');

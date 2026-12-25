@@ -115,6 +115,8 @@ body {
 
 /* BUTTONS */
 .passflow-button {
+  /* light-dark() below follows the login theme, not the host page. Without a theme, the page's own scheme. */
+  color-scheme: var(--passflow-color-scheme, inherit);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -165,6 +167,37 @@ body {
 .passflow-button--outlined:hover,
 .passflow-button--outlined:focus-visible {
   background-color: var(--passflow-grey-four);
+}
+
+/*
+ * Under a dark colour scheme both have no fill, so the label sits on the card
+ * like the theme's other text: a theme may leave its input colours light. The
+ * pointer tints the card with the text colour. The primary colour is a fill
+ * there, too dark to read as a label, so secondary keeps it for the border only.
+ */
+@supports (color: light-dark(black, white)) {
+  .passflow-button--secondary,
+  .passflow-button--secondary:hover,
+  .passflow-button--secondary:focus-visible {
+    background-color: light-dark(var(--passflow-white), transparent);
+    color: light-dark(var(--passflow-primary-color), var(--passflow-text-color));
+  }
+
+  .passflow-button--secondary:hover,
+  .passflow-button--secondary:focus-visible {
+    background-color: light-dark(var(--passflow-white), color-mix(in srgb, var(--passflow-text-color) 10%, transparent));
+  }
+
+  .passflow-button--outlined {
+    background-color: light-dark(var(--passflow-white), transparent);
+    border-color: light-dark(var(--passflow-grey-four), var(--passflow-input-border-color));
+    color: light-dark(var(--passflow-dark), var(--passflow-text-color));
+  }
+
+  .passflow-button--outlined:hover,
+  .passflow-button--outlined:focus-visible {
+    background-color: light-dark(var(--passflow-grey-four), color-mix(in srgb, var(--passflow-text-color) 10%, transparent));
+  }
 }
 
 .passflow-button--warning {
@@ -257,8 +290,9 @@ body {
 
 /*
  * White on the light grey fill is too faint to read on a dark surface. Under a
- * dark colour scheme a disabled filled button takes the theme's input border
- * colour as its fill and its secondary text colour as its label.
+ * dark colour scheme a disabled filled button tints the card with the theme's
+ * text colour, and its label is the secondary text colour. Not an input colour:
+ * a dark theme may leave those light.
  */
 @supports (color: light-dark(black, white)) {
   .passflow-button--primary:disabled,
@@ -267,7 +301,7 @@ body {
   .passflow-button--primary[aria-disabled="true"],
   .passflow-button--warning[aria-disabled="true"],
   .passflow-button--dark[aria-disabled="true"] {
-    background-color: light-dark(var(--passflow-grey-two), var(--passflow-input-border-color));
+    background-color: light-dark(var(--passflow-grey-two), color-mix(in srgb, var(--passflow-text-color) 10%, transparent));
     color: light-dark(var(--passflow-button-text-color), var(--passflow-secondary-text-color));
   }
 }
@@ -280,6 +314,17 @@ body {
   background-color: var(--passflow-white);
   border-color: var(--passflow-grey-four);
   color: var(--passflow-grey-two);
+}
+
+@supports (color: light-dark(black, white)) {
+  .passflow-button--secondary:disabled,
+  .passflow-button--outlined:disabled,
+  .passflow-button--secondary[aria-disabled="true"],
+  .passflow-button--outlined[aria-disabled="true"] {
+    background-color: light-dark(var(--passflow-white), transparent);
+    border-color: light-dark(var(--passflow-grey-four), var(--passflow-input-border-color));
+    color: light-dark(var(--passflow-grey-two), var(--passflow-secondary-text-color));
+  }
 }
 
 .passflow-button--provider:disabled,
@@ -453,6 +498,12 @@ body {
   font-weight: var(--passflow-semibold);
 }
 
+@supports (color: light-dark(black, white)) {
+  .passflow-button-passwordless--active {
+    color: light-dark(var(--passflow-primary-color), var(--passflow-text-color));
+  }
+}
+
 .passflow-button-show-country {
   min-width: 56px;
   width: 56px;
@@ -487,6 +538,12 @@ body {
 
 .passflow-button-resend-magic-link:hover {
   background-color: var(--passflow-grey-four);
+}
+
+@supports (color: light-dark(black, white)) {
+  .passflow-button-resend-magic-link:hover {
+    background-color: light-dark(var(--passflow-grey-four), color-mix(in srgb, var(--passflow-text-color) 10%, transparent));
+  }
 }
 
 .passflow-button-timer {
@@ -1057,6 +1114,17 @@ body {
   position: relative;
   background-color: var(--passflow-background);
   border: none;
+}
+
+/* It has no border, so on a dark theme its fill marks it, and the pointer deepens it. */
+@supports (color: light-dark(black, white)) {
+  .passflow-verify-otp-button {
+    background-color: light-dark(var(--passflow-background), color-mix(in srgb, var(--passflow-text-color) 10%, transparent));
+  }
+
+  .passflow-verify-otp-button:hover:not(:disabled) {
+    background-color: light-dark(var(--passflow-grey-four), color-mix(in srgb, var(--passflow-text-color) 20%, transparent));
+  }
 }
 
 .passflow-verify-otp-button-icon {

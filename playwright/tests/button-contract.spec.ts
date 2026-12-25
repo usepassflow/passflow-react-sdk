@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { waitForStoryRendered } from './storybook.helpers';
 
@@ -95,6 +95,35 @@ const colours = (locator: Locator) =>
     return { fill: style.backgroundColor, label: style.color };
   });
 
+/** The button's colours as drawn: each one painted over everything behind it, so a see-through fill counts as what shows. */
+const drawn = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) throw new Error('expected a canvas');
+    // The canvas also reads `color(srgb …)`, the computed form of a mixed colour.
+    const paint = (layers: string[]) => {
+      for (const layer of layers) {
+        context.fillStyle = layer;
+        context.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+      return `rgb(${r}, ${g}, ${b})`;
+    };
+    const style = getComputedStyle(element);
+    const behind: string[] = [];
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      behind.unshift(getComputedStyle(node).backgroundColor);
+    }
+    behind.unshift('white');
+    const fill = [...behind, style.backgroundColor];
+    return {
+      card: paint(behind),
+      surface: paint(fill),
+      label: paint([...fill, style.color]),
+      edge: style.borderTopWidth === '0px' ? undefined : paint([...fill, style.borderTopColor]),
+    };
+  });
+
 test('a disabled primary button keeps a readable label on the dark theme, on a fill unlike the enabled one', async ({
   page,
 }) => {
@@ -102,10 +131,10 @@ test('a disabled primary button keeps a readable label on the dark theme, on a f
   await waitForStoryRendered(page);
   await page.locator('html.storybook-passflow-dark').waitFor({ state: 'attached' });
 
-  const disabled = await colours(page.getByRole('button', { name: 'Verify' }));
-  const enabled = await colours(page.getByRole('button', { name: 'Continue' }));
-  expect(contrast(disabled.label, disabled.fill)).toBeGreaterThanOrEqual(4.5);
-  expect(disabled.fill).not.toBe(enabled.fill);
+  const disabled = await drawn(page.getByRole('button', { name: 'Verify' }));
+  const enabled = await drawn(page.getByRole('button', { name: 'Continue' }));
+  expect(contrast(disabled.label, disabled.surface)).toBeGreaterThanOrEqual(4.5);
+  expect(disabled.surface).not.toBe(enabled.surface);
 });
 
 test('a disabled primary button on the light theme keeps its grey fill and white label', async ({ page }) => {
@@ -126,6 +155,117 @@ test("the step-up dialog's disabled Verify reads on the dark theme", async ({ pa
   const verify = page.getByRole('dialog').getByRole('button', { name: 'Verify', exact: true });
   await expect(verify).toBeDisabled();
 
-  const { fill, label } = await colours(verify);
-  expect(contrast(label, fill)).toBeGreaterThanOrEqual(4.5);
+  const { surface, label } = await drawn(verify);
+  expect(contrast(label, surface)).toBeGreaterThanOrEqual(4.5);
 });
+
+/** Gives the theme the light input colours the server's own dark style starts with. */
+const lightenInputs = (page: Page) =>
+  page.evaluate(() => {
+    for (const name of ['background', 'border']) {
+      document.documentElement.style.setProperty(`--passflow-input-${name}-color`, '#F3F5F7');
+    }
+  });
+
+for (const variant of ['primary', 'warning', 'dark'] as const) {
+  test(`a disabled ${variant} button reads on a dark theme with light input colours`, async ({ page }) => {
+    await page.goto(
+      `http://localhost:6107/iframe.html?id=components-button--${variant}&viewMode=story&globals=theme:Dark`,
+    );
+    await page.locator('html.storybook-passflow-dark').waitFor({ state: 'attached' });
+    await lightenInputs(page);
+    const button = page.locator('#storybook-root').getByRole('button');
+    await button.evaluate((element) => {
+      element.setAttribute('disabled', '');
+      element.parentElement?.style.setProperty('background-color', 'var(--passflow-card-color)');
+    });
+    await waitForStoryRendered(page);
+
+    const { card, surface, label } = await drawn(button);
+    expect(card).toBe('rgb(27, 31, 38)');
+    expect(surface).not.toBe(card);
+    expect(contrast(label, surface)).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+const white = 'rgb(255, 255, 255)';
+const border = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).borderTopColor);
+
+/** Hovers the button and waits until its colours have arrived. */
+const hover = async (page: Page, button: Locator) => {
+  await button.hover();
+  await waitForStoryRendered(page);
+};
+
+for (const variant of ['outlined', 'secondary'] as const) {
+  // Some screens add a class of their own to these buttons, with colours of its own.
+  for (const extra of {
+    outlined: ['', 'passflow-button-passwordless--active', 'passflow-verify-otp-button'],
+    secondary: ['', 'passflow-button-resend-magic-link'],
+  }[variant]) {
+    for (const [theme, lightInputs] of [
+      ['the dark theme', false],
+      ['a dark theme with light input colours', true],
+    ] as const) {
+      test(`${variant} ${extra} reads on ${theme} at rest, under the pointer and disabled`, async ({ page }) => {
+        await page.goto(`http://localhost:6107/iframe.html?id=components-button--${variant}-dark&viewMode=story`);
+        await page.locator('html.storybook-passflow-dark').waitFor({ state: 'attached' });
+        const enabled = page.getByRole('button', { name: 'Continue' });
+        const disabled = page.getByRole('button', { name: 'Use another way' });
+        if (lightInputs) await lightenInputs(page);
+        if (extra) {
+          for (const button of [enabled, disabled]) await button.evaluate((element, name) => element.classList.add(name), extra);
+        }
+        await waitForStoryRendered(page);
+
+        const reads = async (button: Locator) => {
+          const look = await drawn(button);
+          expect(look.card).toBe('rgb(27, 31, 38)');
+          expect(contrast(look.label, look.surface)).toBeGreaterThanOrEqual(4.5);
+          // The one-time-code button has no border: its fill marks it, checked below.
+          if (look.edge) expect(contrast(look.edge, look.card)).toBeGreaterThan(1.15);
+          return look;
+        };
+        const rest = await reads(enabled);
+        const off = await reads(disabled);
+        if (extra === 'passflow-verify-otp-button') expect(contrast(rest.surface, rest.card)).toBeGreaterThan(1.15);
+        else expect(rest.surface).toBe(rest.card);
+        expect(off.surface).toBe(off.card);
+        expect(off.label).not.toBe(rest.label);
+        await hover(page, enabled);
+        const hovered = await reads(enabled);
+        expect(hovered.label).toBe(rest.label);
+        expect(hovered.surface).not.toBe(rest.surface);
+        await hover(page, disabled);
+        expect((await reads(disabled)).label).toBe(off.label);
+      });
+    }
+  }
+}
+
+for (const [variant, rest, hovered] of [
+  [
+    'outlined',
+    { fill: white, label: 'rgb(30, 30, 30)', edge: 'rgb(243, 245, 247)' },
+    { fill: 'rgb(243, 245, 247)', label: 'rgb(30, 30, 30)', edge: 'rgb(243, 245, 247)' },
+  ],
+  [
+    'secondary',
+    { fill: white, label: 'rgb(12, 89, 221)', edge: 'rgb(12, 89, 221)' },
+    { fill: white, label: 'rgb(12, 89, 221)', edge: 'rgb(12, 89, 221)' },
+  ],
+] as const) {
+  test(`the ${variant} button keeps its colours on the light theme`, async ({ page }) => {
+    await page.goto(`http://localhost:6107/iframe.html?id=components-button--${variant}&viewMode=story`);
+    await waitForStoryRendered(page);
+    const button = page.getByRole('button', { name: 'Use another way' });
+    const look = async () => ({ ...(await colours(button)), edge: await border(button) });
+
+    expect(await look()).toEqual(rest);
+    await hover(page, button);
+    expect(await look()).toEqual(hovered);
+    await button.evaluate((element) => element.setAttribute('disabled', ''));
+    await waitForStoryRendered(page);
+    expect(await look()).toEqual({ fill: white, label: 'rgb(191, 191, 191)', edge: 'rgb(243, 245, 247)' });
+  });
+}

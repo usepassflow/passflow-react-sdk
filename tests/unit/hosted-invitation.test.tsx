@@ -1,7 +1,9 @@
+import type { Passflow } from '@passflow/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { InvitationJoin } from '@/components/form/invitation-join';
 import { appId, deferred, type HttpReply, jwt } from '@/components/provider/__tests__/support/federated-harness';
+import { usePassflow } from '@/hooks';
 import { calls, failure, infoPath, openPage, person, provider, settings, signedOut } from './support/hosted-page';
 import { scenario } from './support/hosted-scenarios';
 
@@ -47,5 +49,81 @@ describe(scenario('Same person before writing') + ' an invitation acceptance', (
     }
     expect(calls(net, join)).toEqual([]);
     expect(net.forwards).toEqual([]);
+  });
+});
+
+describe('the account an invitation page names', () => {
+  const question = 'Continue with this account, or switch accounts?';
+  const hints = { reader: 'r***@example.test', other: 'o***@example.test' };
+
+  // The installed core drops `account_hint` from the server's answer. This puts `accountHint` on the session core
+  // read, where a newer core will have it. Everything else is the real core.
+  const withHints = (passflow: Passflow, hintOf: Record<string, string>) => {
+    const session = passflow.hostedSession;
+    const read = session && Object.getOwnPropertyDescriptor(session, 'state')?.get;
+    if (!session || !read) throw new Error('expected a hosted session');
+    Object.defineProperty(session, 'state', {
+      configurable: true,
+      get: () => {
+        const state = read.call(session);
+        const hint = state.status === 'signed-in' ? hintOf[state.session.sub] : undefined;
+        return hint === undefined ? state : Object.assign(state, { session: Object.assign(state.session, { accountHint: hint }) });
+      },
+    });
+  };
+
+  const openInvitation = async (hintOf: Record<string, string>) => {
+    const token = jwt({
+      type: 'invite', aud: [appId], invite_id: 'invite', tenant_name: 'Workspace', redirect_url: destination,
+      email: 'reader@example.test', passflow_tm: { team: { tenant_id: 'team', groups: {} } },
+    });
+    const net = openPage('/web/invitation', '?invite_token=' + token);
+    let passflow: Passflow | undefined;
+    const Page = () => {
+      const current = usePassflow();
+      if (passflow !== current) withHints(current, hintOf);
+      passflow = current;
+      return <InvitationJoin signInPath='/web/signin' />;
+    };
+    render(<Page />, { wrapper: provider({ upgrade: { onSignInRequired: () => undefined } }) });
+    await net.releaseSettings(settings(net));
+    const page = await screen.findByTestId('invitation-join');
+    const readAgain = async (answer: HttpReply) => {
+      net.endpoints.set(infoPath, answer);
+      await act(async () => { await passflow?.hostedSession?.refresh(); });
+    };
+    return { net, page, readAgain };
+  };
+
+  it('names the account by its masked address', async () => {
+    const { page } = await openInvitation(hints);
+    expect(page.textContent).toContain("You're signed in as r***@example.test.");
+    expect(page.textContent).toContain(question);
+  });
+
+  it.each([['no hint', {}], ['an empty hint', { reader: '' }]])('says nothing about the account with %s', async (_name, hintOf) => {
+    const { page } = await openInvitation(hintOf);
+    expect(page.textContent).not.toMatch(/signed in/i);
+    expect(page.textContent).toContain(question);
+  });
+
+  it.each([['another person signs in', person('other')], ['the session ends', signedOut]])('names nobody once %s', async (_name, answer) => {
+    const { page, readAgain } = await openInvitation(hints);
+    expect(page.textContent).toContain(hints.reader);
+    await readAgain(answer);
+    expect(screen.getByTestId('invitation-join')).toBe(page);
+    expect(page.textContent).not.toMatch(/signed in as|\*\*\*@/i);
+    expect(page.textContent).toContain(question);
+  });
+
+  it('keeps the name while Accept checks the person', async () => {
+    const { net, page } = await openInvitation(hints);
+    const read = deferred<HttpReply>();
+    net.endpoints.set(infoPath, read.promise);
+    fireEvent.click(screen.getByTestId('invitation-accept'));
+    await waitFor(() => expect(page.getAttribute('aria-busy')).toBe('true'));
+    expect(page.textContent).toContain("You're signed in as r***@example.test.");
+    await act(async () => { read.resolve(failure(500)); });
+    expect(await screen.findByText(changed)).toBeTruthy();
   });
 });

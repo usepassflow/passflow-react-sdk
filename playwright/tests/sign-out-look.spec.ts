@@ -173,6 +173,34 @@ for (const [scheme, system] of [
   });
 }
 
+for (const [scheme, system, cancelFill] of [
+  ['dark', 'light', 'rgba(0, 0, 0, 0)'],
+  ['light', 'dark', 'rgb(255, 255, 255)'],
+] as const) {
+  test(`Cancel follows the app's ${scheme} theme on a ${system} system, and the page keeps its own scheme`, async ({
+    page,
+    context,
+  }) => {
+    const answer = Promise.withResolvers<void>();
+    await mockServer(context, {
+      appSettings: async (route) => {
+        await answer.promise;
+        await themed(scheme)(route);
+      },
+    });
+    await page.emulateMedia({ colorScheme: system });
+    await openScreen(page);
+    await expect(cancelButton(page)).toBeVisible();
+    const pageScheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    const before = await pageScheme();
+
+    answer.resolve();
+    await expectThemedConfirm(page, scheme === 'dark' ? dark : light);
+    await expect(cancelButton(page)).toHaveCSS('background-color', cancelFill);
+    expect(await pageScheme()).toBe(before);
+  });
+}
+
 test("the info's app_id wins over the URL's, whose settings are never requested", async ({ page, context }) => {
   const settingsApps = await mockServer(context, { info: signOutInfoFor('field-app') });
   await openScreen(page);

@@ -680,6 +680,11 @@ export const InvitationWithoutIdentity: Story = {
   args: story({ ...invitationState, identity: undefined, withoutIdentity: true }, invitationChrome),
 };
 
+/** The session names its person by an address the server masked. */
+export const InvitationAccountHint: Story = {
+  args: story({ ...invitationState, identity: 'm***@example.com' }, invitationChrome),
+};
+
 export const InvitationAccepting: Story = {
   args: story({ ...invitationState, busy: true }, invitationChrome),
 };
@@ -1100,6 +1105,11 @@ const consentLogo =
 
 export const ConsentDefault: Story = {
   args: story(consent(), consentChrome),
+};
+
+/** The server names the signed-in account by a masked address. */
+export const ConsentAccountHint: Story = {
+  args: story(consent(), { ...consentChrome, account: { prompt: 'Signed in as', hint: 'm***@example.com' } }),
 };
 
 export const ConsentScopeSwitchedOff: Story = {

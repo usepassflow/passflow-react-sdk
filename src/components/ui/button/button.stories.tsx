@@ -128,6 +128,44 @@ export const PrimaryDisabledDark: Story = {
   },
 };
 
+/** Secondary on the dark theme, enabled beside disabled: no fill of their own, and both labels read on the card. */
+export const SecondaryDark: Story = {
+  args: { variant: 'secondary', children: 'Use another way', disabled: true },
+  globals: { theme: 'Dark' },
+  render: (args) => (
+    <div className='storybook-surface storybook-stack'>
+      <Button {...args} disabled={false}>
+        Continue
+      </Button>
+      <Button {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Use another way' })).toBeDisabled();
+  },
+};
+
+/** Outlined on the dark theme, enabled beside disabled: no fill of their own, and both labels read on the card. */
+export const OutlinedDark: Story = {
+  args: { variant: 'outlined', children: 'Use another way', disabled: true },
+  globals: { theme: 'Dark' },
+  render: (args) => (
+    <div className='storybook-surface storybook-stack'>
+      <Button {...args} disabled={false}>
+        Continue
+      </Button>
+      <Button {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Use another way' })).toBeDisabled();
+  },
+};
+
 export const Dark: Story = {
   args: { variant: 'dark', children: 'Continue' },
 };

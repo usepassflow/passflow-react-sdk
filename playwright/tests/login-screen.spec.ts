@@ -667,6 +667,22 @@ test.describe('Consent screen', () => {
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
+  test('names the signed-in account above the permissions', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--consent-account-hint');
+
+    const account = page.getByText('Signed in as m***@example.com', { exact: true });
+    await expect(account).toBeVisible();
+    const accountBox = await account.boundingBox();
+    const formBox = await page.getByTestId('consent-screen').boundingBox();
+    if (!accountBox || !formBox) throw new Error('expected the account line and the permissions');
+    expect(accountBox.y + accountBox.height).toBeLessThanOrEqual(formBox.y);
+    const { violations } = await auditStory(page);
+    expect(violations.map(({ id, help }) => `${id}: ${help}`)).toEqual([]);
+
+    await openStory(page, 'components-loginscreen--consent-default');
+    await expect(page.getByText(/Signed in as/)).toHaveCount(0);
+  });
+
   test('Allow and Deny are peers and neither takes initial focus', async ({ page }) => {
     for (const viewport of [
       { width: 715, height: 786 },
