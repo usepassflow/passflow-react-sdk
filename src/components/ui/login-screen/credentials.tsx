@@ -76,20 +76,27 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
 
   // A mouse press takes the focus out of the field before the button is released. The message of the field waits for
   // the release: shown earlier, it moves the button away from under the pointer, and the browser sends no click.
+  // A press that became a drag of a link ends with dragend, without a mouseup.
   const mousePressed = useRef(false);
+  const waitingAction = useRef<(() => void) | null>(null);
   useEffect(() => {
     const trackPress = (event: MouseEvent) => {
       mousePressed.current = event.type === 'mousedown' && event.button === 0;
+      if (mousePressed.current) return;
+      waitingAction.current?.();
+      waitingAction.current = null;
     };
     document.addEventListener('mousedown', trackPress, true);
     document.addEventListener('mouseup', trackPress, true);
+    document.addEventListener('dragend', trackPress, true);
     return () => {
       document.removeEventListener('mousedown', trackPress, true);
       document.removeEventListener('mouseup', trackPress, true);
+      document.removeEventListener('dragend', trackPress, true);
     };
   }, []);
   const afterPress = (action: () => void) => {
-    if (mousePressed.current) document.addEventListener('mouseup', action, { capture: true, once: true });
+    if (mousePressed.current) waitingAction.current = action;
     else action();
   };
 
