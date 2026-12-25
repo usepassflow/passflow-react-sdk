@@ -264,7 +264,45 @@ test('the provider button keeps its colours on the light theme', async ({ page }
 
   expect((await colours(button)).fill).toBe('rgb(248, 249, 251)');
   await hover(page, button);
-  expect((await colours(button)).fill).toBe('rgb(243, 245, 247)');
+  // The story has no card, and `drawn` needs a solid colour behind the button.
+  await page.evaluate(() => {
+    document.body.style.backgroundColor = 'white';
+  });
+  // The hover fill is mixed from the label and the fill, so each channel may be 2 away from the grey of the other buttons.
+  const channels = (await drawn(button)).surface.match(/\d+/g)?.map(Number) ?? [];
+  expect(channels).toHaveLength(3);
+  for (const [index, grey] of [243, 245, 247].entries()) {
+    expect(Math.abs((channels[index] ?? 0) - grey)).toBeLessThanOrEqual(2);
+  }
+});
+
+test('a provider button with a dark fill of its own reads on a light theme at rest, with focus and under the pointer', async ({
+  page,
+}) => {
+  await page.goto('http://localhost:6107/iframe.html?id=components-loginscreen--sso-entry-with-provider&viewMode=story');
+  await waitForStoryRendered(page);
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--passflow-federated_button_background_color', '#1f2937');
+    document.documentElement.style.setProperty('--passflow-federated_button_text_color', '#ffffff');
+  });
+  await waitForStoryRendered(page);
+  const button = page.getByRole('button', { name: 'Sign In with SSO', exact: true });
+  const label = page.getByText('Sign In with SSO', { exact: true });
+  const reads = async () => {
+    const { surface } = await drawn(button);
+    expect.soft(contrast((await drawn(label)).label, surface)).toBeGreaterThanOrEqual(4.5);
+    return surface;
+  };
+
+  const rest = await reads();
+  expect(rest).toBe('rgb(31, 41, 55)');
+  await button.focus();
+  await waitForStoryRendered(page);
+  expect(await button.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+  expect(await reads()).not.toBe(rest);
+  await button.blur();
+  await hover(page, button);
+  expect(await reads()).not.toBe(rest);
 });
 
 for (const [id, name] of [

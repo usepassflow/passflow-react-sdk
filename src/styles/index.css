@@ -237,14 +237,15 @@ body {
 }
 
 /*
- * Under a dark colour scheme the button's own fill takes a tint of its label
- * colour. Not the card's text colour: a theme sets the provider colours apart.
+ * The button's own fill takes a tint of its label colour, a fainter one under a
+ * light colour scheme. Not the card's colours: a theme sets the provider
+ * colours apart.
  */
 @supports (color: light-dark(black, white)) {
   .passflow-button--provider:hover,
   .passflow-button--provider:focus-visible {
     background-color: light-dark(
-      var(--passflow-grey-four),
+      color-mix(in srgb, var(--passflow-federated_button_text_color) 2%, var(--passflow-federated_button_background_color)),
       color-mix(in srgb, var(--passflow-federated_button_text_color) 10%, var(--passflow-federated_button_background_color))
     );
   }
