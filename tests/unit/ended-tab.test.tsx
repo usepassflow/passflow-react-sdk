@@ -1,9 +1,9 @@
 import * as core from '@passflow/core';
 import * as pkg from '@passflow/react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, type ByRoleMatcher, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import axios from 'axios';
 import { type ReactElement, useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keyFixture, requestFixture, requestId, rights, signStart, tenantId } from '../../src/test/bank-lock-fixtures';
 import {
   cookie,
@@ -34,8 +34,8 @@ type Tab = {
   challenge: ReturnType<typeof deferred<Reply>>;
   show: (shown: boolean) => void;
 };
-/** Gets what the row's hook returns now. */
-type Step<T = any> = (hook: T, tab: Tab) => unknown;
+/** Gets what the row's hook returns now. `ready` waits for what the step needs on the page. */
+type Step<T = any> = ((hook: T, tab: Tab) => unknown) & { ready?: () => Promise<unknown> };
 type SignedIn = {
   kind: 'signed-in';
   use?: () => unknown;
@@ -60,15 +60,16 @@ const component = (ui: ReactElement, actions: Record<string, Step[]>, options: P
   ...options,
 });
 
-/** The last button of that name: a confirmation repeats the name of the button that opened it. It may still be on its way. */
-const click =
-  (name: string | RegExp): Step =>
-  async () =>
-    fireEvent.click((await screen.findAllByRole('button', { name }, { timeout: 5000 })).at(-1)!);
-const type =
-  (value: string): Step =>
-  () =>
-    fireEvent.change(screen.getAllByRole('textbox').at(-1)!, { target: { value } });
+/**
+ * Uses the last element that matches: a confirmation repeats the name of the button that opened it. It may still be on
+ * its way. The wait is shorter than a test's time limit, so that a failure names the element.
+ */
+function onLast(role: ByRoleMatcher, name: string | RegExp | undefined, use: (element: HTMLElement) => unknown): Step {
+  const find = () => screen.findAllByRole(role, { name }, { timeout: 3000 });
+  return Object.assign(async () => use((await find()).at(-1)!), { ready: find });
+}
+const click = (name: string | RegExp) => onLast('button', name, (button) => fireEvent.click(button));
+const type = (value: string) => onLast('textbox', undefined, (field) => fireEvent.change(field, { target: { value } }));
 const answer =
   (path: string, reply: Reply): Step =>
   (_, { net }) =>
@@ -560,16 +561,30 @@ async function openTab(row: SignedIn) {
 async function lastStepOf(row: SignedIn, action: string, ended: boolean) {
   const tab = await openTab(row);
   const steps: Step[] = [(_, { show }) => show(true), ...row.actions[action]!];
-  for (const step of steps.slice(0, -1)) await tab.run(step);
+  const last = steps.pop()!;
+  for (const step of steps) await tab.run(step);
+  // An ended tab loads nothing more, so what the last step needs has to be there before the end.
+  await last.ready?.();
   tab.clear();
   if (ended) await endSession(tab.client);
-  await tab.run(steps.at(-1)!);
+  await tab.run(last);
   return tab;
 }
 
 const cases = Object.entries({ ...signedIn, 'usePassflow().createClient': createClient } as Record<string, SignedIn>).flatMap(
   ([name, row]) => Object.keys(row.actions).map((action) => ({ name, action, row })),
 );
+
+/*
+ * A test that reaches its time limit goes on running. The next test has to wait for it: two at once leave React's `act`
+ * open, and then every later test in this file fails.
+ */
+let running: Promise<void> | undefined;
+afterEach(() => running?.catch(() => undefined));
+const whole = (test: (one: (typeof cases)[number]) => Promise<void>) => (one: (typeof cases)[number]) => {
+  running = test(one);
+  return running;
+};
 
 describe('A tab whose session ended because another user signed in', () => {
   it('has a row for every export of this package', () => {
@@ -592,13 +607,19 @@ describe('A tab whose session ended because another user signed in', () => {
     ).toEqual([]);
   });
 
-  it.each(cases)('$name: "$action" acts in a live tab', async ({ row, action }) => {
-    const tab = await lastStepOf(row, action, false);
-    await waitFor(() => expect(tab.acts()).not.toEqual([]));
-  });
+  it.each(cases)(
+    '$name: "$action" acts in a live tab',
+    whole(async ({ row, action }) => {
+      const tab = await lastStepOf(row, action, false);
+      await waitFor(() => expect(tab.acts()).not.toEqual([]));
+    }),
+  );
 
-  it.each(cases)('$name: "$action" does nothing in the ended tab', async ({ row, action }) => {
-    const tab = await lastStepOf(row, action, true);
-    expect([...tab.acts(), ...tab.navigations()]).toEqual(row.allowed?.[action] ?? []);
-  });
+  it.each(cases)(
+    '$name: "$action" does nothing in the ended tab',
+    whole(async ({ row, action }) => {
+      const tab = await lastStepOf(row, action, true);
+      expect([...tab.acts(), ...tab.navigations()]).toEqual(row.allowed?.[action] ?? []);
+    }),
+  );
 });
