@@ -2,6 +2,17 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.62.0] - 2026-12-25
+
+Needs `@passflow/core` 0.56.0 or later 0.56 versions, and Passflow server v0.182.0 or later. For an older server stay on 0.60.4.
+
+The code is the one of 0.62.0-rc.1, now with `@passflow/core` 0.56.0. The section of rc.1 below lists the other changes since 0.61.0.
+
+### Changed
+
+- **The ways back to a new sign-in, such as "Start again" and "Back to sign in", also drop `type`, `challenge_type` and `create_tenant` from the address,** so a new sign-in does not take them from the attempt before. If your app puts a parameter of its own with one of these names on the sign-in address, it is dropped too.
+- **Types: `UseRecoveryCodesByCodeReturn` has a new required field `codeDigits`,** the length of the code that was sent. `UpgradeDialogCodeSent` has a new optional field `digits`. A mock or an object of your own of the first type needs the new field.
+
 ## [0.62.0-rc.1] - 2026-12-25
 
 Needs `@passflow/core` 0.56.0-rc.13 or later 0.56 versions.
