@@ -73,3 +73,61 @@ it('a new request refused for the invitation ends the same way', async () => {
   expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Back to sign in']);
   expect(onEnded.mock.calls).toEqual([['invitation_refused', text]]);
 });
+
+it.each([
+  ['error.tfa.token.invalid', 401, 'expired', 'Your sign-in has ended. Sign in again.'],
+  ['error.2fa.rate_limit_exceeded', 401, 'rate_limited', 'Too many attempts. Sign in again later.'],
+])(
+  'a new request that ends the sign-in with %s says why, also when the app does nothing',
+  async (id, status, type, message) => {
+    const onEnded = vi.fn();
+    core.pushStatus.mockRejectedValue(
+      new PassflowError({ id: 'error.2fa.push.expired', message: '', status: 401, location: '', time: '' }),
+    );
+    const error = classifyTwoFactorError(new PassflowError({ id, message: 'Operator detail', status, location: '', time: '' }));
+    render(
+      <TwoFactorPushForm
+        challenge={{ challenge, resend: vi.fn().mockResolvedValue({ ok: false, error }), isResending: false }}
+        onEnded={onEnded}
+        onBackToSignIn={vi.fn()}
+      />,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await act(async () => screen.getByRole('button', { name: 'Send a new request' }).click());
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Back to sign in']);
+    expect(onEnded.mock.calls).toEqual([[type, message]]);
+  },
+);
+
+it('a new challenge in the same form does not keep the refusal of the one before', async () => {
+  const onEnded = vi.fn();
+  const onSuccess = vi.fn();
+  core.pushStatus.mockRejectedValueOnce(
+    new PassflowError({ id: 'error.2fa.push.expired', message: '', status: 401, location: '', time: '' }),
+  );
+  const resend = vi.fn().mockResolvedValue({ ok: false, error: classifyTwoFactorError(refused()) });
+  const form = (current: TwoFactorChallengeResponse) => (
+    <TwoFactorPushForm
+      challenge={{ challenge: current, resend, isResending: false }}
+      onEnded={onEnded}
+      onSuccess={onSuccess}
+      onBackToSignIn={vi.fn()}
+    />
+  );
+  const { rerender } = render(form(challenge));
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  await act(async () => screen.getByRole('button', { name: 'Send a new request' }).click());
+  // The same challenge in a new object is still refused.
+  rerender(form({ ...challenge }));
+  expect(screen.getByRole('alert')).toHaveTextContent(text);
+
+  core.pushStatus.mockResolvedValue({ status: 'approved' });
+  core.verifyV2.mockResolvedValue({});
+  rerender(form({ ...challenge, challenge_id: 'c2', number_match: '135790' }));
+  expect(screen.queryByText(text)).toBeNull();
+  expect(screen.getByTestId('two-factor-push')).toHaveTextContent(/135\s?790/);
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  expect(onSuccess).toHaveBeenCalledTimes(1);
+  expect(onEnded.mock.calls).toEqual([['invitation_refused', text]]);
+});

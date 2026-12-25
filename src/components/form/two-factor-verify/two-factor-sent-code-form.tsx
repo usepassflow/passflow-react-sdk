@@ -35,7 +35,10 @@ export type TwoFactorSentCodeFormProps = {
    * the user. The form still shows why when this is not handled.
    */
   onEnded?: (type: TwoFactorEndedType, message: string) => void;
-  /** The way out once no further code can be taken. */
+  /**
+   * The way out once no further code can be taken. After `invitation_refused`, take `invite_token` out of the address
+   * first, or the next sign-in is refused again.
+   */
   onBackToSignIn?: () => void;
   title?: string;
   /** A note under the code that does not mark it invalid. The form's own alert takes its place. */

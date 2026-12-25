@@ -293,6 +293,18 @@ test.describe('resend', () => {
     expect(resends).toHaveLength(1);
   });
 
+  test('an invitation refused on a resend ends the sign-in', async ({ page }) => {
+    await enrollment(page);
+    await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(emailChallenge())));
+    await onFactorPost(page, factorPaths.alternative, (route) => respond(route, invitationRefusal));
+    await signInToFactor(page, invited);
+    await expect(code(page)).toBeVisible();
+    await page.clock.runFor(31_000);
+    await resend(page).click();
+
+    await leaveRefusedInvitation(page);
+  });
+
   test('a resend the text quota refused says so and keeps another way open', async ({ page }) => {
     await enrollment(page);
     await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(textChallenge())));
