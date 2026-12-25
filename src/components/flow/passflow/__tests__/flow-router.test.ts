@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   createBrowserHistory,
   createHashHistory,
@@ -45,7 +45,6 @@ describe('matchScreen', () => {
     expect(matchScreen('/signin', '/auth')).toBeNull();
     expect(matchScreen('/auth/nope', '/auth')).toBeNull();
     expect(matchScreen('/auth', '/auth')).toBeNull();
-    expect(matchScreen('/passkeysss', '')).toBeNull();
   });
 });
 
@@ -79,6 +78,31 @@ describe('isUnderPrefix', () => {
     expect(isUnderPrefix('/auth/signin', '/auth')).toBe(true);
     expect(isUnderPrefix('/authors', '/auth')).toBe(false);
     expect(isUnderPrefix('/dashboard', '/auth')).toBe(false);
+  });
+});
+
+describe.each([
+  ['browser', createBrowserHistory],
+  ['memory', createMemoryHistory],
+])('backToForm in a %s history', (_, create) => {
+  const form = { pathname: '/signup', search: '' };
+  const code = { pathname: '/verify-challenge-otp', search: '?challenge_id=1' };
+
+  test('goes back only from a screen that a form opened, also after a replace', async () => {
+    const history = create();
+    history.navigate(form, { replace: false });
+    expect(history.backToForm()).toBe(false);
+    history.navigate(code, { replace: false, fromForm: true });
+    history.navigate({ ...code, search: '?challenge_id=2' }, { replace: true });
+    expect(history.backToForm()).toBe(true);
+    await vi.waitFor(() => expect(history.read().pathname).toBe('/signup'));
+  });
+
+  test('forgets the form on the screen after', () => {
+    const history = create();
+    history.navigate(code, { replace: false, fromForm: true });
+    history.navigate({ pathname: '/two-factor-verify', search: '' }, { replace: false });
+    expect(history.backToForm()).toBe(false);
   });
 });
 

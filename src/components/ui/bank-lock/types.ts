@@ -55,6 +55,7 @@ export type BankLockRequestViewState =
       /** Absent means not offered. */
       sign?: BankLockViewAction;
       veto?: BankLockViewAction;
+      /** Cancels the request: "Withdraw" for the one who asked, "Reject" for an approver. */
       withdraw?: BankLockViewAction;
     }
   | {

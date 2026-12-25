@@ -32,7 +32,7 @@ export type UseBankLockRequestResult = {
   startSign: () => Promise<void>;
   /** Has the security key sign the start of the `sign` phase. Call it from a click: the browser's key prompt needs one. */
   finishSign: () => Promise<void>;
-  /** Opens the confirmation of a veto or a withdrawal. */
+  /** Opens the confirmation of a veto, or of a withdrawal, which is a rejection when an approver does it. */
   ask: (action: 'veto' | 'withdraw') => void;
   /** Runs the confirmed action. */
   confirm: () => Promise<void>;

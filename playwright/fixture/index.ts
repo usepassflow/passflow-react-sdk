@@ -1,4 +1,8 @@
+import path from 'node:path';
 import { test as base } from '@playwright/test';
+
+// Absolute: a relative path would resolve against the directory the tests are started from.
+const responses = path.join(__dirname, '../tests/responses');
 
 export const test = base.extend({
   page: async ({ page }, use) => {
@@ -24,12 +28,19 @@ export const test = base.extend({
         },
       });
     });
-    await page.route('**/settings', async (route) => {
-      await route.fulfill({ path: './tests/responses/aooth-settings.json' });
-    });
-    await page.route('**/app/settings', async (route) => {
-      await route.fulfill({ path: './tests/responses/app-settings.json' });
-    });
+    // By pathname: the glob `**/settings` also matches /app/settings.
+    await page.route(
+      (url) => url.pathname === '/settings',
+      async (route) => {
+        await route.fulfill({ path: path.join(responses, 'passflow-settings.json') });
+      },
+    );
+    await page.route(
+      (url) => url.pathname === '/app/settings',
+      async (route) => {
+        await route.fulfill({ path: path.join(responses, 'app-settings.json') });
+      },
+    );
 
     await use(page);
   },

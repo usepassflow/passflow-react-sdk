@@ -12,7 +12,7 @@ type UnionType = TSignIn | TSignUp | TInvitationJoinFlow | PassflowProps;
 // react-error-boundary 6 types the caught value as unknown: anything can be thrown.
 const toErrorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const excludeRoutes = ['verify-challenge-otp', 'password/reset', 'two-factor-verify', 'two-factor-recovery'];
+const excludeRoutes = ['verify-challenge-otp', 'password/reset', 'two-factor-verify'];
 
 export const withError =
   <P extends UnionType>(Component: ComponentType<P>, ErrorComponent: ComponentType<TError>) =>

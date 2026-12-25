@@ -104,8 +104,9 @@ export const useUrlParams = <T extends Record<string, string>>(defaultValues?: T
   /**
    * Set parameters
    * @param params Object with parameters
+   * @param options `replace` writes over the current history entry instead of adding one
    */
-  const set = (params: Record<string, string>) => {
+  const set = (params: Record<string, string>, { replace = false }: { replace?: boolean } = {}) => {
     const newSearchParams = new URLSearchParams(source.read());
 
     for (const [key, value] of Object.entries(params)) {
@@ -116,7 +117,7 @@ export const useUrlParams = <T extends Record<string, string>>(defaultValues?: T
       }
     }
 
-    source.write(withQuestionMark(newSearchParams), { replace: false });
+    source.write(withQuestionMark(newSearchParams), { replace });
   };
 
   return {

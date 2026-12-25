@@ -18,7 +18,12 @@ export const dialog = (page: Page) => page.getByTestId('upgrade-dialog');
 
 type Reply = Answer | (() => Promise<Answer>);
 
-export async function bankLockApi(page: Page, replies: Record<string, Reply[]> = {}, signedIn = true) {
+/** `signedIn` may carry claims for the access token, such as a second factor: the default session has one factor. */
+export async function bankLockApi(
+  page: Page,
+  replies: Record<string, Reply[]> = {},
+  signedIn: boolean | Record<string, unknown> = true,
+) {
   await page.context().route(
     (url) => /^https?:$/.test(url.protocol) && url.origin !== appOrigin,
     (route) => route.abort(),
@@ -33,7 +38,13 @@ export async function bankLockApi(page: Page, replies: Record<string, Reply[]> =
         localStorage.setItem('id_token', id);
       },
       {
-        access: jwt({ type: 'access', aud: ['test_app_id'], acr: '1', scopes: ['openid', 'email'] }),
+        access: jwt({
+          type: 'access',
+          aud: ['test_app_id'],
+          acr: '1',
+          scopes: ['openid', 'email'],
+          ...(signedIn === true ? {} : signedIn),
+        }),
         refresh: jwt({ type: 'refresh' }),
         id: jwt({ type: 'id_token', email: 'user@example.test' }),
       },

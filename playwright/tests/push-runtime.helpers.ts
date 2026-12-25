@@ -97,3 +97,80 @@ export async function enrolDeviceKey(page: Page) {
   await expectSignedIn(page, answer);
   return answer;
 }
+
+/** The push subscription the stubbed browser returns. */
+export const sub = { endpoint: 'https://push.example.test/subscriptions/42', keys: { p256dh: 'p256dh-key', auth: 'auth-key' } };
+export type BrowserState = 'supported' | 'no-push' | 'blocked' | 'deny-permission' | 'existing' | 'subscribe-fails';
+export type BrowserCalls = {
+  permission: number;
+  unsubscribed: number;
+  registered: string[];
+  /** The scope each registration asked for; undefined for the browser's default. */
+  scopes: (string | undefined)[];
+  subscriptions: { userVisibleOnly: boolean; key: number[] }[];
+};
+/** The browser's push support, stubbed in `state`; `window.pushBrowserCalls` records what the page asked it for. */
+export async function stubBrowser(page: Page, state: BrowserState) {
+  await page.addInitScript(
+    ({ state, sub }) => {
+      const calls: BrowserCalls = { permission: 0, unsubscribed: 0, registered: [], scopes: [], subscriptions: [] };
+      Object.assign(window, { pushBrowserCalls: calls });
+      if (state === 'no-push') {
+        Reflect.deleteProperty(window, 'PushManager');
+        return;
+      }
+      let permission: NotificationPermission = state === 'blocked' ? 'denied' : state === 'existing' ? 'granted' : 'default';
+      Object.defineProperty(window, 'Notification', {
+        configurable: true,
+        value: class {
+          static get permission() {
+            return permission;
+          }
+          static async requestPermission() {
+            calls.permission++;
+            permission = state === 'deny-permission' ? 'denied' : 'granted';
+            return permission;
+          }
+        },
+      });
+      Object.defineProperty(window, 'PushManager', { configurable: true, value: class {} });
+      let subscribed = state === 'existing';
+      const subscription = {
+        ...sub,
+        toJSON: () => sub,
+        unsubscribe: async () => {
+          calls.unsubscribed++;
+          subscribed = false;
+          return true;
+        },
+      };
+      const registration = {
+        pushManager: {
+          getSubscription: async () => (subscribed ? subscription : null),
+          subscribe: async (options: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => {
+            calls.subscriptions.push({
+              userVisibleOnly: options.userVisibleOnly,
+              key: Array.from(new Uint8Array(options.applicationServerKey)),
+            });
+            if (state === 'subscribe-fails') throw new Error('subscription refused');
+            subscribed = true;
+            return subscription;
+          },
+        },
+      };
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: {
+          getRegistration: async () => registration,
+          ready: Promise.resolve(registration),
+          register: async (url: string, options?: { scope?: string }) => {
+            calls.registered.push(url);
+            calls.scopes.push(options?.scope);
+            return registration;
+          },
+        },
+      });
+    },
+    { state, sub },
+  );
+}
