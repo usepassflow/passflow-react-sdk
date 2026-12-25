@@ -174,6 +174,7 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
         kind: 'invitation',
         identity: judgesSession ? accountHint : parsedTokenCache?.id_token?.email,
         withoutIdentity: judgesSession && !accountHint,
+        personChanged: personCheck === 'changed',
         inviterName: inviterName || undefined,
         busy: isLoading || personCheck === 'checking',
         error: personCheck === 'changed' ? personChangedMessage : isError ? error : null,

@@ -474,6 +474,8 @@ export type LoginInvitationState = {
   identity?: string | null;
   /** Leaves out the line about who is signed in, for a session that does not name its person. */
   withoutIdentity?: boolean;
+  /** The session is no longer the shown person's, or could not be checked: leaves out who is signed in and the question. */
+  personChanged?: boolean;
   inviterName?: string | null;
   busy?: boolean;
   error?: string | null;

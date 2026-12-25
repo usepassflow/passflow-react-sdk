@@ -701,10 +701,7 @@ export const InvitationError: Story = {
 
 /** Somebody else signed in on another tab while the invitation was open: nothing was joined. */
 export const InvitationPersonChanged: Story = {
-  args: story(
-    { ...invitationState, identity: undefined, withoutIdentity: true, error: personChangedMessage },
-    invitationChrome,
-  ),
+  args: story({ ...invitationState, personChanged: true, error: personChangedMessage }, invitationChrome),
 };
 
 const deviceMethods = methods({ emailPassword: true, passkey: true });

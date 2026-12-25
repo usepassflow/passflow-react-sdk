@@ -126,4 +126,24 @@ describe('the account an invitation page names', () => {
     await act(async () => { read.resolve(failure(500)); });
     expect(await screen.findByText(changed)).toBeTruthy();
   });
+
+  it.each([['changed', person('other')], ['failed', failure(500)]])('asks nothing about "this account" once the check has %s', async (_name, answer) => {
+    const { net, page } = await openInvitation(hints);
+    expect(page.textContent).toContain(question);
+    net.endpoints.set(infoPath, answer);
+    fireEvent.click(screen.getByTestId('invitation-accept'));
+    expect(await screen.findByText(changed)).toBeTruthy();
+    expect(page.textContent).not.toContain(question);
+    expect(page.textContent).not.toMatch(/signed in as/i);
+  });
+
+  it('still asks after an ordinary join error', async () => {
+    const { net, page } = await openInvitation(hints);
+    net.endpoints.set(join, failure(500));
+    fireEvent.click(screen.getByTestId('invitation-accept'));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(changed)).toBeNull();
+    expect(page.textContent).toContain("You're signed in as r***@example.test.");
+    expect(page.textContent).toContain(question);
+  });
 });

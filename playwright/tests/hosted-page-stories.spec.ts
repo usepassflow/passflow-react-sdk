@@ -79,6 +79,9 @@ for (const [name, slug] of [
     await expect(story.getByTestId('invitation-join')).toBeVisible();
     await expect(story.getByText('Alex Morgan sent this invitation.')).toBeVisible();
     await expect(story.getByText(/signed in as|test\+1@test\.com/i)).toHaveCount(0);
+    await expect(story.getByText('Continue with this account, or switch accounts?', { exact: true })).toHaveCount(
+      name === 'InvitationPersonChanged' ? 0 : 1,
+    );
     const accept = story.getByTestId('invitation-accept');
     await expect(accept).toBeVisible();
     await expect(accept).toHaveAccessibleName(/join|accept invitation/i);
