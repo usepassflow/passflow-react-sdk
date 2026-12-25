@@ -160,12 +160,15 @@ const FINAL_FOR_INVITED_IDS: ReadonlySet<string> = new Set([
   SIGN_IN_REFUSED_ERROR_ID,
 ]);
 
-const invitationEmailMismatchMessage =
-  'This invitation is for another email address. Open your invitation link again and use that address.';
-
-/** A refused invitation in the address. Apart from the table above: the server's own text for these is for operators. */
-const INVITATION_REDIRECT_COPY: ReadonlyMap<string, string> = new Map([
-  ['error.api.invite.email.mismatch', invitationEmailMismatchMessage],
+/**
+ * A refused invitation, in the address or in an API answer. Apart from the table above: the server's own text for these
+ * is for operators, so the SDK's text is always shown.
+ */
+const INVITATION_COPY: ReadonlyMap<unknown, string> = new Map([
+  [
+    'error.api.invite.email.mismatch',
+    'This invitation is for another email address. Open your invitation link again and use that address.',
+  ],
   ['error.api.invite.archived', invitationLinkErrorMessage],
   ['error.invalid.invite.token.bad.invitee', invitationLinkErrorMessage],
   ['error.api.invite.user.already.has.role', 'You already belong to this workspace. Open the app and sign in there.'],
@@ -209,12 +212,17 @@ export const setupErrorMessageFrom = (error: unknown): string | null =>
     ? setupErrorMessage
     : null;
 
+/** The SDK's text when the server refused the invitation of a sign-up or sign-in, else `null`. */
+export const invitationErrorMessageFrom = (error: unknown): string | null =>
+  INVITATION_COPY.get(readField(readServerError(error), 'id')) ?? null;
+
 /**
  * The server's own message for an allow-listed error id, trimmed; `null` for anything else. Duck-typed on
  * `{ id, message }`, so it reads a `PassflowError`, a raw axios rejection's body, or a plain object. A setup error
  * always gets its fixed text. A request that Passflow did not answer (no response, or a gateway 502/503/504 without a
  * Passflow body) carries core's service-unavailable id and always gets core's fixed message. A sign-up that needs
- * an invitation has the SDK's own copy, because the server's text is not written for the end user.
+ * an invitation and a refused invitation have the SDK's own copy, because the server's text is not written for the end
+ * user.
  */
 export const serverMessageFor = (error: unknown): string | null => {
   const setupMessage = setupErrorMessageFrom(error);
@@ -224,6 +232,8 @@ export const serverMessageFor = (error: unknown): string | null => {
   const id = readField(serverError, 'id');
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
   if (id === invitationOnlyErrorId) return invitationOnlyMessage;
+  const invitationMessage = invitationErrorMessageFrom(error);
+  if (invitationMessage !== null) return invitationMessage;
   const message = readField(serverError, 'message');
   if (typeof id !== 'string' || !SERVER_MESSAGE_ERROR_IDS.has(id)) return null;
   if (typeof message !== 'string') return null;
@@ -265,12 +275,12 @@ const REFUSED_PARENT_COPY: ReadonlyMap<unknown, string> = new Map([
 const PASSKEY_SIGN_UP_EMAIL_COPY: ReadonlyMap<unknown, string> = new Map([
   ['error.passkey.user.id.is.already.registered', AUTH_ERROR_COPY['sign-up'].password.message],
   ['error.api.request.body.email.invalid', AUTH_ERROR_COPY['sign-up'].password.message],
-  ['error.api.invite.email.mismatch', invitationEmailMismatchMessage],
 ]);
 
 /**
  * A hook's display error: the anti-bot message, a refused parent's copy, the copy for an email address refused at a
- * passkey sign-up, the server's message for an allow-listed id, else the operation's fixed copy.
+ * passkey sign-up, the SDK's copy for a refused invitation, the server's message for an allow-listed id, else the
+ * operation's fixed copy.
  */
 export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOperation): AuthUiError => {
   const antiBotMessage = antiBotErrorMessageFrom(error);
@@ -295,14 +305,14 @@ export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOpe
 export const authRedirectErrorFrom = (error: string, isInvited = false): string => {
   const own = REDIRECT_ERROR_COPY.get(error);
   if (own && isInvited && !FINAL_FOR_INVITED_IDS.has(error)) return `${own} ${openInvitationAgainMessage}`;
-  const known = serverMessageFor({ id: error }) ?? own ?? INVITATION_REDIRECT_COPY.get(error);
+  const known = serverMessageFor({ id: error }) ?? own;
   if (known || !isInvited) return known ?? authRedirectErrorMessage;
   return TOKEN_ERROR_IDS.has(error) ? invitationLinkErrorMessage : invitationNotJoinedMessage;
 };
 
 export const invitationJoinErrorMessage = "We couldn't accept this invitation. Try again.";
 
-/** Invitation join error: the server's message for an allow-listed id, else the fixed copy. */
+/** Invitation join error: the SDK's copy for a refused invitation, the server's message for an allow-listed id, else the fixed copy. */
 export const invitationJoinErrorFrom = (error: unknown): string => serverMessageFor(error) ?? invitationJoinErrorMessage;
 
 export const emailCodeInvalidMessage = 'This code is no longer valid. Request a new code.';
@@ -400,8 +410,8 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
 };
 
 /**
- * A failed passwordless completion. A sign-in refused by attack protection shows the server's text. A row that only
- * another device can approve has its own copy. Passflow being
+ * A failed passwordless completion. A sign-in refused by attack protection shows the server's text. A refused
+ * invitation and a row that only another device can approve have their own copy. Passflow being
  * unavailable (core's service-unavailable id, on the completion or the exchange) shows core's message: nothing was
  * refused, so the user can try again. A failed exchange that Passflow answered comes after the row was spent, so
  * retrying cannot work (id `error.pkce.exchange`). A raw 429 on the completion itself arrives as id
@@ -415,6 +425,9 @@ export const passwordlessCompleteErrorMessage = (error: unknown): string => {
   const id = readField(serverError, 'id');
   const refusedMessage = id === SIGN_IN_REFUSED_ERROR_ID ? serverMessageFor(error) : null;
   if (refusedMessage !== null) return refusedMessage;
+
+  const invitationMessage = invitationErrorMessageFrom(error);
+  if (invitationMessage !== null) return invitationMessage;
 
   if (id === 'error.auth.passwordless.approval.unavailable') return approvalUnavailableMessage;
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;

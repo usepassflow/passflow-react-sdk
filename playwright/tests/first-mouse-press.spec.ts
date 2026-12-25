@@ -1,0 +1,120 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from '../fixture';
+import { expectSignedIn, tokens } from './email-verification.helpers';
+import appSettings from './responses/app-settings.json';
+import { keyButton, mockCeremony, openKeyForm, setupKeyApp, stubKeyBrowser } from './security-keys.helpers';
+
+test.use({ locale: 'en-US', timezoneId: 'America/New_York' });
+
+/**
+ * One press of the mouse at the place the button has before the press. `click()` would leave out the fault these tests
+ * look for: a button that moves between the press and the release. Answers how many clicks reached the button.
+ */
+async function pressInPlace(page: Page, button: Locator, at: 'middle' | 'top' | 'bottom' = 'middle') {
+  await expect(button).toBeEnabled();
+  await button.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+  const clicks = await button.evaluateHandle((element) => {
+    const seen = { count: 0 };
+    element.addEventListener('click', () => { seen.count += 1; });
+    return seen;
+  });
+  const box = (await button.boundingBox())!;
+  const y = { top: box.y + 3, middle: box.y + box.height / 2, bottom: box.y + box.height - 3 }[at];
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  // A person holds the button for longer than the page needs to redraw.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.mouse.up();
+  return clicks;
+}
+
+const invalidEmail = (page: Page) => page.getByText('Invalid email', { exact: true });
+
+for (const at of ['top', 'middle'] as const) {
+  test(`one press (${at}) on the passkey sign-up button reaches it with an invalid address in the field`, async ({ page }) => {
+    await setupKeyApp(page, 'sign_in');
+    // A closed prompt keeps the page in place, so the click can be counted after it.
+    await stubKeyBrowser(page, 'signup', true);
+    await mockCeremony(page, 'signup', tokens(), 'passkey');
+    await (await openKeyForm(page, 'signup')).fill('invalid');
+    await expect(invalidEmail(page)).toHaveCount(0);
+    const clicks = await pressInPlace(page, keyButton(page, 'signup', 'passkey'), at);
+
+    await expect(invalidEmail(page)).toBeVisible();
+    expect(await clicks.evaluate((seen) => seen.count)).toBe(1);
+  });
+
+  test(`one press (${at}) on the passkey sign-in button starts it with invalid text in the field`, async ({ page }) => {
+    const response = tokens();
+    await setupKeyApp(page, 'sign_in');
+    await stubKeyBrowser(page, 'signin');
+    const { starts } = await mockCeremony(page, 'signin', response, 'passkey');
+    await (await openKeyForm(page, 'signin')).fill('invalid');
+    await expect(invalidEmail(page)).toHaveCount(0);
+    await pressInPlace(page, keyButton(page, 'signin', 'passkey'), at);
+
+    await expectSignedIn(page, response);
+    expect(starts).toHaveLength(1);
+    expect(starts[0]).not.toHaveProperty('email');
+  });
+}
+
+for (const flow of ['signin', 'signup'] as const) {
+  test(`one press reaches every other control of the ${flow} form with an invalid address`, async ({ page }) => {
+    await setupKeyApp(page, 'sign_in');
+    // Google and SSO too, so every button the form can have is on it.
+    await page.route('**/app/settings', (route) => route.fulfill({ json: {
+      ...appSettings, force_passwordless_login: false, pkce_enabled: false, security_keys: 'sign_in',
+      auth_strategies: [...appSettings.auth_strategies, { type: 'fim', strategy: { fim_type: 'google' } }],
+      connections: [{ id: 'okta-1', name: 'Acme Okta', provider: 'oidc' }],
+    } }));
+    const form = page.locator('form');
+    const open = async () => {
+      const input = await openKeyForm(page, flow);
+      await input.fill('invalid');
+      await expect(invalidEmail(page)).toHaveCount(0);
+      // Only the click counts here, not what it starts.
+      await page.evaluate(() => window.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const control = (event.target as Element).closest('button, a');
+        document.documentElement.dataset.clicked = control?.getAttribute('aria-label') ?? control?.textContent ?? '';
+      }, { capture: true }));
+    };
+    await open();
+    const names = await form.locator('button:enabled, a[href]').evaluateAll((controls) =>
+      controls.map((control) => control.getAttribute('aria-label') ?? control.textContent ?? ''));
+    const verb = flow === 'signin' ? 'Sign In' : 'Sign Up';
+    expect(names).toEqual(expect.arrayContaining([
+      'Use phone', `${verb} with a Passkey`, `${verb} with a Security Key`, 'google',
+      ...(flow === 'signin' ? ['Sign In with SSO', 'Sign Up'] : ['Sign In']),
+    ]));
+    for (const name of names) {
+      for (const at of ['top', 'bottom'] as const) {
+        await open();
+        await pressInPlace(page, form.getByRole('button', { name, exact: true }).or(form.getByRole('link', { name, exact: true })), at);
+        await expect(invalidEmail(page)).toBeVisible();
+        expect.soft(await page.locator('html').getAttribute('data-clicked'), `${name}, ${at}`).toBe(name);
+      }
+    }
+  });
+}
+
+test('leaving the email field with the keyboard or a press beside the form shows its message', async ({ page }) => {
+  await setupKeyApp(page, 'sign_in');
+  const input = await openKeyForm(page, 'signin');
+  await input.fill('invalid');
+  await page.keyboard.press('Tab');
+  await expect(invalidEmail(page)).toBeVisible();
+
+  const again = await openKeyForm(page, 'signin');
+  await again.fill('invalid');
+  await expect(invalidEmail(page)).toHaveCount(0);
+  await page.mouse.move(5, 5);
+  await page.mouse.down();
+  await expect(again).not.toBeFocused();
+  await expect(invalidEmail(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expect(invalidEmail(page)).toBeVisible();
+});
