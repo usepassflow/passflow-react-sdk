@@ -9,6 +9,7 @@ Needs the same `@passflow/core` and server as 0.62.0.
 ### Fixed
 
 - **The provider and SSO buttons stay readable under the pointer and with keyboard focus when a light theme gives them a dark fill.** Before, they turned light under a light label.
+- **One mouse press on a button of the sign-in or sign-up form works while the email field holds an address that is not valid.** Before, "Invalid email" appeared during the press and moved the button away, so the press did nothing.
 
 ## [0.62.1] - 2026-12-26
 
