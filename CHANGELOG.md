@@ -2,6 +2,23 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+Needs a `@passflow/core` version with `federatedSignInMode`.
+
+### Added
+
+- **`PassflowProvider` has a `federatedSignInMode` prop: what a click on the Google button does.** `'native'` (default) opens the browser's account picker on every click. `'redirect'` redirects on every click, and nothing opens when the page opens. `'native-then-redirect'` opens the picker until one click's picker gave no token; later clicks redirect until the page loads again. In every mode a click redirects where the browser has no picker. It is read once, when the provider mounts.
+
+### Changed
+
+- **The default changes: after the user closed the Google picker, the next click opens it again.** Before, the next click redirected to Google. Set `federatedSignInMode='native-then-redirect'` for the old behaviour.
+- **`googleNative` is read once, when the provider mounts.** Before, a later change of the prop took effect.
+
+### Deprecated
+
+- **`googleNative`: use `federatedSignInMode`.** `googleNative={false}` still works and means `'redirect'`. When both are given, `federatedSignInMode` wins.
+
 ## [0.61.0-rc.10] - 2026-12-24
 
 Needs `@passflow/core` 0.56.0-rc.13 or later 0.56 versions.

@@ -942,16 +942,26 @@ The device page works under a gateway prefix, such as `/x/oidc/device`, where yo
 
 Since 0.50.0 (with `@passflow/core` 0.47.0 and a Passflow server v0.145.0 or later), the Google button on the sign-in and sign-up forms opens the browser's own Google account picker (FedCM) and signs the user in without leaving the page. Older servers keep the redirect.
 
-- Add your page's origin to the **Authorised JavaScript origins** of the app's Google client. On an origin that is not listed, Google shows its own error instead of signing the user in. Set `googleNative={false}` on `PassflowProvider` for such a page: every Google click then redirects, as before 0.50.0.
-- Where the browser has no picker, or the user closed it once, the click redirects to Google.
-- A user whose last sign-in on this browser was with Google is offered the picker when the sign-in form opens. It never opens on its own after a sign-in landing, on an app with `bot_mode: human_only`, or once the user has started another sign-in. The last method is kept per app under `passflow_last_sign_in_method_<appId>` in `localStorage`.
+- Add your page's origin to the **Authorised JavaScript origins** of the app's Google client. On an origin that is not listed, Google shows its own error instead of signing the user in. Set `federatedSignInMode='redirect'` on `PassflowProvider` for such a page.
+- In every mode a click redirects to Google where the browser has no picker. It also does after the Passflow server refused Google's ID token on this page.
+- A user whose last sign-in on this browser was with Google is offered the picker when the sign-in form opens, except with `federatedSignInMode='redirect'`. It never opens on its own after a sign-in landing, on an app with `bot_mode: human_only`, or once the user has started another sign-in. The last method is kept per app under `passflow_last_sign_in_method_<appId>` in `localStorage`.
 - While a Google sign-in completes, the form's other sign-in actions are refused, agent tools included.
 
+`federatedSignInMode` on `PassflowProvider` sets what a click on the Google button does:
+
+| Mode | What a click does |
+|------|-------------------|
+| `'native'` (default) | Every click opens the picker, also after the user closed it |
+| `'redirect'` | Every click redirects to Google, and nothing opens when the page opens |
+| `'native-then-redirect'` | A click opens the picker until one click's picker gave no token. Later clicks redirect until the page loads again |
+
 ```tsx
-<PassflowProvider url={url} appId={appId} googleNative={false}>
+<PassflowProvider url={url} appId={appId} federatedSignInMode='redirect'>
   {children}
 </PassflowProvider>
 ```
+
+`googleNative={false}` is deprecated and means `'redirect'`. When both props are given, `federatedSignInMode` wins. Both are read once, when the provider mounts.
 
 A custom form uses [useGoogleNative](#usegooglenative).
 
@@ -1457,7 +1467,8 @@ The URL and the session exist only in the browser. So the server renders the flo
 | antiBotWorkerUrl | string | Same-origin URL of `@passflow/core/anti-bot-worker.js`, for the built-in human check (optional). See [Bot mode and WebMCP tools](#bot-mode-and-webmcp-tools) |
 | deviceKey | boolean | Device-key proofs at sign-in and refresh, done by `@passflow/core` (optional, default false). Read once, at mount. Needed for [Sign-in approvals (push)](#sign-in-approvals-push) |
 | hostedSession | boolean | Only for the login page that the Passflow server itself serves (optional, default false). The session is an HttpOnly cookie and the page holds no tokens. Read once, at mount. See [Hosted login page](#hosted-login-page) |
-| googleNative | boolean | Google sign-in through the browser's account picker (optional, default true). `false` keeps the redirect for every Google click. See [Google sign-in with the browser's account picker](#google-sign-in-with-the-browsers-account-picker) |
+| federatedSignInMode | "native" \| "redirect" \| "native-then-redirect" | What a click on the Google button does (optional, default "native"). Read once, at mount. See [Google sign-in with the browser's account picker](#google-sign-in-with-the-browsers-account-picker) |
+| googleNative | boolean | Deprecated, use `federatedSignInMode`, which wins when both are given. `false` means "redirect". Read once, at mount |
 
 ## Form Components
 
@@ -1768,7 +1779,7 @@ const { available, autoAvailable, pending, isPending, signIn, autoSignIn, cancel
 
 | Property | Type | Description |
 |----------|------|-------------|
-| available | `boolean` | A click opens the picker. When false, `signIn` redirects |
+| available | `boolean` | The picker can be used here. When false, `signIn` redirects. With `federatedSignInMode='native-then-redirect'` it stays true after a click's picker gave no token, though later clicks redirect |
 | autoAvailable | `boolean` | A page-open attempt may start now. Gate `autoSignIn` effects on it, not on `available` |
 | pending | `boolean` | Google has answered and the sign-in is completing; disable the form |
 | isPending | `() => boolean` | The same, read at call time; start no other sign-in while it is true |
@@ -1776,7 +1787,7 @@ const { available, autoAvailable, pending, isPending, signIn, autoSignIn, cancel
 | autoSignIn | `(signal: AbortSignal) => Promise<GoogleNativeResult>` | Page-open path; never redirects |
 | cancelAuto | `() => void` | Cancels a page-open attempt that has no answer from Google yet |
 
-`GoogleNativeResult` is `signed-in`, `two-factor-required`, `email-code-required`, `failed` (with the error to show), `fallback` (the redirect has started), `dismissed` or `none`.
+`GoogleNativeResult` is `signed-in`, `two-factor-required`, `email-code-required`, `failed` (with the error to show), `fallback` (the redirect has started), `dismissed` (the picker gave no token; the next click opens it again, or redirects with `federatedSignInMode='native-then-redirect'`) or `none`.
 
 ### useResetPassword
 Hook for resetting user password.
