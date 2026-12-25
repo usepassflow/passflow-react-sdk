@@ -2,7 +2,6 @@
 /* eslint-disable no-nested-ternary */
 import type { FC } from 'react';
 import * as Yup from 'yup';
-import { routes } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import type { SuccessAuthRedirect } from '@/types';
 import { VerifyChallengeApproval } from './verify-challenge-approval';
@@ -16,7 +15,10 @@ type TVerifyChallengeOTP = {
   numInputs: number;
   shouldAutoFocus: boolean;
   signUpPath: string;
-  /** Where the edit button goes on a page that judges the hosted session. */
+  /**
+   * Where the edit button goes when no form of the flow opened this screen. Without it, `signUpPath`, or the default
+   * sign-in path on a page that judges the hosted session.
+   */
   signInPath?: string;
   successAuthRedirect?: SuccessAuthRedirect;
   twoFactorVerifyPath?: string;
@@ -41,7 +43,7 @@ const VerifyChallengeOTPScreen: FC<TVerifyChallengeOTP> = ({
   numInputs,
   shouldAutoFocus,
   signUpPath,
-  signInPath = routes.signin.path,
+  signInPath,
   twoFactorVerifyPath,
 }) => {
   const { get } = useUrlParams({

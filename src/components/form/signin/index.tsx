@@ -325,7 +325,7 @@ const SignInFormScreen: FC<TSignIn> = ({
       create_tenant: createTenantForNewUser,
     });
 
-    if (challengeType === 'otp') navigate({ to: verifyOTPPath ?? routes.verify_otp.path, search: newParams });
+    if (challengeType === 'otp') navigate({ to: verifyOTPPath ?? routes.verify_otp.path, search: newParams, fromForm: true });
     if (challengeType === 'magic_link')
       navigate({ to: verifyMagicLinkPath ?? routes.verify_magic_link.path, search: newParams });
   };

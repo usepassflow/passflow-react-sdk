@@ -118,7 +118,7 @@ const signedIn = {
       sign: [click('Sign with security key')],
       'use the key': [click('Sign with security key'), click('Use security key')],
       veto: [click('Veto'), click('Veto')],
-      withdraw: [click('Withdraw'), click('Withdraw')],
+      reject: [click('Reject'), click('Reject')],
     },
     { allowed: { 'use the key': keyPrompt } },
   ),

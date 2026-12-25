@@ -152,7 +152,10 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
             {defaultMethod === 'email_or_username' && (
               <>
                 <div className='passflow-form-field__header'>
-                  <label htmlFor='identity' className={cn('passflow-field-label', { 'passflow-field-label--error': isError })}>
+                  <label
+                    htmlFor='email_or_username'
+                    className={cn('passflow-field-label', { 'passflow-field-label--error': isError })}
+                  >
                     {getIdentityLabel(authMethods, 'label')}
                   </label>
                 </div>

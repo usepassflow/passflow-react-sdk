@@ -14,7 +14,7 @@ async function open(page: Page, infos: Answer[], decisions: Answer[] = []) {
   await enrolDeviceKey(page);
   // Keep the device id and IndexedDB enrolment, remove the sign-in used to obtain them.
   await page.evaluate(() => {
-    for (const key of ['access', 'refresh', 'id']) localStorage.removeItem(key);
+    for (const key of ['access', 'refresh', 'id_token']) localStorage.removeItem(key);
     sessionStorage.clear();
   });
   await page.context().clearCookies();

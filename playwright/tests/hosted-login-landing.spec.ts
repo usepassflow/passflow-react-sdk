@@ -1,9 +1,20 @@
-import { generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
+import { generateKeyPairSync } from 'node:crypto';
 import type { Page, Route } from '@playwright/test';
 import { SERVICE_UNAVAILABLE_MESSAGE } from '@passflow/core';
 import { expect, test } from '../fixture';
 import { factorChallenge, factorPaths } from './enrollment-contract.helpers';
 import { jwt, tokens } from './email-verification.helpers';
+import {
+  DEFAULT_LOGIN_APP,
+  DISCOVERY,
+  fragmentLanding,
+  installDiscovery,
+  installServerKeys,
+  NEVER_STORED,
+  SIGNED_IN,
+  signedTokens,
+  tokenLanding,
+} from './hosted-landing.helpers';
 import { appOrigin, errorBody, expiresAt, MATCH_CODE, setupPasswordless, successUrl } from './passwordless-approval.helpers';
 
 // A federated return to the hosted login app: `/web/signin?user_state=...#tfa_token=...`, with no `appid`, on a provider
@@ -12,12 +23,7 @@ import { appOrigin, errorBody, expiresAt, MATCH_CODE, setupPasswordless, success
 //   - a 2FA token is only accepted under the app it names in `aud`.
 // A mount with `?appid=` or an `appId` prop, or a mock that takes any app, cannot catch it.
 const STARTED_ON = 'app-the-user-started-on';
-const DEFAULT_LOGIN_APP = 'default-login-app';
-const NEVER_STORED = 'state-from-the-callback';
 const VERIFY_SCREEN = '/hosted/two-factor-verify';
-
-// `**/settings` would also match `/app/settings`: discovery is the `/settings` path alone.
-const DISCOVERY = (url: URL) => url.pathname === '/settings';
 
 const tfaToken = jwt({ type: '2fa', aud: [STARTED_ON], challenge_id: 'federated-factor' });
 const landing = `${appOrigin}/hosted/signin?user_state=${NEVER_STORED}#tfa_token=${encodeURIComponent(tfaToken)}`;
@@ -114,7 +120,6 @@ test('a plain visit with no app id and no token still discovers the app', async 
 // How a sign-in ends on the hosted login. Its default redirect is usually its own sign-in page.
 const OWN_SIGN_IN = `${appOrigin}/hosted/signin`;
 const REAL_APP = 'https://app.example.test/home';
-const SIGNED_IN = "You're signed in";
 
 type Issued = { access_token: string; refresh_token?: string; id_token?: string };
 
@@ -351,40 +356,8 @@ test('an OIDC sign-in that the provider already redirected is not checked or red
   expect(checks).toBe(0);
 });
 
-// Core verifies tokens from the URL against the server's published keys and issuer, and the app id: these sign them
-// the way the server does, and publish the key where core looks for it.
-const ISSUER = `${appOrigin}/`;
-const KEY_ID = 'landing-key';
-const serverKey = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+// A key the server does not publish.
 const otherKey = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-
-const signedJwt = (claims: Record<string, unknown>, key: KeyObject = serverKey.privateKey) => {
-  const header = Buffer.from(JSON.stringify({ alg: 'ES256', typ: 'JWT', kid: KEY_ID })).toString('base64url');
-  const payload = Buffer.from(
-    JSON.stringify({ sub: 'federated-user', iss: ISSUER, aud: [DEFAULT_LOGIN_APP], exp: 4102444800, ...claims }),
-  ).toString('base64url');
-  const signature = sign('sha256', Buffer.from(`${header}.${payload}`), { key, dsaEncoding: 'ieee-p1363' });
-  return `${header}.${payload}.${signature.toString('base64url')}`;
-};
-
-const signedTokens = (key?: KeyObject) => ({
-  access_token: signedJwt({ type: 'access' }, key),
-  refresh_token: signedJwt({ type: 'refresh' }, key),
-});
-
-const installServerKeys = async (page: Page) => {
-  await page.route('**/.well-known/openid-configuration', (route) => route.fulfill({ json: { issuer: ISSUER } }));
-  await page.route('**/.well-known/jwks.json', (route) =>
-    route.fulfill({ json: { keys: [{ ...serverKey.publicKey.export({ format: 'jwk' }), kid: KEY_ID, alg: 'ES256', use: 'sig' }] } }),
-  );
-};
-
-// A non-PKCE federated return with no second factor: the server sends it to the login page with the tokens in the query.
-const tokenLanding = (host: 'hosted' | 'web', landed: { access_token: string; refresh_token: string } = signedTokens()) =>
-  `${appOrigin}/${host}/signin?${new URLSearchParams({ ...landed, user_state: NEVER_STORED })}`;
-
-const installDiscovery = (page: Page) =>
-  page.route(DISCOVERY, (route) => route.fulfill({ json: { login_app: { app_id: DEFAULT_LOGIN_APP, scopes: ['openid'] } } }));
 
 test('a federated return with tokens on the hosted login ends on the signed-in screen, with a clean address bar', async ({ page }) => {
   await installEnding(page, REAL_APP);
@@ -435,10 +408,6 @@ test('a federated return with tokens on an embedded flow does not show the signe
   await page.goto(tokenLanding('web'));
   await expect(page.getByRole('heading', { name: SIGNED_IN })).toBeHidden();
 });
-
-// The same return with the tokens in the fragment, as a Simple-mode hand-off sends them.
-const fragmentLanding = (landed: { access_token: string; refresh_token: string } = signedTokens()) =>
-  `${appOrigin}/hosted/signin?user_state=${NEVER_STORED}#${new URLSearchParams(landed)}`;
 
 const storedSession = (page: Page) => page.evaluate(() => JSON.stringify(window.localStorage));
 
