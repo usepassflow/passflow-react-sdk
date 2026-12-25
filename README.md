@@ -1944,10 +1944,17 @@ const { fetch, isLoading, isError, error } = usePasswordlessComplete();
 Hook for reacting to the end of a session, for example to redirect to your login page.
 
 ```typescript
+const passflow = usePassflow();
 const { isSessionExpired, expiredReason, resetSessionExpired } = useSessionExpired({
-  onSessionExpired: (reason) => navigate('/signin'),
+  // Not at once: another user may have signed in in another tab, and this tab then continues as that user.
+  onSessionExpired: () =>
+    setTimeout(() => {
+      if (!passflow.isAuthenticated()) navigate('/signin');
+    }, 1000),
 });
 ```
+
+When another user signs in in another tab, `onSessionExpired` is called with the reason `'identity_changed'`. If your app gets its tokens in the page, `SignIn` for that user follows at once, so a redirect straight from `onSessionExpired` would send a signed-in user to the login page. In a cookie app no `SignIn` follows, and the user has to sign in.
 
 `SessionExpired` fires only when the session has really ended: the server refused the refresh token, or the last auth strike (`'refresh_failed'`), no successor token pair in time (`'successor_timeout'`, only without Web Locks or with `refreshCoordination: 'none'`), or another user's tokens in storage (`'identity_changed'`). A transient refresh failure (network error, 5xx) keeps the session and shows up as `RefreshFailing` / `RefreshRecovered` instead; use [useRefreshStatus](#userefreshstatus) for that. The state resets on `SignIn`, `Register` and `SessionRestored`, and on a `Refresh` that finds the user signed in, which is how a sign-in in another tab can arrive.
 
