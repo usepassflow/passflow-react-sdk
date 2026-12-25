@@ -188,6 +188,53 @@ test('a code user gets recovery codes by a code sent to the address', async ({ p
   expect(calls.filter((path) => !reads.includes(path))).toEqual([paths.codeStart, paths.codeComplete]);
 });
 
+const codeStarted = (setupId: string, codeDigits: unknown) =>
+  ok({ setup_id: setupId, method: 'recovery_codes', code_sent_to: 'u***@example.com', code_digits: codeDigits });
+const recoveryBoxes = (page: Page) => screen(page, 'recovery-by-code').locator('.passflow-field-otp-slots .passflow-field-otp');
+
+test('the code for recovery codes has the length the server says, also after a resend', async ({ page }) => {
+  await page.clock.install();
+  await signedIn(page);
+  await userApi(page, {
+    status: enrolled,
+    methods: codeUser('email_otp', 'u***@example.com'),
+    codeStart: (index) => (index === 0 ? codeStarted('setup-1', 8) : codeStarted('setup-2', 4)),
+    codeComplete: ok({ confirmed: true, recovery_codes: recoveryCodes }),
+  });
+  const completed = postBodies(page, paths.codeComplete);
+  await page.goto(accountUrl);
+  await getRecoveryCodes(page).click();
+
+  const entry = screen(page, 'recovery-by-code');
+  const code = entry.getByRole('textbox', { name: 'Verification code' });
+  const confirm = entry.getByRole('button', { name: 'Confirm', exact: true });
+  await expect(recoveryBoxes(page)).toHaveCount(8);
+  await code.pressSequentially('1234567');
+  await expect(code).toHaveValue('1234567');
+  await expect(confirm).toBeDisabled();
+  expect(completed).toEqual([]);
+
+  await page.clock.runFor(31_000);
+  await entry.getByRole('button', { name: 'Send a new code' }).click();
+  await expect(recoveryBoxes(page)).toHaveCount(4);
+  await expect(code).toHaveValue('');
+  await code.pressSequentially('6543');
+  await expect(screen(page, 'recovery-codes').getByRole('listitem')).toHaveText(recoveryCodes);
+  expect(completed).toMatchObject([{ setup_id: 'setup-2', code: '6543' }]);
+});
+
+test('a code for recovery codes with a length outside 4 to 8 counts as six digits', async ({ page }) => {
+  await signedIn(page);
+  await userApi(page, {
+    status: enrolled,
+    methods: codeUser('email_otp', 'u***@example.com'),
+    codeStart: codeStarted('setup-1', 3),
+  });
+  await page.goto(accountUrl);
+  await getRecoveryCodes(page).click();
+  await expect(recoveryBoxes(page)).toHaveCount(6);
+});
+
 test('a code user without a stronger factor is told to sign in with one, and Back keeps authenticator setup', async ({
   page,
 }) => {

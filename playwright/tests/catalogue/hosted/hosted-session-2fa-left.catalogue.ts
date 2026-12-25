@@ -22,7 +22,7 @@ catalogueEntry({
   surface: 'hosted',
   family: 'hosted',
   description:
-    'A person who is still signed in as someone else signs in with a password, and then reloads the second-factor screen or goes back from it. The unfinished sign-in is gone and the form shows again, with prompt=login in the address, so the older session does not finish it.',
+    'A person signs in with a password while another session is live, and leaves the second-factor screen. A reload ends the sign-in and shows the form, with prompt=login. Back shows the form too, but Forward returns to the code. The older session never finishes the sign-in.',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#choose-another-second-factor',
   config: {
     app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } },
@@ -68,17 +68,25 @@ catalogueEntry({
       run: async (page) => {
         await page.goBack();
         await expectPrompt(page);
+        expect(server.state.account).toBe('previous-person');
         expect(server.requests(factorPaths.totp)).toEqual([]);
       },
     },
     {
-      title: 'Sign in with the second factor',
+      title: 'Go forward to the second factor',
       run: async (page) => {
-        await signInWithPassword(page);
+        await page.goForward();
+        await expectFactor(page);
+        expect(logins).toHaveLength(2);
+      },
+    },
+    {
+      title: 'Type the code and finish the sign-in',
+      run: async (page) => {
         await verifyFactor(page);
         // The second-factor screen itself says so: the sign-in ends where it was finished.
         await expect(page.getByText("You're signed in", { exact: true })).toBeVisible();
-        expect(logins).toHaveLength(3);
+        expect(logins).toHaveLength(2);
         expect(server.state.account).toBe('new-person');
         // The code goes with the proof of the first factor, which only this tab's memory held.
         expect(server.requests(factorPaths.totp).map((code) => code.headers())).toEqual([

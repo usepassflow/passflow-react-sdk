@@ -102,7 +102,7 @@ other fields (`two_factor_settings`, `cli_settings`, …) are documentation. Not
 
 In `mocks()`, in this order: helpers from `playwright/tests/*.helpers.ts`, shared mocks from `mocks.ts`, your own
 `page.route` lines, `installDiscovery(page)` if the URL has no app id, and **last** `serveApp(page, config.app, derived?)`.
-`serveApp` owns `/app/settings`. Fields the server computes (`defaults`, `push`, `connections`, `google`) go in `derived`.
+`serveApp` owns `/app/settings`. Fields the server computes (`defaults`, `push`, `connections`, `google`, `token_delivery`) go in `derived`.
 Playwright tries the newest route first, so a later route overrides a helper's.
 
 - Move a mock to `mocks.ts` only when two entries repeat it and both get shorter.

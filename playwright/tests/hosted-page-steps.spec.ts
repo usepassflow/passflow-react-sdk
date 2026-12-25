@@ -24,10 +24,10 @@ declare global {
 const back = (page: Page) => page.getByRole('button', { name: /back to sign in/i });
 
 // REQ-exit
-for (const exit of ['reload', 'back']) {
+for (const exit of ['reload', 'Back to sign in']) {
   test(`${exit} from a second factor forces fresh credentials`, async ({ page }) => {
     const server = await mockHosted(page, { account: 'previous-person' });
-    if (exit === 'back') await onState(page, (route) => failState(route, 'error.not.implemented', 501));
+    if (exit === 'Back to sign in') await onState(page, (route) => failState(route, 'error.not.implemented', 501));
     await page.goto(address('/signin', { redirectto: own }) + '#tfa_token=' + factor.tfa_token);
     if (exit === 'reload') {
       await expectFactor(page);

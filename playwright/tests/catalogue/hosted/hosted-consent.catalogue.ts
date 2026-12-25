@@ -58,6 +58,7 @@ catalogueEntry({
             redirect_uri: callback,
             state: 'rp-state',
             response_mode: 'query',
+            issuer: 'https://auth.example.com',
             first_party: false,
             csrf_token: 'consent-csrf',
             client_kind: 'registered',

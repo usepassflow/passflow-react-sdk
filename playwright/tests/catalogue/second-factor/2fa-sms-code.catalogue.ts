@@ -20,11 +20,11 @@ catalogueEntry({
   surface: 'sdk',
   family: 'second-factor',
   description:
-    'After the password, Passflow texts a code to the phone number the user has verified. The user types it to finish the sign-in. There is nothing to set up first.',
+    'After the password, Passflow texts a code to the phone number the user has verified. This app sets its texted codes to four digits, so the form shows four boxes, and the last digit finishes the sign-in. There is nothing to set up first.',
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-email-sms#step-2-what-the-user-sees',
   config: {
     app: {
-      two_factor_settings: { policy: 'required', enabled_methods: ['sms_otp'] },
+      two_factor_settings: { policy: 'required', enabled_methods: ['sms_otp'], sms_otp_settings: { code_length: 4 } },
     },
     props: { PassflowFlow: { pathPrefix: '/web' } },
     account: 'has a verified phone number, and no authenticator app or recovery codes',
@@ -44,6 +44,7 @@ catalogueEntry({
           suggested_method: 'sms_otp',
           alternative_methods: undefined,
           code_sent_to: '***-***-0101',
+          code_digits: 4,
           expires_in_minutes: 4,
           account_hint: 'm***@example.com',
           device_trust_available: false,
@@ -73,15 +74,16 @@ catalogueEntry({
         await expect(page.getByRole('heading', { name: 'Two-Factor Authentication' })).toBeVisible();
         await expect(page.getByText('Enter the code we texted you', { exact: true })).toBeVisible();
         await expect(page.getByText('We sent a code to ***-***-0101. It expires in 4 minutes.')).toBeVisible();
+        await expect(page.locator('.passflow-field-otp')).toHaveCount(4);
         await expect(page.getByRole('button', { name: 'Use another way', exact: true })).toHaveCount(0);
       },
     },
     {
       title: 'Type the texted code and finish the sign-in',
       run: async (page) => {
-        await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially('123456');
+        await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially('1234');
         await expectSignedIn(page, answer);
-        expect(verified).toEqual([{ challenge_id: 'first-factor-challenge', method: 'sms_otp', response: '123456' }]);
+        expect(verified).toEqual([{ challenge_id: 'first-factor-challenge', method: 'sms_otp', response: '1234' }]);
       },
     },
   ],

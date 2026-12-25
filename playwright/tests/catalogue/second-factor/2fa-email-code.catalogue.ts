@@ -44,6 +44,7 @@ catalogueEntry({
           suggested_method: 'email_otp',
           alternative_methods: undefined,
           code_sent_to: 'm***@example.com',
+          code_digits: 6,
           expires_in_minutes: 4,
           account_hint: 'm***@example.com',
           device_trust_available: false,

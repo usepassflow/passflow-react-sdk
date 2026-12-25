@@ -62,7 +62,9 @@ export function failure(route: Route, status: number, id: string, message: strin
 }
 
 export const readMessage = (status: number) =>
-  status === 403 ? 'This account cannot be used here.' : 'The account service is unavailable.';
+  status === 403
+    ? 'This application signs its users in through its own identity provider. Sign in with it to continue.'
+    : 'Internal server error.';
 
 type Account = string | null | 403 | 500;
 type Options = {
@@ -110,7 +112,7 @@ export async function mockHosted(page: Page, options: Options = {}) {
     const person = state.account;
     if (person === null) return failure(route, 401, 'error.api.hosted_session.required', 'Sign in first.');
     if (typeof person === 'number') {
-      const id = person === 403 ? 'error.auth.flow.connection.required' : 'error.internal';
+      const id = person === 403 ? 'error.auth.flow.connection.required' : 'api.internal_server_error';
       return failure(route, person, id, readMessage(person));
     }
     return route.fulfill({ json: {
