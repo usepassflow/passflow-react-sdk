@@ -126,6 +126,8 @@ const factorStories = [
   ['Account', 'SwitchRefused', 'switch-refused', 'code'],
   ['Sent-Code', 'EmailCodeSent', 'email-code-sent', 'sent-code'],
   ['Sent-Code', 'TextCodeSent', 'text-code-sent', 'sent-code'],
+  ['Sent-Code', 'EightDigitCode', 'eight-digit-code', 'sent-code'],
+  ['Sent-Code', 'FourDigitCode', 'four-digit-code', 'sent-code'],
   ['Sent-Code', 'WrongCode', 'wrong-code', 'sent-code'],
   ['Sent-Code', 'CodeExpired', 'code-expired', 'sent-code'],
   ['Sent-Code', 'TextQuotaReached', 'text-quota-reached', 'sent-code'],

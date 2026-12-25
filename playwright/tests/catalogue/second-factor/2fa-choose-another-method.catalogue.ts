@@ -59,6 +59,7 @@ catalogueEntry({
           method: 'sms_otp',
           alternative_methods: ['totp', 'email_otp', 'recovery_codes'],
           code_sent_to: '***-***-0101',
+          code_digits: 6,
           expires_in_minutes: 4,
           account_hint: 'm***@example.com',
           device_trust_available: false,

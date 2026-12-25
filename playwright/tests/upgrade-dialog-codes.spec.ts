@@ -18,13 +18,14 @@ type Factor = keyof typeof factorLabels;
 type StartBody = { method: keyof typeof destinations; resend?: boolean };
 type Reply = { status: number; json: unknown };
 
-const startReply = (method: StartBody['method'], challengeId = `${method}-first`): Reply => ({
+const startReply = (method: StartBody['method'], challengeId = `${method}-first`, codeDigits?: number): Reply => ({
   status: 200,
   json: {
     method,
     challenge_id: challengeId,
     expires_at: '2099-11-04T17:12:00Z',
     code_sent_to: destinations[method],
+    code_digits: codeDigits,
   },
 });
 
@@ -32,6 +33,7 @@ const dialog = (page: Page) => page.getByTestId('upgrade-dialog');
 const code = (page: Page) => dialog(page).getByTestId('upgrade-dialog-code');
 const note = (page: Page) => dialog(page).getByTestId('upgrade-dialog-code-note');
 const resend = (page: Page) => dialog(page).getByTestId('upgrade-dialog-resend');
+const boxes = (page: Page) => dialog(page).locator('.passflow-field-otp');
 const verify = (page: Page) => dialog(page).getByRole('button', { name: 'Verify', exact: true });
 
 async function openStepUp(
@@ -215,6 +217,74 @@ test('a wrong code empties the boxes and gives the field its focus back', async 
   await expect(code(page)).toHaveValue('');
   await expect(code(page)).toBeFocused();
   await expect(verify(page)).toBeDisabled();
+});
+
+for (const [method, length] of [
+  ['email_otp', 8],
+  ['sms_otp', 4],
+] as const) {
+  test(`a ${method} code of ${length} digits gets ${length} boxes, submits on its last digit and keeps them after a wrong code`, async ({
+    page,
+  }) => {
+    const { commits } = await openStepUp(page, [method, 'totp'], {
+      start: () => startReply(method, undefined, length),
+      commit: wrongAnswer,
+    });
+    await expect(boxes(page)).toHaveCount(length);
+    const typed = '12345678'.slice(0, length);
+    await code(page).pressSequentially(typed.slice(0, -1));
+    await expect(code(page)).toHaveValue(typed.slice(0, -1));
+    await expect(verify(page)).toBeDisabled();
+    expect(commits).toEqual([]);
+
+    await code(page).pressSequentially(typed.slice(-1));
+    await expect(dialog(page).getByText(wrongCode, { exact: true })).toBeVisible();
+    expect(commits).toEqual([
+      expect.objectContaining({ type: method, assertion: { challenge_id: `${method}-first`, code: typed } }),
+    ]);
+    await expect(boxes(page)).toHaveCount(length);
+    // The authenticator code keeps its own length.
+    await pick(page, 'totp');
+    await expect(boxes(page)).toHaveCount(6);
+  });
+}
+
+test('a new code of another length changes the boxes and the last digit', async ({ page }) => {
+  const { commits } = await openStepUp(page, ['email_otp', 'totp'], {
+    start: ({ method, resend: isResend }) =>
+      isResend ? startReply(method, `${method}-second`, 4) : startReply(method, undefined, 8),
+  });
+  await expect(boxes(page)).toHaveCount(8);
+  await code(page).pressSequentially('1234');
+  await resend(page).click();
+
+  await expect(note(page)).toHaveText(`New code sent to ${email}`);
+  await expect(boxes(page)).toHaveCount(4);
+  await expect(code(page)).toHaveValue('');
+  await code(page).pressSequentially('6543');
+  await expect(dialog(page)).toHaveCount(0);
+  expect(commits).toEqual([
+    expect.objectContaining({ type: 'email_otp', assertion: { challenge_id: 'email_otp-second', code: '6543' } }),
+  ]);
+});
+
+test('a resend the server refused keeps the length of the code already sent', async ({ page }) => {
+  await openStepUp(page, ['email_otp', 'totp'], {
+    start: ({ method, resend: isResend }) =>
+      isResend
+        ? { status: 429, json: { error: { id: 'error.rate.limited', message: 'Wait.' } } }
+        : startReply(method, undefined, 8),
+  });
+  await expect(boxes(page)).toHaveCount(8);
+  await resend(page).click();
+  await expect(dialog(page).getByText('Wait.', { exact: true })).toBeVisible();
+  await expect(boxes(page)).toHaveCount(8);
+});
+
+test('a code length outside 4 to 8 counts as six', async ({ page }) => {
+  await openStepUp(page, ['email_otp', 'totp'], { start: ({ method }) => startReply(method, undefined, 9) });
+  await expect(note(page)).toHaveText(`Code sent to ${email}`);
+  await expect(boxes(page)).toHaveCount(6);
 });
 
 // REQ-7

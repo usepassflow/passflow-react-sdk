@@ -45,7 +45,7 @@ type Options = { subscription?: Subscription; list?: Answer; firstPut?: Answer; 
 
 // A browser has at most one live subscription. Attempts to subscribe under a different
 // application key fail until the old subscription has been released.
-async function browser(page: Page, initial: Subscription, grant: () => void) {
+export async function browser(page: Page, initial: Subscription, grant: () => void) {
   await page.exposeFunction('grantNotifications', grant);
   // The registration outlives the document, including when settings are reopened after cancellation.
   let sequence = 0;

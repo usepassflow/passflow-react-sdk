@@ -80,6 +80,16 @@ test('an eight-digit authenticator shows eight boxes', async ({ page }) => {
   await expect(codeField(page)).toHaveAttribute('maxlength', '8');
 });
 
+test('an emailed code has the length the server says, and submits on its last digit', async ({ page }) => {
+  const verified = await challengeApi(page, { method: 'email_otp', code_digits: 4 });
+  await page.goto(challengeUrl);
+
+  await expect(boxes(page)).toHaveCount(4);
+  await codeField(page).pressSequentially('1234');
+  await expect(page.getByText('Signed in', { exact: true })).toBeVisible();
+  expect(verified).toEqual(['1234']);
+});
+
 test('Verify stays disabled until all eight digits are in', async ({ page }) => {
   await challengeApi(page, { totp_digits: 8 });
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
