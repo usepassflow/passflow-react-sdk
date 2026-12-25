@@ -4,11 +4,11 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ## [Unreleased]
 
-Needs a Passflow server that takes the email address with a passkey sign-up (version to be filled in at release). An older server ignores the address.
+The email address of a passkey sign-up needs a Passflow server later than v0.182.2 (version to be filled in at release). An older server ignores the address without an error, and the account has no email, as before.
 
 ### Fixed
 
-- **"Sign Up with a Passkey" sends the email address typed in the form,** so the new account has it, and the usual email verification follows. Before, the address was dropped and the account had no email. An address that is not valid is now reported under the field before the passkey prompt opens. With an empty field nothing changes.
+- **"Sign Up with a Passkey" sends the email address typed in the form,** so the new account has it. An app that requires a proven email asks for the emailed code after the passkey, as after a password sign-up; on other apps the address stays unverified. Before, the address was dropped and the account had no email. An address that is not valid is now reported under the field before the passkey prompt opens. With an empty field nothing changes.
 - **"Invalid email" also appears when a link of the sign-in or sign-up form is dragged and dropped** right after the address was typed. Before, it waited for the next click.
 
 ## [0.62.2] - 2026-12-26
