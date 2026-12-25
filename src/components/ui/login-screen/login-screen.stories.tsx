@@ -1241,13 +1241,13 @@ export const EmailCodeVerifying: Story = {
 
 /** The server rejected the code: its message is shown and the boxes are empty for the next try. */
 export const EmailCodeWrongCode: Story = {
-  args: story(emailCode({ error: 'The code is not match, please check it and try again.' }), emailCodeChrome),
+  args: story(emailCode({ error: 'The code you entered is incorrect. Please check it and try again.' }), emailCodeChrome),
   play: async ({ canvasElement }) => {
     const field = codeField(canvasElement);
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await expect(field).toHaveValue('');
     await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(
-      'The code is not match, please check it and try again.',
+      'The code you entered is incorrect. Please check it and try again.',
     );
   },
 };

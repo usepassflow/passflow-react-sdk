@@ -2,6 +2,16 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.62.1] - 2026-12-26
+
+Needs the same `@passflow/core` and server as 0.62.0.
+
+### Fixed
+
+- **The provider and SSO buttons on the login screen stay readable on a dark theme under the pointer and with keyboard focus.** Before, they turned light under an almost white label.
+- **Outlined, secondary and disabled buttons stay readable on a dark page when no Passflow theme is set,** such as "Try again" in `TwoFactorPreferredMethodForm`. Before, a page with `color-scheme: dark` gave them dark text and no fill. Without a theme they now have their light look on every page. If your page sets its own dark `--passflow-*` colours, also set `--passflow-color-scheme: dark`.
+- **The hosted invitation page names no account when the server sends one that is not text.** Before, it could show an error page.
+
 ## [0.62.0] - 2026-12-26
 
 Needs `@passflow/core` 0.57.0 or later 0.57 versions, and Passflow server v0.182.0 or later. For an older server stay on 0.60.4.

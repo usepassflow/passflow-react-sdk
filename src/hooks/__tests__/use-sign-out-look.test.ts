@@ -104,6 +104,8 @@ describe('useSignOutLook', () => {
     await waitFor(() => expect(result.current).toEqual(look));
     expect(cssVariable('--passflow-primary-color')).toBe(style.primary_color);
     expect(cssVariable('--passflow-background-color')).toBe(style.background_color);
+    // The kit's buttons follow this one.
+    expect(cssVariable('--passflow-color-scheme')).toBe(style === darkStyle ? 'dark' : 'light');
   });
 
   it('names the logo without an application name and keeps the branding when the theme does', async () => {

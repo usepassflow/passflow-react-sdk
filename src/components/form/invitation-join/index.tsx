@@ -17,6 +17,7 @@ import {
   withoutRedirectErrors,
   withPromptLogin,
 } from '@/utils';
+import { isText } from '@/utils/is-text';
 import { accountOfIdToken, checkPerson, personChangedMessage } from '@/utils/same-person';
 
 export type TInvitationJoinFlow = {
@@ -54,8 +55,9 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   const session = passflow.hostedSession?.state;
   if (judgesSession && session?.status === 'signed-in') shownTo.current ??= session.session.sub;
   // Only the person the join acts for is named.
-  const account =
+  const sentAccount: unknown =
     session?.status === 'signed-in' && session.session.sub === shownTo.current ? session.session.account : undefined;
+  const account = isText(sentAccount) ? sentAccount : undefined;
 
   // A cookie app has no access token in the page.
   const isSignedIn =
