@@ -1,4 +1,4 @@
-import { UpgradeTransportError } from '@passflow/core';
+import { PassflowOidcError, UpgradeTransportError } from '@passflow/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_FACTOR_LABELS,
@@ -13,7 +13,7 @@ import {
   upgradeCodeNoticeText,
   upgradeResendErrorMessage,
 } from '@/components/ui/upgrade-dialog';
-import { twoFactorSignInMethodLabels } from '@/utils/auth-error';
+import { setupErrorMessage, twoFactorSignInMethodLabels } from '@/utils/auth-error';
 import { UpgradeRedirectFailedError } from '@/utils/upgrade-redirect';
 import {
   toDialogFactors,
@@ -312,11 +312,18 @@ describe('reading a redirect that did not start', () => {
     Object.assign(new Error('The step-up was cancelled'), { name: 'UpgradeCancelledError', cause });
 
   it('carries the user-facing sentence', () => {
-    expect(new UpgradeRedirectFailedError(new Error('STEP_UP_NEEDS_PKCE')).message).toBe(UPGRADE_REDIRECT_FAILED_DETAIL);
+    expect(new UpgradeRedirectFailedError(new Error('settings unavailable')).message).toBe(UPGRADE_REDIRECT_FAILED_DETAIL);
     expect(UPGRADE_REDIRECT_FAILED_DETAIL).toBe("The sign-in page for extra verification can't be opened.");
     expect(UPGRADE_UNSATISFIABLE_DETAIL).toBe(
       "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.",
     );
+  });
+
+  it('says the app is not set up when that is why the redirect was refused', () => {
+    const error = new UpgradeRedirectFailedError(new PassflowOidcError('CONFIDENTIAL_CLIENT', 'Operator detail'));
+    expect(error.message).toBe(setupErrorMessage);
+    expect(error.name).toBe('UpgradeRedirectFailedError');
+    expect(dialogOutcomeFromError(cancelledWith(error))).toBe('unavailable');
   });
 
   it('maps a cancelled step-up caused by the failed redirect to unavailable', () => {

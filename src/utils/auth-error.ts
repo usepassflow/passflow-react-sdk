@@ -71,6 +71,11 @@ export const verificationLinkErrorMessage =
 
 export const invitationLinkErrorMessage = 'This invitation link is invalid or has expired.';
 
+const openInvitationAgainMessage = 'To join, open your invitation link again.';
+
+/** A redirect sign-in that started from an invitation came back with an error that says nothing about the invitation. */
+export const invitationNotJoinedMessage = `The sign-in was not completed, so you haven't joined yet. ${openInvitationAgainMessage}`;
+
 export const verificationRequestErrorMessage =
   'This verification request is no longer available. Start again to request a new link or code.';
 
@@ -147,14 +152,39 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
 
 export const SERVER_MESSAGE_ERROR_IDS: ReadonlySet<string> = new Set(REDIRECT_ERROR_COPY.keys());
 
+/** Errors that opening the invitation again cannot change. */
+const FINAL_FOR_INVITED_IDS: ReadonlySet<string> = new Set([
+  'error.registration.email.domain_not_allowed',
+  'error.invite.email.domain_not_allowed',
+  'error.api.plan.upgrade_required',
+  SIGN_IN_REFUSED_ERROR_ID,
+]);
+
+/** A refused invitation in the address. Apart from the table above: the server's own text for these is for operators. */
+const INVITATION_REDIRECT_COPY: ReadonlyMap<string, string> = new Map([
+  [
+    'error.api.invite.email.mismatch',
+    'This invitation is for another email address. Open your invitation link again and use that address.',
+  ],
+  ['error.api.invite.archived', invitationLinkErrorMessage],
+  ['error.invalid.invite.token.bad.invitee', invitationLinkErrorMessage],
+  ['error.api.invite.user.already.has.role', 'You already belong to this workspace. Open the app and sign in there.'],
+]);
+
+/** The server sends these for any token: they mean the invitation only when the sign-in started from one. */
+const TOKEN_ERROR_IDS: ReadonlySet<string> = new Set(['error.api.token.parse.error', 'error.token.invalid.error']);
+
 /** The app's settings refuse the request: only its administrator can help, so no retry is offered beside this. */
 export const setupErrorMessage = 'This app is not set up correctly. Contact its administrator.';
 
 const SETUP_ERROR_IDS: ReadonlySet<unknown> = new Set([
   'error.api.app.cookie.requires.pkce',
   'error.api.origin.not.allowed',
-  // Core's own refusal of a hosted sign-in, which carries a `code` and no `id`.
+  // Core's own refusals of a hosted sign-in, which carry a `code` and no `id`.
   'COOKIE_DELIVERY_NOT_SUPPORTED',
+  'CONFIDENTIAL_CLIENT',
+  'SECURE_CONTEXT_REQUIRED',
+  'APP_ID_MISSING',
 ]);
 
 const readField = (value: unknown, field: string): unknown =>
@@ -245,10 +275,16 @@ export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOpe
 
 /**
  * The message for a federated redirect that came back as `?error=<id>`: the fixed text of a known id, else the generic
- * redirect copy. Never the address's own `message`: a crafted link could put any words on the page.
+ * redirect copy. Never the address's own `message`: a crafted link could put any words on the page. `isInvited`: the
+ * sign-in started from an invitation.
  */
-export const authRedirectErrorFrom = (error: string): string =>
-  serverMessageFor({ id: error }) ?? REDIRECT_ERROR_COPY.get(error) ?? authRedirectErrorMessage;
+export const authRedirectErrorFrom = (error: string, isInvited = false): string => {
+  const own = REDIRECT_ERROR_COPY.get(error);
+  if (own && isInvited && !FINAL_FOR_INVITED_IDS.has(error)) return `${own} ${openInvitationAgainMessage}`;
+  const known = serverMessageFor({ id: error }) ?? own ?? INVITATION_REDIRECT_COPY.get(error);
+  if (known || !isInvited) return known ?? authRedirectErrorMessage;
+  return TOKEN_ERROR_IDS.has(error) ? invitationLinkErrorMessage : invitationNotJoinedMessage;
+};
 
 export const invitationJoinErrorMessage = "We couldn't accept this invitation. Try again.";
 

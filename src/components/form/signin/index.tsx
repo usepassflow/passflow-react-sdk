@@ -224,7 +224,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   const providerStart = useFederatedStartError();
   // Google's own error, or at first the one the redirect to this page came back with.
   const [startError, setStartError] = useState<AuthUiError | null>(() =>
-    errorUrl ? { message: authRedirectErrorFrom(errorUrl), scope: 'form' } : null,
+    errorUrl ? { message: authRedirectErrorFrom(errorUrl, Boolean(hosted?.invitationReturn.current)), scope: 'form' } : null,
   );
 
   /** Starts every explicit sign-in action, from the screen or an agent tool. `false`: a sign-in is in progress. */

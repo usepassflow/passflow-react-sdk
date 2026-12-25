@@ -20,6 +20,7 @@ export {
   emailSharedUnverifiedErrorId,
   invitationJoinErrorFrom,
   invitationLinkErrorMessage,
+  invitationNotJoinedMessage,
   isApprovalMatchError,
   isPasswordSavedRateLimit,
   newPasswordErrorMessage,
@@ -94,9 +95,13 @@ export { startHostedSignIn, takeReturnPath } from './hosted-sign-in';
 export {
   type HostedPlace,
   hostedLandingUrl,
+  type IssuedAddress,
+  invitationEnd,
+  joinedTenantOf,
   judgeTarget,
   redirectOf,
   type TargetVerdict,
+  withJoinedTenant,
   withoutOwnRedirect,
 } from './hosted-target';
 export { getInvitationAuthChrome, type InvitationAuthIntent } from './invitation-auth-chrome';

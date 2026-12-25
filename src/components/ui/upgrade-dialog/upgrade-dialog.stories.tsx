@@ -458,7 +458,7 @@ export const StepUpRedirecting: Story = {
   args: story(redirect(true)),
 };
 
-/** Token-exchange (BFF) mode, and the hosted sign-in could not be opened for a step-up (PKCE off for the app). */
+/** Token-exchange (BFF) mode, and the hosted sign-in could not be opened for a step-up. */
 export const StepUpRedirectUnavailable: Story = {
   args: story({
     kind: 'unavailable',

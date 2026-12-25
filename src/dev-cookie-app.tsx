@@ -145,7 +145,12 @@ const Part = () => {
       return <TwoFactorSetupFlow signInPath='/web/signin' />;
     case 'button':
     case 'signin':
-      return <LoginButton />;
+      // `?create` makes it a sign-up button.
+      return new URLSearchParams(window.location.search).has('create') ? (
+        <LoginButton signInLabel='Sign up' authRedirectOptions={{ prompt: 'create' }} />
+      ) : (
+        <LoginButton />
+      );
     case 'child':
       return (
         <LoginButton>

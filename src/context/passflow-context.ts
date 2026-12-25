@@ -1,6 +1,8 @@
 import type { AppSettings, HostedSessionState, Passflow, PassflowPasswordPolicySettings } from '@passflow/core';
 import { createContext, type Dispatch } from 'react';
 import { handOffScopesUpdate } from '@/utils/hand-off';
+import type { IssuedAddress } from '@/utils/hosted-target';
+import type { InvitationReturn } from '@/utils/invitation-return';
 
 /**
  * What the app that sent the user to the hosted login asked for. `scopes` decide what goes back to it (`openid` gives
@@ -53,7 +55,9 @@ export type HostedPage = {
   /** Forgets a landing the person left. */
   clearLanding: () => void;
   /** Where the server said the sign-in it accepted last ends. In memory only. */
-  issuedAddress: { current: string | undefined };
+  issuedAddress: { current: IssuedAddress | undefined };
+  /** The invitation a redirect start left with, taken at this page load until a finished sign-in uses it. */
+  invitationReturn: { current: InvitationReturn | undefined };
   /** Set while a join reads the session it may have ended: that end opens no sign-in. The object is the read's own. */
   signInHold: { current: object | undefined };
 };

@@ -46,6 +46,7 @@ import {
   withPromptLogin,
 } from '@/utils';
 import { cleanPageAddress, flowAddress, signInAddress } from '@/utils/flow-exit';
+import { plainReturnEnd } from '@/utils/invitation-return';
 import {
   createBrowserHistory,
   createHashHistory,
@@ -169,16 +170,20 @@ const entryOf = (
   });
 };
 
-/** Ends the visit of a person who was signed in already. */
+/** Ends the visit of a person who was signed in already, or whose landing finished here. */
 const FinishSignIn: FC = () => {
   const { ending, retry, finishSignIn } = useSignInEnding();
-  const issuedAddress = useContext(PassflowContext)?.hosted?.issuedAddress;
+  const hosted = useContext(PassflowContext)?.hosted;
   const startedRef = useRef(false);
   useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
-    // The server accepted no request for this session on this page.
-    if (issuedAddress) issuedAddress.current = undefined;
+    // Unless a landing just finished here, the server accepted no request for this session on this page. With PKCE off a
+    // redirect sign-in returns without a landing.
+    if (hosted && hosted.landing.kind !== 'signed-in') {
+      hosted.issuedAddress.current = plainReturnEnd(hosted.invitationReturn.current, hosted.pageSession);
+      hosted.invitationReturn.current = undefined;
+    }
     void finishSignIn();
   }, []);
   return <SignInEndingScreen ending={ending === 'none' ? 'checking' : ending} onRetry={retry} />;

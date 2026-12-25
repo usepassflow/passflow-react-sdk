@@ -112,7 +112,9 @@ test('sign-in required on an app with no sign-in route of its own goes to the ho
   await signedInOnStepUp(page, [signInAgain], { flow: false });
   await loadProtected(page);
 
-  await expect(page).toHaveURL((url) => url.pathname.startsWith('/web') && url.searchParams.get('appId') === appId);
+  await expect(page).toHaveURL(
+    (url) => url.pathname === '/oidc/authorize' && url.searchParams.get('client_id') === appId,
+  );
 });
 
 test('sign-in required in a cookie app with no sign-in route of its own says that the app is not set up', async ({ page }) => {

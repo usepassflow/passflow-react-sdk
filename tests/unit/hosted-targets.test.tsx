@@ -1,13 +1,15 @@
 import { Providers } from '@passflow/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { appId } from '@/components/provider/__tests__/support/federated-harness';
+import { appId, jwt } from '@/components/provider/__tests__/support/federated-harness';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useAuth } from '@/hooks/use-auth';
 import { useFederatedStartPayload } from '@/hooks/use-provider';
 import { useSignInEnding } from '@/hooks/use-sign-in-ending';
 import { hostedEntry } from '@/utils/hosted-entry';
-import { hostedLandingUrl, judgeTarget, type TargetVerdict, withoutOwnRedirect } from '@/utils/hosted-target';
+import {
+  hostedLandingUrl, joinedTenantOf, judgeTarget, type TargetVerdict, withJoinedTenant, withoutOwnRedirect,
+} from '@/utils/hosted-target';
 import { flow } from './support/hosted-flow';
 import { calls, openPage, settings } from './support/hosted-page';
 import { scenario } from './support/hosted-scenarios';
@@ -52,6 +54,50 @@ describe(scenario('Target verdicts'), () => {
     expect(hostedLandingUrl('a+b', target, place)).toBe(
       page + '?appid=a%2Bb&redirectto=' + encodeURIComponent(origin + '/web/x?x=%2F'),
     );
+  });
+});
+
+describe('The joined tenant in the address', () => {
+  it.each([
+    ['https://app.example/in', 'https://app.example/in?joined_tenant_id=t1'],
+    ['https://app.example/in?', 'https://app.example/in?joined_tenant_id=t1'],
+    ['https://app.example/in?a=1', 'https://app.example/in?a=1&joined_tenant_id=t1'],
+    ['https://app.example/in#top', 'https://app.example/in?joined_tenant_id=t1#top'],
+    ['https://app.example/in?a=1#/route?b=2', 'https://app.example/in?a=1&joined_tenant_id=t1#/route?b=2'],
+    ['https://app.example/in#/route?joined_tenant_id=x', 'https://app.example/in?joined_tenant_id=t1#/route?joined_tenant_id=x'],
+    ['https://app.example/in?joined_tenant_id=old', 'https://app.example/in?joined_tenant_id=t1'],
+    [
+      'https://app.example/in?joined_tenant_id=old&a=1&joined%5Ftenant_id=older&b=2',
+      'https://app.example/in?a=1&b=2&joined_tenant_id=t1',
+    ],
+    [
+      'https://app.example/in?q=a%20b+c&r=%zz&&u=x?y&flag&my_joined_tenant_id=1',
+      'https://app.example/in?q=a%20b+c&r=%zz&&u=x?y&flag&my_joined_tenant_id=1&joined_tenant_id=t1',
+    ],
+    ['myapp://joined', 'myapp://joined?joined_tenant_id=t1'],
+    ['myapp:joined?a=1#b', 'myapp:joined?a=1&joined_tenant_id=t1#b'],
+  ])('adds it to %s', (address, expected) => {
+    expect(withJoinedTenant(address, 't1')).toBe(expected);
+  });
+
+  it('encodes the id, and leaves the address alone without one', () => {
+    expect(withJoinedTenant('https://app.example/in', 'a&b #c')).toBe('https://app.example/in?joined_tenant_id=a%26b%20%23c');
+    const address = 'https://app.example/in?joined_tenant_id=old#x';
+    expect(withJoinedTenant(address, undefined)).toBe(address);
+  });
+
+  const tenants = (...ids: string[]) => jwt({ passflow_tm: Object.fromEntries(ids.map((id) => [id, { tenant_id: id, groups: {} }])) });
+  it.each([
+    ['the answer first', tenants('one'), { tenant_id: 'answer' }, 'answer'],
+    ['the only tenant of the invitation', tenants('one'), { hosted_session: true }, 'one'],
+    ['nothing for two tenants', tenants('one', 'two'), {}, undefined],
+    ['the answer for two tenants', tenants('one', 'two'), { tenant_id: 'two' }, 'two'],
+    ['nothing for no tenant', tenants(), {}, undefined],
+    ['nothing without the claim', jwt({}), undefined, undefined],
+    ['nothing for an unreadable token', 'unreadable', undefined, undefined],
+    ['nothing without an invitation', undefined, { tenant_id: 'answer' }, undefined],
+  ])('takes %s', (_name, token, answer, expected) => {
+    expect(joinedTenantOf(token, answer)).toBe(expected);
   });
 });
 
