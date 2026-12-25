@@ -160,12 +160,12 @@ const FINAL_FOR_INVITED_IDS: ReadonlySet<string> = new Set([
   SIGN_IN_REFUSED_ERROR_ID,
 ]);
 
+const invitationEmailMismatchMessage =
+  'This invitation is for another email address. Open your invitation link again and use that address.';
+
 /** A refused invitation in the address. Apart from the table above: the server's own text for these is for operators. */
 const INVITATION_REDIRECT_COPY: ReadonlyMap<string, string> = new Map([
-  [
-    'error.api.invite.email.mismatch',
-    'This invitation is for another email address. Open your invitation link again and use that address.',
-  ],
+  ['error.api.invite.email.mismatch', invitationEmailMismatchMessage],
   ['error.api.invite.archived', invitationLinkErrorMessage],
   ['error.invalid.invite.token.bad.invitee', invitationLinkErrorMessage],
   ['error.api.invite.user.already.has.role', 'You already belong to this workspace. Open the app and sign in there.'],
@@ -261,13 +261,27 @@ const REFUSED_PARENT_COPY: ReadonlyMap<unknown, string> = new Map([
   ['error.auth.flow.parent.completed', 'This sign-in request was already completed. Start again.'],
 ]);
 
-/** A hook's display error: the anti-bot message, a refused parent's copy, the server's message for an allow-listed id, else the operation's fixed copy. */
+/** A passkey sign-up refused because of the typed email address: trying the passkey again cannot help. */
+const PASSKEY_SIGN_UP_EMAIL_COPY: ReadonlyMap<unknown, string> = new Map([
+  ['error.passkey.user.id.is.already.registered', AUTH_ERROR_COPY['sign-up'].password.message],
+  ['error.api.request.body.email.invalid', AUTH_ERROR_COPY['sign-up'].password.message],
+  ['error.api.invite.email.mismatch', invitationEmailMismatchMessage],
+]);
+
+/**
+ * A hook's display error: the anti-bot message, a refused parent's copy, the copy for an email address refused at a
+ * passkey sign-up, the server's message for an allow-listed id, else the operation's fixed copy.
+ */
 export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOperation): AuthUiError => {
   const antiBotMessage = antiBotErrorMessageFrom(error);
   if (antiBotMessage !== null) return { message: antiBotMessage, scope: 'form' };
 
-  const refusedParent = REFUSED_PARENT_COPY.get(readField(readServerError(error), 'id'));
+  const id = readField(readServerError(error), 'id');
+  const refusedParent = REFUSED_PARENT_COPY.get(id);
   if (refusedParent !== undefined) return { message: refusedParent, scope: 'form', startAgain: true };
+
+  const refusedEmail = flow === 'sign-up' && operation === 'passkey' ? PASSKEY_SIGN_UP_EMAIL_COPY.get(id) : undefined;
+  if (refusedEmail !== undefined) return { message: refusedEmail, scope: 'form' };
 
   const message = serverMessageFor(error);
   return message === null ? authErrorFor(flow, operation) : { message, scope: 'form' };

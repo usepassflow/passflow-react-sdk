@@ -31,6 +31,32 @@ describe.each([
   });
 });
 
+describe('a passkey sign-up refused because of the typed email address', () => {
+  it.each([
+    [409, 'error.passkey.user.id.is.already.registered'],
+    [400, 'error.api.request.body.email.invalid'],
+  ])('answers %i %s with the password sign-up copy', (status, id) => {
+    const refused = { id, message: 'Private diagnostics', status };
+    expect(authErrorFrom(refused, 'sign-up', 'passkey')).toEqual({
+      message: "We couldn't create your account. Check the information you entered and try again.",
+      scope: 'form',
+    });
+  });
+
+  it('says that the invitation is for another address', () => {
+    const refused = { id: 'error.api.invite.email.mismatch', message: 'Private diagnostics', status: 400 };
+    expect(authErrorFrom(refused, 'sign-up', 'passkey')).toEqual({
+      message: 'This invitation is for another email address. Open your invitation link again and use that address.',
+      scope: 'form',
+    });
+  });
+
+  it('keeps the passkey copy for any other refusal', () => {
+    const refused = { id: 'error.unknown', message: 'Private diagnostics', status: 500 };
+    expect(authErrorFrom(refused, 'sign-up', 'passkey')).toEqual(authErrorFor('sign-up', 'passkey'));
+  });
+});
+
 describe('an app that takes invited people only', () => {
   const id = 'error.app.registration.by.invitation.only';
   const message = 'You need an invitation to create an account in this app.';

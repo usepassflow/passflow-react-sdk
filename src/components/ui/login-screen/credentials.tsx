@@ -175,9 +175,12 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     setPressedAction('security-key');
     state.onSecurityKey(toCredentials(getValues()));
   };
-  const startPasskey = () => {
+  // Sign-up sends a typed address with the passkey, so it is checked first. An empty field is allowed.
+  const startPasskey = async () => {
+    const values = toCredentials(getValues());
+    if (isNewPassword && values.emailOrUsername && !(await trigger('email_or_username'))) return;
     setPressedAction('passkey');
-    state.onPasskey?.();
+    state.onPasskey?.(values);
   };
   const passkeyAction = state.onPasskey ? (
     <>
@@ -186,7 +189,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         loading={passkeyLoading}
         disabled={(controlsDisabled || noScopeOn) && !passkeyLoading}
         aria-describedby={noScopeDescribedBy}
-        onClick={startPasskey}
+        onClick={() => void startPasskey()}
       />
       {passkeyLoading && state.onCancel ? (
         <Button size='small' variant='link' type='button' onClick={state.onCancel}>

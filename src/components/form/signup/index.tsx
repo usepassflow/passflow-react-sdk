@@ -211,8 +211,10 @@ const SignUpFormScreen: FC<TSignUp> = ({
     return status;
   };
 
-  const submitPasskey = async () => {
+  const submitPasskey = async (values: LoginCredentialsValues) => {
+    const email = values.emailOrUsername.trim();
     const payload = {
+      ...(emailRegex.test(email) ? { email } : {}),
       relying_party_id: relyingPartyId,
       create_tenant: createTenantForNewUser,
       redirect_url: successAuthRedirect ?? '',
@@ -504,8 +506,8 @@ const SignUpFormScreen: FC<TSignUp> = ({
         onPasswordless: (values) => {
           if (beginExplicit()) void handlePasswordless(values);
         },
-        onPasskey: () => {
-          if (beginExplicit()) void submitPasskey();
+        onPasskey: (values) => {
+          if (beginExplicit()) void submitPasskey(values);
         },
         ...(canSignInWithSecurityKey(appSettings, authMethods.passkey) && {
           onSecurityKey: (values: LoginCredentialsValues) => {

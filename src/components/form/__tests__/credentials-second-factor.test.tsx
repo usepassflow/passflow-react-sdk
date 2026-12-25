@@ -89,9 +89,9 @@ type Path = { name: string; submit: () => void; fetch: typeof signIn };
 
 const paths = (): Path[] => [
   { name: 'sign-in with a password', submit: () => credentials().onPassword(values), fetch: signIn },
-  { name: 'sign-in with a passkey', submit: () => credentials().onPasskey?.(), fetch: signIn },
+  { name: 'sign-in with a passkey', submit: () => credentials().onPasskey?.(values), fetch: signIn },
   { name: 'sign-up with a password', submit: () => credentials().onPassword(values), fetch: signUp },
-  { name: 'sign-up with a passkey', submit: () => credentials().onPasskey?.(), fetch: signUp },
+  { name: 'sign-up with a passkey', submit: () => credentials().onPasskey?.(values), fetch: signUp },
 ];
 
 const renderFor = (path: Path) =>
@@ -121,6 +121,15 @@ describe('credential forms and a second factor', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
   }
+
+  it('sign-up with a passkey sends the typed email address', async () => {
+    render(<SignUpForm successAuthRedirect='/dashboard' twoFactorVerifyPath='/web/two-factor-verify' />);
+
+    credentials().onPasskey?.(values);
+
+    await waitFor(() => expect(signUp).toHaveBeenCalledTimes(1));
+    expect(signUp).toHaveBeenCalledWith(expect.objectContaining({ email: values.emailOrUsername }), 'passkey');
+  });
 
   for (const path of paths()) {
     describe(path.name, () => {
