@@ -955,6 +955,8 @@ Since 0.50.0 (with `@passflow/core` 0.47.0 and a Passflow server v0.145.0 or lat
 | `'redirect'` | Every click redirects to Google, and nothing opens when the page opens |
 | `'native-then-redirect'` | A click opens the picker until one click's picker gave no token. Later clicks redirect until the page loads again |
 
+With `'native'`, when the browser has the picker but does not show it, a click does not redirect and the user stays on the form. If the second click should go to Google's page, set `'native-then-redirect'`.
+
 ```tsx
 <PassflowProvider url={url} appId={appId} federatedSignInMode='redirect'>
   {children}
