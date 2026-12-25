@@ -217,12 +217,12 @@ export const Unverified: Story = {
   }),
 };
 
-/** Still unverified, but its redirect address belongs to a known product: a grey label takes that warning's place. */
+/** Still unverified, but its redirect address belongs to a known product: a grey line under the address says so. */
 export const KnownClient: Story = {
   args: story({
     redirectHost: 'notes.acme.example',
     prominentHost: 'redirect',
-    knownAs: 'Acme Notes',
+    knownAs: 'Acme',
   }),
 };
 

@@ -210,10 +210,12 @@ describe('useResetPassword', () => {
     it('reports the password as saved when the user must sign in again, until reset', async () => {
       const result = await refuse('error.reset.password_saved.sign_in_again');
       expect(result.current.isPasswordSaved).toBe(true);
+      expect(result.current.isSignInFromApp).toBe(true);
       expect(result.current.error).toBe(savedText);
 
       act(() => result.current.reset());
       expect(result.current.isPasswordSaved).toBe(false);
+      expect(result.current.isSignInFromApp).toBe(false);
       expect(result.current.isError).toBe(false);
       expect(result.current.error).toBe('');
     });

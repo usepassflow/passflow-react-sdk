@@ -27,6 +27,8 @@ export type UseResetPasswordProps = () => {
    * the text to show.
    */
   isPasswordSaved: boolean;
+  /** With `isPasswordSaved`: the user signs in from the app they came from, so a link to this page's sign-in is wrong. */
+  isSignInFromApp: boolean;
   reset: () => void;
   /** The emailed-code step a password change may answer with. No resend: the reset link is spent. */
   emailCode: UseEmailCodeStep;
@@ -39,6 +41,7 @@ export const useResetPassword: UseResetPasswordProps = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isPasswordSaved, setIsPasswordSaved] = useState(false);
+  const [isSignInFromApp, setIsSignInFromApp] = useState(false);
   const emailCode = useEmailCodeStep();
 
   const fetch = useCallback(
@@ -55,11 +58,13 @@ export const useResetPassword: UseResetPasswordProps = () => {
         if (issuedAddress) issuedAddress.current = { address: answer.redirect_url || redirectOf(resetToken) };
         return !emailCode.enter(answer);
       } catch (e) {
+        const signInFromApp = serverErrorIdFrom(e) === passwordSavedSignInAgainErrorId;
         // The password was saved: nothing failed.
-        if (serverErrorIdFrom(e) !== passwordSavedSignInAgainErrorId) console.error('[passflow] password change failed', e);
+        if (!signInFromApp) console.error('[passflow] password change failed', e);
         setIsError(true);
         setErrorMessage(newPasswordErrorMessage(e));
         setIsPasswordSaved(isPasswordSavedError(e));
+        setIsSignInFromApp(signInFromApp);
         return false;
       } finally {
         setIsLoading(false);
@@ -73,7 +78,8 @@ export const useResetPassword: UseResetPasswordProps = () => {
     setErrorMessage('');
     setIsLoading(false);
     setIsPasswordSaved(false);
+    setIsSignInFromApp(false);
   };
 
-  return { fetch, isLoading, isError, error: errorMessage, isPasswordSaved, reset, emailCode } as const;
+  return { fetch, isLoading, isError, error: errorMessage, isPasswordSaved, isSignInFromApp, reset, emailCode } as const;
 };

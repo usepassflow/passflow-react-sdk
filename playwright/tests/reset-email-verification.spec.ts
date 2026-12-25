@@ -96,6 +96,7 @@ test('REQ-17 password/change 429 says the password was saved and to try again la
   };
   await expect.poll(() => hasVisibleText(/password.*(saved|changed)/i)).toBe(true);
   await expect.poll(() => hasVisibleText(/(?:try|wait).*(?:again|later|minutes)/i)).toBe(true);
+  await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeVisible();
   await expect(page.getByText(raw, { exact: true })).toHaveCount(0);
   expect(page.url()).not.toContain(successUrl);
 });
@@ -151,6 +152,7 @@ test.describe('a 403 after the new password was sent', () => {
     await expect(page.getByRole('heading', { name: 'Password saved', exact: true })).toBeVisible();
     await expect(page.getByText(savedText, { exact: true })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('button')).toHaveCount(0);
     await expect(page.locator('input[type="password"], #password')).toHaveCount(0);
     await expect(page.getByText(raw)).toHaveCount(0);
     await expect(page).toHaveURL((url) => url.pathname === '/web/password/reset');

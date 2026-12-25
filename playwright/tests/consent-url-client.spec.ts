@@ -131,7 +131,7 @@ test('an unverified client under every warning: literal text, a prominent host, 
 
 for (const known of [true, false]) {
   const outcome = known
-    ? 'a known client is named in grey after its warnings and stays unverified'
+    ? 'the owner of a known address is named in grey under it, and the client stays unverified'
     : 'a client without a known name keeps the unverified warning and gets no label';
 
   test(outcome, async ({ page }) => {
@@ -172,17 +172,17 @@ for (const known of [true, false]) {
     const redirect = page.getByTestId('consent-redirect-host');
     if (!known) {
       await expect(label).toHaveCount(0);
-      await expect(page.getByText('Known client')).toHaveCount(0);
+      await expect(page.getByText('belongs to')).toHaveCount(0);
       await expectStacked([host, ...warnings, redirect]);
       return;
     }
 
-    await expect(label).toHaveText(`Known client: ${name}`);
+    await expect(label).toHaveText(`This address belongs to ${name}`);
     await expect(page.getByTestId('consent-warning-unverified_client')).toHaveCount(0);
     await expect(page.locator('[data-injected]')).toHaveCount(0);
     expect(await page.evaluate(() => 'injected' in window)).toBe(false);
-    await expect(page.getByRole('alert').filter({ hasText: 'Known client' })).toHaveCount(0);
-    await expectStacked([host, ...warnings, label, redirect]);
+    await expect(page.getByRole('alert').filter({ hasText: 'belongs to' })).toHaveCount(0);
+    await expectStacked([host, ...warnings, redirect, label]);
 
     const { text, grey } = await label.evaluate((element) => {
       const probe = document.createElement('span');
@@ -201,9 +201,16 @@ for (const known of [true, false]) {
   });
 }
 
-test('the known client story shows the label, not the verified badge', async ({ page }) => {
+test('without an address on the screen, the owner line says which address it means', async ({ page }) => {
+  await page.route('**/oidc/requests/abc', (route) => route.fulfill({ json: { ...consentRequest, known_as: 'Acme' } }));
+  await openStory(page, 'flows-consentflow--default', '&consent_challenge_id=abc');
+  await expect(page.getByTestId('consent-known-client')).toHaveText('Callback address belongs to Acme');
+  await expect(page.getByTestId('consent-redirect-host')).toHaveCount(0);
+});
+
+test('the known client story names the owner of the address, with no verified badge', async ({ page }) => {
   await openStory(page, 'components-loginscreen-consent-client--known-client');
-  await expect(page.getByTestId('consent-known-client')).toHaveText(/^Known client: \S/);
+  await expect(page.getByTestId('consent-known-client')).toHaveText('This address belongs to Acme');
   await expect(page.getByTestId('consent-verified')).toHaveCount(0);
   await expect(page.getByTestId(/^consent-warning-/)).toHaveCount(0);
   await expectAccessible(page);
