@@ -4,7 +4,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ## [0.63.0] - 2026-12-26
 
-Needs the same `@passflow/core` and server as 0.62.0. The email address of a passkey sign-up needs a Passflow server later than v0.182.2 (version to be filled in at release). An older server ignores the address without an error, and the account has no email, as before.
+Needs the same `@passflow/core` and server as 0.62.0. The email address of a passkey sign-up needs Passflow server v0.183.0 or later. An older server ignores the address without an error, and the account has no email, as before.
 
 ### Fixed
 
