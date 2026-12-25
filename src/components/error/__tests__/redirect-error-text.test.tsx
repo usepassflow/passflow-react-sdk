@@ -20,6 +20,7 @@ const messages = [
   ['error.challenge.app_mismatch', 'This sign-in belongs to another app. Start again from the app you want to use.'],
   ['error.email.verification.required', 'Verify your email address first, then sign in.'],
   ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
+  ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
   ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator."],
   ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
   [

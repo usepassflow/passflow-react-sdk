@@ -159,6 +159,7 @@ for (const [error, text] of [
   ['error.api.invite.email.mismatch', 'This invitation is for another email address. Open your invitation link again and use that address.'],
   ['error.token.invalid.error', 'This invitation link is invalid or has expired.'],
   ['error.api.invite.archived', 'This invitation link is invalid or has expired.'],
+  ['error.api.invite.expired', 'This invitation has expired. Ask for a new one.'],
 ] as const) {
   test(`a refused invitation shows its own reason: ${error}`, async ({ page }) => {
     const { state } = await open(page, true);

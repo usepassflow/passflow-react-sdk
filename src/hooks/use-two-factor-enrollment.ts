@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { PassflowContext } from '@/context';
 import {
   enrollmentFailureFrom,
+  invitationErrorMessageFrom,
   serverErrorStatusFrom,
   twoFactorRateLimitedMessage,
   twoFactorSendFailedMessage,
@@ -129,7 +130,7 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
     } else if (failure === 'send_failed') {
       stay(twoFactorSendFailedMessage);
     } else {
-      stay(twoFactorTryAgainMessage);
+      stay(invitationErrorMessageFrom(error) ?? twoFactorTryAgainMessage);
     }
   };
 

@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { expectSignedIn, tokens } from './email-verification.helpers';
+import { errorBody, expectSignedIn, tokens } from './email-verification.helpers';
 import {
   corsHeaders,
   factorChallenge,
@@ -160,6 +160,20 @@ for (const [id, copy, role] of [
     await expect(screen(page, 'ended')).toHaveCount(0);
   });
 }
+
+test('an invitation refused once the code is sent shows the fixed text, never the server text', async ({ page }) => {
+  const serverText = 'Your invitation is no longer valid.';
+  await enrollment(page);
+  await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(emailChallenge())));
+  await onFactorPost(page, factorPaths.passkey, (route) =>
+    respond(route, { status: 400, json: errorBody('error.api.invite.archived', serverText, 400, factorPaths.passkey) }),
+  );
+  await signInToFactor(page);
+  await code(page).fill('123456');
+
+  await expect(screen(page, 'sent-code').getByRole('alert')).toHaveText('This invitation link is invalid or has expired.');
+  await expect(page.getByText(serverText)).toHaveCount(0);
+});
 
 test.describe('resend', () => {
   test.beforeEach(async ({ page }) => {
