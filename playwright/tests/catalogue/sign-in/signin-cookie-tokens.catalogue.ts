@@ -43,7 +43,7 @@ catalogueEntry({
       },
     },
     account:
-      'the server is newer than v0.181.6: it sends token_delivery in the app settings and keeps the refresh token out of the answer',
+      'the server is newer than v0.181.8: it sends token_delivery in the app settings and keeps the refresh token out of the answer',
   },
   mocksFrom: ['cookie-app.helpers.ts', 'federated-return-exchange.spec.ts'],
   mocks: async (page, config) => {

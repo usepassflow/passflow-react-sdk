@@ -313,7 +313,7 @@ export async function devicePage(
     (url) => url.pathname === '/oidc/device/info',
     (route) => {
       if (new URL(route.request().url()).searchParams.get('user_code') !== DEVICE_CODE) {
-        return route.fulfill({ status: 404, json: {} });
+        return route.fulfill({ status: 404, json: { error: 'invalid_request', reason: 'unknown_user_code' } });
       }
       return route.fulfill({
         json: {
@@ -348,9 +348,9 @@ export const HOSTED_SESSION_PROPS = {
   PassflowFlow: { pathPrefix: mount, federatedDisplayMode: 'redirect', federatedLanding: 'login-page' },
 };
 
-/** Every hosted session flow needs this of the server. The login page of v0.181.6 still keeps tokens in the tab. */
+/** Every hosted session flow needs this of the server. The login page of v0.181.8 still keeps tokens in the tab. */
 export const HOSTED_SESSION_SERVER =
-  'the server is newer than v0.181.6: it answers POST /auth/session/info, and its login page sets hostedSession';
+  'the server is newer than v0.181.8: it answers POST /auth/session/info, and its login page sets hostedSession';
 
 /**
  * The hosted login page with its cookie session: `mockHosted`, with `/app/settings` served from the config. `account` is
