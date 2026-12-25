@@ -6,7 +6,8 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ### Added
 
-- **The hosted invitation page and the consent screen say which account is signed in,** by a masked address such as `m***@example.com`. It needs a server that sends `account_hint` with the session and the consent request. Without it, both screens stay as they were. When another person signs in in another tab, the invitation page names nobody.
+- **The hosted invitation page and the consent screen say which account is signed in,** in full: the email, else the username, the phone or the name. It needs a server that sends `account` with the session and the consent request. Without it, both screens stay as they were. When another person signs in in another tab, the invitation page names nobody.
+- **Outside the hosted login page, the invitation page also names an account that has no email,** by the username, phone or name in its ID token. Before, it said only "You're already signed in."
 
 ### Fixed
 

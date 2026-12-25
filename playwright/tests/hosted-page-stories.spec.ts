@@ -97,12 +97,41 @@ for (const [name, slug] of [
   });
 }
 
-test('LoginScreen · InvitationAccountHint · names the account by its masked address', async ({ page }) => {
-  const story = await openStory(page, 'invitation-account-hint');
-  await expect(story.getByText("You're signed in as m***@example.com.", { exact: true })).toBeVisible();
+test('LoginScreen · InvitationAccount · names the account', async ({ page }) => {
+  const story = await openStory(page, 'invitation-account');
+  await expect(story.getByText("You're signed in as maria@example.com.", { exact: true })).toBeVisible();
   await expect(story.getByText('Continue with this account, or switch accounts?', { exact: true })).toBeVisible();
   await expectAccessible(page);
 });
+
+for (const [name, slug, box, sentence] of [
+  ['InvitationLongAccount', 'invitation-long-account', '.passflow-form-container', (account: string) => `You're signed in as ${account}.`],
+  ['ConsentLongAccount', 'consent-long-account', '.passflow-form-main-container', (account: string) => `Signed in as ${account}`],
+] as const) {
+  for (const width of [320, 1280]) {
+    test(`LoginScreen · ${name} · wraps the whole account at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const story = await openStory(page, slug);
+      const account = `${'maximilian'.repeat(8)}longname@example.com`;
+      await expect(story.getByText(sentence(account), { exact: true })).toBeVisible();
+
+      // The screen clips what is too wide, so the drawn lines are measured too, not only the page.
+      const fits = await story.getByText(account, { exact: true }).evaluate((element, selector) => {
+        const outer = element.closest(selector)?.getBoundingClientRect();
+        const wrapper = element.closest('#passflow-wrapper');
+        if (!outer || !wrapper) throw new Error('expected the screen around the account');
+        return {
+          lines: [...element.getClientRects()].every(({ left, right }) => left >= outer.left && right <= outer.right),
+          box: outer.left >= 0 && outer.right <= window.innerWidth,
+          screen: wrapper.scrollWidth <= wrapper.clientWidth,
+          page: document.documentElement.scrollWidth <= window.innerWidth,
+        };
+      }, box);
+      expect(fits).toEqual({ lines: true, box: true, screen: true, page: true });
+      await expectAccessible(page);
+    });
+  }
+}
 
 // REQ-stories
 test('LoginScreen · UrlErrorOnForm · keeps the form usable', async ({ page }) => {

@@ -28,7 +28,7 @@ export const LoginInvitation: FC<LoginInvitationState> = ({
         </p>
       ) : null}
       {withoutIdentity || personChanged ? null : (
-        <p className='passflow-login-screen-text passflow-login-screen-centered-text'>
+        <p className='passflow-login-screen-text passflow-login-screen-centered-text passflow-login-screen-identity'>
           {identity ? (
             <>
               You&apos;re signed in as <strong className='passflow-login-screen-app-name'>{identity}</strong>.

@@ -1,4 +1,5 @@
-import type { HostedSession, HostedSessionInfo } from '@passflow/core';
+import type { HostedSession, Token } from '@passflow/core';
+import { isText } from './is-text';
 
 export const personChangedMessage = 'Your sign-in changed or could not be checked. Reopen this page.';
 
@@ -12,6 +13,6 @@ export const checkPerson = async (
   return state.status === 'signed-in' && state.session.sub === shownTo ? 'same' : 'changed';
 };
 
-/** The account's masked address, when the server sends one. Delete once core's `HostedSessionInfo` has `accountHint`. */
-export const accountHintOf = (session: HostedSessionInfo & { accountHint?: string }): string | undefined =>
-  session.accountHint || undefined;
+/** The account an ID token names, in the server's order. Core's type leaves out `name`. */
+export const accountOfIdToken = (token: (Token & { name?: string }) | undefined): string | undefined =>
+  [token?.email, token?.preferred_username, token?.phone_number, token?.name].find(isText);

@@ -680,9 +680,17 @@ export const InvitationWithoutIdentity: Story = {
   args: story({ ...invitationState, identity: undefined, withoutIdentity: true }, invitationChrome),
 };
 
-/** The session names its person by an address the server masked. */
-export const InvitationAccountHint: Story = {
-  args: story({ ...invitationState, identity: 'm***@example.com' }, invitationChrome),
+// 100 characters with no place to break.
+const longAccount = `${'maximilian'.repeat(8)}longname@example.com`;
+
+/** The session names its person. */
+export const InvitationAccount: Story = {
+  args: story({ ...invitationState, identity: 'maria@example.com' }, invitationChrome),
+};
+
+/** A long account wraps inside the card, whole. */
+export const InvitationLongAccount: Story = {
+  args: story({ ...invitationState, identity: longAccount }, invitationChrome),
 };
 
 export const InvitationAccepting: Story = {
@@ -1104,9 +1112,14 @@ export const ConsentDefault: Story = {
   args: story(consent(), consentChrome),
 };
 
-/** The server names the signed-in account by a masked address. */
-export const ConsentAccountHint: Story = {
-  args: story(consent(), { ...consentChrome, account: { prompt: 'Signed in as', hint: 'm***@example.com' } }),
+/** The server names the signed-in account. */
+export const ConsentAccount: Story = {
+  args: story(consent(), { ...consentChrome, account: { prompt: 'Signed in as', hint: 'maria@example.com' } }),
+};
+
+/** A long account wraps under the subtitle, whole. */
+export const ConsentLongAccount: Story = {
+  args: story(consent(), { ...consentChrome, account: { prompt: 'Signed in as', hint: longAccount } }),
 };
 
 export const ConsentScopeSwitchedOff: Story = {

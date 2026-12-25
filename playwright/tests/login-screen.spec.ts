@@ -668,9 +668,9 @@ test.describe('Consent screen', () => {
   });
 
   test('names the signed-in account above the permissions', async ({ page }) => {
-    await openStory(page, 'components-loginscreen--consent-account-hint');
+    await openStory(page, 'components-loginscreen--consent-account');
 
-    const account = page.getByText('Signed in as m***@example.com', { exact: true });
+    const account = page.getByText('Signed in as maria@example.com', { exact: true });
     await expect(account).toBeVisible();
     const accountBox = await account.boundingBox();
     const formBox = await page.getByTestId('consent-screen').boundingBox();

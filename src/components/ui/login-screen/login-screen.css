@@ -254,6 +254,12 @@
   text-align: center;
 }
 
+/* Who is signed in, in the invitation's card. A long account wraps instead of widening the line. */
+.passflow-login-screen-identity {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .passflow-login-screen-hint {
   color: var(--passflow-secondary-text-color);
   font-size: var(--passflow-caption);
@@ -267,7 +273,7 @@
   position: absolute;
 }
 
-/* The account a step is for: a line of the heading, under the subtitle. A long masked address wraps. */
+/* The account a step is for: a line of the heading, under the subtitle. A long one wraps. */
 .passflow-form-account {
   max-width: 100%;
   margin: 0;
