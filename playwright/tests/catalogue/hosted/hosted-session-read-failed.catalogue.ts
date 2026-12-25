@@ -18,7 +18,7 @@ catalogueEntry({
   family: 'hosted',
   description:
     'The server fails while the page checks the session. The page shows the message with Try again and no form, because nobody knows yet whether the person is signed in.',
-  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#how-it-works',
+  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#a-session-the-page-could-not-read',
   config: {
     props: HOSTED_SESSION_PROPS,
     url: '<server>/web/signin?appid=<app-id>',

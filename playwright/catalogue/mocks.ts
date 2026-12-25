@@ -348,9 +348,9 @@ export const HOSTED_SESSION_PROPS = {
   PassflowFlow: { pathPrefix: mount, federatedDisplayMode: 'redirect', federatedLanding: 'login-page' },
 };
 
-/** Every hosted session flow needs this of the server. The login page of v0.181.8 still keeps tokens in the tab. */
+/** Every hosted session flow needs this of the server. Before v0.182.0 the login page kept tokens in the tab. */
 export const HOSTED_SESSION_SERVER =
-  'the server is newer than v0.181.8: it answers POST /auth/session/info, and its login page sets hostedSession';
+  'the server is v0.182.0 or later: it answers POST /auth/session/info, and its login page sets hostedSession';
 
 /**
  * The hosted login page with its cookie session: `mockHosted`, with `/app/settings` served from the config. `account` is
