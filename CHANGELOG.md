@@ -11,6 +11,7 @@ Needs the same `@passflow/core` and server as 0.62.0. The email address of a pas
 - **"Sign Up with a Passkey" sends the email address typed in the form,** so the new account has it. An app that requires a proven email asks for the emailed code after the passkey, as after a password sign-up; on other apps the address stays unverified. Before, the address was dropped and the account had no email. An address that is not valid is now reported under the field before the passkey prompt opens. With an empty field nothing changes.
 - **"Invalid email" also appears when a link of the sign-in or sign-up form is dragged and dropped** right after the address was typed. Before, it waited for the next click.
 - **An invitation that the server refuses during the second factor ends that sign-in on every second-factor screen:** the screen says why and has one button, "Sign in", to the sign-in form without the invitation. Before, the person stayed on a screen where no code could work. The `onEnded` callback of the second-factor forms is also called with the new type `invitation_refused`, and gets the text for the user as its second argument. If your handler names its parameter type, add the new value. An exhaustive `switch` over `errorDetails.type` needs it too.
+- **A broken or cut-off invitation link is named on the sign-in and sign-up forms, whatever the method:** "This invitation link is invalid or has expired." Before, the form showed its general error, such as "We couldn't create your account."
 
 ## [0.62.3] - 2026-12-26
 

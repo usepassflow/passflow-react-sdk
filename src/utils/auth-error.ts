@@ -177,7 +177,9 @@ const INVITATION_COPY: ReadonlyMap<unknown, string> = new Map([
 ]);
 
 /** The server sends these for any token: they mean the invitation only when the sign-in started from one. */
-const TOKEN_ERROR_IDS: ReadonlySet<string> = new Set(['error.api.token.parse.error', 'error.token.invalid.error']);
+const TOKEN_ERROR_IDS: ReadonlySet<unknown> = new Set(['error.api.token.parse.error', 'error.token.invalid.error']);
+
+const isBrokenInvitation = (id: unknown, isInvited: boolean): boolean => isInvited && TOKEN_ERROR_IDS.has(id);
 
 /** The app's settings refuse the request: only its administrator can help, so no retry is offered beside this. */
 export const setupErrorMessage = 'This app is not set up correctly. Contact its administrator.';
@@ -282,13 +284,15 @@ const PASSKEY_SIGN_UP_EMAIL_COPY: ReadonlyMap<unknown, string> = new Map([
 /**
  * A hook's display error: the anti-bot message, a refused parent's copy, the copy for an email address refused at a
  * passkey sign-up, the SDK's copy for a refused invitation, the server's message for an allow-listed id, else the
- * operation's fixed copy.
+ * operation's fixed copy. `isInvited`: the refused request carried an invitation.
  */
-export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOperation): AuthUiError => {
+export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOperation, isInvited = false): AuthUiError => {
   const antiBotMessage = antiBotErrorMessageFrom(error);
   if (antiBotMessage !== null) return { message: antiBotMessage, scope: 'form' };
 
   const id = readField(readServerError(error), 'id');
+  if (isBrokenInvitation(id, isInvited)) return { message: invitationLinkErrorMessage, scope: 'form' };
+
   const refusedParent = REFUSED_PARENT_COPY.get(id);
   if (refusedParent !== undefined) return { message: refusedParent, scope: 'form', startAgain: true };
 
@@ -309,7 +313,7 @@ export const authRedirectErrorFrom = (error: string, isInvited = false): string 
   if (own && isInvited && !FINAL_FOR_INVITED_IDS.has(error)) return `${own} ${openInvitationAgainMessage}`;
   const known = serverMessageFor({ id: error }) ?? own;
   if (known || !isInvited) return known ?? authRedirectErrorMessage;
-  return TOKEN_ERROR_IDS.has(error) ? invitationLinkErrorMessage : invitationNotJoinedMessage;
+  return isBrokenInvitation(error, isInvited) ? invitationLinkErrorMessage : invitationNotJoinedMessage;
 };
 
 export const invitationJoinErrorMessage = "We couldn't accept this invitation. Try again.";

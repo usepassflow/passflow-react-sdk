@@ -88,6 +88,29 @@ describe('useSignUp', () => {
     expect(result.current.error).toEqual({ message: SERVICE_UNAVAILABLE_MESSAGE, scope: 'form' });
   });
 
+  describe.each(['error.api.token.parse.error', 'error.token.invalid.error'])('%s', (id) => {
+    it.each([
+      ['password', 'signUp'],
+      ['passkey', 'passkeyRegister'],
+      ['security-key', 'securityKeyRegister'],
+      ['passwordless', 'passwordlessSignIn'],
+    ] as const)('names the invitation on a %s request that carried one, and only then', async (type, method) => {
+      mockPassflow[method].mockRejectedValue({ id, message: 'Operator detail', status: 400 });
+      const { result } = renderHook(() => useSignUp());
+      const payload = { email: 'test@example.com', password: 'test-secret' };
+
+      await act(async () => {
+        await result.current.fetch({ ...payload, invite_token: 'broken' }, type);
+      });
+      expect(result.current.error).toEqual({ message: 'This invitation link is invalid or has expired.', scope: 'form' });
+
+      await act(async () => {
+        await result.current.fetch(payload, type);
+      });
+      expect(result.current.error).toEqual(authErrorFor('sign-up', type));
+    });
+  });
+
   it('REQ-13 clears readError synchronously after a successful request', async () => {
     mockPassflow.signUp.mockRejectedValueOnce(new Error('failure')).mockResolvedValueOnce(undefined);
     const { result } = renderHook(() => useSignUp());

@@ -128,7 +128,7 @@ export const useSignUp: UseSignUpProps = () => {
       } catch (error) {
         console.error(`[passflow] ${type} sign-up failed`, error);
         setIsError(true);
-        setError(authErrorFrom(error, 'sign-up', type));
+        setError(authErrorFrom(error, 'sign-up', type, Boolean(payload.invite_token)));
         cleanup();
         return false;
       } finally {

@@ -45,8 +45,8 @@ export const setupEmailFlow = async (page: Page) => {
 export type CredentialFlow = 'signup' | 'signin';
 export const endpointFor = (flow: CredentialFlow) => flow === 'signup' ? '/auth/register' : '/auth/login';
 
-export const submitCredentials = async (page: Page, flow: CredentialFlow) => {
-  await page.goto(`${appOrigin}/web/${flow}`);
+export const submitCredentials = async (page: Page, flow: CredentialFlow, search = '') => {
+  await page.goto(`${appOrigin}/web/${flow}${search}`);
   await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: flow === 'signup' ? 'Sign Up' : 'Sign In', exact: true }).click();
