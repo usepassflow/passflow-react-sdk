@@ -151,6 +151,7 @@ test.describe('a 403 after the new password was sent', () => {
 
     await expect(page.getByRole('heading', { name: 'Password saved', exact: true })).toBeVisible();
     await expect(page.getByText(savedText, { exact: true })).toBeVisible();
+    await expect(page.locator('.passflow-login-screen-success')).toHaveText(savedText);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.getByRole('button')).toHaveCount(0);
     await expect(page.locator('input[type="password"], #password')).toHaveCount(0);

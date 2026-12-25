@@ -206,6 +206,10 @@ test('without an address on the screen, the owner line says which address it mea
   await openStory(page, 'flows-consentflow--default', '&consent_challenge_id=abc');
   await expect(page.getByTestId('consent-known-client')).toHaveText('Callback address belongs to Acme');
   await expect(page.getByTestId('consent-redirect-host')).toHaveCount(0);
+
+  await openStory(page, 'components-loginscreen-consent-client--known-client-without-address');
+  await expect(page.getByTestId('consent-known-client')).toHaveText('Callback address belongs to Acme');
+  await expectAccessible(page);
 });
 
 test('the known client story names the owner of the address, with no verified badge', async ({ page }) => {

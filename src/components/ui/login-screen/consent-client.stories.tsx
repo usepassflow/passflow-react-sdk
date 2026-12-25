@@ -226,6 +226,11 @@ export const KnownClient: Story = {
   }),
 };
 
+/** No address shows, so the line names the callback address itself. */
+export const KnownClientWithoutAddress: Story = {
+  args: story({ knownAs: 'Acme' }),
+};
+
 /** A client with no host of its own: the redirect host identifies it. */
 export const UnverifiedDynamic: Story = {
   args: story({
