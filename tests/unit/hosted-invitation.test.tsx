@@ -33,7 +33,7 @@ describe(scenario('Same person before writing') + ' an invitation acceptance', (
     const answers = { same: person(), changed: person('other'), failed: failure(500), ended: signedOut };
     await act(async () => { read.resolve(answers[reason]); });
     if (reason === 'same') {
-      await waitFor(() => expect(net.forwards).toEqual([destination]));
+      await waitFor(() => expect(net.forwards).toEqual([destination + '&joined_tenant_id=team']));
       expect(calls(net, join)).toHaveLength(1);
       expect(calls(net, join)[0]?.body.invite_token).toBe(token);
       return;

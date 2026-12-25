@@ -1,6 +1,8 @@
 import type { HostedSession, HostedSessionState, Passflow } from '@passflow/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { HostedLanding, HostedPage } from '@/context';
+import type { IssuedAddress } from '@/utils/hosted-target';
+import { clearInvitationReturn, readInvitationReturn } from '@/utils/invitation-return';
 
 type UseHostedPageInput = {
   /** The provider's `hostedSession`, read once. */
@@ -25,7 +27,12 @@ export const useHostedPage = ({
   clearLanding,
 }: UseHostedPageInput): HostedPage | undefined => {
   const [pageSession, setPageSession] = useState<HostedSessionState>({ status: 'loading' });
-  const issuedAddress = useRef<string | undefined>(undefined);
+  const issuedAddress = useRef<IssuedAddress | undefined>(undefined);
+  // Read in the first render: the sign-in form's error text needs it there. Every page load then forgets it in the storage.
+  const [invitationReturn] = useState(() => ({ current: reads ? readInvitationReturn() : undefined }));
+  useEffect(() => {
+    if (reads) clearInvitationReturn();
+  }, [reads]);
   const signInHold = useRef<object | undefined>(undefined);
   const current = useRef(passflow);
   current.current = passflow;
@@ -60,8 +67,16 @@ export const useHostedPage = ({
   return useMemo(
     () =>
       enabled
-        ? { pageSession: reads ? pageSession : undefined, landing, retry, clearLanding, issuedAddress, signInHold }
+        ? {
+            pageSession: reads ? pageSession : undefined,
+            landing,
+            retry,
+            clearLanding,
+            issuedAddress,
+            invitationReturn,
+            signInHold,
+          }
         : undefined,
-    [enabled, reads, pageSession, landing, retry, clearLanding],
+    [enabled, reads, pageSession, landing, retry, clearLanding, invitationReturn],
   );
 };

@@ -215,7 +215,8 @@ test.describe('invitation join flow', () => {
 
     expect((await join).postDataJSON()).toMatchObject({ invite_token: VALID_INVITE_TOKEN, code_challenge: expect.any(String) });
     expect((await exchange).postDataJSON()).toMatchObject({ authz_code: 'join-code' });
-    await expect(page).toHaveURL(/^https:\/\/jwt\.io\//);
+    // Only the hosted login names the joined tenant: an app's own form adds nothing.
+    await expect(page).toHaveURL('https://jwt.io/');
     await expect(page.getByRole('heading', { name: 'Invitation redirect' })).toBeVisible();
   });
 

@@ -75,18 +75,24 @@ import '@/styles/index.css';
 export { readParentChallengeIdFromURL };
 
 /** A hosted sign-in return this tab refused, such as one whose state is not its sign-in. */
-const SignInReturnFailed: FC<{ onSignInAgain: () => void }> = ({ onSignInAgain }) => (
-  <LoginScreen
-    chrome={{ ...useLoginChrome(), title: 'We could not sign you in' }}
-    state={{
-      kind: 'status',
-      tone: 'error',
-      message: passwordlessSignInFailedMessage,
-      testId: 'sign-in-return-failed',
-      primaryAction: { label: 'Sign in again', onClick: onSignInAgain },
-    }}
-  />
-);
+const SignInReturnFailed: FC<{ signInAgain: () => Promise<void> }> = ({ signInAgain }) => {
+  const chrome = useLoginChrome();
+  const [setupMessage, setSetupMessage] = useState<string | null>(null);
+  // Any failure but a setup error is reported only by core's Error event.
+  const handleSignInAgain = () => void signInAgain().catch((error) => setSetupMessage(setupErrorMessageFrom(error)));
+  return (
+    <LoginScreen
+      chrome={{ ...chrome, title: 'We could not sign you in' }}
+      state={{
+        kind: 'status',
+        tone: 'error',
+        message: setupMessage ?? passwordlessSignInFailedMessage,
+        testId: 'sign-in-return-failed',
+        primaryAction: setupMessage === null ? { label: 'Sign in again', onClick: handleSignInAgain } : undefined,
+      }}
+    />
+  );
+};
 
 /** A parent's answer that could not be followed: the page shows this instead of a form or a status. */
 const AnswerRefused: FC = () => (
@@ -169,8 +175,8 @@ type PassflowProviderProps = PassflowConfig & {
    * challenge's level and age, and it comes back to
    * `upgrade.stepUpRedirectUrl` (default: the origin root, as for sign-in).
    * The user repeats the action after coming back; nothing is sent again.
-   * An app whose hosted sign-in cannot ask for a level (PKCE off) gets
-   * "Verification is unavailable" instead.
+   * When the hosted sign-in cannot start, the dialog says "Verification is
+   * unavailable" instead.
    *
    * The global `window.fetch` patch is a separate, explicit act
    * (`upgrade={{ interceptFetch: true }}`) and stays off by default.
@@ -1002,7 +1008,7 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current:
  * A PKCE federated landing (`?code=&user_state=`) is taken here too, from an
  * effect: the instance is built during render, and StrictMode throws one away
  * without running its effects, so core must not take the landing in its
- * constructor. So is the landing of a hosted sign-in in SDK mode (`?code=&state=`,
+ * constructor. So is the landing of a hosted sign-in (`?code=&state=`,
  * started by `authRedirect()` in this tab), which core takes after the federated
  * one. Taking either can end in that same 2FA navigation; returned is how it
  * ended otherwise, and a refused landing is `'failed'`. `exchangeRef` is true
@@ -1034,6 +1040,8 @@ const useSecondFactorLanding = (
   // Set on a page that judges the hosted session itself.
   landing: HostedLanding,
   setLanding: ((landing: HostedLanding) => void) | undefined,
+  // Called when the server accepted the landing's sign-in, before anything it still owes.
+  onAccepted: () => void,
   exchangeRef: { current: boolean },
 ): {
   federatedLandingOutcome?: FederatedLandingOutcome;
@@ -1088,12 +1096,14 @@ const useSecondFactorLanding = (
         if (eventType === PassflowEvent.TwoFactorRequired) {
           passflow.unsubscribe(subscriber);
           exchangeRef.current = false;
+          onAccepted();
           setPending(true);
         } else if (eventType === PassflowEvent.EmailVerificationRequired) {
           const challengeId = (payload as PassflowEventPayload[PassflowEvent.EmailVerificationRequired] | undefined)
             ?.challengeId;
           if (!challengeId) return;
           passflow.unsubscribe(subscriber);
+          onAccepted();
           setLanding?.({ kind: 'email-code', challengeId });
         } else if (eventType === PassflowEvent.Error) {
           const operation = (payload as ErrorPayload | undefined)?.operation;
@@ -1119,6 +1129,7 @@ const useSecondFactorLanding = (
             return;
           }
           if (signIn.provider) recordLastSignInMethod(landingAppId, lastSignInMethodOf(signIn.provider));
+          onAccepted();
           if (setLanding) setLanding({ kind: 'signed-in' });
           else setFederatedLandingOutcome('signed-in');
         }
@@ -1462,6 +1473,12 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const resolvedTwoFactorVerifyPath = flowTwoFactorVerifyPath ?? twoFactorVerifyPath ?? routes.two_factor_verify.path;
   const [flowSignInPath, setFlowSignInPath] = useState<string | null>(null);
   useLastSignInRecorder(passflow, appIdRef);
+  const keepInvitationReturn = () => {
+    if (!hosted) return;
+    hosted.issuedAddress.current = hosted.invitationReturn.current;
+    hosted.invitationReturn.current = undefined;
+  };
+
   const { federatedLandingOutcome, federatedLandingError, clearLandingOutcome, signInReturnFailed } = useSecondFactorLanding(
     landedWithTwoFactorToken,
     passflow,
@@ -1474,6 +1491,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     state.appId,
     landing,
     judgesSession ? setLanding : undefined,
+    keepInvitationReturn,
     landingExchangeRef,
   );
 
@@ -1572,7 +1590,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
               backend={backend}
             >
               {signInReturnFailed ? (
-                <SignInReturnFailed onSignInAgain={() => void startHostedSignIn(passflow).catch(() => undefined)} />
+                <SignInReturnFailed signInAgain={() => startHostedSignIn(passflow)} />
               ) : answerRefused ? (
                 <AnswerRefused />
               ) : (exchangeState === 'unsatisfiable' || exchangeState === 'rate_limited') && stepUpFailure ? (

@@ -7,7 +7,16 @@ import {
 } from '../../../catalogue/mocks';
 import { catalogueEntry } from '../../../catalogue/runner';
 import { expect } from '../../../fixture';
-import { address, checkPath, expectDestination, foreign, type HostedServer, invite, joinPath } from '../../hosted-page.helpers';
+import {
+  address,
+  checkPath,
+  expectDestination,
+  foreign,
+  type HostedServer,
+  invite,
+  joined,
+  joinPath,
+} from '../../hosted-page.helpers';
 
 const token = invite(foreign);
 let server: HostedServer;
@@ -18,7 +27,7 @@ catalogueEntry({
   surface: 'hosted',
   family: 'hosted',
   description:
-    'A signed-in person opens an invitation link. The page names the tenant and waits for Accept invitation. After the join the server checks the address in the invitation, and the browser goes to the app.',
+    'A signed-in person opens an invitation link. The page names the tenant and waits for Accept invitation. After the join the server checks the address in the invitation, and the browser goes to the app with the id of the joined tenant.',
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations#what-the-user-sees',
   config: {
     app: { redirect_urls: ['<app-callback>'] },
@@ -45,7 +54,7 @@ catalogueEntry({
       title: 'Accept and go to the app',
       run: async (page) => {
         await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
-        await expectDestination(page, foreign);
+        await expectDestination(page, joined('workspace'));
         expect(server.requests(joinPath).map((join) => join.postDataJSON())).toEqual([
           expect.objectContaining({ invite_token: token }),
         ]);

@@ -1,6 +1,20 @@
 import type { AuthRedirectOptions, Passflow } from '@passflow/core';
+import { setupErrorMessageFrom } from './auth-error';
 
 const returnPathKey = 'passflow_return_to';
+
+/** Tells the developer why the app cannot start a hosted sign-in. An address in the message loses its query and fragment. */
+const logSetupError = (error: unknown): void => {
+  if (setupErrorMessageFrom(error) === null) return;
+  const { id, code, message } = error as { id?: string; code?: string; message?: string };
+  console.error(`[passflow] ${id ?? code}: ${message?.replace(/(\w+:\/\/[^\s?#]*)[?#]\S*/g, '$1')}`);
+};
+
+const redirect = (passflow: Passflow, options?: AuthRedirectOptions): Promise<void> =>
+  passflow.authRedirect(options).catch((error: unknown) => {
+    logSetupError(error);
+    throw error;
+  });
 
 /**
  * Starts the hosted sign-in. With no `redirectUrl`, the hosted login sends the
@@ -12,22 +26,26 @@ const returnPathKey = 'passflow_return_to';
  * `redirectUrl`, such as `${origin}/app/`.
  *
  * A `redirectUrl` the caller gives is used as it is, and any page an earlier,
- * abandoned sign-in stored is forgotten, so that landing goes nowhere else.
+ * abandoned sign-in stored is forgotten, so that landing goes nowhere else. It
+ * must be on the origin of the page that starts the sign-in: a landing on another
+ * origin gives neither `SignIn` nor `Error`.
+ *
+ * Rejects when the sign-in cannot start. When the app is not set up for it, the reason is also in the console.
  */
 export const startHostedSignIn = (passflow: Passflow, options?: AuthRedirectOptions): Promise<void> => {
   // The hosted login page itself has no hosted sign-in to go to: core rejects, and no page is stored.
-  if (passflow.hostedSession) return passflow.authRedirect(options);
+  if (passflow.hostedSession) return redirect(passflow, options);
   if (options?.redirectUrl) {
     try {
       sessionStorage.removeItem(returnPathKey);
     } catch {}
-    return passflow.authRedirect(options);
+    return redirect(passflow, options);
   }
   const { pathname, search, hash, origin } = window.location;
   try {
     sessionStorage.setItem(returnPathKey, pathname + search + hash);
   } catch {}
-  return passflow.authRedirect({ ...options, redirectUrl: `${origin}/` });
+  return redirect(passflow, { ...options, redirectUrl: `${origin}/` });
 };
 
 /**

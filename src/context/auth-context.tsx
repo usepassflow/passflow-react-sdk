@@ -90,7 +90,9 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
         } else if (
           eventType === PassflowEvent.SignIn ||
           eventType === PassflowEvent.Register ||
-          eventType === PassflowEvent.SessionRestored
+          eventType === PassflowEvent.SessionRestored ||
+          // How a sign-in in another tab can arrive here.
+          (eventType === PassflowEvent.Refresh && passflow.isAuthenticated())
         ) {
           // Reset session expired state once there is a session again
           setIsSessionExpired(false);

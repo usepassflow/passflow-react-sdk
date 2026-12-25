@@ -1,3 +1,4 @@
+import { PassflowEvent } from '@passflow/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { FC, PropsWithChildren } from 'react';
 import { useContext } from 'react';
@@ -58,6 +59,19 @@ describe('AuthProvider', () => {
       });
 
       expect(result.current?.isAuthenticated()).toBe(true);
+    });
+  });
+
+  describe('isSessionExpired', () => {
+    it.each([true, false])('Refresh clears it only when signed in again: %s', (signedIn) => {
+      const { result } = renderHook(() => useAuthContext(), { wrapper: createWrapper() });
+      const fire = (event: PassflowEvent) => act(() => mockPassflow.subscribe.mock.calls[0]?.[0].onAuthChange(event, {}));
+      fire(PassflowEvent.SessionExpired);
+      expect(result.current?.isSessionExpired).toBe(true);
+
+      mockPassflow.isAuthenticated.mockReturnValue(signedIn);
+      fire(PassflowEvent.Refresh);
+      expect(result.current?.isSessionExpired).toBe(!signedIn);
     });
   });
 

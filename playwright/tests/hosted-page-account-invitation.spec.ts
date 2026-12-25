@@ -85,6 +85,7 @@ async function expectJoinedSignedOut(page: Page, { api, url }: Awaited<ReturnTyp
   await expect(page.getByRole('heading', { name: "You've joined the workspace", exact: true })).toBeVisible();
   await expect(page.getByTestId('joined-signed-out')).toBeVisible();
   await expect(page.getByText('Sign in again to continue.', { exact: true })).toBeVisible();
+  await expect(page.getByText('If your password no longer works, choose Forgot Password.', { exact: true })).toBeVisible();
   await expect(page.getByText("You're signed in")).toHaveCount(0);
   await expect(page.getByTestId('sign-in-refused')).toHaveCount(0);
   await waitForRequestsSoFar(page);

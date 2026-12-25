@@ -1,5 +1,5 @@
 import { Passflow, PassflowEvent, TokenDeliveryMode } from '@passflow/core';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useContext, useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NavigationContext, PassflowContext, type PassflowContextType } from '@/context';
@@ -213,6 +213,41 @@ describe('SDK-mode landing (authorization code with state)', () => {
     expect(observed.current!.isAuthenticated()).toBe(false);
     expect(network.requests.some((request) => request.path === '/oidc/token')).toBe(false);
     expect(network.forwards).toEqual([]);
+  });
+
+  describe('Sign in again on the refused-return screen', () => {
+    const refusedReturn = async (settings: Record<string, unknown> = {}) => {
+      network = installLandingEnvironment({ search: sdkLanding });
+      writeOidcSlot({ state: 'another-sign-in' });
+      const observed = makeObserved();
+      renderLanding({ observed, flow: false });
+      await network.releaseSettings({ ...network.settingsData, ...settings });
+      await waitFor(() => expect(screen.getByTestId('sign-in-return-failed')).toBeTruthy());
+      return observed;
+    };
+    const signInAgain = () => act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Sign in again' })));
+
+    it('says the app is not set up, with no button, when core refuses the app', async () => {
+      await refusedReturn({ public_client: false });
+      await signInAgain();
+
+      await waitFor(() =>
+        expect(screen.getByText('This app is not set up correctly. Contact its administrator.')).toBeTruthy(),
+      );
+      expect(screen.queryByText('Sign-in failed. Start again.')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Sign in again' })).toBeNull();
+      expect(network!.forwards).toEqual([]);
+    });
+
+    it('keeps the screen and the button after any other failure', async () => {
+      const observed = await refusedReturn();
+      const authRedirect = vi.spyOn(observed.current!, 'authRedirect').mockRejectedValue(new Error('settings unavailable'));
+      await signInAgain();
+
+      expect(authRedirect).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Sign-in failed. Start again.')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Sign in again' })).toBeTruthy();
+    });
   });
 
   describe('back at the app root, returns to the page the sign-in started on', () => {
