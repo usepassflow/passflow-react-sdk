@@ -14,7 +14,10 @@ import {
   pushSignInSubtitle,
   pushSignInUnavailableMessage,
 } from '@/push/messages/sign-in';
+import type { TwoFactorEndedType } from '@/types/two-factor-errors';
 import {
+  endsTwoFactorSignIn,
+  getUserFriendlyErrorMessage,
   twoFactorBackToSignInLabel,
   twoFactorRateLimitedMessage,
   twoFactorSigningInAsLabel,
@@ -32,8 +35,11 @@ export type TwoFactorPushFormProps = {
   onSuccess?: () => void;
   /** Opens the other methods. Absent shows no link. */
   onUseAnotherWay?: () => void;
-  /** The server ended the sign-in, or locked it for too many attempts. The form still shows why when this is not handled. */
-  onEnded?: (type: 'expired' | 'rate_limited') => void;
+  /**
+   * The server ended the sign-in, locked it for too many attempts, or refused its invitation. `message` is the text for
+   * the user. The form still shows why when this is not handled.
+   */
+  onEnded?: (type: TwoFactorEndedType, message: string) => void;
   /** Starts the sign-in again, the only way on after a refusal. */
   onBackToSignIn: () => void;
   title?: string;
@@ -60,20 +66,26 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
   const appChrome = useLoginChrome();
   const { state, retry } = usePushWait(challenge, () => onSuccess?.());
   const [resendFailed, setResendFailed] = useState(false);
+  const [resendRefusal, setResendRefusal] = useState<string>();
+  // The server refused the invitation, in the verify or in a resend: no retry can succeed.
+  const invitationRefusal = resendRefusal ?? (state.kind === 'failed' ? state.message : undefined);
 
   // Once per ending, whatever the caller's callback identity does.
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
   useEffect(() => {
-    if (state.kind === 'sign-in-over') onEndedRef.current?.('expired');
-    if (state.kind === 'rate-limited') onEndedRef.current?.('rate_limited');
-  }, [state.kind]);
+    if (state.kind === 'sign-in-over') onEndedRef.current?.('expired', twoFactorSignInOverMessage);
+    if (state.kind === 'rate-limited') onEndedRef.current?.('rate_limited', twoFactorRateLimitedMessage);
+    if (invitationRefusal !== undefined) onEndedRef.current?.('invitation_refused', invitationRefusal);
+  }, [state.kind, invitationRefusal]);
 
   const handleResend = async () => {
     setResendFailed(false);
     const result = await resend();
     if (result.ok) return;
-    if (result.error.type === 'expired' || result.error.type === 'rate_limited') onEndedRef.current?.(result.error.type);
+    const message = getUserFriendlyErrorMessage(result.error);
+    if (result.error.type === 'invitation_refused') setResendRefusal(message);
+    else if (endsTwoFactorSignIn(result.error.type)) onEndedRef.current?.(result.error.type, message);
     else setResendFailed(true);
   };
 
@@ -83,6 +95,15 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
     : undefined;
 
   const screen = ((): LoginScreenState => {
+    if (invitationRefusal !== undefined) {
+      return {
+        kind: 'status',
+        tone: 'error',
+        message: invitationRefusal,
+        secondaryAction: backToSignIn,
+        testId: 'two-factor-push-failed',
+      };
+    }
     switch (state.kind) {
       case 'waiting':
       case 'verifying':
@@ -149,7 +170,7 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
         return {
           kind: 'status',
           tone: 'error',
-          message: state.message ?? pushSignInFailedMessage,
+          message: pushSignInFailedMessage,
           recoverable: true,
           onRetry: retry,
           secondaryAction: backToSignIn,

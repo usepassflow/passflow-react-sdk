@@ -76,7 +76,12 @@ export {
   verificationRequestErrorMessage,
 } from './auth-error';
 export { classifyDeviceError, DeviceApiError, deviceErrorOfType } from './classify-device-error';
-export { classifyTwoFactorError, getUserFriendlyErrorMessage, isTerminalTwoFactorError } from './classify-two-factor-error';
+export {
+  classifyTwoFactorError,
+  endsTwoFactorSignIn,
+  getUserFriendlyErrorMessage,
+  isTerminalTwoFactorError,
+} from './classify-two-factor-error';
 export { cn } from './cn';
 export * from './dayjs';
 export {

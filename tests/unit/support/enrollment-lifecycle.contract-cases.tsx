@@ -90,7 +90,7 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
       expect((result.current.screen as { accountHint?: string }).accountHint).toBeUndefined();
     });
 
-    it('an invitation refused by the verify after a direct setup has its fixed text', async () => {
+    it('an invitation refused by the verify after a direct setup ends the sign-in with its fixed text', async () => {
       const http = setup();
       http.endpoints.set('/auth/2fa/enrollment', { status: 200, data: { enrollment: 'direct' } });
       http.endpoints.set('/auth/2fa/setup/begin', { status: 200, data: { secret: 'JBSWY3DPEHPK3PXP', qr_code: '', totp_digits: 6 } });
@@ -104,8 +104,8 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
       await waitFor(() => expect(result.current.screen.kind).toBe('direct'));
       await act(async () => { await result.current.begin(); });
       await act(async () => { await result.current.confirm('123456'); });
-      expect(result.current.screen).toMatchObject({
-        kind: 'direct', error: 'This invitation link is invalid or has expired.',
+      expect(result.current.screen).toEqual({
+        kind: 'ended', message: 'This invitation link is invalid or has expired.', invitationRefused: true,
       });
     });
 

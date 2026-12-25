@@ -1,5 +1,10 @@
 import type { TwoFactorMethod } from '@passflow/core';
-import type { TwoFactorError, TwoFactorErrorType, TwoFactorRefusedChallenge } from '@/types/two-factor-errors';
+import type {
+  TwoFactorEndedType,
+  TwoFactorError,
+  TwoFactorErrorType,
+  TwoFactorRefusedChallenge,
+} from '@/types/two-factor-errors';
 import {
   enrollmentFailureFrom,
   invitationErrorMessageFrom,
@@ -32,7 +37,7 @@ const errorTypeOf = (error: unknown): TwoFactorErrorType => {
     case 'wrong_code':
       return 'invalid_code';
     default:
-      return 'generic';
+      return invitationErrorMessageFrom(error) === null ? 'generic' : 'invitation_refused';
   }
 };
 
@@ -87,9 +92,13 @@ export function classifyTwoFactorError(error: unknown): TwoFactorError {
   return classified;
 }
 
+/** The sign-in is over: no code, method or retry goes on from here. */
+export const endsTwoFactorSignIn = (type: TwoFactorErrorType | undefined): type is TwoFactorEndedType =>
+  type === 'expired' || type === 'rate_limited' || type === 'invitation_refused';
+
 /** No further code can be taken on the screen: only the way back to sign in is left. */
 export const isTerminalTwoFactorError = (type: TwoFactorErrorType | undefined): boolean =>
-  type === 'not_enabled' || type === 'expired' || type === 'rate_limited';
+  type === 'not_enabled' || endsTwoFactorSignIn(type);
 
 /**
  * Get user-friendly error message based on error type

@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { errorBody, expectSignedIn, tokens } from './email-verification.helpers';
+import { expectSignedIn, tokens } from './email-verification.helpers';
 import {
   corsHeaders,
   factorChallenge,
@@ -12,6 +12,7 @@ import {
   signInToFactor,
 } from './enrollment-contract.helpers';
 import { failure, ok, type Reply, respond } from './enrollment-runtime.helpers';
+import { invitationRefusal, invited, leaveRefusedInvitation, signInWithoutInvitation } from './refused-invitation.helpers';
 
 // Second factors the server emails or texts: where the code went, how long it holds, a resend, and the refusals.
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
@@ -161,18 +162,43 @@ for (const [id, copy, role] of [
   });
 }
 
-test('an invitation refused once the code is sent shows the fixed text, never the server text', async ({ page }) => {
-  const serverText = 'Your invitation is no longer valid.';
+test('an invitation refused once the code is sent ends the sign-in, and the next one goes without it', async ({ page }) => {
   await enrollment(page);
   await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(emailChallenge())));
-  await onFactorPost(page, factorPaths.passkey, (route) =>
-    respond(route, { status: 400, json: errorBody('error.api.invite.archived', serverText, 400, factorPaths.passkey) }),
-  );
-  await signInToFactor(page);
+  await onFactorPost(page, factorPaths.passkey, (route) => respond(route, invitationRefusal));
+  await signInToFactor(page, invited);
   await code(page).fill('123456');
 
-  await expect(screen(page, 'sent-code').getByRole('alert')).toHaveText('This invitation link is invalid or has expired.');
-  await expect(page.getByText(serverText)).toHaveCount(0);
+  await signInWithoutInvitation(page);
+});
+
+test('an invitation refused on the first code ends the sign-in, also when the answer names other methods', async ({ page }) => {
+  await enrollment(page);
+  await onFactorPost(page, factorPaths.challenge, (route) =>
+    respond(route, {
+      ...invitationRefusal,
+      json: {
+        ...(invitationRefusal.json as Record<string, unknown>),
+        challenge_id: 'login-challenge',
+        suggested_method: 'email_otp',
+        alternative_methods: ['totp'],
+      },
+    }),
+  );
+  await signInToFactor(page, invited);
+
+  await leaveRefusedInvitation(page);
+});
+
+test('an invitation refused on a switch to another method ends the sign-in', async ({ page }) => {
+  await enrollment(page);
+  await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(totpChallenge())));
+  await onFactorPost(page, factorPaths.alternative, (route) => respond(route, invitationRefusal));
+  await signInToFactor(page, invited);
+  await useAnotherWay(page).click();
+  await options(page).getByRole('button', { name: 'Email code' }).click();
+
+  await leaveRefusedInvitation(page);
 });
 
 test.describe('resend', () => {

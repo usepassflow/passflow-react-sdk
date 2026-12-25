@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.63.0] - 2026-12-26
+
+Needs the same `@passflow/core` and server as 0.62.0.
+
+### Fixed
+
+- **An invitation that the server refuses during the second factor ends that sign-in on every second-factor screen:** the screen says why and has one button, "Sign in", to the sign-in form without the invitation. Before, the person stayed on a screen where no code could work. The `onEnded` callback of the second-factor forms is also called with the new type `invitation_refused`, and gets the text for the user as its second argument. If your handler names its parameter type, add the new value.
+
 ## [0.62.3] - 2026-12-26
 
 Needs the same `@passflow/core` and server as 0.62.0. The texts for an expired invitation and for a company sign-in link opened again appear with a Passflow server later than v0.182.3; an older server sends other errors for them.

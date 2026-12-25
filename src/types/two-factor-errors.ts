@@ -12,6 +12,7 @@ export type TwoFactorRefusedChallenge = TwoFactorSendRefusalChallenge;
 export type TwoFactorErrorType =
   | 'expired' // The sign-in is over: the user signs in again
   | 'rate_limited' // Too many attempts: the user signs in again later
+  | 'invitation_refused' // The server refused the invitation: the user signs in again without it
   | 'not_enabled' // 2FA not enabled for user (show persistent error)
   | 'invalid_code' // Wrong code entered (allow retry)
   | 'sms_quota' // No text was sent: the monthly quota is spent; another method still works
@@ -19,6 +20,9 @@ export type TwoFactorErrorType =
   | 'send_refused' // No code was sent: the server's message says why; another method still works
   | 'code_expired' // The emailed or texted code no longer works: send a new one
   | 'generic'; // Other errors (show error with retry)
+
+/** The error types that end the sign-in: only a new one goes on. */
+export type TwoFactorEndedType = Extract<TwoFactorErrorType, 'expired' | 'rate_limited' | 'invitation_refused'>;
 
 /**
  * Structured error information for 2FA errors

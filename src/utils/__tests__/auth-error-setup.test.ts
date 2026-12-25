@@ -14,7 +14,7 @@ import {
   serverMessageFor,
   setupErrorMessageFrom,
 } from '../auth-error';
-import { classifyTwoFactorError, getUserFriendlyErrorMessage } from '../classify-two-factor-error';
+import { classifyTwoFactorError, getUserFriendlyErrorMessage, isTerminalTwoFactorError } from '../classify-two-factor-error';
 
 const setupText = 'This app is not set up correctly. Contact its administrator.';
 const refusal = (id: string, status = 403) =>
@@ -191,7 +191,8 @@ describe('the error a redirect came back with', () => {
 
     it('classifyTwoFactorError', () => {
       const classified = classifyTwoFactorError(error);
-      expect(classified).toEqual({ type: 'generic', message: text, isRecoverable: true });
+      expect(classified).toEqual({ type: 'invitation_refused', message: text, isRecoverable: true });
+      expect(isTerminalTwoFactorError(classified.type)).toBe(true);
       expect(getUserFriendlyErrorMessage(classified)).toBe(text);
     });
 
@@ -220,6 +221,13 @@ describe('the error a redirect came back with', () => {
       scope: 'form',
     });
     expect(invitationJoinErrorFrom(error)).toBe("We couldn't accept this invitation. Try again.");
+  });
+
+  it('classifyTwoFactorError: a refused invitation ends a send whose answer names other methods, and a 401 stays expired', () => {
+    const refused = refusal('error.api.invite.archived', 400);
+    const challenge = { challenge_id: 'c1', suggested_method: 'email_otp', alternative_methods: ['totp'] };
+    expect(classifyTwoFactorError(Object.assign(refused, { challenge })).type).toBe('invitation_refused');
+    expect(classifyTwoFactorError(refusal('error.api.invite.archived', 401)).type).toBe('expired');
   });
 
   it('classifyTwoFactorError keeps the message of an error that is not about the invitation', () => {
