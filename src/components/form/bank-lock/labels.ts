@@ -47,6 +47,7 @@ export const bankLockRequestWords = {
   signLabel: 'Sign with security key',
   vetoLabel: 'Veto',
   withdrawLabel: 'Withdraw',
+  rejectLabel: 'Reject',
   signed: 'Signed.',
   vetoed: 'Vetoed.',
   executed: 'The change was made.',
@@ -64,6 +65,11 @@ export const bankLockRequestWords = {
   withdraw: {
     message: 'Withdraw this request? It will never run.',
     confirmLabel: 'Withdraw',
+    cancelLabel: bankLockBackLabel,
+  },
+  reject: {
+    message: 'Reject this request? It will never run.',
+    confirmLabel: 'Reject',
     cancelLabel: bankLockBackLabel,
   },
   origin: {

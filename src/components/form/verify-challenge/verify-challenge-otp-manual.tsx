@@ -10,7 +10,7 @@ import { type FC, useContext, useEffect, useId, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { followParentAnswer } from '@/components/provider/passflow-provider';
 import { AntiBotCheck, Button, FieldOtp, Icon } from '@/components/ui';
-import { PassflowContext, useSearchSource } from '@/context';
+import { PassflowContext, routes, useSearchSource } from '@/context';
 import { useAntiBot, useAppSettings, useNavigation, usePasswordlessComplete, useSignIn, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
@@ -29,7 +29,7 @@ type VerifyChallengeOTPManualProps = {
   numInputs: number;
   shouldAutoFocus: boolean;
   signUpPath: string;
-  signInPath: string;
+  signInPath?: string;
   successAuthRedirect?: string;
   twoFactorVerifyPath?: string;
 };
@@ -63,10 +63,10 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   const [paramsError, setParamsError] = useState<string | null>(null);
   const { ending, retry, finishSignIn } = useSignInEnding();
   const { get, set } = useUrlParams();
+  const searchSource = useSearchSource();
   const otpId = useId();
   const context = useContext(PassflowContext);
-  const leaveStep = useLeaveStep(signInPath);
-  const searchSource = useSearchSource();
+  const leaveStep = useLeaveStep(signInPath ?? routes.signin.path);
   const otpErrorId = `${otpId}-error`;
 
   const onChangeOTP = (value: string) => setValueOTP(value);
@@ -84,7 +84,8 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
 
       const refetchResponse = (await refetch(payload, type)) as PassflowPasswordlessResponse;
       if (refetchResponse) {
-        set({ challenge_id: refetchResponse.challenge_id });
+        // Not a new history entry: Back must still lead to the form that asked for the code.
+        set({ challenge_id: refetchResponse.challenge_id }, { replace: true });
       } else {
         setParamsError('Something went wrong. Please try again later.');
       }
@@ -117,15 +118,20 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
+  // Sign-in and sign-up both lead here. A code screen opened directly has no form behind it.
   const onClickNavigateBack = () =>
     context?.hosted?.pageSession
       ? leaveStep()
-      : navigate({ to: signUpPath, search: freshSignInSearch(searchSource.read()) || undefined });
+      : navigate({
+          to: signInPath ?? signUpPath,
+          search: freshSignInSearch(searchSource.read()) || undefined,
+          backToForm: true,
+        });
 
   return (
     <Wrapper
       title={`Verify your ${identity}`}
-      subtitle={`We sent OTP code to your ${challengeTypeFullString[identity as keyof typeof challengeTypeFullString]}`}
+      subtitle={`We sent a code to your ${challengeTypeFullString[identity as keyof typeof challengeTypeFullString]}`}
       className='passflow-verify-otp'
       customCss={currentStyles?.custom_css}
       customLogo={currentStyles?.logo_url}
@@ -170,7 +176,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
       </div>
       {type === 'passwordless' && (
         <p className='passflow-verify-otp-resend'>
-          Don&apos;t receive a code?
+          Didn&apos;t receive a code?
           <TimerButton totalSecond={30} onClick={() => void onClickResendHandler()} />
         </p>
       )}

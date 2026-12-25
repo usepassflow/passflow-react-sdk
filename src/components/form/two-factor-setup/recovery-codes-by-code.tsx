@@ -6,7 +6,6 @@ import { twoFactorCodeSentNote, twoFactorResendLabel, twoFactorStepUpDetail, two
 import { getTwoFactorRecoveryCodesScreen } from './setup-screen';
 
 const TITLE = 'Two-Factor Authentication';
-const CODE_DIGITS = 6;
 
 type RecoveryCodesByCodeProps = {
   factor: TwoFactorCodeFactor;
@@ -22,7 +21,8 @@ type RecoveryCodesByCodeProps = {
  * one first. Renders nothing before a code was asked for.
  */
 export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, recovery, onComplete }) => {
-  const { phase, sentTo, setupId, codes, busy, resending, canResend, error, start, complete, clearError, done } = recovery;
+  const { phase, sentTo, codeDigits, setupId, codes, busy, resending, canResend, error, start, complete, clearError, done } =
+    recovery;
   const [code, setCode] = useState('');
   const appChrome = useLoginChrome();
   const texted = factor.via === 'sms_otp';
@@ -68,7 +68,7 @@ export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, reco
   const handleCodeChange = (value: string) => {
     if (error) clearError();
     setCode(value);
-    if (value.length === CODE_DIGITS) void complete(value);
+    if (value.length === codeDigits) void complete(value);
   };
   return (
     <LoginScreen
@@ -79,12 +79,12 @@ export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, reco
       }}
       state={{
         kind: 'two-factor-code',
-        factor: { type: 'sent', digits: CODE_DIGITS },
+        factor: { type: 'sent', digits: codeDigits },
         label: 'Verification code',
         code,
         note: twoFactorCodeSentNote(sentTo ?? undefined),
         busy,
-        canSubmit: code.length === CODE_DIGITS,
+        canSubmit: code.length === codeDigits,
         alert: error ? { message: error, tone: 'error' } : undefined,
         submitLabel: 'Confirm',
         busyLabel: 'Confirming…',

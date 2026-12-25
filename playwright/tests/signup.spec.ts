@@ -171,7 +171,7 @@ test.describe('signup flow with invite token', () => {
     await page.goto(`http://localhost:5173/web/signup?invite_token=${INVITE_TOKEN}`);
     await expect(page.getByRole('heading', { name: 'Create your account to join My Workspace.' })).toBeVisible();
     await expect(
-      page.getByText("Alex Morgan invited you. After you create your account, you'll continue to the invitation."),
+      page.getByText('Alex Morgan invited you. Creating your account accepts the invitation.'),
     ).toBeVisible();
   });
 
@@ -255,9 +255,7 @@ test.describe('signup flow without invite token', () => {
 
     await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
 
-    await expect(page.getByRole('alert')).toHaveText(
-      "We couldn't create your account. Check the information you entered and try again.",
-    );
+    await expect(page.getByRole('alert')).toHaveText('You need an invitation to create an account in this app.');
     await expect(page.getByText('registration is allowed by invitation only', { exact: true })).toHaveCount(0);
     await expect(page.locator('input#email_or_username')).not.toHaveClass(/passflow-field--error/);
     await expect(page.locator('input#password')).not.toHaveClass(/passflow-field--error/);

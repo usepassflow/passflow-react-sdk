@@ -27,6 +27,9 @@ const resend = (page: Page) => page.getByRole('button', { name: 'Send a new code
 const useAnotherWay = (page: Page) => page.getByRole('button', { name: 'Use another way', exact: true });
 const options = (page: Page) => page.getByRole('list', { name: 'Other ways to sign in' });
 
+const boxes = (page: Page) => screen(page, 'sent-code').locator('.passflow-field-otp-slots .passflow-field-otp');
+const verify = (page: Page) => page.getByRole('button', { name: 'Verify', exact: true });
+
 const emailChallenge = (fields: Record<string, unknown> = {}) =>
   factorChallenge({
     method: 'email_otp',
@@ -110,6 +113,36 @@ test('the code finishes the sign-in against the challenge', async ({ page }) => 
   expect(verified).toEqual([{ challenge_id: 'first-factor-challenge', method: 'email_otp', response: '123456' }]);
 });
 
+for (const digits of [4, 5, 7, 8]) {
+  test(`a code of ${digits} digits gets ${digits} boxes and submits on its last digit`, async ({ page }) => {
+    await enrollment(page);
+    await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(emailChallenge({ code_digits: digits }))));
+    const answer = tokens();
+    const verified = await recordPosts(page, factorPaths.passkey, () => ok(answer));
+    await signInToFactor(page);
+    await expect(boxes(page)).toHaveCount(digits);
+
+    const typed = '12345678'.slice(0, digits);
+    await code(page).pressSequentially(typed.slice(0, -1));
+    await expect(code(page)).toHaveValue(typed.slice(0, -1));
+    await expect(verify(page)).toBeDisabled();
+    expect(verified).toEqual([]);
+
+    await code(page).pressSequentially(typed.slice(-1));
+    await expectSignedIn(page, answer);
+    expect(verified).toEqual([{ challenge_id: 'first-factor-challenge', method: 'email_otp', response: typed }]);
+  });
+}
+
+test('a code length outside 4 to 8 counts as six', async ({ page }) => {
+  await enrollment(page);
+  await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(textChallenge({ code_digits: 9 }))));
+  await signInToFactor(page);
+
+  await expect(code(page)).toHaveAttribute('maxlength', '6');
+  await expect(boxes(page)).toHaveCount(6);
+});
+
 for (const [id, copy, role] of [
   ['error.api.request.2fa_code.invalid', wrongSentCopy, 'alert'],
   ['error.otp.expired', expiredCopy, 'status'],
@@ -156,6 +189,27 @@ test.describe('resend', () => {
     await code(page).fill('654321');
     await expectSignedIn(page, answer);
     expect(verified).toMatchObject([{ challenge_id: 'second-challenge', method: 'email_otp', response: '654321' }]);
+  });
+
+  test('a resent code of another length changes the boxes and the last digit', async ({ page }) => {
+    await enrollment(page);
+    await onFactorPost(page, factorPaths.challenge, (route) => respond(route, ok(emailChallenge({ code_digits: 8 }))));
+    await recordPosts(page, factorPaths.alternative, () =>
+      ok(emailChallenge({ challenge_id: 'second-challenge', code_digits: 4 })),
+    );
+    const answer = tokens();
+    const verified = await recordPosts(page, factorPaths.passkey, () => ok(answer));
+    await signInToFactor(page);
+    await expect(boxes(page)).toHaveCount(8);
+    await code(page).pressSequentially('1234');
+    await page.clock.runFor(31_000);
+    await resend(page).click();
+
+    await expect(boxes(page)).toHaveCount(4);
+    await expect(code(page)).toHaveValue('');
+    await code(page).pressSequentially('6543');
+    await expectSignedIn(page, answer);
+    expect(verified).toEqual([{ challenge_id: 'second-challenge', method: 'email_otp', response: '6543' }]);
   });
 
   test('a send-limited resend says when to try again, and the code the user has still works', async ({ page }) => {

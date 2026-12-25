@@ -1,6 +1,8 @@
 import { getCountryForTimezone } from 'countries-and-timezones';
+import { phone } from 'phone';
 import {
   type ChangeEvent,
+  type ClipboardEvent,
   type FC,
   type InputHTMLAttributes,
   type KeyboardEvent,
@@ -34,6 +36,7 @@ export const FieldPhone: FC<TFieldPhone> = ({
   className = '',
   disabled = false,
   value,
+  onPaste,
   ...inputProps
 }) => {
   // The number the field opens with; after that the input owns what is typed.
@@ -56,23 +59,58 @@ export const FieldPhone: FC<TFieldPhone> = ({
   const userTZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const userCountry = getCountryForTimezone(userTZ);
   // Set while a country switch is in flight: the hook resets the number to the new dial code, and the form must hear
-  // about it. Typed changes already reach the form through the input's own change event.
+  // about it.
   const countrySwitchRef = useRef(false);
   const { inputValue, country, setCountry, handlePhoneValueChange, inputRef } = usePhoneInput({
     defaultCountry: userCountry?.id.toLocaleLowerCase() || 'us',
     value: startingValue,
-    onChange: ({ inputValue: nextValue }) => {
-      if (!countrySwitchRef.current) return;
-      countrySwitchRef.current = false;
-      // The tel input is not mounted while the country list is open, so the change is reported without it.
-      onChange({ target: { name, value: nextValue } } as ChangeEvent<HTMLInputElement>);
-    },
   });
 
+  // The tel input is back once the country list closes: it then reports the new number with a change event of its own.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (show || !countrySwitchRef.current || !input) return;
+    const { value: nextValue } = input;
+    // React drops an input event whose value it has seen, so it sees an empty one first.
+    input.value = '';
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, nextValue);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, [show, inputRef]);
+
+  /** The text as an international number, when it is a whole number of the selected country. */
+  const internationalOf = (text: string) =>
+    phone(text, { country: country.iso2.toUpperCase(), validateMobilePrefix: false }).phoneNumber;
+
   const handlePhoneChange = (event: ChangeEvent<HTMLInputElement>) => {
-    countrySwitchRef.current = false;
-    handlePhoneValueChange(event);
+    if (countrySwitchRef.current) {
+      countrySwitchRef.current = false;
+      onChange(event);
+      return;
+    }
+    const { value: typed, selectionStart } = event.target;
+    const { inputType, data } = event.nativeEvent as InputEvent;
+    // Autofill (no input type), a paste or a keyboard suggestion brings many characters in one change.
+    const cameAtOnce = !inputType || inputType === 'insertFromPaste' || (data?.length ?? 0) > 1;
+    if (!cameAtOnce) {
+      handlePhoneValueChange(event);
+      onChange(event);
+      return;
+    }
+    // Without a "+", the hook would read the first digits of a national number as a dial code.
+    const number = typed.trim().startsWith('+') ? typed : (internationalOf(typed) ?? typed);
+    const target = { value: number, selectionStart };
+    // No `nativeEvent` details: the hook drops an insertion that is not all digits, such as "+1415…".
+    handlePhoneValueChange({ target, nativeEvent: {}, preventDefault: () => {} } as ChangeEvent<HTMLInputElement>);
+    event.target.value = number;
     onChange(event);
+  };
+
+  // A whole number replaces what is in the field; the browser then pastes over the selection.
+  const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    onPaste?.(event);
+    if (event.defaultPrevented) return;
+    const text = event.clipboardData.getData('text').trim();
+    if (text.startsWith('+') || internationalOf(text)) event.currentTarget.select();
   };
 
   const filteredCountries = useMemo(
@@ -189,6 +227,7 @@ export const FieldPhone: FC<TFieldPhone> = ({
           disabled={disabled}
           aria-invalid={isError}
           onChange={handlePhoneChange}
+          onPaste={handlePaste}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           className='passflow-field-phone-input'

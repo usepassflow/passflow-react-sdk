@@ -316,6 +316,8 @@ const SignInFormScreen: FC<TSignIn> = ({
     const params = new URLSearchParams(searchSource.read());
     // The attempt's own address is the one sent at start, not one left on this page's URL.
     params.delete('redirect_url');
+    // The next screen reads the email first: one left there would stand in for the phone number typed now.
+    if (userPayload.phone) params.delete('email');
     const newParams = queryString.stringify({
       ...Object.fromEntries(params.entries()),
       ...payload,
@@ -325,7 +327,7 @@ const SignInFormScreen: FC<TSignIn> = ({
       create_tenant: createTenantForNewUser,
     });
 
-    if (challengeType === 'otp') navigate({ to: verifyOTPPath ?? routes.verify_otp.path, search: newParams });
+    if (challengeType === 'otp') navigate({ to: verifyOTPPath ?? routes.verify_otp.path, search: newParams, fromForm: true });
     if (challengeType === 'magic_link')
       navigate({ to: verifyMagicLinkPath ?? routes.verify_magic_link.path, search: newParams });
   };

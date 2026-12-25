@@ -11,6 +11,7 @@ const screen = (overrides: Partial<BankLockRequestScreenInput> = {}) =>
   bankLockRequestScreen({
     request: requestFixture(),
     phase: { kind: 'ready' },
+    userId: 'owner',
     signStarting: false,
     formatTime: (value) => `Time: ${value}`,
     onReload: noop,
@@ -81,6 +82,18 @@ describe('bank-lock request screen mapping', () => {
 
     const offered = [view.sign, view.veto, view.withdraw].flatMap((action) => (action ? [action.label] : []));
     expect(offered.sort()).toEqual([...labels].sort());
+  });
+
+  it.each([
+    ['another user', 'approver'],
+    ['an unknown user', undefined],
+  ])('REQ-3 REQ-5 %s rejects the request instead of withdrawing it', (_, userId) => {
+    const request = requestFixture({ viewer: rights({ can_cancel: true }) });
+    expect(screen({ request, userId })).toMatchObject({ withdraw: { label: 'Reject' } });
+    expect(screen({ request, userId, phase: { kind: 'confirm', action: 'withdraw', busy: false } })).toMatchObject({
+      message: 'Reject this request? It will never run.',
+      confirmLabel: 'Reject',
+    });
   });
 
   it.each([false, true])('REQ-4 REQ-6 the sign view shows the start hash unchanged (busy=%s)', (busy) => {

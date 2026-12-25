@@ -11,6 +11,8 @@ const boxed = [
   { id: 'challenge-eight-digit-authenticator', factor: 'eight-digit authenticator app', digits: 8 },
   { id: 'challenge-code-sent', factor: 'emailed code', digits: 6 },
   { id: 'challenge-code-sent-no-address', factor: 'texted code', digits: 6 },
+  { id: 'challenge-code-sent-eight-digits', factor: 'eight-digit emailed code', digits: 8 },
+  { id: 'challenge-code-sent-four-digits', factor: 'four-digit texted code', digits: 4 },
 ] as const;
 
 const themes: readonly Theme[] = ['light', 'dark'];
@@ -39,6 +41,9 @@ for (const story of boxed) {
       await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
       await expect(code).toHaveAttribute('inputmode', 'numeric');
       await expect(dialog.getByLabel('Verification code', { exact: true })).toBeVisible();
+      const label = await dialog.getByText('Verification code', { exact: true }).boundingBox();
+      const firstBox = await dialog.locator('.passflow-field-otp').first().boundingBox();
+      expect(Math.abs((firstBox?.x ?? 0) - (label?.x ?? Number.NaN))).toBeLessThan(1);
 
       const typed = '1234567890'.slice(0, story.digits);
       const verify = dialog.getByRole('button', { name: 'Verify', exact: true });

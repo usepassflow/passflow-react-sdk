@@ -22,6 +22,8 @@ export type BankLockRequestScreenInput = {
   /** The request as the server sent it; null until it is read. */
   request: BankLockRequest | null;
   phase: BankLockRequestPhase;
+  /** The signed-in user's id. The one who asked for the change withdraws it; an approver rejects it. */
+  userId: string | undefined;
   /** True between pressing Sign and the sign start's answer. */
   signStarting: boolean;
   /** Formats one of the request's RFC 3339 times for reading. */
@@ -86,6 +88,9 @@ const rowsOf = (request: BankLockRequest, formatTime: (time: string) => string):
 
 const NOTES = { signed: words.signed, vetoed: words.vetoed, withdrawn: null } as const;
 
+const isRequester = ({ requested_by: by }: BankLockRequest, userId: string | undefined): boolean =>
+  by.kind === 'user' && userId !== undefined && by.user_id === userId;
+
 /** The heading: the held change in words once the request is read. */
 export const bankLockRequestScreenTitle = (request: BankLockRequest | null): string =>
   request ? bankLockActionLabel(request.action) : bankLockRequestTitle;
@@ -107,6 +112,8 @@ export const bankLockRequestScreen = (input: BankLockRequestScreenInput): BankLo
   }
   if (phase.kind === 'loading' || request === null) return { kind: 'loading', message: bankLockLoadingMessage };
 
+  const ownRequest = isRequester(request, input.userId);
+
   switch (phase.kind) {
     case 'ready': {
       const { viewer } = request;
@@ -123,7 +130,9 @@ export const bankLockRequestScreen = (input: BankLockRequestScreenInput): BankLo
         error: phase.failure ? bankLockFailureMessage(phase.failure) : null,
         sign: viewer?.can_sign ? { label: words.signLabel, onClick: input.onSign, busy: input.signStarting } : undefined,
         veto: viewer?.can_veto ? { label: words.vetoLabel, onClick: () => input.onAsk('veto') } : undefined,
-        withdraw: viewer?.can_cancel ? { label: words.withdrawLabel, onClick: () => input.onAsk('withdraw') } : undefined,
+        withdraw: viewer?.can_cancel
+          ? { label: ownRequest ? words.withdrawLabel : words.rejectLabel, onClick: () => input.onAsk('withdraw') }
+          : undefined,
       };
     }
     case 'sign':
@@ -138,7 +147,7 @@ export const bankLockRequestScreen = (input: BankLockRequestScreenInput): BankLo
     case 'confirm':
       return {
         kind: 'confirm',
-        ...words[phase.action],
+        ...words[phase.action === 'withdraw' && !ownRequest ? 'reject' : phase.action],
         busy: phase.busy,
         onConfirm: input.onConfirm,
         onCancel: input.onBack,
