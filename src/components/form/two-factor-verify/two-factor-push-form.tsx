@@ -149,7 +149,7 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
         return {
           kind: 'status',
           tone: 'error',
-          message: pushSignInFailedMessage,
+          message: state.message ?? pushSignInFailedMessage,
           recoverable: true,
           onRetry: retry,
           secondaryAction: backToSignIn,

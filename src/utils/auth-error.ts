@@ -122,6 +122,7 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
   ['error.challenge.app_mismatch', 'This sign-in belongs to another app. Start again from the app you want to use.'],
   ['error.email.verification.required', 'Verify your email address first, then sign in.'],
   ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
+  ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
   ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator."],
   // A refused SSO sign-in: the server names why, and a failure of its own comes with its generic text instead.
   ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
@@ -170,6 +171,7 @@ const INVITATION_COPY: ReadonlyMap<unknown, string> = new Map([
     'This invitation is for another email address. Open your invitation link again and use that address.',
   ],
   ['error.api.invite.archived', invitationLinkErrorMessage],
+  ['error.api.invite.expired', 'This invitation has expired. Ask for a new one.'],
   ['error.invalid.invite.token.bad.invitee', invitationLinkErrorMessage],
   ['error.api.invite.user.already.has.role', 'You already belong to this workspace. Open the app and sign in there.'],
 ]);

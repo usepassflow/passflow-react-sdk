@@ -2,6 +2,7 @@ import type { TwoFactorMethod } from '@passflow/core';
 import type { TwoFactorError, TwoFactorErrorType, TwoFactorRefusedChallenge } from '@/types/two-factor-errors';
 import {
   enrollmentFailureFrom,
+  invitationErrorMessageFrom,
   serverErrorIdFrom,
   setupErrorMessageFrom,
   twoFactorCodeExpiredMessage,
@@ -70,7 +71,10 @@ export function classifyTwoFactorError(error: unknown): TwoFactorError {
   const type = challenge && (known === 'generic' || known === 'rate_limited') ? 'send_refused' : known;
   const classified: TwoFactorError = {
     type,
-    message: setupErrorMessageFrom(error) ?? ((error as Error | null)?.message || twoFactorTryAgainMessage),
+    message:
+      setupErrorMessageFrom(error) ??
+      invitationErrorMessageFrom(error) ??
+      ((error as Error | null)?.message || twoFactorTryAgainMessage),
     isRecoverable: type !== 'not_enabled',
   };
   if (type === 'send_limited') {

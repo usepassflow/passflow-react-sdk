@@ -14,7 +14,8 @@ export type PushWaitState =
   | { kind: 'unavailable' }
   | { kind: 'sign-in-over' }
   | { kind: 'rate-limited' }
-  | { kind: 'failed' };
+  /** `message`: the SDK's text, when the server refused the invitation. */
+  | { kind: 'failed'; message?: string };
 
 export type UsePushWaitReturn = {
   state: PushWaitState;
@@ -108,7 +109,7 @@ export const usePushWait = (challenge: TwoFactorChallengeResponse | null, onSign
           end({ kind: 'rate-limited' });
           return;
         case 'failed':
-          end({ kind: 'failed' });
+          end(result);
           retryRef.current = () => void verify();
           return;
       }

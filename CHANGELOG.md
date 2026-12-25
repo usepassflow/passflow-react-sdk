@@ -2,6 +2,16 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.62.3] - 2026-12-26
+
+Needs the same `@passflow/core` and server as 0.62.0. The texts for an expired invitation and for a company sign-in link opened again appear with a Passflow server later than v0.182.3; an older server sends other errors for them.
+
+### Fixed
+
+- **An expired invitation says so:** "This invitation has expired. Ask for a new one." Before, a sign-up or sign-in with it showed the general error.
+- **An invitation that the server refuses during the second factor is named in the SDK's own words,** such as "This invitation link is invalid or has expired." Before, the code, passkey and recovery code screens showed the server's text, and the push and first-time setup screens showed a general error. The `failed` state of `usePushWait` has a new optional field `message` with this text.
+- **A return to the sign-in page with a sign-in link that was already used or has expired says so:** "This sign-in link was already used or has expired. Start again." Before, the page showed the general error.
+
 ## [0.62.2] - 2026-12-26
 
 Needs the same `@passflow/core` and server as 0.62.0.

@@ -89,6 +89,7 @@ describe('the error a redirect came back with', () => {
     ['error.challenge.app_mismatch', 'This sign-in belongs to another app. Start again from the app you want to use.'],
     ['error.email.verification.required', 'Verify your email address first, then sign in.'],
     ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
+    ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
     ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator."],
     ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
     [
@@ -129,6 +130,7 @@ describe('the error a redirect came back with', () => {
   });
 
   const link = 'This invitation link is invalid or has expired.';
+  const expired = 'This invitation has expired. Ask for a new one.';
   const notJoined = "The sign-in was not completed, so you haven't joined yet. To join, open your invitation link again.";
   const domain = "Your email domain can't be used for this invitation.";
   const otherAddress = 'This invitation is for another email address. Open your invitation link again and use that address.';
@@ -140,6 +142,7 @@ describe('the error a redirect came back with', () => {
     ['error.api.token.parse.error', generic, link],
     ['error.token.invalid.error', generic, link],
     ['error.api.invite.archived', link, link],
+    ['error.api.invite.expired', expired, expired],
     ['error.invalid.invite.token.bad.invitee', link, link],
     ['error.api.invite.email.mismatch', otherAddress, otherAddress],
     ['error.api.invite.user.already.has.role', member, member],
@@ -154,6 +157,7 @@ describe('the error a redirect came back with', () => {
   it.each([
     // [id, text on an ordinary return, whether opening the invitation again can help]
     ['error.federated.connection.upstream_refused', refused, true],
+    ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.', true],
     ['error.registration.email.domain_not_allowed', "Your email domain can't be used to sign up here.", false],
     ['error.invite.email.domain_not_allowed', domain, false],
     ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator.", false],
@@ -167,6 +171,7 @@ describe('the error a redirect came back with', () => {
 
   describe.each([
     ['error.api.invite.archived', link],
+    ['error.api.invite.expired', expired],
     ['error.invalid.invite.token.bad.invitee', link],
     ['error.api.invite.email.mismatch', otherAddress],
     ['error.api.invite.user.already.has.role', member],
@@ -182,6 +187,12 @@ describe('the error a redirect came back with', () => {
       ['invitationJoinErrorFrom', invitationJoinErrorFrom],
     ])('%s', (_name, messageOf) => {
       expect(messageOf(error)).toBe(text);
+    });
+
+    it('classifyTwoFactorError', () => {
+      const classified = classifyTwoFactorError(error);
+      expect(classified).toEqual({ type: 'generic', message: text, isRecoverable: true });
+      expect(getUserFriendlyErrorMessage(classified)).toBe(text);
     });
 
     it('authErrorFrom, as a form error on every flow and operation', () => {
@@ -209,5 +220,11 @@ describe('the error a redirect came back with', () => {
       scope: 'form',
     });
     expect(invitationJoinErrorFrom(error)).toBe("We couldn't accept this invitation. Try again.");
+  });
+
+  it('classifyTwoFactorError keeps the message of an error that is not about the invitation', () => {
+    const classified = classifyTwoFactorError(refusal('error.internal', 500));
+    expect(classified.message).toBe('Operator detail');
+    expect(getUserFriendlyErrorMessage(classified)).toBe('Operator detail');
   });
 });
