@@ -129,6 +129,7 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
       redirectHost: info.redirect_host || undefined,
       prominentHost: prominentHost(info),
       verified: info.verified === true || undefined,
+      knownAs: info.verified !== true && isText(info.known_as) && info.known_as.trim() ? info.known_as : undefined,
       redirectLoopback: info.redirect_host ? LOOPBACK_HOST.test(info.redirect_host) : undefined,
       resources,
       warnings: usable(info.warnings, readWarning),

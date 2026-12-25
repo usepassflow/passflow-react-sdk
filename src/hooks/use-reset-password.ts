@@ -1,6 +1,12 @@
 import { useCallback, useContext, useState } from 'react';
 import { PassflowContext } from '@/context';
-import { isPasswordSavedRateLimit, newPasswordErrorMessage, redirectOf } from '@/utils';
+import {
+  isPasswordSavedError,
+  newPasswordErrorMessage,
+  passwordSavedSignInAgainErrorId,
+  redirectOf,
+  serverErrorIdFrom,
+} from '@/utils';
 import { lacksSession } from '@/utils/lacks-session';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
@@ -16,8 +22,9 @@ export type UseResetPasswordProps = () => {
   isError: boolean;
   error: string;
   /**
-   * The password was changed, but the emailed code that should follow was refused for now (429). Asking for the
-   * password again would be wrong: the user should sign in with it later.
+   * The password was changed, but there is no session: the emailed code that should follow was refused for now (429),
+   * or the user must go back to the app and sign in there. Asking for the password again would be wrong. `error` holds
+   * the text to show.
    */
   isPasswordSaved: boolean;
   reset: () => void;
@@ -48,10 +55,11 @@ export const useResetPassword: UseResetPasswordProps = () => {
         if (issuedAddress) issuedAddress.current = { address: answer.redirect_url || redirectOf(resetToken) };
         return !emailCode.enter(answer);
       } catch (e) {
-        console.error('[passflow] password change failed', e);
+        // The password was saved: nothing failed.
+        if (serverErrorIdFrom(e) !== passwordSavedSignInAgainErrorId) console.error('[passflow] password change failed', e);
         setIsError(true);
         setErrorMessage(newPasswordErrorMessage(e));
-        setIsPasswordSaved(isPasswordSavedRateLimit(e));
+        setIsPasswordSaved(isPasswordSavedError(e));
         return false;
       } finally {
         setIsLoading(false);

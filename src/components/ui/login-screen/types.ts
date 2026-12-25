@@ -569,6 +569,8 @@ export type LoginConsentState = {
   /** The host drawn like the title, when it says more about the application than its name does. */
   prominentHost?: 'client' | 'redirect';
   verified?: boolean;
+  /** The product that an unverified client's redirect address belongs to. Not a verification: drawn as a grey label. */
+  knownAs?: string;
   /** The redirect goes to an app on the user's own computer. */
   redirectLoopback?: boolean;
   resources?: LoginConsentResource[];

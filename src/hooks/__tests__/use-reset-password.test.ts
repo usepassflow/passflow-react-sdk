@@ -1,3 +1,4 @@
+import { PassflowError } from '@passflow/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useResetPassword } from '../use-reset-password';
@@ -186,5 +187,41 @@ describe('useResetPassword', () => {
     expect(result.current.isError).toBe(true);
     // REQ-17: an unlisted raw error is not user-facing copy.
     expect(result.current.error).toBe("We couldn't save your password. Try again.");
+  });
+
+  describe('a 403 after the new password was sent', () => {
+    const savedText = 'Your new password is saved. Go back to the app and sign in with your new password.';
+    const refuse = async (id: string) => {
+      mockPassflow.resetPassword.mockRejectedValue(
+        new PassflowError({ id, message: 'Raw server message.', status: 403, location: '', time: '' }),
+      );
+      const { result } = renderHook(() => useResetPassword());
+      expect(result.current.isPasswordSaved).toBe(false);
+      let completed: boolean | undefined;
+      await act(async () => {
+        completed = await result.current.fetch('Str0ngPassword!724');
+      });
+      expect(completed).toBe(false);
+      expect(result.current.isError).toBe(true);
+      expect(result.current.isLoading).toBe(false);
+      return result;
+    };
+
+    it('reports the password as saved when the user must sign in again, until reset', async () => {
+      const result = await refuse('error.reset.password_saved.sign_in_again');
+      expect(result.current.isPasswordSaved).toBe(true);
+      expect(result.current.error).toBe(savedText);
+
+      act(() => result.current.reset());
+      expect(result.current.isPasswordSaved).toBe(false);
+      expect(result.current.isError).toBe(false);
+      expect(result.current.error).toBe('');
+    });
+
+    it('does not report the password as saved for another error id', async () => {
+      const result = await refuse('error.unlisted');
+      expect(result.current.isPasswordSaved).toBe(false);
+      expect(result.current.error).toBe('This link is invalid or has expired. Request a new one.');
+    });
   });
 });

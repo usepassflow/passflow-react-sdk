@@ -74,6 +74,8 @@ export type ConsentInfo = {
   /** The host of `redirect_uri`, or its scheme when the scheme is a custom one. */
   redirect_host?: string;
   verified?: boolean;
+  /** The product that the redirect address belongs to. It says where the answer goes, not who registered the client. */
+  known_as?: string;
   resources?: ConsentResource[] | null;
   /** Most severe first. */
   warnings?: ConsentWarning[] | null;

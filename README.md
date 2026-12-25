@@ -902,6 +902,8 @@ Nothing to add. `TwoFactorVerifyFlow` and `PassflowFlow` show the number with a 
 
 The consent page (`ConsentFlow`, `useConsent`) and the device approval page (`DeviceVerifyFlow`, `useDeviceVerify`) show each requested scope with the claims it releases, and the person turns whole scopes on or off. A scope left off is not in the token, and UserInfo returns nothing for it. The pages need a Passflow server that sends `claims` and applies `granted_scopes` on the device approve. An older server is not detected and not supported.
 
+When the server sends `known_as` for an unverified client, the consent page shows "Known client: <name>" as a grey label. It says which product the redirect address belongs to; it does not mean that the client is verified.
+
 Each claim arrives as a `ClaimDisclosure`, exported from the package:
 
 ```ts
@@ -1784,7 +1786,7 @@ const { available, autoAvailable, pending, isPending, signIn, autoSignIn, cancel
 Hook for resetting user password.
 
 ```typescript
-const { fetch, isLoading, isError, error } = useResetPassword();
+const { fetch, isLoading, isError, error, isPasswordSaved } = useResetPassword();
 ```
 
 **Returns:**
@@ -1795,6 +1797,9 @@ const { fetch, isLoading, isError, error } = useResetPassword();
 | isLoading | `boolean` | Loading state |
 | isError | `boolean` | Error state |
 | error | `string` | Error message |
+| isPasswordSaved | `boolean` | The password was saved, but the user is not signed in |
+
+When `isPasswordSaved` is true, `fetch` resolved `false` and `error` says what to do next, for example go back to the app and sign in with the new password. Show that text and do not ask for the password again.
 
 ### useUserPasskeys
 Hook for managing user passkeys (create, edit, delete).

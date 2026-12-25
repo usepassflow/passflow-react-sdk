@@ -217,6 +217,15 @@ export const Unverified: Story = {
   }),
 };
 
+/** Still unverified, but its redirect address belongs to a known product: a grey label takes that warning's place. */
+export const KnownClient: Story = {
+  args: story({
+    redirectHost: 'notes.acme.example',
+    prominentHost: 'redirect',
+    knownAs: 'Acme Notes',
+  }),
+};
+
 /** A client with no host of its own: the redirect host identifies it. */
 export const UnverifiedDynamic: Story = {
   args: story({
