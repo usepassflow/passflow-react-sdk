@@ -199,6 +199,7 @@ No router is needed. `PassflowFlow` has its own small router, and works on its o
 
 - React 18 or 19
 - Node `^22.12.0 || ^24.0.0 || >=26.0.0`
+- Passflow server v0.182.0 or later. For an older server stay on `@passflow/react` 0.60.4
 
 ## Integration
 
@@ -373,7 +374,7 @@ With a location the app passes, a sign-in whose `successAuthRedirect` is a full 
 
 Use `hostedSession` only to build the login page that the Passflow server itself serves, on the server's own origin. The browser session is then an HttpOnly cookie, and React holds no tokens: `getTokens()` gives none, and `useUser()` knows only the `id`. **Do not set it in a normal app.** An app uses `PassflowFlow` without it, or [`LoginButton`](#login-button).
 
-The server must have the hosted session routes (`/auth/session/info`, `/auth/session/upgrade/start` and `/auth/session/upgrade`) and answer this page's sign-ins with `hosted_session: true`. If it answers with tokens, the sign-in fails.
+It needs Passflow server v0.182.0 or later, with the hosted session routes (`/auth/session/info`, `/auth/session/upgrade/start` and `/auth/session/upgrade`). The server must answer this page's sign-ins with `hosted_session: true`. If it answers with tokens, the sign-in fails.
 
 ```tsx
 import { type FC, type PropsWithChildren, useState } from 'react';
@@ -543,14 +544,14 @@ In a cookie app the server keeps the access and refresh tokens in HttpOnly cooki
 
 **What it needs**
 
-- A Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings. On an older server nobody shows as signed in.
+- Passflow server v0.182.0 or later, which sends an ID token for the `openid` scope and `token_delivery` in the app settings. On an older server nobody shows as signed in.
 - PKCE on for the app.
 - The exact origin of every page in the app's `origins`. A wildcard entry does not count.
 - The `openid` scope. Without an ID token nobody shows as signed in. See [Scopes](#scopes).
 
 When the server refuses a request because of PKCE or the origin, the sign-in screens say "This app is not set up correctly. Contact its administrator." The device, two-factor and bank-lock cards keep their own error texts. An origin the server does not trust at all gives only a network error, because the browser hides the answer. With PKCE off, a federated sign-in ends on the server's own error page.
 
-**Hosted sign-in does not work yet.** `LoginButton`, `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. Use `PassflowFlow` or the `SignIn` form. `LoginButton` shows the text above, and still signs out. `useAuthCloudRedirect` shows nothing: it reports the refusal only as core's `Error` event, with operation `auth-redirect`, and in the console. A server that does not send `token_delivery` in the app settings does not refuse: the hosted sign-in then runs and stores its tokens in the page. Do not start one there.
+**Hosted sign-in does not work yet.** `LoginButton`, `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. Use `PassflowFlow` or the `SignIn` form. `LoginButton` shows the text above, and still signs out. `useAuthCloudRedirect` shows nothing: it reports the refusal only as core's `Error` event, with operation `auth-redirect`, and in the console. With a server older than v0.182.0, which does not send `token_delivery` in the app settings, it is not refused: the hosted sign-in then runs and stores its tokens in the page. Do not start one there.
 
 **No access token in the page.** Ask `useAuth().isSignedIn` who is signed in, and call your own API through `withAuth`, `attachAuth` or the client's `createClient`:
 
@@ -900,7 +901,7 @@ Nothing to add. `TwoFactorVerifyFlow` and `PassflowFlow` show the number with a 
 
 ### Consent and device approval claims
 
-The consent page (`ConsentFlow`, `useConsent`) and the device approval page (`DeviceVerifyFlow`, `useDeviceVerify`) show each requested scope with the claims it releases, and the person turns whole scopes on or off. A scope left off is not in the token, and UserInfo returns nothing for it. The pages need a Passflow server that sends `claims` and applies `granted_scopes` on the device approve. An older server is not detected and not supported.
+The consent page (`ConsentFlow`, `useConsent`) and the device approval page (`DeviceVerifyFlow`, `useDeviceVerify`) show each requested scope with the claims it releases, and the person turns whole scopes on or off. A scope left off is not in the token, and UserInfo returns nothing for it. The pages need Passflow server v0.182.0 or later, which sends `claims` and applies `granted_scopes` on the device approve. An older server is not detected and not supported.
 
 Each claim arrives as a `ClaimDisclosure`, exported from the package:
 
@@ -1945,10 +1946,17 @@ const { fetch, isLoading, isError, error } = usePasswordlessComplete();
 Hook for reacting to the end of a session, for example to redirect to your login page.
 
 ```typescript
+const passflow = usePassflow();
 const { isSessionExpired, expiredReason, resetSessionExpired } = useSessionExpired({
-  onSessionExpired: (reason) => navigate('/signin'),
+  // Not at once: another user may have signed in in another tab, and this tab then continues as that user.
+  onSessionExpired: () =>
+    setTimeout(() => {
+      if (!passflow.isAuthenticated()) navigate('/signin');
+    }, 1000),
 });
 ```
+
+When another user signs in in another tab, `onSessionExpired` is called with the reason `'identity_changed'`. If your app gets its tokens in the page, `SignIn` for that user follows at once, so a redirect straight from `onSessionExpired` would send a signed-in user to the login page. In a cookie app no `SignIn` follows, and the user has to sign in.
 
 `SessionExpired` fires only when the session has really ended: the server refused the refresh token, or the last auth strike (`'refresh_failed'`), no successor token pair in time (`'successor_timeout'`, only without Web Locks or with `refreshCoordination: 'none'`), or another user's tokens in storage (`'identity_changed'`). A transient refresh failure (network error, 5xx) keeps the session and shows up as `RefreshFailing` / `RefreshRecovered` instead; use [useRefreshStatus](#userefreshstatus) for that. The state resets on `SignIn`, `Register` and `SessionRestored`, and on a `Refresh` that finds the user signed in, which is how a sign-in in another tab can arrive.
 

@@ -5,7 +5,8 @@ import { usePassflow } from './use-passflow';
 export interface UseSessionExpiredOptions {
   /**
    * Called when the session expires.
-   * Use this to redirect to your login page.
+   * Use this to redirect to your login page, a moment later and only if nobody is signed in by then: with the reason
+   * `'identity_changed'` another user's `SignIn` can follow at once.
    */
   onSessionExpired?: (reason: SessionExpiredReason) => void;
 }
@@ -39,10 +40,14 @@ export interface UseSessionExpiredResult {
  * @example
  * ```tsx
  * function App() {
+ *   const passflow = usePassflow();
  *   const { isSessionExpired } = useSessionExpired({
  *     onSessionExpired: (reason) => {
  *       console.log('Session expired:', reason);
- *       window.location.href = '/login';
+ *       // Another user may have signed in in another tab: this tab then continues as that user.
+ *       setTimeout(() => {
+ *         if (!passflow.isAuthenticated()) window.location.href = '/login';
+ *       }, 1000);
  *     },
  *   });
  *
