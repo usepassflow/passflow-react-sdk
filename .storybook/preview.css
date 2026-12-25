@@ -4,6 +4,8 @@
 
 .storybook-passflow-dark {
   color-scheme: dark;
+  /* The app settings hook sets this with a theme; the kit's buttons follow it, not the page's scheme. */
+  --passflow-color-scheme: dark;
   --passflow-primary-color: #3768c5;
   --passflow-link-color: #8fb3ff;
   --passflow-warning: #f97066;

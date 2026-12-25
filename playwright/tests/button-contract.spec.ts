@@ -228,3 +228,68 @@ for (const [variant, rest, hovered] of [
     expect(await look()).toEqual({ fill: white, label: 'rgb(191, 191, 191)', edge: 'rgb(243, 245, 247)' });
   });
 }
+
+for (const [id, name] of [
+  ['components-button--provider-dark', 'Continue with Google'],
+  ['components-loginscreen--sso-entry-dark-theme', 'Sign In with SSO'],
+  ['components-loginscreen--sso-picker-dark-theme', 'Acme Okta'],
+] as const) {
+  test(`the provider button of ${id} reads on the dark theme at rest, with focus and under the pointer`, async ({ page }) => {
+    await openDark(page, id);
+    const button = page.getByRole('button', { name, exact: true });
+    // The text element itself: on the login screen it has a colour of its own.
+    const label = page.getByText(name, { exact: true });
+    const reads = async () => {
+      const look = await drawn(label);
+      const { surface } = await drawn(button);
+      expect(contrast(look.label, surface)).toBeGreaterThanOrEqual(4.5);
+      return surface;
+    };
+
+    const rest = await reads();
+    await button.focus();
+    await waitForStoryRendered(page);
+    expect(await button.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+    expect(await reads()).not.toBe(rest);
+    await button.blur();
+    await hover(page, button);
+    expect(await reads()).not.toBe(rest);
+  });
+}
+
+test('the provider button keeps its colours on the light theme', async ({ page }) => {
+  await page.goto('http://localhost:6107/iframe.html?id=components-button--provider&viewMode=story');
+  await waitForStoryRendered(page);
+  const button = page.getByRole('button', { name: 'Continue with Google' });
+
+  expect((await colours(button)).fill).toBe('rgb(248, 249, 251)');
+  await hover(page, button);
+  expect((await colours(button)).fill).toBe('rgb(243, 245, 247)');
+});
+
+for (const [id, name] of [
+  ['components-twofactorpreferredmethod--failed', 'Try again'],
+  ['components-button--secondary', 'Use another way'],
+  ['components-button--outlined', 'Use another way'],
+] as const) {
+  test(`the button of ${id} reads on a dark page with no Passflow theme`, async ({ page }) => {
+    await page.goto(`http://localhost:6107/iframe.html?id=${id}&viewMode=story`);
+    await waitForStoryRendered(page);
+    // The host page is dark, and nothing sets --passflow-color-scheme.
+    await page.evaluate(() => {
+      document.documentElement.style.colorScheme = 'dark';
+      document.body.style.backgroundColor = '#121212';
+    });
+    await waitForStoryRendered(page);
+    const button = page.getByRole('button', { name, exact: true });
+    const reads = async () => {
+      const look = await drawn(button);
+      expect(look.card).toBe('rgb(18, 18, 18)');
+      expect(contrast(look.label, look.surface)).toBeGreaterThanOrEqual(4.5);
+    };
+
+    await reads();
+    await hover(page, button);
+    await reads();
+  });
+}

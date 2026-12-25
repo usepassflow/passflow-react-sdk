@@ -72,7 +72,7 @@ for (const [name, id] of states) {
       if (id === 'email-code-wrong-code') {
         await expect(code).toHaveValue('');
         await expect(code).toHaveAttribute('aria-invalid', 'true');
-        await expect(page.getByRole('alert')).toHaveText('The code is not match, please check it and try again.');
+        await expect(page.getByRole('alert')).toHaveText('The code you entered is incorrect. Please check it and try again.');
       }
       if (id === 'email-code-rate-limited') {
         await expect(page.getByRole('alert')).toHaveText(

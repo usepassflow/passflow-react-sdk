@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { Variants, withProductFont } from '../../../../.storybook/variants';
+import { Variants, withProductFont, withSurface } from '../../../../.storybook/variants';
 import { Button } from '.';
 
 /**
@@ -186,6 +186,13 @@ export const DarkLoading: Story = {
 
 export const Provider: Story = {
   args: { variant: 'provider', children: 'Continue with Google' },
+};
+
+/** Provider on the dark theme: the label reads at rest, under the pointer and with keyboard focus. */
+export const ProviderDark: Story = {
+  args: { variant: 'provider', children: 'Continue with Google' },
+  globals: { theme: 'Dark' },
+  decorators: [withSurface],
 };
 
 export const Small: Story = {

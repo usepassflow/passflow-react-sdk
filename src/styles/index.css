@@ -115,8 +115,8 @@ body {
 
 /* BUTTONS */
 .passflow-button {
-  /* light-dark() below follows the login theme, not the host page. Without a theme, the page's own scheme. */
-  color-scheme: var(--passflow-color-scheme, inherit);
+  /* light-dark() below follows the login theme, not the host page. Without a theme the tokens are the light ones. */
+  color-scheme: var(--passflow-color-scheme, light);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -234,6 +234,20 @@ body {
 .passflow-button--provider:hover,
 .passflow-button--provider:focus-visible {
   background-color: var(--passflow-grey-four);
+}
+
+/*
+ * Under a dark colour scheme the button's own fill takes a tint of its label
+ * colour. Not the card's text colour: a theme sets the provider colours apart.
+ */
+@supports (color: light-dark(black, white)) {
+  .passflow-button--provider:hover,
+  .passflow-button--provider:focus-visible {
+    background-color: light-dark(
+      var(--passflow-grey-four),
+      color-mix(in srgb, var(--passflow-federated_button_text_color) 10%, var(--passflow-federated_button_background_color))
+    );
+  }
 }
 
 .passflow-button--dark {
