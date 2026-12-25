@@ -2,7 +2,11 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## Unreleased
+## [0.62.0-rc.1] - 2026-12-25
+
+Needs `@passflow/core` 0.56.0-rc.13 or later 0.56 versions.
+
+Needs a Passflow server that sends an ID token for the `openid` scope and `token_delivery` in the app settings, also for JSON apps: without the ID token, `useUser()` has no email there.
 
 ### Changed
 
