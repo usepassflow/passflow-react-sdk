@@ -2,7 +2,9 @@ import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen } from '@/components/ui';
 import { useTwoFactorVerify } from '@/hooks';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
+import type { TwoFactorEndedType } from '@/types/two-factor-errors';
 import {
+  endsTwoFactorSignIn,
   getUserFriendlyErrorMessage,
   isTerminalTwoFactorError,
   twoFactorAdminCodeNoTrustMessage,
@@ -21,8 +23,11 @@ type TwoFactorRecoveryFormProps = {
   onBack?: () => void;
   /** Opens the other methods. Its link takes the place of the authenticator code one. */
   onUseAnotherWay?: () => void;
-  /** The server ended the sign-in, or locked it for too many attempts. The form still shows why when this is not handled. */
-  onEnded?: (type: 'expired' | 'rate_limited') => void;
+  /**
+   * The server ended the sign-in, locked it for too many attempts, or refused its invitation. `message` is the text for
+   * the user. The form still shows why when this is not handled.
+   */
+  onEnded?: (type: TwoFactorEndedType, message: string) => void;
   /** The way out once no further code can be taken. */
   onBackToSignIn?: () => void;
   title?: string;
@@ -61,13 +66,14 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
   const [trustDevice, setTrustDevice] = useState(false);
   const { useRecoveryCode: redeemRecoveryCode, isLoading, isError, errorDetails, reset } = useTwoFactorVerify();
   const errorType = errorDetails?.type;
+  const endedMessage = errorDetails ? getUserFriendlyErrorMessage(errorDetails) : '';
 
   // Once per error, whatever the caller's callback identity does.
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
   useEffect(() => {
-    if (errorType === 'expired' || errorType === 'rate_limited') onEndedRef.current?.(errorType);
-  }, [errorType]);
+    if (endsTwoFactorSignIn(errorType)) onEndedRef.current?.(errorType, endedMessage);
+  }, [errorType, endedMessage]);
 
   const handleCodeChange = (value: string) => {
     reset();

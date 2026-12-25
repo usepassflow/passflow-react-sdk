@@ -2,14 +2,25 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.63.0] - 2026-12-26
 
-The email address of a passkey sign-up needs a Passflow server later than v0.182.2 (version to be filled in at release). An older server ignores the address without an error, and the account has no email, as before.
+Needs the same `@passflow/core` and server as 0.62.0. The email address of a passkey sign-up needs a Passflow server later than v0.182.2 (version to be filled in at release). An older server ignores the address without an error, and the account has no email, as before.
 
 ### Fixed
 
 - **"Sign Up with a Passkey" sends the email address typed in the form,** so the new account has it. An app that requires a proven email asks for the emailed code after the passkey, as after a password sign-up; on other apps the address stays unverified. Before, the address was dropped and the account had no email. An address that is not valid is now reported under the field before the passkey prompt opens. With an empty field nothing changes.
 - **"Invalid email" also appears when a link of the sign-in or sign-up form is dragged and dropped** right after the address was typed. Before, it waited for the next click.
+- **An invitation that the server refuses during the second factor ends that sign-in on every second-factor screen:** the screen says why and has one button, "Sign in", to the sign-in form without the invitation. Before, the person stayed on a screen where no code could work. The `onEnded` callback of the second-factor forms is also called with the new type `invitation_refused`, and gets the text for the user as its second argument. If your handler names its parameter type, add the new value.
+
+## [0.62.3] - 2026-12-26
+
+Needs the same `@passflow/core` and server as 0.62.0. The texts for an expired invitation and for a company sign-in link opened again appear with a Passflow server later than v0.182.3; an older server sends other errors for them.
+
+### Fixed
+
+- **An expired invitation says so:** "This invitation has expired. Ask for a new one." Before, a sign-up or sign-in with it showed the general error.
+- **An invitation that the server refuses during the second factor is named in the SDK's own words,** such as "This invitation link is invalid or has expired." Before, the code, passkey and recovery code screens showed the server's text, and the push and first-time setup screens showed a general error. The `failed` state of `usePushWait` has a new optional field `message` with this text.
+- **A return to the sign-in page with a sign-in link that was already used or has expired says so:** "This sign-in link was already used or has expired. Start again." Before, the page showed the general error.
 
 ## [0.62.2] - 2026-12-26
 
