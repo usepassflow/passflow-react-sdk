@@ -31,7 +31,7 @@ const mountReplies = <T>(answer: T) => [answer, answer];
 const requestMountTraffic = [read, read, listRequests, listRequests];
 const keysMountTraffic = [listKeys, listKeys];
 const start = `POST ${requestPath}/sign/start`;
-const withdraw = `POST ${requestPath}/cancel`;
+const cancel = `POST ${requestPath}/cancel`;
 const veto = `POST ${requestPath}/veto`;
 const add = `POST ${keysPath}/add/start`;
 const remove = `DELETE ${keysPath}/desk-key`;
@@ -39,7 +39,9 @@ const sign = 'Sign with security key';
 const unavailable = 'Bank lock is not available on this server.';
 const requestList = { json: { requests: [], next_cursor: null } };
 const deskList = { json: { keys: [keyFixture()] } };
-const withdrawQuestion = 'Withdraw this request? It will never run.';
+const rejectQuestion = 'Reject this request? It will never run.';
+/** The signed-in user of these tests asked for the change. */
+const ownRequest = { kind: 'user', user_id: 'email-code-test-user', email: 'user@example.test' } as const;
 const vetoQuestion = 'Veto this change? It will never run.';
 
 test('REQ-1 REQ-6 REQ-7 shows loading, then request details after two demo mount reads with no timed calls', async ({ page }) => {
@@ -89,7 +91,7 @@ for (const [status, id, message] of [
 for (const [name, viewer, allowed] of [
   ['only sign', rights({ can_sign: true }), [sign]],
   ['only veto', rights({ can_veto: true }), ['Veto']],
-  ['only withdraw', rights({ can_cancel: true }), ['Withdraw']],
+  ['only reject', rights({ can_cancel: true }), ['Reject']],
   ['all denied', rights(), []],
   ['no viewer', undefined, []],
 ] as const) {
@@ -105,6 +107,20 @@ for (const [name, viewer, allowed] of [
     for (const action of allowed) await expect(button(region, action)).toBeEnabled();
   });
 }
+
+test('REQ-3 REQ-5 the user who asked for the change withdraws it', async ({ page }) => {
+  const own = requestFixture({ requested_by: ownRequest, viewer: rights({ can_cancel: true }) });
+  await bankLockApi(page, {
+    [read]: mountReplies({ json: own }),
+    [listRequests]: mountReplies(requestList),
+    [cancel]: [{ json: requestFixture({ state: 'cancelled', requested_by: ownRequest }) }],
+  });
+  await page.goto(requestUrl);
+  const region = requestRegion(page);
+  await button(region, 'Withdraw').click();
+  await button(region.getByRole('group', { name: 'Withdraw this request? It will never run.' }), 'Withdraw').click();
+  await expect(region.getByText('Cancelled', { exact: true })).toBeVisible();
+});
 
 test('REQ-4 REQ-6 Sign shows the start hash without touching a key and Back sends nothing', async ({ page }) => {
   await page.addInitScript(() => {
@@ -157,7 +173,7 @@ test('REQ-7 REQ-11 sign origin refusal opens the server approval URL and Back re
 });
 
 for (const result of ['cancelled', 'closed'] as const) {
-  test(`REQ-5 REQ-7 REQ-12 withdrawal outcome: ${result}`, async ({ page }) => {
+  test(`REQ-5 REQ-7 REQ-12 rejection outcome: ${result}`, async ({ page }) => {
     const original = requestFixture({ viewer: rights({ can_cancel: true }) });
     const api = await bankLockApi(page, {
       [read]: [
@@ -165,41 +181,41 @@ for (const result of ['cancelled', 'closed'] as const) {
         ...(result === 'closed' ? [{ json: requestFixture({ state: 'expired', viewer: rights() }) }] : []),
       ],
       [listRequests]: mountReplies(requestList),
-      [withdraw]: [result === 'closed' ? err(409, closed) : { json: requestFixture({ state: 'cancelled' }) }],
+      [cancel]: [result === 'closed' ? err(409, closed) : { json: requestFixture({ state: 'cancelled' }) }],
     });
     await page.goto(requestUrl);
     const region = requestRegion(page);
-    await button(region, 'Withdraw').click();
-    const group = region.getByRole('group', { name: withdrawQuestion });
-    const confirm = button(group, 'Withdraw');
+    await button(region, 'Reject').click();
+    const group = region.getByRole('group', { name: rejectQuestion });
+    const confirm = button(group, 'Reject');
     await expect(confirm).toBeFocused();
-    expect(api.routes()).not.toContain(withdraw);
+    expect(api.routes()).not.toContain(cancel);
 
     await confirm.click();
 
     await expect(region.getByText(result === 'closed' ? 'Expired' : 'Cancelled', { exact: true })).toBeVisible();
-    await expect(region.getByRole('button', { name: 'Withdraw' })).toHaveCount(0);
+    await expect(region.getByRole('button', { name: 'Reject' })).toHaveCount(0);
     if (result === 'closed') await expect(region.getByRole('alert')).toHaveText('This request is closed.');
     else await expect(region.getByRole('alert')).toHaveCount(0);
-    expect(api.traffic.filter((entry) => entry.route === withdraw)).toEqual([{ route: withdraw, body: {} }]);
-    expect(api.routes().sort()).toEqual([...requestMountTraffic, withdraw, ...(result === 'closed' ? [read] : [])].sort());
+    expect(api.traffic.filter((entry) => entry.route === cancel)).toEqual([{ route: cancel, body: {} }]);
+    expect(api.routes().sort()).toEqual([...requestMountTraffic, cancel, ...(result === 'closed' ? [read] : [])].sort());
   });
 }
 
-test('REQ-7 REQ-10 withdrawal refused with 501 shows unavailability rather than request controls', async ({ page }) => {
+test('REQ-7 REQ-10 rejection refused with 501 shows unavailability rather than request controls', async ({ page }) => {
   const api = await bankLockApi(page, {
     [read]: mountReplies({ json: requestFixture({ viewer: rights({ can_cancel: true }) }) }),
     [listRequests]: mountReplies(requestList),
-    [withdraw]: [err(501, notConfigured)],
+    [cancel]: [err(501, notConfigured)],
   });
   await page.goto(requestUrl);
   const region = requestRegion(page);
-  await button(region, 'Withdraw').click();
-  await button(region.getByRole('group', { name: withdrawQuestion }), 'Withdraw').click();
+  await button(region, 'Reject').click();
+  await button(region.getByRole('group', { name: rejectQuestion }), 'Reject').click();
 
   await expect(region.getByRole('alert')).toHaveText(unavailable);
   await expect(region.getByRole('button')).toHaveCount(0);
-  expect(api.routes().sort()).toEqual([...requestMountTraffic, withdraw].sort());
+  expect(api.routes().sort()).toEqual([...requestMountTraffic, cancel].sort());
 });
 
 for (const outcome of ['success', 'cancel'] as const) {

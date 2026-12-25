@@ -90,3 +90,8 @@
   gap: 6px;
   max-width: 100%;
 }
+
+/* A parent can stretch the field wider than a short code. */
+.passflow-field-otp-field .passflow-field-otp-slots {
+  justify-content: flex-start;
+}

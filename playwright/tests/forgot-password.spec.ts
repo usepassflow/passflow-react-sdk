@@ -63,6 +63,12 @@ test.describe('forgot password after a forced password change', () => {
 });
 
 test.describe('forgot password identifier', () => {
+  test('is named by its label', async ({ page }) => {
+    await openForgotPassword(page, { default_method: 'email_or_username' });
+
+    await expect(page.getByLabel('Email', { exact: true })).toHaveId('email_or_username');
+  });
+
   test('accepts a username and sends it as the username', async ({ page }) => {
     await page.route('**/auth/password/reset', (route) =>
       route.fulfill({ headers: corsHeaders, json: {} }),

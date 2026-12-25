@@ -131,7 +131,7 @@ const useFlowLocation = (
   routerType: RouterKind,
   controlledLocation: FlowLocation | undefined,
   controlledNavigate: FlowNavigate | undefined,
-): { location: FlowLocation | null; navigate: FlowNavigate } => {
+): { location: FlowLocation | null; navigate: FlowNavigate; backToForm?: FlowHistory['backToForm'] } => {
   const history = useMemo(() => createHistory(routerType), [routerType]);
   const ownLocation = useSyncExternalStore(
     history.subscribe,
@@ -144,7 +144,7 @@ const useFlowLocation = (
       navigate: controlledNavigate,
     };
   }
-  return { location: ownLocation, navigate: history.navigate };
+  return { location: ownLocation, navigate: history.navigate, backToForm: history.backToForm };
 };
 
 /** What a route shows in place of its own screen. Always `form`, its own, on a page that does not judge the hosted session. */
@@ -232,6 +232,7 @@ type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMod
   Pick<PassflowBaseProps, 'successAuthRedirect' | 'pathPrefix'> & {
     location: FlowLocation;
     navigate: FlowNavigate;
+    backToForm?: FlowHistory['backToForm'];
   };
 
 const PassflowRoutes: FC<PassflowRoutesProps> = ({
@@ -242,6 +243,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   pathPrefix,
   location,
   navigate,
+  backToForm,
 }) => {
   // Fixed from the first URL unless the app names it.
   const [detectedPrefix] = useState(() => detectPrefix(location.pathname));
@@ -258,18 +260,31 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   // that registers its own in an effect above the flow still comes later and wins.
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
+  // The app's own router cannot be asked to go back, so the flow remembers the form that opened the code screen.
+  const locationRef = useRef(location);
+  locationRef.current = location;
+  const formRef = useRef<FlowLocation | null>(null);
   const { setNavigate } = useContext(NavigationContext);
   useIsomorphicLayoutEffect(() => {
-    setNavigate(({ to, search = '', replace = false }) => {
+    setNavigate(({ to, search = '', replace = false, fromForm, backToForm: goesBack }) => {
+      if (goesBack && backToForm?.()) return;
+      if (goesBack && !backToForm && formRef.current) {
+        navigateRef.current(formRef.current, { replace: true });
+        return;
+      }
+      if (fromForm) formRef.current = locationRef.current;
       const hashAt = to.indexOf('#');
       const hash = hashAt >= 0 ? to.slice(hashAt) : '';
       const target = hashAt >= 0 ? to.slice(0, hashAt) : to;
       const queryAt = target.indexOf('?');
       const pathname = queryAt >= 0 ? target.slice(0, queryAt) : target;
       const query = search || (queryAt >= 0 ? target.slice(queryAt) : '');
-      navigateRef.current({ pathname, search: withQuestionMark(query), ...(hash ? { hash } : {}) }, { replace });
+      navigateRef.current(
+        { pathname, search: withQuestionMark(query), ...(hash ? { hash } : {}) },
+        { replace, ...(fromForm && { fromForm }) },
+      );
     });
-  }, [setNavigate]);
+  }, [setNavigate, backToForm]);
 
   // A landing that owes its second factor goes to this flow's own (prefixed)
   // 2FA route; PassflowProvider does the navigation.
@@ -470,7 +485,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
     () => (successAuthRedirect && appPath !== null ? { address: successAuthRedirect, path: appPath } : null),
     [successAuthRedirect, appPath],
   );
-  const { location, navigate } = useFlowLocation(routerType, controlledLocation, controlledNavigate);
+  const { location, navigate, backToForm } = useFlowLocation(routerType, controlledLocation, controlledNavigate);
   const passflow = usePassflow();
   const { federatedLandingOutcome, federatedLandingError } = useContext(NavigationContext);
   const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
@@ -527,6 +542,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
         pathPrefix={pathPrefix}
         location={location}
         navigate={navigate}
+        backToForm={backToForm}
       />
     </InAppAddressContext.Provider>
   );

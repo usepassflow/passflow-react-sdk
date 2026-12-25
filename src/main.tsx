@@ -6,6 +6,7 @@ import { CookieApp } from './dev-cookie-app';
 import { CookieLoginApp } from './dev-cookie-login';
 import { GoogleRedirectApp } from './dev-google-redirect';
 import { HostedLogin } from './dev-hosted-login';
+import { HostedPushApp } from './dev-hosted-push';
 import { InAppSignInApp } from './dev-in-app-sign-in';
 import { ConsentApp, DeviceApp } from './dev-oidc-pages';
 import { PasskeysApp } from './dev-passkeys';
@@ -30,49 +31,53 @@ if (!rootElement) throw new Error('Root element not found');
 // app mounts it, /push the sign-in approvals host with device keys on, /user-recovery an admin page with the SDK's
 // UserRecovery, /trusted-devices an app page with the SDK's TrustedDevices, /bank-lock app pages with the SDK's
 // BankLockRequestPage and BankLockKeysPage, /passkeys an app page with the SDK's Passkey, /google-redirect and
-// /google-native-then-redirect the plain demo in those Google sign-in modes, /session the flow with a markup-free probe that
-// writes useUser() and useMembership() to window, /web/consent the OIDC consent page and /device the device verification page (both through the dev proxy), /cookie-login the hosted login page with its
-// cookie session, /cookie-app/<view> an app whose tokens stay in cookies, one SDK part per view; everything else is the plain demo.
+// /google-native-then-redirect the plain demo in those Google sign-in modes, /session the flow with a markup-free probe that writes useUser() and useMembership() to window, /web/consent,
+// /oidc/device and /hosted-push/* the consent, device and sign-in approvals pages as the hosted login app mounts them,
+// /cookie-login the hosted login page with its cookie session, /cookie-app/<view> an app whose
+// tokens stay in cookies, one SDK part per view; everything else is the plain demo. /device is the device page too: behind the dev proxy, /oidc/* goes to the server.
+// /hosted-push comes before /hosted, which would match it too.
 const { pathname } = window.location;
 const Host = pathname.startsWith('/tanstack')
   ? TanStackHostApp
-  : pathname.startsWith('/hosted')
-    ? HostedLogin
-    : pathname.startsWith('/account')
-      ? AccountApp
-      : pathname.startsWith('/step-up')
-        ? StepUpApp
-        : pathname.startsWith('/two-factor-challenge')
-          ? TwoFactorChallengeApp
-          : pathname.startsWith('/in-app')
-            ? InAppSignInApp
-            : pathname.startsWith('/preferred-method')
-              ? PreferredMethodApp
-              : pathname.startsWith('/web/signout')
-                ? SignOutApp
-                : pathname.startsWith('/web/consent')
-                  ? ConsentApp
-                  : pathname.startsWith('/device')
-                    ? DeviceApp
-                    : pathname.startsWith('/push')
-                      ? PushApp
-                      : pathname.startsWith('/user-recovery')
-                        ? UserRecoveryApp
-                        : pathname.startsWith('/trusted-devices')
-                          ? TrustedDevicesApp
-                          : pathname.startsWith('/bank-lock')
-                            ? BankLockApp
-                            : pathname.startsWith('/google-')
-                              ? GoogleRedirectApp
-                              : pathname.startsWith('/passkeys')
-                                ? PasskeysApp
-                                : pathname.startsWith('/session')
-                                  ? SessionApp
-                                  : pathname.startsWith('/cookie-login')
-                                    ? CookieLoginApp
-                                    : pathname.startsWith('/cookie-app')
-                                      ? CookieApp
-                                      : App;
+  : pathname.startsWith('/hosted-push')
+    ? HostedPushApp
+    : pathname.startsWith('/hosted')
+      ? HostedLogin
+      : pathname.startsWith('/account')
+        ? AccountApp
+        : pathname.startsWith('/step-up')
+          ? StepUpApp
+          : pathname.startsWith('/two-factor-challenge')
+            ? TwoFactorChallengeApp
+            : pathname.startsWith('/in-app')
+              ? InAppSignInApp
+              : pathname.startsWith('/preferred-method')
+                ? PreferredMethodApp
+                : pathname.startsWith('/web/signout')
+                  ? SignOutApp
+                  : pathname.startsWith('/push')
+                    ? PushApp
+                    : pathname.startsWith('/user-recovery')
+                      ? UserRecoveryApp
+                      : pathname.startsWith('/trusted-devices')
+                        ? TrustedDevicesApp
+                        : pathname.startsWith('/bank-lock')
+                          ? BankLockApp
+                          : pathname.startsWith('/google-')
+                            ? GoogleRedirectApp
+                            : pathname.startsWith('/passkeys')
+                              ? PasskeysApp
+                              : pathname.startsWith('/session')
+                                ? SessionApp
+                                : pathname.startsWith('/web/consent')
+                                  ? ConsentApp
+                                  : pathname.startsWith('/oidc/device') || pathname.startsWith('/device')
+                                    ? DeviceApp
+                                    : pathname.startsWith('/cookie-login')
+                                      ? CookieLoginApp
+                                      : pathname.startsWith('/cookie-app')
+                                        ? CookieApp
+                                        : App;
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <Host />

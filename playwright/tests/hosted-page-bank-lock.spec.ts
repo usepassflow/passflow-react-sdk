@@ -49,7 +49,8 @@ const actions = {
   remove: { label: 'Remove Desk key', path: keysPath + '/desk-key' },
   sign: { label: 'Sign with security key', path: requestPath + '/sign/start' },
   veto: { label: 'Veto', path: requestPath + '/veto' },
-  withdraw: { label: 'Withdraw', path: requestPath + '/cancel' },
+  // The fixture's request is someone else's, so the page says Reject.
+  withdraw: { label: 'Reject', path: requestPath + '/cancel' },
 };
 type Action = keyof typeof actions;
 const list = { json: { keys: [keyFixture()] } };
@@ -240,6 +241,24 @@ for (const action of ['remove', 'withdraw'] as const) {
     });
   }
 }
+
+test('Withdraw becomes Reject when the next person did not ask for the change', async ({ page }) => {
+  const api = await account(page);
+  const requested_by = { kind: 'user', user_id: 'person-one' } as const;
+  await mockRoute(page, requestPath, 'GET', () => ({
+    json: requestFixture({ requested_by, viewer: rights({ can_cancel: true }) }),
+  }));
+  await mockRoute(page, requestsPath, 'GET', () => openRequests);
+  await page.goto(address('bank-lock', { tenant_id: tenantId, request_id: requestId }));
+  const region = requestRegion(page);
+  await button(region, 'Withdraw').click();
+  api.state.answer = signedIn('person-two');
+  await button(region.getByRole('group'), 'Withdraw').click();
+  await expect(region.getByRole('alert')).toHaveText(reopen);
+  await button(region, 'Try again').click();
+  await expect(button(region, 'Reject')).toBeEnabled();
+  await expect(button(region, 'Withdraw')).toHaveCount(0);
+});
 
 async function challenged(page: Page, action: 'add' | 'veto', listed = false) {
   const legacy = action === 'add' ? stepUpReply(403, keyBlocked) : stepUpReply(401, 'error.banklock.veto.step_up_required');

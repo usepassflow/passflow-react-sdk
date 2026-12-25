@@ -56,6 +56,8 @@ export type UpgradeDialogCodeSent = {
   factor: UpgradeFactorType;
   /** Masked address the code went to, e.g. `j***@e***.com`. */
   sentTo?: string;
+  /** How many digits the code has. Absent: six. */
+  digits?: number;
   phase: UpgradeDialogCodeNotice['kind'];
 };
 
@@ -198,7 +200,7 @@ const otpCodeContract = (digits: number): UpgradeFactorCodeContract =>
     autoCapitalize: 'off',
   });
 
-/** Emailed and texted codes carry no length in the challenge, so they are six digits, as at sign-in. */
+/** An emailed or texted code whose length the server has not given is six digits, as at sign-in. */
 const OTP_CODE_CONTRACT = otpCodeContract(6);
 
 /**
@@ -254,19 +256,26 @@ export const UPGRADE_FACTOR_CODE_CONTRACTS: Readonly<{
  * table has no entry for falls back to the OTP shape rather than to no cap at
  * all, so an unknown future code factor is merely sub-optimal, never broken.
  */
-const codeContractFor = (type: UpgradeFactorType, totpDigits: number | undefined): UpgradeFactorCodeContract => {
+const codeContractFor = (
+  type: UpgradeFactorType,
+  totpDigits: number | undefined,
+  codeSent: UpgradeDialogCodeSent | null | undefined,
+): UpgradeFactorCodeContract => {
   if (type === 'totp' && totpDigits !== undefined) return otpCodeContract(totpDigits);
+  if (codeSent?.factor === type && codeSent.digits !== undefined) return otpCodeContract(codeSent.digits);
   return UPGRADE_FACTOR_CODE_CONTRACTS[type] ?? OTP_CODE_CONTRACT;
 };
 
 /**
  * Index 0 stays index 0: `selectFactors` already ranked the list, and ranking is not filtering. `totpDigits` is the
  * server's digit count for the authenticator code: known, the code gets that many boxes; absent, a text field.
+ * `codeSent` gives the boxes of the emailed or texted code it is about.
  */
 export const toDialogFactors = (
   factors: readonly UpgradeFactorSnapshot[],
   labels?: UpgradeDialogLabels,
   totpDigits?: number,
+  codeSent?: UpgradeDialogCodeSent | null,
 ): UpgradeDialogFactor[] =>
   factors.map((factor) => {
     const fallback = DEFAULT_FACTOR_LABELS[factor.type];
@@ -277,7 +286,7 @@ export const toDialogFactors = (
       hint: override?.hint ?? fallback.hint,
     };
     return factor.input === 'code'
-      ? { ...base, input: 'code' as const, code: codeContractFor(factor.type, totpDigits) }
+      ? { ...base, input: 'code' as const, code: codeContractFor(factor.type, totpDigits, codeSent) }
       : { ...base, input: 'none' as const };
   });
 
@@ -614,7 +623,7 @@ export const toDialogState = (input: ToDialogStateInput): UpgradeDialogState => 
     };
   }
 
-  const factors = toDialogFactors(prompt.factors, labels, prompt.challenge.totpDigits);
+  const factors = toDialogFactors(prompt.factors, labels, prompt.challenge.totpDigits, ui?.codeSent);
   const suggested = factors[0];
 
   // Nothing the user holds can answer the prompt. Close answers it as a cancellation, so the caller is not left waiting.

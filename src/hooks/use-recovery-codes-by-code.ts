@@ -6,6 +6,7 @@ import {
   twoFactorWrongSentCodeMessage,
 } from '@/utils/auth-error';
 import { classifyTwoFactorError, getUserFriendlyErrorMessage } from '@/utils/classify-two-factor-error';
+import { sentCodeDigits } from '@/utils/sent-code-digits';
 import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { usePassflow } from './use-passflow';
 
@@ -19,6 +20,8 @@ export type UseRecoveryCodesByCodeReturn = {
   phase: RecoveryCodesByCodePhase;
   /** The masked address the last code went to. */
   sentTo: string | null;
+  /** How many digits the last code has. */
+  codeDigits: number;
   /** Changes with every code sent. */
   setupId: string | null;
   codes: string[];
@@ -55,6 +58,7 @@ export const useRecoveryCodesByCode = (via: TwoFactorCodeMethod): UseRecoveryCod
   const passflow = usePassflow();
   const [phase, setPhase] = useState<RecoveryCodesByCodePhase>('offer');
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [codeDigits, setCodeDigits] = useState(() => sentCodeDigits(undefined));
   const [setupId, setSetupId] = useState<string | null>(null);
   const [codes, setCodes] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -70,6 +74,7 @@ export const useRecoveryCodesByCode = (via: TwoFactorCodeMethod): UseRecoveryCod
       const answer = await passflow.twoFactor.startRecoveryCodesByCode(via);
       setSetupId(answer.setup_id);
       setSentTo(answer.code_sent_to);
+      setCodeDigits(sentCodeDigits(answer.code_digits));
       setPhase('code');
     } catch (e) {
       // A step-up prompt the user closed: nothing to say, the user chose to stop.
@@ -116,5 +121,19 @@ export const useRecoveryCodesByCode = (via: TwoFactorCodeMethod): UseRecoveryCod
     setQuotaSpent(false);
   }, []);
 
-  return { phase, sentTo, setupId, codes, busy, resending, canResend: !quotaSpent, error, start, complete, clearError, done };
+  return {
+    phase,
+    sentTo,
+    codeDigits,
+    setupId,
+    codes,
+    busy,
+    resending,
+    canResend: !quotaSpent,
+    error,
+    start,
+    complete,
+    clearError,
+    done,
+  };
 };

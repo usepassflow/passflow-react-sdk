@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authErrorFor, authErrorFrom, enrollmentFailureFrom, serverMessageFor } from '../auth-error';
+import { authErrorFor, authErrorFrom, authRedirectErrorFrom, enrollmentFailureFrom, serverMessageFor } from '../auth-error';
 
 describe('authErrorFor', () => {
   it('scopes bad password sign-in to credentials', () => {
@@ -28,6 +28,23 @@ describe.each([
     { status: 403, id: 'error.passkey.security_key.user_verification.required', message: 'Private diagnostics' },
   ])('uses safe form copy for %j', (error) => {
     expect(authErrorFrom(error, flow, 'security-key')).toEqual({ message, scope: 'form' });
+  });
+});
+
+describe('an app that takes invited people only', () => {
+  const id = 'error.app.registration.by.invitation.only';
+  const message = 'You need an invitation to create an account in this app.';
+
+  it.each(['password', 'passwordless', 'passkey', 'security-key', 'google-native'] as const)(
+    'says so on a refused %s sign-up',
+    (type) => {
+      const refused = { id, message: 'registration is allowed by invitation only', status: 403 };
+      expect(authErrorFrom(refused, 'sign-up', type)).toEqual({ message, scope: 'form' });
+    },
+  );
+
+  it('says so on a refused provider sign-in in the redirect', () => {
+    expect(authRedirectErrorFrom(id)).toBe(message);
   });
 });
 

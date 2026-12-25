@@ -338,13 +338,13 @@ test('The second-factor setup with no sign-in pending goes to sign-in with the q
   await expectSignIn(page, '/web', keep, { ...errors, ...attempt });
 });
 
-test('The address on the code screen goes to sign-up with the query and without the identity', async ({ page }) => {
+test('The address on the code screen goes to sign-in with the query and without the identity', async ({ page }) => {
   await setupPasswordless(page, { pkce: false });
   const keep = { ...context, invite_token: invite() };
   const pending = { ...attempt, ...residual, type: 'passwordless', challenge_type: 'otp' };
   await page.goto(web('/verify-challenge-otp', { ...keep, ...identity, ...pending }));
   await page.getByRole('button', { name: identity.email }).click();
-  await expect(page).toHaveURL((url) => url.pathname === '/web/signup');
+  await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue('');
   expectQuery(new URL(page.url()), keep, { ...identity, ...attempt, ...errors });
 });

@@ -20,11 +20,11 @@ export const signInSearch = (search: string): string =>
   without(withoutRedirectErrors(search), ['challenge_id', 'expires_at', 'match_code', 'otp', 'flow', 'token', 'redirect_url']);
 
 /**
- * `signInSearch` without the identifier and the reason of the attempt. An identifier left there would stand in for the
- * one typed next.
+ * `signInSearch` without the identifier, the reason and the method of the attempt. An identifier left there would stand
+ * in for the one typed next. The next attempt writes its own method and `create_tenant`.
  */
 export const freshSignInSearch = (search: string): string =>
-  without(signInSearch(search), ['reason', 'email', 'phone', 'username']);
+  without(signInSearch(search), ['reason', 'email', 'phone', 'username', 'type', 'challenge_type', 'create_tenant']);
 
 /**
  * Sends a sign-in that still owes its second factor to the 2FA screen.

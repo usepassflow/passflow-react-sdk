@@ -21,7 +21,7 @@ describe('getInvitationAuthChrome', () => {
 
     expect(chrome).toEqual({
       title: 'Sign in to join My Workspace.',
-      subtitle: "Alex Morgan invited you. After you sign in, you'll continue to the invitation.",
+      subtitle: 'Alex Morgan invited you. Signing in accepts the invitation.',
     });
   });
 
@@ -30,14 +30,21 @@ describe('getInvitationAuthChrome', () => {
 
     expect(chrome).toEqual({
       title: 'Create your account to join My Workspace.',
-      subtitle: "After you create your account, you'll continue to the invitation.",
+      subtitle: 'Creating your account accepts the invitation.',
     });
+  });
+
+  it('names the inviter during account creation', () => {
+    const token = invitationToken({ tenant_name: 'My Workspace', inviter_name: 'Alex Morgan' });
+    expect(getInvitationAuthChrome(token, 'sign-up')?.subtitle).toBe(
+      'Alex Morgan invited you. Creating your account accepts the invitation.',
+    );
   });
 
   it('uses invitation-aware fallback copy for opaque tokens', () => {
     expect(getInvitationAuthChrome('opaque-invitation-token', 'sign-in')).toEqual({
       title: 'Sign in to continue your invitation.',
-      subtitle: "After you sign in, you'll continue to the invitation.",
+      subtitle: 'Signing in accepts the invitation.',
     });
   });
 });
