@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { contrast, drawn } from './colour.helpers';
 import { waitForStoryRendered } from './storybook.helpers';
 
 const states = [
@@ -26,6 +27,16 @@ const states = [
   ['OptionPressedDisabled', 'option-pressed-disabled', 'Authenticator app Enter the code from your authenticator app', true],
   ['OptionDescribed', 'option-described', 'Passkey Confirm with your device', false],
 ] as const;
+
+/**
+ * Opens a story of the dark theme and waits for its settled look. <html> can wear the default light class first, so the
+ * dark class comes before the wait for the story and its running colour transitions.
+ */
+const openDark = async (page: Page, id: string, globals = '') => {
+  await page.goto(`http://localhost:6107/iframe.html?id=${id}&viewMode=story${globals}`);
+  await page.locator('html.storybook-passflow-dark').waitFor({ state: 'attached' });
+  await waitForStoryRendered(page);
+};
 
 test('REQ-19 Button · every variant exposes its advertised accessible state', async ({ page }) => {
   await page.goto('http://localhost:6107/iframe.html?id=components-button--all-buttons&viewMode=story');
@@ -60,8 +71,7 @@ test('REQ-19 Button · every variant exposes its advertised accessible state', a
 });
 
 test('a disabled link is visibly fainter than an enabled one on the dark theme', async ({ page }) => {
-  await page.goto('http://localhost:6107/iframe.html?id=components-button--link-disabled-dark&viewMode=story');
-  await waitForStoryRendered(page);
+  await openDark(page, 'components-button--link-disabled-dark');
 
   const enabled = page.getByRole('button', { disabled: false });
   const disabled = page.getByRole('button', { disabled: true });
@@ -76,60 +86,16 @@ test('a disabled link is visibly fainter than an enabled one on the dark theme',
   expect(await colour(disabled)).toBe(await colour(enabled));
 });
 
-/** The WCAG contrast ratio of two computed `rgb(…)` colours. */
-const contrast = (a: string, b: string): number => {
-  const luminance = (colour: string) => {
-    const [r = 0, g = 0, bl = 0] = (colour.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map((c) => {
-      const v = Number(c) / 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [la, lb] = [luminance(a), luminance(b)];
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-};
-
 const colours = (locator: Locator) =>
   locator.evaluate((element) => {
     const style = getComputedStyle(element);
     return { fill: style.backgroundColor, label: style.color };
   });
 
-/** The button's colours as drawn: each one painted over everything behind it, so a see-through fill counts as what shows. */
-const drawn = (locator: Locator) =>
-  locator.evaluate((element) => {
-    const context = document.createElement('canvas').getContext('2d');
-    if (!context) throw new Error('expected a canvas');
-    // The canvas also reads `color(srgb …)`, the computed form of a mixed colour.
-    const paint = (layers: string[]) => {
-      for (const layer of layers) {
-        context.fillStyle = layer;
-        context.fillRect(0, 0, 1, 1);
-      }
-      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
-      return `rgb(${r}, ${g}, ${b})`;
-    };
-    const style = getComputedStyle(element);
-    const behind: string[] = [];
-    for (let node = element.parentElement; node; node = node.parentElement) {
-      behind.unshift(getComputedStyle(node).backgroundColor);
-    }
-    behind.unshift('white');
-    const fill = [...behind, style.backgroundColor];
-    return {
-      card: paint(behind),
-      surface: paint(fill),
-      label: paint([...fill, style.color]),
-      edge: style.borderTopWidth === '0px' ? undefined : paint([...fill, style.borderTopColor]),
-    };
-  });
-
 test('a disabled primary button keeps a readable label on the dark theme, on a fill unlike the enabled one', async ({
   page,
 }) => {
-  await page.goto('http://localhost:6107/iframe.html?id=components-button--primary-disabled-dark&viewMode=story');
-  await waitForStoryRendered(page);
-  await page.locator('html.storybook-passflow-dark').waitFor({ state: 'attached' });
+  await openDark(page, 'components-button--primary-disabled-dark');
 
   const disabled = await drawn(page.getByRole('button', { name: 'Verify' }));
   const enabled = await drawn(page.getByRole('button', { name: 'Continue' }));
@@ -148,10 +114,7 @@ test('a disabled primary button on the light theme keeps its grey fill and white
 });
 
 test("the step-up dialog's disabled Verify reads on the dark theme", async ({ page }) => {
-  await page.goto(
-    'http://localhost:6107/iframe.html?id=components-upgradedialog--challenge&viewMode=story&globals=theme:Dark',
-  );
-  await page.locator('html.storybook-passflow-dark').waitFor({ state: 'attached' });
+  await openDark(page, 'components-upgradedialog--challenge', '&globals=theme:Dark');
   const verify = page.getByRole('dialog').getByRole('button', { name: 'Verify', exact: true });
   await expect(verify).toBeDisabled();
 
@@ -169,10 +132,7 @@ const lightenInputs = (page: Page) =>
 
 for (const variant of ['primary', 'warning', 'dark'] as const) {
   test(`a disabled ${variant} button reads on a dark theme with light input colours`, async ({ page }) => {
-    await page.goto(
-      `http://localhost:6107/iframe.html?id=components-button--${variant}&viewMode=story&globals=theme:Dark`,
-    );
-    await page.locator('html.storybook-passflow-dark').waitFor({ state: 'attached' });
+    await openDark(page, `components-button--${variant}`, '&globals=theme:Dark');
     await lightenInputs(page);
     const button = page.locator('#storybook-root').getByRole('button');
     await button.evaluate((element) => {
@@ -208,8 +168,7 @@ for (const variant of ['outlined', 'secondary'] as const) {
       ['a dark theme with light input colours', true],
     ] as const) {
       test(`${variant} ${extra} reads on ${theme} at rest, under the pointer and disabled`, async ({ page }) => {
-        await page.goto(`http://localhost:6107/iframe.html?id=components-button--${variant}-dark&viewMode=story`);
-        await page.locator('html.storybook-passflow-dark').waitFor({ state: 'attached' });
+        await openDark(page, `components-button--${variant}-dark`);
         const enabled = page.getByRole('button', { name: 'Continue' });
         const disabled = page.getByRole('button', { name: 'Use another way' });
         if (lightInputs) await lightenInputs(page);

@@ -114,7 +114,7 @@ export const PrimaryDisabledDark: Story = {
   args: { variant: 'primary', children: 'Verify', disabled: true },
   globals: { theme: 'Dark' },
   render: (args) => (
-    <div className='storybook-stack'>
+    <div className='storybook-surface storybook-stack'>
       <Button {...args} disabled={false}>
         Continue
       </Button>

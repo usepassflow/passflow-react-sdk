@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from '../fixture';
+import { contrast, drawn } from './colour.helpers';
 import { codeInput, codeStep, endpointFor } from './email-verification.helpers';
 import { complete, stubFedCM, start, waitForNativeReady } from './google-native.helpers';
 import {
@@ -7,6 +8,7 @@ import {
   failure, foreign, hold, type HostedServer, invite, joined, joinPath, mockHosted, mount, own, submit, verifyFactor, watchFor,
 } from './hosted-page.helpers';
 import { test } from './hosted-page-account.helpers';
+import appSettings from './responses/app-settings-default.json';
 import nativeSettings from './responses/app-settings-google-native.json';
 
 test.use({ storageApp: app });
@@ -28,6 +30,39 @@ async function openInvitation(page: Page, token: string) {
   );
   await expect(page.getByTestId('invitation-join')).toBeVisible();
   await expect(accept(page)).toBeEnabled();
+}
+
+const themes = {
+  light: { primary_color: '#8a1c4a', text_color: '#3b1f00', background_color: '#fff4e6', card_color: '#ffffff' },
+  dark: { primary_color: '#2b5fc4', text_color: '#f2f5f7', background_color: '#101820', card_color: '#1b2733' },
+};
+for (const [scheme, system, primary, fill] of [
+  ['dark', 'light', 'rgb(43, 95, 196)', 'rgba(0, 0, 0, 0)'],
+  ['light', 'dark', 'rgb(138, 28, 74)', 'rgb(255, 255, 255)'],
+] as const) {
+  test(`Switch account follows the app's ${scheme} theme on a ${system} system, and the page keeps its scheme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: system });
+    await mockHosted(page, { account: 'reader' });
+    await page.route('**/app/settings', (route) => route.fulfill({ json: {
+      ...appSettings, id: app, active: true,
+      login_app_theme: { application_name: 'Acme', color_scheme: scheme, light_style: themes.light, dark_style: themes.dark },
+    } }));
+    const release = await hold(page, '/app/settings');
+    await page.goto(address('/invitation', { invite_token: invite() }));
+    const pageScheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    const before = await pageScheme();
+
+    release();
+    // The app's theme has arrived.
+    await expect(accept(page)).toHaveCSS('background-color', primary);
+    await expect(switchAccount(page)).toHaveClass(/passflow-button--outlined/);
+    await expect(switchAccount(page)).toHaveCSS('background-color', fill);
+    await expect.poll(async () => {
+      const { label, surface } = await drawn(switchAccount(page));
+      return contrast(label, surface);
+    }).toBeGreaterThanOrEqual(4.5);
+    expect(await pageScheme()).toBe(before);
+  });
 }
 
 // REQ-order, REQ-no-join
