@@ -87,10 +87,13 @@ export type FederatedStartOptions = {
 const escapeAttribute = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
 
 /**
- * A federated start: a GET navigation the page makes when the provider button is clicked. It is recorded, and a
- * simulated provider page answers it, whose "Continue" link is the callback the server would send the browser to: its
- * own `user_state` in the query, the tokens and the app's `state` in the fragment (server src/web/api/federated.go). A
- * 302 would not do: Playwright does not route a redirected request. Returns a new record on every call.
+ * A federated start: a GET navigation the page makes when the provider button is clicked. It is recorded, and it sends
+ * the browser on to the same path with `appId` and `continue`, where the server sets its challenge cookie and redirects
+ * to the provider (server src/web/api/federated_continue.go). The simulated provider page answers only that address, so
+ * an entry that shows the page has passed through it. Its "Continue" link is the callback the server would send the
+ * browser to: its own `user_state` in the query, the tokens and the app's `state` in the fragment (server
+ * src/web/api/federated.go). A redirect would not do for the first step: Playwright does not route a redirected request.
+ * The page that stands in for it replaces itself, so Back leads to the form. Returns a new record on every call.
  */
 export async function federatedStart(page: Page, options: FederatedStartOptions): Promise<FederatedStart[]> {
   const { path, provider, defaultRedirect, answer = (start) => signedTokens(undefined, [start.appId]) } = options;
@@ -99,13 +102,20 @@ export async function federatedStart(page: Page, options: FederatedStartOptions)
     (url) => url.pathname === path,
     async (route) => {
       const query = new URL(route.request().url()).searchParams;
-      const start: FederatedStart = {
-        method: route.request().method(),
-        appId: query.get('appId') ?? '',
-        state: query.get('state') ?? '',
-        redirectUrl: query.get('redirect_url') ?? '',
-      };
-      starts.push(start);
+      const appId = query.get('appId') ?? '';
+      const handle = query.get('continue');
+      if (handle === null) {
+        starts.push({
+          method: route.request().method(),
+          appId,
+          state: query.get('state') ?? '',
+          redirectUrl: query.get('redirect_url') ?? '',
+        });
+        const next = `${path}?${new URLSearchParams({ appId, continue: `challenge-${starts.length}` })}`;
+        return route.fulfill({ contentType: 'text/html', body: `<script>location.replace('${next}')</script>` });
+      }
+      const start = starts.find((started, index) => handle === `challenge-${index + 1}` && started.appId === appId);
+      if (!start) return route.fulfill({ status: 400, body: 'error.api.federated.continue.used' });
       const fragment = new URLSearchParams({ ...answer(start), ...(start.state ? { state: start.state } : {}) });
       const callback = new URL(start.redirectUrl || defaultRedirect);
       callback.searchParams.set('user_state', NEVER_STORED);
