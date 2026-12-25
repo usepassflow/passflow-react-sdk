@@ -7,6 +7,7 @@ import {
   emailCodeErrorMessage,
   enterpriseErrorMessage,
   federatedStartErrorMessage,
+  invitationErrorMessageFrom,
   invitationJoinErrorFrom,
   newPasswordErrorMessage,
   passwordlessCompleteErrorMessage,
@@ -164,8 +165,49 @@ describe('the error a redirect came back with', () => {
     expect(authRedirectErrorFrom(id, true)).toBe(helps ? `${text} To join, open your invitation link again.` : text);
   });
 
-  it("keeps the server's own words for a refused invitation out of an API answer", () => {
-    const error = { id: 'error.api.invite.email.mismatch', message: 'Invite email and user email are not equal.' };
+  describe.each([
+    ['error.api.invite.archived', link],
+    ['error.invalid.invite.token.bad.invitee', link],
+    ['error.api.invite.email.mismatch', otherAddress],
+    ['error.api.invite.user.already.has.role', member],
+  ])('%s in an API answer has the same fixed text', (id, text) => {
+    const error = new PassflowError({ id, message: 'Operator detail', status: 400, location: '', time: '' });
+
+    it.each<[string, (error: unknown) => string | null]>([
+      ['serverMessageFor', serverMessageFor],
+      ['invitationErrorMessageFrom', invitationErrorMessageFrom],
+      ['emailCodeErrorMessage', emailCodeErrorMessage],
+      ['newPasswordErrorMessage', newPasswordErrorMessage],
+      ['passwordlessCompleteErrorMessage', passwordlessCompleteErrorMessage],
+      ['invitationJoinErrorFrom', invitationJoinErrorFrom],
+    ])('%s', (_name, messageOf) => {
+      expect(messageOf(error)).toBe(text);
+    });
+
+    it('authErrorFrom, as a form error on every flow and operation', () => {
+      for (const flow of ['sign-in', 'sign-up'] as const) {
+        for (const operation of ['password', 'passwordless', 'passkey', 'security-key', 'google-native'] as const) {
+          expect(authErrorFrom(error, flow, operation)).toEqual({ message: text, scope: 'form' });
+        }
+      }
+    });
+  });
+
+  it.each([
+    'error.api.token.parse.error',
+    'error.token.invalid.error',
+    'error.api.invite.role.missing',
+    'error.api.invite.external.id.mismatch',
+    'error.not.found',
+    'constructor',
+  ])("keeps the server's own words for %s out of an API answer", (id) => {
+    const error = { id, message: 'Operator detail', status: 400 };
     expect(serverMessageFor(error)).toBeNull();
+    expect(invitationErrorMessageFrom(error)).toBeNull();
+    expect(authErrorFrom(error, 'sign-up', 'password')).toEqual({
+      message: "We couldn't create your account. Check the information you entered and try again.",
+      scope: 'form',
+    });
+    expect(invitationJoinErrorFrom(error)).toBe("We couldn't accept this invitation. Try again.");
   });
 });

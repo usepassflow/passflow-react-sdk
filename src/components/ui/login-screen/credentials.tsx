@@ -74,6 +74,25 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     reset(initialValues);
   }, [computedDefaultMethod, reset]);
 
+  // A mouse press takes the focus out of the field before the button is released. The message of the field waits for
+  // the release: shown earlier, it moves the button away from under the pointer, and the browser sends no click.
+  const mousePressed = useRef(false);
+  useEffect(() => {
+    const trackPress = (event: MouseEvent) => {
+      mousePressed.current = event.type === 'mousedown' && event.button === 0;
+    };
+    document.addEventListener('mousedown', trackPress, true);
+    document.addEventListener('mouseup', trackPress, true);
+    return () => {
+      document.removeEventListener('mousedown', trackPress, true);
+      document.removeEventListener('mouseup', trackPress, true);
+    };
+  }, []);
+  const afterPress = (action: () => void) => {
+    if (mousePressed.current) document.addEventListener('mouseup', action, { capture: true, once: true });
+    else action();
+  };
+
   // A press only names the request it starts. Once that request ends, a later one this form did not start (an agent
   // tool) shows the spinner on the first action.
   useEffect(() => {
@@ -277,6 +296,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
                     render={({ field }) => (
                       <FieldText
                         {...field}
+                        onBlur={() => afterPress(field.onBlur)}
                         id='email_or_username'
                         type={currentIdentity?.format === 'email' ? 'email' : 'text'}
                         autoComplete={currentIdentity?.format === 'email' ? 'email' : 'username'}

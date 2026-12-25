@@ -11,6 +11,7 @@ import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { Wrapper } from '../wrapper';
 import '@/styles/index.css';
 import {
+  invitationErrorMessageFrom,
   passwordlessLinkExpiredMessage,
   passwordlessSignInFailedMessage,
   passwordlessWaitCompletedMessage,
@@ -148,7 +149,7 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
       } catch (error) {
         if (signal.aborted) return;
         console.error('[passflow] waiting for the passwordless sign-in failed', error);
-        setFailure(setupErrorMessageFrom(error) ?? passwordlessSignInFailedMessage);
+        setFailure(setupErrorMessageFrom(error) ?? invitationErrorMessageFrom(error) ?? passwordlessSignInFailedMessage);
       }
     };
     void wait();
