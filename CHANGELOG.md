@@ -2,12 +2,21 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## Unreleased
+## [0.62.0] - 2026-12-26
+
+Needs `@passflow/core` 0.57.0 or later 0.57 versions, and Passflow server v0.182.0 or later. For an older server stay on 0.60.4.
+
+The section of rc.1 below lists the other changes since 0.61.0.
 
 ### Added
 
 - **The hosted invitation page and the consent screen say which account is signed in,** in full: the email, else the username, the phone or the name. It needs a server that sends `account` with the session and the consent request. Without it, both screens stay as they were. When another person signs in in another tab, the invitation page names nobody.
 - **Outside the hosted login page, the invitation page also names an account that has no email,** by the username, phone or name in its ID token. Before, it said only "You're already signed in."
+
+### Changed
+
+- **The ways back to a new sign-in, such as "Start again" and "Back to sign in", also drop `type`, `challenge_type` and `create_tenant` from the address,** so a new sign-in does not take them from the attempt before. If your app puts a parameter of its own with one of these names on the sign-in address, it is dropped too.
+- **Types: `UseRecoveryCodesByCodeReturn` has a new required field `codeDigits`,** the length of the code that was sent. `UpgradeDialogCodeSent` has a new optional field `digits`. A mock or an object of your own of the first type needs the new field.
 
 ### Fixed
 
@@ -35,6 +44,32 @@ Needs a Passflow server that sends an ID token for the `openid` scope and `token
 - **The label of the "email or username" field on Forgot password focuses its field.**
 - **`FieldPhone` takes a whole number that is pasted or filled in at once.** With a leading `+` it picks the country. Without one, only a number of the selected country works.
 - **`FieldPhone` calls your `onPaste` first,** and leaves the field alone when you prevent the default. `onChange` always gets a real event.
+
+## [0.61.0] - 2026-12-25
+
+Needs `@passflow/core` 0.56.0 or later 0.56 versions, and Passflow server v0.182.0 or later. For an older server stay on 0.60.4.
+
+The code is the one of 0.61.0-rc.10. The sections of rc.1 to rc.10 below list every change since 0.60.4. This one names what to check when you upgrade.
+
+### Breaking
+
+- **Every user signs in again once the server is upgraded to v0.182.0.** It refuses the refresh tokens issued before.
+- **`useUser` reads `email` and `phone` from the ID token only.** Without the `openid` scope there is no ID token, so both are empty. If you set the app's default scopes on the server, put `openid` in the list.
+- **React no longer adds the `id` scope,** and the server refuses it. Remove it from your `scopes`.
+- **`useAppSettings().scopes` is `undefined` when none are configured.** It was `[]`.
+- **A hosted sign-in starts at `/oidc/authorize` and comes back with a code, also with PKCE off.** For an app with PKCE off, check the list under "Changed" in rc.9. `passflow.authRedirectUrl()` is gone: use `startHostedSignIn(passflow)`.
+- **An error in the address after a redirect shows a fixed English text for its id,** never the `message` in the address.
+- **`useSignInEnding` has new endings:** `start-from-app`, `session-error`, `joined-signed-out`, `joined-refused` and `setup`. A `switch` with no default needs a case for each.
+- **If you render `LoginScreen` yourself,** the `scopes` field of `LoginScreenNotice` and `LoginDeviceApprovalState` is now `choices`.
+
+### Added
+
+- **Cookie apps:** the server keeps the access and refresh tokens in HttpOnly cookies. Hosted sign-in does not work for them yet. See "Cookie apps" in the README.
+- **`hostedSession`,** only for the login page that the Passflow server itself serves.
+- **`useMembership()`:** the signed-in user's tenants.
+- **The consent and device pages list the claims each scope releases.** The device page has scope switches.
+- **Sign-up follows the app's registration flags.**
+- **`LoginButton` can open the hosted sign-up page,** and it shows when a sign-out fails or the app is not set up.
 
 ## [0.61.0-rc.10] - 2026-12-24
 
