@@ -10,7 +10,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ### Fixed
 
-- **Outlined, secondary and disabled buttons follow an app's dark theme.** Before, outlined and secondary buttons stayed white on it. The buttons follow the theme that the app settings choose. The page around them keeps its own `color-scheme`.
+- **Outlined, secondary and disabled buttons follow an app's dark theme.** Before, outlined and secondary buttons stayed white on it. The buttons follow the theme that the app settings choose. The page around them keeps its own `color-scheme`. An app with no dark theme of its own gets the server's default one, which looks light: for a user on a dark system, a secondary button's label is then in the text colour instead of blue, and a disabled button has a light tint.
 
 ## [0.62.0-rc.1] - 2026-12-25
 
