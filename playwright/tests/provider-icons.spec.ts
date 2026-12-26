@@ -1,0 +1,50 @@
+import { expect, type Locator, test } from '@playwright/test';
+
+/** The highest contrast of any drawn pixel against the corner pixel, which is the button's background. */
+const iconContrast = async (icon: Locator) => {
+  const picture = (await icon.screenshot()).toString('base64');
+  return icon.evaluate(async (_, data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+    context.drawImage(image, 0, 0);
+    const { data: pixels } = context.getImageData(0, 0, image.width, image.height);
+    const linear = (at: number) => {
+      const value = (pixels[at] ?? 0) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = (at: number) => 0.2126 * linear(at) + 0.7152 * linear(at + 1) + 0.0722 * linear(at + 2);
+    const background = luminance(0);
+    let highest = 1;
+    for (let start = 0; start < pixels.length; start += 4) {
+      const pixel = luminance(start);
+      highest = Math.max(highest, (Math.max(background, pixel) + 0.05) / (Math.min(background, pixel) + 0.05));
+    }
+    return highest;
+  }, picture);
+};
+
+for (const { theme, forcedColors } of [
+  { theme: 'Light', forcedColors: 'none' },
+  { theme: 'Dark', forcedColors: 'none' },
+  { theme: 'Light', forcedColors: 'active' },
+  { theme: 'Dark', forcedColors: 'active' },
+] as const) {
+  test(`one-colour provider logos stand out from their button · ${theme} · forced colours ${forcedColors}`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors, colorScheme: theme === 'Dark' ? 'dark' : 'light' });
+    await page.goto(
+      `http://localhost:6107/iframe.html?id=components-providersbox--single-color-providers&viewMode=story&globals=theme:${theme}`,
+    );
+    await expect(page.locator('html')).toHaveClass(new RegExp(`storybook-passflow-${theme.toLowerCase()}`));
+
+    for (const provider of ['apple', 'github', 'twitter']) {
+      const icon = page.getByRole('button', { name: provider }).locator('.passflow-icon');
+      // 3:1 is the least contrast WCAG 1.4.11 allows for an icon.
+      expect(await iconContrast(icon), provider).toBeGreaterThanOrEqual(3);
+    }
+  });
+}

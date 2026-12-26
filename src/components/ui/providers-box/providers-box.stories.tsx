@@ -43,6 +43,11 @@ export const ManyProviders: Story = {
   args: { providers: manyProviders },
 };
 
+/** One-colour logos take the text colour, so they show on a dark button too. */
+export const SingleColorProviders: Story = {
+  args: { providers: ['apple', 'github', 'twitter'] as unknown as Providers[] },
+};
+
 export const Disabled: Story = {
   args: { disabled: true },
 };

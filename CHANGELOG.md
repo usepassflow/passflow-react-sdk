@@ -2,6 +2,15 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.65.1] - 2026-12-26
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Fixed
+
+- **The Apple, GitHub and X (Twitter) logos on the provider buttons show in the dark theme.** They now take the button's text colour in every theme. Before, they were black on dark grey.
+- **Icons that take the text colour, such as the key on the passkey button, show in the high-contrast mode of Windows.** Before, that mode hid them.
+
 ## [0.65.0] - 2026-12-26
 
 Needs the same `@passflow/core` and server as 0.64.0. The two changes below need Passflow server v0.185.0 or later. With an older server both screens stay as in 0.64.1.
