@@ -234,6 +234,15 @@ test('REQ-15 wrong code shows server text, clears the input, and a corrected cod
   expect(validations).toBe(2);
 });
 
+test('the resend button of the emailed code says when a new code can be requested', async ({ page }) => {
+  await page.route('**/auth/register', (route) => route.fulfill({ json: codeStep() }));
+  await submitCredentials(page, 'signup');
+
+  await expect(page.getByRole('button', { name: /^Resend code/ })).toHaveAccessibleDescription(
+    'A new code can be requested when the countdown ends.',
+  );
+});
+
 test('REQ-14 validate rate limited displays server text without navigating', async ({ page }) => {
   const message = 'Veuillez attendre avant de vérifier un autre code.';
   await page.route('**/auth/register', (route) => route.fulfill({ json: codeStep() }));

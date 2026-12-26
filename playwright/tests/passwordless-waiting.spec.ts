@@ -41,6 +41,20 @@ for (const flow of ['signin', 'signup'] as const) {
   });
 }
 
+test('the resend button of the waiting tab says when a new link can be requested', async ({ page }) => {
+  await setupPasswordless(page);
+  await page.route('**/auth/passwordless/start', (route) =>
+    route.fulfill({ json: { challenge_id: 'hint-row', expires_at: expiresAt, match_code: MATCH_CODE } }),
+  );
+  await page.route('**/auth/passwordless/status', (route) => route.fulfill({ json: { status: 'pending' } }));
+  await beginMagicLink(page);
+  await expectWaiting(page);
+
+  await expect(page.getByRole('button', { name: /^Resend email/ })).toHaveAccessibleDescription(
+    'A new link can be requested when the countdown ends.',
+  );
+});
+
 const failures = [
   ['denied', 'This sign-in was denied. Start again.'],
   ['expired', 'This link expired. Start again.'],

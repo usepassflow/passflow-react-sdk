@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { drawnLeft } from './edges.helpers';
 import { storybookUrl, type Theme } from './second-factor-screens.helpers';
 import { waitForStoryRendered } from './storybook.helpers';
 
@@ -90,6 +91,18 @@ test('a rejected code marks the boxes invalid and names the error', async ({ pag
   await expect(code).toHaveAttribute('aria-invalid', 'true');
   await expect(code).toHaveAccessibleDescription(/Wrong code\. Try again\./);
 });
+
+for (const theme of themes) {
+  test(`a rejected code's error starts at the left edge of the label and the boxes in ${theme}`, async ({ page }) => {
+    const dialog = await openDialogStory(page, 'challenge-wrong-code', theme);
+
+    const firstBox = await drawnLeft(dialog.locator('.passflow-field-otp').first());
+    const label = await drawnLeft(dialog.getByText('Verification code', { exact: true }));
+    const error = await drawnLeft(dialog.getByRole('alert'));
+    expect(Math.abs(label - firstBox), 'label').toBeLessThanOrEqual(1);
+    expect(Math.abs(error - firstBox), 'error').toBeLessThanOrEqual(1);
+  });
+}
 
 test('the boxes are locked while the answer is in flight', async ({ page }) => {
   const dialog = await openDialogStory(page, 'challenge-submitting', 'light');

@@ -52,7 +52,8 @@ export const usePasswordlessComplete: UsePasswordlessCompleteProps = () => {
       } catch (error) {
         console.error('[passflow] passwordless verification failed', error);
         setIsError(true);
-        setErrorMessage(passwordlessCompleteErrorMessage(error));
+        // Only a typed code carries its challenge type; an opened link sends none.
+        setErrorMessage(passwordlessCompleteErrorMessage(error, payload.challenge_type === 'otp'));
         return null;
       } finally {
         setIsLoading(false);

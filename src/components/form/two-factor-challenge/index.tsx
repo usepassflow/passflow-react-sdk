@@ -7,6 +7,8 @@ import { useTwoFactorChallenge } from '@/hooks/use-two-factor-challenge';
 import { sentCodeDigits, twoFactorSigningInAsLabel } from '@/utils';
 import { MethodSelector } from './method-selector';
 
+const codePrompt = 'Enter the verification code';
+
 type TwoFactorChallengeProps = {
   firstFactorMethod?: string;
   onSuccess?: () => void;
@@ -35,12 +37,12 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
     selectedMethod,
     methods,
     accountHint,
+    clearError,
   } = useTwoFactorChallenge({ relyingPartyId });
 
   const [otpValue, setOtpValue] = useState('');
   const [isMethodSelectorOpen, setIsMethodSelectorOpen] = useState(false);
   const otpId = useId();
-  const otpLabelId = `${otpId}-label`;
   const otpErrorId = `${otpId}-error`;
 
   // Once per method: every request spends budget, so StrictMode's second effect must not send another.
@@ -90,6 +92,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
   useEffect(() => () => clearTimeout(autoSubmitTimer.current), []);
 
   const handleOtpChange = (value: string) => {
+    clearError();
     setOtpValue(value);
     clearTimeout(autoSubmitTimer.current);
 
@@ -114,6 +117,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
   }
 
   const currentMethod = selectedMethod || challenge.method;
+  const hasCodeBoxes = currentMethod === 'totp' || currentMethod === 'email_otp' || currentMethod === 'sms_otp';
 
   const renderChallengeInput = () => {
     switch (currentMethod) {
@@ -129,7 +133,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
               value={otpValue}
               onChange={handleOtpChange}
               state={isLoading ? 'disabled' : error ? 'error' : 'default'}
-              labelledBy={otpLabelId}
+              label={codePrompt}
               describedBy={error ? otpErrorId : undefined}
               autoFocus
             />
@@ -206,7 +210,8 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
     <div className='pf-two-factor-challenge'>
       <div className='pf-challenge-method-info'>
         <h3>Two-Factor Authentication</h3>
-        <p id={otpLabelId}>Enter the verification code</p>
+        {/* The code boxes draw this text as their label. */}
+        {hasCodeBoxes ? null : <p>{codePrompt}</p>}
         {accountHint && <LoginAccountHint prompt={twoFactorSigningInAsLabel} hint={accountHint} />}
       </div>
 

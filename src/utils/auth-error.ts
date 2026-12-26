@@ -445,9 +445,11 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
  * unavailable (core's service-unavailable id, on the completion or the exchange) shows core's message: nothing was
  * refused, so the user can try again. A failed exchange that Passflow answered comes after the row was spent, so
  * retrying cannot work (id `error.pkce.exchange`). A raw 429 on the completion itself arrives as id
- * `error.passwordless.complete`: the code was not refused, so the user can try again.
+ * `error.passwordless.complete`: the code was not refused, so the user can try again. A wrong code the user typed
+ * (`isTypedCode`) shows the server's text, because the request is still open; a wrong code in an opened link cannot be
+ * corrected there.
  */
-export const passwordlessCompleteErrorMessage = (error: unknown): string => {
+export const passwordlessCompleteErrorMessage = (error: unknown, isTypedCode = false): string => {
   const setupMessage = setupErrorMessageFrom(error);
   if (setupMessage !== null) return setupMessage;
 
@@ -463,6 +465,7 @@ export const passwordlessCompleteErrorMessage = (error: unknown): string => {
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
   if (id === 'error.pkce.exchange') return passwordlessSignInFailedMessage;
   if (id === 'error.passwordless.complete' || readField(serverError, 'status') === 0) return approvalConnectionMessage;
+  if (isTypedCode && id === 'error.otp.incorrect') return serverMessageFor(error) ?? twoFactorWrongSentCodeMessage;
   return verificationRequestErrorMessage;
 };
 

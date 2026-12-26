@@ -42,7 +42,7 @@ test.describe('passwordless OTP screen', () => {
     await expectNoViolations(page);
 
     await field.fill('123456');
-    await expect(page.locator('.passflow-verify-otp-error-text')).toBeVisible();
+    await expect(page.locator('#otp-wrapper').getByRole('alert')).toBeVisible();
     await expectNoViolations(page);
   });
 });

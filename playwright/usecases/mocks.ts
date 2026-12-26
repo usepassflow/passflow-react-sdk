@@ -4,7 +4,14 @@ import { password, successUrl, type tokens } from '../tests/email-verification.h
 import { corsHeaders, factorChallenge, factorPaths, onFactorPost, onState } from '../tests/enrollment-contract.helpers';
 import { NEVER_STORED, SIGNED_IN, signedTokens } from '../tests/hosted-landing.helpers';
 import { infoPath, mockHosted, mount } from '../tests/hosted-page.helpers';
-import { expiresAt, fillCredentials, info, MATCH_CODE, setupPasswordless } from '../tests/passwordless-approval.helpers';
+import {
+  answerTypedCodes,
+  expiresAt,
+  fillCredentials,
+  info,
+  MATCH_CODE,
+  setupPasswordless,
+} from '../tests/passwordless-approval.helpers';
 import { challengePath, mockRoute, signed } from '../tests/push-runtime.helpers';
 import { pickServed, SERVED_BASE } from './entry';
 
@@ -152,7 +159,7 @@ export async function codeSignIn(page: Page, answer: ReturnType<typeof tokens>) 
   await setupPasswordless(page, { magic: false });
   const starts = await answerPosts(page, '/auth/passwordless/start', { challenge_id: 'code-row', expires_at: expiresAt });
   // The start names no address, so the server answers with the app's first one from redirect_urls.
-  const completes = await answerPosts(page, '/auth/passwordless/complete', { ...answer, redirect_url: successUrl });
+  const completes = await answerTypedCodes(page, { ...answer, redirect_url: successUrl });
   return { starts, completes };
 }
 

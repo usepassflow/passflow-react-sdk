@@ -1,4 +1,4 @@
-import type { PassflowPasswordlessSignInCompletePayload } from '@passflow/core';
+import { PassflowError, type PassflowPasswordlessSignInCompletePayload } from '@passflow/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { verificationRequestErrorMessage } from '@/utils';
@@ -104,6 +104,36 @@ describe('usePasswordlessComplete', () => {
 
     expect(result.current.isError).toBe(true);
     expect(result.current.error).toBe(verificationRequestErrorMessage);
+    consoleError.mockRestore();
+  });
+
+  const { challenge_type: _typed, ...openedLink } = payload;
+  const translated = 'Код не збігається. Перевірте його та спробуйте ще раз.';
+  it.each([
+    ['a wrong typed code', payload, 'error.otp.incorrect', translated, translated],
+    [
+      'a wrong typed code with no server text',
+      payload,
+      'error.otp.incorrect',
+      '',
+      'Wrong code. Check the code we sent and try again.',
+    ],
+    ['a wrong code in an opened link', openedLink, 'error.otp.incorrect', translated, verificationRequestErrorMessage],
+    ['an expired typed code', payload, 'error.otp.expired', translated, verificationRequestErrorMessage],
+    ['a used typed code', payload, 'error.otp.already.used', translated, verificationRequestErrorMessage],
+    ['a typed code for a request that is gone', payload, 'error.not.found', translated, verificationRequestErrorMessage],
+  ])('shows the right text for %s', async (_name, sent, id, message, expected) => {
+    mockPassflow.passwordlessSignInComplete.mockRejectedValue(
+      new PassflowError({ id, message, status: 400, location: '/auth/passwordless/complete', time: '' }),
+    );
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = renderHook(() => usePasswordlessComplete());
+
+    await act(async () => {
+      expect(await result.current.fetch(sent)).toBeNull();
+    });
+
+    expect(result.current.error).toBe(expected);
     consoleError.mockRestore();
   });
 

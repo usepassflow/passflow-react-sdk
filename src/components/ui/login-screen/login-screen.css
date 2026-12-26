@@ -319,6 +319,26 @@
   filter: none;
 }
 
+/* The card that waits for a sent code. Its width is fixed, so a long error wraps instead of widening it. */
+.passflow-verify-otp-container {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-6);
+  width: 100%;
+  max-width: var(--passflow-surface-width);
+  padding: var(--passflow-spacing-6);
+  border-radius: 6px;
+  background-color: var(--passflow-card-color);
+  box-shadow: 0 4px 15px 0 rgba(0, 0, 0, 0.09);
+}
+
+/* The label, the boxes and the error start under the address box's left edge. */
+.passflow-verify-otp-container .passflow-verify-otp-wrapper {
+  align-items: flex-start;
+  gap: var(--passflow-spacing-4);
+}
+
 .passflow-login-screen-app-name {
   color: var(--passflow-text-color);
   font-weight: var(--passflow-semibold);

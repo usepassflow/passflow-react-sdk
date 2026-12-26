@@ -1114,17 +1114,6 @@ body {
   gap: 32px;
 }
 
-.passflow-verify-otp-container {
-  display: flex;
-  flex-direction: column;
-  gap: 56px;
-  padding: 24px;
-  padding-bottom: 56px;
-  border-radius: 6px;
-  background-color: var(--passflow-card-color);
-  box-shadow: 0 4px 15px 0 rgba(0, 0, 0, 0.09);
-}
-
 .passflow-verify-otp-button {
   position: relative;
   background-color: var(--passflow-background);
@@ -1156,19 +1145,6 @@ body {
   justify-content: center;
   gap: 6px;
   max-width: 100%;
-}
-
-.passflow-verify-otp-error {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-}
-
-.passflow-verify-otp-error-text {
-  font-size: var(--passflow-caption);
-  font-weight: var(--passflow-medium);
-  color: var(--passflow-warning);
 }
 
 .passflow-verify-otp-resend {
