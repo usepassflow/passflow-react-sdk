@@ -2,6 +2,7 @@ import type { TwoFactorMethod } from '@passflow/core';
 import type { FC } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FieldOtp, LoginAccountHint } from '@/components/ui';
+import { useFocusAfterBusy } from '@/components/ui/login-screen/shared';
 import { usePassflow } from '@/hooks/use-passflow';
 import { useTwoFactorChallenge } from '@/hooks/use-two-factor-challenge';
 import { sentCodeDigits, twoFactorSigningInAsLabel } from '@/utils';
@@ -44,6 +45,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
   const [isMethodSelectorOpen, setIsMethodSelectorOpen] = useState(false);
   const otpId = useId();
   const otpErrorId = `${otpId}-error`;
+  const codeRef = useFocusAfterBusy(isLoading);
 
   // Once per method: every request spends budget, so StrictMode's second effect must not send another.
   // Starts at null because `firstFactorMethod` may be undefined and must still request on mount.
@@ -127,6 +129,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
         return (
           <div className='pf-challenge-input-wrapper'>
             <FieldOtp
+              ref={codeRef}
               id={otpId}
               name='code'
               length={codeLength}
@@ -183,6 +186,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
         return (
           <div className='pf-challenge-input-wrapper'>
             <input
+              ref={codeRef}
               type='text'
               value={otpValue}
               onChange={(e) => setOtpValue(e.target.value)}
