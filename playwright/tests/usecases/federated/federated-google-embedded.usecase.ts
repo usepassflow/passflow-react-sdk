@@ -17,7 +17,7 @@ usecase({
   surface: 'sdk',
   family: 'federated',
   description:
-    'An app shows the sign-in form on its own page, with the browser picker for Google turned off. Google sends the user back to that page, and the page then shows who is signed in.',
+    'An app shows the sign-in form on its own page and sets `federatedSignInMode` to `redirect`, so Google never opens the account picker of the browser. Google sends the user back to that page, which then shows who is signed in.',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#turn-it-off',
   config: {
     app: {
@@ -27,7 +27,7 @@ usecase({
     },
     server: { federated: { google: { key: '<google-client-id>' } } },
     props: {
-      PassflowProvider: { appId: '<app-id>', googleNative: false },
+      PassflowProvider: { appId: '<app-id>', federatedSignInMode: 'redirect' },
       PassflowFlow: { successAuthRedirect: '<your app page>' },
     },
     url: '<your app page>',

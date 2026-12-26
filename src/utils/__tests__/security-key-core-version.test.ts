@@ -6,7 +6,7 @@ describe('REQ-1 core dependency for security keys', () => {
   it('declares the security-key release and locks a compatible direct core version', () => {
     const manifest = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
     const range: string = manifest.dependencies?.['@passflow/core'] ?? manifest.peerDependencies?.['@passflow/core'];
-    expect(range).toBe('^0.58.0');
+    expect(range).toBe('^0.59.0');
 
     // Read the direct importer, not an unrelated transitive core entry in the same lockfile.
     const lock: string = readFileSync(resolve('pnpm-lock.yaml'), 'utf8');
@@ -27,7 +27,7 @@ describe('REQ-1 core dependency for security keys', () => {
     }
     const dependency = blocks[0].join('\n');
     const specifier = dependency.match(/specifier:\s*['"]?([^'"\s]+)/)?.[1];
-    const locked = dependency.match(/version:\s*['"]?0\.58\.(0|[1-9]\d*)(?=['"\s(]|$)/);
+    const locked = dependency.match(/version:\s*['"]?0\.59\.(0|[1-9]\d*)(?=['"\s(]|$)/);
     expect(specifier).toBe(range);
     expect(locked).not.toBeNull();
   });

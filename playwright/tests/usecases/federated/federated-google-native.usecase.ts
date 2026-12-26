@@ -6,6 +6,7 @@ import { complete, fallback, openForm, setupNative, start } from '../../google-n
 import settings from '../../responses/app-settings-google-native.json';
 
 const answer = tokens();
+const pickerCall = { mode: 'active', mediation: 'required', configURL: settings.google.fedcm_active_config_url };
 let native: Awaited<ReturnType<typeof setupNative>>;
 
 usecase({
@@ -14,7 +15,7 @@ usecase({
   surface: 'sdk',
   family: 'federated',
   description:
-    'A click on the Google button opens the account picker of the browser over the page, and the user is signed in with no redirect to Google. The picker is part of the browser, so the screenshots show only the page behind it.',
+    'A click on the Google button opens the account picker of the browser, and the user is signed in with no redirect. After closing the picker, the next click opens it again (`federatedSignInMode` `native`, the default). The picker is part of the browser, so no screenshot shows it.',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#native-sign-in-in-an-app-built-with-the-sdks',
   config: {
     app: { auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }], pkce_enabled: false },
@@ -26,7 +27,7 @@ usecase({
   },
   mocksFrom: ['google-native.helpers.ts', 'google-native.spec.ts'],
   mocks: async (page, config) => {
-    native = await setupNative(page, { onlyGoogle: true, behaviour: 'hold' });
+    native = await setupNative(page, { onlyGoogle: true, behaviour: 'network-error' });
     await serveApp(page, config.app, { google: settings.google });
   },
   steps: [
@@ -39,14 +40,25 @@ usecase({
       },
     },
     {
-      title: 'Choose Google and wait for the account picker',
+      title: 'Choose Google and close the account picker',
       run: async (page) => {
         await page.getByRole('button', { name: /google/i }).click();
-        await expect
-          .poll(() => native.calls)
-          .toMatchObject([{ mode: 'active', mediation: 'required', configURL: settings.google.fedcm_active_config_url }]);
+        await expect.poll(() => native.calls).toMatchObject([pickerCall]);
+        await expect(page.getByRole('button', { name: /google/i })).toBeEnabled();
+        expect(native.count(complete)).toBe(0);
+        expect(native.count(fallback)).toBe(0);
+      },
+    },
+    {
+      title: 'Choose Google again and wait for the account picker',
+      run: async (page) => {
+        await page.evaluate(() => {
+          window.__fedcm.behaviour = 'hold';
+        });
+        await page.getByRole('button', { name: /google/i }).click();
+        await expect.poll(() => native.calls).toMatchObject([pickerCall, pickerCall]);
         await expect(page.getByRole('button', { name: /google/i })).toHaveAttribute('aria-busy', 'true');
-        expect(native.count(start)).toBe(1);
+        expect(native.count(start)).toBe(2);
         expect(native.count(complete)).toBe(0);
       },
     },

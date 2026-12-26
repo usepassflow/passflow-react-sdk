@@ -3,6 +3,7 @@ import { expectHostedLanding, type FederatedStart, federatedStart, serveApp } fr
 import { usecase } from '../../../usecases/runner';
 import { appOrigin } from '../../email-verification.helpers';
 import { DEFAULT_LOGIN_APP, installDiscovery, installServerKeys } from '../../hosted-landing.helpers';
+import settings from '../../responses/app-settings-google-native.json';
 
 const hostedSignIn = `${appOrigin}/hosted/signin`;
 let starts: FederatedStart[] = [];
@@ -13,7 +14,7 @@ usecase({
   surface: 'hosted',
   family: 'federated',
   description:
-    'The hosted login sends the user to Google. Google sends them back, and the hosted login signs them in with the tokens the server returns.',
+    'In a browser with no account picker, a click on Google leaves the hosted login for Google, in every `federatedSignInMode`. Google sends the user back, and the hosted login signs them in with the tokens the server returns.',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#check-that-it-works',
   config: {
     app: {
@@ -32,6 +33,9 @@ usecase({
   },
   mocksFrom: ['hosted-landing.helpers.ts', 'federated-start-challenge.spec.ts', 'hosted-login-landing.spec.ts'],
   mocks: async (page, config) => {
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, 'IdentityCredential');
+    });
     await installServerKeys(page);
     starts = await federatedStart(page, {
       path: '/auth/federated/start/google',
@@ -39,7 +43,7 @@ usecase({
       defaultRedirect: hostedSignIn,
     });
     await installDiscovery(page);
-    await serveApp(page, config.app, { defaults: { redirect: hostedSignIn } });
+    await serveApp(page, config.app, { defaults: { redirect: hostedSignIn }, google: settings.google });
   },
   steps: [
     {
