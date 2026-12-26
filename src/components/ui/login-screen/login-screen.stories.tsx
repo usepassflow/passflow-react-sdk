@@ -18,6 +18,7 @@ import {
   approvalAttemptsMessage,
   approvalConnectionMessage,
   approvalDeniedMessage,
+  approvalExpiredMessage,
   approvalInvalidMessage,
   approvalUnavailableMessage,
   authErrorFrom,
@@ -27,6 +28,7 @@ import {
   passwordlessSignInFailedMessage,
   passwordlessWaitCompletedMessage,
   passwordlessWaitDeniedMessage,
+  requestOverMessage,
 } from '@/utils';
 import {
   authRedirectErrorMessage,
@@ -117,6 +119,7 @@ const handlers = {
   onNewPassword: fn(),
   onBackToSignIn: fn(),
   onStartAgain: fn(),
+  onReturnToApp: fn(),
   onResendLink: fn(),
   onApproveSignIn: fn(),
   onDenySignIn: fn(),
@@ -1390,6 +1393,47 @@ export const RefusedParentPasskeyOnly: Story = {
   ),
 };
 
+const requestOver = (
+  id: Parameters<typeof requestOverMessage>[0],
+  action: { label: string; canReturn: boolean } = { label: 'Start again', canReturn: false },
+) =>
+  story(
+    {
+      kind: 'status',
+      tone: 'error',
+      message: requestOverMessage(id, action.canReturn),
+      primaryAction: { label: action.label, onClick: action.canReturn ? handlers.onReturnToApp : handlers.onStartAgain },
+    },
+    { title: 'Sign-in not completed' },
+  );
+
+/** The page was opened with a request that is over, and the server sent the app's address: the button leads there. */
+export const RequestOverReturn: Story = {
+  args: requestOver('error.auth.flow.parent.expired', { label: 'Return to Acme Portal', canReturn: true }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Return to Acme Portal' }));
+    await expect(handlers.onReturnToApp).toHaveBeenCalled();
+  },
+};
+
+export const RequestOverReturnUnnamedApp: Story = {
+  args: requestOver('error.auth.flow.parent.expired', { label: 'Return to the app', canReturn: true }),
+};
+
+/** No address to return to: the button starts a sign-in without the request. */
+export const RequestOverExpired: Story = {
+  args: requestOver('error.auth.flow.parent.expired'),
+};
+
+export const RequestOverNotFound: Story = {
+  args: requestOver('error.auth.flow.parent.not.found'),
+};
+
+export const RequestOverCompleted: Story = {
+  args: requestOver('error.auth.flow.parent.completed'),
+};
+
 /** A sign-up refused because the account exists: the sign-in link of the footer stands beside the message too. */
 export const AccountExists: Story = {
   args: story(
@@ -1546,7 +1590,7 @@ export const PasswordlessApprovalUnavailable: Story = {
 };
 
 export const PasswordlessApprovalExpired: Story = {
-  args: approvalFinal('error', passwordlessLinkExpiredMessage),
+  args: approvalFinal('error', approvalExpiredMessage),
 };
 
 export const PasswordlessApprovalAlreadyDecided: Story = {

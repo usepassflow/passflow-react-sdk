@@ -7,6 +7,7 @@ import { routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAntiBot, useAppSettings, usePassflow, useSignIn, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
+import { useReloadWhenRequestIsOver } from '@/hooks/use-reload-when-request-is-over';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { Wrapper } from '../wrapper';
 import '@/styles/index.css';
@@ -157,6 +158,14 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
     return () => controller.abort();
   }, [passflow, challengeId]);
 
+  const backToSignIn = () => leaveStep(signInSearch(searchSource.read()));
+  const reloadWhenRequestIsOver = useReloadWhenRequestIsOver();
+  const isRequestRefused = isResendError && resendError?.startAgain === true;
+  // The sign-in page first: reloaded here, "Start again" would lead back to this wait and its old link.
+  useEffect(() => {
+    if (isRequestRefused) void reloadWhenRequestIsOver(backToSignIn);
+  }, [isRequestRefused]);
+
   const resend = async () => {
     const answer = await refetch(resendPayload, 'passwordless');
     if (answer) onResent(answer as PassflowPasswordlessResponse);
@@ -182,7 +191,10 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
           testId: 'passwordless-wait-failure',
           primaryAction: {
             label: 'Start again',
-            onClick: () => leaveStep(signInSearch(searchSource.read())),
+            onClick: () => {
+              backToSignIn();
+              void reloadWhenRequestIsOver();
+            },
           },
         }}
       />

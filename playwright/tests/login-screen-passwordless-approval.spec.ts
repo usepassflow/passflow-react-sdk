@@ -10,6 +10,28 @@ const parentCopy = {
   RefusedParentCompleted: 'This sign-in request was already completed. Start again.',
   RefusedParentPasskeyOnly: 'This sign-in request has expired. Start again.',
 };
+const requestOver: Record<string, { message: string; button: string }> = {
+  RequestOverReturn: {
+    message: 'This sign-in request has expired. Go back to the app to sign in.',
+    button: 'Return to Acme Portal',
+  },
+  RequestOverReturnUnnamedApp: {
+    message: 'This sign-in request has expired. Go back to the app to sign in.',
+    button: 'Return to the app',
+  },
+  RequestOverExpired: {
+    message: 'This sign-in request has expired. Start again, or go back to the app and sign in there.',
+    button: 'Start again',
+  },
+  RequestOverNotFound: {
+    message: "We couldn't find this sign-in request. Start again, or go back to the app and sign in there.",
+    button: 'Start again',
+  },
+  RequestOverCompleted: {
+    message: 'This sign-in request was already completed. Start again, or go back to the app and sign in there.',
+    button: 'Start again',
+  },
+};
 const WAITING_COPY = 'Open the link we sent on any device and choose Sign in.';
 const messages: Record<string, string> = {
   PasswordlessWaiting: WAITING_COPY,
@@ -31,11 +53,12 @@ const messages: Record<string, string> = {
   PasswordlessApprovalDenied: 'Denied. No one was signed in. You can close this tab.',
   PasswordlessApprovalInvalidLink: 'This link is not valid. Start again from the page where you signed in.',
   PasswordlessApprovalUnavailable: 'This sign-in cannot be approved here. Start again.',
-  PasswordlessApprovalExpired: 'This link expired. Start again.',
+  PasswordlessApprovalExpired: 'This link expired. Start again from the page where you signed in.',
   PasswordlessApprovalAlreadyDecided: 'This sign-in was already decided.',
   PasswordlessApprovalTooManyCodes: 'Too many wrong codes. This sign-in was denied. Start again.',
   PasswordlessApprovalLoadFailed: 'Check your connection and try again.',
   ...parentCopy,
+  ...Object.fromEntries(Object.entries(requestOver).map(([story, { message }]) => [story, message])),
 };
 const approvalForms = new Set([
   'PasswordlessApproval',
@@ -63,6 +86,12 @@ for (const [story, message] of Object.entries(messages)) {
         await expect(page.getByLabel('Email', { exact: true })).not.toHaveAttribute('aria-invalid', 'true');
         await expect(page.getByLabel('Password', { exact: true })).not.toHaveAttribute('aria-invalid', 'true');
       }
+    }
+    const over = requestOver[story];
+    if (over) {
+      await expect(page.getByRole('heading', { name: 'Sign-in not completed' })).toBeVisible();
+      await expect(page.getByRole('button')).toHaveCount(1);
+      await expect(page.getByRole('button', { name: over.button, exact: true })).toBeVisible();
     }
     if (story.startsWith('PasswordlessWaiting')) {
       await expect(page.getByText(/^\d{4}$/)).toHaveCount(0);

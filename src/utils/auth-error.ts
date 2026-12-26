@@ -268,12 +268,23 @@ export const antiBotErrorMessageFrom = (error: unknown): string | null => {
   return typeof id === 'string' && ANTI_BOT_ERROR_IDS.has(id) ? antiBotErrorMessage : null;
 };
 
-/** A parent challenge the server refused: each id has its own copy, and only starting again can help. */
-const REFUSED_PARENT_COPY: ReadonlyMap<unknown, string> = new Map([
-  ['error.auth.flow.parent.expired', 'This sign-in request has expired. Start again.'],
-  ['error.auth.flow.parent.not.found', "We couldn't find this sign-in request. Start again."],
-  ['error.auth.flow.parent.completed', 'This sign-in request was already completed. Start again.'],
-]);
+/** A parent challenge the server refused: the request is over, and each id says why. */
+const REFUSED_PARENT_LEADS = {
+  'error.auth.flow.parent.expired': 'This sign-in request has expired.',
+  'error.auth.flow.parent.not.found': "We couldn't find this sign-in request.",
+  'error.auth.flow.parent.completed': 'This sign-in request was already completed.',
+} as const;
+
+export type RefusedParentId = keyof typeof REFUSED_PARENT_LEADS;
+
+export const isRefusedParentId = (id: unknown): id is RefusedParentId =>
+  typeof id === 'string' && Object.keys(REFUSED_PARENT_LEADS).includes(id);
+
+/** The text of the page that stands in for the form of a request that is over. `canReturn`: its button leads to the app. */
+export const requestOverMessage = (id: RefusedParentId, canReturn: boolean): string =>
+  `${REFUSED_PARENT_LEADS[id]} ${
+    canReturn ? 'Go back to the app to sign in.' : 'Start again, or go back to the app and sign in there.'
+  }`;
 
 /** The server names the field that belongs to another account. */
 const ACCOUNT_EXISTS_FIELDS: ReadonlyMap<unknown, string> = new Map([
@@ -317,8 +328,7 @@ export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOpe
   const id = readField(readServerError(error), 'id');
   if (isBrokenInvitation(id, isInvited)) return { message: invitationLinkErrorMessage, scope: 'form' };
 
-  const refusedParent = REFUSED_PARENT_COPY.get(id);
-  if (refusedParent !== undefined) return { message: refusedParent, scope: 'form', startAgain: true };
+  if (isRefusedParentId(id)) return { message: `${REFUSED_PARENT_LEADS[id]} Start again.`, scope: 'form', startAgain: true };
 
   const refusedEmail = flow === 'sign-up' && operation === 'passkey' ? PASSKEY_SIGN_UP_EMAIL_COPY.get(id) : undefined;
   if (refusedEmail !== undefined) return { message: refusedEmail, scope: 'form' };
@@ -382,6 +392,7 @@ export const passwordlessSignInFailedMessage = 'Sign-in failed. Start again.';
 
 // The device approving a cross-device sign-in.
 export const approvalInvalidMessage = 'This link is not valid. Start again from the page where you signed in.';
+export const approvalExpiredMessage = 'This link expired. Start again from the page where you signed in.';
 export const approvalUnavailableMessage = 'This sign-in cannot be approved here. Start again.';
 export const approvalAlreadyDecidedMessage = 'This sign-in was already decided.';
 export const approvalAttemptsMessage = 'Too many wrong codes. This sign-in was denied. Start again.';
@@ -423,7 +434,7 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
     case 'error.auth.passwordless.approval.unavailable':
       return { message: approvalUnavailableMessage, terminal: true };
     case 'error.otp.expired':
-      return { message: passwordlessLinkExpiredMessage, terminal: true };
+      return { message: approvalExpiredMessage, terminal: true };
     case 'error.otp.already.used':
       return { message: approvalAlreadyDecidedMessage, terminal: true };
     case 'error.auth.passwordless.approval.match.invalid':

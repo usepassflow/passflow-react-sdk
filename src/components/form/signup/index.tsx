@@ -11,7 +11,7 @@ import {
 import { phone } from 'phone';
 import queryString from 'query-string';
 import type { FC } from 'react';
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { ErrorComponent } from '@/components/error';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
@@ -38,6 +38,7 @@ import {
 } from '@/hooks';
 import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
 import { useFederatedStartError } from '@/hooks/use-federated-start-error';
+import { useReloadWhenRequestIsOver } from '@/hooks/use-reload-when-request-is-over';
 import type { AuthUiError, DefaultMethod, FederatedLanding, SuccessAuthRedirect } from '@/types';
 import {
   type AuthMethods,
@@ -357,6 +358,13 @@ const SignUpFormScreen: FC<TSignUp> = ({
 
   const antiBot = useAntiBot(appSettings);
   const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
+  const shownError = startError ?? formError;
+
+  const reloadWhenRequestIsOver = useReloadWhenRequestIsOver();
+  const isRequestRefused = shownError?.startAgain === true;
+  useEffect(() => {
+    if (isRequestRefused) void reloadWhenRequestIsOver();
+  }, [isRequestRefused]);
 
   // An agent runs the same handlers as the screen. A passwordless start stays on this page, so the code can be
   // completed through the tools registered here. Disabled controls do not stop a tool, so each action checks first.
@@ -494,7 +502,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         passwordlessLabelPrefix: 'Sign Up with',
         passkeyLabel: 'Sign Up with a Passkey',
         securityKeyLabel: 'Sign Up with a Security Key',
-        error: startError ?? formError,
+        error: shownError,
         footer: {
           prompt: 'Already have an account?',
           label: 'Sign In',

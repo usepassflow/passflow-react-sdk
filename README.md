@@ -303,6 +303,14 @@ the provider:
    successful step-up the hosted page tries the exchange once more, and a
    second refusal goes back to the app as `unmet_authentication_requirements`.
 
+5. **Says when the sign-in request is over.** When the server names the
+   request as expired, already completed or unknown, the provider renders a
+   message in place of its children, with no exchange and no form. Its one
+   button returns to the app with `login_required` when the server sent the
+   app's address, and starts a sign-in without the request otherwise. A page
+   with `challenge_id` in its address, such as an opened emailed link, skips
+   this message and goes on with that challenge.
+
 Consumer code remains a single line of plumbing — mount
 `<PassflowProvider>`, render `<PassflowFlow>` inside, done. No
 manual interceptor wiring required.
