@@ -14,6 +14,7 @@ Needs the same `@passflow/core` and server as 0.65.0.
 
 - **"Resend" on the emailed or texted code screen puts the focus back in the empty code field.**
 - **A late answer about an earlier code no longer marks the field as wrong after "Resend" or an edit.** `usePasswordlessComplete()` shows no error of a check that a later `fetch()` or `reset()` replaced.
+- **The icon of a disabled button is grey in high contrast,** like its text.
 
 ## [0.65.2] - 2026-12-26
 
