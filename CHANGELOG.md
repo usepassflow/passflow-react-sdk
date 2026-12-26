@@ -9,6 +9,7 @@ Needs the same `@passflow/core` and server as 0.65.0.
 ### Fixed
 
 - **The Apple, GitHub and X (Twitter) logos on the provider buttons show in the dark theme.** They now take the button's text colour in every theme. Before, they were black on dark grey.
+- **Everything in a `Button` with `variant='provider'` takes `--passflow-federated_button_text_color`,** also bare text and the spinner. Before, only the provider's name did. If your app sets `--passflow-federated_button_background_color`, set the text colour too.
 - **Icons that take the text colour, such as the key on the passkey button, show in the high-contrast mode of Windows.** Before, that mode hid them.
 
 ## [0.65.0] - 2026-12-26
