@@ -220,7 +220,9 @@ describe('PassflowProvider on a landing with tokens in the fragment', () => {
     await network!.releaseSettings({ ...network!.settingsData, pkce_enabled: false });
 
     await waitFor(() => expect(observed.current!.isAuthenticated()).toBe(true));
-    await waitFor(() => expect(observed.navigations).toEqual([{ to: '/account/settings', search: '?tab=2', replace: true }]));
+    await waitFor(() =>
+      expect(observed.navigations).toEqual([{ to: '/account/settings', search: '?tab=2', replace: true, isPageAddress: true }]),
+    );
     expect(sessionStorage.getItem('passflow_return_to')).toBeNull();
   });
 

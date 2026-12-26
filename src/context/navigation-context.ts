@@ -8,6 +8,8 @@ export type NavigateOptions = {
   fromForm?: boolean;
   /** Go back to the form that opened this screen. `to` is for a screen that no form opened. */
   backToForm?: boolean;
+  /** `to` is an address of the page, not of the flow: a flow with a hash or memory history loads it. */
+  isPageAddress?: boolean;
 };
 
 export type RouterType = 'default' | 'react-router' | 'tanstack-router' | 'wouter';

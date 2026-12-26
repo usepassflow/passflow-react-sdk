@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { appOrigin, errorBody, jwt, tokens } from './email-verification.helpers';
 import { factorChallenge, factorPaths } from './enrollment-contract.helpers';
+import { waitForRequestsSoFar } from './network.helpers';
 
 // A sign-in that returns to the flow's root (/in-app, /cookie-login), which names no screen: the flow moves on to its
 // sign-in page, and what the server answered with must survive the move.
@@ -134,6 +135,42 @@ for (const [name, slot, query, endpoint] of [
       const shown = await land(page, `/in-app?router=${router}&${query}`);
       await expect(accountButton(page, 'mailbox@example.com')).toBeVisible();
       expect(exchanges).toBe(1);
+      await expectNoSecretLeft(page, shown);
+    });
+  }
+}
+
+// The page a hosted sign-in started on is an address of the page, whatever history the flow keeps.
+for (const landing of ['a code', 'tokens'] as const) {
+  // Tokens arrive in the fragment, which a hash flow uses for its own path: the README rules that pair out.
+  for (const router of landing === 'tokens' ? ['browser', 'memory'] : ['browser', 'hash', 'memory']) {
+    test(`a hosted return with ${landing} goes on to the page it started on, router ${router}`, async ({ page }) => {
+      const start = `/in-app/settings?router=${router}&tab=2`;
+      await installServer(page, { pkce: landing === 'a code' });
+      await seedProofKey(page, 'passflow_oidc_pkce');
+      await page.addInitScript((path) => {
+        if (/[?&#](code|access_token)=/.test(window.location.href)) window.sessionStorage.setItem('passflow_return_to', path);
+      }, start);
+      let exchanges = 0;
+      await page.route('**/oidc/token', (route) => {
+        exchanges += 1;
+        return route.fulfill({ json: tokens() });
+      });
+      const documents: string[] = [];
+      page.on('request', (request) => {
+        if (request.isNavigationRequest()) documents.push(new URL(request.url()).pathname);
+      });
+      const answer = landing === 'a code' ? `&code=landing-code&state=${STATE}` : `#${tokenFragment()}`;
+      const shown = await land(page, `/in-app?router=${router}${answer}`);
+
+      await expect(page).toHaveURL(start);
+      await expect(accountButton(page, landing === 'a code' ? 'mailbox@example.com' : EMAIL)).toBeVisible();
+      await waitForRequestsSoFar(page);
+      await expect(page).toHaveURL(start);
+      expect(await page.evaluate(() => window.sessionStorage.getItem('passflow_return_to'))).toBeNull();
+      expect(exchanges).toBe(landing === 'a code' ? 1 : 0);
+      // Only a flow whose own history is not the address bar's loads the page, and once.
+      expect(documents).toEqual(['/before', '/in-app', ...(router === 'browser' ? [] : ['/in-app/settings'])]);
       await expectNoSecretLeft(page, shown);
     });
   }
