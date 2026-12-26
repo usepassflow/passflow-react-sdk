@@ -121,6 +121,14 @@ const StepUpFailed: FC<{ message: string; testId: string }> = ({ message, testId
 const RequestOver: FC<{ refusedId: RefusedParentId; meta?: ParentChallengeMeta }> = ({ refusedId, meta }) => {
   const [isLeaving, setIsLeaving] = useState(false);
   const canReturn = Boolean(meta?.redirect_uri && isSafeTarget(meta.redirect_uri));
+  // The browser's Back can restore this page as it was left: the button must work again.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setIsLeaving(false);
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
   const returnToApp = () => {
     // An app's own scheme leaves this page open, and its system prompt can be dismissed: the button must work again.
     setIsLeaving(/^https?:/i.test(meta?.redirect_uri ?? ''));

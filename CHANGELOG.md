@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.65.5] - 2026-12-27
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Fixed
+
+- **The button on the screen for a sign-in request that is over works again after the browser's Back.** Before, "Return to <app name>" or "Start again" could stay disabled when the browser restored the page as it was left.
+
 ## [0.65.4] - 2026-12-27
 
 Needs the same `@passflow/core` and server as 0.65.0. The screen for a sign-in request that is over needs a server that names the reason in its answer; with an older one the page behaves as before.
