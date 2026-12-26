@@ -91,7 +91,7 @@ test('REQ-6 both answers are locked while one is in flight', async ({ page }) =>
 const terminalErrors = [
   ['error.auth.passwordless.approval.invalid', 400, 'This link is not valid. Start again from the page where you signed in.'],
   ['error.auth.passwordless.approval.unavailable', 400, 'This sign-in cannot be approved here. Start again.'],
-  ['error.otp.expired', 400, 'This link expired. Start again.'],
+  ['error.otp.expired', 400, 'This link expired. Start again from the page where you signed in.'],
   ['error.otp.already.used', 409, 'This sign-in was already decided.'],
   ['error.auth.passwordless.approval.attempts', 400, 'Too many wrong codes. This sign-in was denied. Start again.'],
 ] as const;
@@ -123,9 +123,12 @@ for (const state of ['approved', 'denied', 'completed', 'expired'] as const) {
     });
     await page.goto(approvalUrl());
     await expect(
-      page.getByText(state === 'expired' ? 'This link expired. Start again.' : 'This sign-in was already decided.', {
-        exact: true,
-      }),
+      page.getByText(
+        state === 'expired'
+          ? 'This link expired. Start again from the page where you signed in.'
+          : 'This sign-in was already decided.',
+        { exact: true },
+      ),
     ).toBeVisible();
     await expect(signIn(page)).toHaveCount(0);
     expect(decisions).toBe(0);

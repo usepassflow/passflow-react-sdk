@@ -7,8 +7,8 @@ import {
   approvalApprovedMessage,
   approvalDeniedMessage,
   approvalErrorFrom,
+  approvalExpiredMessage,
   approvalInvalidMessage,
-  passwordlessLinkExpiredMessage,
 } from '@/utils';
 
 type VerifyChallengeApprovalProps = {
@@ -30,7 +30,7 @@ type ApprovalView =
 
 const viewFromInfo = (info: ApprovalInfo): ApprovalView => {
   if (info.state === 'pending') return { kind: 'form', info };
-  if (info.state === 'expired') return { kind: 'terminal', message: passwordlessLinkExpiredMessage };
+  if (info.state === 'expired') return { kind: 'terminal', message: approvalExpiredMessage };
   return { kind: 'terminal', message: approvalAlreadyDecidedMessage };
 };
 

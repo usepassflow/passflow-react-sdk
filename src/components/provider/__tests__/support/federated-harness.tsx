@@ -79,6 +79,7 @@ export function installLandingEnvironment(options: { pathname?: string; search?:
 
   const requests: HttpRequest[] = [];
   const forwards: string[] = [];
+  let reloads = 0;
   const nativeLocation = window.location;
   const locationDescriptor = Object.getOwnPropertyDescriptor(window, 'location')!;
   // Navigation is a browser boundary: capture destinations rather than mocking SDK methods.
@@ -117,6 +118,9 @@ export function installLandingEnvironment(options: { pathname?: string; search?:
       },
       replace: (value: string) => {
         forwards.push(String(value));
+      },
+      reload: () => {
+        reloads += 1;
       },
       toString: () => nativeLocation.href,
     },
@@ -181,6 +185,9 @@ export function installLandingEnvironment(options: { pathname?: string; search?:
   return {
     requests,
     forwards,
+    get reloads() {
+      return reloads;
+    },
     endpoints,
     settings,
     exchange,

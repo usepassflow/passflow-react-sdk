@@ -46,7 +46,13 @@ import { antiBotHostFor } from '@/hooks/anti-bot-host';
 import { useAntiBotFor } from '@/hooks/use-anti-bot';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
-import { authRedirectErrorMessage, passwordlessSignInFailedMessage, setupErrorMessageFrom } from '@/utils/auth-error';
+import {
+  authRedirectErrorMessage,
+  passwordlessSignInFailedMessage,
+  type RefusedParentId,
+  requestOverMessage,
+  setupErrorMessageFrom,
+} from '@/utils/auth-error';
 import { isDevicePagePath } from '@/utils/device-page';
 import { submitFormPost } from '@/utils/form-post';
 import { startScopes } from '@/utils/hand-off';
@@ -59,6 +65,7 @@ import {
   lastSignInMethodOf,
   recordLastSignInMethod,
 } from '@/utils/last-sign-in-method';
+import { isChallengeAddress, type ParentChallengeMeta, type ParentRequest, readParentRequest } from '@/utils/parent-request';
 import { riskIdFor, warmRiskAgents } from '@/utils/risk-ids';
 import { isSafeTarget } from '@/utils/safe-target';
 import {
@@ -69,7 +76,7 @@ import {
   urlCarriesEmailChallenge,
   urlCarriesTwoFactorToken,
 } from '@/utils/second-factor';
-import { readParentChallengeIdFromURL } from '@/utils/url-params';
+import { readParentChallengeIdFromURL, urlWithoutParentChallenge } from '@/utils/url-params';
 import '@/styles/index.css';
 
 export { readParentChallengeIdFromURL };
@@ -109,6 +116,35 @@ const StepUpFailed: FC<{ message: string; testId: string }> = ({ message, testId
     state={{ kind: 'status', tone: 'error', message, testId }}
   />
 );
+
+/** The sign-in request is over: the one button leads back to the app, or to a sign-in without the request. */
+const RequestOver: FC<{ refusedId: RefusedParentId; meta?: ParentChallengeMeta }> = ({ refusedId, meta }) => {
+  const [isLeaving, setIsLeaving] = useState(false);
+  const canReturn = Boolean(meta?.redirect_uri && isSafeTarget(meta.redirect_uri));
+  const returnToApp = () => {
+    // An app's own scheme leaves this page open, and its system prompt can be dismissed: the button must work again.
+    setIsLeaving(/^https?:/i.test(meta?.redirect_uri ?? ''));
+    answerRelyingParty(meta, 'login_required');
+  };
+  const startAgain = () => {
+    setIsLeaving(true);
+    window.location.assign(urlWithoutParentChallenge(window.location.href));
+  };
+  return (
+    <LoginScreen
+      chrome={{ ...useLoginChrome(), title: 'Sign-in not completed' }}
+      state={{
+        kind: 'status',
+        tone: 'error',
+        message: requestOverMessage(refusedId, canReturn),
+        testId: 'oidc-request-over',
+        primaryAction: canReturn
+          ? { label: `Return to ${meta?.app_name || 'the app'}`, busy: isLeaving, onClick: returnToApp }
+          : { label: 'Start again', busy: isLeaving, onClick: startAgain },
+      }}
+    />
+  );
+};
 
 let booleanUpgradeWarned = false;
 
@@ -586,27 +622,6 @@ const useOIDCInterceptor = (
 };
 
 /**
- * Parent-challenge metadata returned by GET /oidc/requests/{id}.
- * Subset used by the SDK's exchange-on-mount probe.
- */
-type ParentChallengeMeta = {
-  request_id: string;
-  app_name?: string;
-  client_id?: string;
-  redirect_uri?: string;
-  state?: string;
-  response_mode?: string;
-  issuer?: string;
-  // The OIDC directives the parent carries. `prompt=login` and `max_age` are
-  // enforced by the server at /auth/session/exchange, which answers 403 when
-  // the hosted session does not satisfy them; `prompt=none` is the SDK's to
-  // honour, because only the SDK can decide not to render a form.
-  oidc_prompt_login?: boolean;
-  oidc_prompt_none?: boolean;
-  max_age?: number;
-};
-
-/**
  * Where the exchange-on-mount probe stands.
  *
  *   - `idle`: nothing attempted yet (no parent, or the app id is unknown).
@@ -617,8 +632,17 @@ type ParentChallengeMeta = {
  *   - `fallback_to_login`: no usable hosted session; the sign-in form renders.
  *   - `unsatisfiable`: no factor of this account reaches the level; the page says so, with no form.
  *   - `rate_limited`: the step-up hit the server's rate limit; the page says how long to wait, with no form.
+ *   - `request_over`: the server named the sign-in request as expired, completed or unknown; the page says so, with no
+ *     form and no exchange.
  */
-type ExchangeState = 'idle' | 'exchanging' | 'upgrade_required' | 'fallback_to_login' | 'unsatisfiable' | 'rate_limited';
+type ExchangeState =
+  | 'idle'
+  | 'exchanging'
+  | 'upgrade_required'
+  | 'fallback_to_login'
+  | 'unsatisfiable'
+  | 'rate_limited'
+  | 'request_over';
 
 /** An OIDC error sent back to the relying party instead of rendering a form. */
 type RelyingPartyError = 'login_required' | 'interaction_required' | 'unmet_authentication_requirements';
@@ -680,6 +704,11 @@ const readBody = async (res: Response): Promise<unknown> => {
  * (`credentials: 'include'`), never stored tokens; the server is the sole judge
  * of the session, including `prompt=login` and `max_age`.
  *
+ * The parent is read first. When the server names it as over, there is no
+ * exchange and no form, also under `prompt=none`: the page says so
+ * (`request_over`), and nothing goes to the relying party before a click. An
+ * address with a `challenge_id` ignores that refusal and takes the exchange.
+ *
  * The answers:
  *
  *   - 200 `{ redirect_url }` or `{ form_post }` → the OIDC interceptor executes
@@ -718,10 +747,16 @@ const useSessionExchangeOnMount = (
   // Read at call time: the provider replaces its instance while the exchange runs, and only the current one steps up.
   currentPassflow: () => Passflow,
   appId: string | undefined,
-): { exchangeState: ExchangeState; parentMeta?: ParentChallengeMeta; stepUpFailure?: string } => {
+): {
+  exchangeState: ExchangeState;
+  parentMeta?: ParentChallengeMeta;
+  refusedId?: RefusedParentId;
+  stepUpFailure?: string;
+} => {
   const [exchangeState, setExchangeState] = useState<ExchangeState>('idle');
   const [stepUpFailure, setStepUpFailure] = useState<string | undefined>(undefined);
   const [parentMeta, setParentMeta] = useState<ParentChallengeMeta | undefined>(undefined);
+  const [refusedId, setRefusedId] = useState<RefusedParentId | undefined>(undefined);
   const attemptedRef = useRef(false);
 
   useEffect(() => {
@@ -798,20 +833,15 @@ const useSessionExchangeOnMount = (
       // The parent's metadata: where an error for the relying party goes
       // (`redirect_uri`, `state`, `response_mode`), whether it asked for
       // `prompt=none`, and the app name for the continuing status.
-      let meta: ParentChallengeMeta | undefined;
-      try {
-        const res = await fetch(`${base}/oidc/requests/${encodeURIComponent(parentChallengeId)}`);
-        if (res.ok) {
-          // Anything but an object counts as unknown metadata.
-          const body: unknown = await res.json();
-          if (typeof body === 'object' && body !== null) {
-            meta = body as ParentChallengeMeta;
-            setParentMeta(meta);
-          }
-        }
-      } catch {
-        // Network error fetching the parent: no relying-party answer is
-        // possible, but the exchange still decides between leaving and the form.
+      // Without it no relying-party answer is possible, but the exchange still
+      // decides between leaving and the form.
+      const parent = await readParentRequest(base, parentChallengeId);
+      const { meta, refusedId }: ParentRequest = parent.refusedId && isChallengeAddress() ? {} : parent;
+      setParentMeta(meta);
+      if (refusedId) {
+        setRefusedId(refusedId);
+        setExchangeState('request_over');
+        return;
       }
 
       const showForm = () => setExchangeState('fallback_to_login');
@@ -891,7 +921,7 @@ const useSessionExchangeOnMount = (
     void run();
   }, [parentChallengeId, appId]);
 
-  return { exchangeState, parentMeta, stepUpFailure };
+  return { exchangeState, parentMeta, refusedId, stepUpFailure };
 };
 
 /**
@@ -1343,7 +1373,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const passflowRef = useRef<Passflow | undefined>(undefined);
   const currentPassflow = useCallback(() => passflowRef.current as Passflow, []);
   useOIDCInterceptor(parentChallengeId, refuseAnswer, appIdRef, currentPassflow);
-  const { exchangeState, parentMeta, stepUpFailure } = useSessionExchangeOnMount(
+  const { exchangeState, parentMeta, refusedId, stepUpFailure } = useSessionExchangeOnMount(
     parentChallengeId,
     landedWithTwoFactorToken,
     currentPassflow,
@@ -1607,6 +1637,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
                 <AnswerRefused />
               ) : (exchangeState === 'unsatisfiable' || exchangeState === 'rate_limited') && stepUpFailure ? (
                 <StepUpFailed message={stepUpFailure} testId={`exchange-${exchangeState.replace('_', '-')}`} />
+              ) : exchangeState === 'request_over' && refusedId ? (
+                <RequestOver refusedId={refusedId} meta={parentMeta} />
               ) : showContinuing ? (
                 <ContinuingStatus appName={parentMeta?.app_name} antiBot={continuingAntiBot} />
               ) : (

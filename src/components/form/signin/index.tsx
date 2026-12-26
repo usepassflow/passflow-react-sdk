@@ -41,6 +41,7 @@ import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
 import { useEnterpriseSso } from '@/hooks/use-enterprise-sso';
 import { useFederatedStartError } from '@/hooks/use-federated-start-error';
 import { useGooglePageOpen } from '@/hooks/use-google-native';
+import { useReloadWhenRequestIsOver } from '@/hooks/use-reload-when-request-is-over';
 import type { AuthUiError, FederatedLanding, SuccessAuthRedirect } from '@/types';
 import {
   type AuthMethods,
@@ -430,6 +431,8 @@ const SignInFormScreen: FC<TSignIn> = ({
 
   const antiBot = useAntiBot(appSettings);
   const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
+  const shownError = startError ?? formError;
+  useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
   // An SSO connection starts like a social provider, so it carries the same redirect, scopes and invite token, plus the
   // email as the login hint.
@@ -599,7 +602,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         pendingProvider: google.pending ? Providers.google : undefined,
         onCancel: isLoading && pendingOperation === 'passkey' ? cancelPasskey : undefined,
         primaryLabel: isLoading && pendingOperation === 'password' ? 'Signing in…' : 'Sign In',
-        error: startError ?? formError,
+        error: shownError,
         forgotPassword: {
           to: forgotPasswordPath ?? routes.forgot_password.path,
           getSearch: (method) =>

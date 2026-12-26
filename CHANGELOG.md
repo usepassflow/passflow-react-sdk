@@ -2,6 +2,19 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.65.4] - 2026-12-27
+
+Needs the same `@passflow/core` and server as 0.65.0. The screen for a sign-in request that is over needs a server that names the reason in its answer; with an older one the page behaves as before.
+
+### Changed
+
+- **An approval link that expired says where to start again:** "This link expired. Start again from the page where you signed in." Before, it said only "Start again."
+
+### Fixed
+
+- **A login page opened with an OIDC sign-in request that expired, was already completed or is unknown says so, instead of showing a form that cannot work.** When the server sends the app's address, the one button is "Return to <app name>": the app gets `login_required` with its `state`, and can start a new sign-in. Otherwise the button is "Start again". Nothing goes to the app before the click, also with `prompt=none`.
+- **When the request ends while the sign-in or sign-up form is open, the refused attempt reloads the page to that screen.** "Resend email" and "Start again" on the page that waits for an emailed link do the same. Before, the only way on was a sign-in without the request, so the user never got back to the app.
+
 ## [0.65.3] - 2026-12-27
 
 Needs the same `@passflow/core` and server as 0.65.0.

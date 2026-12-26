@@ -31,7 +31,7 @@ describe('REQ-6 approval message mapping', () => {
   it.each([
     ['error.auth.passwordless.approval.invalid', 400, 'This link is not valid. Start again from the page where you signed in.'],
     ['error.auth.passwordless.approval.unavailable', 400, 'This sign-in cannot be approved here. Start again.'],
-    ['error.otp.expired', 400, 'This link expired. Start again.'],
+    ['error.otp.expired', 400, 'This link expired. Start again from the page where you signed in.'],
     ['error.otp.already.used', 409, 'This sign-in was already decided.'],
     ['error.auth.passwordless.approval.attempts', 400, 'Too many wrong codes. This sign-in was denied. Start again.'],
     ['error.passwordless.approval', 0, 'Check your connection and try again.'],
