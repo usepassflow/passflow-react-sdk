@@ -5,7 +5,7 @@ import type {
 } from '@passflow/core';
 /* eslint-disable no-void */
 /* eslint-disable complexity */
-import { type FC, useContext, useState } from 'react';
+import { type FC, useContext, useRef, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { followParentAnswer } from '@/components/provider/passflow-provider';
 import { AntiBotCheck } from '@/components/ui';
@@ -60,6 +60,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   const { fetch: refetch } = useSignIn();
   const { fetch: fetchPasswordlessComplete, error, reset } = usePasswordlessComplete();
   const [valueOTP, setValueOTP] = useState('');
+  const codeRef = useRef<HTMLInputElement>(null);
   const [paramsError, setParamsError] = useState<string | null>(null);
   const { ending, retry, finishSignIn } = useSignInEnding();
   const { get, set } = useUrlParams();
@@ -91,6 +92,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
     if (type && identity && identityValue && challengeType) {
       reset();
       setValueOTP('');
+      codeRef.current?.focus();
       const inviteToken = get('invite_token');
       const payload: PassflowPasswordlessSignInPayload = {
         create_tenant: createTenantForNewUser,
@@ -134,6 +136,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
       removeBranding={loginAppTheme?.remove_passflow_logo}
     >
       <LoginSentCodeCard
+        ref={codeRef}
         address={
           identityValue
             ? { kind: identity === 'email' ? 'email' : 'phone', value: identityValue, onEdit: onClickNavigateBack }

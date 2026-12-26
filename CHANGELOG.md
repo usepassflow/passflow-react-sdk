@@ -2,6 +2,19 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.65.3] - 2026-12-27
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Changed
+
+- **Custom CSS: the card of the emailed or texted code screen has a new size since 0.65.2.** `passflow-verify-otp-container` is at most 384px wide (`--passflow-surface-width`) and no longer grows with its content. The gap between the address and the code, and the padding under the code, are 24px. Before, they were 56px. The label, the boxes and the error start at the left edge. Before, they were centred.
+
+### Fixed
+
+- **"Resend" on the emailed or texted code screen puts the focus back in the empty code field.**
+- **A late answer about an earlier code no longer marks the field as wrong after "Resend" or an edit.** `usePasswordlessComplete()` shows no error of a check that a later `fetch()` or `reset()` replaced.
+
 ## [0.65.2] - 2026-12-26
 
 Needs the same `@passflow/core` and server as 0.65.0.

@@ -31,6 +31,8 @@ export const usePasswordlessComplete: UsePasswordlessCompleteProps = () => {
     setErrorMessageState(value);
   }, []);
   const readError = useCallback(() => errorRef.current, []);
+  // Counts checks and resets: a refusal of an earlier check says nothing about the code on the screen now.
+  const latest = useRef(0);
   const [isError, setIsError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -39,6 +41,8 @@ export const usePasswordlessComplete: UsePasswordlessCompleteProps = () => {
       payload: PassflowPasswordlessSignInCompletePayload,
       options?: PassflowAuthOptions,
     ): Promise<PassflowValidationResponse | null> => {
+      latest.current += 1;
+      const own = latest.current;
       setIsLoading(true);
       setIsError(false);
       setErrorMessage('');
@@ -51,6 +55,7 @@ export const usePasswordlessComplete: UsePasswordlessCompleteProps = () => {
         return answer;
       } catch (error) {
         console.error('[passflow] passwordless verification failed', error);
+        if (own !== latest.current) return null;
         setIsError(true);
         // Only a typed code carries its challenge type; an opened link sends none.
         setErrorMessage(passwordlessCompleteErrorMessage(error, payload.challenge_type === 'otp'));
@@ -63,6 +68,7 @@ export const usePasswordlessComplete: UsePasswordlessCompleteProps = () => {
   );
 
   const reset = () => {
+    latest.current += 1;
     setIsError(false);
     setErrorMessage('');
     setIsLoading(false);

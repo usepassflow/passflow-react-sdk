@@ -91,7 +91,7 @@ test('an emailed code has the length the server says, and submits on its last di
   expect(verified).toEqual(['1234']);
 });
 
-test('the label and the error of a wrong code start at the left edge of the boxes', async ({ page }) => {
+const typeWrongCode = async (page: Page) => {
   await challengeApi(page, {});
   await page.route('**/v2/auth/2fa/verify', (route) =>
     route.request().method() === 'OPTIONS'
@@ -105,6 +105,21 @@ test('the label and the error of a wrong code start at the left edge of the boxe
   await page.goto(challengeUrl);
   await codeField(page).pressSequentially('123456');
   await expect(codeField(page)).toHaveAttribute('aria-invalid', 'true');
+};
+
+test('the first edit after a wrong code clears the error', async ({ page }) => {
+  await typeWrongCode(page);
+  const error = page.locator(`[id="${await codeField(page).getAttribute('aria-describedby')}"]`);
+  await expect(error).toBeVisible();
+
+  await codeField(page).press('Backspace');
+
+  await expect(codeField(page)).not.toHaveAttribute('aria-invalid');
+  await expect(error).toHaveCount(0);
+});
+
+test('the label and the error of a wrong code start at the left edge of the boxes', async ({ page }) => {
+  await typeWrongCode(page);
 
   const firstBox = await drawnLeft(boxes(page).first());
   const label = await drawnLeft(page.getByText('Enter the verification code', { exact: true }));

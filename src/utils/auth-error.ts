@@ -446,8 +446,8 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
  * refused, so the user can try again. A failed exchange that Passflow answered comes after the row was spent, so
  * retrying cannot work (id `error.pkce.exchange`). A raw 429 on the completion itself arrives as id
  * `error.passwordless.complete`: the code was not refused, so the user can try again. A wrong code the user typed
- * (`isTypedCode`) shows the server's text, because the request is still open; a wrong code in an opened link cannot be
- * corrected there.
+ * (`isTypedCode`) shows the server's text. After the last allowed wrong code the server ends the request with the same
+ * answer, so only the next try says to start again. A wrong code in an opened link cannot be corrected there.
  */
 export const passwordlessCompleteErrorMessage = (error: unknown, isTypedCode = false): string => {
   const setupMessage = setupErrorMessageFrom(error);

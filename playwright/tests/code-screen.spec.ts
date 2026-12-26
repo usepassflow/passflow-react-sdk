@@ -155,6 +155,48 @@ test('Resend after a wrong code empties the field, sends no code by itself and u
   expect(completes.slice(1)).toEqual([expect.objectContaining({ challenge_id: 'row-2', otp: OTP })]);
 });
 
+test('Resend puts the focus back in the empty code field', async ({ page }) => {
+  await page.clock.install();
+  await answerTypedCodes(page, tokens());
+  await askForCode(page);
+  await typeWrongCode(page);
+
+  await page.clock.runFor(31_000);
+  await page.getByRole('button', { name: 'Resend' }).click();
+
+  await expect(page).toHaveURL(/challenge_id=row-2/);
+  await expect(codeField(page)).toBeFocused();
+});
+
+test('a wrong-code answer that comes after Resend does not mark the empty field', async ({ page }) => {
+  await page.clock.install();
+  await askForCode(page);
+  let answerCheck = () => {};
+  const held = new Promise<void>((resolve) => {
+    answerCheck = resolve;
+  });
+  await page.route('**/auth/passwordless/complete', async (route) => {
+    await held;
+    await route.fulfill({
+      status: 400,
+      json: errorBody('error.otp.incorrect', WRONG_CODE_COPY, 400, '/auth/passwordless/complete'),
+    });
+  });
+  await codeField(page).pressSequentially(WRONG_OTP);
+  await page.clock.runFor(31_000);
+  await page.getByRole('button', { name: 'Resend' }).click();
+  await expect(page).toHaveURL(/challenge_id=row-2/);
+
+  // The hook logs each refused check right before it would show it.
+  const refused = page.waitForEvent('console', (message) => message.text().includes('passwordless verification failed'));
+  answerCheck();
+  await refused;
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+  await expect(codeField(page)).not.toHaveAttribute('aria-invalid');
+  await expect(page.getByText(WRONG_CODE_COPY, { exact: true })).toHaveCount(0);
+});
+
 test('after a wrong code the selected boxes are drawn with a thicker outline', async ({ page }) => {
   await answerTypedCodes(page, tokens());
   await askForCode(page);
