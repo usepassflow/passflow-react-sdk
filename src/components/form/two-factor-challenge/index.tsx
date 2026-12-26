@@ -2,6 +2,7 @@ import type { TwoFactorMethod } from '@passflow/core';
 import type { FC } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FieldOtp, LoginAccountHint } from '@/components/ui';
+import { useFocusAfterBusy } from '@/components/ui/login-screen/shared';
 import { usePassflow } from '@/hooks/use-passflow';
 import { useTwoFactorChallenge } from '@/hooks/use-two-factor-challenge';
 import { sentCodeDigits, twoFactorSigningInAsLabel } from '@/utils';
@@ -44,6 +45,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
   const [isMethodSelectorOpen, setIsMethodSelectorOpen] = useState(false);
   const otpId = useId();
   const otpErrorId = `${otpId}-error`;
+  const codeRef = useFocusAfterBusy(isLoading);
 
   // Once per method: every request spends budget, so StrictMode's second effect must not send another.
   // Starts at null because `firstFactorMethod` may be undefined and must still request on mount.
@@ -119,6 +121,12 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
   const currentMethod = selectedMethod || challenge.method;
   const hasCodeBoxes = currentMethod === 'totp' || currentMethod === 'email_otp' || currentMethod === 'sms_otp';
 
+  const errorText = error && (
+    <div id={otpErrorId} className='pf-otp-error'>
+      {error.message}
+    </div>
+  );
+
   const renderChallengeInput = () => {
     switch (currentMethod) {
       case 'totp':
@@ -127,6 +135,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
         return (
           <div className='pf-challenge-input-wrapper'>
             <FieldOtp
+              ref={codeRef}
               id={otpId}
               name='code'
               length={codeLength}
@@ -137,11 +146,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
               describedBy={error ? otpErrorId : undefined}
               autoFocus
             />
-            {error && (
-              <div id={otpErrorId} className='pf-otp-error'>
-                {error.message}
-              </div>
-            )}
+            {errorText}
             {currentMethod === 'email_otp' && challenge.code_sent_to && (
               <p className='pf-challenge-hint'>Code sent to {challenge.code_sent_to}</p>
             )}
@@ -171,11 +176,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
             >
               {isLoading ? 'Verifying...' : 'Use Passkey'}
             </button>
-            {error && (
-              <div id={otpErrorId} className='pf-otp-error'>
-                {error.message}
-              </div>
-            )}
+            {errorText}
           </div>
         );
 
@@ -183,13 +184,20 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
         return (
           <div className='pf-challenge-input-wrapper'>
             <input
+              ref={codeRef}
               type='text'
               value={otpValue}
-              onChange={(e) => setOtpValue(e.target.value)}
+              onChange={(e) => {
+                clearError();
+                setOtpValue(e.target.value);
+              }}
               placeholder='Enter recovery code'
               disabled={isLoading}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? otpErrorId : undefined}
               className='pf-input'
             />
+            {errorText}
             <button
               type='button'
               onClick={handleVerify}
