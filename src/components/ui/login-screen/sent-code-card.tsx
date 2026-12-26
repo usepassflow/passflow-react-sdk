@@ -1,5 +1,4 @@
-import type { FC } from 'react';
-import { useId } from 'react';
+import { forwardRef, useId } from 'react';
 import { Button } from '../button';
 import { FieldOtp } from '../fields/field-otp';
 import { Icon } from '../icon';
@@ -19,16 +18,12 @@ export type LoginSentCodeCardProps = {
 
 /**
  * The card of a passwordless sign-in that waits for an emailed or texted code. It owns no code: a submit on the last
- * digit belongs to the caller's `onCodeChange`.
+ * digit belongs to the caller's `onCodeChange`. Its ref is the code's `<input>`, so the caller can move the focus there.
  */
-export const LoginSentCodeCard: FC<LoginSentCodeCardProps> = ({
-  address,
-  length,
-  code,
-  error,
-  autoFocus = false,
-  onCodeChange,
-}) => {
+export const LoginSentCodeCard = forwardRef<HTMLInputElement, LoginSentCodeCardProps>(function LoginSentCodeCard(
+  { address, length, code, error, autoFocus = false, onCodeChange },
+  ref,
+) {
   const inputId = useId();
   const errorId = `${inputId}-error`;
 
@@ -50,6 +45,7 @@ export const LoginSentCodeCard: FC<LoginSentCodeCardProps> = ({
       ) : null}
       <div id='otp-wrapper' className='passflow-verify-otp-wrapper'>
         <FieldOtp
+          ref={ref}
           id={inputId}
           name='otp'
           length={length}
@@ -64,4 +60,4 @@ export const LoginSentCodeCard: FC<LoginSentCodeCardProps> = ({
       </div>
     </div>
   );
-};
+});
