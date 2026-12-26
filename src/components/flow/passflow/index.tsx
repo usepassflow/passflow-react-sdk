@@ -14,6 +14,7 @@ import {
   VerifyChallengeOTP,
 } from '@/components/form';
 import {
+  defaultNavigate,
   FlowExitContext,
   type HostedFlow,
   HostedFlowContext,
@@ -233,6 +234,8 @@ type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMod
     location: FlowLocation;
     navigate: FlowNavigate;
     backToForm?: FlowHistory['backToForm'];
+    /** The flow keeps its own hash or memory history, so it cannot open a page's address. */
+    keepsOwnHistory: boolean;
   };
 
 const PassflowRoutes: FC<PassflowRoutesProps> = ({
@@ -244,6 +247,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   location,
   navigate,
   backToForm,
+  keepsOwnHistory,
 }) => {
   // Fixed from the first URL unless the app names it.
   const [detectedPrefix] = useState(() => detectPrefix(location.pathname));
@@ -266,7 +270,12 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   const formRef = useRef<FlowLocation | null>(null);
   const { setNavigate } = useContext(NavigationContext);
   useIsomorphicLayoutEffect(() => {
-    setNavigate(({ to, search = '', replace = false, fromForm, backToForm: goesBack }) => {
+    setNavigate((options) => {
+      if (options.isPageAddress && keepsOwnHistory) {
+        defaultNavigate(options);
+        return;
+      }
+      const { to, search = '', replace = false, fromForm, backToForm: goesBack } = options;
       if (goesBack && backToForm?.()) return;
       if (goesBack && !backToForm && formRef.current) {
         navigateRef.current(formRef.current, { replace: true });
@@ -284,7 +293,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
         { replace, ...(fromForm && { fromForm }) },
       );
     });
-  }, [setNavigate, backToForm]);
+  }, [setNavigate, backToForm, keepsOwnHistory]);
 
   // A landing that owes its second factor goes to this flow's own (prefixed)
   // 2FA route; PassflowProvider does the navigation.
@@ -543,6 +552,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
         location={location}
         navigate={navigate}
         backToForm={backToForm}
+        keepsOwnHistory={controlledLocation === undefined && routerType !== 'browser'}
       />
     </InAppAddressContext.Provider>
   );

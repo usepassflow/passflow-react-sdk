@@ -1085,7 +1085,7 @@ const useSecondFactorLanding = (
     if (to === undefined || to === pathname + search + hash) return;
     const url = new URL(to, window.location.origin);
     if (url.hash) window.location.replace(to);
-    else navigateRef.current({ to: url.pathname, search: url.search || undefined, replace: true });
+    else navigateRef.current({ to: url.pathname, search: url.search || undefined, replace: true, isPageAddress: true });
   };
 
   const hydrated = useHydrated();

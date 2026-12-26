@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.64.1] - 2026-12-26
+
+Needs the same `@passflow/core` and server as 0.64.0.
+
+### Fixed
+
+- **A hosted sign-in returns to the page it started on also when a `PassflowFlow` with `routerType="memory"` or `"hash"` is mounted.** The page is loaded in full. Before, the person was signed in but stayed on the app root, and with `"hash"` the start page was added after the `#`.
+
 ## [0.64.0] - 2026-12-26
 
 Needs `@passflow/core` 0.59.0 or later 0.59 versions, and Passflow server v0.182.0 or later.
