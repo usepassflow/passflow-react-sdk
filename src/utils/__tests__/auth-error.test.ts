@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { authErrorFor, authErrorFrom, authRedirectErrorFrom, enrollmentFailureFrom, serverMessageFor } from '../auth-error';
+import {
+  accountExistsErrorFrom,
+  authErrorFor,
+  authErrorFrom,
+  authRedirectErrorFrom,
+  enrollmentFailureFrom,
+  serverMessageFor,
+} from '../auth-error';
 
 describe('authErrorFor', () => {
   it('scopes bad password sign-in to credentials', () => {
@@ -28,6 +35,76 @@ describe.each([
     { status: 403, id: 'error.passkey.security_key.user_verification.required', message: 'Private diagnostics' },
   ])('uses safe form copy for %j', (error) => {
     expect(authErrorFrom(error, flow, 'security-key')).toEqual({ message, scope: 'form' });
+  });
+});
+
+const registeredId = 'error.passkey.user.id.is.already.registered';
+const takenIds = [
+  ['error.api.email.taken', 'An account with this email already exists.'],
+  ['error.api.phone.taken', 'An account with this phone number already exists.'],
+  ['error.api.username.taken', 'An account with this username already exists.'],
+  ['error.api.username_phone_email.taken', 'An account with these details already exists.'],
+] as const;
+
+describe('accountExistsErrorFrom', () => {
+  it.each(takenIds)('%s has its own copy, whatever was sent', (id, message) => {
+    const error = { id, message: 'Private diagnostics', status: 409 };
+    const expected = { message, scope: 'form', signInInstead: true };
+    expect(accountExistsErrorFrom(error)).toEqual(expected);
+    expect(accountExistsErrorFrom(error, { email: 'a@example.com', username: 'a' })).toEqual(expected);
+  });
+
+  it.each([
+    [{ email: 'a@example.com' }, 'An account with this email already exists.'],
+    [{ username: 'key-owner' }, 'An account with this username already exists.'],
+    [{ phone: '+14155552671' }, 'An account with this phone number already exists.'],
+    [{}, 'An account with these details already exists.'],
+    [undefined, 'An account with these details already exists.'],
+  ])('names the field that a registered passkey sign-up sent: %j', (sent, message) => {
+    const error = { id: registeredId, message: 'Private diagnostics', status: 409 };
+    expect(accountExistsErrorFrom(error, sent)).toEqual({ message, scope: 'form', signInInstead: true });
+  });
+
+  it('reads the body of a raw axios error', () => {
+    const error = { response: { status: 409, data: { error: { id: 'error.api.email.taken', message: 'Private' } } } };
+    expect(accountExistsErrorFrom(error)?.message).toBe('An account with this email already exists.');
+  });
+
+  it.each([new Error('failure'), { id: 'error.unlisted', status: 409 }, null])('is null for %j', (error) => {
+    expect(accountExistsErrorFrom(error, { email: 'a@example.com' })).toBeNull();
+  });
+});
+
+describe.each([...takenIds.map(([id]) => id), registeredId])('authErrorFrom for %s', (id) => {
+  it.each(['password', 'passwordless', 'passkey', 'security-key', 'google-native'] as const)(
+    'keeps the general %s sign-in copy',
+    (operation) => {
+      const error = { id, message: 'Private diagnostics', status: 409 };
+      expect(authErrorFrom(error, 'sign-in', operation)).toEqual(authErrorFor('sign-in', operation));
+    },
+  );
+});
+
+describe('a passkey sign-up refused because of the typed email address', () => {
+  it('answers an invalid address with the password sign-up copy', () => {
+    const refused = { id: 'error.api.request.body.email.invalid', message: 'Private diagnostics', status: 400 };
+    expect(authErrorFrom(refused, 'sign-up', 'passkey')).toEqual({
+      message: "We couldn't create your account. Check the information you entered and try again.",
+      scope: 'form',
+    });
+  });
+
+  it('says that the invitation is for another address', () => {
+    const refused = { id: 'error.api.invite.email.mismatch', message: 'Private diagnostics', status: 400 };
+    expect(authErrorFrom(refused, 'sign-up', 'passkey')).toEqual({
+      message: 'This invitation is for another email address. Open your invitation link again and use that address.',
+      scope: 'form',
+    });
+  });
+
+  it('keeps the passkey copy for any other refusal', () => {
+    const refused = { id: 'error.unknown', message: 'Private diagnostics', status: 500 };
+    expect(authErrorFrom(refused, 'sign-up', 'passkey')).toEqual(authErrorFor('sign-up', 'passkey'));
   });
 });
 

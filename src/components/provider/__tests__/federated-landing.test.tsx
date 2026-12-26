@@ -269,7 +269,7 @@ describe('SDK-mode landing (authorization code with state)', () => {
     it('navigates once, replacing the landing, to the stored page', async () => {
       const observed = await landAtRoot('/account/settings?tab=2');
 
-      expect(observed.navigations).toEqual([{ to: '/account/settings', search: '?tab=2', replace: true }]);
+      expect(observed.navigations).toEqual([{ to: '/account/settings', search: '?tab=2', replace: true, isPageAddress: true }]);
       expect(sessionStorage.getItem(returnKey)).toBeNull();
       expect(network!.forwards).toEqual([]);
     });

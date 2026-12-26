@@ -29,20 +29,20 @@ const storybookServer = {
 
 const chromiumProject = {
   name: 'chromium',
-  testIgnore: '**/catalogue/**',
+  testIgnore: '**/usecases/**',
   use: { ...devices['Desktop Chrome'] },
 };
 
-/* The UI flow catalogue: see playwright/catalogue/README.md. */
-const catalogueProject = {
-  name: 'catalogue',
-  testDir: './tests/catalogue',
-  testMatch: /\.catalogue\.ts$/,
+/* The sign-in use cases: see playwright/usecases/README.md. */
+const usecasesProject = {
+  name: 'usecases',
+  testDir: './tests/usecases',
+  testMatch: /\.usecase\.ts$/,
   use: { ...devices['Desktop Chrome'], locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } },
 };
 
-/* `pnpm catalogue` opens only catalogue entries, which never use Storybook: skip its build and hide the specs that need it. */
-const catalogueOnly = Boolean(process.env.CATALOGUE_ONLY);
+/* `pnpm usecases` opens only use cases, which never use Storybook: skip its build and hide the specs that need it. */
+const usecasesOnly = Boolean(process.env.USECASES_ONLY);
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -79,9 +79,9 @@ export default defineConfig({
   },
 
   /* Configure projects for major browsers */
-  projects: catalogueOnly ? [catalogueProject] : [chromiumProject, catalogueProject],
+  projects: usecasesOnly ? [usecasesProject] : [chromiumProject, usecasesProject],
 
   /* Run the demo app and the component catalog for UI tests. Every run starts its own
    * servers, so a port held by another process fails the run instead of being tested. */
-  webServer: catalogueOnly ? [demoServer] : [demoServer, storybookServer],
+  webServer: usecasesOnly ? [demoServer] : [demoServer, storybookServer],
 });

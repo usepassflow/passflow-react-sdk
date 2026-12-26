@@ -19,13 +19,13 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     // tests/unit holds black-box tests that import the package by its public name.
-    // playwright/catalogue holds the metadata checks of the UI flow catalogue; its flows run in Playwright.
+    // playwright/usecases holds the metadata checks of the use cases; its flows run in Playwright.
     include: [
       'src/**/*.test.ts',
       'src/**/*.test.tsx',
       'tests/unit/**/*.test.ts',
       'tests/unit/**/*.test.tsx',
-      'playwright/catalogue/**/*.test.ts',
+      'playwright/usecases/**/*.test.ts',
     ],
     // Inlined so core's import of axios goes through the alias below. Externalized, core
     // loads a second axios natively and the harness's stubbed adapter never reaches it.

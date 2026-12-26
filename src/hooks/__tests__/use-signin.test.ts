@@ -88,6 +88,29 @@ describe('useSignIn', () => {
     expect(result.current.error).toEqual({ message: SERVICE_UNAVAILABLE_MESSAGE, scope: 'form' });
   });
 
+  describe.each(['error.api.token.parse.error', 'error.token.invalid.error'])('%s', (id) => {
+    it.each([
+      ['password', 'signIn'],
+      ['passkey', 'passkeyAuthenticate'],
+      ['security-key', 'securityKeyAuthenticate'],
+      ['passwordless', 'passwordlessSignIn'],
+    ] as const)('names the invitation on a %s request that carried one, and only then', async (type, method) => {
+      mockPassflow[method].mockRejectedValue({ id, message: 'Operator detail', status: 401 });
+      const { result } = renderHook(() => useSignIn());
+      const payload = { email: 'test@example.com', password: 'test-secret' };
+
+      await act(async () => {
+        await result.current.fetch({ ...payload, invite_token: 'broken' }, type);
+      });
+      expect(result.current.error).toEqual({ message: 'This invitation link is invalid or has expired.', scope: 'form' });
+
+      await act(async () => {
+        await result.current.fetch(payload, type);
+      });
+      expect(result.current.error).toEqual(authErrorFor('sign-in', type));
+    });
+  });
+
   it('REQ-13 clears readError synchronously after a successful request', async () => {
     mockPassflow.signIn.mockRejectedValueOnce(new Error('failure')).mockResolvedValueOnce(undefined);
     const { result } = renderHook(() => useSignIn());
@@ -103,6 +126,27 @@ describe('useSignIn', () => {
       expect(await fetch(payload, 'password')).toBe('signed-in');
       expect(readError()).toBeNull();
     });
+  });
+
+  it.each(['verify', 'resend'] as const)('a taken email at %s keeps the code step and its text', async (action) => {
+    const taken = { id: 'error.api.email.taken', message: 'Private detail', status: 409 };
+    mockPassflow.signIn.mockResolvedValueOnce({
+      email_verification_required: true,
+      challenge_id: 'challenge',
+      message: 'Check your email',
+    });
+    const { result } = renderHook(() => useSignIn());
+    await act(async () => {
+      await result.current.fetch({ email: 'test@example.com', password: 'test-secret' }, 'password');
+    });
+    (action === 'verify' ? mockPassflow.verifyEmailCode : mockPassflow.signIn).mockRejectedValueOnce(taken);
+    await act(async () => {
+      const { emailCode } = result.current;
+      await (action === 'verify' ? emailCode.verify('123456') : emailCode.resend());
+    });
+    expect(result.current.emailCode.step.kind).toBe('code');
+    expect(result.current.emailCode.error).toBe("We couldn't verify the code. Go back and start again.");
+    expect(result.current.isError).toBe(false);
   });
 
   describe('REQ-2 security-key operation', () => {

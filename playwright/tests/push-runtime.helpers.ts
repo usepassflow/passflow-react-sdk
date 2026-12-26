@@ -79,8 +79,8 @@ export async function factorBoundary(page: Page) {
   );
   return tfaToken;
 }
-export async function startPushLogin(page: Page) {
-  await page.goto(appOrigin + '/push/signin');
+export async function startPushLogin(page: Page, search = '') {
+  await page.goto(appOrigin + '/push/signin' + search);
   await fillCredentials(page);
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === '/push/two-factor-verify');

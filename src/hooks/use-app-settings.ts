@@ -194,7 +194,7 @@ export const useAppSettings: UseAppSettingsProps = () => {
   // `custom_css` is not written here: each screen passes `currentStyles.custom_css`
   // to its shell, which renders it inline.
   const applyThemeStyles = (style: CompatibleLoginWebAppStyle) => {
-    applyLoginThemeStyles(document.documentElement, style);
+    applyLoginThemeStyles(document.documentElement, style, currentTheme === 'dark' ? 'dark' : 'light');
   };
 
   const getCurrentTheme = () => {

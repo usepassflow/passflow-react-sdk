@@ -12,6 +12,7 @@ import {
 } from '@/components/form/two-factor-setup/setup-screen';
 import type { TwoFactorEnrollmentScreen } from '@/hooks/use-two-factor-enrollment';
 import {
+  accountExistsErrorFrom,
   approvalAlreadyDecidedMessage,
   approvalApprovedMessage,
   approvalAttemptsMessage,
@@ -40,6 +41,7 @@ import {
   enterprisePickerTitle,
   enterpriseSsoFailedMessage,
   enterpriseUseDifferentEmailLabel,
+  invitationLinkErrorMessage,
   setupErrorMessage,
   twoFactorBackToSignInLabel,
   twoFactorRateLimitedMessage,
@@ -47,6 +49,7 @@ import {
   twoFactorSendFailedMessage,
   twoFactorSetupCodeChangedMessage,
   twoFactorSetupSavedNewCodeMessage,
+  twoFactorSignInLabel,
   twoFactorSignInOverMessage,
   twoFactorTryAgainMessage,
   twoFactorWrongCodeMessage,
@@ -680,6 +683,19 @@ export const InvitationWithoutIdentity: Story = {
   args: story({ ...invitationState, identity: undefined, withoutIdentity: true }, invitationChrome),
 };
 
+// 100 characters with no place to break.
+const longAccount = `${'maximilian'.repeat(8)}longname@example.com`;
+
+/** The session names its person. */
+export const InvitationAccount: Story = {
+  args: story({ ...invitationState, identity: 'maria@example.com' }, invitationChrome),
+};
+
+/** A long account wraps inside the card, whole. */
+export const InvitationLongAccount: Story = {
+  args: story({ ...invitationState, identity: longAccount }, invitationChrome),
+};
+
 export const InvitationAccepting: Story = {
   args: story({ ...invitationState, busy: true }, invitationChrome),
 };
@@ -696,10 +712,7 @@ export const InvitationError: Story = {
 
 /** Somebody else signed in on another tab while the invitation was open: nothing was joined. */
 export const InvitationPersonChanged: Story = {
-  args: story(
-    { ...invitationState, identity: undefined, withoutIdentity: true, error: personChangedMessage },
-    invitationChrome,
-  ),
+  args: story({ ...invitationState, personChanged: true, error: personChangedMessage }, invitationChrome),
 };
 
 const deviceMethods = methods({ emailPassword: true, passkey: true });
@@ -1102,6 +1115,16 @@ export const ConsentDefault: Story = {
   args: story(consent(), consentChrome),
 };
 
+/** The server names the signed-in account. */
+export const ConsentAccount: Story = {
+  args: story(consent(), { ...consentChrome, account: { prompt: 'Signed in as', hint: 'maria@example.com' } }),
+};
+
+/** A long account wraps under the subtitle, whole. */
+export const ConsentLongAccount: Story = {
+  args: story(consent(), { ...consentChrome, account: { prompt: 'Signed in as', hint: longAccount } }),
+};
+
 export const ConsentScopeSwitchedOff: Story = {
   args: story(
     consent({ scopes: consentScopes.map((item) => ({ ...item, granted: item.scope !== 'profile' })) }),
@@ -1221,13 +1244,13 @@ export const EmailCodeVerifying: Story = {
 
 /** The server rejected the code: its message is shown and the boxes are empty for the next try. */
 export const EmailCodeWrongCode: Story = {
-  args: story(emailCode({ error: 'The code is not match, please check it and try again.' }), emailCodeChrome),
+  args: story(emailCode({ error: 'The code you entered is incorrect. Please check it and try again.' }), emailCodeChrome),
   play: async ({ canvasElement }) => {
     const field = codeField(canvasElement);
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await expect(field).toHaveValue('');
     await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(
-      'The code is not match, please check it and try again.',
+      'The code you entered is incorrect. Please check it and try again.',
     );
   },
 };
@@ -1364,6 +1387,20 @@ export const RefusedParentPasskeyOnly: Story = {
       error: authErrorFrom({ id: 'error.auth.flow.parent.expired', message: 'server text' }, 'sign-in', 'passkey'),
       onStartAgain: handlers.onStartAgain,
     }),
+  ),
+};
+
+/** A sign-up refused because the account exists: the sign-in link of the footer stands beside the message too. */
+export const AccountExists: Story = {
+  args: story(
+    credentials(methods({ emailPassword: true }), {
+      credentialPurpose: 'sign-up',
+      primaryLabel: 'Sign Up',
+      forgotPassword: undefined,
+      footer: { prompt: 'Already have an account?', label: 'Sign In', to: '/signin', search: 'invite_token=invitation' },
+      error: accountExistsErrorFrom({ id: 'error.api.email.taken' }),
+    }),
+    { title: 'Create your account' },
   ),
 };
 
@@ -2097,6 +2134,17 @@ export const StatusSecondaryActionOnly: Story = {
 /** A failed read: the retry, and the way back beside it. */
 export const StatusRetryWithSecondaryAction: Story = {
   args: enrollmentScreen({ kind: 'read_failed' }),
+};
+
+/** The server refused the invitation in the second factor: only a new sign-in, without it, goes on. */
+export const StatusInvitationRefused: Story = {
+  args: enrollmentScreen({ kind: 'ended', message: invitationLinkErrorMessage, invitationRefused: true }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent(invitationLinkErrorMessage);
+    await userEvent.click(canvas.getByRole('button', { name: twoFactorSignInLabel }));
+    await expect(handlers.onBackToSignIn).toHaveBeenCalled();
+  },
 };
 
 /** A finished sign-in with nowhere to send the user. */

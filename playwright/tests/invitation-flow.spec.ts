@@ -77,6 +77,15 @@ test.describe('invitation join flow', () => {
     expect(accessibility.violations).toEqual([]);
   });
 
+  test('a user without an email is named by the next claim of the ID token', async ({ page }) => {
+    await page.addInitScript(
+      (token) => window.localStorage.setItem('id_token', token),
+      jwt({ aud: [DEV_APP_ID], exp: 1745749766, iat: 1745749466, sub: '2wJAn8A8y6Kbg0ks1bK7dQkdFBv', phone_number: '+12025550123', name: 'Ada' }),
+    );
+    await page.goto(`http://localhost:5173/web/invitation?appId=${APP_ID}&invite_token=${VALID_INVITE_TOKEN}`);
+    await expect(page.getByText("You're signed in as +12025550123.", { exact: true })).toBeVisible();
+  });
+
   test('a user of a cookie app, whose page has only an ID token, sees the invitation', async ({ page }) => {
     await page.addInitScript(
       ([app, token]) => {

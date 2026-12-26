@@ -159,12 +159,28 @@ for (const [error, text] of [
   ['error.api.invite.email.mismatch', 'This invitation is for another email address. Open your invitation link again and use that address.'],
   ['error.token.invalid.error', 'This invitation link is invalid or has expired.'],
   ['error.api.invite.archived', 'This invitation link is invalid or has expired.'],
+  ['error.api.invite.expired', 'This invitation has expired. Ask for a new one.'],
 ] as const) {
   test(`a refused invitation shows its own reason: ${error}`, async ({ page }) => {
     const { state } = await open(page, true);
     Object.assign(state, { back: 'cancelled', error });
     await startInvited(page);
     await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await expectForm(page);
+  });
+}
+
+for (const [error, text] of [
+  ['error.token.invalid.error', 'This invitation link is invalid or has expired.'],
+  ['error.federated.access_denied.error', notJoined],
+] as const) {
+  test(`an error that comes back to the sign-up page names the invitation: ${error}`, async ({ page }) => {
+    const { state } = await open(page, true);
+    await abandon(page, state);
+    // The SDK's own starts land on sign-in, so the return to sign-up is opened here.
+    await page.goto(address('/signup', { ...urlError, error }));
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toBeVisible();
     await expectForm(page);
   });
 }

@@ -3,7 +3,9 @@ import { LoginScreen } from '@/components/ui';
 import { withHydration } from '@/hocs/with-hydration';
 import { usePassflow, useTwoFactorVerify } from '@/hooks';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
+import type { TwoFactorEndedType } from '@/types/two-factor-errors';
 import {
+  endsTwoFactorSignIn,
   getUserFriendlyErrorMessage,
   isTerminalTwoFactorError,
   twoFactorBackToSignInLabel,
@@ -19,9 +21,15 @@ type TwoFactorVerifyFormProps = {
   onUseRecovery?: () => void;
   /** Opens the other methods. Its link takes the place of the recovery code one. */
   onUseAnotherWay?: () => void;
-  /** The server ended the sign-in, or locked it for too many attempts. The form still shows why when this is not handled. */
-  onEnded?: (type: 'expired' | 'rate_limited') => void;
-  /** The way out once no further code can be taken. */
+  /**
+   * The server ended the sign-in, locked it for too many attempts, or refused its invitation. `message` is the text for
+   * the user. The form still shows why when this is not handled.
+   */
+  onEnded?: (type: TwoFactorEndedType, message: string) => void;
+  /**
+   * The way out once no further code can be taken. After `invitation_refused`, take `invite_token` out of the address
+   * first, or the next sign-in is refused again.
+   */
   onBackToSignIn?: () => void;
   title?: string;
   subtitle?: string;
@@ -68,12 +76,14 @@ const TwoFactorVerifyFormScreen: FC<TwoFactorVerifyFormProps> = ({
   // Compute subtitle dynamically based on totpDigits
   const computedSubtitle = subtitle ?? `Enter the ${totpDigits}-digit code from your authenticator app`;
 
+  const endedMessage = errorDetails ? getUserFriendlyErrorMessage(errorDetails) : '';
+
   // Once per error, whatever the caller's callback identity does.
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
   useEffect(() => {
-    if (errorType === 'expired' || errorType === 'rate_limited') onEndedRef.current?.(errorType);
-  }, [errorType]);
+    if (endsTwoFactorSignIn(errorType)) onEndedRef.current?.(errorType, endedMessage);
+  }, [errorType, endedMessage]);
 
   const submit = async (value: string) => {
     const result = await verify(value, completionOptions(trustDevice));

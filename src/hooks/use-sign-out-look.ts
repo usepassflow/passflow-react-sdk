@@ -42,13 +42,16 @@ export const useSignOutLook = (appId: string | undefined): SignOutLook => {
     };
   }, [appId]);
 
-  const style = theme && (isDark(theme) ? theme.dark_style : theme.light_style);
+  const scheme = theme && (isDark(theme) ? 'dark' : 'light');
+  const style = theme && (scheme === 'dark' ? theme.dark_style : theme.light_style);
 
   useIsomorphicLayoutEffect(() => {
     // Only variables written here are removed: the page may have set its own.
-    if (style || applied.current) applyLoginThemeStyles(document.documentElement, style ?? {});
+    if (style || applied.current) {
+      applyLoginThemeStyles(document.documentElement, style ?? {}, (style && scheme) || undefined);
+    }
     applied.current = Boolean(style);
-  }, [style]);
+  }, [style, scheme]);
 
   if (!theme) return {};
   return {

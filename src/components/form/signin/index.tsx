@@ -348,10 +348,10 @@ const SignInFormScreen: FC<TSignIn> = ({
   };
 
   const passwordlessPayloadFrom = (values: LoginCredentialsValues) => {
-    const isEmail = Boolean(values.emailOrUsername.match(emailRegex));
+    const email = values.emailOrUsername;
     const validatedPhone = phone(values.phone);
     return {
-      ...(isEmail && { email: values.emailOrUsername }),
+      ...(emailRegex.test(email) && { email }),
       ...(validatedPhone.isValid && { phone: validatedPhone.phoneNumber }),
       scopes,
     } as Partial<PassflowPasswordlessSignInPayload>;

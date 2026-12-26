@@ -7,13 +7,14 @@ import {
   emailCodeErrorMessage,
   enterpriseErrorMessage,
   federatedStartErrorMessage,
+  invitationErrorMessageFrom,
   invitationJoinErrorFrom,
   newPasswordErrorMessage,
   passwordlessCompleteErrorMessage,
   serverMessageFor,
   setupErrorMessageFrom,
 } from '../auth-error';
-import { classifyTwoFactorError, getUserFriendlyErrorMessage } from '../classify-two-factor-error';
+import { classifyTwoFactorError, getUserFriendlyErrorMessage, isTerminalTwoFactorError } from '../classify-two-factor-error';
 
 const setupText = 'This app is not set up correctly. Contact its administrator.';
 const refusal = (id: string, status = 403) =>
@@ -88,6 +89,7 @@ describe('the error a redirect came back with', () => {
     ['error.challenge.app_mismatch', 'This sign-in belongs to another app. Start again from the app you want to use.'],
     ['error.email.verification.required', 'Verify your email address first, then sign in.'],
     ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
+    ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
     ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator."],
     ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
     [
@@ -128,6 +130,7 @@ describe('the error a redirect came back with', () => {
   });
 
   const link = 'This invitation link is invalid or has expired.';
+  const expired = 'This invitation has expired. Ask for a new one.';
   const notJoined = "The sign-in was not completed, so you haven't joined yet. To join, open your invitation link again.";
   const domain = "Your email domain can't be used for this invitation.";
   const otherAddress = 'This invitation is for another email address. Open your invitation link again and use that address.';
@@ -139,6 +142,7 @@ describe('the error a redirect came back with', () => {
     ['error.api.token.parse.error', generic, link],
     ['error.token.invalid.error', generic, link],
     ['error.api.invite.archived', link, link],
+    ['error.api.invite.expired', expired, expired],
     ['error.invalid.invite.token.bad.invitee', link, link],
     ['error.api.invite.email.mismatch', otherAddress, otherAddress],
     ['error.api.invite.user.already.has.role', member, member],
@@ -153,6 +157,7 @@ describe('the error a redirect came back with', () => {
   it.each([
     // [id, text on an ordinary return, whether opening the invitation again can help]
     ['error.federated.connection.upstream_refused', refused, true],
+    ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.', true],
     ['error.registration.email.domain_not_allowed', "Your email domain can't be used to sign up here.", false],
     ['error.invite.email.domain_not_allowed', domain, false],
     ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator.", false],
@@ -164,8 +169,70 @@ describe('the error a redirect came back with', () => {
     expect(authRedirectErrorFrom(id, true)).toBe(helps ? `${text} To join, open your invitation link again.` : text);
   });
 
-  it("keeps the server's own words for a refused invitation out of an API answer", () => {
-    const error = { id: 'error.api.invite.email.mismatch', message: 'Invite email and user email are not equal.' };
+  describe.each([
+    ['error.api.invite.archived', link],
+    ['error.api.invite.expired', expired],
+    ['error.invalid.invite.token.bad.invitee', link],
+    ['error.api.invite.email.mismatch', otherAddress],
+    ['error.api.invite.user.already.has.role', member],
+  ])('%s in an API answer has the same fixed text', (id, text) => {
+    const error = new PassflowError({ id, message: 'Operator detail', status: 400, location: '', time: '' });
+
+    it.each<[string, (error: unknown) => string | null]>([
+      ['serverMessageFor', serverMessageFor],
+      ['invitationErrorMessageFrom', invitationErrorMessageFrom],
+      ['emailCodeErrorMessage', emailCodeErrorMessage],
+      ['newPasswordErrorMessage', newPasswordErrorMessage],
+      ['passwordlessCompleteErrorMessage', passwordlessCompleteErrorMessage],
+      ['invitationJoinErrorFrom', invitationJoinErrorFrom],
+    ])('%s', (_name, messageOf) => {
+      expect(messageOf(error)).toBe(text);
+    });
+
+    it('classifyTwoFactorError', () => {
+      const classified = classifyTwoFactorError(error);
+      expect(classified).toEqual({ type: 'invitation_refused', message: text, isRecoverable: true });
+      expect(isTerminalTwoFactorError(classified.type)).toBe(true);
+      expect(getUserFriendlyErrorMessage(classified)).toBe(text);
+    });
+
+    it('authErrorFrom, as a form error on every flow and operation', () => {
+      for (const flow of ['sign-in', 'sign-up'] as const) {
+        for (const operation of ['password', 'passwordless', 'passkey', 'security-key', 'google-native'] as const) {
+          expect(authErrorFrom(error, flow, operation)).toEqual({ message: text, scope: 'form' });
+        }
+      }
+    });
+  });
+
+  it.each([
+    'error.api.token.parse.error',
+    'error.token.invalid.error',
+    'error.api.invite.role.missing',
+    'error.api.invite.external.id.mismatch',
+    'error.not.found',
+    'constructor',
+  ])("keeps the server's own words for %s out of an API answer", (id) => {
+    const error = { id, message: 'Operator detail', status: 400 };
     expect(serverMessageFor(error)).toBeNull();
+    expect(invitationErrorMessageFrom(error)).toBeNull();
+    expect(authErrorFrom(error, 'sign-up', 'password')).toEqual({
+      message: "We couldn't create your account. Check the information you entered and try again.",
+      scope: 'form',
+    });
+    expect(invitationJoinErrorFrom(error)).toBe("We couldn't accept this invitation. Try again.");
+  });
+
+  it('classifyTwoFactorError: a refused invitation ends a send whose answer names other methods, and a 401 stays expired', () => {
+    const refused = refusal('error.api.invite.archived', 400);
+    const challenge = { challenge_id: 'c1', suggested_method: 'email_otp', alternative_methods: ['totp'] };
+    expect(classifyTwoFactorError(Object.assign(refused, { challenge })).type).toBe('invitation_refused');
+    expect(classifyTwoFactorError(refusal('error.api.invite.archived', 401)).type).toBe('expired');
+  });
+
+  it('classifyTwoFactorError keeps the message of an error that is not about the invitation', () => {
+    const classified = classifyTwoFactorError(refusal('error.internal', 500));
+    expect(classified.message).toBe('Operator detail');
+    expect(getUserFriendlyErrorMessage(classified)).toBe('Operator detail');
   });
 });
