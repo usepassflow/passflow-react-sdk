@@ -1,8 +1,9 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   appId,
+  deferred,
   type HttpReply,
   installLandingEnvironment,
   makeObserved,
@@ -43,10 +44,13 @@ const sent = (active: Network, path: string) => active.requests.filter((request)
 /** Lets every answer and effect still owed run, so that "nothing happened" means something. */
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
 
-async function openPage(parentAnswer: HttpReply | undefined, { pathname = '/web/signin', magicLink = false } = {}) {
+async function openPage(
+  parentAnswer: HttpReply | undefined,
+  { pathname = '/web/signin', magicLink = false, challenge = '' } = {},
+) {
   const active = installLandingEnvironment({
     pathname,
-    search: `?appid=${appId}${parentAnswer ? '&parent_challenge_id=parent-1' : ''}&keep=a%20b%2fc`,
+    search: `?appid=${appId}${parentAnswer ? '&parent_challenge_id=parent-1' : ''}&keep=a%20b%2fc${challenge}`,
   });
   network = active;
   if (parentAnswer) active.endpoints.set(parentPath, parentAnswer);
@@ -127,6 +131,28 @@ describe('a page opened with a sign-in request that is over', () => {
     expect(active.forwards).toEqual([]);
   });
 
+  it.each(['query', 'form_post'])('answers the app once on a double click, by %s', async (mode) => {
+    const active = await openPage(over(expiredId, { ...answer, response_mode: mode }));
+    const button = await screen.findByRole('button', { name: 'Return to the app' });
+
+    await userEvent.dblClick(button);
+
+    expect([...active.forwards, ...submitted]).toHaveLength(1);
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent('Return to the app');
+  });
+
+  it("keeps the button for an app's own scheme, which leaves this page open", async () => {
+    const active = await openPage(over(expiredId, { ...answer, redirect_uri: 'com.example.app://callback' }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Return to the app' }));
+    expect(active.forwards).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Return to the app' })).toBeEnabled();
+
+    await press('Return to the app');
+    expect(active.forwards).toHaveLength(2);
+  });
+
   it.each([
     ['expired', over(expiredId), 'This sign-in request has expired.'],
     ['unknown', over(notFoundId, {}, 404), "We couldn't find this sign-in request."],
@@ -168,8 +194,12 @@ describe('a request that ends while its form is open', () => {
     { form: 'sign-up', pathname: '/web/signup', path: '/auth/register', button: /^sign up$/i },
   ];
 
-  async function submitRefused({ pathname, path, button }: (typeof forms)[number], parentAnswer: HttpReply) {
-    const active = await openPage(live, { pathname });
+  async function submitRefused(
+    { pathname, path, button }: (typeof forms)[number],
+    parentAnswer: HttpReply | Promise<HttpReply>,
+    { opened = live, challenge = '' } = {},
+  ) {
+    const active = await openPage(opened, { pathname, challenge });
     await waitFor(() => expect(signInForm()).toBeVisible());
     active.endpoints.set(parentPath, parentAnswer);
     active.endpoints.set(path, refusal(expiredId));
@@ -195,6 +225,35 @@ describe('a request that ends while its form is open', () => {
     await settle();
     expect(screen.getByRole('alert')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Start again' })).toBeVisible();
+    expect(active.reloads).toBe(0);
+  });
+
+  it.each([
+    { name: 'the form is gone', change: cleanup },
+    {
+      name: 'the address names another request',
+      change: () => window.history.replaceState(null, '', `/web/signin?appid=${appId}&parent_challenge_id=parent-2`),
+    },
+  ])('does not reload when $name before the answer', async ({ change }) => {
+    const read = deferred<HttpReply>();
+    const active = await submitRefused(forms[0]!, read.promise);
+    await waitFor(() => expect(sent(active, parentPath)).toHaveLength(2));
+
+    change();
+    read.resolve(over(expiredId));
+
+    await settle();
+    expect(active.reloads).toBe(0);
+  });
+
+  it('keeps the alert of a form with a challenge in its address: a reload would show the same form', async () => {
+    const active = await submitRefused(forms[0]!, over(expiredId), {
+      opened: over(expiredId),
+      challenge: '&challenge_id=link-1',
+    });
+    await waitFor(() => expect(sent(active, parentPath)).toHaveLength(2));
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent('This sign-in request has expired. Start again.');
     expect(active.reloads).toBe(0);
   });
 });

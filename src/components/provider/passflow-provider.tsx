@@ -65,7 +65,7 @@ import {
   lastSignInMethodOf,
   recordLastSignInMethod,
 } from '@/utils/last-sign-in-method';
-import { type ParentChallengeMeta, type ParentRequest, readParentRequest } from '@/utils/parent-request';
+import { isChallengeAddress, type ParentChallengeMeta, type ParentRequest, readParentRequest } from '@/utils/parent-request';
 import { riskIdFor, warmRiskAgents } from '@/utils/risk-ids';
 import { isSafeTarget } from '@/utils/safe-target';
 import {
@@ -119,7 +119,17 @@ const StepUpFailed: FC<{ message: string; testId: string }> = ({ message, testId
 
 /** The sign-in request is over: the one button leads back to the app, or to a sign-in without the request. */
 const RequestOver: FC<{ refusedId: RefusedParentId; meta?: ParentChallengeMeta }> = ({ refusedId, meta }) => {
+  const [isLeaving, setIsLeaving] = useState(false);
   const canReturn = Boolean(meta?.redirect_uri && isSafeTarget(meta.redirect_uri));
+  const returnToApp = () => {
+    // An app's own scheme leaves this page open, and its system prompt can be dismissed: the button must work again.
+    setIsLeaving(/^https?:/i.test(meta?.redirect_uri ?? ''));
+    answerRelyingParty(meta, 'login_required');
+  };
+  const startAgain = () => {
+    setIsLeaving(true);
+    window.location.assign(urlWithoutParentChallenge(window.location.href));
+  };
   return (
     <LoginScreen
       chrome={{ ...useLoginChrome(), title: 'Sign-in not completed' }}
@@ -129,11 +139,8 @@ const RequestOver: FC<{ refusedId: RefusedParentId; meta?: ParentChallengeMeta }
         message: requestOverMessage(refusedId, canReturn),
         testId: 'oidc-request-over',
         primaryAction: canReturn
-          ? { label: `Return to ${meta?.app_name || 'the app'}`, onClick: () => answerRelyingParty(meta, 'login_required') }
-          : {
-              label: 'Start again',
-              onClick: () => window.location.assign(urlWithoutParentChallenge(window.location.href)),
-            },
+          ? { label: `Return to ${meta?.app_name || 'the app'}`, busy: isLeaving, onClick: returnToApp }
+          : { label: 'Start again', busy: isLeaving, onClick: startAgain },
       }}
     />
   );
@@ -829,9 +836,7 @@ const useSessionExchangeOnMount = (
       // Without it no relying-party answer is possible, but the exchange still
       // decides between leaving and the form.
       const parent = await readParentRequest(base, parentChallengeId);
-      // An address with a challenge (an opened link, a waiting or code step) belongs to that challenge: it goes on.
-      const isChallengePage = new URLSearchParams(window.location.search).has('challenge_id');
-      const { meta, refusedId }: ParentRequest = parent.refusedId && isChallengePage ? {} : parent;
+      const { meta, refusedId }: ParentRequest = parent.refusedId && isChallengeAddress() ? {} : parent;
       setParentMeta(meta);
       if (refusedId) {
         setRefusedId(refusedId);

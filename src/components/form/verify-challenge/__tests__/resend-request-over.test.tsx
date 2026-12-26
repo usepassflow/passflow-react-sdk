@@ -1,3 +1,4 @@
+import { Passflow } from '@passflow/core';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -8,6 +9,7 @@ import {
   type Network,
   renderLanding,
 } from '../../../provider/__tests__/support/federated-harness';
+import { VerifyChallengeMagicLink } from '../verify-challenge-magic-link';
 
 const parentPath = '/oidc/requests/parent-1';
 const startPath = '/auth/passwordless/start';
@@ -69,4 +71,38 @@ it.each([
     expect(window.location.pathname).toBe(waitingPath);
     expect(screen.getByText('This sign-in request has expired. Start again.')).toBeVisible();
   }
+});
+
+it.each([
+  { button: 'Resend email', status: 'pending' as const },
+  { button: 'Start again', status: 'expired' as const },
+])('"$button" does not reload the waiting address when the router navigates later', async ({ button, status }) => {
+  const active = installLandingEnvironment({
+    pathname: '/web/verify-challenge-magic-link',
+    search: `?appid=${appId}&parent_challenge_id=parent-1&challenge_id=link-1&type=passwordless&challenge_type=magic_link&email=hosted%40example.com`,
+  });
+  network = active;
+  active.endpoints.set(parentPath, { status: 400, data: { ...refusal, id: expiredId } });
+  active.endpoints.set('/auth/session/exchange', { status: 401, data: {} });
+  active.endpoints.set(startPath, { status: 400, data: { error: { id: expiredId, message: 'x', status: 400 } } });
+  vi.spyOn(Passflow.prototype, 'getPendingPasswordlessSignIn').mockReturnValue({} as never);
+  vi.spyOn(Passflow.prototype, 'waitForPasswordlessSignIn').mockImplementation(() =>
+    status === 'expired' ? Promise.resolve({ status }) : new Promise(() => undefined),
+  );
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  // This page's navigate only records the destination: the address stays, as before a router that navigates later.
+  const observed = makeObserved();
+  renderLanding({ observed, flow: false, children: <VerifyChallengeMagicLink signInPath='/web/signin' /> });
+  await active.releaseSettings();
+  const action = await screen.findByRole('button', { name: new RegExp(`^${button}`, 'i') });
+  await act(() => vi.advanceTimersByTimeAsync(31_000));
+  await waitFor(() => expect(action).toBeEnabled());
+
+  await user.click(action);
+
+  await waitFor(() => expect(observed.navigations).toEqual([expect.objectContaining({ to: '/web/signin' })]));
+  await waitFor(() => expect(active.requests.filter(({ path }) => path === parentPath)).toHaveLength(2));
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  expect(active.reloads).toBe(0);
 });

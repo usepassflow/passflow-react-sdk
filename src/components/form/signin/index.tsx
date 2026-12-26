@@ -432,12 +432,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   const antiBot = useAntiBot(appSettings);
   const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
   const shownError = startError ?? formError;
-
-  const reloadWhenRequestIsOver = useReloadWhenRequestIsOver();
-  const isRequestRefused = shownError?.startAgain === true;
-  useEffect(() => {
-    if (isRequestRefused) void reloadWhenRequestIsOver();
-  }, [isRequestRefused]);
+  useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
   // An SSO connection starts like a social provider, so it carries the same redirect, scopes and invite token, plus the
   // email as the login hint.

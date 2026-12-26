@@ -11,7 +11,7 @@ import {
 import { phone } from 'phone';
 import queryString from 'query-string';
 import type { FC } from 'react';
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { ErrorComponent } from '@/components/error';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
@@ -359,12 +359,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const antiBot = useAntiBot(appSettings);
   const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
   const shownError = startError ?? formError;
-
-  const reloadWhenRequestIsOver = useReloadWhenRequestIsOver();
-  const isRequestRefused = shownError?.startAgain === true;
-  useEffect(() => {
-    if (isRequestRefused) void reloadWhenRequestIsOver();
-  }, [isRequestRefused]);
+  useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
   // An agent runs the same handlers as the screen. A passwordless start stays on this page, so the code can be
   // completed through the tools registered here. Disabled controls do not stop a tool, so each action checks first.

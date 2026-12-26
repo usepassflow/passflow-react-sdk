@@ -28,6 +28,9 @@ export type ParentRequest = {
   refusedId?: RefusedParentId;
 };
 
+/** An address with a challenge (an opened link, a waiting or code step) belongs to that challenge, also when its request is over. */
+export const isChallengeAddress = (): boolean => new URLSearchParams(window.location.search).has('challenge_id');
+
 /** Reads the sign-in request this page belongs to. Never throws: a request that cannot be read gives nothing. */
 export const readParentRequest = async (baseUrl: string, parentChallengeId: string): Promise<ParentRequest> => {
   try {
