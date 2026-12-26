@@ -47,9 +47,13 @@ export const ceremonyPath = (flow: CredentialFlow, kind: KeyKind = 'webauthn') =
 export async function stubKeyBrowser(page: Page, flow: CredentialFlow, cancel = false) {
   if (flow === 'signin') return stubPasskey(page, cancel);
   await page.addInitScript((cancelled) => {
+    // Counted the way `stubPasskey` counts, so `passkeyPrompts` reads either flow.
+    const browser = window as Window & { passkeyPrompts?: number };
+    browser.passkeyPrompts = 0;
     Object.defineProperty(navigator.credentials, 'create', {
       configurable: true,
       value: async () => {
+        browser.passkeyPrompts = (browser.passkeyPrompts ?? 0) + 1;
         if (cancelled) throw new DOMException('Prompt closed', 'NotAllowedError');
         const bytes = (n: number) => Uint8Array.of(n).buffer;
         return {

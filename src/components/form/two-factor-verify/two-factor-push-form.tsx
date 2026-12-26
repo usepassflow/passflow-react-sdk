@@ -40,7 +40,10 @@ export type TwoFactorPushFormProps = {
    * the user. The form still shows why when this is not handled.
    */
   onEnded?: (type: TwoFactorEndedType, message: string) => void;
-  /** Starts the sign-in again, the only way on after a refusal. */
+  /**
+   * Starts the sign-in again, the only way on after a refusal. After `invitation_refused`, take `invite_token` out of the
+   * address first, or the next sign-in is refused again.
+   */
   onBackToSignIn: () => void;
   title?: string;
   subtitle?: string;
@@ -66,9 +69,12 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
   const appChrome = useLoginChrome();
   const { state, retry } = usePushWait(challenge, () => onSuccess?.());
   const [resendFailed, setResendFailed] = useState(false);
-  const [resendRefusal, setResendRefusal] = useState<string>();
-  // The server refused the invitation, in the verify or in a resend: no retry can succeed.
-  const invitationRefusal = resendRefusal ?? (state.kind === 'failed' ? state.message : undefined);
+  // A resend that ended the sign-in, for the challenge it was asked for: a new challenge starts clean.
+  const [resendEnd, setResendEnd] = useState<{ challengeId?: string; type: TwoFactorEndedType; message: string }>();
+  const endedByResend = resendEnd?.challengeId === challenge?.challenge_id ? resendEnd : undefined;
+  // No retry can succeed: a resend ended the sign-in, or the verify was refused for the invitation.
+  const endedType = endedByResend?.type ?? 'invitation_refused';
+  const endedMessage = endedByResend?.message ?? (state.kind === 'failed' ? state.message : undefined);
 
   // Once per ending, whatever the caller's callback identity does.
   const onEndedRef = useRef(onEnded);
@@ -76,17 +82,17 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
   useEffect(() => {
     if (state.kind === 'sign-in-over') onEndedRef.current?.('expired', twoFactorSignInOverMessage);
     if (state.kind === 'rate-limited') onEndedRef.current?.('rate_limited', twoFactorRateLimitedMessage);
-    if (invitationRefusal !== undefined) onEndedRef.current?.('invitation_refused', invitationRefusal);
-  }, [state.kind, invitationRefusal]);
+    if (endedMessage !== undefined) onEndedRef.current?.(endedType, endedMessage);
+  }, [state.kind, endedType, endedMessage]);
 
   const handleResend = async () => {
     setResendFailed(false);
     const result = await resend();
     if (result.ok) return;
-    const message = getUserFriendlyErrorMessage(result.error);
-    if (result.error.type === 'invitation_refused') setResendRefusal(message);
-    else if (endsTwoFactorSignIn(result.error.type)) onEndedRef.current?.(result.error.type, message);
-    else setResendFailed(true);
+    const { type } = result.error;
+    if (endsTwoFactorSignIn(type)) {
+      setResendEnd({ challengeId: challenge?.challenge_id, type, message: getUserFriendlyErrorMessage(result.error) });
+    } else setResendFailed(true);
   };
 
   const backToSignIn: LoginScreenAction = { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn };
@@ -95,11 +101,11 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
     : undefined;
 
   const screen = ((): LoginScreenState => {
-    if (invitationRefusal !== undefined) {
+    if (endedMessage !== undefined) {
       return {
         kind: 'status',
         tone: 'error',
-        message: invitationRefusal,
+        message: endedMessage,
         secondaryAction: backToSignIn,
         testId: 'two-factor-push-failed',
       };

@@ -177,7 +177,9 @@ const INVITATION_COPY: ReadonlyMap<unknown, string> = new Map([
 ]);
 
 /** The server sends these for any token: they mean the invitation only when the sign-in started from one. */
-const TOKEN_ERROR_IDS: ReadonlySet<string> = new Set(['error.api.token.parse.error', 'error.token.invalid.error']);
+const TOKEN_ERROR_IDS: ReadonlySet<unknown> = new Set(['error.api.token.parse.error', 'error.token.invalid.error']);
+
+const isBrokenInvitation = (id: unknown, isInvited: boolean): boolean => isInvited && TOKEN_ERROR_IDS.has(id);
 
 /** The app's settings refuse the request: only its administrator can help, so no retry is offered beside this. */
 export const setupErrorMessage = 'This app is not set up correctly. Contact its administrator.';
@@ -273,13 +275,53 @@ const REFUSED_PARENT_COPY: ReadonlyMap<unknown, string> = new Map([
   ['error.auth.flow.parent.completed', 'This sign-in request was already completed. Start again.'],
 ]);
 
-/** A hook's display error: the anti-bot message, a refused parent's copy, the SDK's copy for a refused invitation, the server's message for an allow-listed id, else the operation's fixed copy. */
-export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOperation): AuthUiError => {
+/** The server names the field that belongs to another account. */
+const ACCOUNT_EXISTS_FIELDS: ReadonlyMap<unknown, string> = new Map([
+  ['error.api.email.taken', 'this email'],
+  ['error.api.phone.taken', 'this phone number'],
+  ['error.api.username.taken', 'this username'],
+  ['error.api.username_phone_email.taken', 'these details'],
+]);
+
+/** A passkey or security key sign-up refused because the account exists. The id does not say which field matched. */
+const alreadyRegisteredErrorId = 'error.passkey.user.id.is.already.registered';
+
+const sentFieldName = (sent: unknown): string => {
+  if (readField(sent, 'email')) return 'this email';
+  if (readField(sent, 'username')) return 'this username';
+  return readField(sent, 'phone') ? 'this phone number' : 'these details';
+};
+
+/** The error of a sign-up refused because the account exists, else `null`. `sent`: the payload of the refused request. */
+export const accountExistsErrorFrom = (error: unknown, sent?: unknown): AuthUiError | null => {
+  const id = readField(readServerError(error), 'id');
+  const field = id === alreadyRegisteredErrorId ? sentFieldName(sent) : ACCOUNT_EXISTS_FIELDS.get(id);
+  if (field === undefined) return null;
+  return { message: `An account with ${field} already exists.`, scope: 'form', signInInstead: true };
+};
+
+/** A passkey sign-up refused because the typed email address is invalid: trying the passkey again cannot help. */
+const PASSKEY_SIGN_UP_EMAIL_COPY: ReadonlyMap<unknown, string> = new Map([
+  ['error.api.request.body.email.invalid', AUTH_ERROR_COPY['sign-up'].password.message],
+]);
+
+/**
+ * A hook's display error: the anti-bot message, a refused parent's copy, the copy for an invalid email address at a
+ * passkey sign-up, the SDK's copy for a refused invitation, the server's message for an allow-listed id, else the
+ * operation's fixed copy. `isInvited`: the refused request carried an invitation.
+ */
+export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOperation, isInvited = false): AuthUiError => {
   const antiBotMessage = antiBotErrorMessageFrom(error);
   if (antiBotMessage !== null) return { message: antiBotMessage, scope: 'form' };
 
-  const refusedParent = REFUSED_PARENT_COPY.get(readField(readServerError(error), 'id'));
+  const id = readField(readServerError(error), 'id');
+  if (isBrokenInvitation(id, isInvited)) return { message: invitationLinkErrorMessage, scope: 'form' };
+
+  const refusedParent = REFUSED_PARENT_COPY.get(id);
   if (refusedParent !== undefined) return { message: refusedParent, scope: 'form', startAgain: true };
+
+  const refusedEmail = flow === 'sign-up' && operation === 'passkey' ? PASSKEY_SIGN_UP_EMAIL_COPY.get(id) : undefined;
+  if (refusedEmail !== undefined) return { message: refusedEmail, scope: 'form' };
 
   const message = serverMessageFor(error);
   return message === null ? authErrorFor(flow, operation) : { message, scope: 'form' };
@@ -295,7 +337,7 @@ export const authRedirectErrorFrom = (error: string, isInvited = false): string 
   if (own && isInvited && !FINAL_FOR_INVITED_IDS.has(error)) return `${own} ${openInvitationAgainMessage}`;
   const known = serverMessageFor({ id: error }) ?? own;
   if (known || !isInvited) return known ?? authRedirectErrorMessage;
-  return TOKEN_ERROR_IDS.has(error) ? invitationLinkErrorMessage : invitationNotJoinedMessage;
+  return isBrokenInvitation(error, isInvited) ? invitationLinkErrorMessage : invitationNotJoinedMessage;
 };
 
 export const invitationJoinErrorMessage = "We couldn't accept this invitation. Try again.";

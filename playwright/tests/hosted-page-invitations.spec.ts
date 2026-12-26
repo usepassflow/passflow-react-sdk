@@ -12,6 +12,7 @@ import { test } from './hosted-page-account.helpers';
 import { leaveRefusedInvitation } from './refused-invitation.helpers';
 import appSettings from './responses/app-settings-default.json';
 import nativeSettings from './responses/app-settings-google-native.json';
+import { mockHostedParent, parent } from './two-factor-parent.helpers';
 
 test.use({ storageApp: app });
 
@@ -97,6 +98,19 @@ test('an invitation refused in the second factor ends the sign-in, and the next 
   await submit(page);
   expect((await login).postDataJSON()).not.toHaveProperty('invite_token');
   await expectSignedIn(page);
+});
+
+test('an invitation refused in the second factor under a parent request keeps the parent request', async ({ page }) => {
+  await mockHosted(page);
+  await mockHostedParent(page);
+  await page.route('**/auth/login', (route) => route.fulfill({ json: factor }));
+  await page.route('**' + factorPaths.totp, (route) => failure(route, 400, 'error.api.invite.archived', 'Private translated server diagnostic'));
+  await page.goto(address('/signin', { parent_challenge_id: parent, invite_token: invite() }));
+  await submit(page);
+  await verifyFactor(page);
+
+  await leaveRefusedInvitation(page);
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ appid: app, parent_challenge_id: parent });
 });
 
 // REQ-issued

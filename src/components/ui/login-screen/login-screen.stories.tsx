@@ -12,6 +12,7 @@ import {
 } from '@/components/form/two-factor-setup/setup-screen';
 import type { TwoFactorEnrollmentScreen } from '@/hooks/use-two-factor-enrollment';
 import {
+  accountExistsErrorFrom,
   approvalAlreadyDecidedMessage,
   approvalApprovedMessage,
   approvalAttemptsMessage,
@@ -1386,6 +1387,20 @@ export const RefusedParentPasskeyOnly: Story = {
       error: authErrorFrom({ id: 'error.auth.flow.parent.expired', message: 'server text' }, 'sign-in', 'passkey'),
       onStartAgain: handlers.onStartAgain,
     }),
+  ),
+};
+
+/** A sign-up refused because the account exists: the sign-in link of the footer stands beside the message too. */
+export const AccountExists: Story = {
+  args: story(
+    credentials(methods({ emailPassword: true }), {
+      credentialPurpose: 'sign-up',
+      primaryLabel: 'Sign Up',
+      forgotPassword: undefined,
+      footer: { prompt: 'Already have an account?', label: 'Sign In', to: '/signin', search: 'invite_token=invitation' },
+      error: accountExistsErrorFrom({ id: 'error.api.email.taken' }),
+    }),
+    { title: 'Create your account' },
   ),
 };
 

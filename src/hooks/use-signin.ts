@@ -188,7 +188,7 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
         }
         console.error(`[passflow] ${type} sign-in failed`, error);
         setIsError(true);
-        setError(authErrorFrom(error, 'sign-in', type));
+        setError(authErrorFrom(error, 'sign-in', type, Boolean(payload.invite_token)));
         return false;
       } finally {
         if (isCurrent()) {

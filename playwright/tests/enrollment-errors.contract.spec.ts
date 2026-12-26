@@ -1,10 +1,11 @@
 import { expect, test } from '../fixture';
+import { appOrigin } from './email-verification.helpers';
 import { chooseRecoveryMethod, onState, overCopy, rateCopy, screen, signInToFactor, unavailableCopy } from './enrollment-contract.helpers';
 import {
   begin, endpoint, enterSetupCode, failure, finish, genericCopy, land, noSetupLink,
   ok, paths, rawRateLimit, respond, runtime, savedOverCopy, showCodes,
 } from './enrollment-runtime.helpers';
-import { invitationRefusal, invited, signInWithoutInvitation } from './refused-invitation.helpers';
+import { invitationRefusal, invited, leaveRefusedInvitation, signInWithoutInvitation } from './refused-invitation.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 
@@ -140,4 +141,30 @@ test('first-time setup with a refused invitation ends the sign-in, and the next 
   await showCodes(page);
   await finish(page);
   await signInWithoutInvitation(page);
+});
+
+for (const operation of ['begin', 'confirm'] as const) {
+  test(`first-time setup whose ${operation} has a refused invitation ends the sign-in`, async ({ page }) => {
+    await runtime(page, 'direct');
+    await endpoint(page, paths[operation], [invitationRefusal]);
+    await signInToFactor(page, invited);
+    if (operation === 'begin') await page.getByRole('button', { name: 'Get Started', exact: true }).click();
+    else {
+      await begin(page);
+      await enterSetupCode(page);
+    }
+    await leaveRefusedInvitation(page);
+  });
+}
+
+test('Back after a refused invitation does not open the second factor with it again', async ({ page }) => {
+  const { tfaToken } = await runtime(page, 'verify');
+  await endpoint(page, paths.verify, [invitationRefusal]);
+  await page.goto(appOrigin + '/web/signup');
+  // A return that owes the second factor opens here, with no sign-in form before it.
+  await page.goto(appOrigin + '/web/two-factor-verify' + invited + '#tfa_token=' + encodeURIComponent(tfaToken));
+  await page.getByRole('textbox', { name: 'Verification code', exact: true }).fill('123456');
+  await leaveRefusedInvitation(page);
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === '/web/signup' && !url.searchParams.has('invite_token'));
 });

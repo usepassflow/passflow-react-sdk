@@ -118,3 +118,20 @@ test('leaving the email field with the keyboard or a press beside the form shows
   await page.mouse.up();
   await expect(invalidEmail(page)).toBeVisible();
 });
+
+test('a press that becomes the drag of a link shows the message when the link is dropped', async ({ page }) => {
+  await setupKeyApp(page, 'sign_in');
+  await (await openKeyForm(page, 'signin')).fill('invalid');
+  await page.evaluate(() => document.addEventListener('dragstart', () => { document.documentElement.dataset.dragged = 'yes'; }));
+  const link = page.locator('form').getByRole('link', { name: 'Sign Up', exact: true });
+  await link.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+  const box = (await link.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(5, 5, { steps: 5 });
+  await expect(page.locator('html')).toHaveAttribute('data-dragged', 'yes');
+  await expect(invalidEmail(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expect(invalidEmail(page)).toBeVisible();
+});

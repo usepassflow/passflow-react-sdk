@@ -31,7 +31,10 @@ export type TwoFactorPasskeyFormProps = {
    * the user. The form still shows why when this is not handled.
    */
   onEnded?: (type: TwoFactorEndedType, message: string) => void;
-  /** The way out once the passkey cannot be used any more. */
+  /**
+   * The way out once the passkey cannot be used any more. After `invitation_refused`, take `invite_token` out of the
+   * address first, or the next sign-in is refused again.
+   */
   onBackToSignIn?: () => void;
   title?: string;
   subtitle?: string;

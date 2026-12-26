@@ -105,7 +105,8 @@ export type LoginCredentialsState = {
   footer?: LoginScreenLink;
   onPassword?: (values: LoginCredentialsValues) => void;
   onPasswordless?: (values: LoginCredentialsValues) => void;
-  onPasskey?: () => void;
+  /** Gets the typed values. On sign-up a typed email address is checked first; an empty field is allowed. */
+  onPasskey?: (values: LoginCredentialsValues) => void;
   /**
    * Present: a security-key button shows under the passkey button while an identifier field is shown. It checks the
    * identifier field first, then calls back with the typed values.
