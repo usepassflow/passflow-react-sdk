@@ -128,6 +128,27 @@ describe('useSignIn', () => {
     });
   });
 
+  it.each(['verify', 'resend'] as const)('a taken email at %s keeps the code step and its text', async (action) => {
+    const taken = { id: 'error.api.email.taken', message: 'Private detail', status: 409 };
+    mockPassflow.signIn.mockResolvedValueOnce({
+      email_verification_required: true,
+      challenge_id: 'challenge',
+      message: 'Check your email',
+    });
+    const { result } = renderHook(() => useSignIn());
+    await act(async () => {
+      await result.current.fetch({ email: 'test@example.com', password: 'test-secret' }, 'password');
+    });
+    (action === 'verify' ? mockPassflow.verifyEmailCode : mockPassflow.signIn).mockRejectedValueOnce(taken);
+    await act(async () => {
+      const { emailCode } = result.current;
+      await (action === 'verify' ? emailCode.verify('123456') : emailCode.resend());
+    });
+    expect(result.current.emailCode.step.kind).toBe('code');
+    expect(result.current.emailCode.error).toBe("We couldn't verify the code. Go back and start again.");
+    expect(result.current.isError).toBe(false);
+  });
+
   describe('REQ-2 security-key operation', () => {
     const payload = { email: 'mailbox@example.com', relying_party_id: 'example.com' };
 

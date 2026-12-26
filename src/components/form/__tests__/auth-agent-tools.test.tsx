@@ -500,6 +500,12 @@ describe.each(forms)('$name WebMCP', ({ Form, passwordTool, fetch }) => {
       textAnswer('The sign-in needs a second factor. Ask the user to finish it on the page.'),
     ],
     ['form error', false, { message: 'Check your credentials.', scope: 'form' }, errorAnswer('Check your credentials.')],
+    [
+      'form error with a sign-in link',
+      false,
+      { message: 'An account with this email already exists.', scope: 'form', signInInstead: true },
+      errorAnswer('An account with this email already exists. Sign in instead.'),
+    ],
     ['extra step', false, null, textAnswer('The sign-in needs one more step on the page. Ask the user to look at the page.')],
   ])('REQ-11 reports a %s as text', async (_, outcome, error, expected) => {
     const doc = modelContext();

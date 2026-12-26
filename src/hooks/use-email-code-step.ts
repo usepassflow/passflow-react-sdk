@@ -1,8 +1,14 @@
 import type { PassflowAuthorizationResponse } from '@passflow/core';
 import { useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react';
 import { PassflowContext } from '@/context';
-import type { EmailCodeStep } from '@/types';
-import { emailCodeErrorMessage, emailCodeStepReducer, initialEmailCodeStepState, readEmailVerificationStep } from '@/utils';
+import type { AuthUiError, EmailCodeStep } from '@/types';
+import {
+  accountExistsErrorFrom,
+  emailCodeErrorMessage,
+  emailCodeStepReducer,
+  initialEmailCodeStepState,
+  readEmailVerificationStep,
+} from '@/utils';
 import { lacksSession } from '@/utils/lacks-session';
 import { usePassflow } from './use-passflow';
 
@@ -14,6 +20,11 @@ export type UseEmailCodeStepOptions = {
   resend?: () => Promise<unknown>;
   /** The step ended (cancelled, verified, or turned into a link): anything held only for resend can be dropped. */
   onRelease?: () => void;
+  /**
+   * Given: a verify or resend refused because the account exists ends the step as `cancel` does, and this gets the
+   * error. Absent: such an error stays on the step.
+   */
+  onAccountExists?: (error: AuthUiError) => void;
 };
 
 export type EmailCodeStepEnterOptions = {
@@ -93,6 +104,34 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
     return true;
   }, []);
 
+  const cancel = useCallback(() => {
+    if (verifyingRef.current) return;
+    const leaving = stepRef.current;
+    epochRef.current += 1;
+    resendingRef.current = false;
+    setIsResending(false);
+    dispatch({ type: 'CANCEL' });
+    if (issuedAddress) issuedAddress.current = undefined;
+    // A code step on a PKCE app holds a verifier for /auth/validate; the user gave up on it. This public call also
+    // clears a pending second factor, which a code step never has.
+    if (leaving.kind === 'code') passflow.twoFactor?.clearPartialAuthState();
+    optionsRef.current.onRelease?.();
+  }, [passflow, issuedAddress]);
+
+  /** Ends the step when the account exists and the caller handles that: no code can succeed any more. */
+  const endedByExistingAccount = useCallback(
+    (error: unknown): boolean => {
+      const { onAccountExists } = optionsRef.current;
+      const accountExists = onAccountExists ? accountExistsErrorFrom(error) : null;
+      // A code still being checked may sign the user in, so a refused resend does not end the step then.
+      if (!onAccountExists || accountExists === null || verifyingRef.current) return false;
+      cancel();
+      onAccountExists(accountExists);
+      return true;
+    },
+    [cancel],
+  );
+
   const verify = useCallback(
     async (otp: string): Promise<PassflowAuthorizationResponse | null> => {
       const step = stepRef.current;
@@ -123,11 +162,12 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
         console.error('[passflow] email code verification failed', error);
         verifyingRef.current = false;
         setIsVerifying(false);
+        if (endedByExistingAccount(error)) return null;
         dispatch({ type: 'VERIFY_FAILED', message: emailCodeErrorMessage(error) });
         return null;
       }
     },
-    [passflow, enter],
+    [passflow, enter, endedByExistingAccount],
   );
 
   const resend = useCallback(async (): Promise<PassflowAuthorizationResponse | null> => {
@@ -157,6 +197,7 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
     } catch (error) {
       if (epoch !== epochRef.current) return null;
       console.error('[passflow] email code resend failed', error);
+      if (endedByExistingAccount(error)) return null;
       dispatch({ type: 'RESEND_FAILED', message: emailCodeErrorMessage(error) });
       return null;
     } finally {
@@ -165,21 +206,7 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
         setIsResending(false);
       }
     }
-  }, [passflow]);
-
-  const cancel = useCallback(() => {
-    if (verifyingRef.current) return;
-    const leaving = stepRef.current;
-    epochRef.current += 1;
-    resendingRef.current = false;
-    setIsResending(false);
-    dispatch({ type: 'CANCEL' });
-    if (issuedAddress) issuedAddress.current = undefined;
-    // A code step on a PKCE app holds a verifier for /auth/validate; the user gave up on it. This public call also
-    // clears a pending second factor, which a code step never has.
-    if (leaving.kind === 'code') passflow.twoFactor?.clearPartialAuthState();
-    optionsRef.current.onRelease?.();
-  }, [passflow, issuedAddress]);
+  }, [passflow, endedByExistingAccount]);
 
   return {
     step: state.step,

@@ -111,6 +111,95 @@ describe('useSignUp', () => {
     });
   });
 
+  describe('an account that already exists', () => {
+    const taken = { id: 'error.api.email.taken', message: 'Private detail', status: 409 };
+    const registered = { ...taken, id: 'error.passkey.user.id.is.already.registered' };
+    const emailExists = {
+      message: 'An account with this email already exists.',
+      scope: 'form',
+      signInInstead: true,
+    };
+    const payload = { email: 'test@example.com', password: 'test-secret' };
+
+    it.each([
+      ['password', 'signUp', taken, emailExists],
+      ['passkey', 'passkeyRegister', registered, emailExists],
+      ['security-key', 'securityKeyRegister', registered, emailExists],
+      ['passwordless', 'passwordlessSignIn', taken, authErrorFor('sign-up', 'passwordless')],
+      ['passwordless', 'passwordlessSignIn', registered, authErrorFor('sign-up', 'passwordless')],
+    ] as const)('a %s sign-up (%s) refused with %j', async (type, method, refusal, expected) => {
+      mockPassflow[method].mockRejectedValueOnce(refusal);
+      const { result } = renderHook(() => useSignUp());
+      await act(async () => {
+        expect(await result.current.fetch(payload, type)).toBe(false);
+        expect(result.current.readError()).toEqual(expected);
+      });
+      expect(result.current.isError).toBe(true);
+      expect(result.current.error).toEqual(expected);
+    });
+
+    it('names the username that a security-key sign-up sent', async () => {
+      mockPassflow.securityKeyRegister.mockRejectedValueOnce(registered);
+      const { result } = renderHook(() => useSignUp());
+      await act(async () => {
+        await result.current.fetch(
+          { username: 'key-owner', relying_party_id: 'example.com', redirect_url: 'https://example.com/done' },
+          'security-key',
+        );
+      });
+      expect(result.current.error?.message).toBe('An account with this username already exists.');
+    });
+
+    const enterCodeStep = async () => {
+      mockPassflow.signUp.mockResolvedValueOnce({
+        email_verification_required: true,
+        challenge_id: 'challenge',
+        message: 'Check your email',
+      });
+      const hook = renderHook(() => useSignUp());
+      await act(async () => {
+        await hook.result.current.fetch(payload, 'password');
+      });
+      expect(hook.result.current.emailCode.step.kind).toBe('code');
+      return hook.result;
+    };
+
+    it.each(['verify', 'resend'] as const)('a refused %s ends the code step with the error', async (action) => {
+      const clearPartialAuthState = vi.fn();
+      (usePassflow as any).mockReturnValue({ ...mockPassflow, twoFactor: { clearPartialAuthState } });
+      const result = await enterCodeStep();
+      (action === 'verify' ? mockPassflow.verifyEmailCode : mockPassflow.signUp).mockRejectedValueOnce(taken);
+      await act(async () => {
+        const { emailCode } = result.current;
+        expect(await (action === 'verify' ? emailCode.verify('123456') : emailCode.resend())).toBeNull();
+      });
+
+      expect(result.current.emailCode).toMatchObject({ step: { kind: 'none' }, isVerifying: false, isResending: false });
+      expect(result.current.isError).toBe(true);
+      expect(result.current.error).toEqual(emailExists);
+      expect(clearPartialAuthState).toHaveBeenCalledTimes(1);
+    });
+
+    it('a refused resend does not end the step while a code is being verified', async () => {
+      const result = await enterCodeStep();
+      let refuse!: (error: unknown) => void;
+      let accept!: (answer: unknown) => void;
+      mockPassflow.signUp.mockReturnValueOnce(new Promise((_resolve, reject) => (refuse = reject)));
+      mockPassflow.verifyEmailCode.mockReturnValueOnce(new Promise((resolve) => (accept = resolve)));
+      const answer = { access_token: 'token' };
+      await act(async () => {
+        const { emailCode } = result.current;
+        const resending = emailCode.resend();
+        const verifying = emailCode.verify('123456');
+        refuse(taken);
+        await resending;
+        accept(answer);
+        expect(await verifying).toEqual(answer);
+      });
+      expect(result.current.isError).toBe(false);
+    });
+  });
+
   it('REQ-13 clears readError synchronously after a successful request', async () => {
     mockPassflow.signUp.mockRejectedValueOnce(new Error('failure')).mockResolvedValueOnce(undefined);
     const { result } = renderHook(() => useSignUp());

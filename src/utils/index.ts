@@ -1,6 +1,7 @@
 export {
   ANTI_BOT_ERROR_IDS,
   type ApprovalError,
+  accountExistsErrorFrom,
   antiBotErrorMessage,
   antiBotErrorMessageFrom,
   approvalAlreadyDecidedMessage,

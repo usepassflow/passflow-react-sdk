@@ -275,14 +275,38 @@ const REFUSED_PARENT_COPY: ReadonlyMap<unknown, string> = new Map([
   ['error.auth.flow.parent.completed', 'This sign-in request was already completed. Start again.'],
 ]);
 
-/** A passkey sign-up refused because of the typed email address: trying the passkey again cannot help. */
+/** The server names the field that belongs to another account. */
+const ACCOUNT_EXISTS_FIELDS: ReadonlyMap<unknown, string> = new Map([
+  ['error.api.email.taken', 'this email'],
+  ['error.api.phone.taken', 'this phone number'],
+  ['error.api.username.taken', 'this username'],
+  ['error.api.username_phone_email.taken', 'these details'],
+]);
+
+/** A passkey or security key sign-up refused because the account exists. The id does not say which field matched. */
+const alreadyRegisteredErrorId = 'error.passkey.user.id.is.already.registered';
+
+const sentFieldName = (sent: unknown): string => {
+  if (readField(sent, 'email')) return 'this email';
+  if (readField(sent, 'username')) return 'this username';
+  return readField(sent, 'phone') ? 'this phone number' : 'these details';
+};
+
+/** The error of a sign-up refused because the account exists, else `null`. `sent`: the payload of the refused request. */
+export const accountExistsErrorFrom = (error: unknown, sent?: unknown): AuthUiError | null => {
+  const id = readField(readServerError(error), 'id');
+  const field = id === alreadyRegisteredErrorId ? sentFieldName(sent) : ACCOUNT_EXISTS_FIELDS.get(id);
+  if (field === undefined) return null;
+  return { message: `An account with ${field} already exists.`, scope: 'form', signInInstead: true };
+};
+
+/** A passkey sign-up refused because the typed email address is invalid: trying the passkey again cannot help. */
 const PASSKEY_SIGN_UP_EMAIL_COPY: ReadonlyMap<unknown, string> = new Map([
-  ['error.passkey.user.id.is.already.registered', AUTH_ERROR_COPY['sign-up'].password.message],
   ['error.api.request.body.email.invalid', AUTH_ERROR_COPY['sign-up'].password.message],
 ]);
 
 /**
- * A hook's display error: the anti-bot message, a refused parent's copy, the copy for an email address refused at a
+ * A hook's display error: the anti-bot message, a refused parent's copy, the copy for an invalid email address at a
  * passkey sign-up, the SDK's copy for a refused invitation, the server's message for an allow-listed id, else the
  * operation's fixed copy. `isInvited`: the refused request carried an invitation.
  */

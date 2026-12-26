@@ -243,6 +243,13 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
           Start again
         </Button>
       </div>
+    ) : state.error?.signInInstead && state.footer ? (
+      <div className='passflow-login-screen-alert-row'>
+        <LoginAlert message={state.error.message} />
+        <Link to={state.footer.to} search={state.footer.search} className='passflow-link' disabled={controlsDisabled}>
+          Sign in instead
+        </Link>
+      </div>
     ) : (
       <LoginAlert message={state.error?.message} />
     );

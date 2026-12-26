@@ -125,7 +125,7 @@ test('a refused email address stops the passkey sign-up before the prompt and st
 
   expect((await start).postDataJSON()).toMatchObject({ email: mailbox });
   await expect(page.locator('form').getByRole('alert')).toHaveText(
-    "We couldn't create your account. Check the information you entered and try again.",
+    'An account with this email already exists.',
   );
   await expect(input).toHaveValue(mailbox);
   expect(await passkeyPrompts(page)).toBe(0);
