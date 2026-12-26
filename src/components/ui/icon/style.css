@@ -24,4 +24,8 @@
   .passflow-button .passflow-icon--match-text {
     background-color: ButtonText;
   }
+
+  .passflow-button:disabled .passflow-icon--match-text {
+    background-color: GrayText;
+  }
 }
