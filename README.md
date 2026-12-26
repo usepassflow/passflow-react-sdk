@@ -903,7 +903,7 @@ Nothing to add. `TwoFactorVerifyFlow` and `PassflowFlow` show the number with a 
 
 The consent page (`ConsentFlow`, `useConsent`) and the device approval page (`DeviceVerifyFlow`, `useDeviceVerify`) show each requested scope with the claims it releases, and the person turns whole scopes on or off. A scope left off is not in the token, and UserInfo returns nothing for it. The pages need Passflow server v0.182.0 or later, which sends `claims` and applies `granted_scopes` on the device approve. An older server is not detected and not supported.
 
-When the server sends `known_as` for an unverified client, the consent page says in grey, under the redirect address, "This address belongs to <product>". It says nothing about the name that the client gives itself, and it does not mean that the client is verified.
+When the server (v0.185.0 or later) sends `known_as` for an unverified client, the consent page says in grey, under the redirect address, "This address belongs to <product>". It says nothing about the name that the client gives itself, and it does not mean that the client is verified.
 
 Each claim arrives as a `ClaimDisclosure`, exported from the package:
 
