@@ -2,11 +2,9 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.64.0] - 2026-12-26
 
-Needs `@passflow/core` 0.58.0 or later 0.58 versions.
-
-Needs a Passflow server v0.182.0 or later.
+Needs `@passflow/core` 0.59.0 or later 0.59 versions, and Passflow server v0.182.0 or later.
 
 ### Added
 
