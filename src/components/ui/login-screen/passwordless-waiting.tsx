@@ -15,7 +15,7 @@ export const LoginPasswordlessWaiting: FC<LoginPasswordlessWaitingState> = ({ er
     </div>
     {resend ? (
       <LoginActionStack>
-        <EmailCodeResendButton key={resend.restartKey} label='Resend email' {...resend} locked={false} />
+        <EmailCodeResendButton key={resend.restartKey} label='Resend email' {...resend} sends='link' locked={false} />
       </LoginActionStack>
     ) : null}
   </div>

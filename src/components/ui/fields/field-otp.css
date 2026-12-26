@@ -59,6 +59,11 @@
   outline-color: var(--passflow-warning);
 }
 
+/* The colour marks every box here, so a thicker line shows where the caret or the selection is. */
+.passflow-field-otp--error.passflow-field-otp--active {
+  outline-width: 2px;
+}
+
 .passflow-field-otp--disabled {
   opacity: 0.5;
 }

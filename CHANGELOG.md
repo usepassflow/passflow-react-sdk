@@ -2,6 +2,25 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.65.2] - 2026-12-26
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Changed
+
+- **The error of `UpgradeDialog` is a box that starts under the code field's left edge,** as on the second-factor screens. Before, it was a centred line.
+- **`TwoFactorChallenge` draws "Enter the verification code" as the label of the code boxes,** so the label, the boxes and the error start at one left edge. Before, the boxes were centred. The error goes away when the user edits the code.
+- **Custom CSS: the classes `passflow-verify-otp-error` and `passflow-verify-otp-error-text` are gone.** The error of the emailed or texted code screen now has `passflow-form-error` and `passflow-form-error-text`.
+
+### Fixed
+
+- **A wrong emailed or texted sign-in code says that the code is wrong,** with the server's text, and the user can correct it. Before, the screen said that the verification request is no longer available. `usePasswordlessComplete()` gives the same text for a payload with `challenge_type: 'otp'`. A code from an opened link keeps its text.
+- **The error goes away when the user edits the code.** Before, it stayed until the next check.
+- **"Resend" empties the code field.** Before, the old code was sent again for the new request, which used one of its attempts.
+- **The address, the code boxes and the error of that screen start at one left edge, and a long error no longer widens the card.**
+- **The selected code boxes have a thicker outline while the code is marked wrong.** Before, a click or a selection showed no change, so the field looked locked.
+- **The hint of "Resend email" on the magic-link screen says that a new link can be requested.** Before, it said a new code.
+
 ## [0.65.1] - 2026-12-26
 
 Needs the same `@passflow/core` and server as 0.65.0.

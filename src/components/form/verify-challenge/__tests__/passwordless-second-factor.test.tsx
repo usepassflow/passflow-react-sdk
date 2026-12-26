@@ -12,7 +12,7 @@ vi.mock('@/hooks', () => ({
   useSignInEnding: () => ({ ending: 'none', retry: vi.fn(), finishSignIn: async (target: string) => navigate({ to: target }) }),
   useAppSettings: () => ({ appSettings: null, createTenantForNewUser: false, currentStyles: null, loginAppTheme: null }),
   useSignIn: () => ({ fetch: vi.fn() }),
-  usePasswordlessComplete: () => ({ fetch: complete, isError: false, error: '', isLoading: false }),
+  usePasswordlessComplete: () => ({ fetch: complete, isError: false, error: '', isLoading: false, reset: vi.fn() }),
 }));
 
 vi.mock('@/hooks/use-passflow', () => ({ usePassflow: () => passflow }));

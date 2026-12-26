@@ -20,6 +20,8 @@ const countdown = (seconds: number): string =>
 type EmailCodeResendButtonProps = LoginEmailCodeResend & {
   /** Locked by the step itself, while a verify is in flight. */
   locked: boolean;
+  /** What a press sends, for the hint read during the countdown. Default `code`. */
+  sends?: 'code' | 'link';
 };
 
 /**
@@ -39,6 +41,7 @@ export const EmailCodeResendButton: FC<EmailCodeResendButtonProps> = ({
   busy = false,
   label = 'Resend code',
   locked,
+  sends = 'code',
   onResend,
 }) => {
   const [deadline, setDeadline] = useState(() => Date.now() + cooldownSeconds * 1000);
@@ -76,7 +79,7 @@ export const EmailCodeResendButton: FC<EmailCodeResendButtonProps> = ({
         {coolingDown && !busy ? <span aria-hidden='true'>{`\u00A0(${countdown(remaining)})`}</span> : null}
       </Button>
       {coolingDown ? (
-        <VisuallyHidden id={RESEND_HINT_ID}>A new code can be requested when the countdown ends.</VisuallyHidden>
+        <VisuallyHidden id={RESEND_HINT_ID}>{`A new ${sends} can be requested when the countdown ends.`}</VisuallyHidden>
       ) : null}
     </>
   );

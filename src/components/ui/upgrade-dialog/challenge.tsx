@@ -182,7 +182,7 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
         </div>
       ) : null}
 
-      <LoginAlert id={CODE_ERROR_ID} message={error} />
+      <LoginAlert id={CODE_ERROR_ID} message={error} layout='banner' />
 
       <div className='passflow-upgrade-dialog__actions'>
         <Button

@@ -122,6 +122,21 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expectScreenshot(page, 'default-sign-in.png');
   });
 
+  for (const story of ['empty', 'filled', 'wrong-code', 'expired']) {
+    for (const theme of ['Light', 'Dark'] as const) {
+      test(`the sent-code card looks as recorded: ${story} (${theme})`, async ({ page }) => {
+        const id = `components-loginscreen-sent-code-card--${story}`;
+        await page.setViewportSize({ width: 715, height: 786 });
+        await openStory(page, id, theme);
+        await expect(page.locator('html')).toHaveClass(new RegExp(`\\bstorybook-passflow-${theme.toLowerCase()}\\b`));
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await page.mouse.move(0, 0);
+        await expect(page.locator(':focus')).toHaveCount(0);
+        await expectScreenshot(page, `${id}-${theme.toLowerCase()}.png`);
+      });
+    }
+  }
+
   test('matches the passkey icon to the themed button label', async ({ page }) => {
     await openStory(page, 'components-loginscreen--dark-theme');
 

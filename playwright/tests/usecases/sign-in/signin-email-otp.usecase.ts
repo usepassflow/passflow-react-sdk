@@ -2,7 +2,7 @@ import { expect } from '../../../fixture';
 import { codeSignIn, serveApp } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
 import { expectSignedIn } from '../../email-verification.helpers';
-import { OTP, tokens } from '../../passwordless-approval.helpers';
+import { OTP, tokens, WRONG_CODE_COPY, WRONG_OTP } from '../../passwordless-approval.helpers';
 
 const answer = tokens();
 let sent: Awaited<ReturnType<typeof codeSignIn>>;
@@ -50,11 +50,22 @@ usecase({
       },
     },
     {
+      title: 'Type a wrong code',
+      run: async (page) => {
+        await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially(WRONG_OTP);
+        await expect(page.getByText(WRONG_CODE_COPY, { exact: true })).toBeVisible();
+        expect(sent.completes).toEqual([expect.objectContaining({ challenge_id: 'code-row', otp: WRONG_OTP })]);
+      },
+    },
+    {
       title: 'Type the code from the email, signed in',
       run: async (page) => {
-        await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially(OTP);
+        const field = page.getByRole('textbox', { name: 'Verification code', exact: true });
+        await field.press('ControlOrMeta+a');
+        await field.press('Backspace');
+        await field.pressSequentially(OTP);
         await expectSignedIn(page, answer);
-        expect(sent.completes).toEqual([expect.objectContaining({ challenge_id: 'code-row', otp: OTP })]);
+        expect(sent.completes.slice(1)).toEqual([expect.objectContaining({ challenge_id: 'code-row', otp: OTP })]);
       },
     },
   ],

@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { jwt } from './email-verification.helpers';
+import { drawnLeft } from './edges.helpers';
+import { errorBody, jwt } from './email-verification.helpers';
 import { appOrigin, corsHeaders } from './enrollment-contract.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 
@@ -88,6 +89,28 @@ test('an emailed code has the length the server says, and submits on its last di
   await codeField(page).pressSequentially('1234');
   await expect(page.getByText('Signed in', { exact: true })).toBeVisible();
   expect(verified).toEqual(['1234']);
+});
+
+test('the label and the error of a wrong code start at the left edge of the boxes', async ({ page }) => {
+  await challengeApi(page, {});
+  await page.route('**/v2/auth/2fa/verify', (route) =>
+    route.request().method() === 'OPTIONS'
+      ? route.fallback()
+      : route.fulfill({
+          status: 401,
+          headers: corsHeaders,
+          json: errorBody('error.api.request.2fa_code.invalid', 'Wrong code', 401, '/v2/auth/2fa/verify'),
+        }),
+  );
+  await page.goto(challengeUrl);
+  await codeField(page).pressSequentially('123456');
+  await expect(codeField(page)).toHaveAttribute('aria-invalid', 'true');
+
+  const firstBox = await drawnLeft(boxes(page).first());
+  const label = await drawnLeft(page.getByText('Enter the verification code', { exact: true }));
+  const error = await drawnLeft(page.locator(`[id="${await codeField(page).getAttribute('aria-describedby')}"]`));
+  expect.soft(Math.abs(label - firstBox), 'label').toBeLessThanOrEqual(1);
+  expect.soft(Math.abs(error - firstBox), 'error').toBeLessThanOrEqual(1);
 });
 
 test('Verify stays disabled until all eight digits are in', async ({ page }) => {

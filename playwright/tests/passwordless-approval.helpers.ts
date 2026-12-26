@@ -7,6 +7,9 @@ import settings from './responses/passflow-settings.json';
 export { appOrigin, errorBody, password, successUrl, tokens };
 export const MATCH_CODE = '4821';
 export const OTP = '613907';
+export const WRONG_OTP = '111111';
+/** The server's text for a wrong typed code. */
+export const WRONG_CODE_COPY = 'Wrong code. Check the code we sent and try again.';
 /** The waiting tab's instruction. It shows no number: the start answer's `match_code` only marks this tab as the starter. */
 export const WAITING_COPY = 'Open the link we sent on any device and choose Sign in.';
 export const expiresAt = '2099-11-04T17:12:00Z';
@@ -79,6 +82,22 @@ export const reject = (route: Route, id: string, status = 400) =>
     status,
     json: errorBody(id, 'Do not expose server diagnostics', status, new URL(route.request().url()).pathname),
   });
+
+/** Checks a typed code: the right one gets `answer`, any other is refused as wrong. Returns the bodies sent. */
+export const answerTypedCodes = async (page: Page, answer: unknown, wrongCodeMessage = WRONG_CODE_COPY) => {
+  const completes: Record<string, unknown>[] = [];
+  await page.route('**/auth/passwordless/complete', (route) => {
+    const body = route.request().postDataJSON();
+    completes.push(body);
+    return body.otp === OTP
+      ? route.fulfill({ json: answer })
+      : route.fulfill({
+          status: 400,
+          json: errorBody('error.otp.incorrect', wrongCodeMessage, 400, '/auth/passwordless/complete'),
+        });
+  });
+  return completes;
+};
 
 export const noSecretInUrl = (url: URL) => {
   expect([...url.searchParams.keys()].map((key) => key.toLowerCase())).not.toContain('match_code');
