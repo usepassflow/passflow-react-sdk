@@ -51,9 +51,9 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   const computedDefaultMethod = getDefaultMethod(state);
   const [defaultMethod, setDefaultMethod] = useState<DefaultMethod | null>(computedDefaultMethod);
   const [passkeyOnly, setPasskeyOnly] = useState(Boolean(state.forcePasskey));
-  // A passkey press found an invalid address. Kept apart from the form's own errors, which can wait for a blur and which
-  // disable the password button.
-  const [passkeyEmailInvalid, setPasskeyEmailInvalid] = useState(false);
+  // A press found an invalid identity, so its message shows without waiting for a blur, until the next edit. Kept apart
+  // from the form's own errors: an address that only the passkey refuses must not disable the password button.
+  const [identityRefused, setIdentityRefused] = useState(false);
   const [pressedAction, setPressedAction] = useState<CredentialsAction | null>(null);
   const previousComputedMethod = useRef(computedDefaultMethod);
   const previousForcePasskey = useRef(Boolean(state.forcePasskey));
@@ -74,7 +74,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     if (previousComputedMethod.current === computedDefaultMethod) return;
     previousComputedMethod.current = computedDefaultMethod;
     setDefaultMethod(computedDefaultMethod);
-    setPasskeyEmailInvalid(false);
+    setIdentityRefused(false);
     reset(initialValues);
   }, [computedDefaultMethod, reset]);
 
@@ -150,9 +150,12 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   const hasPasswordError = errorScope === 'password' || errorScope === 'credentials';
   const isNewPassword = state.credentialPurpose === 'sign-up';
   // The identity is checked on every keystroke so the submit button can enable, but a half-typed address is not an
-  // error yet: its message waits until the user leaves the field or submits.
-  const typedIdentityError = touchedFields.email_or_username || isSubmitted ? errors.email_or_username : undefined;
-  const identityError = typedIdentityError ?? (passkeyEmailInvalid ? { message: 'Invalid email' } : undefined);
+  // error yet: its message waits until the user leaves the field, submits or presses a button that needs it.
+  const refusedIdentityError = identityRefused ? { message: 'Invalid email' } : undefined;
+  const identityError =
+    touchedFields.email_or_username || isSubmitted || identityRefused
+      ? (errors.email_or_username ?? refusedIdentityError)
+      : undefined;
 
   const validatePassword = (value: string) => {
     if (!isNewPassword) return true;
@@ -168,19 +171,19 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
 
   const toCredentials = (values: LoginFormValues): LoginCredentialsValues => ({
     method: defaultMethod,
-    emailOrUsername: values.email_or_username,
+    emailOrUsername: values.email_or_username.trim(),
     phone: values.phone,
     password: values.password,
   });
 
   /** The errors about the value typed before go away with it. */
   const handleIdentityEdit = () => {
-    setPasskeyEmailInvalid(false);
+    setIdentityRefused(false);
     if (state.error?.signInInstead) state.onReset?.();
   };
 
   const handleReset = () => {
-    setPasskeyEmailInvalid(false);
+    setIdentityRefused(false);
     reset(initialValues);
     state.onReset?.();
   };
@@ -209,15 +212,26 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
 
   const identityField = defaultMethod === 'phone' ? 'phone' : 'email_or_username';
 
+  const isIdentityValid = async () => {
+    const isValidIdentity = await trigger(identityField);
+    setIdentityRefused(!isValidIdentity);
+    return isValidIdentity;
+  };
+
   const submitPasswordless = async () => {
     if (!defaultMethod || !state.onPasswordless) return;
-    if (!(await trigger(identityField))) return;
+    // It takes an email or a phone number, never a username.
+    if (defaultMethod === 'email_or_username' && !emailRegex.test(toCredentials(getValues()).emailOrUsername)) {
+      setIdentityRefused(true);
+      return;
+    }
+    if (!(await isIdentityValid())) return;
     setPressedAction('passwordless');
     state.onPasswordless(toCredentials(getValues()));
   };
   const submitSecurityKey = async () => {
     if (!defaultMethod || !state.onSecurityKey) return;
-    if (!(await trigger(identityField))) return;
+    if (!(await isIdentityValid())) return;
     setPressedAction('security-key');
     state.onSecurityKey(toCredentials(getValues()));
   };
@@ -225,10 +239,10 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   // username, which never holds an "@".
   const startPasskey = () => {
     const values = toCredentials(getValues());
-    const email = values.emailOrUsername.trim();
+    const email = values.emailOrUsername;
     const isEmail = currentIdentity?.format === 'email' || email.includes('@');
     if (isNewPassword && email && isEmail && !emailRegex.test(email)) {
-      setPasskeyEmailInvalid(true);
+      setIdentityRefused(true);
       return;
     }
     setPressedAction('passkey');

@@ -19,6 +19,15 @@ Needs `@passflow/core` 0.59.0 or later 0.59 versions, and Passflow server v0.182
 
 - **`googleNative`: use `federatedSignInMode`.** `googleNative={false}` still works and means `'redirect'`. When both are given, `federatedSignInMode` wins.
 
+## [0.63.1] - 2026-12-26
+
+Needs the same `@passflow/core` and server as 0.63.0.
+
+### Fixed
+
+- **A press on the passwordless or security-key button with an invalid email always shows "Invalid email" under the field.** Before, a press that left the focus in the field, as a touch browser may do, did nothing and showed no message. In an "Email or username" form the passwordless button now shows it for a username too, because a code or link needs an email address; before, it sent a request without an address, and the form asked to check the connection.
+- **Spaces around a typed email or username are removed before it is sent.** Before, an "Email or username" form could send such an email as a username.
+
 ## [0.63.0] - 2026-12-26
 
 Needs `@passflow/core` 0.58.0 or later 0.58 versions, and Passflow server v0.182.0 or later. The email address of a passkey sign-up needs server v0.183.0 or later. An older server ignores the address without an error, and the account has no email, as before.

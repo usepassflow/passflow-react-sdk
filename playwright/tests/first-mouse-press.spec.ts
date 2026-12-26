@@ -1,8 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { expectSignedIn, tokens } from './email-verification.helpers';
+import { endpointFor, expectSignedIn, password, tokens } from './email-verification.helpers';
 import appSettings from './responses/app-settings.json';
-import { keyButton, mockCeremony, openKeyForm, setupKeyApp, stubKeyBrowser } from './security-keys.helpers';
+import { keyButton, mailbox, mockCeremony, openKeyForm, setupKeyApp, stubKeyBrowser } from './security-keys.helpers';
+import { passkeyPrompts } from './two-factor-passkey.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'America/New_York' });
 
@@ -99,6 +100,121 @@ for (const flow of ['signin', 'signup'] as const) {
       }
     }
   });
+}
+
+for (const flow of ['signin', 'signup'] as const) {
+  for (const kind of ['passwordless', 'security key'] as const) {
+    /** Opens the form and counts the requests that the button starts. */
+    const open = async (page: Page) => {
+      await setupKeyApp(page, 'sign_in');
+      await stubKeyBrowser(page, flow, true);
+      const { starts } = await mockCeremony(page, flow, tokens());
+      await page.route('**/auth/passwordless/start', (route) => {
+        starts.push(route.request().postDataJSON());
+        return route.fulfill({ status: 500, json: {} });
+      });
+      const verb = flow === 'signin' ? 'Sign In' : 'Sign Up';
+      const button = (label: string) =>
+        kind === 'security key' ? keyButton(page, flow) : page.getByRole('button', { name: `${verb} with ${label}`, exact: true });
+      return { starts, button, input: await openKeyForm(page, flow) };
+    };
+
+    // The click event alone, as a touch browser can send it: the focus stays in the field.
+    test(`a ${kind} ${flow} press that leaves the focus in an invalid email field shows its message`, async ({ page }) => {
+      const { starts, button, input } = await open(page);
+      const press = button('email link');
+      await expect(press).toBeDisabled();
+      await input.pressSequentially('invalid');
+      await expect(invalidEmail(page)).toHaveCount(0);
+      await press.dispatchEvent('click');
+
+      await expect(input).toBeFocused();
+      await expect(invalidEmail(page)).toBeVisible();
+      await expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(starts).toEqual([]);
+      expect(await passkeyPrompts(page)).toBe(0);
+
+      await input.pressSequentially('@');
+      await expect(invalidEmail(page)).toHaveCount(0);
+      await input.fill(mailbox);
+      await press.dispatchEvent('click');
+      await expect.poll(() => starts).toEqual([expect.objectContaining({ email: mailbox })]);
+    });
+
+    test(`a ${kind} ${flow} press that leaves the focus in an invalid phone field shows its message`, async ({ page }) => {
+      const { starts, button } = await open(page);
+      await page.getByRole('button', { name: 'Use phone' }).click();
+      const input = page.getByLabel('Phone number', { exact: true });
+      const press = button('SMS code');
+      await expect(press).toBeDisabled();
+      await input.fill('');
+      await input.pressSequentially('+1415');
+      await press.dispatchEvent('click');
+
+      await expect(input).toBeFocused();
+      await expect(page.getByText('Invalid phone number', { exact: true })).toBeVisible();
+      expect(starts).toEqual([]);
+      expect(await passkeyPrompts(page)).toBe(0);
+    });
+  }
+}
+
+for (const flow of ['signin', 'signup'] as const) {
+  for (const value of ['key-owner', 'jane@example']) {
+    test(`a passwordless ${flow} press takes no username: ${value}`, async ({ page }) => {
+      await setupKeyApp(page, 'sign_in', { username: true });
+      const starts: Record<string, unknown>[] = [];
+      await page.route('**/auth/passwordless/start', (route) => {
+        starts.push(route.request().postDataJSON());
+        return route.fulfill({ status: 500, json: {} });
+      });
+      const input = await openKeyForm(page, flow, '', 'Email or username');
+      await page.getByLabel('Password', { exact: true }).fill(password);
+      await input.fill(value);
+      const verb = flow === 'signin' ? 'Sign In' : 'Sign Up';
+      const press = page.getByRole('button', { name: `${verb} with email link`, exact: true });
+      await press.dispatchEvent('click');
+
+      await expect(invalidEmail(page)).toBeVisible();
+      await expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(starts).toEqual([]);
+      // The other buttons still take a username.
+      await expect(page.getByRole('button', { name: verb, exact: true })).toBeEnabled();
+      await expect(keyButton(page, flow)).toBeEnabled();
+
+      // Spaces around a valid address are not part of it.
+      await input.fill(` ${mailbox} `);
+      await expect(invalidEmail(page)).toHaveCount(0);
+      await press.click();
+      await expect.poll(() => starts).toEqual([expect.objectContaining({ email: mailbox })]);
+    });
+  }
+}
+
+for (const flow of ['signin', 'signup'] as const) {
+  for (const kind of ['password', 'security key'] as const) {
+    test(`a ${kind} ${flow} sends an email typed with spaces around it as the email`, async ({ page }) => {
+      await setupKeyApp(page, 'sign_in', { username: true });
+      await stubKeyBrowser(page, flow, true);
+      const { starts } = await mockCeremony(page, flow, tokens());
+      await page.route(`**${endpointFor(flow)}`, (route) => {
+        const body = route.request().postDataJSON();
+        starts.push(flow === 'signup' ? body.user : body);
+        return route.fulfill({ status: 500, json: {} });
+      });
+      const input = await openKeyForm(page, flow, '', 'Email or username');
+      await input.fill(` ${mailbox} `);
+      const typedPassword = ` ${password} `;
+      await page.getByLabel('Password', { exact: true }).fill(typedPassword);
+      await (kind === 'security key'
+        ? keyButton(page, flow)
+        : page.getByRole('button', { name: flow === 'signin' ? 'Sign In' : 'Sign Up', exact: true })).click();
+
+      await expect.poll(() => starts).toHaveLength(1);
+      expect(starts[0]).toMatchObject({ email: mailbox, ...(kind === 'password' && { password: typedPassword }) });
+      expect(starts[0]).not.toHaveProperty('username');
+    });
+  }
 }
 
 test('leaving the email field with the keyboard or a press beside the form shows its message', async ({ page }) => {
