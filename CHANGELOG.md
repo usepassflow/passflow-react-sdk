@@ -17,7 +17,7 @@ Needs the same `@passflow/core` and server as 0.64.0. The two changes below need
 
 ### Added
 
-- **The consent screen says which product a redirect address belongs to.** When the server (v0.185.0 or later) sends `known_as` for an unverified client, a grey line under the address says "This address belongs to <product>". It is not a verification: the other warnings still show.
+- **The consent screen says which product a redirect address belongs to.** When the server (v0.185.0 or later) sends `known_as` for an unverified client, a grey line under the address says "This address belongs to <product>". It is not a verification. The server then leaves out the "not verified" sentence, but still warns about a look-alike name or a reported phishing address.
 
 ### Fixed
 
