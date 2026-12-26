@@ -142,20 +142,38 @@ for (const method of ['totp', 'email_otp', 'sms_otp']) {
   });
 }
 
-test('after a wrong recovery code the focus is back in its field', async ({ page }) => {
+const recoveryField = (page: Page) => page.getByPlaceholder('Enter recovery code');
+
+const sendWrongRecoveryCode = async (page: Page) => {
   await challengeApi(page, { method: 'recovery_codes' });
   const answer = await refuseCodes(page);
   await page.goto(challengeUrl);
-  const recoveryField = page.getByPlaceholder('Enter recovery code');
-  await recoveryField.fill('wrong-code');
+  await recoveryField(page).fill('wrong-code');
   await verifyButton(page).click();
-  await expectLockedWithoutFocus(recoveryField);
+  await expectLockedWithoutFocus(recoveryField(page));
   answer();
+};
 
-  await expect(recoveryField).toBeFocused();
+test('a wrong recovery code shows the error, and the first edit clears it', async ({ page }) => {
+  await sendWrongRecoveryCode(page);
+
+  await expect(page.getByText('Wrong code', { exact: true })).toBeVisible();
+  await expect(recoveryField(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(recoveryField(page)).toHaveAccessibleDescription('Wrong code');
+
+  await recoveryField(page).fill('next-code');
+  await expect(page.getByText('Wrong code', { exact: true })).toHaveCount(0);
+  await expect(recoveryField(page)).not.toHaveAttribute('aria-invalid');
+  await expect(recoveryField(page)).toHaveAccessibleDescription('');
+});
+
+test('after a wrong recovery code the focus is back in its field', async ({ page }) => {
+  await sendWrongRecoveryCode(page);
+
+  await expect(recoveryField(page)).toBeFocused();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('next-code');
-  await expect(recoveryField).toHaveValue('next-code');
+  await expect(recoveryField(page)).toHaveValue('next-code');
 });
 
 test('the label and the error of a wrong code start at the left edge of the boxes', async ({ page }) => {
