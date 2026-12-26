@@ -6,6 +6,10 @@ A failure that happens about once in 1000 times gets the shortest code that hand
 
 Why: in past designs, the machinery added for rare cases (leases, repair paths, fencing, confirmation probes) is where the bugs were.
 
+## Use cases
+
+If you change how a sign-in works, update its example in `playwright/tests/usecases` in the same pull request. How: `playwright/usecases/README.md`.
+
 ## Storybook-backed component library
 
 `src/components/ui/**` is the visual source of truth. Storybook is the required catalog for its supported states.
