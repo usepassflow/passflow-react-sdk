@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import {
-  appOrigin, codeInput, codeStep, errorBody, jwt, setupEmailFlow, stopClock, submitCredentials, successUrl, tokens, waitForResend,
+  appOrigin, codeInput, codeStep, errorBody, jwt, password, setupEmailFlow, stopClock, submitCredentials, successUrl, tokens,
+  waitForResend,
 } from './email-verification.helpers';
 import { ceremonyPath, keyButton, mailbox, mockCeremony, openKeyForm, setupKeyApp, stubKeyBrowser } from './security-keys.helpers';
 import { auditStory, waitForStoryRendered } from './storybook.helpers';
@@ -92,6 +93,60 @@ test('a resend refused because the account exists returns to the form with the l
   await (await waitForResend(page)).click();
   await expect(codeInput(page)).toHaveCount(0);
   await expectAccountExists(page, emailExists);
+});
+
+for (const identity of ['email', 'username', 'phone'] as const) {
+  test(`editing the ${identity} clears the text and its link`, async ({ page }) => {
+    await setupKeyApp(page, 'sign_in', { username: identity === 'username' });
+    await stubKeyBrowser(page, 'signup');
+    await mockCeremony(page, 'signup', tokens());
+    await refuse(page, `${ceremonyPath('signup')}/start`, registered);
+    let input = await openKeyForm(page, 'signup', '', identity === 'username' ? 'Email or username' : 'Email');
+    if (identity === 'phone') {
+      await page.getByRole('button', { name: 'Use phone' }).click();
+      input = page.getByLabel('Phone number', { exact: true });
+      await input.fill('');
+      await input.pressSequentially('+14155552671');
+    } else {
+      await input.fill(identity === 'email' ? mailbox : 'key-owner');
+    }
+    const typedPassword = page.getByLabel('Password', { exact: true });
+    await typedPassword.fill(password);
+    await keyButton(page, 'signup').click();
+    await expect(signInInstead(page)).toBeVisible();
+    // The error came to a form that was open already.
+    await expect(signInInstead(page)).not.toBeFocused();
+    await typedPassword.fill(`${password}1`);
+    await expect(signInInstead(page)).toBeVisible();
+
+    // The middle of the field is past its text, so the caret goes to the end. "End" does not move it on macOS.
+    await input.click();
+    await input.press('Backspace');
+    await expect(signInInstead(page)).toHaveCount(0);
+    await expect(page.getByText(/already exists/)).toHaveCount(0);
+    await expect(input).not.toHaveValue('');
+    await expect(typedPassword).toHaveValue(`${password}1`);
+  });
+}
+
+test('editing the email keeps another form error', async ({ page }) => {
+  await setupEmailFlow(page);
+  await refuse(page, '/auth/register', 'error.unlisted');
+  await submitCredentials(page, 'signup');
+  const general = "We couldn't create your account. Check the information you entered and try again.";
+  await expect(page.getByRole('alert')).toHaveText(general);
+  await page.getByLabel('Email', { exact: true }).fill('other@example.com');
+  await expect(page.getByRole('alert')).toHaveText(general);
+});
+
+test('after a refused code the focus is on the link, which is described by the message', async ({ page }) => {
+  await setupEmailFlow(page);
+  await page.route('**/auth/register', (route) => route.fulfill({ json: codeStep() }));
+  await refuse(page, '/auth/validate', emailTaken);
+  await submitCredentials(page, 'signup');
+  await codeInput(page).fill('123456');
+  await expect(signInInstead(page)).toBeFocused();
+  await expect(signInInstead(page)).toHaveAccessibleDescription(emailExists);
 });
 
 test('a sign-in refused with the same id does not say that the account exists', async ({ page }) => {

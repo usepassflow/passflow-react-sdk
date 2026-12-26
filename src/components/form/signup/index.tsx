@@ -130,7 +130,8 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const passflow = usePassflow();
   const { navigate } = useNavigation();
   const { ending, retry, finishSignIn, showStartFromApp } = useSignInEnding();
-  const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
+  const hosted = useContext(PassflowContext)?.hosted;
+  const judgesSession = hosted?.pageSession !== undefined;
   // This form can stand over a target it cannot end at only after a redirect error: then no provider is started.
   const hasInvalidTarget = useContext(HostedFlowContext)?.target.kind === 'invalid';
   const searchSource = useSearchSource();
@@ -169,7 +170,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const providerStart = useFederatedStartError();
   // Google's own error, or at first the one the redirect to this page came back with.
   const [startError, setStartError] = useState<AuthUiError | null>(() =>
-    errorUrl ? { message: authRedirectErrorFrom(errorUrl), scope: 'form' } : null,
+    errorUrl ? { message: authRedirectErrorFrom(errorUrl, Boolean(hosted?.invitationReturn.current)), scope: 'form' } : null,
   );
 
   /** Starts every explicit sign-up action, from the screen or an agent tool. `false`: a sign-in is in progress. */

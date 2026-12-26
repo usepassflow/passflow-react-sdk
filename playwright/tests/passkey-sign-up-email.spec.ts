@@ -1,5 +1,5 @@
 import { expect, test } from '../fixture';
-import { errorBody, expectSignedIn, jwt, tokens } from './email-verification.helpers';
+import { errorBody, expectSignedIn, jwt, password, tokens } from './email-verification.helpers';
 import { ceremonyPath, keyButton, mailbox, mockCeremony, openKeyForm, setupKeyApp, stubKeyBrowser } from './security-keys.helpers';
 import { passkeyPrompts } from './two-factor-passkey.helpers';
 
@@ -49,6 +49,44 @@ test('a passkey sign-up starts only after an invalid email address is corrected'
   await keyButton(page, 'signup', 'passkey').click();
   await expectSignedIn(page, response);
   expect(starts).toEqual([expect.objectContaining({ email: mailbox })]);
+});
+
+test('a passkey sign-up refuses a value with "@" that is not an email address', async ({ page }) => {
+  const response = tokens();
+  await setupKeyApp(page, 'sign_in', { username: true });
+  await stubKeyBrowser(page, 'signup');
+  const { starts } = await mockCeremony(page, 'signup', response, 'passkey');
+  const input = await openKeyForm(page, 'signup', '', 'Email or username');
+  await input.fill('jane@example');
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await keyButton(page, 'signup', 'passkey').click();
+
+  await expect(page.getByText('Invalid email', { exact: true })).toBeVisible();
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(starts).toEqual([]);
+  expect(await passkeyPrompts(page)).toBe(0);
+  // The password button has its own checks.
+  await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toBeEnabled();
+
+  await input.fill(mailbox);
+  await expect(page.getByText('Invalid email', { exact: true })).toHaveCount(0);
+  await keyButton(page, 'signup', 'passkey').click();
+  await expectSignedIn(page, response);
+  expect(starts).toEqual([expect.objectContaining({ email: mailbox })]);
+});
+
+test('a passkey press that leaves the focus in an invalid email field shows its message', async ({ page }) => {
+  await setupKeyApp(page, 'sign_in');
+  await stubKeyBrowser(page, 'signup');
+  const { starts } = await mockCeremony(page, 'signup', tokens(), 'passkey');
+  const input = await openKeyForm(page, 'signup');
+  await input.fill('invalid');
+  await keyButton(page, 'signup', 'passkey').dispatchEvent('click');
+
+  await expect(input).toBeFocused();
+  await expect(page.getByText('Invalid email', { exact: true })).toBeVisible();
+  expect(starts).toEqual([]);
+  expect(await passkeyPrompts(page)).toBe(0);
 });
 
 test('a passkey sign-up does not send a username as an email', async ({ page }) => {
