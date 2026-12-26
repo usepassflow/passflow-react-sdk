@@ -160,8 +160,8 @@ describe('Icon', () => {
 
     it('renders github provider icon', () => {
       render(<Icon type='providers' id='github' size='medium' />);
-      const icon = screen.getByAltText('github');
-      expect(icon).toBeInTheDocument();
+      const icon = screen.getByRole('img', { name: 'github' });
+      expect(icon).toHaveClass('passflow-icon--match-text');
     });
 
     it('renders gitlab provider icon', () => {
@@ -172,8 +172,8 @@ describe('Icon', () => {
 
     it('renders apple provider icon', () => {
       render(<Icon type='providers' id='apple' size='medium' />);
-      const icon = screen.getByAltText('apple');
-      expect(icon).toBeInTheDocument();
+      const icon = screen.getByRole('img', { name: 'apple' });
+      expect(icon).toHaveClass('passflow-icon--match-text');
     });
 
     it('renders microsoft provider icon', () => {
@@ -190,8 +190,8 @@ describe('Icon', () => {
 
     it('renders twitter provider icon', () => {
       render(<Icon type='providers' id='twitter' size='medium' />);
-      const icon = screen.getByAltText('twitter');
-      expect(icon).toBeInTheDocument();
+      const icon = screen.getByRole('img', { name: 'twitter' });
+      expect(icon).toHaveClass('passflow-icon--match-text');
     });
 
     it('renders slack provider icon', () => {
