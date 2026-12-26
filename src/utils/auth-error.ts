@@ -471,23 +471,35 @@ export const newPasswordUnavailableMessage = "We couldn't save your password. Tr
 export const passwordSavedRateLimitedMessage =
   'Your password was saved, but we cannot send a verification code right now. Wait a few minutes, then sign in with your new password.';
 
+/** The password was changed for a client that registered itself: the answer has no tokens, and the user signs in from the app. */
+export const passwordSavedSignInAgainErrorId = 'error.reset.password_saved.sign_in_again';
+export const passwordSavedSignInAgainMessage =
+  'Your new password is saved. Go back to the app and sign in with your new password.';
+
 /**
- * A 429 from `/auth/password/change`: the password was already changed, only the emailed code that should follow
- * was refused, so the screen must not ask for the password again.
+ * An error from `/auth/password/change` that comes after the password was already changed, so the screen must not ask
+ * for it again: a 429 refused only the emailed code that should follow, and {@link passwordSavedSignInAgainErrorId}
+ * asks for a new sign-in. That one is told by its id: any other 403 is a refused link.
  */
-export const isPasswordSavedRateLimit = (error: unknown): boolean => {
+export const isPasswordSavedError = (error: unknown): boolean => {
   const serverError = readServerError(error);
-  return readField(serverError, 'id') === 'error.verification.code.rate_limited' || readField(serverError, 'status') === 429;
+  const id = readField(serverError, 'id');
+  return (
+    id === passwordSavedSignInAgainErrorId ||
+    id === 'error.verification.code.rate_limited' ||
+    readField(serverError, 'status') === 429
+  );
 };
 
 /**
- * Error copy for the new-password screen (reset link or registration continuation): allow-listed ids show the server
- * message; Passflow being unavailable shows core's message; a refused or spent link (any other 4xx, an `error.token.*`
- * id) asks for a new one; any other server or network failure asks to retry. The raw message of anything else is
- * never shown.
+ * Error copy for the new-password screen (reset link or registration continuation): a password that was saved anyway has
+ * its own copy; allow-listed ids show the server message; Passflow being unavailable shows core's message; a refused or
+ * spent link (any other 4xx, an `error.token.*` id) asks for a new one; any other server or network failure asks to
+ * retry. The raw message of anything else is never shown.
  */
 export const newPasswordErrorMessage = (error: unknown): string => {
-  if (isPasswordSavedRateLimit(error)) return passwordSavedRateLimitedMessage;
+  if (serverErrorIdFrom(error) === passwordSavedSignInAgainErrorId) return passwordSavedSignInAgainMessage;
+  if (isPasswordSavedError(error)) return passwordSavedRateLimitedMessage;
   const serverMessage = serverMessageFor(error);
   if (serverMessage !== null) return serverMessage;
 

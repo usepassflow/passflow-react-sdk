@@ -62,6 +62,7 @@ export const LoginConsent: FC<LoginConsentState> = ({
   redirectHost,
   prominentHost,
   verified = false,
+  knownAs,
   redirectLoopback = false,
   resources,
   warnings,
@@ -132,6 +133,12 @@ export const LoginConsent: FC<LoginConsentState> = ({
             >
               {redirectHost}
             </span>
+          </p>
+        ) : null}
+
+        {knownAs ? (
+          <p className='passflow-login-screen-hint passflow-consent-known-client' data-testid='consent-known-client'>
+            {redirectHost ? 'This address' : 'Callback address'} belongs to {knownAs}
           </p>
         ) : null}
 

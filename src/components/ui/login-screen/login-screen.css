@@ -426,6 +426,7 @@
 
 .passflow-consent-host,
 .passflow-consent-prominent-host,
+.passflow-consent-known-client,
 .passflow-consent-redirect,
 .passflow-consent-resource-uri {
   max-width: 100%;

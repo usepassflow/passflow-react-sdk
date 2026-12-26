@@ -2,6 +2,16 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## Unreleased
+
+### Added
+
+- **The consent screen says which product a redirect address belongs to.** When the server sends `known_as` for an unverified client, a grey line under the address says "This address belongs to <product>". It is not a verification: the other warnings still show.
+
+### Fixed
+
+- **Reset password says "Password saved" when the user has to sign in from the app.** The server saves the password but sends no tokens when a client that registered itself asked for the reset. The screen now says "Your new password is saved. Go back to the app and sign in with your new password.", with no button to this page's own sign-in, and `useResetPassword()` has `isPasswordSaved` and the new `isSignInFromApp` true. Before, it said that the link is invalid.
+
 ## [0.64.1] - 2026-12-26
 
 Needs the same `@passflow/core` and server as 0.64.0.

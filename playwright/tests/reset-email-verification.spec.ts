@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import {
   appOrigin, codeInput, codeStep, errorBody, expectSignedIn, jwt, password,
@@ -95,6 +96,7 @@ test('REQ-17 password/change 429 says the password was saved and to try again la
   };
   await expect.poll(() => hasVisibleText(/password.*(saved|changed)/i)).toBe(true);
   await expect.poll(() => hasVisibleText(/(?:try|wait).*(?:again|later|minutes)/i)).toBe(true);
+  await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeVisible();
   await expect(page.getByText(raw, { exact: true })).toHaveCount(0);
   expect(page.url()).not.toContain(successUrl);
 });
@@ -126,4 +128,46 @@ test('back to sign in keeps the parent request and drops the reset token', async
   const search = Object.fromEntries(new URL(page.url()).searchParams);
   expect(search).toMatchObject(parent);
   expect(search).not.toHaveProperty('token');
+});
+
+test.describe('a 403 after the new password was sent', () => {
+  const raw = 'Raw server message about the reset.';
+  const savedText = 'Your new password is saved. Go back to the app and sign in with your new password.';
+  const saveRefused = async (page: Page, id: string) => {
+    await page.route('**/auth/password/change', (route) => route.fulfill({
+      status: 403, json: errorBody(id, raw, 403, '/auth/password/change'),
+    }));
+    await page.goto(`${appOrigin}/web/password/reset?token=${resetToken(false)}`);
+    await page.locator('#password').fill(password);
+    await page.getByRole('button', { name: 'Save new password', exact: true }).click();
+  };
+
+  test('a saved password that needs a new sign-in ends on the saved screen without a session', async ({ page }) => {
+    const departures: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().startsWith(successUrl)) departures.push(request.url());
+    });
+    await saveRefused(page, 'error.reset.password_saved.sign_in_again');
+
+    await expect(page.getByRole('heading', { name: 'Password saved', exact: true })).toBeVisible();
+    await expect(page.getByText(savedText, { exact: true })).toBeVisible();
+    await expect(page.locator('.passflow-login-screen-success')).toHaveText(savedText);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('button')).toHaveCount(0);
+    await expect(page.locator('input[type="password"], #password')).toHaveCount(0);
+    await expect(page.getByText(raw)).toHaveCount(0);
+    await expect(page).toHaveURL((url) => url.pathname === '/web/password/reset');
+    expect(departures).toEqual([]);
+    expect(await page.evaluate(() => localStorage.getItem('access'))).toBeNull();
+  });
+
+  test('another error id keeps the form and says the link is the problem', async ({ page }) => {
+    await saveRefused(page, 'error.unlisted');
+
+    await expect(page.getByRole('alert')).toContainText(/link/i);
+    await expect(page.locator('#password')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Password saved' })).toHaveCount(0);
+    await expect(page.getByText(savedText)).toHaveCount(0);
+    await expect(page.getByText(raw)).toHaveCount(0);
+  });
 });

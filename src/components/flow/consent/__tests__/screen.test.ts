@@ -446,6 +446,38 @@ describe('client identity in getConsentLoginScreenProps', () => {
     expect(state.warnings).toEqual(warnings);
   });
 
+  describe('a client the server knows', () => {
+    const warnings: ConsentInfo['warnings'] = [
+      { code: 'brand_lookalike', severity: 'high', message: 'High.' },
+      { code: 'localhost_redirect', severity: 'notice', message: 'Notice.' },
+    ];
+    // Callbacks differ on every call, so only the data is compared.
+    const dataFor = (fields: Partial<ConsentInfo>) =>
+      JSON.parse(JSON.stringify(stateFor({ ...urlClient, warnings, ...fields })));
+
+    it('adds only the name: the host stays prominent and the warnings stay', () => {
+      const data = dataFor({ known_as: 'Acme' });
+
+      expect(data).toEqual({ ...dataFor({}), knownAs: 'Acme' });
+      expect(data).toMatchObject({ prominentHost: 'client', warnings });
+      expect(data).not.toHaveProperty('verified');
+    });
+
+    it.each([[undefined], [null], [''], ['  \t'], [7], [true], [{ name: 'Acme' }], [['Acme']]])(
+      'changes nothing for known_as: %j',
+      (known_as) => {
+        expect(dataFor({ known_as: known_as as never })).toEqual(dataFor({}));
+      },
+    );
+
+    it('leaves a verified client as verified only', () => {
+      const data = dataFor({ verified: true, known_as: 'Acme' });
+
+      expect(data).toEqual(dataFor({ verified: true }));
+      expect(data.verified).toBe(true);
+    });
+  });
+
   it.each([['false'], ['true'], [1], [{}], [null], [false]])('does not read verified: %j as verified', (verified) => {
     const state = stateFor({ ...urlClient, verified: verified as boolean });
 

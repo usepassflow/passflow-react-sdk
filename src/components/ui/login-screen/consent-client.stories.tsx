@@ -217,6 +217,20 @@ export const Unverified: Story = {
   }),
 };
 
+/** Still unverified, but its redirect address belongs to a known product: a grey line under the address says so. */
+export const KnownClient: Story = {
+  args: story({
+    redirectHost: 'notes.acme.example',
+    prominentHost: 'redirect',
+    knownAs: 'Acme',
+  }),
+};
+
+/** No address shows, so the line names the callback address itself. */
+export const KnownClientWithoutAddress: Story = {
+  args: story({ knownAs: 'Acme' }),
+};
+
 /** A client with no host of its own: the redirect host identifies it. */
 export const UnverifiedDynamic: Story = {
   args: story({
