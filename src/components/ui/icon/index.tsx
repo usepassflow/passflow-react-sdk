@@ -53,6 +53,9 @@ type TIcon = {
   matchTextColor?: boolean;
 };
 
+/** Black logos with no other colour: as an image they vanish on a dark background, so they take the text colour. */
+const singleColorProviders = ['apple', 'github', 'twitter'];
+
 type IconMaskStyle = CSSProperties & {
   '--passflow-icon-mask': string;
 };
@@ -112,9 +115,9 @@ export const Icon = ({ type, id, size, className = '', decorative = false, match
     },
   };
 
-  if (matchTextColor && type === 'general') {
+  if ((matchTextColor && type === 'general') || (type === 'providers' && singleColorProviders.includes(id))) {
     const style: IconMaskStyle = {
-      '--passflow-icon-mask': `url("${icons.general[id]}")`,
+      '--passflow-icon-mask': `url("${icons[type][id]}")`,
     };
 
     return (

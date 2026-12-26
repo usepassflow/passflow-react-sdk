@@ -13,3 +13,15 @@
   -webkit-mask: var(--passflow-icon-mask) center / contain no-repeat;
   mask: var(--passflow-icon-mask) center / contain no-repeat;
 }
+
+/* High contrast replaces background colours, and the background is what draws this icon. */
+@media (forced-colors: active) {
+  .passflow-icon--match-text {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+
+  .passflow-button .passflow-icon--match-text {
+    background-color: ButtonText;
+  }
+}

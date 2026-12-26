@@ -228,6 +228,7 @@ body {
 }
 
 .passflow-button--provider {
+  color: var(--passflow-federated_button_text_color);
   background-color: var(--passflow-federated_button_background_color);
 }
 
