@@ -15,6 +15,7 @@ import {
   statePath,
 } from './enrollment-contract.helpers';
 import { failure, genericCopy, ok, respond, wrongCopy } from './enrollment-runtime.helpers';
+import { invitationRefusal, invited, signInWithoutInvitation } from './refused-invitation.helpers';
 import { expectedAssertion, passkeyPrompts, publicKeyOptions, stubPasskey } from './two-factor-passkey.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
@@ -367,5 +368,19 @@ for (const [method, path] of [
       await page.getByRole('button', { name: 'Verify', exact: true }).click();
     }
     await expect(screen(page, 'ended')).toContainText(rateCopy);
+  });
+
+  test(`${method} with a refused invitation ends the sign-in, and the next one goes without it`, async ({ page }) => {
+    if (method === 'passkey') await stubPasskey(page);
+    await challenge(page, answer(method));
+    await onFactorPost(page, path, (route) => respond(route, invitationRefusal));
+    await signInToFactor(page, invited);
+    if (method === 'passkey') await passkey(page).click();
+    else if (method === 'totp') await totp(page).pressSequentially('123456');
+    else {
+      await recovery(page).fill('ABCD-EFGH-IJKL');
+      await page.getByRole('button', { name: 'Verify', exact: true }).click();
+    }
+    await signInWithoutInvitation(page);
   });
 }

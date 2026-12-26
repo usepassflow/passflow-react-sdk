@@ -1,13 +1,18 @@
 import type { Page } from '@playwright/test';
 import { expect } from '../fixture';
+import { contrast, drawn } from './colour.helpers';
 import { codeInput, codeStep, endpointFor } from './email-verification.helpers';
+import { factorPaths } from './enrollment-contract.helpers';
 import { complete, stubFedCM, start, waitForNativeReady } from './google-native.helpers';
 import {
   address, app, checkPath, expectDestination, expectNoDeparture, expectPrompt, expectRefusedAddress, expectSignedIn, factor,
   failure, foreign, hold, type HostedServer, invite, joined, joinPath, mockHosted, mount, own, submit, verifyFactor, watchFor,
 } from './hosted-page.helpers';
 import { test } from './hosted-page-account.helpers';
+import { leaveRefusedInvitation } from './refused-invitation.helpers';
+import appSettings from './responses/app-settings-default.json';
 import nativeSettings from './responses/app-settings-google-native.json';
+import { mockHostedParent, parent } from './two-factor-parent.helpers';
 
 test.use({ storageApp: app });
 
@@ -30,6 +35,39 @@ async function openInvitation(page: Page, token: string) {
   await expect(accept(page)).toBeEnabled();
 }
 
+const themes = {
+  light: { primary_color: '#8a1c4a', text_color: '#3b1f00', background_color: '#fff4e6', card_color: '#ffffff' },
+  dark: { primary_color: '#2b5fc4', text_color: '#f2f5f7', background_color: '#101820', card_color: '#1b2733' },
+};
+for (const [scheme, system, primary, fill] of [
+  ['dark', 'light', 'rgb(43, 95, 196)', 'rgba(0, 0, 0, 0)'],
+  ['light', 'dark', 'rgb(138, 28, 74)', 'rgb(255, 255, 255)'],
+] as const) {
+  test(`Switch account follows the app's ${scheme} theme on a ${system} system, and the page keeps its scheme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: system });
+    await mockHosted(page, { account: 'reader' });
+    await page.route('**/app/settings', (route) => route.fulfill({ json: {
+      ...appSettings, id: app, active: true,
+      login_app_theme: { application_name: 'Acme', color_scheme: scheme, light_style: themes.light, dark_style: themes.dark },
+    } }));
+    const release = await hold(page, '/app/settings');
+    await page.goto(address('/invitation', { invite_token: invite() }));
+    const pageScheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    const before = await pageScheme();
+
+    release();
+    // The app's theme has arrived.
+    await expect(accept(page)).toHaveCSS('background-color', primary);
+    await expect(switchAccount(page)).toHaveClass(/passflow-button--outlined/);
+    await expect(switchAccount(page)).toHaveCSS('background-color', fill);
+    await expect.poll(async () => {
+      const { label, surface } = await drawn(switchAccount(page));
+      return contrast(label, surface);
+    }).toBeGreaterThanOrEqual(4.5);
+    expect(await pageScheme()).toBe(before);
+  });
+}
+
 // REQ-order, REQ-no-join
 test('a signed-out invite finishes by password without flashing the join screen', async ({ page }) => {
   const server = await mockHosted(page);
@@ -43,6 +81,36 @@ test('a signed-out invite finishes by password without flashing the join screen'
   await neverJoined();
   expect(server.requests(joinPath)).toHaveLength(0);
   await expectNoDeparture(page, server);
+});
+
+test('an invitation refused in the second factor ends the sign-in, and the next one goes without it', async ({ page }) => {
+  const server = await mockHosted(page);
+  await page.route('**/auth/login', (route) => route.fulfill({ json: factor }));
+  await page.route('**' + factorPaths.totp, (route) => failure(route, 400, 'error.api.invite.archived', 'Private translated server diagnostic'));
+  await page.goto(address('/signin', { invite_token: invite() }));
+  await submit(page);
+  await verifyFactor(page);
+
+  await leaveRefusedInvitation(page);
+  await expectPrompt(page);
+  await page.route('**/auth/login', (route) => server.complete(route));
+  const login = page.waitForRequest('**/auth/login');
+  await submit(page);
+  expect((await login).postDataJSON()).not.toHaveProperty('invite_token');
+  await expectSignedIn(page);
+});
+
+test('an invitation refused in the second factor under a parent request keeps the parent request', async ({ page }) => {
+  await mockHosted(page);
+  await mockHostedParent(page);
+  await page.route('**/auth/login', (route) => route.fulfill({ json: factor }));
+  await page.route('**' + factorPaths.totp, (route) => failure(route, 400, 'error.api.invite.archived', 'Private translated server diagnostic'));
+  await page.goto(address('/signin', { parent_challenge_id: parent, invite_token: invite() }));
+  await submit(page);
+  await verifyFactor(page);
+
+  await leaveRefusedInvitation(page);
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ appid: app, parent_challenge_id: parent });
 });
 
 // REQ-issued

@@ -90,6 +90,25 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
       expect((result.current.screen as { accountHint?: string }).accountHint).toBeUndefined();
     });
 
+    it('an invitation refused by the verify after a direct setup ends the sign-in with its fixed text', async () => {
+      const http = setup();
+      http.endpoints.set('/auth/2fa/enrollment', { status: 200, data: { enrollment: 'direct' } });
+      http.endpoints.set('/auth/2fa/setup/begin', { status: 200, data: { secret: 'JBSWY3DPEHPK3PXP', qr_code: '', totp_digits: 6 } });
+      http.endpoints.set('/auth/2fa/setup/confirm', { status: 200, data: { enabled: true, recovery_codes: [] } });
+      http.endpoints.set('/auth/2fa/verify', {
+        status: 400,
+        data: { error: { id: 'error.api.invite.archived', status: 400, message: 'Translated server text' } },
+      });
+      const { result } = renderHook(() => useTwoFactorEnrollment({}), { wrapper });
+      await http.releaseSettings();
+      await waitFor(() => expect(result.current.screen.kind).toBe('direct'));
+      await act(async () => { await result.current.begin(); });
+      await act(async () => { await result.current.confirm('123456'); });
+      expect(result.current.screen).toEqual({
+        kind: 'ended', message: 'This invitation link is invalid or has expired.', invitationRefused: true,
+      });
+    });
+
     it('preserves the legacy verify screen without querying enrollment when no pending sign-in exists', async () => {
       const http = setup(false);
       const { result } = renderHook(() => useTwoFactorEnrollment({}), { wrapper });

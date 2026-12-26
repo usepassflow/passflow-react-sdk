@@ -9,7 +9,7 @@ import type {
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PassflowContext } from '@/context';
 import type { AuthUiError, CredentialAuthOperation } from '@/types';
-import { authErrorFrom, invitationEnd, withoutOwnRedirect } from '@/utils';
+import { accountExistsErrorFrom, authErrorFrom, invitationEnd, withoutOwnRedirect } from '@/utils';
 import { clearInvitationReturn } from '@/utils/invitation-return';
 import { lacksSession } from '@/utils/lacks-session';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
@@ -56,19 +56,6 @@ export const useSignUp: UseSignUpProps = () => {
     if (!payload) throw new Error('Nothing to resend');
     return passflow.signUp(payload);
   }, [passflow]);
-  const emailCode = useEmailCodeStep({
-    resend: resendPasswordRequest,
-    onRelease: () => {
-      lastPasswordPayloadRef.current = null;
-    },
-  });
-
-  useEffect(
-    () => () => {
-      lastPasswordPayloadRef.current = null;
-    },
-    [],
-  );
   const [isError, setIsError] = useState(false);
   const [error, setErrorState] = useState<AuthUiError | null>(null);
   // Read right after `await fetch()`, before the state above has rendered.
@@ -79,6 +66,23 @@ export const useSignUp: UseSignUpProps = () => {
   }, []);
   const readError = useCallback(() => errorRef.current, []);
   const [isLoading, setIsLoading] = useState(false);
+  const emailCode = useEmailCodeStep({
+    resend: resendPasswordRequest,
+    onRelease: () => {
+      lastPasswordPayloadRef.current = null;
+    },
+    onAccountExists: (accountExists) => {
+      setIsError(true);
+      setError(accountExists);
+    },
+  });
+
+  useEffect(
+    () => () => {
+      lastPasswordPayloadRef.current = null;
+    },
+    [],
+  );
 
   const fetch = useCallback(
     async (
@@ -128,7 +132,8 @@ export const useSignUp: UseSignUpProps = () => {
       } catch (error) {
         console.error(`[passflow] ${type} sign-up failed`, error);
         setIsError(true);
-        setError(authErrorFrom(error, 'sign-up', type));
+        const accountExists = type === 'passwordless' ? null : accountExistsErrorFrom(error, payload);
+        setError(accountExists ?? authErrorFrom(error, 'sign-up', type, Boolean(payload.invite_token)));
         cleanup();
         return false;
       } finally {

@@ -158,9 +158,9 @@ export const useGoogleNative = (
     return { status: 'signed-in', answer };
   };
 
-  const failed = (error: unknown): GoogleNativeResult => {
+  const failed = (error: unknown, inviteToken?: string): GoogleNativeResult => {
     console.error('[passflow] google-native sign-in failed', error);
-    return { status: 'failed', error: authErrorFrom(error, 'sign-in', 'google-native') };
+    return { status: 'failed', error: authErrorFrom(error, 'sign-in', 'google-native', Boolean(inviteToken)) };
   };
 
   // `'fallback'` only once the redirect has started: core throws at once when it cannot start it (no app id yet).
@@ -199,7 +199,7 @@ export const useGoogleNative = (
       // Chrome reports a real dismissal with the same error as other failures: stay, the user may click again.
       if (error instanceof NativeSignInError) return { status: 'dismissed' };
       // A refusal by the server says nothing about the picker, and the redirect would get the same answer.
-      return failed(error);
+      return failed(error, inviteToken);
     } finally {
       inFlightRef.current = false;
       setPending(false);
@@ -235,7 +235,7 @@ export const useGoogleNative = (
     } catch (error) {
       // Before a token, a refusal, a closed prompt or an abort says nothing about a click's picker: stay silent.
       if (!holdsToken) return NONE;
-      return failed(error);
+      return failed(error, inviteTokenFromUrl);
     } finally {
       signal.removeEventListener('abort', abort);
       if (autoRef.current === controller) autoRef.current = null;

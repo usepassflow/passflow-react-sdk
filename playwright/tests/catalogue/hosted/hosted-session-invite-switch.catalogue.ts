@@ -28,7 +28,7 @@ catalogueEntry({
   family: 'hosted',
   description:
     'A person opens an invitation while signed in to the wrong account and chooses Switch account. The form keeps the invitation, and the new sign-in accepts it, so the first account does not join.',
-  docs: 'https://docs.usepassflow.com/guides/tenants/invitations#step-2-accept-on-a-page-of-your-own',
+  docs: 'https://docs.usepassflow.com/guides/tenants/invitations#switch-account',
   config: {
     app: { redirect_urls: ['<app-callback>'] },
     resources: { invitation: { callback: '<app-callback>' } },

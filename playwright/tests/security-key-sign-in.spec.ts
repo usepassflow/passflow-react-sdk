@@ -131,7 +131,9 @@ for (const flow of ['signin', 'signup'] as const) {
     await (await openKeyForm(page, flow)).fill(mailbox);
     const button = keyButton(page, flow);
     await button.click();
-    await expect(page.getByRole('alert')).toHaveText(message);
+    await expect(page.getByRole('alert')).toHaveText(
+      flow === 'signup' ? 'An account with this email already exists.' : message,
+    );
     await expect(button).toBeEnabled();
     expect(starts).toHaveLength(1);
     await button.click();

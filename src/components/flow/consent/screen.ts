@@ -121,6 +121,7 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
       // read as "THIS app is asking" rather than a generic Passflow screen.
       customLogo: info.app_logo_url || undefined,
       customLogoAlt: `${appName} logo`,
+      account: isText(info.account) ? { prompt: 'Signed in as', hint: info.account } : undefined,
     },
     state: {
       kind: 'consent',

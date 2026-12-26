@@ -1,6 +1,7 @@
 export {
   ANTI_BOT_ERROR_IDS,
   type ApprovalError,
+  accountExistsErrorFrom,
   antiBotErrorMessage,
   antiBotErrorMessageFrom,
   approvalAlreadyDecidedMessage,
@@ -18,6 +19,7 @@ export {
   authRedirectErrorMessage,
   emailCodeErrorMessage,
   emailSharedUnverifiedErrorId,
+  invitationErrorMessageFrom,
   invitationJoinErrorFrom,
   invitationLinkErrorMessage,
   invitationNotJoinedMessage,
@@ -75,7 +77,12 @@ export {
   verificationRequestErrorMessage,
 } from './auth-error';
 export { classifyDeviceError, DeviceApiError, deviceErrorOfType } from './classify-device-error';
-export { classifyTwoFactorError, getUserFriendlyErrorMessage, isTerminalTwoFactorError } from './classify-two-factor-error';
+export {
+  classifyTwoFactorError,
+  endsTwoFactorSignIn,
+  getUserFriendlyErrorMessage,
+  isTerminalTwoFactorError,
+} from './classify-two-factor-error';
 export { cn } from './cn';
 export * from './dayjs';
 export {

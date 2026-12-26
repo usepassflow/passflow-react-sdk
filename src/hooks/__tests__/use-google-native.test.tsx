@@ -198,6 +198,31 @@ describe('REQ-1 REQ-5 REQ-10 availability and outgoing sign-in', () => {
     expect(body).not.toHaveProperty('state');
     expect(body).not.toHaveProperty('login_hint');
   });
+  it.each(['error.api.token.parse.error', 'error.token.invalid.error'])(
+    '%s names the invitation on a click and at page open, only when the request carried one',
+    async (id) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      localStorage.setItem(key, 'google');
+      const link = 'This invitation link is invalid or has expired.';
+      for (const [search, invite, message] of [
+        ['?parent_challenge_id=p1&invite_token=broken', 'broken', link],
+        ['?parent_challenge_id=p1', undefined, copy],
+      ] as const) {
+        const instance = core();
+        instance.nativeAnswer.mockImplementation(async (payload: PassflowGoogleNativePayload) => {
+          payload.onToken?.();
+          throw refusal(id);
+        });
+        const h = mount({ search, instance, override: { oidcParent: 'sign-in-form' } });
+        await h.ready();
+        const failed = { status: 'failed', error: { message, scope: 'form' } };
+        expect(await h.auto()).toEqual(failed);
+        expect(await h.click(invite)).toEqual(failed);
+        expect(instance.nativeRequests.map((request) => request.invite_token)).toEqual([invite, invite]);
+        cleanup();
+      }
+    },
+  );
   it('agent option goes to the redirect even when the picker is available', async () => {
     const h = mount();
     await h.ready();

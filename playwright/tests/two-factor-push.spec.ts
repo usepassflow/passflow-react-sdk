@@ -3,6 +3,7 @@ import { expect, test } from '../fixture';
 import { expectSignedIn, stopClock, tokens } from './email-verification.helpers';
 import { factorChallenge, factorPaths, overCopy } from './enrollment-contract.helpers';
 import { type Answer, err, factorBoundary, mockRoute, startPushLogin } from './push-runtime.helpers';
+import { invitationRefusal, invited, signInWithoutInvitation } from './refused-invitation.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 const id = 'push-row';
@@ -78,6 +79,12 @@ test('a verify that does not succeed after approval shows the failed state, and 
   await expectSignedIn(page, session);
   expect(polls).toHaveLength(1);
   expect(verifies).toHaveLength(2);
+});
+test('an approved push with a refused invitation ends the sign-in, and the next one goes without it', async ({ page }) => {
+  await setup(page, [approved]);
+  await mockRoute(page, factorPaths.passkey, 'POST', () => invitationRefusal as Answer);
+  await startPushLogin(page, invited);
+  await signInWithoutInvitation(page);
 });
 for (const via of ['status', 'verify']) {
   for (const [name, reply] of [

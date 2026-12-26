@@ -1,8 +1,11 @@
 import type { TwoFactorEnrollmentResponse, TwoFactorSetupResponse } from '@passflow/core';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { PassflowContext } from '@/context';
+import type { TwoFactorEndedType } from '@/types/two-factor-errors';
 import {
   enrollmentFailureFrom,
+  invitationErrorMessageFrom,
+  invitationLinkErrorMessage,
   serverErrorStatusFrom,
   twoFactorRateLimitedMessage,
   twoFactorSendFailedMessage,
@@ -40,7 +43,8 @@ export type TwoFactorEnrollmentScreen =
       notice?: string;
     }
   | { kind: 'unavailable' }
-  | { kind: 'ended'; message: string }
+  /** `invitationRefused`: the next sign-in must go without the invitation. */
+  | { kind: 'ended'; message: string; invitationRefused?: true }
   | { kind: 'read_failed' }
   | { kind: 'finished' };
 
@@ -60,8 +64,8 @@ export type UseTwoFactorEnrollmentReturn = {
   confirm: (code: string) => Promise<void>;
   /** "I've saved these codes": finishes the sign-in with the code that confirmed. */
   finish: () => Promise<void>;
-  /** The verify or recovery form ended the sign-in. */
-  end: (type: 'expired' | 'rate_limited') => void;
+  /** A form or a code send ended the sign-in. `message` is the text for a refused invitation. */
+  end: (type: TwoFactorEndedType, message?: string) => void;
   /** The verify or recovery form finished the sign-in. */
   complete: () => void;
 };
@@ -115,8 +119,11 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
       message: heldCode.current === null ? twoFactorSignInOverMessage : twoFactorSetupSavedSignInMessage,
     });
 
+  const endRefusedInvitation = (message: string) => setScreen({ kind: 'ended', message, invitationRefused: true });
+
   const handleFailure = (error: unknown, stay: (message: string) => void) => {
     const failure = enrollmentFailureFrom(error);
+    const invitationMessage = invitationErrorMessageFrom(error);
     if (failure === 'over') {
       endSignIn();
     } else if (failure === 'rate_limited') {
@@ -128,6 +135,8 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
       void read();
     } else if (failure === 'send_failed') {
       stay(twoFactorSendFailedMessage);
+    } else if (invitationMessage !== null) {
+      endRefusedInvitation(invitationMessage);
     } else {
       stay(twoFactorTryAgainMessage);
     }
@@ -234,8 +243,9 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
     }
   };
 
-  const end = (type: 'expired' | 'rate_limited') => {
+  const end = (type: TwoFactorEndedType, message = invitationLinkErrorMessage) => {
     if (type === 'rate_limited') setScreen({ kind: 'ended', message: twoFactorRateLimitedMessage });
+    else if (type === 'invitation_refused') endRefusedInvitation(message);
     else endSignIn();
   };
 

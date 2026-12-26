@@ -21,6 +21,69 @@ Needs a Passflow server v0.182.0 or later.
 
 - **`googleNative`: use `federatedSignInMode`.** `googleNative={false}` still works and means `'redirect'`. When both are given, `federatedSignInMode` wins.
 
+## [0.63.0] - 2026-12-26
+
+Needs `@passflow/core` 0.58.0 or later 0.58 versions, and Passflow server v0.182.0 or later. The email address of a passkey sign-up needs server v0.183.0 or later. An older server ignores the address without an error, and the account has no email, as before.
+
+### Fixed
+
+- **"Sign Up with a Passkey" sends the email address typed in the form,** so the new account has it. An app that requires a proven email asks for the emailed code after the passkey, as after a password sign-up. Other apps can ask for it too, for example with an invitation; without a code the address stays unverified. Before, the address was dropped and the account had no email. An address that is not valid is now reported under the field before the passkey prompt opens. With an empty field nothing changes, and a typed username is still not sent.
+- **A sign-up says when the account already exists:** "An account with this email already exists." with the link "Sign in instead", which keeps the app, the return address and the invitation. It shows on the password, passkey and security-key sign-ups and after a code sent by email; the text names a phone number or a username where that is the taken one. Before, the form showed a general error, such as "We couldn't create your account." Sign-in, password reset and the passwordless start do not change. If your app has its own screen with `useSignUp`: when the server refuses a code or its resend for this reason, the code step ends, and the error is in `error`, not in `emailCode.error`. The error has the new optional field `signInInstead`.
+- **"Invalid email" also appears when a link of the sign-in or sign-up form is dragged and dropped** right after the address was typed. Before, it waited for the next click.
+- **An invitation that the server refuses during the second factor ends that sign-in on every second-factor screen:** the screen says why and has one button, "Sign in", to the sign-in form without the invitation. Before, the person stayed on a screen where no code could work. The `onEnded` callback of the second-factor forms is also called with the new type `invitation_refused`, and gets the text for the user as its second argument. If your handler names its parameter type, add the new value. An exhaustive `switch` over `errorDetails.type` needs it too. The package now exports both types, `TwoFactorEndedType` and `TwoFactorErrorType`.
+- **A broken or cut-off invitation link is named on the sign-in and sign-up forms, whatever the method:** "This invitation link is invalid or has expired." Before, the form showed its general error, such as "We couldn't create your account."
+
+## [0.62.3] - 2026-12-26
+
+Needs the same `@passflow/core` and server as 0.62.0. The texts for an expired invitation and for a company sign-in link opened again appear with a Passflow server later than v0.182.3; an older server sends other errors for them.
+
+### Fixed
+
+- **An expired invitation says so:** "This invitation has expired. Ask for a new one." Before, a sign-up or sign-in with it showed the general error.
+- **An invitation that the server refuses during the second factor is named in the SDK's own words,** such as "This invitation link is invalid or has expired." Before, the code, passkey and recovery code screens showed the server's text, and the push and first-time setup screens showed a general error. The `failed` state of `usePushWait` has a new optional field `message` with this text.
+- **A return to the sign-in page with a sign-in link that was already used or has expired says so:** "This sign-in link was already used or has expired. Start again." Before, the page showed the general error.
+
+## [0.62.2] - 2026-12-26
+
+Needs the same `@passflow/core` and server as 0.62.0.
+
+### Fixed
+
+- **The provider and SSO buttons stay readable under the pointer and with keyboard focus when a light theme gives them a dark fill.** Before, they turned light under a light label.
+- **One mouse press on a button of the sign-in or sign-up form works while the email field holds an address that is not valid.** Before, "Invalid email" appeared during the press and moved the button away, so the press did nothing.
+- **A sign-up or sign-in with an invitation that the server refuses says why, whatever the method:** the invitation is for another email address, is no longer valid, or is for a workspace the person already belongs to. Before, the form showed its general error, such as "We couldn't create your account." The invitation page outside the hosted login page shows the same texts.
+
+## [0.62.1] - 2026-12-26
+
+Needs the same `@passflow/core` and server as 0.62.0.
+
+### Fixed
+
+- **The provider and SSO buttons on the login screen stay readable on a dark theme under the pointer and with keyboard focus.** Before, they turned light under an almost white label.
+- **Outlined, secondary and disabled buttons stay readable on a dark page when no Passflow theme is set,** such as "Try again" in `TwoFactorPreferredMethodForm`. Before, a page with `color-scheme: dark` gave them dark text and no fill. Without a theme they now have their light look on every page. If your page sets its own dark `--passflow-*` colours, also set `--passflow-color-scheme: dark`.
+- **The hosted invitation page names no account when the server sends one that is not text.** Before, it could show an error page.
+
+## [0.62.0] - 2026-12-26
+
+Needs `@passflow/core` 0.57.0 or later 0.57 versions, and Passflow server v0.182.0 or later. For an older server stay on 0.60.4.
+
+The section of rc.1 below lists the other changes since 0.61.0.
+
+### Added
+
+- **The hosted invitation page and the consent screen say which account is signed in,** in full: the email, else the username, the phone or the name. It needs a server that sends `account` with the session and the consent request. Without it, both screens stay as they were. When another person signs in in another tab, the invitation page names nobody.
+- **Outside the hosted login page, the invitation page also names an account that has no email,** by the username, phone or name in its ID token. Before, it said only "You're already signed in."
+
+### Changed
+
+- **The ways back to a new sign-in, such as "Start again" and "Back to sign in", also drop `type`, `challenge_type` and `create_tenant` from the address,** so a new sign-in does not take them from the attempt before. If your app puts a parameter of its own with one of these names on the sign-in address, it is dropped too.
+- **Types: `UseRecoveryCodesByCodeReturn` has a new required field `codeDigits`,** the length of the code that was sent. `UpgradeDialogCodeSent` has a new optional field `digits`. A mock or an object of your own of the first type needs the new field.
+
+### Fixed
+
+- **Outlined, secondary and disabled buttons follow an app's dark theme.** Before, outlined and secondary buttons stayed white on it. The buttons follow the theme that the app settings choose. The page around them keeps its own `color-scheme`. An app with no dark theme of its own gets the server's default one, which looks light: for a user on a dark system, a secondary button's label is then in the text colour instead of blue, and a disabled button has a light tint.
+- **The hosted invitation page no longer asks "Continue with this account, or switch accounts?" when the sign-in changed or could not be checked.**
+
 ## [0.62.0-rc.1] - 2026-12-25
 
 Needs `@passflow/core` 0.56.0-rc.13 or later 0.56 versions.
@@ -42,6 +105,32 @@ Needs a Passflow server that sends an ID token for the `openid` scope and `token
 - **The label of the "email or username" field on Forgot password focuses its field.**
 - **`FieldPhone` takes a whole number that is pasted or filled in at once.** With a leading `+` it picks the country. Without one, only a number of the selected country works.
 - **`FieldPhone` calls your `onPaste` first,** and leaves the field alone when you prevent the default. `onChange` always gets a real event.
+
+## [0.61.0] - 2026-12-25
+
+Needs `@passflow/core` 0.56.0 or later 0.56 versions, and Passflow server v0.182.0 or later. For an older server stay on 0.60.4.
+
+The code is the one of 0.61.0-rc.10. The sections of rc.1 to rc.10 below list every change since 0.60.4. This one names what to check when you upgrade.
+
+### Breaking
+
+- **Every user signs in again once the server is upgraded to v0.182.0.** It refuses the refresh tokens issued before.
+- **`useUser` reads `email` and `phone` from the ID token only.** Without the `openid` scope there is no ID token, so both are empty. If you set the app's default scopes on the server, put `openid` in the list.
+- **React no longer adds the `id` scope,** and the server refuses it. Remove it from your `scopes`.
+- **`useAppSettings().scopes` is `undefined` when none are configured.** It was `[]`.
+- **A hosted sign-in starts at `/oidc/authorize` and comes back with a code, also with PKCE off.** For an app with PKCE off, check the list under "Changed" in rc.9. `passflow.authRedirectUrl()` is gone: use `startHostedSignIn(passflow)`.
+- **An error in the address after a redirect shows a fixed English text for its id,** never the `message` in the address.
+- **`useSignInEnding` has new endings:** `start-from-app`, `session-error`, `joined-signed-out`, `joined-refused` and `setup`. A `switch` with no default needs a case for each.
+- **If you render `LoginScreen` yourself,** the `scopes` field of `LoginScreenNotice` and `LoginDeviceApprovalState` is now `choices`.
+
+### Added
+
+- **Cookie apps:** the server keeps the access and refresh tokens in HttpOnly cookies. Hosted sign-in does not work for them yet. See "Cookie apps" in the README.
+- **`hostedSession`,** only for the login page that the Passflow server itself serves.
+- **`useMembership()`:** the signed-in user's tenants.
+- **The consent and device pages list the claims each scope releases.** The device page has scope switches.
+- **Sign-up follows the app's registration flags.**
+- **`LoginButton` can open the hosted sign-up page,** and it shows when a sign-out fails or the app is not set up.
 
 ## [0.61.0-rc.10] - 2026-12-24
 

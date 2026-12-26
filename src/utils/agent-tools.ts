@@ -114,7 +114,8 @@ export const signInAnswer = (
 ): AgentToolAnswer => {
   if (outcome === 'signed-in') return { text: AGENT_TOOL_TEXT.signedIn };
   if (outcome === 'two-factor-required') return { text: AGENT_TOOL_TEXT.secondFactor };
-  if (error) return { text: error.message, isError: true };
+  // An agent sees no link beside the message.
+  if (error) return { text: error.signInInstead ? `${error.message} Sign in instead.` : error.message, isError: true };
   // No error and no session: the form moved to its email-code step, or a newer attempt replaced this one.
   return { text: AGENT_TOOL_TEXT.oneMoreStep };
 };

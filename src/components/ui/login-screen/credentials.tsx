@@ -51,6 +51,9 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   const computedDefaultMethod = getDefaultMethod(state);
   const [defaultMethod, setDefaultMethod] = useState<DefaultMethod | null>(computedDefaultMethod);
   const [passkeyOnly, setPasskeyOnly] = useState(Boolean(state.forcePasskey));
+  // A passkey press found an invalid address. Kept apart from the form's own errors, which can wait for a blur and which
+  // disable the password button.
+  const [passkeyEmailInvalid, setPasskeyEmailInvalid] = useState(false);
   const [pressedAction, setPressedAction] = useState<CredentialsAction | null>(null);
   const previousComputedMethod = useRef(computedDefaultMethod);
   const previousForcePasskey = useRef(Boolean(state.forcePasskey));
@@ -71,8 +74,43 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     if (previousComputedMethod.current === computedDefaultMethod) return;
     previousComputedMethod.current = computedDefaultMethod;
     setDefaultMethod(computedDefaultMethod);
+    setPasskeyEmailInvalid(false);
     reset(initialValues);
   }, [computedDefaultMethod, reset]);
+
+  // A refused emailed code brings this form back with the error, and the step that held the focus is gone. An error that
+  // comes to an open form leaves the focus where it is.
+  const formAlertId = useId();
+  const signInInsteadRowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    signInInsteadRowRef.current?.querySelector('a')?.focus();
+  }, []);
+
+  // A mouse press takes the focus out of the field before the button is released. The message of the field waits for
+  // the release: shown earlier, it moves the button away from under the pointer, and the browser sends no click.
+  // A press that became a drag of a link ends with dragend, without a mouseup.
+  const mousePressed = useRef(false);
+  const waitingAction = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const trackPress = (event: MouseEvent) => {
+      mousePressed.current = event.type === 'mousedown' && event.button === 0;
+      if (mousePressed.current) return;
+      waitingAction.current?.();
+      waitingAction.current = null;
+    };
+    document.addEventListener('mousedown', trackPress, true);
+    document.addEventListener('mouseup', trackPress, true);
+    document.addEventListener('dragend', trackPress, true);
+    return () => {
+      document.removeEventListener('mousedown', trackPress, true);
+      document.removeEventListener('mouseup', trackPress, true);
+      document.removeEventListener('dragend', trackPress, true);
+    };
+  }, []);
+  const afterPress = (action: () => void) => {
+    if (mousePressed.current) waitingAction.current = action;
+    else action();
+  };
 
   // A press only names the request it starts. Once that request ends, a later one this form did not start (an agent
   // tool) shows the spinner on the first action.
@@ -113,7 +151,8 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   const isNewPassword = state.credentialPurpose === 'sign-up';
   // The identity is checked on every keystroke so the submit button can enable, but a half-typed address is not an
   // error yet: its message waits until the user leaves the field or submits.
-  const identityError = touchedFields.email_or_username || isSubmitted ? errors.email_or_username : undefined;
+  const typedIdentityError = touchedFields.email_or_username || isSubmitted ? errors.email_or_username : undefined;
+  const identityError = typedIdentityError ?? (passkeyEmailInvalid ? { message: 'Invalid email' } : undefined);
 
   const validatePassword = (value: string) => {
     if (!isNewPassword) return true;
@@ -134,7 +173,14 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     password: values.password,
   });
 
+  /** The errors about the value typed before go away with it. */
+  const handleIdentityEdit = () => {
+    setPasskeyEmailInvalid(false);
+    if (state.error?.signInInstead) state.onReset?.();
+  };
+
   const handleReset = () => {
+    setPasskeyEmailInvalid(false);
     reset(initialValues);
     state.onReset?.();
   };
@@ -175,9 +221,18 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     setPressedAction('security-key');
     state.onSecurityKey(toCredentials(getValues()));
   };
+  // Sign-up sends a typed address with the passkey, so it is checked first. An empty field is allowed, and so is a
+  // username, which never holds an "@".
   const startPasskey = () => {
+    const values = toCredentials(getValues());
+    const email = values.emailOrUsername.trim();
+    const isEmail = currentIdentity?.format === 'email' || email.includes('@');
+    if (isNewPassword && email && isEmail && !emailRegex.test(email)) {
+      setPasskeyEmailInvalid(true);
+      return;
+    }
     setPressedAction('passkey');
-    state.onPasskey?.();
+    state.onPasskey?.(values);
   };
   const passkeyAction = state.onPasskey ? (
     <>
@@ -213,6 +268,19 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         <Button size='small' variant='link' type='button' disabled={controlsDisabled} onClick={state.onStartAgain}>
           Start again
         </Button>
+      </div>
+    ) : state.error?.signInInstead && state.footer ? (
+      <div ref={signInInsteadRowRef} className='passflow-login-screen-alert-row'>
+        <LoginAlert id={formAlertId} message={state.error.message} />
+        <Link
+          to={state.footer.to}
+          search={state.footer.search}
+          className='passflow-link'
+          disabled={controlsDisabled}
+          aria-describedby={formAlertId}
+        >
+          Sign in instead
+        </Link>
       </div>
     ) : (
       <LoginAlert message={state.error?.message} />
@@ -277,6 +345,11 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
                     render={({ field }) => (
                       <FieldText
                         {...field}
+                        onChange={(event) => {
+                          field.onChange(event);
+                          handleIdentityEdit();
+                        }}
+                        onBlur={() => afterPress(field.onBlur)}
                         id='email_or_username'
                         type={currentIdentity?.format === 'email' ? 'email' : 'text'}
                         autoComplete={currentIdentity?.format === 'email' ? 'email' : 'username'}
@@ -326,7 +399,10 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
                       <FieldPhone
                         id='phone'
                         name='phone'
-                        onChange={field.onChange}
+                        onChange={(event) => {
+                          field.onChange(event);
+                          handleIdentityEdit();
+                        }}
                         aria-describedby={errors.phone ? 'phone-error' : undefined}
                         isError={hasIdentityError || Boolean(errors.phone)}
                         disabled={controlsDisabled}

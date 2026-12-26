@@ -26,7 +26,7 @@ catalogueEntry({
   family: 'hosted',
   description:
     'A person who signed in on the hosted login earlier opens the sign-in page again. The page asks the server about the session cookie and says "You\'re signed in" without showing the form.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/single-sign-on#how-it-works',
+  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#a-visitor-who-is-already-signed-in',
   config: {
     props: HOSTED_SESSION_PROPS,
     url: '<server>/web/signin?appid=<app-id>',

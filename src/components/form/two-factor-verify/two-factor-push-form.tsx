@@ -14,7 +14,10 @@ import {
   pushSignInSubtitle,
   pushSignInUnavailableMessage,
 } from '@/push/messages/sign-in';
+import type { TwoFactorEndedType } from '@/types/two-factor-errors';
 import {
+  endsTwoFactorSignIn,
+  getUserFriendlyErrorMessage,
   twoFactorBackToSignInLabel,
   twoFactorRateLimitedMessage,
   twoFactorSigningInAsLabel,
@@ -32,9 +35,15 @@ export type TwoFactorPushFormProps = {
   onSuccess?: () => void;
   /** Opens the other methods. Absent shows no link. */
   onUseAnotherWay?: () => void;
-  /** The server ended the sign-in, or locked it for too many attempts. The form still shows why when this is not handled. */
-  onEnded?: (type: 'expired' | 'rate_limited') => void;
-  /** Starts the sign-in again, the only way on after a refusal. */
+  /**
+   * The server ended the sign-in, locked it for too many attempts, or refused its invitation. `message` is the text for
+   * the user. The form still shows why when this is not handled.
+   */
+  onEnded?: (type: TwoFactorEndedType, message: string) => void;
+  /**
+   * Starts the sign-in again, the only way on after a refusal. After `invitation_refused`, take `invite_token` out of the
+   * address first, or the next sign-in is refused again.
+   */
   onBackToSignIn: () => void;
   title?: string;
   subtitle?: string;
@@ -60,21 +69,30 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
   const appChrome = useLoginChrome();
   const { state, retry } = usePushWait(challenge, () => onSuccess?.());
   const [resendFailed, setResendFailed] = useState(false);
+  // A resend that ended the sign-in, for the challenge it was asked for: a new challenge starts clean.
+  const [resendEnd, setResendEnd] = useState<{ challengeId?: string; type: TwoFactorEndedType; message: string }>();
+  const endedByResend = resendEnd?.challengeId === challenge?.challenge_id ? resendEnd : undefined;
+  // No retry can succeed: a resend ended the sign-in, or the verify was refused for the invitation.
+  const endedType = endedByResend?.type ?? 'invitation_refused';
+  const endedMessage = endedByResend?.message ?? (state.kind === 'failed' ? state.message : undefined);
 
   // Once per ending, whatever the caller's callback identity does.
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
   useEffect(() => {
-    if (state.kind === 'sign-in-over') onEndedRef.current?.('expired');
-    if (state.kind === 'rate-limited') onEndedRef.current?.('rate_limited');
-  }, [state.kind]);
+    if (state.kind === 'sign-in-over') onEndedRef.current?.('expired', twoFactorSignInOverMessage);
+    if (state.kind === 'rate-limited') onEndedRef.current?.('rate_limited', twoFactorRateLimitedMessage);
+    if (endedMessage !== undefined) onEndedRef.current?.(endedType, endedMessage);
+  }, [state.kind, endedType, endedMessage]);
 
   const handleResend = async () => {
     setResendFailed(false);
     const result = await resend();
     if (result.ok) return;
-    if (result.error.type === 'expired' || result.error.type === 'rate_limited') onEndedRef.current?.(result.error.type);
-    else setResendFailed(true);
+    const { type } = result.error;
+    if (endsTwoFactorSignIn(type)) {
+      setResendEnd({ challengeId: challenge?.challenge_id, type, message: getUserFriendlyErrorMessage(result.error) });
+    } else setResendFailed(true);
   };
 
   const backToSignIn: LoginScreenAction = { label: twoFactorBackToSignInLabel, onClick: onBackToSignIn };
@@ -83,6 +101,15 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
     : undefined;
 
   const screen = ((): LoginScreenState => {
+    if (endedMessage !== undefined) {
+      return {
+        kind: 'status',
+        tone: 'error',
+        message: endedMessage,
+        secondaryAction: backToSignIn,
+        testId: 'two-factor-push-failed',
+      };
+    }
     switch (state.kind) {
       case 'waiting':
       case 'verifying':

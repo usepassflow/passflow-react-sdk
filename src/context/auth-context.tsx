@@ -65,7 +65,8 @@ export type AuthProviderProps = PropsWithChildren<{
   /**
    * Called when the session has really ended: last auth strike, no successor token pair
    * in time, or another user's tokens in storage. A transient refresh failure keeps the
-   * session and does not call this. Use this to redirect to your login page.
+   * session and does not call this. Use this to redirect to your login page, a moment later and
+   * only if nobody is signed in by then: another user's `SignIn` can follow at once.
    */
   onSessionExpired?: SessionExpiredHandler;
 }>;
