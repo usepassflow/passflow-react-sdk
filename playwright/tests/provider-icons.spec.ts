@@ -29,18 +29,21 @@ const iconContrast = async (icon: Locator) => {
   }, picture);
 };
 
-const openLogos = async (page: Page, theme: 'Light' | 'Dark') => {
+const openStory = async (page: Page, story: string, theme: 'Light' | 'Dark') => {
   await page.goto(
-    `http://localhost:6107/iframe.html?id=components-providersbox--single-color-providers&viewMode=story&globals=theme:${theme}`,
+    `http://localhost:6107/iframe.html?id=components-providersbox--${story}&viewMode=story&globals=theme:${theme}`,
   );
   await waitForStoryRendered(page);
 };
 
+const openLogos = (page: Page, theme: 'Light' | 'Dark') => openStory(page, 'single-color-providers', theme);
+
+const logo = (page: Page, provider: string) => page.getByRole('button', { name: provider }).locator('.passflow-icon');
+
 const expectLogosStandOut = async (page: Page) => {
   for (const provider of ['apple', 'github', 'twitter']) {
-    const icon = page.getByRole('button', { name: provider }).locator('.passflow-icon');
     // 3:1 is the least contrast WCAG 1.4.11 allows for an icon.
-    expect(await iconContrast(icon), provider).toBeGreaterThanOrEqual(3);
+    expect(await iconContrast(logo(page, provider)), provider).toBeGreaterThanOrEqual(3);
   }
 };
 
@@ -76,3 +79,23 @@ for (const { theme, fill, text } of [
     await expectLogosStandOut(page);
   });
 }
+
+test('in high contrast a logo takes the text colour of buttons, not of the page', async ({ page }) => {
+  // Chromium's emulated palette gives ButtonText and CanvasText one colour, so ButtonText gets a colour of its own.
+  await page.route('**/*.css', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/\bButtonText\b/gi, 'rgb(0, 255, 255)') });
+  });
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openLogos(page, 'Light');
+  await expect(logo(page, 'github')).toHaveCSS('background-color', 'rgb(0, 255, 255)');
+});
+
+test('in high contrast the logo of a disabled button is grey like its label', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openStory(page, 'google-pending-many', 'Light');
+  const button = page.getByRole('button', { name: 'github' });
+  await expect(button).toBeDisabled();
+  const labelColor = await button.evaluate((element) => getComputedStyle(element).color);
+  await expect(logo(page, 'github')).toHaveCSS('background-color', labelColor);
+});
