@@ -1,4 +1,5 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { waitForStoryRendered } from './storybook.helpers';
 
 /** The highest contrast of any drawn pixel against the corner pixel, which is the button's background. */
 const iconContrast = async (icon: Locator) => {
@@ -28,23 +29,50 @@ const iconContrast = async (icon: Locator) => {
   }, picture);
 };
 
+const openLogos = async (page: Page, theme: 'Light' | 'Dark') => {
+  await page.goto(
+    `http://localhost:6107/iframe.html?id=components-providersbox--single-color-providers&viewMode=story&globals=theme:${theme}`,
+  );
+  await waitForStoryRendered(page);
+};
+
+const expectLogosStandOut = async (page: Page) => {
+  for (const provider of ['apple', 'github', 'twitter']) {
+    const icon = page.getByRole('button', { name: provider }).locator('.passflow-icon');
+    // 3:1 is the least contrast WCAG 1.4.11 allows for an icon.
+    expect(await iconContrast(icon), provider).toBeGreaterThanOrEqual(3);
+  }
+};
+
 for (const { theme, forcedColors } of [
   { theme: 'Light', forcedColors: 'none' },
   { theme: 'Dark', forcedColors: 'none' },
   { theme: 'Light', forcedColors: 'active' },
   { theme: 'Dark', forcedColors: 'active' },
 ] as const) {
-  test(`one-colour provider logos stand out from their button · ${theme} · forced colours ${forcedColors}`, async ({ page }) => {
+  test(`one-colour provider logos stand out from their button · ${theme} · forced colours ${forcedColors}`, async ({
+    page,
+  }) => {
     await page.emulateMedia({ forcedColors, colorScheme: theme === 'Dark' ? 'dark' : 'light' });
-    await page.goto(
-      `http://localhost:6107/iframe.html?id=components-providersbox--single-color-providers&viewMode=story&globals=theme:${theme}`,
-    );
-    await expect(page.locator('html')).toHaveClass(new RegExp(`storybook-passflow-${theme.toLowerCase()}`));
+    await openLogos(page, theme);
+    await expectLogosStandOut(page);
+  });
+}
 
-    for (const provider of ['apple', 'github', 'twitter']) {
-      const icon = page.getByRole('button', { name: provider }).locator('.passflow-icon');
-      // 3:1 is the least contrast WCAG 1.4.11 allows for an icon.
-      expect(await iconContrast(icon), provider).toBeGreaterThanOrEqual(3);
-    }
+for (const { theme, fill, text } of [
+  { theme: 'Light', fill: 'black', text: 'white' },
+  { theme: 'Dark', fill: 'white', text: 'black' },
+] as const) {
+  test(`one-colour provider logos follow an app's own ${fill} provider button · ${theme}`, async ({ page }) => {
+    await openLogos(page, theme);
+    await page.locator('.passflow-providers-box').evaluate(
+      (box: HTMLElement, colors) => {
+        box.style.setProperty('--passflow-federated_button_background_color', colors.fill);
+        box.style.setProperty('--passflow-federated_button_text_color', colors.text);
+      },
+      { fill, text },
+    );
+    await waitForStoryRendered(page);
+    await expectLogosStandOut(page);
   });
 }

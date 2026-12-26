@@ -20,4 +20,8 @@
     forced-color-adjust: none;
     background-color: CanvasText;
   }
+
+  .passflow-button .passflow-icon--match-text {
+    background-color: ButtonText;
+  }
 }
