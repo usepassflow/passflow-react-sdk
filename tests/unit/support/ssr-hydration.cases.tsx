@@ -2,7 +2,7 @@ import { Passflow as PassflowClient, type PassflowEvent, type PassflowSubscriber
 import { PassflowFlow, PassflowProvider, TwoFactorVerifyForm, useMembership } from '@passflow/react';
 import { waitFor } from '@testing-library/react';
 import { act, type ReactNode, useLayoutEffect } from 'react';
-import { createRoot, hydrateRoot } from 'react-dom/client';
+import * as ReactDOMClient from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoginButton } from '@/components/login-button';
@@ -16,6 +16,19 @@ import { providerConfig, stubBrowserApis } from './passflow-fixtures';
 
 // Testing Library sets this on import; this test drives hydrateRoot with React's own act.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Unmounted after each test: a mounted code field keeps a timer that needs the test's document.
+const roots: ReactDOMClient.Root[] = [];
+const hydrateRoot: typeof ReactDOMClient.hydrateRoot = (...args) => {
+  const root = ReactDOMClient.hydrateRoot(...args);
+  roots.push(root);
+  return root;
+};
+const createRoot: typeof ReactDOMClient.createRoot = (...args) => {
+  const root = ReactDOMClient.createRoot(...args);
+  roots.push(root);
+  return root;
+};
 
 const accessToken = 'access-token';
 
@@ -78,7 +91,10 @@ const serverRenderThenHydrate = async (page: ReactNode) => {
 
 // A server renders signed out; the browser that hydrates its HTML has the session cached.
 export function ssrHydrationCases(engine: 'default' | '18.3.1') {
-  afterEach(() => {
+  afterEach(async () => {
+    await act(async () => {
+      for (const root of roots.splice(0)) root.unmount();
+    });
     document.body.innerHTML = '';
     vi.restoreAllMocks();
   });

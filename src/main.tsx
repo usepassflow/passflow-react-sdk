@@ -30,8 +30,8 @@ if (!rootElement) throw new Error('Root element not found');
 // an app page with the SDK's TwoFactorPreferredMethodForm, /web/signout the sign-out confirmation as the hosted login
 // app mounts it, /push the sign-in approvals host with device keys on, /user-recovery an admin page with the SDK's
 // UserRecovery, /trusted-devices an app page with the SDK's TrustedDevices, /bank-lock app pages with the SDK's
-// BankLockRequestPage and BankLockKeysPage, /passkeys an app page with the SDK's Passkey, /google-redirect the plain demo with the browser's Google picker turned
-// off, /session the flow with a markup-free probe that writes useUser() and useMembership() to window, /web/consent,
+// BankLockRequestPage and BankLockKeysPage, /passkeys an app page with the SDK's Passkey, /google-redirect and
+// /google-native-then-redirect the plain demo in those Google sign-in modes, /session the flow with a markup-free probe that writes useUser() and useMembership() to window, /web/consent,
 // /oidc/device and /hosted-push/* the consent, device and sign-in approvals pages as the hosted login app mounts them,
 // /cookie-login the hosted login page with its cookie session, /cookie-app/<view> an app whose
 // tokens stay in cookies, one SDK part per view; everything else is the plain demo. /device is the device page too: behind the dev proxy, /oidc/* goes to the server.
@@ -63,7 +63,7 @@ const Host = pathname.startsWith('/tanstack')
                         ? TrustedDevicesApp
                         : pathname.startsWith('/bank-lock')
                           ? BankLockApp
-                          : pathname.startsWith('/google-redirect')
+                          : pathname.startsWith('/google-')
                             ? GoogleRedirectApp
                             : pathname.startsWith('/passkeys')
                               ? PasskeysApp

@@ -13,7 +13,6 @@ import {
   invitationEnd,
   readEmailVerificationStep,
   readLastSignInMethod,
-  serverErrorIdFrom,
   useUrlParams,
   withoutOwnRedirect,
 } from '@/utils';
@@ -38,14 +37,20 @@ export type GoogleNativeResult =
   | { status: 'failed'; error: AuthUiError }
   /** The hook has already started the redirect sign-in. */
   | { status: 'fallback' }
-  /** The picker closed without a token. Stay on the page; the next click redirects. */
+  /**
+   * The picker closed without a token. Stay on the page: the next click opens the picker again, or redirects in
+   * `'native-then-redirect'`.
+   */
   | { status: 'dismissed' }
   /** Nothing happened: a page-open attempt that did not run or ended before a token, or a sign-in already running. */
   | { status: 'none' };
 
 /** What `useGoogleNative` returns. Its functions keep their identity across renders. */
 export type UseGoogleNative = {
-  /** The browser's Google picker can be used here, for a click. While it is `false`, a click redirects. */
+  /**
+   * The browser's Google picker can be used here, for a click. While it is `false`, a click redirects. In
+   * `'native-then-redirect'` it stays `true` after a click whose picker gave no token, though later clicks redirect.
+   */
   available: boolean;
   /**
    * The signal for page-open effects: `available`, on a page that did not load as a sign-in landing and with no second
@@ -65,14 +70,7 @@ export type UseGoogleNative = {
   cancelAuto: () => void;
 };
 
-/**
- * A click that found the picker unusable. Later clicks on this page redirect at once. Only a click sets it; a page
- * load resets it.
- */
-let nativeRefused = false;
-
 const NONE: GoogleNativeResult = { status: 'none' };
-const ID_TOKEN_INVALID = 'error.federated.idtoken.invalid';
 
 type Probe = { instance: Passflow; key: string; result: boolean };
 
@@ -87,7 +85,6 @@ export const useGoogleNative = (
 ): UseGoogleNative => {
   const passflow = usePassflow();
   const context = useContext(PassflowContext);
-  const googleNative = context?.googleNative;
   const appId = context?.state.appId;
   // Loads the settings when no form on the page has, so the hook works on its own under `PassflowProvider`.
   useLoadAppSettings();
@@ -115,13 +112,17 @@ export const useGoogleNative = (
   // parent, the parent decides where the user goes. With a hosted session the page itself keeps the destination.
   const keepsRedirect = (inviteToken?: string): boolean => !passflow.hostedSession && !underParent && Boolean(inviteToken);
   const gatesOpen =
-    googleNative !== false && Boolean(google?.client_id) && handOffState === undefined && !keepsRedirect(inviteTokenFromUrl);
+    passflow.federatedSignInMode !== 'redirect' &&
+    Boolean(google?.client_id) &&
+    handOffState === undefined &&
+    !keepsRedirect(inviteTokenFromUrl);
   const gateKey = `${google?.client_id}|${google?.token_delivery}`;
   const available = gatesOpen && probe?.instance === passflow && probe.key === gateKey && probe.result;
   // A sign-in landing or a pending second factor is still finishing a sign-in: nothing opens by itself. Under a parent,
   // a page open waits for the silent session exchange to fall back to a form that may prompt.
   const autoAvailable =
     available &&
+    passflow.googleSignInMethod('page-open') === 'native' &&
     context?.landed !== true &&
     !passflow.isTwoFactorVerificationRequired() &&
     (!underParent || oidcParent === 'sign-in-form');
@@ -183,7 +184,7 @@ export const useGoogleNative = (
   const signInNow = async (inviteToken?: string, options?: PassflowAuthOptions): Promise<GoogleNativeResult> => {
     if (isPending()) return NONE;
     cancelAuto();
-    if (!available || options?.agentTool || nativeRefused || keepsRedirect(inviteToken)) {
+    if (!available || options?.agentTool || keepsRedirect(inviteToken) || passflow.googleSignInMethod('click') === 'redirect') {
       return redirect(inviteToken, options);
     }
     if (context?.hosted) clearInvitationReturn();
@@ -194,19 +195,9 @@ export const useGoogleNative = (
       keepIssuedAddress(inviteToken, answer);
       return resultOf(answer);
     } catch (error) {
-      if (error instanceof NativeSignInError) {
-        nativeRefused = true;
-        switch (error.reason) {
-          case 'unsupported':
-          case 'provider':
-            return redirect(inviteToken, options);
-          case 'dismissed':
-            // Chrome reports a real dismissal with the same error as other failures: stay, the next click redirects.
-            return { status: 'dismissed' };
-        }
-      }
-      // An unusable ID token would be refused again; any other refusal is worth a new sign-in.
-      if (serverErrorIdFrom(error) === ID_TOKEN_INVALID) nativeRefused = true;
+      if (passflow.googleSignInNeedsRedirect(error)) return redirect(inviteToken, options);
+      // Chrome reports a real dismissal with the same error as other failures: stay, the user may click again.
+      if (error instanceof NativeSignInError) return { status: 'dismissed' };
       // A refusal by the server says nothing about the picker, and the redirect would get the same answer.
       return failed(error, inviteToken);
     } finally {

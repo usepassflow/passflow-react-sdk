@@ -197,9 +197,20 @@ type PassflowProviderProps = PassflowConfig & {
    */
   handOff?: HandOff;
   /**
-   * Google sign-in through the browser's own account picker, where the browser and the app's settings allow it.
-   * Default `true`. `false` keeps the redirect to Google for every click: set it on a page whose origin is not among
-   * the Authorised JavaScript origins of the app's Google client.
+   * What a click on the Google button does where the browser has its own account picker. Without one, or when the app's
+   * settings do not allow it, a click redirects in every mode.
+   * - `'native'` (default): every click opens the picker, also after the user closed it.
+   * - `'redirect'`: every click redirects, and nothing opens when the page opens. Set it on a page whose origin is not
+   *   among the Authorised JavaScript origins of the app's Google client.
+   * - `'native-then-redirect'`: a click opens the picker until one click's picker gave no token; later clicks redirect
+   *   until the page loads again.
+   *
+   * Read once, when the provider mounts.
+   */
+  federatedSignInMode?: PassflowConfig['federatedSignInMode'];
+  /**
+   * @deprecated Use `federatedSignInMode`, which wins when both are given. `false` means `'redirect'`; `true` changes
+   * nothing. Read once, when the provider mounts.
    */
   googleNative?: boolean;
 };
@@ -1231,11 +1242,11 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   backend,
   upgrade,
   twoFactorVerifyPath,
-  googleNative = true,
+  googleNative,
   // `backend` and `upgrade` are destructured out on purpose: they are
   // interception policy, not client-wide configuration, and §13.5 keeps them
   // off `PassflowConfig` — which is what `config` is spread into below.
-  // `googleNative` is too: it stays live through the context instead of seeding the state once.
+  // `googleNative` is too: core knows only `federatedSignInMode`.
   ...config
 }) => {
   // Read before core is constructed: core adopts `#tfa_token=` and strips it.
@@ -1291,6 +1302,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     antiBotWorkerUrl: config.antiBotWorkerUrl,
     deviceKey: config.deviceKey,
     hostedSession: config.hostedSession,
+    federatedSignInMode: config.federatedSignInMode ?? (googleNative === false ? 'redirect' : undefined),
   }));
   const isHosted = fixedConfig.hostedSession === true;
 
@@ -1456,8 +1468,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
           ? 'sign-in-form'
           : 'form-only';
   const passflowValue = useMemo(
-    () => ({ state, dispatch, passflow, googleNative, landed, oidcParent, hosted }),
-    [state, passflow, googleNative, landed, oidcParent, hosted],
+    () => ({ state, dispatch, passflow, landed, oidcParent, hosted }),
+    [state, passflow, landed, oidcParent, hosted],
   );
 
   // A sign-in method the server noted in a cookie becomes this browser's record, and the cookie is expired.

@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  FederatedSignInMode,
   Passflow,
   PassflowAuthOptions,
   PassflowFederatedAuthPayload,
@@ -31,7 +32,8 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-function core() {
+function core(mode: FederatedSignInMode = 'native') {
+  let clicksRedirect = mode === 'redirect';
   const nativeRequests: PassflowGoogleNativePayload[] = [];
   const redirects: { payload: PassflowFederatedAuthPayload; options?: PassflowAuthOptions }[] = [];
   const nativeAnswer = vi.fn().mockResolvedValue(tokenAnswer);
@@ -41,10 +43,25 @@ function core() {
     redirects,
     nativeAnswer,
     navigate,
+    federatedSignInMode: mode,
+    googleSignInMethod: vi.fn((trigger: 'click' | 'page-open'): 'native' | 'redirect' | 'none' => {
+      if (trigger === 'page-open') return mode === 'redirect' ? 'none' : 'native';
+      return clicksRedirect ? 'redirect' : 'native';
+    }),
+    googleSignInNeedsRedirect: vi.fn(
+      (error: unknown) => error instanceof sdk.NativeSignInError && ['unsupported', 'provider'].includes(error.reason),
+    ),
     googleNativeAvailable: vi.fn().mockResolvedValue(true),
-    googleNativeSignIn(payload: PassflowGoogleNativePayload, options?: PassflowAuthOptions) {
+    async googleNativeSignIn(payload: PassflowGoogleNativePayload, options?: PassflowAuthOptions) {
       nativeRequests.push(payload);
-      return nativeAnswer(payload, options);
+      try {
+        return await nativeAnswer(payload, options);
+      } catch (error) {
+        const noToken = mode === 'native-then-redirect' && error instanceof sdk.NativeSignInError;
+        const tokenRefused = error instanceof sdk.PassflowError && error.id === 'error.federated.idtoken.invalid';
+        if (payload.mode === 'active' && (noToken || tokenRefused)) clicksRedirect = true;
+        throw error;
+      }
     },
     federatedAuthWithRedirect(payload: PassflowFederatedAuthPayload, options?: PassflowAuthOptions) {
       redirects.push({ payload, options });
@@ -233,10 +250,10 @@ describe('REQ-1 REQ-5 REQ-10 availability and outgoing sign-in', () => {
     await act(async () => probe.resolve(true));
     await h.ready();
   });
-  it.each(['opt-out', 'no settings'] as const)('%s takes effect on the next render', async (gate) => {
+  it('losing the settings takes effect on the next render', async () => {
     const h = mount();
     await h.ready();
-    h.update(gate === 'opt-out' ? { googleNative: false } : { state: { ...h.state, appSettings: null } });
+    h.update({ state: { ...h.state, appSettings: null } });
     expect(h.result.current.available).toBe(false);
     expect(await h.click()).toEqual({ status: 'fallback' });
     expect(h.instance.nativeRequests).toEqual([]);
@@ -248,7 +265,7 @@ describe('REQ-1 REQ-5 REQ-10 availability and outgoing sign-in', () => {
     const h = mount({ instance });
     const next = core();
     next.googleNativeAvailable.mockResolvedValue(false);
-    h.update(why === 'closed' ? { googleNative: false } : { passflow: next as unknown as Passflow });
+    h.update(why === 'closed' ? { state: { ...h.state, appSettings: null } } : { passflow: next as unknown as Passflow });
     await act(async () => probe.resolve(true));
     expect(h.result.current.available).toBe(false);
   });
@@ -262,16 +279,72 @@ describe('REQ-1 REQ-9 native result switch', () => {
     ['unsupported', 'TypeError'],
     ['provider', 'IdentityCredentialError'],
     ['dismissed', 'NetworkError'],
-  ] as const)('%s (%s) affects this click and the next one', async (reason, message) => {
+  ] as const)('%s (%s) affects this click, and the next one by the mode', async (reason, message) => {
+    for (const mode of ['native', 'native-then-redirect'] as const) {
+      const h = mount({ instance: core(mode) });
+      await h.ready();
+      h.instance.nativeAnswer.mockRejectedValueOnce(new sdk.NativeSignInError(reason, message));
+      expect(await h.click(), mode).toEqual({ status: reason === 'dismissed' ? 'dismissed' : 'fallback' });
+      const first = Number(reason !== 'dismissed');
+      expect(h.instance.redirects, mode).toHaveLength(first);
+      expect(h.instance.nativeRequests, mode).toHaveLength(1);
+      const reopens = mode === 'native';
+      expect((await h.click()).status, mode).toBe(reopens ? 'signed-in' : 'fallback');
+      expect(h.instance.nativeRequests, mode).toHaveLength(reopens ? 2 : 1);
+      expect(h.instance.redirects, mode).toHaveLength(reopens ? first : first + 1);
+      cleanup();
+    }
+  });
+  it('native: every click after a dismissal opens the picker again', async () => {
     const h = mount();
     await h.ready();
-    h.instance.nativeAnswer.mockRejectedValueOnce(new sdk.NativeSignInError(reason, message));
-    expect(await h.click()).toEqual({ status: reason === 'dismissed' ? 'dismissed' : 'fallback' });
-    const first = Number(reason !== 'dismissed');
-    expect(h.instance.redirects).toHaveLength(first);
+    h.instance.nativeAnswer.mockImplementation(async () => {
+      throw new sdk.NativeSignInError('dismissed');
+    });
+    for (const clicks of [1, 2, 3]) {
+      expect(await h.click()).toEqual({ status: 'dismissed' });
+      expect(h.instance.nativeRequests).toHaveLength(clicks);
+    }
+    expect(h.instance.redirects).toEqual([]);
+  });
+  it('redirect: nothing is probed or opened, and every click redirects', async () => {
+    localStorage.setItem(key, 'google');
+    const h = mount({ instance: core('redirect') });
+    await act(async () => {});
+    expect(h.result.current.available).toBe(false);
+    expect(h.result.current.autoAvailable).toBe(false);
+    expect(await h.auto()).toEqual({ status: 'none' });
+    expect(h.instance.redirects).toEqual([]);
+    for (const clicks of [1, 2]) {
+      expect(await h.click()).toEqual({ status: 'fallback' });
+      expect(h.instance.redirects).toHaveLength(clicks);
+    }
+    expect(h.instance.googleNativeAvailable).not.toHaveBeenCalled();
+    expect(h.instance.nativeRequests).toEqual([]);
+  });
+  it('a click asks the core instance what to do and obeys a redirect while the picker is available', async () => {
+    const h = mount();
+    await h.ready();
+    h.instance.googleSignInMethod.mockReturnValue('redirect');
     expect(await h.click()).toEqual({ status: 'fallback' });
-    expect(h.instance.redirects).toHaveLength(first + 1);
-    expect(h.instance.nativeRequests).toHaveLength(1);
+    expect(h.instance.googleSignInMethod).toHaveBeenLastCalledWith('click');
+    expect(h.result.current.available).toBe(true);
+    expect(h.instance.nativeRequests).toEqual([]);
+    expect(h.instance.redirects).toHaveLength(1);
+  });
+  it.each([
+    ['unsupported', false],
+    ['provider', false],
+    ['dismissed', true],
+  ] as const)('after %s the core instance decides whether this click redirects: %s', async (reason, redirects) => {
+    const h = mount();
+    await h.ready();
+    const error = new sdk.NativeSignInError(reason);
+    h.instance.nativeAnswer.mockRejectedValueOnce(error);
+    h.instance.googleSignInNeedsRedirect.mockReturnValue(redirects);
+    expect(await h.click()).toEqual({ status: redirects ? 'fallback' : 'dismissed' });
+    expect(h.instance.googleSignInNeedsRedirect).toHaveBeenCalledWith(error);
+    expect(h.instance.redirects).toHaveLength(Number(redirects));
   });
   it.each([
     ['unlisted start', 'unknown.start', copy, false],
@@ -319,12 +392,11 @@ describe('REQ-2 REQ-3 REQ-4 page-open eligibility and token cut point', () => {
   it.each(['no key', 'other', 'human_only', 'opt-out', 'unsupported'])('does not start on %s', async (gate) => {
     if (gate === 'no key') localStorage.removeItem(key);
     if (gate === 'other') localStorage.setItem(key, 'other');
-    const instance = core();
+    const instance = core(gate === 'opt-out' ? 'redirect' : 'native');
     if (gate === 'unsupported') instance.googleNativeAvailable.mockResolvedValue(false);
     const h = mount({
       instance,
       settings: { bot_mode: gate === 'human_only' ? gate : 'bot_friendly' },
-      override: { googleNative: gate !== 'opt-out' },
     });
     await act(async () => {});
     expect(await h.auto()).toEqual({ status: 'none' });
@@ -352,7 +424,8 @@ describe('REQ-2 REQ-3 REQ-4 page-open eligibility and token cut point', () => {
   it.each(['refusal', 'dismissed', 'provider', 'abort'] as const)(
     'a pre-token %s stays silent and does not change the next click',
     async (reason) => {
-      const h = mount();
+      // The one mode where a failed click would change the next one.
+      const h = mount({ instance: core('native-then-redirect') });
       await h.ready();
       h.instance.nativeAnswer.mockRejectedValueOnce(
         reason === 'refusal'
@@ -367,6 +440,36 @@ describe('REQ-2 REQ-3 REQ-4 page-open eligibility and token cut point', () => {
       expect(h.instance.nativeRequests.map((p) => p.mode)).toEqual(['passive', 'active']);
     },
   );
+  it('does not start when the core instance answers none, though the picker is available', async () => {
+    const instance = core();
+    instance.googleSignInMethod.mockImplementation((trigger) => (trigger === 'page-open' ? 'none' : 'native'));
+    const h = mount({ instance });
+    await h.ready();
+    expect(h.result.current.autoAvailable).toBe(false);
+    expect(await h.auto()).toEqual({ status: 'none' });
+    expect(instance.nativeRequests).toEqual([]);
+    expect((await h.click()).status).toBe('signed-in');
+  });
+  it.each([
+    ['unsupported', false, 'none'],
+    ['provider', false, 'none'],
+    ['dismissed', false, 'none'],
+    ['error.federated.idtoken.invalid', true, 'failed'],
+  ] as const)('a page-open %s (token: %s) never asks whether to redirect', async (failure, token, status) => {
+    const h = mount();
+    await h.ready();
+    h.instance.googleSignInNeedsRedirect.mockReturnValue(true);
+    h.instance.nativeAnswer.mockImplementationOnce(async (p: PassflowGoogleNativePayload) => {
+      if (token) p.onToken?.();
+      throw failure.startsWith('error.')
+        ? refusal(failure)
+        : new sdk.NativeSignInError(failure as 'unsupported' | 'provider' | 'dismissed');
+    });
+    expect((await h.auto()).status).toBe(status);
+    expect(h.instance.nativeRequests).toHaveLength(1);
+    expect(h.instance.googleSignInNeedsRedirect).not.toHaveBeenCalled();
+    expect(h.instance.redirects).toEqual([]);
+  });
   it('a click locks immediately; neither a click nor page open can join it', async () => {
     const h = mount();
     await h.ready();
@@ -439,8 +542,8 @@ describe('REQ-2 REQ-3 REQ-4 page-open eligibility and token cut point', () => {
       });
       expect(h.result.current.pending).toBe(true);
       expect(h.result.current.isPending()).toBe(true);
-      h.update({ googleNative: false });
-      h.update({ googleNative: true });
+      h.update({ state: { ...h.state, appSettings: null } });
+      h.update({ state: h.state });
       await h.ready();
       expect(await h.auto()).toEqual({ status: 'none' });
       expect(await h.click()).toEqual({ status: 'none' });

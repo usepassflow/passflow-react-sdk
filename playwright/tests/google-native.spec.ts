@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { appOrigin, codeInput, codeStep, errorBody, jwt, password, successUrl, tokens } from './email-verification.helpers';
-import { complete, fallback, key, openForm, setupNative, start } from './google-native.helpers';
+import { complete, fallback, key, openForm, setupNative, start, waitForNativeReady } from './google-native.helpers';
 import settings from './responses/app-settings-google-native.json';
 
 const google = (page: Page) => page.getByRole('button', { name: /^google$/i });
@@ -30,9 +30,25 @@ for (const form of ['signin', 'signup'] as const) {
     expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe('google');
   });
 }
-test('REQ-1 dismissal stays on the form, the second click redirects', async ({ page }) => {
+test('native: the second click after a dismissal opens the picker again', async ({ page }) => {
   const h = await setupNative(page, { behaviour: 'network-error' });
   await openForm(page);
+  const before = page.url();
+  for (const clicks of [1, 2]) {
+    await google(page).click();
+    await expect.poll(() => h.calls.length).toBe(clicks);
+    await expect(google(page)).toBeEnabled();
+    // Also waits two frames, in which a wrong redirect would have left.
+    await waitForNativeReady(page);
+    expect(page.url()).toBe(before);
+    expect(h.count(fallback)).toBe(0);
+  }
+  expect(h.calls).toMatchObject([{ mode: 'active' }, { mode: 'active' }]);
+  expect(h.count(complete)).toBe(0);
+});
+test('native-then-redirect: a dismissal stays on the form, the second click redirects', async ({ page }) => {
+  const h = await setupNative(page, { behaviour: 'network-error' });
+  await openForm(page, '/google-native-then-redirect/signin');
   const before = page.url();
   await google(page).click();
   await expect.poll(() => h.calls.length).toBe(1);
@@ -42,7 +58,22 @@ test('REQ-1 dismissal stays on the form, the second click redirects', async ({ p
   expect(h.count(complete)).toBe(0);
   await google(page).click();
   await expect(page).toHaveURL((url) => url.pathname === fallback);
+  expect(h.calls).toHaveLength(1);
   expect(h.count(start)).toBe(1);
+  expect(h.count(fallback)).toBe(1);
+});
+test('redirect: nothing opens for a returning user, the first click redirects', async ({ page }) => {
+  const h = await setupNative(page, { returning: true });
+  await openForm(page, '/google-redirect/signin', false);
+  expect(await page.evaluate(() => 'IdentityCredential' in window)).toBe(true);
+  expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe('google');
+  expect(h.calls).toEqual([]);
+  expect(h.count(fallback)).toBe(0);
+  await google(page).click();
+  await expect(page).toHaveURL((url) => url.pathname === fallback);
+  expect(h.calls).toEqual([]);
+  expect(h.count(start)).toBe(0);
+  expect(h.count(complete)).toBe(0);
   expect(h.count(fallback)).toBe(1);
 });
 for (const stage of ['start', 'complete'] as const) {
@@ -63,18 +94,16 @@ for (const stage of ['start', 'complete'] as const) {
     expect(h.count(fallback)).toBe(0);
   });
 }
-for (const missing of [true, false]) {
-  test(`REQ-5 ${missing ? 'no IdentityCredential' : 'provider opt-out'}: first click redirects`, async ({ page }) => {
-    const h = await setupNative(page, { unsupported: missing });
-    await openForm(page, missing ? '/web/signin' : '/google-redirect/signin', false);
-    expect(await page.evaluate(() => 'IdentityCredential' in window)).toBe(!missing);
-    await google(page).click();
-    await expect(page).toHaveURL((url) => url.pathname === fallback);
-    expect(h.count(start)).toBe(0);
-    expect(h.count(complete)).toBe(0);
-    expect(h.count(fallback)).toBe(1);
-  });
-}
+test('REQ-5 no IdentityCredential: first click redirects', async ({ page }) => {
+  const h = await setupNative(page, { unsupported: true });
+  await openForm(page, '/web/signin', false);
+  expect(await page.evaluate(() => 'IdentityCredential' in window)).toBe(false);
+  await google(page).click();
+  await expect(page).toHaveURL((url) => url.pathname === fallback);
+  expect(h.count(start)).toBe(0);
+  expect(h.count(complete)).toBe(0);
+  expect(h.count(fallback)).toBe(1);
+});
 test('REQ-2 native completion owing a second factor opens verification', async ({ page }) => {
   const h = await setupNative(page);
   await page.route(`**${complete}`, (r) =>
