@@ -2,13 +2,22 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.65.5] - 2026-12-27
+## [0.65.7] - 2026-12-27
 
 Needs the same `@passflow/core` and server as 0.65.0.
 
 ### Fixed
 
 - **The button on the screen for a sign-in request that is over works again after the browser's Back.** Before, "Return to <app name>" or "Start again" could stay disabled when the browser restored the page as it was left.
+
+## [0.65.6] - 2026-12-27
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Fixed
+
+- **`TwoFactorChallenge` puts the focus back in the code field after a wrong code,** so the user can correct the code without a click into the field first. This covers the authenticator, emailed and texted codes, and the recovery code. The recovery code field now also has the focus when it opens, as the code boxes do.
+- **`TwoFactorChallenge` shows the error of a wrong recovery code.** Before, the field became free again without a word. The error goes away when the user edits the code.
 
 ## [0.65.4] - 2026-12-27
 

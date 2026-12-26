@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { drawnLeft } from './edges.helpers';
 import { errorBody, jwt } from './email-verification.helpers';
@@ -91,31 +91,89 @@ test('an emailed code has the length the server says, and submits on its last di
   expect(verified).toEqual(['1234']);
 });
 
-const typeWrongCode = async (page: Page) => {
-  await challengeApi(page, {});
-  await page.route('**/v2/auth/2fa/verify', (route) =>
-    route.request().method() === 'OPTIONS'
-      ? route.fallback()
-      : route.fulfill({
-          status: 401,
-          headers: corsHeaders,
-          json: errorBody('error.api.request.2fa_code.invalid', 'Wrong code', 401, '/v2/auth/2fa/verify'),
-        }),
-  );
+/** Refuses every code, but only once the test lets it: the returned function sends the answer. */
+const refuseCodes = async (page: Page) => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/v2/auth/2fa/verify', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    await held;
+    await route.fulfill({
+      status: 401,
+      headers: corsHeaders,
+      json: errorBody('error.api.request.2fa_code.invalid', 'Wrong code', 401, '/v2/auth/2fa/verify'),
+    });
+  });
+  return answer;
+};
+
+// The browser takes the focus from a locked field a moment after the lock. An answer that comes sooner would leave the
+// focus where it was, whatever the component does.
+const expectLockedWithoutFocus = async (field: Locator) => {
+  await expect(field).toBeDisabled();
+  await expect(field).not.toBeFocused();
+};
+
+const typeWrongCode = async (page: Page, method = 'totp') => {
+  await challengeApi(page, { method });
+  const answer = await refuseCodes(page);
   await page.goto(challengeUrl);
   await codeField(page).pressSequentially('123456');
+  await expectLockedWithoutFocus(codeField(page));
+  answer();
   await expect(codeField(page)).toHaveAttribute('aria-invalid', 'true');
 };
 
-test('the first edit after a wrong code clears the error', async ({ page }) => {
-  await typeWrongCode(page);
-  const error = page.locator(`[id="${await codeField(page).getAttribute('aria-describedby')}"]`);
-  await expect(error).toBeVisible();
+for (const method of ['totp', 'email_otp', 'sms_otp']) {
+  test(`after a wrong ${method} code the user types on in the field, and the first edit clears the error`, async ({ page }) => {
+    await typeWrongCode(page, method);
+    const error = page.locator(`[id="${await codeField(page).getAttribute('aria-describedby')}"]`);
+    await expect(error).toBeVisible();
 
-  await codeField(page).press('Backspace');
+    // The keyboard, not the field: `press` on the field would focus it itself and move the caret to the start.
+    await expect(codeField(page)).toBeFocused();
+    await page.keyboard.press('Backspace');
 
-  await expect(codeField(page)).not.toHaveAttribute('aria-invalid');
-  await expect(error).toHaveCount(0);
+    await expect(codeField(page)).toHaveValue('12345');
+    await expect(codeField(page)).not.toHaveAttribute('aria-invalid');
+    await expect(error).toHaveCount(0);
+  });
+}
+
+const recoveryField = (page: Page) => page.getByPlaceholder('Enter recovery code');
+
+const sendWrongRecoveryCode = async (page: Page) => {
+  await challengeApi(page, { method: 'recovery_codes' });
+  const answer = await refuseCodes(page);
+  await page.goto(challengeUrl);
+  await recoveryField(page).fill('wrong-code');
+  await verifyButton(page).click();
+  await expectLockedWithoutFocus(recoveryField(page));
+  answer();
+};
+
+test('a wrong recovery code shows the error, and the first edit clears it', async ({ page }) => {
+  await sendWrongRecoveryCode(page);
+
+  await expect(page.getByText('Wrong code', { exact: true })).toBeVisible();
+  await expect(recoveryField(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(recoveryField(page)).toHaveAccessibleDescription('Wrong code');
+
+  await recoveryField(page).fill('next-code');
+  await expect(page.getByText('Wrong code', { exact: true })).toHaveCount(0);
+  await expect(recoveryField(page)).not.toHaveAttribute('aria-invalid');
+  await expect(recoveryField(page)).toHaveAccessibleDescription('');
+});
+
+test('after a wrong recovery code the focus is back in its field', async ({ page }) => {
+  await sendWrongRecoveryCode(page);
+
+  await expect(recoveryField(page)).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('next-code');
+  await expect(recoveryField(page)).toHaveValue('next-code');
 });
 
 test('the label and the error of a wrong code start at the left edge of the boxes', async ({ page }) => {
