@@ -1,11 +1,9 @@
 /* eslint-disable no-nested-ternary */
-/* eslint-disable complexity */
 import * as Yup from 'yup';
-import { AntiBotCheck, Button } from '@/components/ui';
+import { LoginScreen } from '@/components/ui';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAntiBot, useAppSettings, useForgotPassword } from '@/hooks';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
-import { Wrapper } from '../wrapper';
 import '@/styles/index.css';
 import type { PassflowSendPasswordResetEmailPayload } from '@passflow/core';
 import { useUrlParams, verificationLinkErrorMessage } from '@/utils';
@@ -48,36 +46,22 @@ const ForgotPasswordSuccessScreen = () => {
     await refetch(resendPayload as PassflowSendPasswordResetEmailPayload);
   };
 
+  const recipient = params.identity === 'username' ? `the email address for ${params.identityValue}` : params.identityValue;
+
   return (
-    <Wrapper
-      title={`Check your ${params.identity === 'phone' ? 'phone' : 'email'}`}
-      className='passflow-forgot-password-success-wrapper'
-      {...chrome}
-    >
-      <div className='passflow-forgot-password-success-container'>
-        <p className='passflow-forgot-password-success-text'>
-          We sent a link to{' '}
-          {params.identity === 'phone'
-            ? 'phone number'
-            : params.identity === 'email'
-              ? 'email address'
-              : 'the email address for'}{' '}
-          <strong className='passflow-forgot-password-success-text--strong'>{params.identityValue}</strong>. Click the link to
-          reset your password.
-        </p>
-        <Button
-          size='big'
-          variant='secondary'
-          type='button'
-          className='passflow-button-resend-reset-password'
-          // eslint-disable-next-line @typescript-eslint/no-misused-promises
-          onClick={onClickResendHandler}
-        >
-          Resend {params.identity === 'phone' ? 'SMS' : 'email'}
-        </Button>
-        {antiBot ? <AntiBotCheck {...antiBot} /> : null}
-      </div>
-    </Wrapper>
+    <LoginScreen
+      chrome={{ ...chrome, title: `Check your ${params.identity === 'phone' ? 'phone' : 'email'}` }}
+      state={{
+        kind: 'status',
+        tone: 'info',
+        message: `We sent a link to ${recipient}. Open it to reset your password.`,
+        primaryAction: {
+          label: `Resend ${params.identity === 'phone' ? 'SMS' : 'email'}`,
+          onClick: () => void onClickResendHandler(),
+        },
+      }}
+      antiBot={antiBot}
+    />
   );
 };
 

@@ -31,11 +31,29 @@
   background-size: cover;
 }
 
+/*
+ * The free space splits evenly above and under the content, so the branding line does not push the content off the
+ * window's centre. On a page taller than the window the space above is the one that goes.
+ */
+.passflow-wrapper--branded::before {
+  content: "";
+  flex: 1 1 0;
+}
+
+.passflow-wrapper--branded > .passflow-form-main-wrapper {
+  flex: 0 0 auto;
+}
+
+.passflow-form-footer {
+  display: flex;
+  flex: 1 0 0;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
 .passflow-branding {
   display: flex;
-  flex: 0 0 auto;
   align-items: center;
-  align-self: flex-end;
   justify-content: center;
   gap: 4px;
   margin: 0 24px 24px;
@@ -115,38 +133,6 @@
   object-fit: contain;
   object-position: center;
   border-radius: 8px;
-}
-
-.passflow-error-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: start;
-  gap: 32px;
-  margin-top: -8px;
-}
-
-.passflow-error-container-text-wrapper {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: start;
-  gap: 8px;
-}
-
-.passflow-error-container-text {
-  font-size: var(--passflow-h2);
-  font-weight: var(--passflow-bold);
-  letter-spacing: normal;
-  color: var(--passflow-warning);
-  text-align: center;
-}
-
-.passflow-error-container-text-secondary {
-  font-size: var(--passflow-body-2);
-  font-weight: var(--passflow-medium);
-  color: var(--passflow-secondary-text-color);
-  text-align: center;
 }
 
 .icon-success {
@@ -418,8 +404,11 @@
     padding: 24px 16px;
   }
 
+  .passflow-form-footer {
+    justify-content: center;
+  }
+
   .passflow-branding {
-    align-self: center;
     margin: 0 16px 16px;
   }
 }
@@ -664,6 +653,12 @@
   font-weight: var(--passflow-medium);
   line-height: 1.5;
   text-align: center;
+}
+
+/* Focus lands here only to be read out: nothing to act on, so no ring. */
+.passflow-login-screen-note:focus,
+.passflow-login-screen-success:focus {
+  outline: none;
 }
 
 .passflow-login-screen-note--start {

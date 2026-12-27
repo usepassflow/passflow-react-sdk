@@ -1,5 +1,5 @@
 import { expect } from '../../../fixture';
-import { answerPosts, serveApp } from '../../../usecases/mocks';
+import { answerPosts, serveApp, standInPage } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
 import { jwt, tokens } from '../../email-verification.helpers';
 import { api, appOrigin, expectAppAt, gateAppId, useGateApp } from '../../sign-in-gate.helpers';
@@ -25,7 +25,7 @@ usecase({
     await useGateApp(page, { signInPage: 'hosted' });
     await page.route(`${api}/oidc/authorize**`, (route) => {
       starts.push(new URL(route.request().url()));
-      return route.fulfill({ contentType: 'text/html', body: '<h1>Hosted sign-in (simulated)</h1>' });
+      return route.fulfill({ contentType: 'text/html', body: standInPage('<h1>Hosted sign-in (simulated)</h1>') });
     });
     await page.route(`${api}/oidc/token`, (route) =>
       route.fulfill({

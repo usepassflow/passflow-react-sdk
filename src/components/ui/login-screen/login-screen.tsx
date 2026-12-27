@@ -25,7 +25,10 @@ import { LoginTwoFactorRecoveryCodes } from './two-factor-recovery-codes';
 import { LoginTwoFactorSetup } from './two-factor-setup';
 import type { LoginScreenProps } from './types';
 
+const generalErrorTitle = 'Something went wrong';
+
 export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) => {
+  const title = state.kind === 'general-error' ? chrome.title || generalErrorTitle : chrome.title;
   const content = (() => {
     switch (state.kind) {
       case 'credentials':
@@ -67,7 +70,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
       case 'sign-out':
         return <LoginSignOut {...state} />;
       case 'general-error':
-        return <LoginGeneralError {...state} />;
+        return <LoginGeneralError {...state} title={title || generalErrorTitle} />;
       case 'consent':
         return <LoginConsent {...state} />;
       case 'status':
@@ -95,7 +98,7 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
   return (
     <LoginScreenShell
       iconId={isError ? 'logo-red' : 'logo'}
-      title={chrome.title}
+      title={title}
       titleTestId={chrome.titleTestId}
       subtitle={chrome.subtitle}
       account={account}

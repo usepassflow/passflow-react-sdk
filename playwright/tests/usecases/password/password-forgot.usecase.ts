@@ -59,7 +59,7 @@ usecase({
       run: async (page) => {
         await page.getByRole('button', { name: 'Send reset instructions' }).click();
         await expect(page.getByText('Check your email', { exact: true })).toBeVisible();
-        await expect(page.getByText(`We sent a link to email address ${email}.`)).toBeVisible();
+        await expect(page.getByText(`We sent a link to ${email}. Open it to reset your password.`)).toBeVisible();
         await expect(page.getByRole('button', { name: 'Resend email' })).toBeVisible();
         expect(resets).toEqual([expect.objectContaining({ email })]);
       },

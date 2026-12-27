@@ -72,9 +72,8 @@ usecase({
       run: async (page) => {
         await page.getByRole('button', { name: 'Return to Acme Portal', exact: true }).click();
         await expect(page).toHaveURL((url) => url.origin + url.pathname === callback);
-        await expect(
-          page.getByRole('heading', { name: "We couldn't continue this authentication request.", level: 1 }),
-        ).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Something went wrong', level: 1 })).toBeVisible();
+        await expect(page.getByRole('alert')).toContainText("We couldn't continue this authentication request.");
         expect(landings.map((landing) => landing.method())).toEqual(['GET']);
         expect(page.url()).toBe(landings[0]?.url());
         expect(Object.fromEntries(new URL(landings[0]?.url() ?? '').searchParams)).toEqual({

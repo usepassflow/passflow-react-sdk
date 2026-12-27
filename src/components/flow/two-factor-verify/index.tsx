@@ -133,8 +133,8 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
 
   if (!pendingOnLanding) return null;
 
-  // The finished screen already says the user is signed in; only a target that could not be used needs its own.
-  if (ending !== 'none' && ending !== 'signed-in') return <SignInEndingScreen ending={ending} onRetry={retry} />;
+  // Every sign-in ends on the same screen, with a second factor or without one.
+  if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
   const { screen } = enrollment;
   const invitationRefused = screen.kind === 'ended' && screen.invitationRefused;

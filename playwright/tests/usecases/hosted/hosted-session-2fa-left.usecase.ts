@@ -85,7 +85,7 @@ usecase({
       run: async (page) => {
         await verifyFactor(page);
         // The second-factor screen itself says so: the sign-in ends where it was finished.
-        await expect(page.getByText("You're signed in", { exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: "You're signed in", exact: true })).toBeVisible();
         expect(logins).toHaveLength(2);
         expect(server.state.account).toBe('new-person');
         // The code goes with the proof of the first factor, which only this tab's memory held.
