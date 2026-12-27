@@ -38,10 +38,11 @@ const openStory = async (page: Page, story: string, theme: 'Light' | 'Dark') => 
 
 const openLogos = (page: Page, theme: 'Light' | 'Dark') => openStory(page, 'single-color-providers', theme);
 
-const logo = (page: Page, provider: string) => page.getByRole('button', { name: provider }).locator('.passflow-icon');
+const logo = (page: Page, provider: string) =>
+  page.getByRole('button', { name: provider, exact: true }).locator('.passflow-icon');
 
 const expectLogosStandOut = async (page: Page) => {
-  for (const provider of ['apple', 'github', 'twitter']) {
+  for (const provider of ['Apple', 'GitHub', 'X']) {
     // 3:1 is the least contrast WCAG 1.4.11 allows for an icon.
     expect(await iconContrast(logo(page, provider)), provider).toBeGreaterThanOrEqual(3);
   }
@@ -88,14 +89,26 @@ test('in high contrast a logo takes the text colour of buttons, not of the page'
   });
   await page.emulateMedia({ forcedColors: 'active' });
   await openLogos(page, 'Light');
-  await expect(logo(page, 'github')).toHaveCSS('background-color', 'rgb(0, 255, 255)');
+  await expect(logo(page, 'GitHub')).toHaveCSS('background-color', 'rgb(0, 255, 255)');
 });
 
 test('in high contrast the logo of a disabled button is grey like its label', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await openStory(page, 'google-pending-many', 'Light');
-  const button = page.getByRole('button', { name: 'github' });
+  const button = page.getByRole('button', { name: 'GitHub' });
   await expect(button).toBeDisabled();
   const labelColor = await button.evaluate((element) => getComputedStyle(element).color);
-  await expect(logo(page, 'github')).toHaveCSS('background-color', labelColor);
+  await expect(logo(page, 'GitHub')).toHaveCSS('background-color', labelColor);
 });
+
+for (const theme of ['Light', 'Dark'] as const) {
+  test(`X and the server's own OpenID Connect provider have a name and an icon · ${theme}`, async ({ page }) => {
+    for (const story of ['named-for-people', 'named-for-people-icons']) {
+      await openStory(page, story, theme);
+      for (const name of ['X', 'Another account']) {
+        expect(await iconContrast(logo(page, name)), name).toBeGreaterThanOrEqual(3);
+      }
+      await expect(page.getByRole('button', { name: /twitter|oidc/i })).toHaveCount(0);
+    }
+  });
+}

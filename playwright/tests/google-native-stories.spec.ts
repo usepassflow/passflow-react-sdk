@@ -3,8 +3,8 @@ import { auditStory, waitForStoryRendered } from './storybook.helpers';
 
 // Storybook's own audit stays off: two audits cannot run on one page at once.
 const url = (id: string) => `http://localhost:6107/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`;
-const two = ['google', 'facebook'];
-const many = [...two, 'github', 'microsoft'];
+const two = ['Google', 'Facebook'];
+const many = [...two, 'GitHub', 'Microsoft'];
 for (const [story, providers, state] of [
   ['two-providers', two, 'ready'],
   ['many-providers', many, 'ready'],
@@ -21,7 +21,7 @@ for (const [story, providers, state] of [
       const button = catalog.getByRole('button', { name, exact: true });
       if (state === 'ready') await expect(button).toBeEnabled();
       else await expect(button).toBeDisabled();
-      if (name === 'google' && state === 'pending') await expect(button).toHaveAttribute('aria-busy', 'true');
+      if (name === 'Google' && state === 'pending') await expect(button).toHaveAttribute('aria-busy', 'true');
       else await expect(button).not.toHaveAttribute('aria-busy', 'true');
     }
     if (state === 'pending') expect((await auditStory(page)).violations).toEqual([]);

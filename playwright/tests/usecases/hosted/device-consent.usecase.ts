@@ -7,7 +7,7 @@ let sent: Awaited<ReturnType<typeof devicePage>>;
 
 usecase({
   id: 'device-consent',
-  title: 'Device sign-in: confirm the code (consent mode)',
+  title: 'Device sign-in: confirm the code',
   surface: 'hosted',
   family: 'hosted',
   description:

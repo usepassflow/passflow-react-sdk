@@ -88,7 +88,7 @@ for (const flow of ['signin', 'signup'] as const) {
       controls.map((control) => control.getAttribute('aria-label') ?? control.textContent ?? ''));
     const verb = flow === 'signin' ? 'Sign In' : 'Sign Up';
     expect(names).toEqual(expect.arrayContaining([
-      'Use phone', `${verb} with a Passkey`, `${verb} with a Security Key`, 'google',
+      'Use phone', `${verb} with a Passkey`, `${verb} with a Security Key`, 'Google',
       ...(flow === 'signin' ? ['Sign In with SSO', 'Sign Up'] : ['Sign In']),
     ]));
     for (const name of names) {
