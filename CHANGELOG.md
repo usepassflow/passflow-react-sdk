@@ -9,6 +9,10 @@ Needs the same `@passflow/core` and server as 0.65.0.
 ### Fixed
 
 - **The button on the screen for a sign-in request that is over works again after the browser's Back.** Before, "Return to <app name>" or "Start again" could stay disabled when the browser restored the page as it was left.
+- **The sign-in button for X says "X".** It said "Twitter". GitHub, GitLab, HubSpot, LinkedIn and TikTok are spelled as those companies spell them.
+- **The button of the server's own OpenID Connect provider says "Another account" and has an icon.** It said "Oidc" with an empty icon.
+
+A test that finds a provider button by its exact name, such as `google`, now needs `Google`.
 
 ## [0.66.0] - 2026-12-27
 

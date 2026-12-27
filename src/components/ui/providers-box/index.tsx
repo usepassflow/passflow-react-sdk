@@ -4,6 +4,7 @@ import { Icon } from '../icon';
 import '@/styles/index.css';
 import type { Providers } from '@passflow/core';
 import { cn } from '@/utils';
+import { providerLabel } from './provider-label';
 
 type TProvidersBox = {
   providers: Providers[];
@@ -35,11 +36,11 @@ export const ProvidersBox: FC<TProvidersBox> = ({ providers, onClick, className 
             withIcon
             loading={isPending}
             disabled={(disabled || pending !== undefined) && !isPending}
-            aria-label={iconsOnly ? provider : undefined}
+            aria-label={iconsOnly ? providerLabel(provider) : undefined}
             className='passflow-provider-item'
           >
             {isPending ? null : <Icon size='small' type='providers' id={provider} decorative />}
-            {iconsOnly ? null : <p className='passflow-provider-text'>{provider}</p>}
+            {iconsOnly ? null : <p className='passflow-provider-text'>{providerLabel(provider)}</p>}
           </Button>
         );
       })}

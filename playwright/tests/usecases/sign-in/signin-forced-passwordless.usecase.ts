@@ -9,7 +9,7 @@ let logins: unknown[] = [];
 
 usecase({
   id: 'signin-forced-passwordless',
-  title: 'Sign-in form that opens in passwordless mode',
+  title: 'Passwordless sign-in shown first',
   surface: 'sdk',
   family: 'sign-in',
   description:

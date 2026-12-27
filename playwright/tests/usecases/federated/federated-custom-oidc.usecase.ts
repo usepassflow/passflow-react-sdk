@@ -9,11 +9,11 @@ let starts: FederatedStart[] = [];
 
 usecase({
   id: 'federated-custom-oidc',
-  title: 'Sign in with any OIDC provider',
+  title: 'Sign in with a custom OIDC provider',
   surface: 'hosted',
   family: 'federated',
   description:
-    'The hosted login sends the user to the OpenID Connect provider that the server is set up with, and signs them in when they come back. A server has one such provider, always named oidc.',
+    'The hosted login sends the user to the OpenID Connect provider that the server is set up with, and signs them in when they come back. A server has one such provider, named oidc in the config. The button says Another account.',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login/custom-oidc#check-that-it-works',
   config: {
     app: {
@@ -46,13 +46,13 @@ usecase({
       title: 'Open the sign-in page',
       run: async (page) => {
         await page.goto('/hosted/signin?state=usecase-state');
-        await expect(page.getByRole('button', { name: /oidc/i })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Another account', exact: true })).toBeVisible();
       },
     },
     {
       title: 'Continue with the provider',
       run: async (page) => {
-        await page.getByRole('button', { name: /oidc/i }).click();
+        await page.getByRole('button', { name: 'Another account', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'OIDC provider sign-in (simulated)' })).toBeVisible();
         expect(starts).toEqual([{ method: 'GET', appId: DEFAULT_LOGIN_APP, state: 'usecase-state', redirectUrl: '' }]);
       },
