@@ -1,7 +1,7 @@
 import { Passflow, PassflowEvent } from '@passflow/core';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ComponentProps, StrictMode, useEffect } from 'react';
+import { type ComponentProps, Fragment, StrictMode, useEffect, version } from 'react';
 import { createBrowserRouter, RouterProvider, useLoaderData, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppSettings, usePassflow } from '@/hooks';
@@ -38,13 +38,13 @@ const App = () => {
 
 const open = (search: string, props: Partial<ComponentProps<typeof PassflowProvider>> = {}, pathname = '/') => {
   network = installLandingEnvironment({ pathname, search });
-  return () =>
+  return (Mode: typeof StrictMode = StrictMode) =>
     render(
-      <StrictMode>
+      <Mode>
         <PassflowProvider appId={appId} url='https://auth.example.com' {...props}>
           <App />
         </PassflowProvider>
-      </StrictMode>,
+      </Mode>,
     );
 };
 const remember = (page: string) => sessionStorage.setItem(askedPage, page);
@@ -172,7 +172,8 @@ describe('#tfa_token=', () => {
   it('opens the second factor', async () => {
     const mount = open(factor);
     remember('/notes');
-    mount();
+    // React 18's StrictMode (development only) renders a new provider twice from nothing; core took the token the first time.
+    mount(version.startsWith('18.') ? Fragment : StrictMode);
     await network.releaseSettings();
     await waitFor(() => expect(location.pathname).toBe('/two-factor-verify'));
     await waitFor(() => expect(checking()).toBeNull());

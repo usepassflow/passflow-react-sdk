@@ -42,7 +42,6 @@ Needs the same `@passflow/core` and server as 0.65.0.
 
 ### Fixed
 
-- **On React 18 with `StrictMode`, in development, a social sign-in that comes back with `#tfa_token=` in the address opens the second factor.** Before, the sign-in form showed. Production builds and React 19 were not affected.
 - **On React 18, a sign-in that comes back with tokens in the address ends on the page it started on** also when that page is under the path of a `PassflowFlow` that your app mounts itself. Before, the address stayed on the flow's sign-in.
 
 ## [0.66.3] - 2026-12-27

@@ -51,8 +51,8 @@ export const routeToSecondFactor = (
 /**
  * Whether the current URL is a landing that owes its second factor: a
  * federated sign-in on a non-PKCE app comes back with `#tfa_token=` in the
- * fragment and no tokens. Read it in the provider's first render: core
- * adopts the token and strips the fragment right after it.
+ * fragment and no tokens. Read it before `@passflow/core` is constructed,
+ * because core adopts the token and strips the fragment as it starts.
  */
 export const urlCarriesTwoFactorToken = (): boolean => {
   if (typeof window === 'undefined' || !window.location.hash) return false;

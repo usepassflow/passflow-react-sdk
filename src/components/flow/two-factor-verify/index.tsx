@@ -54,7 +54,7 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
   const leaveStep = useLeaveStep(signInPath);
   const hosted = useContext(PassflowContext)?.hosted;
   // Read once: a screen must not blank when core's 5 minute pending state expires under it.
-  const [pendingOnLanding, setPendingOnLanding] = useState(() => passflow.isTwoFactorVerificationRequired());
+  const [pendingOnLanding] = useState(() => passflow.isTwoFactorVerificationRequired());
 
   const goToSignIn = useCallback(() => leaveStep(signInSearch(searchSource.read())), [leaveStep, searchSource]);
 
@@ -89,11 +89,6 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
   const left = useRef(false);
   useEffect(() => {
     if (pendingOnLanding || (passflow.hostedSession && left.current)) return;
-    // The provider takes a `#tfa_token=` in this page's address after the first render.
-    if (passflow.isTwoFactorVerificationRequired()) {
-      setPendingOnLanding(true);
-      return;
-    }
     left.current = true;
     goToSignIn();
   }, [passflow, pendingOnLanding, goToSignIn]);

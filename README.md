@@ -240,7 +240,7 @@ That is all: a signed-out user gets the sign-in, and a signed-in user gets `App`
 | `relyingPartyId` | The domain passkeys belong to, when they were registered for a parent domain |
 | `signInRequired={false}` | Turns all of this off |
 
-**Register the redirect URL.** The full address of `redirectUrl`, by default `${origin}/` with its slash, must be one of the app's redirect URLs. Emailed codes and links, password reset, and social and hosted sign-in need it.
+**Register the redirect URL.** The full address of `redirectUrl`, by default `${origin}/` with its slash, must be one of the app's redirect URLs. Emailed codes and links, password reset, and social and hosted sign-in need it. On React 18 in development with `StrictMode`, a social sign-in that owes a second factor can come back to the sign-in form; production builds are not affected.
 
 **An app under a path.** Give both props the path the app is served under. Otherwise a reload on a sign-in screen asks your server for a page outside the app:
 
