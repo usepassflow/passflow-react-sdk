@@ -33,6 +33,11 @@ for (const name of [
   'usePushEnrolment',
   'usePushApproval',
   'usePushWait',
+  'bankLockKeysScreen',
+  'bankLockKeysTitle',
+  'bankLockRequestScreen',
+  'bankLockRequestScreenTitle',
+  'formatBankLockTime',
 ]) {
   if (cjs[name] == null) fail(`require: ${name} missing`);
   if (esm[name] == null) fail(`import: ${name} missing`);

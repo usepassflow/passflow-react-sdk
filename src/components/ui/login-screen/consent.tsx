@@ -157,7 +157,7 @@ export const LoginConsent: FC<LoginConsentState> = ({
             </ul>
           </div>
         ) : resources?.some((resource) => resource.scopes?.length) || receives?.length ? null : (
-          <p className='passflow-login-screen-hint'>This application is not requesting access to any of your data.</p>
+          <p className='passflow-login-screen-hint'>This service is not requesting access to any of your data.</p>
         )}
 
         <LoginClaimReceives claims={receives ?? []} />

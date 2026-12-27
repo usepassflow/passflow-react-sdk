@@ -715,21 +715,99 @@ When no step-up can run in the app (outside a `PassflowProvider`, or in token-ex
 
 **Allowed origins.** The server accepts security-key ceremonies (signing, adding a key) only from the origins it allows. On any other origin the request page says "Approve on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`. The keys page says "Add the key on the Passflow page." and has no link, because the server gives no address for that page. It says the same when the server takes new keys only on the Passflow page (`error.banklock.key.hosted_only`).
 
-<a id="bank-lock-own-ui"></a>For your own UI, or to show the content inside a page of your own, the views `BankLockRequestView` and `BankLockKeysView` draw only the card. They take `{ state, title }`, with the state types `BankLockRequestViewState` and `BankLockKeysViewState`. The hooks give the data and actions. Your app writes the mapping from the hook's `phase` to the view's `state`, and every text in it, itself:
+<a id="bank-lock-own-ui"></a>**For your own UI.** To show the content inside a page of your own, use the views `BankLockKeysView` and `BankLockRequestView`. They draw only the card, under an `<h2>`, and take `{ state, title }`. The hooks give the data and the actions, and `bankLockKeysScreen` and `bankLockRequestScreen` turn them into the view's `state`, with the same texts as the SDK's own pages. `formatBankLockTime` writes a time in the browser's language; pass your own function for another format. Import `@passflow/react/dist/style.css` once in your app.
+
+The user's keys:
 
 ```tsx
-import { useBankLockKeys, useBankLockRequest } from '@passflow/react';
+import {
+  BankLockKeysView,
+  bankLockKeysScreen,
+  bankLockKeysTitle,
+  formatBankLockTime,
+  useAuth,
+  useBankLockKeys,
+  useUpgrade,
+} from '@passflow/react';
 
-const { request, phase, signStarting, reload, startSign, finishSign, ask, confirm, back } = useBankLockRequest(
-  tenantId,
-  requestId,
-);
-// phase.kind: 'loading' | 'load_failed' | 'ready' | 'sign' | 'confirm' | 'step_up' | 'origin'
-// startSign() fetches the hash to show; finishSign() opens the key prompt. Call finishSign() from a click.
+const KeysCard = ({ backHref }: { backHref?: string }) => {
+  const { keys, phase, reload, add, askRemove, confirmRemove, back } = useBankLockKeys();
+  const { status } = useUpgrade();
+  // While the step-up dialog is open the browser asks for no key, so the card shows "Loading…".
+  const steppingUp = status === 'challenged' || status === 'submitting';
 
-const keys = useBankLockKeys();
-// keys.keys, keys.phase, keys.reload(), keys.add(name?), keys.askRemove(keyId), keys.confirmRemove(), keys.back()
+  return (
+    <BankLockKeysView
+      title={bankLockKeysTitle}
+      state={bankLockKeysScreen({
+        keys,
+        phase: phase.kind === 'adding' && steppingUp ? { kind: 'loading' } : phase,
+        backHref, // optional: the address of the held change
+        formatTime: formatBankLockTime,
+        onReload: reload,
+        onAdd: (name) => void add(name),
+        onAskRemove: askRemove,
+        onConfirmRemove: () => void confirmRemove(),
+        onBack: back,
+      })}
+    />
+  );
+};
+
+// Inside your own page
+export const SecurityKeysCard = ({ backHref }: { backHref?: string }) =>
+  useAuth().isSignedIn ? <KeysCard backHref={backHref} /> : null;
 ```
+
+One held change:
+
+```tsx
+import {
+  BankLockRequestView,
+  bankLockRequestScreen,
+  bankLockRequestScreenTitle,
+  formatBankLockTime,
+  useAuth,
+  useBankLockRequest,
+  useUser,
+} from '@passflow/react';
+
+type LockedChangeProps = { tenantId: string; requestId: string };
+
+const RequestCard = ({ tenantId, requestId }: LockedChangeProps) => {
+  const { id: userId } = useUser();
+  const { request, phase, signStarting, reload, startSign, finishSign, ask, confirm, back } = useBankLockRequest(
+    tenantId,
+    requestId,
+  );
+
+  return (
+    <BankLockRequestView
+      title={bankLockRequestScreenTitle(request)}
+      state={bankLockRequestScreen({
+        request,
+        phase,
+        userId,
+        signStarting,
+        keysHref: '/security-keys', // optional: the address of your keys page
+        formatTime: formatBankLockTime,
+        onReload: reload,
+        onSign: () => void startSign(),
+        onUseKey: () => void finishSign(),
+        onAsk: ask,
+        onConfirm: () => void confirm(),
+        onBack: back,
+      })}
+    />
+  );
+};
+
+// Inside your own page
+export const LockedChangeCard = (props: LockedChangeProps) =>
+  useAuth().isSignedIn ? <RequestCard {...props} /> : null;
+```
+
+For a card of your own design, read the hook's `phase` yourself. Its `failure` has the type `BankLockFailure`.
 
 ### User recovery (admin consoles only)
 

@@ -108,6 +108,7 @@ for (const [story, message] of Object.entries(messages)) {
       await expect(page.getByRole('button', { name: 'Start again' })).toBeVisible();
     }
     if (approvalForms.has(story)) {
+      await expect(page.getByRole('term').first()).toHaveText('Service');
       await expect(page.getByText('Chrome', { exact: false })).toBeVisible();
       await expect(page.getByText('macOS', { exact: false })).toBeVisible();
       await expect(page.getByText('4 Nov 2026, 16:42', { exact: false })).toBeVisible();

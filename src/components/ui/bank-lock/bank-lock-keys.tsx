@@ -73,8 +73,8 @@ const Keys: FC<{ state: KeysState }> = ({ state }) => {
  * the caller shows the `confirm` state before it removes it. The name field's
  * text lives here and reaches the caller in `onAdd`.
  *
- * It draws one typed state and owns no copy and no data: the caller maps what
- * it loaded to `state` and handles the callbacks.
+ * It draws one typed state and owns no copy and no data. In an app's own page,
+ * `bankLockKeysScreen` makes `state` from what `useBankLockKeys` returns.
  */
 export const BankLockKeysView: FC<BankLockKeysViewProps> = ({ state, title, framed = false, testId = 'bank-lock-keys' }) => (
   <section

@@ -758,7 +758,7 @@ test.describe('Consent screen', () => {
   test('a request for no scopes says so and can still be decided', async ({ page }) => {
     await openStory(page, 'components-loginscreen--consent-no-scopes');
 
-    await expect(page.getByText('This application is not requesting access to any of your data.')).toBeVisible();
+    await expect(page.getByText('This service is not requesting access to any of your data.')).toBeVisible();
     await expect(page.getByRole('switch')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Allow' })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Deny' })).toBeEnabled();

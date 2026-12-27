@@ -4,6 +4,7 @@ import { LoginScreen, type LoginScreenProps } from '@/components/ui';
 import { useAppSettings, usePassflow } from '@/hooks';
 import type { SignInEnding } from '@/hooks/use-sign-in-ending';
 import { setupErrorMessage } from '@/utils';
+import { logoAlt } from '@/utils/logo-alt';
 import { SessionErrorScreen } from '../hosted-session';
 
 export const SIGNED_IN_MESSAGE = "You're signed in";
@@ -113,7 +114,7 @@ const EndingScreen: FC<EndingScreenProps<ScreenEnding>> = ({ ending, onRetry, on
         title,
         customCss: currentStyles?.custom_css,
         customLogo: currentStyles?.logo_url,
-        customLogoAlt: `${loginAppTheme?.application_name ?? 'Application'} logo`,
+        customLogoAlt: logoAlt(loginAppTheme?.application_name),
         removeBranding: loginAppTheme?.remove_passflow_logo,
       }}
       state={state}

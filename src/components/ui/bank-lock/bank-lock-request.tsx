@@ -202,8 +202,8 @@ const Sign: FC<{ state: SignState }> = ({ state }) => (
  * does, and the hash a security key signs. The offered actions are sign, veto
  * and withdraw; the sign step shows the hash again before the key is used.
  *
- * It draws one typed state and owns no copy and no data: the caller maps what
- * it loaded to `state` and handles the callbacks.
+ * It draws one typed state and owns no copy and no data. In an app's own page,
+ * `bankLockRequestScreen` makes `state` from what `useBankLockRequest` returns.
  */
 export const BankLockRequestView: FC<BankLockRequestViewProps> = ({
   state,

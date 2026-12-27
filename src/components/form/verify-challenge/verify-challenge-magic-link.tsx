@@ -21,6 +21,7 @@ import {
   signInSearch,
   useUrlParams,
 } from '@/utils';
+import { logoAlt } from '@/utils/logo-alt';
 
 const challengeTypeFullString = {
   email: 'email address',
@@ -172,7 +173,7 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
   const chrome = {
     customCss: currentStyles?.custom_css,
     customLogo: currentStyles?.logo_url,
-    customLogoAlt: `${loginAppTheme?.application_name ?? 'Application'} logo`,
+    customLogoAlt: logoAlt(loginAppTheme?.application_name),
     removeBranding: loginAppTheme?.remove_passflow_logo,
   };
 

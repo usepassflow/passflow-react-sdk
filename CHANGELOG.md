@@ -6,10 +6,14 @@ All notable changes to `@passflow/react` are documented in this file.
 
 Needs the same `@passflow/core` and server as 0.65.0.
 
+### Added
+
+- **The mapping that `BankLockKeysPage` and `BankLockRequestPage` use is exported,** so an app that shows `BankLockKeysView` or `BankLockRequestView` inside its own page no longer writes it, or the texts, itself. `bankLockKeysScreen` and `bankLockRequestScreen` turn what `useBankLockKeys` and `useBankLockRequest` return into the view's `state`. `bankLockKeysTitle` and `bankLockRequestScreenTitle` give the title, and `formatBankLockTime` writes the times. The types `BankLockKeysScreenInput`, `BankLockRequestScreenInput` and `BankLockFailure` are exported too. The README has a complete example for each view.
+
 ### Changed
 
 - **The closed sign-up page has the title "Registration not available" and names your application.** It says "Acme is not accepting new registrations.", with the application name set in Login Appearance, or "New registrations are not accepted here." when there is none. The subtitle is gone. Before, the title was "Sign up" and the text "Registration is not possible in this app."
-- **Texts that end users read say "service" where they said "app".** A test or a translation keyed on an old text needs the new one. The changed texts:
+- **Texts that end users read say "service" where they said "app" or "application".** A test or a translation keyed on an old text needs the new one. The changed texts:
   - "This service is not set up correctly. Contact its administrator."
   - "This service does not allow the address it was asked to return to. Contact your administrator."
   - "Start the sign-in from the service", with "Open the service you want to use and sign in from there."
@@ -24,6 +28,10 @@ Needs the same `@passflow/core` and server as 0.65.0.
   - On the device page: "This sign-in method is turned off. Go back to your device and sign in another way.", "The service that asked you to sign in is no longer available. Start again from your device." and "This browser can't use a passkey for this sign-in. Open this page on another device, or go back to the service and start again."
   - "This service can't confirm it's you.", on the bank-lock keys page.
   - "This service can't email a reset link.", in `UserRecovery`.
+  - On the consent page: "Choose what this service may use, then allow or deny.", "This service is not requesting access to any of your data." and, when the application has no name, "Returning you to the service."
+  - "This consent link is missing required information. Please return to the service and try again." and "We could not load this consent request. Please return to the service and try again.", in `useConsent`.
+  - The row "Service" on the pages that approve a sign-in, by push or by an emailed link. It was "Application".
+  - "Service logo", the alt text of a logo when the application has no name. It was "Application logo".
 - **The type `BankLockViewLink` is exported,** next to `BankLockViewAction`.
 
 ### Fixed

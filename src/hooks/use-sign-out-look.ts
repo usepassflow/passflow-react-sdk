@@ -2,6 +2,7 @@ import type { AppSettings, LoginWebAppTheme } from '@passflow/core';
 import { useEffect, useRef, useState } from 'react';
 import type { LoginScreenChrome } from '@/components/ui';
 import { applyLoginThemeStyles } from '@/utils/login-theme';
+import { logoAlt } from '@/utils/logo-alt';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 
 type SignOutLook = Pick<LoginScreenChrome, 'customCss' | 'customLogo' | 'customLogoAlt' | 'removeBranding'>;
@@ -57,7 +58,7 @@ export const useSignOutLook = (appId: string | undefined): SignOutLook => {
   return {
     customCss: style?.custom_css,
     customLogo: style?.logo_url,
-    customLogoAlt: `${theme.application_name ?? 'Application'} logo`,
+    customLogoAlt: logoAlt(theme.application_name),
     removeBranding: theme.remove_passflow_logo,
   };
 };

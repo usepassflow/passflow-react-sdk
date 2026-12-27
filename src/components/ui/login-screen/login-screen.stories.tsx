@@ -1093,7 +1093,7 @@ export const CLIAuthFailed: Story = {
 
 const consentChrome = {
   title: 'Allow Acme Notes to access your account?',
-  subtitle: 'Choose what this application may use, then allow or deny.',
+  subtitle: 'Choose what this service may use, then allow or deny.',
 };
 
 const consentScopes: LoginConsentState['scopes'] = [

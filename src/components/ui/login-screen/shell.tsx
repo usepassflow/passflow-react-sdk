@@ -1,5 +1,5 @@
 import type { FC, PropsWithChildren } from 'react';
-import { cn } from '@/utils';
+import { cn, logoAlt } from '@/utils';
 import { Icon } from '../icon';
 import type { LoginTwoFactorCodeAccount } from './types';
 import '@/styles/index.css';
@@ -30,7 +30,7 @@ export const LoginScreenShell: FC<LoginScreenShellProps> = ({
   children,
   customCss,
   customLogo,
-  customLogoAlt = 'Application logo',
+  customLogoAlt = logoAlt(),
   removeBranding = false,
 }) => (
   <div id='passflow-wrapper' className='passflow-wrapper'>

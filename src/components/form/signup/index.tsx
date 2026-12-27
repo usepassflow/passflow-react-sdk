@@ -66,6 +66,7 @@ import {
   passwordPolicyAnswer,
   signInAnswer,
 } from '@/utils/agent-tools';
+import { logoAlt } from '@/utils/logo-alt';
 
 const ACTION_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
 
@@ -411,7 +412,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
     variant: 'sign-in',
     customCss: currentStyles?.custom_css,
     customLogo: currentStyles?.logo_url,
-    customLogoAlt: `${loginAppTheme?.application_name ?? 'Application'} logo`,
+    customLogoAlt: logoAlt(loginAppTheme?.application_name),
     removeBranding: loginAppTheme?.remove_passflow_logo,
   };
 

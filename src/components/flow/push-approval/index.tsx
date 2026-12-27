@@ -14,6 +14,7 @@ import {
   pushApprovalLoadFailedMessage,
   pushApprovalRateLimitedMessage,
 } from '@/push/messages/approval';
+import { logoAlt } from '@/utils/logo-alt';
 import { useUrlParams } from '@/utils/url-params';
 
 export type PushApprovalFlowProps = {
@@ -103,7 +104,7 @@ const PushApprovalFlowScreen: FC<PushApprovalFlowProps> = ({ challengeId }) => {
         title: view.kind === 'loading' || view.kind === 'form' ? 'Approve sign-in' : 'Sign-in request',
         customCss: currentStyles?.custom_css,
         customLogo: currentStyles?.logo_url,
-        customLogoAlt: `${loginAppTheme?.application_name ?? 'Application'} logo`,
+        customLogoAlt: logoAlt(loginAppTheme?.application_name),
         removeBranding: loginAppTheme?.remove_passflow_logo,
       }}
       state={screenStateOf(view, actions)}

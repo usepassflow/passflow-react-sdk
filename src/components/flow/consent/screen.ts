@@ -89,7 +89,7 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
     return {
       chrome: {
         title: 'Taking you back',
-        subtitle: `Returning you to ${consent.info?.app_name || 'the application'}.`,
+        subtitle: `Returning you to ${consent.info?.app_name || 'the service'}.`,
       },
       state: {
         kind: 'status',
@@ -116,7 +116,7 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
   return {
     chrome: {
       title: `Allow ${appName} to access your account?`,
-      subtitle: 'Choose what this application may use, then allow or deny.',
+      subtitle: 'Choose what this service may use, then allow or deny.',
       // The app's own logo replaces the Passflow mark, which is what makes this
       // read as "THIS app is asking" rather than a generic Passflow screen.
       customLogo: info.app_logo_url || undefined,

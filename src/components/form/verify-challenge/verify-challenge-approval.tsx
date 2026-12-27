@@ -10,6 +10,7 @@ import {
   approvalExpiredMessage,
   approvalInvalidMessage,
 } from '@/utils';
+import { logoAlt } from '@/utils/logo-alt';
 
 type VerifyChallengeApprovalProps = {
   challengeId: string | null;
@@ -134,7 +135,7 @@ export const VerifyChallengeApproval: FC<VerifyChallengeApprovalProps> = ({ chal
         title: view.kind === 'loading' || view.kind === 'form' ? 'Approve sign-in' : 'Sign-in request',
         customCss: currentStyles?.custom_css,
         customLogo: currentStyles?.logo_url,
-        customLogoAlt: `${loginAppTheme?.application_name ?? 'Application'} logo`,
+        customLogoAlt: logoAlt(loginAppTheme?.application_name),
         removeBranding: loginAppTheme?.remove_passflow_logo,
       }}
       state={screenState}

@@ -27,7 +27,7 @@ const LoginPasswordlessApprovalForm: FC<LoginPasswordlessApprovalFormState> = ({
   };
 
   const details = [
-    { label: 'Application', value: appName },
+    { label: 'Service', value: appName },
     { label: 'Browser', value: browser },
     { label: 'Operating system', value: os },
     { label: 'Location', value: location },

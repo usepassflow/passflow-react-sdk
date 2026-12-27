@@ -3,12 +3,21 @@
 // import silently resolves to `any`, so a leg cannot pass vacuously.
 // No router is installed in any leg: the package must not need one.
 import {
+  type BankLockFailure,
   BankLockKeysPage,
+  type BankLockKeysScreenInput,
+  type BankLockKeysViewState,
   BankLockRequestPage,
+  type BankLockRequestScreenInput,
   type BankLockRequestViewState,
   type BankLockViewLink,
+  bankLockKeysScreen,
+  bankLockKeysTitle,
+  bankLockRequestScreen,
+  bankLockRequestScreenTitle,
   FieldOtp,
   type FieldOtpProps,
+  formatBankLockTime,
   LoginButton,
   type LoginButtonProps,
   type LoginButtonRenderProps,
@@ -70,6 +79,11 @@ export type Canaries = [
   ExpectFalse<IsAny<typeof BankLockKeysPage>>,
   ExpectFalse<IsAny<BankLockRequestViewState>>,
   ExpectFalse<IsAny<BankLockViewLink>>,
+  ExpectFalse<IsAny<typeof bankLockKeysScreen>>,
+  ExpectFalse<IsAny<typeof bankLockRequestScreen>>,
+  ExpectFalse<IsAny<BankLockKeysScreenInput>>,
+  ExpectFalse<IsAny<BankLockRequestScreenInput>>,
+  ExpectFalse<IsAny<BankLockFailure>>,
   ExpectFalse<IsAny<UseBankLockRequestResult>>,
   ExpectFalse<IsAny<UseBankLockRequestResult['phase']>>,
 ];
@@ -212,6 +226,21 @@ export const bankLockPhaseKind = (result: UseBankLockRequestResult): string => {
   const notANumber: number = result.phase.kind;
   void notANumber;
   return result.phase.kind;
+};
+
+// The SDK's own mapping from a hook to its view, for a view inside an app's own page.
+export const bankLockKeysState = (input: BankLockKeysScreenInput): BankLockKeysViewState => bankLockKeysScreen(input);
+export const bankLockRequestState = (input: BankLockRequestScreenInput): BankLockRequestViewState =>
+  bankLockRequestScreen(input);
+export const bankLockTexts: string[] = [
+  bankLockKeysTitle,
+  bankLockRequestScreenTitle(null),
+  formatBankLockTime('2026-12-06T10:00:00Z'),
+];
+export const bankLockErrorId = (failure: BankLockFailure): string | null => {
+  // @ts-expect-error only the error kind carries the server's id
+  void failure.id;
+  return failure.kind === 'error' ? failure.id : null;
 };
 
 // REQ-4: exercise the root declaration as a package consumer.

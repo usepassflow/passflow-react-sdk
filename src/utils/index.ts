@@ -124,6 +124,7 @@ export {
   readLastSignInMethod,
   recordLastSignInMethod,
 } from './last-sign-in-method';
+export { logoAlt } from './logo-alt';
 export { isSafeTarget } from './safe-target';
 export {
   freshSignInSearch,

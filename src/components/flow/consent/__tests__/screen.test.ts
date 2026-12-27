@@ -64,7 +64,7 @@ describe('getConsentLoginScreenProps', () => {
       consent({
         status: 'invalid',
         info: null,
-        error: { message: 'Consent request unavailable', description: 'Return to the application and try again.' },
+        error: { message: 'Consent request unavailable', description: 'Return to the service and try again.' },
       }),
     );
 
@@ -72,7 +72,7 @@ describe('getConsentLoginScreenProps', () => {
     expect(screen?.state).toMatchObject({
       kind: 'general-error',
       message: 'Consent request unavailable',
-      detail: 'Return to the application and try again.',
+      detail: 'Return to the service and try again.',
       actionLabel: 'Back to login',
     });
     if (screen?.state.kind !== 'general-error') throw new Error('expected general-error');
@@ -94,10 +94,10 @@ describe('getConsentLoginScreenProps', () => {
     expect(screen?.state).toMatchObject({ kind: 'status', tone: 'success', testId: 'consent-redirecting' });
   });
 
-  it('names a generic application when the app has no name yet', () => {
+  it('says the service when the app has no name yet', () => {
     const screen = getConsentLoginScreenProps(consent({ status: 'redirecting', info: null }));
 
-    expect(screen?.chrome.subtitle).toBe('Returning you to the application.');
+    expect(screen?.chrome.subtitle).toBe('Returning you to the service.');
   });
 
   it('puts the app name and logo in the chrome so the screen reads as THIS app asking', () => {
@@ -105,6 +105,7 @@ describe('getConsentLoginScreenProps', () => {
 
     expect(screen.chrome).toMatchObject({
       title: 'Allow Acme Notes to access your account?',
+      subtitle: 'Choose what this service may use, then allow or deny.',
       customLogo: 'https://acme.test/logo.png',
       customLogoAlt: 'Acme Notes logo',
     });

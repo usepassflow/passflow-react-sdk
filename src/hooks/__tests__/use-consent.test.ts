@@ -73,7 +73,10 @@ describe('useConsent', () => {
       const { result } = renderHook(() => useConsent());
 
       await waitFor(() => expect(result.current.status).toBe('invalid'));
-      expect(result.current.error?.message).toBe('Invalid consent link');
+      expect(result.current.error).toEqual({
+        message: 'Invalid consent link',
+        description: 'This consent link is missing required information. Please return to the service and try again.',
+      });
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -146,7 +149,9 @@ describe('useConsent', () => {
 
       await waitFor(() => expect(result.current.status).toBe('invalid'));
       expect(result.current.error?.message).toBe('Something went wrong');
-      expect(result.current.error?.description).toContain('We could not load this consent request');
+      expect(result.current.error?.description).toBe(
+        'We could not load this consent request. Please return to the service and try again.',
+      );
     });
 
     it('reports a network failure as a connection error', async () => {

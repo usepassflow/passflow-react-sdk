@@ -64,6 +64,6 @@ const BankLockRequestPageScreen: FC<BankLockRequestPageProps> = (props) =>
  * second factor asks for it in the provider's step-up prompt.
  *
  * It draws the whole page. To show the change inside a page of your own, use `BankLockRequestView` with
- * `useBankLockRequest`.
+ * `useBankLockRequest` and `bankLockRequestScreen`.
  */
 export const BankLockRequestPage = withHydration(BankLockRequestPageScreen);

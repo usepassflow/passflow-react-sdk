@@ -2,6 +2,7 @@ import type { LoginWebAppTheme } from '@passflow/core';
 import { useContext } from 'react';
 import type { LoginScreenChrome } from '@/components/ui/login-screen';
 import { PassflowContext } from '@/context';
+import { logoAlt } from '@/utils/logo-alt';
 
 export type LoginAppChrome = Pick<LoginScreenChrome, 'customCss' | 'customLogo' | 'customLogoAlt' | 'removeBranding'>;
 
@@ -26,7 +27,7 @@ export const useLoginChrome = (): LoginAppChrome => {
   return {
     customCss: style?.custom_css,
     customLogo: style?.logo_url,
-    customLogoAlt: `${theme?.application_name ?? 'Application'} logo`,
+    customLogoAlt: logoAlt(theme?.application_name),
     removeBranding: theme?.remove_passflow_logo,
   };
 };

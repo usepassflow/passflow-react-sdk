@@ -16,6 +16,7 @@ import {
 export type BankLockKeysScreenInput = {
   /** The user's keys as the server sent them. */
   keys: readonly BankLockKey[];
+  /** While the step-up dialog is open during `adding`, pass `{ kind: 'loading' }`: no key is asked for yet. */
   phase: BankLockKeysPhase;
   /** Where the held change is; without it the view has no link back. */
   backHref?: string;

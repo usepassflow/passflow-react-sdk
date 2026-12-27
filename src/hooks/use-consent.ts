@@ -167,7 +167,7 @@ export const useConsent = (): UseConsentProps => {
       setStatus('invalid');
       setError({
         message: 'Invalid consent link',
-        description: 'This consent link is missing required information. Please return to the application and try again.',
+        description: 'This consent link is missing required information. Please return to the service and try again.',
       });
       return;
     }
@@ -189,8 +189,7 @@ export const useConsent = (): UseConsentProps => {
           setError({
             message: res.status >= 500 ? 'Something went wrong' : 'Consent request unavailable',
             description:
-              body.error_description ||
-              'We could not load this consent request. Please return to the application and try again.',
+              body.error_description || 'We could not load this consent request. Please return to the service and try again.',
           });
           return;
         }

@@ -58,7 +58,7 @@ type Story = StoryObj<typeof meta>;
 const story = (client: Partial<LoginConsentState>, appName = 'Acme Notes'): LoginScreenProps => ({
   chrome: {
     title: `Allow ${appName} to access your account?`,
-    subtitle: 'Choose what this application may use, then allow or deny.',
+    subtitle: 'Choose what this service may use, then allow or deny.',
   },
   state: {
     kind: 'consent',
