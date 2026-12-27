@@ -17,6 +17,7 @@ import { defaultInvitationUrl, invitationLinkOf, type TenantMembersScreenInput, 
 const members = (overrides: Partial<UseTenantMembersResult> = {}): UseTenantMembersResult => ({
   tenant: tenantFixture(),
   invitations: [invitationFixture()],
+  hasMoreInvitations: false,
   phase: { kind: 'ready' },
   reload: vi.fn(),
   invite: vi.fn(),
@@ -48,13 +49,20 @@ const asAdmin = tenantFixture({
 });
 
 describe('the members screen', () => {
-  it('lists the root group first, then the people who are only in other groups', () => {
-    expect(list(screen()).members.map(({ name, detail }) => [name, detail])).toEqual([
+  it('lists your own row first, then everyone by the shown name, whatever order the server sends', () => {
+    const rows = [
       ['Olga Owner', `${owner.email} · owner · You`],
       ['Grace Hopper', `${grace.email} · admin`],
-      [sam.email, 'user, editor'],
       [guest.email, 'In other groups only'],
-    ]);
+      [sam.email, 'user, editor'],
+    ];
+    for (const inRoot of [
+      [owner, grace, sam],
+      [sam, grace, owner],
+    ]) {
+      const tenant = tenantFixture({ users_in_groups: { 'group-sales': [guest, sam], [rootGroupId]: inRoot } });
+      expect(list(screen({ tenant })).members.map(({ name, detail }) => [name, detail])).toEqual(rows);
+    }
   });
 
   it('names a member by the first of name, username, email, phone and id', () => {
@@ -78,10 +86,14 @@ describe('the members screen', () => {
     expect(list(screen()).invite.roles).toEqual(['owner', 'admin', 'user']);
   });
 
-  it('preselects the role user, else the first that is not owner', () => {
-    expect(list(screen()).invite.role).toBe('user');
-    const roles = ['owner', 'editor', 'admin'].map((name) => ({ id: name, tenant_id: 't', name }));
-    expect(list(screen({ tenant: tenantFixture({ roles }) })).invite.role).toBe('editor');
+  it('preselects the role user, else guest, else none', () => {
+    const preselected = (...names: string[]) => {
+      const roles = names.map((name) => ({ id: name, tenant_id: 't', name }));
+      return list(screen({ tenant: tenantFixture({ roles }) })).invite;
+    };
+    expect(preselected('owner', 'admin', 'guest', 'user').role).toBe('user');
+    expect(preselected('owner', 'admin', 'guest').role).toBe('guest');
+    expect(preselected('owner', 'admin', 'editor')).toMatchObject({ role: '', rolePlaceholder: 'Choose a role' });
     expect(list(screen({ tenant: tenantFixture({ roles: undefined }) })).invite).toMatchObject({ roles: [], role: '' });
   });
 
@@ -95,10 +107,20 @@ describe('the members screen', () => {
     expect(list(state).invitations[1]?.detail).toMatch(/^admin · Expires .*2026/);
   });
 
-  it('says when there are no open invitations, and when only the first 100 are shown', () => {
+  it('leaves out what the server refuses an admin on an invitation for an owner', () => {
+    const invitations = [invitationFixture({ role: 'owner' })];
+    expect(actions(screen({ tenant: asAdmin, invitations }), 'new@example.test')).toEqual(['Cancel']);
+    expect(actions(screen({ invitations }), 'new@example.test')).toEqual(['Resend', 'Get link', 'Cancel']);
+  });
+
+  it('says which invitations the list leaves out', () => {
     expect(list(screen({ invitations: [] }))).toMatchObject({ invitationsTitle: 'No open invitations', invitationsNote: null });
+    const newest =
+      'Only the newest invitation for each email and the newest link are shown. Older ones work until they expire.';
+    expect(list(screen()).invitationsNote).toBe(newest);
     const hundred = Array.from({ length: 100 }, (_, index) => invitationFixture({ id: `invite-${index}` }));
-    expect(list(screen({ invitations: hundred })).invitationsNote).toBe('Showing the first 100 invitations.');
+    expect(list(screen({ invitations: hundred })).invitationsNote).toBe(newest);
+    expect(list(screen({ hasMoreInvitations: true })).invitationsNote).toBe(`${newest} There are more than this list shows.`);
   });
 
   it.each<[TenantMembersPhase, object]>([
@@ -184,22 +206,21 @@ describe('the members screen', () => {
     expect(resending.invitations[0]?.actions.map(({ busy }) => Boolean(busy))).toEqual([true, false, false]);
   });
 
-  it('shows the invitation link, and how the copy went for that link only', () => {
-    const phase: TenantMembersPhase = {
-      kind: 'ready',
-      done: { kind: 'link', answer: { link: 'https://auth.test/i?invite_token=a' } },
-    };
+  it('shows the invitation link, and how the copy went for that answer only', () => {
+    const answer = { link: 'https://auth.test/i?invite_token=a' };
+    const phase: TenantMembersPhase = { kind: 'ready', done: { kind: 'link', answer } };
     const invitationUrl = 'https://app.test/invitation';
     const link = 'https://app.test/invitation?invite_token=a';
     const shown = (copyResult: TenantMembersScreenInput['copyResult']) =>
       list(inPhase(phase, { invitationUrl, copyResult })).link;
     expect(shown(null)).toMatchObject({ url: link, message: 'Copy this link and send it to the person.', status: null });
-    expect(shown({ link, ok: true })).toMatchObject({ status: 'Copied.', failed: false });
-    expect(shown({ link, ok: false })).toMatchObject({
+    expect(shown({ answer, ok: true })).toMatchObject({ status: 'Copied.', failed: false });
+    expect(shown({ answer, ok: false })).toMatchObject({
       status: "We couldn't copy the link. Select it and copy it.",
       failed: true,
     });
-    expect(shown({ link: 'https://other.test', ok: true })).toMatchObject({ status: null });
+    // The same link asked for again is not copied yet.
+    expect(shown({ answer: { ...answer }, ok: true })).toMatchObject({ status: null });
   });
 });
 
@@ -215,6 +236,24 @@ describe('the invitation link', () => {
     ['the token in the link', { link: server }],
   ])("opens the app's address with %s", (_, answer) => {
     expect(invitationLinkOf(answer, 'https://app.test/invitation')).toBe('https://app.test/invitation?invite_token=a%2Bb');
+  });
+
+  it.each([
+    ['a query', 'https://app.test/invitation?org=7', 'https://app.test/invitation?org=7&invite_token=a%2Bb'],
+    ['a fragment', 'https://app.test/invitation#top', 'https://app.test/invitation?invite_token=a%2Bb#top'],
+    ['a hash route', 'https://app.test/#/invitation', 'https://app.test/#/invitation?invite_token=a%2Bb'],
+    [
+      'a query and a hash route with its own query',
+      'https://app.test/?org=7#/invitation?lang=en',
+      'https://app.test/?org=7#/invitation?lang=en&invite_token=a%2Bb',
+    ],
+    [
+      'the prefix of the provider',
+      defaultInvitationUrl({ pathPrefix: '/app' }, 'https://app.test') ?? '',
+      'https://app.test/app/invitation?invite_token=a%2Bb',
+    ],
+  ])('keeps an address with %s working', (_, address, expected) => {
+    expect(invitationLinkOf({ link: server, token: 'a+b' }, address)).toBe(expected);
   });
 
   it('stays as it is when it carries no token', () => {

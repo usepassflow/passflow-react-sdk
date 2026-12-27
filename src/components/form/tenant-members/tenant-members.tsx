@@ -6,7 +6,7 @@ import { useTenantMembers } from '@/hooks/use-tenant-members';
 import { useUser } from '@/hooks/use-user';
 import { copyToClipboard } from '@/utils/copy-to-clipboard';
 import { PageFrame, useSettingsSettled } from '../page-frame';
-import { tenantMembersLoadingMessage, tenantMembersTitle } from './labels';
+import { tenantMembersLoadingMessage, tenantMembersTitle, tenantMembersWords } from './labels';
 import { defaultInvitationUrl, type TenantMembersScreenInput, tenantMembersScreen } from './screen';
 
 export type TenantMembersProps = {
@@ -15,7 +15,8 @@ export type TenantMembersProps = {
   /** The heading. Defaults to "Members". */
   title?: string;
   /**
-   * The full address of your app's invitation page, without a query. A copied link opens it with `?invite_token=`.
+   * The full address of your app's invitation page. A copied link opens it with `invite_token` in the query, or in the
+   * query inside the hash when the address has a hash route (`#/invitation`).
    * Defaults to the provider's own invitation screen where the provider shows the sign-in screens
    * (`signInRequired`), else to the link the server gives.
    */
@@ -24,9 +25,14 @@ export type TenantMembersProps = {
 
 type CardProps = TenantMembersProps & { framed?: boolean };
 
-const Members: FC<CardProps> = ({ tenantId, title = tenantMembersTitle, invitationUrl, framed }) => {
+const Members: FC<CardProps & { userId: string | undefined }> = ({
+  tenantId,
+  title = tenantMembersTitle,
+  invitationUrl,
+  framed,
+  userId,
+}) => {
   const members = useTenantMembers(tenantId);
-  const { id: userId } = useUser();
   const { gate } = useContext(NavigationContext);
   const [copyResult, setCopyResult] = useState<TenantMembersScreenInput['copyResult']>(null);
 
@@ -39,15 +45,30 @@ const Members: FC<CardProps> = ({ tenantId, title = tenantMembersTitle, invitati
         userId,
         invitationUrl: invitationUrl ?? defaultInvitationUrl(gate, window.location.origin),
         copyResult,
-        onCopy: (link) => void copyToClipboard(link).then((ok) => setCopyResult({ link, ok })),
+        onCopy: (link, answer) => void copyToClipboard(link).then((ok) => setCopyResult({ answer, ok })),
       })}
     />
   );
 };
 
-const Card: FC<CardProps> = (props) =>
-  useSettingsSettled() ? (
-    <Members key={props.tenantId} {...props} />
+const Card: FC<CardProps> = (props) => {
+  const { id: userId } = useUser();
+  const isSettled = useSettingsSettled();
+  const [hadUser, setHadUser] = useState(false);
+  if (userId && !hadUser) setHadUser(true);
+  if (!userId && hadUser) {
+    // Signed out: nothing of that user stays, and the server is not asked for nobody.
+    return (
+      <TenantMembersView
+        framed={props.framed}
+        title={props.title ?? tenantMembersTitle}
+        state={{ kind: 'failed', message: tenantMembersWords.refused }}
+      />
+    );
+  }
+  // Another user starts from nothing: the lists and a shown link belong to the one before.
+  return isSettled ? (
+    <Members key={`${userId}:${props.tenantId}`} {...props} userId={userId} />
   ) : (
     <TenantMembersView
       framed={props.framed}
@@ -55,6 +76,7 @@ const Card: FC<CardProps> = (props) =>
       state={{ kind: 'loading', message: tenantMembersLoadingMessage }}
     />
   );
+};
 
 /**
  * The members of one tenant and its open invitations: invite someone by email or with a link, change a role, remove a

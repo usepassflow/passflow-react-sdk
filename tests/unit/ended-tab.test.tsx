@@ -76,12 +76,14 @@ const answer =
   (_, { net }) =>
     net.routes.set(path, reply);
 /** The button is not there once the session has ended. */
-const clickIfShown =
-  (name: RegExp): Step =>
-  () => {
-    const button = screen.queryByRole('button', { name });
-    if (button) fireEvent.click(button);
-  };
+const clickIfShown = (name: RegExp): Step =>
+  Object.assign(
+    () => {
+      const button = screen.queryByRole('button', { name });
+      if (button) fireEvent.click(button);
+    },
+    { ready: click(name).ready },
+  );
 const allowNotifications: Step = (_, { push }) => push.allow();
 const remount: Step[] = [(_, { show }) => show(false), (_, { show }) => show(true)];
 
@@ -108,17 +110,17 @@ const Elevate = () => {
 
 const manageMembers: Record<string, Step[]> = {
   mount: [],
-  'invite by email': [type('n@example.test'), click('Invite')],
-  'invite with a link': [click('Invite')],
-  resend: [click(/^Resend/)],
-  'get the link': [click(/^Get link/)],
-  'cancel an invitation': [click(/^Cancel/), click('Cancel invitation')],
+  'invite by email': [type('n@example.test'), clickIfShown(/^Invite$/)],
+  'invite with a link': [clickIfShown(/^Invite$/)],
+  resend: [clickIfShown(/^Resend/)],
+  'get the link': [clickIfShown(/^Get link/)],
+  'cancel an invitation': [click(/^Cancel/), clickIfShown(/^Cancel invitation$/)],
   'change a role': [
     click(/^Change role Grace/),
     onLast('combobox', 'Role', (field) => fireEvent.change(field, { target: { value: 'user' } })),
-    click('Change role'),
+    clickIfShown(/^Change role$/),
   ],
-  'remove a member': [click(/^Remove Grace/), click('Remove')],
+  'remove a member': [click(/^Remove Grace/), clickIfShown(/^Remove$/)],
 };
 
 const signedIn = {

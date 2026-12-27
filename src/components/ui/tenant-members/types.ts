@@ -38,7 +38,7 @@ export type TenantMembersViewState =
       /** The heading over the invitations. It also says when there are none. */
       invitationsTitle: string;
       invitations: readonly TenantMembersRow[];
-      /** Under the invitations, e.g. that more exist than are shown. */
+      /** Under the invitations, e.g. which ones the list leaves out. */
       invitationsNote: string | null;
       invite: {
         title: string;
@@ -48,8 +48,10 @@ export type TenantMembersViewState =
         roleLabel: string;
         /** The roles on offer; with none there is no role field. */
         roles: readonly string[];
-        /** The preselected role. */
+        /** The preselected role. Empty: inviting waits for a choice. */
         role: string;
+        /** The role field's text while no role is chosen. */
+        rolePlaceholder: string;
         submitLabel: string;
         busy: boolean;
         onSubmit: (email: string, role: string) => void;

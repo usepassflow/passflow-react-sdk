@@ -849,17 +849,17 @@ Both take the same props:
 | --- | --- | --- | --- |
 | `tenantId` | `string` | required | The tenant whose members are shown. |
 | `title` | `string?` | `"Members"` | The heading. With several on one page, give each its own. |
-| `invitationUrl` | `string?` | see below | The full address of your app's invitation page, without a query. A copied link opens it with `?invite_token=`. |
+| `invitationUrl` | `string?` | see below | The full address of your app's invitation page. A copied link opens it with `invite_token` added to the query. An address with a hash route (`#/invitation`) gets it inside the hash. |
 
 **The copied link.** Without `invitationUrl`, a copied link opens the provider's own `<pathPrefix>/invitation` screen when the provider shows the sign-in screens (`signInRequired`). Otherwise it is the link the server gives.
 
 **The emailed link.** An emailed invitation opens the address the server is set to: the hosted login page, or the app's **Invitation URL** in the admin panel. Neither prop changes it.
 
-**Roles.** A new role replaces all roles the member has in the tenant's root group, and signs the member out. Only an owner can act on an owner or give that role.
+**Roles.** A new role replaces all roles the member has in the tenant's root group, and signs the member out. Only an owner can act on an owner or give that role. The invite form starts with the role `user`, else `guest`. In a tenant with neither, a role has to be picked first.
 
-**Limits.** Groups are not managed here: a member who is only in other groups is listed and can be removed. The first 100 open invitations are shown. When the tenant has a [bank lock](#bank-lock), a change can wait for approval, and the page says so.
+**Limits.** Groups are not managed here: a member who is only in other groups is listed and can be removed. Of the open invitations only the newest for each email and the newest link are shown, 100 at most. Older ones cannot be seen or cancelled here, and they work until they expire. When the tenant has a [bank lock](#bank-lock), a change can wait for approval, and the page says so.
 
-For your own UI, `useTenantMembers(tenantId)` returns `tenant`, `invitations`, `phase` and the actions `reload`, `invite`, `resend`, `getLink`, `askChangeRole`, `changeRole`, `askRemove`, `askCancel`, `confirm` and `back`. An action's result is in `phase`: `done` when it worked, `failure` with the server's text when it did not. `TenantMembersView` draws the card from a typed `state`.
+For your own UI, `useTenantMembers(tenantId)` returns `tenant`, `invitations`, `hasMoreInvitations`, `phase` and the actions `reload`, `invite`, `resend`, `getLink`, `askChangeRole`, `changeRole`, `askRemove`, `askCancel`, `confirm` and `back`. An action's result is in `phase`: `done` when it worked, `failure` when it did not, with the server's text if the server refused it and `message: null` after any other failure. The hook does not follow a change of the signed-in user, so mount its component again then, for example with `key={useUser().id}`. `TenantMembersView` draws the card from a typed `state`.
 
 ### User recovery (admin consoles only)
 

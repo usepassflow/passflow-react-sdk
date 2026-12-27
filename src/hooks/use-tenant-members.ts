@@ -11,7 +11,7 @@ import { roleNamesOf, rootGroupIdOf, rootMembersOf } from '@/utils/tenant-member
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
-/** Why a call failed: the server's error id and its text for the user. Both are null when the server gave none. */
+/** Why a call failed: the error's id, and the server's text for the user. `message` is null when there is no such text. */
 export type TenantMembersFailure = { id: string | null; message: string | null };
 
 /** What the last action did. */
@@ -39,8 +39,13 @@ export type TenantMembersPhase =
 export type UseTenantMembersResult = {
   /** The tenant with its groups, members and roles, as the server sent it; null until it is read. */
   tenant: PassflowTenantResponse | null;
-  /** The first 100 open invitations. */
+  /**
+   * The open invitations, at most 100. Of several for one email, and of several without an email, the server sends only
+   * the newest; the older ones work until they expire.
+   */
   invitations: Invitation[];
+  /** The server has more to list than `invitations`. */
+  hasMoreInvitations: boolean;
   phase: TenantMembersPhase;
   /** Reads the lists again. */
   reload: () => void;
@@ -71,21 +76,24 @@ const REFUSED_ERROR_ID = 'error.storage.tenant.user.has.no.permission';
 
 const failureFrom = (error: unknown): TenantMembersFailure => {
   const id = serverErrorIdFrom(error);
-  return {
-    id: typeof id === 'string' ? id : null,
-    message: error instanceof PassflowError ? error.message : null,
-  };
+  // The text of a server fault is written for operators. Core gives an answer without an error body an id of its own.
+  const isRefusal =
+    error instanceof PassflowError && error.status >= 400 && error.status < 500 && !error.id.startsWith('error.http.');
+  return { id: typeof id === 'string' ? id : null, message: isRefusal ? error.message : null };
 };
 
 /**
  * The members and open invitations of one tenant, and the actions on them. The server decides who may do what: a
- * refused action leaves the lists and puts the server's text in `phase.failure`. Every action that succeeds reads the
- * lists again.
+ * refused action puts the server's text in `phase.failure`. Every action reads the lists again, also a failed one: the
+ * server may have changed something before it failed.
+ *
+ * The lists belong to the user who was signed in when they were read. Mount the component again when that user changes.
  */
 export const useTenantMembers = (tenantId: string): UseTenantMembersResult => {
   const passflow = usePassflow();
   const [tenant, setTenant] = useState<PassflowTenantResponse | null>(null);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [hasMoreInvitations, setHasMoreInvitations] = useState(false);
   const [phase, setPhase] = useState<TenantMembersPhase>({ kind: 'loading' });
 
   // The visit whose answers still count. Another tenant or an unmount starts or ends one, and late answers are dropped.
@@ -103,6 +111,7 @@ export const useTenantMembers = (tenantId: string): UseTenantMembersResult => {
         setTenant(details);
         // The server can answer null for an empty list.
         setInvitations(open.invites ?? []);
+        setHasMoreInvitations(Boolean(open.nextPageSkip));
         setPhase(next);
       } catch (error) {
         if (visit.current !== current) return;
@@ -134,7 +143,7 @@ export const useTenantMembers = (tenantId: string): UseTenantMembersResult => {
       if (visit.current !== current) return;
       await read({ kind: 'ready', done: isBankLockHeld(answer) ? { kind: 'held' } : done(answer) });
     } catch (error) {
-      if (visit.current === current) setPhase({ kind: 'ready', failure: failureFrom(error) });
+      if (visit.current === current) await read({ kind: 'ready', failure: failureFrom(error) });
     }
   };
 
@@ -199,6 +208,7 @@ export const useTenantMembers = (tenantId: string): UseTenantMembersResult => {
   return {
     tenant,
     invitations,
+    hasMoreInvitations,
     phase,
     reload,
     invite,

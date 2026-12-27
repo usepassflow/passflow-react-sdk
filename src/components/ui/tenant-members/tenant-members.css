@@ -35,16 +35,6 @@
   font-weight: var(--passflow-bold);
 }
 
-/* The library centres its messages. Here they start where the form and the lists do. */
-.passflow-tenant-members .passflow-login-screen-note {
-  text-align: start;
-}
-
-.passflow-tenant-members .passflow-form-error {
-  justify-content: flex-start;
-  margin-top: 0;
-}
-
 .passflow-tenant-members__loading {
   display: flex;
   flex-direction: column;
@@ -80,9 +70,10 @@
   width: 100%;
 }
 
-/* Nothing to tell: the empty box must not double the gap. */
-.passflow-tenant-members__part:empty {
-  display: none;
+/* Nothing to tell: the empty box must not double the gap. It is not hidden, because its status waits for a text. */
+.passflow-tenant-members__part--empty {
+  position: absolute;
+  width: 0;
 }
 
 .passflow-tenant-members__subtitle,

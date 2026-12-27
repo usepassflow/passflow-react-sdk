@@ -23,6 +23,8 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 const membersList = (page: Page) => region(page).getByRole('list', { name: 'Members' });
 const openList = (page: Page) => region(page).getByRole('list', { name: 'Open invitations' });
 const row = (page: Page, id: string) => region(page).getByTestId(`tenant-members-row-${id}`);
+/** The link's copy result has a status of its own, beside that of the last action. */
+const status = (page: Page, text: string) => region(page).getByRole('status').filter({ hasText: text });
 const press = (page: Page, name: RegExp | string) => region(page).getByRole('button', { name }).click();
 
 /** The server's refusal, with the text it sends. */
@@ -96,11 +98,22 @@ test.describe('with the clipboard', () => {
     const copy = region(page).getByRole('button', { name: 'Copy link' });
     await expect(copy).toBeFocused();
     await copy.click();
-    await expect(region(page).getByRole('status')).toHaveText('Copied.');
+    await expect(status(page, 'Copied.')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(serverLink('token-2'));
     expect(server.writes).toEqual([
       { route: 'POST /user/invite', body: { tenant: tenantId, role: 'user', send_to_email: false } },
     ]);
+  });
+
+  test('the same link asked for again does not claim to be copied', async ({ page }) => {
+    await tenantServer(page);
+    await page.goto(membersUrl);
+    await press(page, /^Get link new@example.test/);
+    await press(page, 'Copy link');
+    await expect(status(page, 'Copied.')).toBeVisible();
+    await press(page, /^Get link new@example.test/);
+    await expect(region(page).getByRole('button', { name: 'Copy link' })).toBeEnabled();
+    await expect(status(page, 'Copied.')).toHaveCount(0);
   });
 });
 
@@ -123,7 +136,7 @@ test('a refused clipboard leaves the link to select', async ({ page }) => {
   await page.goto(membersUrl);
   await press(page, 'Invite');
   await press(page, 'Copy link');
-  await expect(region(page).getByRole('status')).toHaveText("We couldn't copy the link. Select it and copy it.");
+  await expect(status(page, "We couldn't copy the link. Select it and copy it.")).toBeVisible();
   await expect(region(page).getByTestId('tenant-members-link')).toHaveText(serverLink('token-2'));
 });
 
@@ -252,10 +265,83 @@ test('a failed read offers another try', async ({ page }) => {
     },
   });
   await page.goto(membersUrl);
-  await expect(region(page).getByRole('alert')).toHaveText('The storage is down.');
+  await expect(region(page).getByRole('alert')).toHaveText("We couldn't load the members.");
   fails = false;
   await press(page, 'Try again');
   await expect(membersList(page).getByRole('listitem')).toHaveCount(4);
+  // The pressed button is gone, and the keyboard goes on from here.
+  await expect(region(page)).toBeFocused();
+});
+
+test('an invitation that was saved although its email failed is in the list', async ({ page }) => {
+  let saved = false;
+  await tenantServer(page, {
+    answers: {
+      'POST /user/invite': async () => {
+        saved = true;
+        return refusedWith(500, 'error.email', 'dial tcp mail.internal:25: refused');
+      },
+      [`GET /user/tenant/${tenantId}/invitations`]: async () => ({
+        json: { invites: saved ? [invitationFixture({ email: 'ada@example.test' })] : [] },
+      }),
+    },
+  });
+  await page.goto(membersUrl);
+  await region(page).getByRole('textbox', { name: 'Email (optional)' }).fill('ada@example.test');
+  await press(page, 'Invite');
+  await expect(region(page).getByRole('alert')).toHaveText('Something went wrong. Try again.');
+  await expect(openList(page)).toContainText('ada@example.test');
+});
+
+test('the list of invitations says that older ones are not in it', async ({ page }) => {
+  await tenantServer(page);
+  await page.goto(membersUrl);
+  await expect(
+    region(page).getByText(
+      'Only the newest invitation for each email and the newest link are shown. Older ones work until they expire.',
+    ),
+  ).toBeVisible();
+});
+
+test('without the roles user and guest nobody is invited before a role is picked', async ({ page }) => {
+  const roles = ['owner', 'admin', 'editor'].map((name) => ({ id: `role-${name}`, tenant_id: tenantId, name }));
+  const server = await tenantServer(page, { tenants: [tenantFixture({ roles })] });
+  await page.goto(membersUrl);
+  const role = region(page).getByRole('combobox', { name: 'Role' });
+  const invite = region(page).getByRole('button', { name: 'Invite' });
+  await expect(role).toHaveValue('');
+  await expect(invite).toBeDisabled();
+  await region(page).getByRole('textbox', { name: 'Email (optional)' }).press('Enter');
+  expect(server.writes).toEqual([]);
+  await role.selectOption('editor');
+  await invite.click();
+  await expect(region(page).getByRole('button', { name: 'Copy link' })).toBeVisible();
+  // The next one waits for a role again.
+  await expect(role).toHaveValue('');
+  expect(server.writes.map(({ body }) => body)).toEqual([{ tenant: tenantId, role: 'editor', send_to_email: false }]);
+});
+
+test('a question about a member keeps the invitation typed so far', async ({ page }) => {
+  await tenantServer(page);
+  await page.goto(membersUrl);
+  await region(page).getByRole('textbox', { name: 'Email (optional)' }).fill('ada@example.test');
+  await region(page).getByRole('combobox', { name: 'Role' }).selectOption('admin');
+  await press(page, /^Remove Grace Hopper/);
+  await press(page, 'Back');
+  await expect(region(page).getByRole('textbox', { name: 'Email (optional)' })).toHaveValue('ada@example.test');
+  await expect(region(page).getByRole('combobox', { name: 'Role' })).toHaveValue('admin');
+});
+
+// Some screen readers stay silent about a status that arrives with its text.
+test('the result of a confirmed action is written into a status that was there before', async ({ page }) => {
+  await tenantServer(page);
+  await page.goto(membersUrl);
+  await press(page, /^Remove Grace Hopper/);
+  await region(page)
+    .getByRole('status')
+    .evaluate((element) => element.setAttribute('data-was-there', ''));
+  await region(page).getByRole('group').getByRole('button', { name: 'Remove' }).click();
+  await expect(region(page).locator('[data-was-there]')).toHaveText('Member removed.');
 });
 
 test('an admin who is no owner gets no control on an owner and cannot give that role', async ({ page }) => {

@@ -50,6 +50,9 @@ const invitations = (busy: 'resend' | 'link' | null = null): readonly TenantMemb
   },
 ];
 
+const NEWEST_ONLY =
+  'Only the newest invitation for each email and the newest link are shown. Older ones work until they expire.';
+
 const invite: MembersState['invite'] = {
   title: 'Invite someone',
   emailLabel: 'Email (optional)',
@@ -57,6 +60,7 @@ const invite: MembersState['invite'] = {
   roleLabel: 'Role',
   roles: ['owner', 'admin', 'user'],
   role: 'user',
+  rolePlaceholder: 'Choose a role',
   submitLabel: 'Invite',
   busy: false,
   onSubmit: onInvite,
@@ -71,7 +75,7 @@ const lists = (overrides: Partial<MembersState> = {}): TenantMembersViewProps =>
     members,
     invitationsTitle: 'Open invitations',
     invitations: invitations(),
-    invitationsNote: null,
+    invitationsNote: NEWEST_ONLY,
     invite,
     note: null,
     error: null,
@@ -212,7 +216,7 @@ export const List: Story = {
 
 /** Nobody is invited at the moment. */
 export const NoInvitations: Story = {
-  args: lists({ invitationsTitle: 'No open invitations', invitations: [] }),
+  args: lists({ invitationsTitle: 'No open invitations', invitations: [], invitationsNote: null }),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'members');
     await expect(canvas.getByRole('heading', { level: 3, name: 'No open invitations' })).toBeVisible();
@@ -221,11 +225,21 @@ export const NoInvitations: Story = {
 };
 
 /** More invitations are open than the list shows. */
-export const FirstInvitationsOnly: Story = {
-  args: lists({ invitationsNote: 'Showing the first 100 invitations.' }),
+export const MoreInvitations: Story = {
+  args: lists({ invitationsNote: `${NEWEST_ONLY} There are more than this list shows.` }),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'members');
-    await expect(canvas.getByText('Showing the first 100 invitations.')).toBeVisible();
+    await expect(canvas.getByText(/There are more than this list shows\.$/)).toBeVisible();
+  },
+};
+
+/** The tenant has no role that is safe to preselect: inviting waits for a choice. */
+export const InviteWithoutRole: Story = {
+  args: lists({ invite: { ...invite, roles: ['owner', 'admin'], role: '' } }),
+  play: async ({ canvasElement }) => {
+    const canvas = await expectFrame(canvasElement, 'members');
+    await expect(canvas.getByRole('combobox', { name: 'Role' })).toHaveDisplayValue('Choose a role');
+    await expect(canvas.getByRole('button', { name: 'Invite' })).toBeDisabled();
   },
 };
 
@@ -279,7 +293,7 @@ export const LinkCopied: Story = {
   args: lists({ link: link('Copied.') }),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'members');
-    await expect(canvas.getByRole('status')).toHaveTextContent('Copied.');
+    await expect(canvas.getByText('Copied.')).toHaveRole('status');
   },
 };
 
@@ -288,7 +302,7 @@ export const LinkCopyFailed: Story = {
   args: lists({ link: link("We couldn't copy the link. Select it and copy it.", true) }),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'members');
-    await expect(canvas.getByRole('status')).toHaveTextContent("We couldn't copy the link. Select it and copy it.");
+    await expect(canvas.getByText("We couldn't copy the link. Select it and copy it.")).toHaveRole('status');
   },
 };
 

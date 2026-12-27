@@ -38,21 +38,28 @@ const RoleField: FC<{
   );
 };
 
-const Invite: FC<{ state: MembersState; heading: 'h2' | 'h3' }> = ({ state, heading: Heading }) => {
+/** What is typed into the invite form. A null `role` is the preselected one. */
+type InviteDraft = { email: string; role: string | null };
+const emptyDraft: InviteDraft = { email: '', role: null };
+
+const Invite: FC<{
+  state: MembersState;
+  heading: 'h2' | 'h3';
+  draft: InviteDraft;
+  onDraft: (draft: InviteDraft) => void;
+}> = ({ state, heading: Heading, draft, onDraft }) => {
   const { invite, busy, error } = state;
   const id = useId();
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState(invite.role);
+  const { email } = draft;
+  const role = draft.role ?? invite.role;
+  const waitsForRole = invite.roles.length > 0 && !role;
 
   // A sent invitation resets the form. After a refusal it stays, to correct it.
   const wasBusy = useRef(false);
   useEffect(() => {
-    if (wasBusy.current && !invite.busy && !error) {
-      setEmail('');
-      setRole(invite.role);
-    }
+    if (wasBusy.current && !invite.busy && !error) onDraft(emptyDraft);
     wasBusy.current = invite.busy;
-  }, [invite.busy, invite.role, error]);
+  }, [invite.busy, error, onDraft]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -80,13 +87,26 @@ const Invite: FC<{ state: MembersState; heading: 'h2' | 'h3' }> = ({ state, head
             aria-describedby={`${id}-hint`}
             readOnly={busy}
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => onDraft({ ...draft, email: event.target.value })}
           />
         </div>
         {invite.roles.length > 0 ? (
-          <RoleField label={invite.roleLabel} roles={invite.roles} value={role} disabled={busy} onChange={setRole} />
+          <RoleField
+            label={invite.roleLabel}
+            roles={invite.roles}
+            value={role}
+            placeholder={invite.rolePlaceholder}
+            disabled={busy}
+            onChange={(next) => onDraft({ ...draft, role: next })}
+          />
         ) : null}
-        <Button size='big' variant='primary' type='submit' loading={invite.busy} disabled={busy && !invite.busy}>
+        <Button
+          size='big'
+          variant='primary'
+          type='submit'
+          loading={invite.busy}
+          disabled={!invite.busy && (busy || waitsForRole)}
+        >
           {invite.submitLabel}
         </Button>
       </div>
@@ -159,11 +179,14 @@ const Rows: FC<{ rows: readonly TenantMembersRow[]; busy: boolean; labelledBy: s
   </ul>
 );
 
-const Members: FC<{ state: MembersState; heading: 'h2' | 'h3' }> = ({ state, heading: Heading }) => {
-  const { note, error, link } = state;
+/**
+ * The result of the last action. It stays mounted, empty, while a question is asked, so that the status is there before
+ * its text.
+ */
+const Result: FC<{ state: MembersState | null }> = ({ state }) => {
+  const { note = null, error = null, link = null, busy = false } = state ?? {};
   const linkUrl = link?.url;
-  const membersId = useId();
-  const invitationsId = useId();
+  const isEmpty = !note && !error && !link;
   const resultRef = useRef<HTMLDivElement>(null);
 
   // An action far down the list has its result up here. jsdom, where apps run their tests, cannot scroll.
@@ -172,13 +195,20 @@ const Members: FC<{ state: MembersState; heading: 'h2' | 'h3' }> = ({ state, hea
   }, [note, error, linkUrl]);
 
   return (
+    <div ref={resultRef} className={cn('passflow-tenant-members__part', { 'passflow-tenant-members__part--empty': isEmpty })}>
+      <LoginAlert tone='info' align='start' standing message={note} />
+      <LoginAlert align='start' message={error} />
+      {link ? <InvitationLink link={link} busy={busy} /> : null}
+    </div>
+  );
+};
+
+const Lists: FC<{ state: MembersState; heading: 'h2' | 'h3' }> = ({ state, heading: Heading }) => {
+  const membersId = useId();
+  const invitationsId = useId();
+
+  return (
     <>
-      <Invite state={state} heading={Heading} />
-      <div ref={resultRef} className='passflow-tenant-members__part'>
-        <LoginAlert tone='info' message={note} />
-        <LoginAlert message={error} />
-        {link ? <InvitationLink link={link} busy={state.busy} /> : null}
-      </div>
       <div className='passflow-tenant-members__part'>
         <Heading id={membersId} className='passflow-tenant-members__subtitle'>
           {state.membersTitle}
@@ -271,7 +301,7 @@ const Confirm: FC<{ state: ConfirmState }> = ({ state }) => {
   );
 };
 
-const Body: FC<{ state: TenantMembersViewState; framed: boolean }> = ({ state, framed }) => {
+const Body: FC<{ state: TenantMembersViewState; heading: 'h2' | 'h3' }> = ({ state, heading }) => {
   switch (state.kind) {
     case 'loading':
       return (
@@ -285,7 +315,7 @@ const Body: FC<{ state: TenantMembersViewState; framed: boolean }> = ({ state, f
     case 'failed':
       return (
         <div className='passflow-tenant-members__part'>
-          <LoginAlert message={state.message} />
+          <LoginAlert align='start' message={state.message} />
           {state.retry ? (
             <div className='passflow-tenant-members__answers'>
               <Button size='big' variant='primary' type='button' onClick={state.retry.onClick}>
@@ -296,7 +326,7 @@ const Body: FC<{ state: TenantMembersViewState; framed: boolean }> = ({ state, f
         </div>
       );
     case 'members':
-      return <Members state={state} heading={framed ? 'h2' : 'h3'} />;
+      return <Lists state={state} heading={heading} />;
     case 'role':
       return <RoleChoice state={state} />;
     case 'confirm':
@@ -316,11 +346,17 @@ const Body: FC<{ state: TenantMembersViewState; framed: boolean }> = ({ state, f
 export const TenantMembersView: FC<TenantMembersViewProps> = ({ state, title, framed = false, testId = 'tenant-members' }) => {
   const sectionRef = useRef<HTMLElement>(null);
 
-  // The button that had focus is gone with the question, so the keyboard goes on from the top of the lists.
-  const asked = useRef(false);
+  const [draft, setDraft] = useState(emptyDraft);
+  const members = state.kind === 'members' ? state : null;
+  const heading = framed ? 'h2' : 'h3';
+
+  // A pressed button can be gone with the state it stood in. The keyboard then goes on from the top of the card. After
+  // the first load nothing was pressed, so focus stays where it is.
+  const previous = useRef(state.kind);
   useEffect(() => {
-    if (asked.current && state.kind === 'members') sectionRef.current?.focus();
-    asked.current = state.kind === 'confirm' || state.kind === 'role';
+    const isLost = document.activeElement === document.body;
+    if (previous.current !== state.kind && previous.current !== 'loading' && isLost) sectionRef.current?.focus();
+    previous.current = state.kind;
   }, [state.kind]);
 
   return (
@@ -335,7 +371,9 @@ export const TenantMembersView: FC<TenantMembersViewProps> = ({ state, title, fr
       aria-label={title}
     >
       {framed ? null : <h2 className='passflow-tenant-members__title'>{title}</h2>}
-      <Body state={state} framed={framed} />
+      {members ? <Invite state={members} heading={heading} draft={draft} onDraft={setDraft} /> : null}
+      {state.kind === 'loading' || state.kind === 'failed' ? null : <Result state={members} />}
+      <Body state={state} heading={heading} />
     </section>
   );
 };

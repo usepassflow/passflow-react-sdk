@@ -28,7 +28,9 @@ export const tenantMembersWords = {
   chooseRole: 'Choose a role',
   openInvitations: 'Open invitations',
   noOpenInvitations: 'No open invitations',
-  firstInvitations: 'Showing the first 100 invitations.',
+  newestInvitations:
+    'Only the newest invitation for each email and the newest link are shown. Older ones work until they expire.',
+  moreInvitations: 'There are more than this list shows.',
   linkInvitation: 'Invitation link',
   resend: 'Resend',
   getLink: 'Get link',

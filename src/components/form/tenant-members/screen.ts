@@ -23,16 +23,15 @@ export type TenantMembersScreenInput = {
   userId: string | undefined;
   /** The app's own invitation page. Without it the server's link is shown as it is. */
   invitationUrl?: string;
-  /** How the last copy went, and of which link. */
-  copyResult: { link: string; ok: boolean } | null;
-  onCopy: (link: string) => void;
+  /** How the last copy went, and of which answer: the same link asked for again is a new answer, not copied yet. */
+  copyResult: { answer: InviteLinkResponse; ok: boolean } | null;
+  onCopy: (link: string, answer: InviteLinkResponse) => void;
 };
 
 /** The server lets only an owner act on an owner or give this role. */
 const OWNER = 'owner';
-/** What the server gives by itself to someone invited without a role. */
-const DEFAULT_ROLE = 'user';
-const INVITATIONS_SHOWN = 100;
+/** Safe to preselect, the first on offer. The server prefers the same two for someone invited without a role. */
+const DEFAULT_ROLES = ['user', 'guest'];
 
 /** The invitation page of the sign-in screens the provider shows, or nothing when it shows none. */
 export const defaultInvitationUrl = (
@@ -40,11 +39,21 @@ export const defaultInvitationUrl = (
   origin: string,
 ): string | undefined => gate && `${origin}${gate.pathPrefix}${routes.invitation.path}`;
 
+const withInviteToken = (address: string, token: string): string => {
+  const url = new URL(address, window.location.href);
+  // An app with a hash router reads the query inside the hash.
+  const [route = '', query] = url.hash.split('?');
+  const params = route.startsWith('#/') ? new URLSearchParams(query) : url.searchParams;
+  params.set('invite_token', token);
+  if (route.startsWith('#/')) url.hash = `${route}?${params}`;
+  return url.href;
+};
+
 /** The link to give the invited person: the token on the app's page, or the server's own link. */
 export const invitationLinkOf = ({ link, token }: InviteLinkResponse, invitationUrl?: string): string => {
   if (!invitationUrl) return link;
   const inviteToken = token || new URLSearchParams(link.split('?')[1]).get('invite_token');
-  return inviteToken ? `${invitationUrl}?invite_token=${encodeURIComponent(inviteToken)}` : link;
+  return inviteToken ? withInviteToken(invitationUrl, inviteToken) : link;
 };
 
 const nameOf = (member: PassflowUserWithRoles | undefined): string => {
@@ -95,10 +104,14 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
       .filter(({ id }) => !rootIds.has(id))
       .map((member) => [member.id, member]),
   );
-  const everyone = [...inRoot, ...elsewhere.values()];
+  // The server's order changes from answer to answer.
+  const everyone = [...inRoot, ...elsewhere.values()].sort(
+    (a, b) =>
+      Number(b.id === userId) - Number(a.id === userId) || nameOf(a).localeCompare(nameOf(b)) || a.id.localeCompare(b.id),
+  );
   const isOwner = roleNamesOf(inRoot.find(({ id }) => id === userId)).includes(OWNER);
   const roles = (tenant.roles ?? []).map(({ name }) => name).filter((role) => isOwner || role !== OWNER);
-  const defaultRole = roles.includes(DEFAULT_ROLE) ? DEFAULT_ROLE : (roles.find((role) => role !== OWNER) ?? '');
+  const defaultRole = DEFAULT_ROLES.find((role) => roles.includes(role)) ?? '';
 
   const answers = { cancelLabel: words.back, onConfirm: () => void members.confirm(), onCancel: members.back };
 
@@ -167,8 +180,9 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
     phase.kind === kind && phase.invitationId === id;
   const done = phase.kind === 'ready' ? phase.done : undefined;
   const failure = phase.kind === 'ready' ? phase.failure : undefined;
-  const link = done?.kind === 'link' ? invitationLinkOf(done.answer, invitationUrl) : null;
-  const copy = copyResult?.link === link ? copyResult : null;
+  const answer = done?.kind === 'link' ? done.answer : null;
+  const link = answer && invitationLinkOf(answer, invitationUrl);
+  const copy = copyResult?.answer === answer ? copyResult : null;
 
   return {
     kind: 'members',
@@ -181,24 +195,32 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
       name: email || words.linkInvitation,
       detail: detailLine([role, invitationExpiresLabel(expires_at)]),
       actions: [
-        ...(email ? [{ label: words.resend, busy: isRunning('resending', id), onClick: () => void members.resend(id) }] : []),
-        { label: words.getLink, busy: isRunning('getting_link', id), onClick: () => void members.getLink(id) },
+        ...(email && (isOwner || role !== OWNER)
+          ? [{ label: words.resend, busy: isRunning('resending', id), onClick: () => void members.resend(id) }]
+          : []),
+        ...(isOwner || role !== OWNER
+          ? [{ label: words.getLink, busy: isRunning('getting_link', id), onClick: () => void members.getLink(id) }]
+          : []),
         { label: words.cancel, onClick: () => members.askCancel(id) },
       ],
     })),
-    invitationsNote: invitations.length >= INVITATIONS_SHOWN ? words.firstInvitations : null,
+    invitationsNote:
+      invitations.length > 0
+        ? [words.newestInvitations, ...(members.hasMoreInvitations ? [words.moreInvitations] : [])].join(' ')
+        : null,
     invite: {
       ...words.invite,
       roleLabel: words.roleLabel,
       roles,
       role: defaultRole,
+      rolePlaceholder: words.chooseRole,
       busy: phase.kind === 'inviting',
       onSubmit: (email, role) => void members.invite(email, role || undefined),
     },
     note: done ? noteOf(done) : null,
     error: failure ? (failure.message ?? words.failed) : null,
     link:
-      link === null
+      answer === null || link === null
         ? null
         : {
             message: words.copyThisLink,
@@ -206,7 +228,7 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
             copyLabel: words.copyLink,
             status: copy && (copy.ok ? words.copied : words.copyFailed),
             failed: copy?.ok === false,
-            onCopy: () => input.onCopy(link),
+            onCopy: () => input.onCopy(link, answer),
           },
   };
 };

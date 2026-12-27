@@ -44,6 +44,12 @@ describe('useTenantMembers', () => {
     expect(invites.getInvitations.mock.calls).toEqual([[{ tenantID: tenantId, limit: 100 }]]);
   });
 
+  it('tells when the server has more invitations than it sent', async () => {
+    expect((await ready()).current.hasMoreInvitations).toBe(false);
+    invites.getInvitations.mockResolvedValue({ invites: [invitationFixture()], nextPageSkip: 'next' });
+    expect((await ready()).current.hasMoreInvitations).toBe(true);
+  });
+
   it('takes a null list of invitations for an empty one', async () => {
     invites.getInvitations.mockResolvedValue({ invites: null });
     expect((await ready()).current.invitations).toEqual([]);
@@ -75,10 +81,15 @@ describe('useTenantMembers', () => {
     await waitFor(() => expect(result.current.phase).toEqual({ kind: 'ready' }));
   });
 
-  it('shows no text of an error that is not from the server', async () => {
-    tenant.getTenantDetails.mockRejectedValue(new TypeError('x is undefined'));
+  it.each([
+    ['an error that is not from the server', new TypeError('x is undefined'), null],
+    ['a fault of the server', refusal('error.storage', 500), 'error.storage'],
+    ['an answer without an error body', refusal('error.http.404', 404), 'error.http.404'],
+    ['a request without an answer', refusal('error.service.unavailable', 0), 'error.service.unavailable'],
+  ])('gives no text for %s', async (_, error, id) => {
+    tenant.getTenantDetails.mockRejectedValue(error);
     const { result } = renderHook(() => useTenantMembers(tenantId));
-    await waitFor(() => expect(result.current.phase).toEqual({ kind: 'load_failed', failure: { id: null, message: null } }));
+    await waitFor(() => expect(result.current.phase).toEqual({ kind: 'load_failed', failure: { id, message: null } }));
   });
 
   it('drops the late answer for the tenant shown before', async () => {
@@ -219,10 +230,12 @@ describe('useTenantMembers', () => {
     expect(result.current.phase).toEqual({ kind: 'ready', done: { kind: 'held' } });
   });
 
-  it("keeps the lists and the server's text when an action is refused", async () => {
+  it("reads the lists again after a refused action and keeps the server's text", async () => {
     const result = await ready();
     tenant.deleteUserFromTenant.mockRejectedValue(refusal('error.last.owner', 400));
     act(() => result.current.askRemove('grace'));
+    // A failure does not mean that nothing changed: here the list has a new invitation.
+    invites.getInvitations.mockResolvedValue({ invites: [invitationFixture(), invitationFixture({ id: 'invite-2' })] });
 
     await act(() => result.current.confirm());
 
@@ -231,6 +244,6 @@ describe('useTenantMembers', () => {
       failure: { id: 'error.last.owner', message: 'Test refusal' },
     });
     expect(result.current.tenant?.tenant_name).toBe('Acme');
-    expect(tenant.getTenantDetails).toHaveBeenCalledTimes(1);
+    expect(result.current.invitations.map(({ id }) => id)).toEqual(['invite-1', 'invite-2']);
   });
 });
