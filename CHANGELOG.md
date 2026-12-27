@@ -2,13 +2,37 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.65.7] - 2026-12-27
+## [0.66.1] - 2026-12-27
 
 Needs the same `@passflow/core` and server as 0.65.0.
 
 ### Fixed
 
 - **The button on the screen for a sign-in request that is over works again after the browser's Back.** Before, "Return to <app name>" or "Start again" could stay disabled when the browser restored the page as it was left.
+
+## [0.66.0] - 2026-12-27
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Breaking
+
+- **`PushEnrolment`, `BankLockKeysPage` and `BankLockRequestPage` now draw the whole page,** as the login screens do: the app's logo, the title, a centred card and "Powered by Passflow". They take the full height of the window, have their own `<main>` and `<h1>`, and set the app's theme on the page. Give each a route of its own and remove any layout, `<main>` or heading around it. To keep the content inside a page of your own, use `PushEnrolmentView`, `BankLockKeysView` or `BankLockRequestView` with `usePushEnrolment`, `useBankLockKeys` or `useBankLockRequest`. The views look as before, but a view only draws the `state` you pass. The SDK does not export the mapping its own pages use, so your app writes it itself: from the `status` of `usePushEnrolment`, or the `phase` of `useBankLockKeys` and `useBankLockRequest`, to the view's `state`, with every text that state carries. The README has a complete example for `PushEnrolmentView`. On the server the three pages now render nothing and appear after hydration, as the login screens do.
+
+### Added
+
+- **`BankLockRequestPage` takes `keysHref`,** the address of your keys page. A user who signs without a bank-lock key gets the link "Add a bank-lock key".
+- **`BankLockKeysPage` takes `backHref`,** the address of the held change. The page then shows the link "Back to the request", also when the keys could not be loaded.
+- **A held invitation says who is invited and with which role,** in a row of its own.
+
+### Changed
+
+- **The closed sign-up page says "Registration is not possible in this app."** Before, it said "This app does not create new accounts."
+- **A code of fewer than six boxes under a label is as wide as six boxes.** A four-digit code fills the row, where it left a gap on the right.
+
+### Fixed
+
+- **The invitation page of the hosted login names the new account when another person signed in in the meantime.** Accept joins nobody and says "Your sign-in changed. Check the account before you accept." The next Accept joins the account it names. Before, the page asked to be opened again and did not say who was signed in.
+- **"Try again" on a status screen has the focus when it appears,** such as on "Sign-in stopped" of the device page, so Enter works at once.
 
 ## [0.65.6] - 2026-12-27
 

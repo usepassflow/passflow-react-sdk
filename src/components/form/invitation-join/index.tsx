@@ -18,7 +18,7 @@ import {
   withPromptLogin,
 } from '@/utils';
 import { isText } from '@/utils/is-text';
-import { accountOfIdToken, checkPerson, personChangedMessage } from '@/utils/same-person';
+import { accountOfIdToken, checkPerson, personChangedMessage, personSwitchedMessage } from '@/utils/same-person';
 
 export type TInvitationJoinFlow = {
   successAuthRedirect?: string;
@@ -46,11 +46,11 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   const parsedTokenCache = passflow.getParsedTokens();
   const leaveStep = useLeaveStep(signInPath);
 
-  // On a page that judges the hosted session: the first person this screen was shown to. The screen then stays, whatever
-  // the session does, and the join acts for that person only.
+  // On a page that judges the hosted session: the person this screen was shown to. The screen then stays, whatever the
+  // session does, and the join acts for that person only. Accept shows it to the new person when the session changed.
   const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
   const { isSessionLoading, sessionError, retrySession } = useAuth();
-  const [personCheck, setPersonCheck] = useState<'none' | 'checking' | 'changed'>('none');
+  const [personCheck, setPersonCheck] = useState<'none' | 'checking' | 'changed' | 'switched'>('none');
   const shownTo = useRef<string | undefined>(undefined);
   const session = passflow.hostedSession?.state;
   if (judgesSession && session?.status === 'signed-in') shownTo.current ??= session.session.sub;
@@ -107,6 +107,12 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     if (judgesSession && passflow.hostedSession) {
       setPersonCheck('checking');
       const person = await checkPerson(passflow.hostedSession, shownTo.current);
+      const now = passflow.hostedSession.state;
+      if (person === 'changed' && now.status === 'signed-in' && isText(now.session.account)) {
+        shownTo.current = now.session.sub;
+        setPersonCheck('switched');
+        return;
+      }
       setPersonCheck(person === 'changed' ? 'changed' : 'none');
       if (person !== 'same') return;
     }
@@ -169,6 +175,9 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     );
   }
 
+  const checkError =
+    personCheck === 'changed' ? personChangedMessage : personCheck === 'switched' ? personSwitchedMessage : undefined;
+
   return (
     <LoginScreen
       chrome={chrome}
@@ -179,7 +188,7 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
         personChanged: personCheck === 'changed',
         inviterName: inviterName || undefined,
         busy: isLoading || personCheck === 'checking',
-        error: personCheck === 'changed' ? personChangedMessage : isError ? error : null,
+        error: checkError ?? (isError ? error : null),
         testId: 'invitation-join',
         acceptTestId: 'invitation-accept',
         onAccept: () => void acceptInvitation(),

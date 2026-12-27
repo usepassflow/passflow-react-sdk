@@ -137,6 +137,7 @@ export const pushEnrolment: StoryGroup = {
     'device-limit-no-list',
     'error-retry',
     'error-no-retry',
+    'framed',
   ],
 };
 

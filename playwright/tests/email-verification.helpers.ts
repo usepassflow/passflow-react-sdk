@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect } from '../fixture';
+import { expect, test } from '../fixture';
 import appSettings from './responses/app-settings-default.json';
 
 export const appOrigin = 'http://localhost:5173';
@@ -57,7 +57,9 @@ export const codeInput = (page: Page) => page.getByRole('textbox', { name: promp
 export const expectSignedIn = async (page: Page, response: ReturnType<typeof tokens>) => {
   await expect(page).toHaveURL((url) =>
     url.origin === appOrigin && url.pathname === '/email-verification-complete');
-  await expect(page.getByRole('heading', { name: 'Authentication complete' })).toBeVisible();
+  // A use case ends on the demo's page with the SDK's signed-in screen, a spec on the plain page of these helpers.
+  const heading = test.info().project.name === 'usecases' ? "You're signed in" : 'Authentication complete';
+  await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
   // Existing invitation tests establish "access" as the browser session key. The app stores it before it leaves.
   expect(await page.evaluate(() => localStorage.getItem('access'))).toBe(response.access_token);
   expect(decodeURIComponent(page.url())).toContain(response.access_token);

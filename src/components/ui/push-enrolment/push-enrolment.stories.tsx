@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { pushEnrolmentErrors, pushEnrolmentMessages } from '@/push/messages/enrolment';
+import { LoginScreenShell } from '../login-screen/shell';
 import { type PushEnrolmentBrowser, PushEnrolmentView } from './push-enrolment';
 
 const onTurnOn = fn();
@@ -226,5 +227,24 @@ export const ErrorNoRetry: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(pushEnrolmentErrors.cannotEnrol);
     await expect(within(canvasElement).queryByRole('button')).toBeNull();
+  },
+};
+
+/** The card of `PushEnrolment`, which draws the whole page: the page's title is the heading. */
+export const Framed: Story = {
+  args: { framed: true, state: { kind: 'idle', onTurnOn } },
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <LoginScreenShell title={pushEnrolmentMessages.heading}>
+        <Story />
+      </LoginScreenShell>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('heading')).toHaveLength(1);
+    await expect(canvas.getByRole('heading', { level: 1, name: 'Sign-in approvals' })).toBeVisible();
+    await expect(canvas.getByRole('region', { name: 'Sign-in approvals' })).toBeVisible();
   },
 };

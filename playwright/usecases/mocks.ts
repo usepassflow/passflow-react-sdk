@@ -1,6 +1,6 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import { expect } from '../fixture';
-import { password, successUrl, type tokens } from '../tests/email-verification.helpers';
+import { appOrigin, password, successUrl, type tokens } from '../tests/email-verification.helpers';
 import { corsHeaders, factorChallenge, factorPaths, onFactorPost, onState } from '../tests/enrollment-contract.helpers';
 import { NEVER_STORED, SIGNED_IN, signedTokens } from '../tests/hosted-landing.helpers';
 import { infoPath, mockHosted, mount } from '../tests/hosted-page.helpers';
@@ -42,9 +42,33 @@ export async function serveApp(page: Page, app: Record<string, unknown> = {}, de
     (url) => url.pathname === '/app/settings',
     (route) => route.fulfill({ json: { ...SERVED_BASE, defaults: { redirect: successUrl }, ...pickServed(app), ...derived } }),
   );
-  await page.route(`${successUrl}**`, (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<h1>Authentication complete</h1>' }),
+  // The page after a sign-in is the demo's own (src/dev-signed-in.tsx), not the plain page of the helpers.
+  await page.route(`${successUrl}**`, (route) => route.continue());
+}
+
+/**
+ * Another app's page, at any address of the origin of `address`: the demo's signed-in page, or the page of `demoPath`,
+ * which src/main.tsx reads in place of the address. Returns the visits.
+ */
+export async function serveOtherApp(page: Page, address: string, demoPath = new URL(successUrl).pathname): Promise<Request[]> {
+  const visits: Request[] = [];
+  await page.route(
+    (url) => url.origin === new URL(address).origin,
+    async (route) => {
+      const request = route.request();
+      const response = await route.fetch({ url: appOrigin + new URL(request.url()).pathname });
+      if (!request.isNavigationRequest()) return route.fulfill({ response });
+      visits.push(request);
+      return route.fulfill({ response, body: `${await response.text()}<script>demoPath = '${demoPath}'</script>` });
+    },
   );
+  return visits;
+}
+
+/** The browser is at the other app's `address`, on the signed-in page of `serveOtherApp`. */
+export async function expectAtOtherApp(page: Page, address: string): Promise<void> {
+  await expect(page.getByRole('heading', { name: SIGNED_IN, level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(address);
 }
 
 /** Answers `path` with `json`. Returns the bodies sent to it, for the last step to check. */
@@ -70,9 +94,15 @@ export async function signInWithPassword(page: Page): Promise<void> {
   expect((await login).postDataJSON()).toMatchObject({ email: 'mailbox@example.com', password });
 }
 
+/** The sign-in left for the app's page. The hosted login has the same heading, so the address tells them apart. */
+export async function expectSignedInPage(page: Page): Promise<void> {
+  await expect(page).toHaveURL((url) => url.href.startsWith(successUrl));
+  await expect(page.getByRole('heading', { name: SIGNED_IN })).toBeVisible();
+}
+
 /** The end of a sign-in on a `pkce_enabled: true` app: signed in, and no token in the URL. */
 export async function expectSignedInPkce(page: Page, answer: ReturnType<typeof tokens>): Promise<void> {
-  await expect(page.getByRole('heading', { name: 'Authentication complete' })).toBeVisible();
+  await expectSignedInPage(page);
   expect(await page.evaluate(() => localStorage.getItem('access'))).toBe(answer.access_token);
   expect(decodeURIComponent(page.url())).not.toContain(answer.access_token);
 }
@@ -359,6 +389,13 @@ export const HOSTED_SESSION_PROPS = {
 export const HOSTED_SESSION_SERVER =
   'the server is v0.182.0 or later: it answers POST /auth/session/info, and its login page sets hostedSession';
 
+/** Who the hosted session is signed in as, by its account. 'new-person' is who `signInWithPassword` signs in. */
+const HOSTED_EMAILS = { 'previous-person': 'maria@example.com', 'new-person': 'mailbox@example.com' };
+
+/** The page names the account the person is signed in with. */
+export const expectSignedInAs = (page: Page, person: keyof typeof HOSTED_EMAILS): Promise<void> =>
+  expect(page.getByText(`You're signed in as ${HOSTED_EMAILS[person]}.`, { exact: true })).toBeVisible();
+
 /**
  * The hosted login page with its cookie session: `mockHosted`, with `/app/settings` served from the config. `account` is
  * who the cookie is for, null for nobody, or the status that the read of the session fails with.
@@ -368,7 +405,7 @@ export async function hostedSession(
   config: Record<string, unknown> | undefined,
   account: NonNullable<Parameters<typeof mockHosted>[1]>['account'] = null,
 ) {
-  const server = await mockHosted(page, { account });
+  const server = await mockHosted(page, { account, emails: HOSTED_EMAILS });
   await serveApp(page, config, { defaults: {} });
   return server;
 }

@@ -1,5 +1,6 @@
 import { type FC, useId } from 'react';
 import { pushEnrolmentMessages as copy } from '@/push/messages/enrolment';
+import { cn } from '@/utils';
 import { Button } from '../button';
 import { Icon } from '../icon';
 import { LoginAlert } from '../login-screen';
@@ -51,7 +52,12 @@ export type PushEnrolmentViewState =
     }
   | { kind: 'error'; message: string; onRetry?: () => void };
 
-export type PushEnrolmentViewProps = { state: PushEnrolmentViewState; testId?: string };
+export type PushEnrolmentViewProps = {
+  state: PushEnrolmentViewState;
+  /** Only for the SDK's own page, whose title is the heading. Leave it out in your app: it removes the heading. */
+  framed?: boolean;
+  testId?: string;
+};
 
 const DeviceLimit: FC<{ state: Extract<PushEnrolmentViewState, { kind: 'device-limit' }> }> = ({ state }) => {
   const { browsers = [], onTurnOff, turningOff = null, error = null } = state;
@@ -198,19 +204,22 @@ const Body: FC<{ state: PushEnrolmentViewState }> = ({ state }) => {
  * It draws one typed state and loads nothing: the caller maps the browser's and the server's answers to `state` and
  * handles the callbacks.
  */
-export const PushEnrolmentView: FC<PushEnrolmentViewProps> = ({ state, testId = 'push-enrolment' }) => {
+export const PushEnrolmentView: FC<PushEnrolmentViewProps> = ({ state, framed = false, testId = 'push-enrolment' }) => {
   const headingId = useId();
   return (
     <section
-      className='passflow-push-enrolment'
-      aria-labelledby={headingId}
+      className={cn('passflow-push-enrolment', { 'passflow-form-container passflow-push-enrolment--framed': framed })}
+      aria-labelledby={framed ? undefined : headingId}
+      aria-label={framed ? copy.heading : undefined}
       aria-busy={state.kind === 'working' || undefined}
       data-testid={testId}
       data-state={state.kind}
     >
-      <h2 id={headingId} className='passflow-push-enrolment__heading'>
-        {copy.heading}
-      </h2>
+      {framed ? null : (
+        <h2 id={headingId} className='passflow-push-enrolment__heading'>
+          {copy.heading}
+        </h2>
+      )}
       <Body state={state} />
     </section>
   );

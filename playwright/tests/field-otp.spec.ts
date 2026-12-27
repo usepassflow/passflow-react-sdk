@@ -15,6 +15,7 @@ const stories = [
   ['Disabled', 'disabled', 6],
   ['Alphanumeric', 'alphanumeric', 6],
   ['FourDigits', 'four-digits', 4],
+  ['WithLabelFourDigits', 'with-label-four-digits', 4],
 ] as const;
 
 const openStory = async (page: Page, id: string) => {
@@ -207,6 +208,24 @@ test.describe('REQ-1 FieldOtp Storybook catalog and behaviour', () => {
     await page.keyboard.type('56');
     await expect(input).toHaveValue(/^123\d$/);
     expect(await getHiddenBoxTexts(page, 4)).toHaveLength(4);
+  });
+
+  test('FieldOtp · WithLabelFourDigits · four equal boxes span the width of six', async ({ page }) => {
+    const drawn = async (id: string, count: number) => {
+      await openStory(page, id);
+      const boxes = page.locator('.passflow-field-otp');
+      await expect(boxes).toHaveCount(count);
+      const first = await boxes.first().boundingBox();
+      const last = await boxes.last().boundingBox();
+      if (!first || !last) throw new Error('expected the boxes to be drawn');
+      return { box: first.width, lastBox: last.width, row: last.x + last.width - first.x };
+    };
+
+    const six = await drawn('with-label', 6);
+    expect(six.box).toBeCloseTo(48, 0);
+    const four = await drawn('with-label-four-digits', 4);
+    expect(Math.abs(four.row - six.row)).toBeLessThanOrEqual(1);
+    expect(Math.abs(four.box - four.lastBox)).toBeLessThanOrEqual(1);
   });
 
   test('TEST-8 REQ-1.3 FieldOtp · Default · numeric charset rejects letters and accepts digits', async ({ page }) => {

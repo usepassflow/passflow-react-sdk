@@ -4,6 +4,9 @@ export type BankLockDetailRow = { label: string; value: string };
 /** An action offered on a held change. `busy` shows the spinner on its button and locks the other actions. */
 export type BankLockViewAction = { label: string; onClick: () => void; busy?: boolean };
 
+/** A link to another page. */
+export type BankLockViewLink = { label: string; href: string };
+
 /** A spinner and one line: a read in flight, or a security key being touched. */
 export type BankLockLoadingState = { kind: 'loading'; message: string };
 
@@ -12,6 +15,8 @@ export type BankLockFailedState = {
   kind: 'failed';
   message: string;
   retry?: { label: string; onClick: () => void };
+  /** Shown last, e.g. back to the held change. */
+  link?: BankLockViewLink;
 };
 
 /** A question before an action that cannot be undone. Keyboard focus starts on the confirm button. */
@@ -31,7 +36,7 @@ export type BankLockConfirmState = {
 export type BankLockOriginState = {
   kind: 'origin';
   message: string;
-  link?: { label: string; href: string };
+  link?: BankLockViewLink;
   backLabel: string;
   onBack: () => void;
 };
@@ -52,6 +57,8 @@ export type BankLockRequestViewState =
       /** The result of the last action, e.g. `Signed.` */
       note?: string | null;
       error?: string | null;
+      /** Shown under the error, e.g. to the page that adds the missing key. */
+      link?: BankLockViewLink;
       /** Absent means not offered. */
       sign?: BankLockViewAction;
       veto?: BankLockViewAction;
@@ -78,6 +85,11 @@ export type BankLockRequestViewProps = {
   state: BankLockRequestViewState;
   /** The visible heading; it also names the section. */
   title: string;
+  /**
+   * Only for the SDK's own pages, whose title is the heading. Leave it out in your app: it removes the heading, and the
+   * title then only names the section.
+   */
+  framed?: boolean;
   testId?: string;
 };
 
@@ -105,6 +117,8 @@ export type BankLockKeysViewState =
       /** The result of the last action, e.g. `Key added.` */
       note?: string | null;
       error?: string | null;
+      /** Shown last, e.g. back to the held change. */
+      link?: BankLockViewLink;
       /** Receives the name field's text as typed, untrimmed. */
       onAdd: (name: string) => void;
       /** Asks for confirmation: the caller shows the `confirm` state. */
@@ -117,5 +131,10 @@ export type BankLockKeysViewProps = {
   state: BankLockKeysViewState;
   /** The visible heading; it also names the section. */
   title: string;
+  /**
+   * Only for the SDK's own pages, whose title is the heading. Leave it out in your app: it removes the heading, and the
+   * title then only names the section.
+   */
+  framed?: boolean;
   testId?: string;
 };

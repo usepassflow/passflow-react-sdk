@@ -14,6 +14,7 @@ import { PreferredMethodApp } from './dev-preferred-method';
 import { PushApp } from './dev-push';
 import { SessionApp } from './dev-session';
 import { SignOutApp } from './dev-sign-out';
+import { SignedInApp } from './dev-signed-in';
 import { StepUpApp } from './dev-step-up';
 import { TanStackHostApp } from './dev-tanstack-host';
 import { TrustedDevicesApp } from './dev-trusted-devices';
@@ -21,6 +22,12 @@ import { TwoFactorChallengeApp } from './dev-two-factor-challenge';
 import { UserRecoveryApp } from './dev-user-recovery';
 import './styles/index.css';
 import React from 'react';
+
+declare global {
+  interface Window {
+    demoPath?: string;
+  }
+}
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Root element not found');
@@ -34,9 +41,11 @@ if (!rootElement) throw new Error('Root element not found');
 // /google-native-then-redirect the plain demo in those Google sign-in modes, /session the flow with a markup-free probe that writes useUser() and useMembership() to window, /web/consent,
 // /oidc/device and /hosted-push/* the consent, device and sign-in approvals pages as the hosted login app mounts them,
 // /cookie-login the hosted login page with its cookie session, /cookie-app/<view> an app whose
-// tokens stay in cookies, one SDK part per view; everything else is the plain demo. /device is the device page too: behind the dev proxy, /oidc/* goes to the server.
+// tokens stay in cookies, one SDK part per view, /email-verification-complete the app's page a sign-in goes to in the
+// use cases; everything else is the plain demo. /device is the device page too: behind the dev proxy, /oidc/* goes to the server.
 // /hosted-push comes before /hosted, which would match it too.
-const { pathname } = window.location;
+// A use case that serves the demo as another app's page, at that app's own address, names the demo path in `demoPath`.
+const pathname = window.demoPath ?? window.location.pathname;
 const Host = pathname.startsWith('/tanstack')
   ? TanStackHostApp
   : pathname.startsWith('/hosted-push')
@@ -77,7 +86,9 @@ const Host = pathname.startsWith('/tanstack')
                                       ? CookieLoginApp
                                       : pathname.startsWith('/cookie-app')
                                         ? CookieApp
-                                        : App;
+                                        : pathname === '/email-verification-complete'
+                                          ? SignedInApp
+                                          : App;
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <Host />

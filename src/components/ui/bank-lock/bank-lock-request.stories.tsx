@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { LoginScreenShell } from '../login-screen/shell';
 import { BankLockRequestView } from './bank-lock-request';
 import type { BankLockDetailRow, BankLockRequestViewProps, BankLockRequestViewState } from './types';
 
@@ -465,5 +466,53 @@ export const OriginNotAllowed: Story = {
     await expect(canvas.getByRole('link', { name: 'Open the Passflow page' })).toHaveAttribute('href', APPROVAL_URL);
     await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
     await expect(onBack).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** The viewer signs without a bank-lock key: a link leads to the page that adds one. */
+export const NoKey: Story = {
+  args: request({
+    sign,
+    error: 'Add a bank-lock key first.',
+    link: { label: 'Add a bank-lock key', href: '#keys' },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = await expectFrame(canvasElement, 'request');
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Add a bank-lock key first.');
+    await expect(canvas.getByRole('link', { name: 'Add a bank-lock key' })).toHaveAttribute('href', '#keys');
+  },
+};
+
+/** A held invitation says who is invited and with which role. */
+export const Invitation: Story = {
+  args: {
+    ...request({
+      rows: [askedBy, { label: 'Invitation', value: 'new@x.test as admin' }, expires],
+      change: { label: 'Change', text: 'invite.create\n{\n  "email": "new@x.test",\n  "role": "admin"\n}' },
+    }),
+    title: 'Invite someone',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await expectFrame(canvasElement, 'request', 'Invite someone');
+    await expectRow(canvas, 'Invitation', 'new@x.test as admin');
+  },
+};
+
+/** The card of `BankLockRequestPage`, which draws the whole page: the page's title is the heading. */
+export const Framed: Story = {
+  args: { ...request({ sign, withdraw }), framed: true },
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <LoginScreenShell title={title}>
+        <Story />
+      </LoginScreenShell>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('heading')).toHaveLength(1);
+    await expect(canvas.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await expect(canvas.getByRole('region', { name: title })).toBeVisible();
   },
 };

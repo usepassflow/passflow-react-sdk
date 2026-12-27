@@ -36,7 +36,7 @@ usecase({
       title: 'Open the sign-up page directly',
       run: async (page) => {
         await page.goto(`/hosted/signup?appid=${appId}`);
-        await expect(page.getByTestId('sign-up-closed')).toContainText('This app does not create new accounts');
+        await expect(page.getByTestId('sign-up-closed')).toContainText('Registration is not possible in this app.');
         await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toHaveCount(0);
       },
     },

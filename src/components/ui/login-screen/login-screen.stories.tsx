@@ -57,7 +57,7 @@ import {
   twoFactorWrongCodeMessage,
   twoFactorWrongRecoveryCodeMessage,
 } from '@/utils/auth-error';
-import { personChangedMessage } from '@/utils/same-person';
+import { personChangedMessage, personSwitchedMessage } from '@/utils/same-person';
 import { withProductFont } from '../../../../.storybook/variants';
 import { installFakeAntiBotVendors } from '../anti-bot/fake-vendors';
 import { Button } from '../button';
@@ -273,7 +273,7 @@ export const SignUpClosed: Story = {
       kind: 'status',
       tone: 'info',
       infoIcon: 'info',
-      message: 'This app does not create new accounts.',
+      message: 'Registration is not possible in this app.',
       testId: 'sign-up-closed',
       link: { prompt: 'Already have an account?', label: 'Sign In', to: '/signin' },
     },
@@ -713,9 +713,14 @@ export const InvitationError: Story = {
   ),
 };
 
-/** Somebody else signed in on another tab while the invitation was open: nothing was joined. */
+/** The session could not be read, or does not name the person signed in now: nothing was joined. */
 export const InvitationPersonChanged: Story = {
   args: story({ ...invitationState, personChanged: true, error: personChangedMessage }, invitationChrome),
+};
+
+/** Accept found another person signed in: the screen names them, and the next Accept joins them. */
+export const InvitationPersonSwitched: Story = {
+  args: story({ ...invitationState, identity: 'maria@example.com', error: personSwitchedMessage }, invitationChrome),
 };
 
 const deviceMethods = methods({ emailPassword: true, passkey: true });

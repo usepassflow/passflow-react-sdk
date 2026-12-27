@@ -104,6 +104,16 @@ test('LoginScreen · InvitationAccount · names the account', async ({ page }) =
   await expectAccessible(page);
 });
 
+// REQ-stories
+test('LoginScreen · InvitationPersonSwitched · names the new account and offers Accept', async ({ page }) => {
+  const story = await openStory(page, 'invitation-person-switched');
+  await expect(story.getByRole('alert')).toHaveText('Your sign-in changed. Check the account before you accept.');
+  await expect(story.getByText("You're signed in as maria@example.com.", { exact: true })).toBeVisible();
+  await expect(story.getByText('Continue with this account, or switch accounts?', { exact: true })).toBeVisible();
+  await expect(story.getByTestId('invitation-accept')).toBeEnabled();
+  await expectAccessible(page);
+});
+
 for (const [name, slug, box, sentence] of [
   ['InvitationLongAccount', 'invitation-long-account', '.passflow-form-container', (account: string) => `You're signed in as ${account}.`],
   ['ConsentLongAccount', 'consent-long-account', '.passflow-form-main-container', (account: string) => `Signed in as ${account}`],

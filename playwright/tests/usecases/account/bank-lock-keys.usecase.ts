@@ -63,7 +63,7 @@ usecase({
       run: async (page) => {
         await page.goto(keysUrl);
         const region = keysRegion(page);
-        await expect(region.getByRole('heading', { name: 'Bank-lock keys', level: 2 })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Bank-lock keys', level: 1 })).toBeVisible();
         await expect(region.getByRole('status')).toHaveText('No bank-lock keys yet.');
         await expect(button(region, 'Add a key')).toBeEnabled();
       },
