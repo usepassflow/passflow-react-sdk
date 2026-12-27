@@ -9,7 +9,7 @@ Needs the same `@passflow/core` and server as 0.65.0.
 ### Fixed
 
 - **On React 18, a sign-in in the app ends on its page also when that page shows the sign-in to a signed-out user,** with `PassflowFlow` in place or behind a route guard that reads `isSignedIn`. Before, the page rendered once as signed out after the move, and the address ended on the sign-in, such as `/in-app/signin`.
-- **Red messages read on a dark login theme,** in the step-up dialog and on the sign-in screens. The default red was too dark for a dark card. A light theme looks the same.
+- **Red messages read on a dark login theme,** in the step-up dialog and on the sign-in screens. The default red was too dark for a dark card. The colour of the card decides, so a white card looks the same in both themes.
 
 ### A note for the upgrade to 0.67.0
 

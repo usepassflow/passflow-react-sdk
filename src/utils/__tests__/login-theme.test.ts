@@ -39,14 +39,18 @@ describe('login theme compatibility', () => {
     expect(root.style.colorScheme ?? '').toBe('');
   });
 
-  it('lightens the red text only for the dark side of a theme', () => {
+  it.each([
+    ['dark side, dark card', 'dark', '#1b2733', 'var(--passflow-warning-light)'],
+    ['dark side, white card', 'dark', '#ffffff', ''],
+    ['light side, dark card', 'light', '#123', 'var(--passflow-warning-light)'],
+    ['no card colour', 'dark', undefined, ''],
+    ['a card colour it cannot read', 'dark', 'black', ''],
+    ['a mid-tone card, where the default red reads better', 'dark', '#9aa5b1', ''],
+  ] as const)('chooses the red text by the card: %s', (_name, scheme, card_color, red) => {
     const root = document.createElement('div');
-    const warning = () => root.style.getPropertyValue('--passflow-theme-warning');
-
-    applyLoginThemeStyles(root, {}, 'dark');
-    expect(warning()).toBe('var(--passflow-warning-light)');
-    applyLoginThemeStyles(root, {}, 'light');
-    expect(warning()).toBe('');
+    root.style.setProperty('--passflow-theme-warning', 'left from the theme before');
+    applyLoginThemeStyles(root, { card_color }, scheme);
+    expect(root.style.getPropertyValue('--passflow-theme-warning')).toBe(red);
   });
 
   it('removes missing inline values so stylesheet defaults remain active', () => {

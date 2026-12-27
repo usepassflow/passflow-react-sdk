@@ -161,23 +161,31 @@ test('unsatisfiable shows why with a Close action, and goes nowhere', async ({ p
   expect(api.calls()).toBe(1);
 });
 
-for (const scheme of ['light', 'dark'] as const) {
-  test(`the red message reads on a ${scheme} login theme`, async ({ page }) => {
-    const style = {
-      light: { text_color: '#1e1e1e', background_color: '#ffffff', card_color: '#ffffff' },
-      dark: { text_color: '#f2f5f7', background_color: '#101820', card_color: '#1b2733' },
-    };
+const whiteCard = { text_color: '#1e1e1e', background_color: '#ffffff', card_color: '#ffffff' };
+const darkCard = { text_color: '#f2f5f7', background_color: '#101820', card_color: '#1b2733' };
+for (const { name, scheme, dark, card, red } of [
+  { name: 'light login theme', scheme: 'light', dark: darkCard, card: 'rgb(255, 255, 255)', red: 'rgb(180, 35, 24)' },
+  { name: 'dark login theme', scheme: 'dark', dark: darkCard, card: 'rgb(27, 39, 51)', red: 'rgb(249, 112, 102)' },
+  {
+    name: 'dark login theme with a white card',
+    scheme: 'dark',
+    dark: whiteCard,
+    card: 'rgb(255, 255, 255)',
+    red: 'rgb(180, 35, 24)',
+  },
+]) {
+  test(`the red message reads on a ${name}`, async ({ page }) => {
     await signedInOnStepUp(page, [challenge({ acr_values: '3', available_factors: [], sign_in_required: false })], {
-      theme: { color_scheme: scheme, light_style: style.light, dark_style: style.dark },
+      theme: { color_scheme: scheme, light_style: whiteCard, dark_style: dark },
     });
     await loadProtected(page);
 
     const message = dialog(page).getByText("Extra security isn't set up", { exact: true });
     await expect(message).toBeVisible();
-    const { label, card } = await drawn(message);
-    expect(card).toBe(scheme === 'dark' ? 'rgb(27, 39, 51)' : 'rgb(255, 255, 255)');
-    expect(label).toBe(scheme === 'dark' ? 'rgb(249, 112, 102)' : 'rgb(180, 35, 24)');
-    expect(contrast(label, card)).toBeGreaterThanOrEqual(4.5);
+    const shown = await drawn(message);
+    expect(shown.card).toBe(card);
+    expect(shown.label).toBe(red);
+    expect(contrast(shown.label, shown.card)).toBeGreaterThanOrEqual(4.5);
   });
 }
 

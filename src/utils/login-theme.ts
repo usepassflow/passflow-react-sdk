@@ -32,6 +32,18 @@ export const getLoginThemeCssVariables = (style: CompatibleLoginWebAppStyle): Re
   '--passflow-federated_button_text_color': nonEmpty(style.federated_button_text_color),
 });
 
+/** Whether the light red reads better than the default red on `card`. A colour that is not #rgb or #rrggbb counts as light. */
+const needsLightRed = (card: string | null): boolean => {
+  const hex = card?.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
+  if (!hex || !/^#[\da-f]{6}$/i.test(hex)) return false;
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((start) => {
+    const channel = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  // WCAG luminance. At 0.195 both reds (#b42318 and #f97066) have the same contrast with the card.
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.195;
+};
+
 /** `scheme` is the side of the theme `style` came from: the kit's buttons follow it (see src/styles/index.css). */
 export const applyLoginThemeStyles = (
   root: HTMLElement,
@@ -41,8 +53,8 @@ export const applyLoginThemeStyles = (
   const variables = {
     ...getLoginThemeCssVariables(style),
     '--passflow-color-scheme': scheme ?? null,
-    // The theme has no setting for the red text, and the default red is too dark for a dark card.
-    '--passflow-theme-warning': scheme === 'dark' ? 'var(--passflow-warning-light)' : null,
+    // The theme has no setting for the red text. The card decides, not `scheme`: a dark side can have a white card.
+    '--passflow-theme-warning': needsLightRed(nonEmpty(style.card_color)) ? 'var(--passflow-warning-light)' : null,
   };
   for (const [property, value] of Object.entries(variables)) {
     if (value === null) root.style.removeProperty(property);
