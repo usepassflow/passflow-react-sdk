@@ -7,7 +7,7 @@ let sent: Awaited<ReturnType<typeof devicePage>>;
 
 usecase({
   id: 'device-full-login',
-  title: 'Device sign-in: sign in on the phone (full login)',
+  title: 'Device sign-in: sign in on the phone',
   surface: 'hosted',
   family: 'hosted',
   description:

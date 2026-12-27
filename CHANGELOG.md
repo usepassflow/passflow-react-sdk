@@ -2,6 +2,15 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **The sign-in button for X says "X".** It said "Twitter". GitHub, GitLab, HubSpot, LinkedIn and TikTok are spelled as those companies spell them.
+- **The button of the server's own OpenID Connect provider says "Another account" and has an icon.** It said "Oidc" with an empty icon.
+
+A test that finds a provider button by its exact name, such as `google`, now needs `Google`.
+
 ## [0.66.0] - 2026-12-27
 
 Needs the same `@passflow/core` and server as 0.65.0.

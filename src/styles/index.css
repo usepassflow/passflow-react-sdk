@@ -1184,7 +1184,6 @@ body {
   color: var(--passflow-federated_button_text_color);
   font-size: var(--passflow-body-2);
   font-weight: var(--passflow-medium);
-  text-transform: capitalize;
 }
 
 /* RIPPLE */

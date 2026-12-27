@@ -23,6 +23,7 @@ import passkey from '@/assets/icons/general/passkey.svg';
 import phone from '@/assets/icons/general/phone.svg';
 import search from '@/assets/icons/general/search.svg';
 import trash from '@/assets/icons/general/trash.svg';
+import user from '@/assets/icons/general/user.svg';
 import warning from '@/assets/icons/general/warning.svg';
 import apple from '@/assets/icons/providers/apple.svg';
 import atlassian from '@/assets/icons/providers/atlassian.svg';
@@ -54,7 +55,7 @@ type TIcon = {
 };
 
 /** Black logos with no other colour: as an image they vanish on a dark background, so they take the text colour. */
-const singleColorProviders = ['apple', 'github', 'twitter'];
+const singleColorProviders = ['apple', 'github', 'oidc', 'twitter'];
 
 type IconMaskStyle = CSSProperties & {
   '--passflow-icon-mask': string;
@@ -107,6 +108,8 @@ export const Icon = ({ type, id, size, className = '', decorative = false, match
       linledin: linkedin,
       microsoft,
       notion,
+      // The server's own OpenID Connect provider has no logo.
+      oidc: user,
       slack,
       tiktok,
       twitch,
