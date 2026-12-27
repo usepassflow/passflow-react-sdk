@@ -1,9 +1,11 @@
 // Dev only (not in the package): an app inside a provider that asks for the sign-in by itself, for the Playwright checks.
 // It is at /gate, and its screens are at /signin and the other plain addresses. A test that wants it at every address sets
 // `demoPath` to `/gate`, and `demoGate` to the provider props it needs. Every page of the app is the SDK's signed-in
-// screen with the LoginButton and a call its API can answer with a step-up challenge. `gateApp` on window is for the tests.
+// screen with the LoginButton and a call its API can answer with a step-up challenge. An address
+// that ends in /members is the page with a tenant's members. `gateApp` on window is for the tests.
 import type { ComponentProps } from 'react';
 import { useEffect } from 'react';
+import { TenantMembersPage } from '@/components/form';
 import { LoginButton } from '@/components/login-button';
 import { PassflowProvider } from '@/components/provider';
 import { Button } from '@/components/ui';
@@ -56,6 +58,6 @@ export const GateApp = () => (
     upgrade={{ interceptFetch: true }}
     {...window.demoGate}
   >
-    <GateAppPage />
+    {window.location.pathname.endsWith('/members') ? <TenantMembersPage tenantId='tenant-1' /> : <GateAppPage />}
   </PassflowProvider>
 );
