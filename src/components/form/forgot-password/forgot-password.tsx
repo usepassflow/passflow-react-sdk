@@ -6,7 +6,6 @@ import { phone } from 'phone';
 /* eslint-disable jsx-a11y/label-has-associated-control */
 import { type FC, useContext, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import * as Yup from 'yup';
 import { AntiBotCheck, Button, FieldPhone, FieldText, Icon, Link, LoginAlert } from '@/components/ui';
 import { PassflowContext, routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
@@ -27,10 +26,6 @@ import { Wrapper } from '../wrapper';
 
 import '@/styles/index.css';
 import queryString from 'query-string';
-
-const searchParamsForgotPasswordSchema = Yup.object().shape({
-  defaultMethod: Yup.string().oneOf(['email_or_username', 'phone']).required(),
-});
 
 type TForgotPassword = {
   successResetRedirect?: string;
@@ -71,18 +66,14 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
   const searchSource = useSearchSource();
   const judgesSession = useContext(PassflowContext)?.hosted?.pageSession !== undefined;
 
-  const params = {
-    defaultMethod: get('default_method'),
-  };
+  // Without a method in the address, the one the sign-in form opens with.
+  const firstMethod =
+    authMethods.hasSignInPhoneMethods && !authMethods.hasSignInEmailMethods && !authMethods.hasSignInUsernameMethods
+      ? 'phone'
+      : 'email_or_username';
+  const requested = get('default_method');
+  const defaultMethod = requested === 'phone' || requested === 'email_or_username' ? requested : firstMethod;
   const showPasswordChangeNotice = get('reason') === passwordChangeRequiredReason;
-
-  try {
-    searchParamsForgotPasswordSchema.validateSync(params, { abortEarly: false });
-  } catch (err) {
-    throw new Error('Invalid default method param');
-  }
-
-  const { defaultMethod } = params;
 
   const { fetch, error, isError, isLoading } = useForgotPassword();
   const antiBot = useAntiBot(appSettings);

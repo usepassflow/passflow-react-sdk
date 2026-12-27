@@ -230,6 +230,15 @@ const HostedEntryScreen: FC<{ entry: Exclude<HostedEntry, 'form'>; signInPath: s
   }
 };
 
+/** What a screen shows comes in one of these params. A mail client may have escaped the `&` in front, so `;` counts too. */
+const NEEDED_PARAMS: Partial<Record<FlowScreen, RegExp>> = {
+  verify_otp: /[?&;](challenge_id|otp)=[^&]/,
+  verify_magic_link: /[?&;](challenge_id|email|phone)=[^&]/,
+  forgot_password_success: /[?&;](email|phone|username)=[^&]/,
+  reset_password: /[?&;]token=[^&]/,
+  invitation: /[?&;]invite_token=[^&]/,
+};
+
 type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMode' | 'federatedLanding' | 'relyingPartyId'>> &
   Pick<PassflowBaseProps, 'redirectUrl' | 'pathPrefix'> & {
     location: FlowLocation;
@@ -312,14 +321,17 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   const entry = entryOf(match?.screen, location.search, hosted, hostedFlow);
   // A path inside the flow that names no screen goes to sign-in, keeping its search
   // params. A path outside the flow belongs to the app: the flow renders nothing.
-  const strayInsideFlow = !match && isUnderPrefix(location.pathname, prefix);
+  // So does a screen opened without what its link or form puts in the search: it has nothing to show.
+  const isStray = match
+    ? NEEDED_PARAMS[match.screen]?.test(location.search) === false
+    : isUnderPrefix(location.pathname, prefix);
   // Once per location: StrictMode's replay would put back a `?code=` the provider has taken from the address since.
   const leftRef = useRef<FlowLocation | null>(null);
   useEffect(() => {
-    if (!strayInsideFlow || leftRef.current === location) return;
+    if (!isStray || leftRef.current === location) return;
     leftRef.current = location;
     navigateRef.current({ pathname: paths.signin, search: location.search }, { replace: true });
-  }, [strayInsideFlow, paths.signin, location.search]);
+  }, [isStray, paths.signin, location.search]);
   // The invitation has an address of its own, to come back to.
   const goesToInvitation = entry === 'invitation';
   useEffect(() => {
@@ -340,7 +352,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
     [location.search],
   );
 
-  if (!match) return null;
+  if (!match || isStray) return null;
 
   return (
     <HostedFlowContext.Provider value={hostedFlow}>
