@@ -51,8 +51,7 @@ const BankLockRequest: FC<BankLockRequestPageProps> = ({ tenantId, requestId, ke
 
 const BankLockRequestPageScreen: FC<BankLockRequestPageProps> = (props) =>
   useSettingsSettled() ? (
-    // A page for each request: an answer that arrives late for one never shows on another.
-    <BankLockRequest key={`${props.tenantId}/${props.requestId}`} {...props} />
+    <BankLockRequest {...props} />
   ) : (
     <PageFrame title={bankLockRequestTitle}>
       <BankLockRequestView framed title={bankLockRequestTitle} state={{ kind: 'loading', message: bankLockLoadingMessage }} />

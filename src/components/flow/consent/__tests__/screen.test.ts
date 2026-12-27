@@ -111,6 +111,18 @@ describe('getConsentLoginScreenProps', () => {
     });
   });
 
+  it('counts an app name of only spaces as no name', () => {
+    const unnamed = { ...info, app_name: '  ' };
+
+    expect(consentState(consent({ info: unnamed })).screen.chrome).toMatchObject({
+      title: 'Allow acme-notes-client to access your account?',
+      customLogoAlt: 'acme-notes-client logo',
+    });
+    expect(getConsentLoginScreenProps(consent({ status: 'redirecting', info: unnamed }))?.chrome.subtitle).toBe(
+      'Returning you to the service.',
+    );
+  });
+
   it('names the signed-in account in full, on the decision screen only', () => {
     const named = { ...info, account: 'maria@example.com' };
 

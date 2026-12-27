@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { successUrl } from './email-verification.helpers';
+import { jwt, successUrl } from './email-verification.helpers';
 import { factorChallenge, factorPaths, signInToFactor } from './enrollment-contract.helpers';
 import { land, runtime, showCodes } from './enrollment-runtime.helpers';
 import { factorBoundary, mockRoute, startPushLogin } from './push-runtime.helpers';
@@ -56,10 +56,54 @@ test('the primary colour from Login Appearance colours the embedded sign-in butt
   await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toHaveCSS('background-color', 'rgb(214, 51, 108)');
 });
 
+const logo =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='red'/%3E%3C/svg%3E";
+
+for (const [screen, address, heading] of [
+  ['forgot-password', '/web/forgot-password?default_method=email_or_username', 'Forgot password?'],
+  ['reset email sent', '/web/forgot-password/success?email=mailbox%40example.com', 'Check your email'],
+  [
+    'emailed code',
+    '/web/verify-challenge-otp?email=mailbox%40example.com&challenge_type=otp&type=passwordless&challenge_id=row',
+    'Verify your email',
+  ],
+  [
+    'magic link sent',
+    '/web/verify-challenge-magic-link?email=mailbox%40example.com&challenge_type=magic_link&type=passwordless',
+    'Check your email',
+  ],
+  ['passkeys', '/passkeys', 'Passkeys'],
+] as const) {
+  test(`the logo on the ${screen} screen carries the application name`, async ({ page }) => {
+    const appearance = theme('Acme Notes');
+    await withAppearance(page, 'Acme Notes');
+    await page.route('**/app/settings', (route) =>
+      route.fulfill({
+        json: {
+          ...appSettings,
+          security_keys: 'off',
+          login_app_theme: { ...appearance, light_style: { ...appearance.light_style, logo_url: logo } },
+        },
+      }),
+    );
+    await page.route(/\/user\/passkey(?:\?.*)?$/, (route) => route.fulfill({ json: [] }));
+    await page.addInitScript(
+      ([access, refresh, id]) => {
+        if (window.location.pathname !== '/passkeys') return;
+        localStorage.setItem('access', access);
+        localStorage.setItem('refresh', refresh);
+        localStorage.setItem('id_token', id);
+      },
+      [jwt({ type: 'access', aud: ['test_app_id'] }), jwt({ type: 'refresh' }), jwt({ type: 'id_token' })] as const,
+    );
+    await page.goto(`http://localhost:5173${address}`);
+    await expect(page.getByRole('heading', { name: heading, level: 1, exact: true })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Acme Notes logo', exact: true })).toBeVisible();
+  });
+}
+
 // The second-factor screens wear the app's look: its logo, its custom CSS and its choice to hide "Powered by".
 test.describe('second-factor screens keep the app look', () => {
-  const logo =
-    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='red'/%3E%3C/svg%3E";
   const poweredBy = /powered by/i;
 
   /** The app the sign-in helpers serve, with or without a look of its own. Registered last, so it answers. */

@@ -283,6 +283,11 @@ export const SignUpClosed: Story = {
   args: signUpClosed('Passflow by Madappgang is not accepting new registrations.'),
 };
 
+/** A long name without spaces wraps inside the card. */
+export const SignUpClosedLongName: Story = {
+  args: signUpClosed(`${'Acme'.repeat(20)} is not accepting new registrations.`),
+};
+
 /** The app's settings give no name. */
 export const SignUpClosedWithoutName: Story = {
   args: signUpClosed('New registrations are not accepted here.'),

@@ -128,14 +128,11 @@ export const UserRecovery: FC<UserRecoveryProps> = ({
 
   const [copyResult, setCopyResult] = useState<'copied' | 'failed' | null>(null);
   const copyCode = async (code: string) => setCopyResult((await copyToClipboard(code)) ? 'copied' : 'failed');
-  const finish = () => {
-    setCopyResult(null);
-    done();
-  };
 
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
   useEffect(() => {
+    setCopyResult(null);
     if (phase.kind === 'done') onCompleteRef.current?.(phase.action);
     if (phase.kind === 'code') onCompleteRef.current?.('bypass_code');
   }, [phase]);
@@ -205,7 +202,7 @@ export const UserRecovery: FC<UserRecoveryProps> = ({
           copyError: copyResult === 'failed' ? "We couldn't copy the code. Select it and copy it." : null,
           doneLabel: 'Close',
           onCopy: () => void copyCode(current.result.code),
-          onDone: finish,
+          onDone: done,
         };
       case 'step_up':
         return {

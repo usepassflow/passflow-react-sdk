@@ -13,6 +13,7 @@ import { LoginSentCodeCard } from '@/components/ui/login-screen/sent-code-card';
 import { PassflowContext, routes, useSearchSource } from '@/context';
 import { useAntiBot, useAppSettings, useNavigation, usePasswordlessComplete, useSignIn, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { authRedirectErrorMessage, freshSignInSearch, useUrlParams } from '@/utils';
 import { Wrapper } from '../wrapper';
@@ -53,7 +54,8 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   twoFactorVerifyPath,
 }) => {
   const routeToSecondFactor = useSecondFactorRoute(twoFactorVerifyPath);
-  const { appSettings, createTenantForNewUser, currentStyles, loginAppTheme } = useAppSettings();
+  const { appSettings, createTenantForNewUser } = useAppSettings();
+  const chrome = useLoginChrome();
   // The resend is a passwordless start, which the server can ask a human check for.
   const antiBot = useAntiBot(appSettings);
   const { navigate } = useNavigation();
@@ -131,9 +133,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
       title={`Verify your ${identity}`}
       subtitle={`We sent a code to your ${challengeTypeFullString[identity as keyof typeof challengeTypeFullString]}`}
       className='passflow-verify-otp'
-      customCss={currentStyles?.custom_css}
-      customLogo={currentStyles?.logo_url}
-      removeBranding={loginAppTheme?.remove_passflow_logo}
+      {...chrome}
     >
       <LoginSentCodeCard
         ref={codeRef}

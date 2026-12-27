@@ -45,6 +45,27 @@ for (const name of [undefined, '', '  ']) {
   });
 }
 
+test('the closed note keeps a long name without spaces in the card at 360px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await mockSettings(page, {
+    ...appSettings,
+    registration_allowed: false,
+    login_app_theme: { ...appSettings.login_app_theme, application_name: 'Acme'.repeat(20) },
+  });
+  await page.goto('http://localhost:5173/web/signup');
+  const message = page.getByText(/ is not accepting new registrations\.$/);
+  await expect(message).toBeVisible();
+  const [card, text] = await Promise.all([
+    page.getByTestId('sign-up-closed').locator('.passflow-form-container').boundingBox(),
+    message.boundingBox(),
+  ]);
+  if (!card || !text) throw new Error('the closed note has no box');
+  expect(text.x).toBeGreaterThanOrEqual(card.x);
+  expect(text.x + text.width).toBeLessThanOrEqual(card.x + card.width);
+  expect(await message.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
 const passwordlessOnly = {
   ...appSettings,
   registration_allowed: true,

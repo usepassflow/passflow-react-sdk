@@ -371,7 +371,9 @@
   font-weight: var(--passflow-medium);
 }
 
+/* The message can carry an app's name, which can be one long word. */
 .passflow-login-screen-info {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: center;

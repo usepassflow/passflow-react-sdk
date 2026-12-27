@@ -253,4 +253,171 @@ describe('useBankLockRequest', () => {
       }
     },
   );
+
+  describe('when the ids change while an action runs', () => {
+    const otherId = 'request-2';
+    const other = () => requestFixture({ id: otherId, viewer: rights({ can_sign: true, can_cancel: true, can_veto: true }) });
+    const actions = ['startSign', 'finishSign', 'veto', 'cancelRequest'] as const;
+    type Hook = ReturnType<typeof mount>;
+
+    beforeEach(() => {
+      bankLock.getRequest.mockImplementation(async (_tenant: string, id: string) => (id === requestId ? original() : other()));
+    });
+
+    /** Shows the first request and starts the action, whose call to the server answers with `reply`. */
+    const started = async (action: (typeof actions)[number], reply: () => Promise<unknown>) => {
+      const hook = mount();
+      const { result } = hook;
+      await waitFor(() => expect(result.current.phase.kind).toBe('ready'));
+      if (action === 'finishSign') {
+        bankLock.startSign.mockResolvedValueOnce(signStart());
+        await act(() => result.current.startSign());
+      }
+      if (action === 'veto' || action === 'cancelRequest') {
+        act(() => result.current.ask(action === 'veto' ? 'veto' : 'withdraw'));
+      }
+      bankLock[action].mockImplementationOnce(reply);
+      let done!: Promise<void>;
+      await act(async () => {
+        done = action === 'startSign' || action === 'finishSign' ? result.current[action]() : result.current.confirm();
+      });
+      return { hook, done };
+    };
+    const moveOn = async ({ result, rerender }: Hook) => {
+      rerender({ id: otherId });
+      await waitFor(() => expect(result.current.request).toEqual(other()));
+      expect(result.current.signStarting).toBe(false);
+    };
+    const expectOnlyOther = ({ result }: Hook) => {
+      expect(result.current.request).toEqual(other());
+      expect(result.current.phase).toEqual({ kind: 'ready' });
+      expect(result.current.signStarting).toBe(false);
+    };
+
+    for (const action of actions) {
+      it.each(['answer', 'refusal'] as const)(`drops the late ${action} %s`, async (outcome) => {
+        const gate = deferred<void>();
+        const { hook, done } = await started(action, async () => {
+          await gate.promise;
+          if (outcome === 'refusal') throw refusal(closed, 409);
+          return action === 'startSign' ? signStart() : requestFixture({ state: 'signing' });
+        });
+        await moveOn(hook);
+
+        await act(async () => {
+          gate.resolve();
+          await done;
+        });
+
+        expectOnlyOther(hook);
+        expect(bankLock.getRequest.mock.calls).toEqual([
+          [tenantId, requestId],
+          [tenantId, otherId],
+        ]);
+      });
+    }
+
+    it.each(['veto', 'cancelRequest'] as const)('drops the late re-read after a refused %s', async (action) => {
+      const reread = deferred<ReturnType<typeof original>>();
+      const { hook, done } = await started(action, async () => {
+        bankLock.getRequest.mockReturnValueOnce(reread.promise);
+        throw refusal(closed, 409);
+      });
+      await act(() => done);
+      expect(hook.result.current.phase).toMatchObject({ kind: 'ready', failure: { kind: 'error', id: closed } });
+      await moveOn(hook);
+
+      await act(async () => reread.resolve(requestFixture({ state: 'expired' })));
+
+      expectOnlyOther(hook);
+    });
+
+    it('keeps the new sign start pending when the old one answers', async () => {
+      const gate = deferred<ReturnType<typeof signStart>>();
+      const { hook, done } = await started('startSign', () => gate.promise);
+      await moveOn(hook);
+      bankLock.startSign.mockReturnValueOnce(new Promise(() => {}));
+      await act(async () => void hook.result.current.startSign());
+
+      await act(async () => {
+        gate.resolve(signStart());
+        await done;
+      });
+
+      expect(hook.result.current.signStarting).toBe(true);
+      expect(hook.result.current.phase).toEqual({ kind: 'ready' });
+    });
+
+    it('sends nothing when the step-up of the old veto succeeds', async () => {
+      const prompt = deferred<ReturnType<typeof elevated>>();
+      elevate.mockReturnValueOnce(prompt.promise);
+      const { hook, done } = await started('veto', async () => {
+        throw challengeError('error.banklock.veto.step_up_required', 401);
+      });
+      expect(elevate).toHaveBeenCalledTimes(1);
+      await moveOn(hook);
+
+      await act(async () => {
+        prompt.resolve(elevated('success'));
+        await done;
+      });
+
+      expect(bankLock.veto.mock.calls).toEqual([[tenantId, requestId]]);
+      expectOnlyOther(hook);
+    });
+
+    it('opens no step-up when the old veto is refused for one', async () => {
+      const gate = deferred<void>();
+      const { hook, done } = await started('veto', async () => {
+        await gate.promise;
+        throw challengeError('error.banklock.veto.step_up_required', 401);
+      });
+      await moveOn(hook);
+
+      await act(async () => {
+        gate.resolve();
+        await done;
+      });
+
+      expect(elevate).not.toHaveBeenCalled();
+      expectOnlyOther(hook);
+    });
+
+    it.each(['startSign', 'veto', 'cancelRequest'] as const)(
+      'sends no %s when the ids change while the person is checked',
+      async (action) => {
+        const state = { status: 'signed-in', session: { sub: 'user-1' } };
+        const person = deferred<typeof state>();
+        vi.mocked(usePassflow).mockReturnValue({
+          bankLock,
+          hostedSession: { state, refresh: () => person.promise },
+          subscribe: vi.fn(),
+          unsubscribe: vi.fn(),
+        } as unknown as ReturnType<typeof usePassflow>);
+        const { hook, done } = await started(action, async () => original());
+        await moveOn(hook);
+
+        await act(async () => {
+          person.resolve(state);
+          await done;
+        });
+
+        expect(bankLock[action]).not.toHaveBeenCalled();
+        expectOnlyOther(hook);
+      },
+    );
+
+    it('keeps the late sign start after a reload of the same ids', async () => {
+      const gate = deferred<ReturnType<typeof signStart>>();
+      const { hook, done } = await started('startSign', () => gate.promise);
+      await act(async () => hook.result.current.reload());
+
+      await act(async () => {
+        gate.resolve(signStart());
+        await done;
+      });
+
+      expect(hook.result.current.phase).toEqual({ kind: 'sign', start: signStart(), busy: false });
+    });
+  });
 });
