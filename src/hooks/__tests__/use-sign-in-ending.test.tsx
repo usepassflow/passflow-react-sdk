@@ -8,6 +8,7 @@ import {
   InAppAddressContext,
   initialState,
   NavigationContext,
+  type NavigationContextType,
   PassflowContext,
   type PassflowContextType,
   type PassflowState,
@@ -78,6 +79,8 @@ const stubLocation = () => {
   return () => Object.defineProperty(window, 'location', descriptor);
 };
 
+let gate: NavigationContextType['gate'];
+
 const Providers =
   (state: Partial<PassflowState> = {}): FC<PropsWithChildren> =>
   ({ children }) => {
@@ -89,7 +92,7 @@ const Providers =
     return (
       <PassflowContext.Provider value={value}>
         <NavigationContext.Provider
-          value={{ navigate, setNavigate: vi.fn(), router: 'default', signInPath: '/signin' } as never}
+          value={{ navigate, setNavigate: vi.fn(), router: 'default', signInPath: '/signin', gate } as never}
         >
           {children}
         </NavigationContext.Provider>
@@ -103,6 +106,7 @@ const sdk = () => passflow.getAppSettings.mockResolvedValue({ pkce_enabled: true
 const fragment = (url: string) => new URLSearchParams(url.split('#')[1] ?? '');
 
 beforeEach(() => {
+  gate = undefined;
   passflow = makePassflow();
   navigate = vi.fn();
   forwards = [];
@@ -114,6 +118,42 @@ beforeEach(() => {
 
 afterEach(() => {
   restoreLocation();
+});
+
+describe('useSignInEnding while the provider asks for the sign-in', () => {
+  const provide = (askedPage?: string) => {
+    gate = { pathPrefix: '', redirectUrl: 'https://app.example.com/', takeAskedPage: () => askedPage, signInAgain: vi.fn() };
+  };
+
+  it('the asked page goes before the requested address and takes the place of the form', async () => {
+    provide('/notes?id=7#a');
+    const { result } = renderEnding();
+
+    await act(() => result.current.finishSignIn(REQUESTED, APP_DEFAULT));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: '/notes?id=7#a', replace: true });
+    expect(forwards).toEqual([]);
+  });
+
+  it('with no asked page the target is as always', async () => {
+    provide();
+    const { result } = renderEnding();
+
+    await act(() => result.current.finishSignIn('/after'));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: '/after', replace: true });
+  });
+
+  it('when the provider does not ask, no remembered page is read and the end is a new entry', async () => {
+    sessionStorage.setItem('passflow_return_to', '/notes');
+    const { result } = renderEnding();
+
+    await act(() => result.current.finishSignIn('/after'));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: '/after' });
+    expect(sessionStorage.getItem('passflow_return_to')).toBe('/notes');
+    sessionStorage.clear();
+  });
 });
 
 describe('useSignInEnding to an external target', () => {

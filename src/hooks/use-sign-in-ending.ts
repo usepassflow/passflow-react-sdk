@@ -53,6 +53,9 @@ export type SignInEnding =
  * is on another origin. Then comes the flow's own target, as the flow judged it. "Signed in" shows only once the
  * session has been read.
  *
+ * While the provider asks for the sign-in itself, the page the user asked for goes before every other target, and the end
+ * takes the place of the last sign-in screen in the history, so Back does not show that screen.
+ *
  * After an accepted invitation its address gets the joined tenant (`withJoinedTenant`), last: the server and the flow
  * judge the address without it.
  *
@@ -68,7 +71,7 @@ export const useSignInEnding = () => {
   const hosted = context?.hosted;
   const flow = useContext(HostedFlowContext);
   const inAppAddress = useContext(InAppAddressContext);
-  const { navigate, signInPath } = useNavigation();
+  const { navigate, signInPath, gate } = useNavigation();
   // `confirming` shows as `checking`: the sign-in is done and its session is not confirmed yet.
   const [ending, setEnding] = useState<SignInEnding | 'confirming'>('none');
   // The external ending last started, for `retry`: a requested target is checked again, the app default is not.
@@ -203,13 +206,14 @@ export const useSignInEnding = () => {
       await finishHosted(issued ? { address: requested || undefined, tenantId: joinedTenantId } : undefined);
       return;
     }
-    const target = requested || appDefault;
+    const target = gate?.takeAskedPage() ?? (requested || appDefault);
+    const replaces = gate && { replace: true };
     if (!target || isSignInPage(target, latestSignInPath.current)) {
       setEnding('signed-in');
     } else if (inAppAddress && inAppPath(target) === inAppAddress.path) {
-      navigate({ to: inAppAddress.path });
+      navigate({ to: inAppAddress.path, ...replaces });
     } else if (isSameOriginPath(target)) {
-      navigate({ to: target });
+      navigate({ to: target, ...replaces });
     } else if (requested) {
       lastEnding.current = { target: requested, checked: true };
       await leaveFor(requested);

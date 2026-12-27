@@ -125,6 +125,17 @@ export function ssrNodeCases(engine: 'default' | '18.3.1') {
       ).not.toThrow();
     });
 
+    it('a provider that asks for the sign-in draws nothing', () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const html = renderToString(
+        <PassflowProvider appId='app_test' url='https://auth.example.test' redirectUrl='/home'>
+          <p>The app</p>
+        </PassflowProvider>,
+      );
+      expect(html).toBe('');
+      expect(messagesOf(consoleError.mock.calls)).toEqual([]);
+    });
+
     // These cover the server render of the flow at each path; the screens themselves render after hydration.
     it.each(flowPaths)('PassflowFlow with the app location at %s renders', (pathname) => {
       expectQuietServerRender(<PassflowFlow location={{ pathname, search: '' }} navigate={() => undefined} />);

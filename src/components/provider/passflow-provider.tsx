@@ -15,9 +15,11 @@ import {
   registerFetchMiddleware,
 } from '@passflow/core';
 import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { SignInGate } from '@/components/provider/sign-in-gate';
 import { UpgradeProvider, type UpgradeProviderProps } from '@/components/provider/upgrade-provider';
 import { useDisposeOnReplace } from '@/components/provider/use-dispose-on-replace';
 import { useHostedPage } from '@/components/provider/use-hosted-page';
+import { readArrival, type SignInGateState, useSignInGate } from '@/components/provider/use-sign-in-gate';
 import { ContinuingStatus } from '@/components/ui/continuing-status';
 import { LoginScreen } from '@/components/ui/login-screen';
 import {
@@ -25,6 +27,7 @@ import {
   UPGRADE_UNSATISFIABLE_DETAIL,
   upgradeRateLimitedMessage,
 } from '@/components/ui/upgrade-dialog/state-mapping';
+import { WindowCover } from '@/components/ui/window-cover';
 import {
   AuthProvider,
   addressBarSearch,
@@ -57,7 +60,7 @@ import { isDevicePagePath } from '@/utils/device-page';
 import { submitFormPost } from '@/utils/form-post';
 import { startScopes } from '@/utils/hand-off';
 import { leaveSearch } from '@/utils/hosted-entry';
-import { startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
+import { goToHostedSignIn, startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
 import { isSignInPage } from '@/utils/is-sign-in-page';
 import {
   adoptServerLastSignInMethod,
@@ -196,15 +199,25 @@ type PassflowProviderProps = PassflowConfig & {
    */
   hostedSession?: PassflowConfig['hostedSession'];
   children: ReactNode;
-  /** Has no effect yet: the provider shows its children to signed-out visitors too, whatever the value. */
+  /**
+   * Shows the sign-in in place of the children while nobody is signed in, and brings the user back to the page they
+   * asked for. `false` shows the children to everybody: for an app with public or server-rendered pages, one that keeps
+   * its session on its own server, or one with its own sign-in pages. Always off with `hostedSession`. Default true.
+   */
   signInRequired?: boolean;
   /** Has no effect yet. Which sign-in a signed-out user gets: the screens in the app, or the hosted page at `url`. */
   signInPage?: 'in-app' | 'hosted';
-  /** Has no effect yet. Moves the in-app screens, such as `/auth` for `/auth/signin`. */
+  /**
+   * With `signInRequired`: where the sign-in screens are, such as `/auth` for `/auth/signin`. For an app that uses
+   * `/signin` or another of their addresses itself, or is served under a path. Default none: `/signin`.
+   */
   pathPrefix?: string;
-  /** Has no effect yet. The page of this app a sign-in comes back to. Default `/`. */
+  /**
+   * With `signInRequired`: the page of this app that a sign-in outside it comes back to, and where a user who asked for
+   * no page ends. Its full address must be among the app's redirect URLs. Default `/`.
+   */
   redirectUrl?: string;
-  /** Has no effect yet. For passkeys registered for a parent domain. Default: the page's host name. */
+  /** With `signInRequired`: the domain passkeys belong to. For ones registered for a parent domain. Default: the page's host name. */
   relyingPartyId?: string;
   navigate?: NavigateFunction;
   router?: RouterType;
@@ -1082,6 +1095,10 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current:
  * The outcome arrives as `SignIn` with source `tokens-in-url`, or as `Error`
  * with operation `tokens.from-url`, after which the sign-in form shows.
  *
+ * `landingSettled` is false until the sign-in this page loaded with has ended and the page has moved where it leads.
+ * While the provider asks for the sign-in itself (`gate`) nothing else is mounted before that, so every way out of a
+ * landing sets it, and every move is in the app.
+ *
  * On the hosted login page (`hostedSession`) core takes every landing in `completeFederatedLanding()`, `#tfa_token=`
  * included. That one call waits for the app id and for the flow's routes, because the second factor can be asked for
  * inside it. A page that judges the session itself gets the outcome through `setLanding` in place of the returned one.
@@ -1102,12 +1119,19 @@ const useSecondFactorLanding = (
   // Called when the server accepted the landing's sign-in, before anything it still owes.
   onAccepted: () => void,
   exchangeRef: { current: boolean },
+  // This page loaded with something core may take as a landing.
+  mayLand: boolean,
+  gate: SignInGateState | undefined,
 ): {
   federatedLandingOutcome?: FederatedLandingOutcome;
   federatedLandingError?: string;
   clearLandingOutcome: () => void;
   signInReturnFailed: boolean;
+  landingSettled: boolean;
 } => {
+  const [isOver, setIsOver] = useState(!mayLand);
+  // The instance core said no landing is for. One with no app id says so before the app id is known.
+  const [leftBy, setLeftBy] = useState<Passflow>();
   const [pending, setPending] = useState(false);
   const [federatedLandingOutcome, setFederatedLandingOutcome] = useState<FederatedLandingOutcome>();
   const [federatedLandingError, setFederatedLandingError] = useState<string>();
@@ -1126,9 +1150,13 @@ const useSecondFactorLanding = (
   navigateRef.current = navigate;
 
   // A hosted sign-in returns to the app root; this takes the user on to the page it started on.
-  // A fragment cannot travel through `navigate`, so a page with one is loaded in full.
+  // A fragment cannot travel through an app's `navigate`, so a page with one is loaded in full.
   const returnToStartPage = () => {
     const to = takeReturnPath();
+    if (gate) {
+      if (to !== undefined) gate.navigate({ to, replace: true });
+      return;
+    }
     const { pathname, search, hash } = window.location;
     if (to === undefined || to === pathname + search + hash) return;
     const url = new URL(to, window.location.origin);
@@ -1178,6 +1206,7 @@ const useSecondFactorLanding = (
           }
           // Core reports a refused hosted sign-in return only as this event: the provider shows it.
           if (operation === 'oidc.redirect') setSignInReturnFailed(true);
+          setIsOver(true);
         } else if (eventType === PassflowEvent.SignIn) {
           const signIn = payload as PassflowEventPayload[PassflowEvent.SignIn] | undefined;
           if (signIn?.source !== 'federated-landing' && signIn?.source !== 'oidc-landing') return;
@@ -1208,6 +1237,7 @@ const useSecondFactorLanding = (
     }
     exchangeRef.current = false;
     passflow.unsubscribe(subscriber);
+    setLeftBy(passflow);
     setLanding?.({ kind: 'none' });
   }, [passflow, ready]);
 
@@ -1219,11 +1249,13 @@ const useSecondFactorLanding = (
     if (!currentPassflowRef.current.isAuthenticated()) {
       setFederatedLandingOutcome('failed');
       if (isHostedSignIn) setSignInReturnFailed(true);
+      setIsOver(true);
       return;
     }
     if (landedSignIn.provider) recordLastSignInMethod(landedSignIn.appId, lastSignInMethodOf(landedSignIn.provider));
     setFederatedLandingOutcome('signed-in');
-    if (isHostedSignIn) returnToStartPage();
+    if (isHostedSignIn || gate) returnToStartPage();
+    setIsOver(true);
   }, [landedSignIn]);
 
   // Same shape as the federated landing above: once, on the instance that has
@@ -1238,6 +1270,7 @@ const useSecondFactorLanding = (
         if (eventType === PassflowEvent.Error) {
           if ((payload as ErrorPayload | undefined)?.operation !== 'tokens.from-url') return;
           passflow.unsubscribe(subscriber);
+          setIsOver(true);
         } else if (eventType === PassflowEvent.SignIn) {
           const signIn = payload as PassflowEventPayload[PassflowEvent.SignIn] | undefined;
           if (signIn?.source !== 'tokens-in-url') return;
@@ -1246,6 +1279,7 @@ const useSecondFactorLanding = (
           if (current !== passflow && signIn.tokens) current.setTokens(signIn.tokens);
           setFederatedLandingOutcome('tokens-in-url');
           returnToStartPage();
+          setIsOver(true);
         }
       },
     };
@@ -1263,9 +1297,13 @@ const useSecondFactorLanding = (
     if (!landedWithTwoFactorToken || isHosted) return;
     // A signed-in user owes no factor: a `#tfa_token=` link is not theirs to answer. Under an OIDC parent it is the
     // parent's sign-in that owes it.
-    if (passflow.isAuthenticated() && !parentChallengeId) return;
+    if (passflow.isAuthenticated() && !parentChallengeId) {
+      setIsOver(true);
+      return;
+    }
     if (!passflow.isTwoFactorVerificationRequired()) passflow.handleTokensRedirect();
     if (passflow.isTwoFactorVerificationRequired()) setPending(true);
+    else setIsOver(true);
   }, [hydrated]);
 
   useEffect(() => {
@@ -1274,9 +1312,12 @@ const useSecondFactorLanding = (
     const search = new URLSearchParams(signInSearch(addressBarSearch.read()));
     if (appIdFromToken) search.set('appid', appIdFromToken);
     navigate({ to: twoFactorVerifyPath, search: search.toString() || undefined, replace: true });
+    setIsOver(true);
   }, [pending, navigate, twoFactorVerifyPath, appIdFromToken]);
 
-  return { federatedLandingOutcome, federatedLandingError, clearLandingOutcome, signInReturnFailed };
+  const isNoLanding = leftBy === passflow && !isDiscoveringAppId && !landedWithTwoFactorToken && !takeTokensFromUrl;
+  const landingSettled = isOver || isNoLanding;
+  return { federatedLandingOutcome, federatedLandingError, clearLandingOutcome, signInReturnFailed, landingSettled };
 };
 
 export const OIDCExchangeContext = React.createContext<OIDCExchangeContextValue>({
@@ -1291,11 +1332,11 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   upgrade,
   twoFactorVerifyPath,
   googleNative,
-  signInRequired: _signInRequired,
+  signInRequired = true,
   signInPage: _signInPage,
-  pathPrefix: _pathPrefix,
-  redirectUrl: _redirectUrl,
-  relyingPartyId: _relyingPartyId,
+  pathPrefix,
+  redirectUrl,
+  relyingPartyId,
   // `backend` and `upgrade` are destructured out on purpose: they are
   // interception policy, not client-wide configuration, and §13.5 keeps them
   // off `PassflowConfig` — which is what `config` is spread into below.
@@ -1341,10 +1382,6 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     });
   }, [config.appId]);
 
-  // A ref, not state: a navigation registered in an effect is in use at once, before any later effect navigates.
-  const currentNavigateRef = useRef<NavigateFunction>(initialNavigate || defaultNavigate);
-  const navigate = useCallback<NavigateFunction>((options) => currentNavigateRef.current(options), []);
-
   // Read once, at mount, like every other prop that seeds the reducer.
   const [fixedConfig] = useState<PassflowConfig>(() => ({
     keyStoragePrefix: config.keyStoragePrefix,
@@ -1366,8 +1403,14 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // Read before core is constructed: core takes `?code=` and strips it.
   const [landedWithCode] = useState(urlCarriesCode);
   const [landedWithEmailChallenge] = useState(() => isHosted && urlCarriesEmailChallenge());
+  const [arrival] = useState(readArrival);
   // This page loaded as a sign-in landing; fixed for the life of the provider.
   const landed = landedWithTwoFactorToken || landedWithAccessToken || landedWithCode || landedWithEmailChallenge;
+  // A refused hosted sign-in comes back with `?error=&state=`, which core takes too.
+  const [landedWithError] = useState(() => {
+    const query = new URLSearchParams(arrival.address?.search);
+    return query.has('error') && query.has('state');
+  });
   const takeTokensFromUrl = landedWithAccessToken && config.parseQueryParams !== false;
 
   // OIDC AuthFlow integration: the interceptor injects
@@ -1454,6 +1497,19 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   ]);
   passflowRef.current = passflow;
   useDisposeOnReplace(passflow);
+  const gate = useSignInGate({
+    // The hosted login page is the sign-in itself.
+    isOn: signInRequired && !isHosted,
+    passflow,
+    arrival,
+    landed,
+    pathPrefix,
+    redirectUrl,
+    relyingPartyId,
+  });
+  // A ref, not state: a navigation registered in an effect is in use at once, before any later effect navigates.
+  const currentNavigateRef = useRef<NavigateFunction>(initialNavigate || gate?.navigate || defaultNavigate);
+  const navigate = useCallback<NavigateFunction>((options) => currentNavigateRef.current(options), []);
   const hosted = useHostedPage({ enabled: isHosted, reads: judgesSession, passflow, landing, clearLanding });
 
   // Once a screen has read the app's settings, the risk agents they list start loading, so the first sign-in does not
@@ -1530,13 +1586,18 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     adoptServerLastSignInMethod(state.appId);
   }, [state.appId]);
 
-  const handleSetNavigate = useCallback((newNavigate: NavigateFunction | null) => {
-    currentNavigateRef.current = newNavigate || defaultNavigate;
-  }, []);
+  const handleSetNavigate = useCallback(
+    (newNavigate: NavigateFunction | null) => {
+      currentNavigateRef.current = newNavigate || gate?.navigate || defaultNavigate;
+    },
+    [gate?.navigate],
+  );
 
   const [flowTwoFactorVerifyPath, setFlowTwoFactorVerifyPath] = useState<string | null>(null);
-  const resolvedTwoFactorVerifyPath = flowTwoFactorVerifyPath ?? twoFactorVerifyPath ?? routes.two_factor_verify.path;
+  const resolvedTwoFactorVerifyPath =
+    flowTwoFactorVerifyPath ?? gate?.twoFactorVerifyPath ?? twoFactorVerifyPath ?? routes.two_factor_verify.path;
   const [flowSignInPath, setFlowSignInPath] = useState<string | null>(null);
+  const signInPath = flowSignInPath ?? gate?.signInPath ?? routes.signin.path;
   useLastSignInRecorder(passflow, appIdRef);
   const keepInvitationReturn = () => {
     if (!hosted) return;
@@ -1544,10 +1605,10 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     hosted.invitationReturn.current = undefined;
   };
 
-  const { federatedLandingOutcome, federatedLandingError, clearLandingOutcome, signInReturnFailed } = useSecondFactorLanding(
+  const landingState = useSecondFactorLanding(
     landedWithTwoFactorToken,
     passflow,
-    navigate,
+    gate?.navigate ?? navigate,
     resolvedTwoFactorVerifyPath,
     appIdFromToken,
     takeTokensFromUrl,
@@ -1558,7 +1619,11 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     judgesSession ? setLanding : undefined,
     keepInvitationReturn,
     landingExchangeRef,
+    landed || landedWithError,
+    gate,
   );
+  const { federatedLandingOutcome, federatedLandingError, clearLandingOutcome, signInReturnFailed, landingSettled } =
+    landingState;
 
   const navigationValue = useMemo(
     () => ({
@@ -1567,21 +1632,23 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
       router,
       twoFactorVerifyPath: resolvedTwoFactorVerifyPath,
       setTwoFactorVerifyPath: setFlowTwoFactorVerifyPath,
-      signInPath: flowSignInPath ?? routes.signin.path,
+      signInPath,
       setSignInPath: setFlowSignInPath,
       federatedLandingOutcome,
       federatedLandingError,
       clearLandingOutcome,
+      gate: gate?.context,
     }),
     [
       navigate,
       handleSetNavigate,
       router,
       resolvedTwoFactorVerifyPath,
-      flowSignInPath,
+      signInPath,
       federatedLandingOutcome,
       federatedLandingError,
       clearLandingOutcome,
+      gate?.context,
     ],
   );
 
@@ -1621,7 +1688,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
       window.location.assign(`${flowSignInPath ?? routes.signin.path}?${search}`);
     } else if (flowSignInPath) navigate({ to: flowSignInPath });
   }, [flowSignInPath, navigate, passflow]);
-  const askForSignIn = upgradeOptions.onSignInRequired ?? (isHosted || flowSignInPath ? signInForStepUp : undefined);
+  const askForSignIn =
+    upgradeOptions.onSignInRequired ?? gate?.signInAndReturn ?? (isHosted || flowSignInPath ? signInForStepUp : undefined);
   const signInHold = hosted?.signInHold;
   // The sign-in form is already there, and may be in use.
   const askForSignInElsewhere = useCallback(() => {
@@ -1639,6 +1707,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const exchangeAntiBot = useAntiBotFor(passflow, null);
   const continuingAntiBot =
     parentMeta?.oidc_prompt_none && exchangeAntiBot?.provider !== 'builtin' ? undefined : exchangeAntiBot;
+  // While the provider asks for the sign-in, its own screens are pages over the whole window.
+  const page = (screen: ReactNode) => (gate ? <WindowCover>{screen}</WindowCover> : screen);
   return (
     <PassflowContext.Provider value={passflowValue}>
       <NavigationContext.Provider value={navigationValue}>
@@ -1655,15 +1725,25 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
               backend={backend}
             >
               {signInReturnFailed ? (
-                <SignInReturnFailed signInAgain={() => startHostedSignIn(passflow)} />
+                page(
+                  <SignInReturnFailed
+                    signInAgain={() =>
+                      gate ? goToHostedSignIn(passflow, { redirectUrl: gate.context.redirectUrl }) : startHostedSignIn(passflow)
+                    }
+                  />,
+                )
               ) : answerRefused ? (
-                <AnswerRefused />
+                page(<AnswerRefused />)
               ) : (exchangeState === 'unsatisfiable' || exchangeState === 'rate_limited') && stepUpFailure ? (
-                <StepUpFailed message={stepUpFailure} testId={`exchange-${exchangeState.replace('_', '-')}`} />
+                page(<StepUpFailed message={stepUpFailure} testId={`exchange-${exchangeState.replace('_', '-')}`} />)
               ) : exchangeState === 'request_over' && refusedId ? (
-                <RequestOver refusedId={refusedId} meta={parentMeta} />
+                page(<RequestOver refusedId={refusedId} meta={parentMeta} />)
               ) : showContinuing ? (
-                <ContinuingStatus appName={parentMeta?.app_name} antiBot={continuingAntiBot} />
+                page(<ContinuingStatus appName={parentMeta?.app_name} antiBot={continuingAntiBot} />)
+              ) : gate ? (
+                <SignInGate gate={gate} isDiscoveringAppId={state.isDiscoveringAppId === true} landingSettled={landingSettled}>
+                  {children}
+                </SignInGate>
               ) : (
                 children
               )}

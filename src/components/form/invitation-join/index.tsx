@@ -34,7 +34,7 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
 }) => {
   const redirectUrl = redirectUrlOf(names);
   const { appSettings, currentStyles, loginAppTheme } = useAppSettings();
-  const { navigate } = useNavigation();
+  const { navigate, gate } = useNavigation();
   const searchSource = useSearchSource();
   const { get } = useUrlParams();
   const passflow = usePassflow();
@@ -63,7 +63,7 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
 
   // A cookie app has no access token in the page.
   const isSignedIn =
-    passflow.getDeliveryMode() === TokenDeliveryMode.Cookie
+    gate || passflow.getDeliveryMode() === TokenDeliveryMode.Cookie
       ? passflow.isAuthenticated()
       : Boolean(parsedTokenCache?.access_token);
   const hasAuthenticatedSession = judgesSession ? shownTo.current !== undefined : isSignedIn;
@@ -73,9 +73,9 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     if (invitationTokenData && !hasAuthenticatedSession && !isSessionUnknown) {
       // The form by name: the session this page was loaded with may have ended, and would lead back here.
       const search = withoutRedirectErrors(searchSource.read());
-      navigate({ to: signInPath, search: judgesSession ? withPromptLogin(search) : search });
+      navigate({ to: signInPath, search: judgesSession ? withPromptLogin(search) : search, ...(gate && { replace: true }) });
     }
-  }, [hasAuthenticatedSession, isSessionUnknown, invitationTokenData, judgesSession, navigate, searchSource, signInPath]);
+  }, [hasAuthenticatedSession, isSessionUnknown, invitationTokenData, judgesSession, navigate, searchSource, signInPath, gate]);
 
   if (!invitationTokenData) {
     console.error('[passflow] invitation token could not be parsed');
@@ -131,8 +131,15 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     if (answer) await finishJoin(answer);
   };
 
-  const navigateToSignIn = () => leaveStep(withoutRedirectErrors(searchSource.read()));
-  const navigateToSignUp = () => navigate({ to: signUpPath, search: withoutRedirectErrors(searchSource.read()) });
+  // Somebody is signed in, so a provider that asks for the sign-in itself would not show these forms.
+  const navigateToSignIn = () => {
+    gate?.signInAgain();
+    leaveStep(withoutRedirectErrors(searchSource.read()));
+  };
+  const navigateToSignUp = () => {
+    gate?.signInAgain();
+    navigate({ to: signUpPath, search: withoutRedirectErrors(searchSource.read()) });
+  };
 
   if (ending !== 'none') {
     const signInAgain = () => leaveStep(undefined, { dropInvitation: true });

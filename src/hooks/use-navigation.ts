@@ -33,7 +33,7 @@ const parseSearch = (search: string): Record<string, string> => {
 };
 
 export const useNavigation = () => {
-  const { navigate, setNavigate, router, twoFactorVerifyPath, setTwoFactorVerifyPath, signInPath, setSignInPath } =
+  const { navigate, setNavigate, router, twoFactorVerifyPath, setTwoFactorVerifyPath, signInPath, setSignInPath, gate } =
     useContext(NavigationContext);
 
   const wrappedSetNavigate = useCallback(
@@ -106,5 +106,6 @@ export const useNavigation = () => {
     setTwoFactorVerifyPath,
     signInPath,
     setSignInPath,
+    gate,
   };
 };
