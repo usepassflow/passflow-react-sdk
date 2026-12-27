@@ -179,6 +179,23 @@ export function App(): ReactElement {
   );
 }
 
+// The provider that asks for the sign-in, with every prop of it.
+export const gatedApp = (
+  <PassflowProvider
+    url='https://auth.example.com'
+    appId='app'
+    signInPage='hosted'
+    pathPrefix='/app'
+    redirectUrl='/app/'
+    relyingPartyId='example.com'
+  >
+    <p>The app</p>
+  </PassflowProvider>
+);
+
+// @ts-expect-error signInPage is a closed union
+export const badSignInPage = <PassflowProvider url='https://auth.example.com' appId='app' signInPage='popup' children={null} />;
+
 // @ts-expect-error signInRequired is a boolean
 export const badProvider = <PassflowProvider url='https://auth.example.com' appId='app' signInRequired='no' children={null} />;
 

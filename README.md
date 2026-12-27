@@ -16,6 +16,7 @@ This is a SDK for react application.
   - [Requirements](#requirements)
   - [Integration](#integration)
     - [Passflow Cloud](#passflow-cloud)
+    - [Sign-in required](#sign-in-required)
     - [PassflowFlow](#passflowflow)
     - [Hosted login page](#hosted-login-page)
     - [Login button](#login-button)
@@ -34,6 +35,7 @@ This is a SDK for react application.
     - [React Router](#react-router)
     - [Wouter](#wouter)
     - [TanStack Router](#tanstack-router)
+    - [Your own sign-in routes](#your-own-sign-in-routes)
     - [Next.js (App Router)](#nextjs-app-router)
   - [Props](#props)
     - [PassflowProvider](#passflowprovider)
@@ -206,55 +208,64 @@ No router is needed. `PassflowFlow` has its own small router, and works on its o
 
 ### Passflow Cloud
 
-For a quick start with Passflow Cloud:
+For a quick start with Passflow Cloud, put your app inside the provider:
 
 ```tsx
-const passflowConfig: PassflowConfig = {
-  url: process.env.PASSFLOW_URL ?? 'http://localhost:5432',
-  appId: process.env.PASSFLOW_APP_ID ?? 'test_app_id',
-  createTenantForNewUser: true,
-  scopes: ['openid', 'email', 'profile', 'offline'],
-};
+import { PassflowProvider } from '@passflow/react';
+import '@passflow/react/dist/style.css';
 
-export const PassflowProviderWrapper: FC<PropsWithChildren> = ({
-  children,
-}) => {
-  const navigate = useNavigate(); // from react-router
-
-  return (
-    <PassflowProvider
-      url={passflowConfig.url}
-      appId={passflowConfig.appId}
-      createTenantForNewUser={passflowConfig.createTenantForNewUser}
-      scopes={passflowConfig.scopes}
-      navigate={(options) =>
-        navigate(
-          {
-            pathname: options.to,
-            search: options.search,
-          },
-          { replace: options.replace }
-        )
-      }
-      router="react-router"
-    >
-      {children}
-    </PassflowProvider>
-  );
-};
-
-export const App = () => (
-  <BrowserRouter>
-    <PassflowProviderWrapper>
-      <PassflowFlow
-        federatedDisplayMode='redirect'
-        redirectUrl='https://jwt.io'
-        pathPrefix='/web'
-      />
-    </PassflowProviderWrapper>
-  </BrowserRouter>
+createRoot(document.getElementById('root')!).render(
+  <PassflowProvider url={import.meta.env.VITE_PASSFLOW_URL} appId={import.meta.env.VITE_PASSFLOW_APP_ID}>
+    <App />
+  </PassflowProvider>,
 );
 ```
+
+That is all: a signed-out user gets the sign-in, and a signed-in user gets `App`. In the admin panel, add the app's address, such as `https://app.example.com/`, to its redirect URLs.
+
+### Sign-in required
+
+`PassflowProvider` shows its children only to a signed-in user. Everybody else gets the sign-in, over the whole window, and then the page they asked for, with its query and fragment. There is no route to add and no guard to write, and no router is needed.
+
+- **The sign-in screens** are at `/signin`, `/signup`, `/forgot-password` and the other [paths of `PassflowFlow`](#passflowflow). A signed-in user who opens `/signin` goes on to the app.
+- **After a sign-out** the sign-in shows by itself. Code of yours that navigates to a login page after `logout()` can go. The next person does not get the last one's page.
+- **When a session runs out**, the user signs in again and is back on the same page.
+- **Code of your own that checks for a session** in a route can go too: nothing of the app mounts before the sign-in. A router you create outside React runs its loaders for the first address before the sign-in, where a request fails, and again after it.
+
+| Prop | What it is for |
+|------|----------------|
+| `signInPage="hosted"` | Signed-out users go to Passflow's own sign-in page and come back, in place of the screens in the app |
+| `redirectUrl` | The page of your app where a social, SSO, emailed or hosted sign-in comes back, and where a user who asked for no page ends. Default `/` |
+| `pathPrefix` | Moves the sign-in screens, such as `/auth` for `/auth/signin`, when your app uses `/signin` or another of their paths itself |
+| `relyingPartyId` | The domain passkeys belong to, when they were registered for a parent domain |
+| `signInRequired={false}` | Turns all of this off |
+
+**Register the redirect URL.** The full address of `redirectUrl`, by default `${origin}/` with its slash, must be one of the app's redirect URLs. Emailed codes and links, password reset, and social and hosted sign-in need it.
+
+**An app under a path.** Give both props the path the app is served under. Otherwise a reload on a sign-in screen asks your server for a page outside the app:
+
+```tsx
+<PassflowProvider url={url} appId={appId} pathPrefix="/app" redirectUrl="/app/">
+```
+
+The server must answer the paths of the screens with the app's page, as it does for the app's own routes. The app must use paths, not a hash router.
+
+**The hosted page.** With `signInPage="hosted"` the user leaves for the hosted page at once, once for each page load. After a refused sign-in or a sign-out they stay and get a button. An invitation is still accepted in the app. It needs `https` or localhost, and does not work for an app with a client secret or for a [cookie app](#cookie-apps): those say "This service is not set up correctly. Contact its administrator."
+
+**Links to the screens.** Link to a sign-in screen, such as an invitation, with a plain `<a href>`. A router's own link changes the address without telling anybody, so the screen shows only at the next move. Links in emails open the pages set for the app on the server, by default the hosted login's. To open them in your app, set the full addresses there, with the prefix.
+
+**When a step-up needs a new sign-in**, the form shows and then the same page. `upgrade.onSignInRequired` still wins, and with the hosted page the user goes there.
+
+**Set `signInRequired={false}`** and show the sign-in where you want it, with [`PassflowFlow`](#passflowflow) or [`LoginButton`](#login-button), for:
+
+- an app with pages for everybody. For a mixed app, put the provider only around the part that needs a sign-in
+- an app whose pages the server renders: whether somebody is signed in is known only in the browser, so the server sends no HTML of the app
+- an app in token-exchange mode, which keeps its session on its own server
+- an app that mounts the device, consent or sign-out pages, or a sign-in page of its own
+
+With `hostedSession` it is always off.
+
+**Known limits.** A [cookie app](#cookie-apps) whose cookies have expired shows the app for a moment before the sign-in, since only the server knows that they have. Something your app draws outside the provider, with a `z-index` of its own, stays above the sign-in.
 
 ### Scopes
 
@@ -322,10 +333,10 @@ authentication-context claims those tokens carry.
 
 ### PassflowFlow
 
-The whole sign-in experience on its own pages: sign-in, sign-up, one-time codes, magic links, password reset, invitations and two-factor. It needs no router and no setup:
+The whole sign-in experience on its own pages: sign-in, sign-up, one-time codes, magic links, password reset, invitations and two-factor. The provider shows it by itself ([Sign-in required](#sign-in-required)). Mount it yourself only with `signInRequired={false}`, where your app decides when to show it. It needs no router and no setup:
 
 ```tsx
-<PassflowProvider url="https://auth.example.com" appId="your-app-id">
+<PassflowProvider url="https://auth.example.com" appId="your-app-id" signInRequired={false}>
   <PassflowFlow />
 </PassflowProvider>
 ```
@@ -523,6 +534,8 @@ For a sign-up link, open the hosted login on its sign-up page:
 
 When the app's registration is closed or by invitation only, the user comes back to "Sign-in failed. Start again." and can sign in from there.
 
+With [`signInPage="hosted"`](#sign-in-required) the sign-in comes back to the provider's `redirectUrl` instead, by default the same address.
+
 Every hosted sign-in the SDK starts works this way: `LoginButton`, `useAuthCloudRedirect`, and the step-up and "sign in again" fallbacks. None of them works in a [cookie app](#cookie-apps) yet. For a button of your own, call the same function. It rejects when the sign-in cannot start, so catch that and tell the user:
 
 ```tsx
@@ -561,7 +574,7 @@ In a cookie app the server keeps the access and refresh tokens in HttpOnly cooki
 
 When the server refuses a request because of PKCE or the origin, the sign-in screens say "This service is not set up correctly. Contact its administrator." The device, two-factor and bank-lock cards keep their own error texts. An origin the server does not trust at all gives only a network error, because the browser hides the answer. With PKCE off, a federated sign-in ends on the server's own error page.
 
-**Hosted sign-in does not work yet.** `LoginButton`, `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. Use `PassflowFlow` or the `SignIn` form. `LoginButton` shows the text above, and still signs out. `useAuthCloudRedirect` shows nothing: it reports the refusal only as core's `Error` event, with operation `auth-redirect`, and in the console. With a server older than v0.182.0, which does not send `token_delivery` in the app settings, it is not refused: the hosted sign-in then runs and stores its tokens in the page. Do not start one there.
+**Hosted sign-in does not work yet.** `LoginButton`, `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. Use the provider's own [sign-in screens](#sign-in-required), `PassflowFlow` or the `SignIn` form. `LoginButton` shows the text above, and still signs out. `useAuthCloudRedirect` shows nothing: it reports the refusal only as core's `Error` event, with operation `auth-redirect`, and in the console. With a server older than v0.182.0, which does not send `token_delivery` in the app settings, it is not refused: the hosted sign-in then runs and stores its tokens in the page. Do not start one there.
 
 **No access token in the page.** Ask `useAuth().isSignedIn` who is signed in, and call your own API through `withAuth`, `attachAuth` or the client's `createClient`:
 
@@ -603,7 +616,7 @@ const Orders = () => {
 
 **Do not sign the user out on a setup error.** An `Error` event with `refresh.classification === 'setup'` means that the app's `origins` are wrong. The session has not ended.
 
-**Step-up** runs in the [dialog](#step-up). Hosted sign-in is not in this release, so when only a new sign-in can meet the step-up, or the user clicks **Sign in again**, and no `PassflowFlow` is mounted, the dialog says "This service is not set up correctly. Contact its administrator." Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.
+**Step-up** runs in the [dialog](#step-up). Hosted sign-in is not in this release, so when only a new sign-in can meet the step-up, or the user clicks **Sign in again**, and the app has `signInRequired={false}` and no `PassflowFlow` mounted, the dialog says "This service is not set up correctly. Contact its administrator." Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.
 
 ### Two-factor setup for a signed-in user
 
@@ -930,7 +943,7 @@ When the step-up cannot go ahead, it ends in one of four ways:
 
 When the user verifies and the repeated call then fails for another reason, such as a 409 or a lost connection, the dialog reports no failure: the call gets its own response or error.
 
-`upgrade.onSignInRequired` is where those sign-ins go. By default it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow)`. If that is refused because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This service is not set up correctly. Contact its administrator." Pass your own to send the user somewhere else:
+`upgrade.onSignInRequired` is where those sign-ins go. By default the provider shows its [sign-in screen](#sign-in-required) and then the same page. With `signInPage="hosted"` it calls `startHostedSignIn(passflow)`. With `signInRequired={false}` it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow)`. If that is refused because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This service is not set up correctly. Contact its administrator." Pass your own to send the user somewhere else:
 
 ```tsx
 <PassflowProvider {...config} upgrade={{ interceptFetch: true, onSignInRequired: () => router.navigate('/login') }}>
@@ -1254,48 +1267,79 @@ The tools run the form's own handlers, so they send exactly the requests a perso
 
 The form removes its tools when it unmounts. No other screen registers tools: the device approval, passwordless approval and consent screens never do, and neither does forgot-password.
 
-The sections below wire the app's router into the **standalone form components** (`SignIn`, `SignUp`, …) through `PassflowProvider`'s `navigate` and `router` props. `PassflowFlow` does not need them.
-
 ### React Router
 
-Example of integration with React Router:
-PS: The example uses the Declarative approach.
+The provider goes around the router and needs nothing from it. No route is for the sign-in, and no route needs a guard:
 
 ```tsx
-import {
-  PassflowProvider,
-  SignIn,
-  SignUp,
-  ForgotPassword,
-  ForgotPasswordSuccess,
-} from "@passflow/react";
-import { BrowserRouter, Routes, Route, useNavigate } from "react-router";
+import { PassflowProvider } from '@passflow/react';
+import { BrowserRouter, Route, Routes } from 'react-router';
 
-const passflowConfig = {
-  url: import.meta.env.VITE_PASSFLOW_URL,
-  appId: import.meta.env.VITE_PASSFLOW_APP_ID,
-  createTenantForNewUser: true,
-  scopes: ["offline", "email", "profile", "openid", "management"],
-};
+export const App = () => (
+  <PassflowProvider url={import.meta.env.VITE_PASSFLOW_URL} appId={import.meta.env.VITE_PASSFLOW_APP_ID}>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/about" element={<About />} />
+      </Routes>
+    </BrowserRouter>
+  </PassflowProvider>
+);
+```
+
+`createBrowserRouter` with `RouterProvider` works the same way.
+
+### Wouter
+
+```tsx
+import { PassflowProvider } from '@passflow/react';
+import { Route, Switch } from 'wouter';
+
+export const App = () => (
+  <PassflowProvider url={import.meta.env.VITE_PASSFLOW_URL} appId={import.meta.env.VITE_PASSFLOW_APP_ID}>
+    <Switch>
+      <Route path="/" component={Home} />
+      <Route path="/about" component={About} />
+    </Switch>
+  </PassflowProvider>
+);
+```
+
+### TanStack Router
+
+```tsx
+import { PassflowProvider } from '@passflow/react';
+import { createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
+
+const rootRoute = createRootRoute({ component: Outlet });
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Home });
+const aboutRoute = createRoute({ getParentRoute: () => rootRoute, path: '/about', component: About });
+const router = createRouter({ routeTree: rootRoute.addChildren([homeRoute, aboutRoute]) });
+
+export const App = () => (
+  <PassflowProvider url={import.meta.env.VITE_PASSFLOW_URL} appId={import.meta.env.VITE_PASSFLOW_APP_ID}>
+    <RouterProvider router={router} />
+  </PassflowProvider>
+);
+```
+
+### Your own sign-in routes
+
+With `signInRequired={false}` an app can give the **standalone form components** (`SignIn`, `SignUp`, …) routes of their own. They move through `PassflowProvider`'s `navigate` and `router` props. `PassflowFlow` does not need them. With React Router:
+
+```tsx
+import { ForgotPassword, ForgotPasswordSuccess, PassflowProvider, SignIn, SignUp } from '@passflow/react';
+import { BrowserRouter, Route, Routes, useNavigate } from 'react-router';
 
 const PassflowProviderWrapper = ({ children }) => {
   const navigate = useNavigate();
 
   return (
     <PassflowProvider
-      url={passflowConfig.url}
-      appId={passflowConfig.appId}
-      createTenantForNewUser={passflowConfig.createTenantForNewUser}
-      scopes={passflowConfig.scopes}
-      navigate={(options) =>
-        navigate(
-          {
-            pathname: options.to,
-            search: options.search,
-          },
-          { replace: options.replace }
-        )
-      }
+      url={import.meta.env.VITE_PASSFLOW_URL}
+      appId={import.meta.env.VITE_PASSFLOW_APP_ID}
+      signInRequired={false}
+      navigate={({ to, search, replace }) => navigate({ pathname: to, search }, { replace })}
       router="react-router"
     >
       {children}
@@ -1310,261 +1354,28 @@ export const App = () => (
         <Route path="/" element={<Home />} />
         <Route path="/signin" element={<SignIn redirectUrl="/" signUpPath="/signup" />} />
         <Route path="/signup" element={<SignUp redirectUrl="/" signInPath="/signin" />} />
-        <Route 
-          path="/forgot-password" 
+        <Route
+          path="/forgot-password"
           element={
             <ForgotPassword
               successResetRedirect="/"
               signInPath="/signin"
               forgotPasswordSuccessPath="/forgot-password/success"
             />
-          } 
+          }
         />
         <Route path="/forgot-password/success" element={<ForgotPasswordSuccess />} />
-        {/* Add other routes here */}
       </Routes>
     </PassflowProviderWrapper>
   </BrowserRouter>
 );
 ```
 
-### Wouter
-
-Example of integration with Wouter:
-
-```tsx
-import {
-  PassflowProvider,
-  SignIn,
-  SignUp,
-  ForgotPassword,
-  ForgotPasswordSuccess,
-} from "@passflow/react";
-import { Switch, Route, useLocation } from "wouter";
-
-const passflowConfig = {
-  url: import.meta.env.VITE_PASSFLOW_URL,
-  appId: import.meta.env.VITE_PASSFLOW_APP_ID,
-  createTenantForNewUser: true,
-  scopes: ["offline", "email", "profile", "openid", "management"],
-};
-
-const PassflowProviderWrapper = ({ children }) => {
-  const [, navigate] = useLocation();
-
-  return (
-    <PassflowProvider
-      url={passflowConfig.url}
-      appId={passflowConfig.appId}
-      createTenantForNewUser={passflowConfig.createTenantForNewUser}
-      scopes={passflowConfig.scopes}
-      navigate={(options) => {
-        const searchParamWouter = options.search
-          ? options.search.startsWith("?")
-            ? options.search
-            : `?${options.search}`
-          : "";
-        navigate(`${options.to}${searchParamWouter}`, {
-          replace: options.replace,
-        });
-      }}
-      router="wouter"
-    >
-      {children}
-    </PassflowProvider>
-  );
-};
-
-export const App = () => (
-  <Switch>
-    <PassflowProviderWrapper>
-      <Route path="/" component={Home} />
-      <Route path="/signin" component={SignInWrapper} />
-      <Route path="/signup" component={SignUpWrapper} />
-      <Route path="/forgot-password" component={ForgotPasswordWrapper} />
-      <Route path="/forgot-password/success" component={ForgotPasswordSuccessWrapper} />
-      {/* Add other routes here */}
-    </PassflowProviderWrapper>
-  </Switch>
-);
-```
-
-### TanStack Router
-
-Example of integration with TanStack Router:
-PS: The example uses Code-Based Routing.
-
-```tsx
-// App.tsx
-import { PassflowProviderWrapper, RouterProvider } from './providers';
-
-export const App = () => (
-  <PassflowProviderWrapper>
-    <RouterProvider />
-  </PassflowProviderWrapper>
-);
-
-// PassflowProviderWrapper.tsx
-import { PassflowProvider } from '@passflow/react';
-
-const passflowConfig = {
-  url: import.meta.env.VITE_PASSFLOW_URL,
-  appId: import.meta.env.VITE_PASSFLOW_APP_ID,
-  createTenantForNewUser: true,
-  scopes: ['offline', 'email', 'profile', 'openid', 'management'],
-};
-
-export const PassflowProviderWrapper = ({ children }) => (
-  <PassflowProvider
-    url={passflowConfig.url}
-    appId={passflowConfig.appId}
-    createTenantForNewUser={passflowConfig.createTenantForNewUser}
-    scopes={passflowConfig.scopes}
-    router="tanstack-router"
-  >
-    {children}
-  </PassflowProvider>
-);
-
-// router/root.tsx
-import { useNavigation } from '@passflow/react';
-import { Outlet, useNavigate } from '@tanstack/react-router';
-
-export const Root = () => {
-  const navigate = useNavigate();
-  const { setNavigate } = useNavigation();
-
-  useEffect(() => {
-    setNavigate((options) => navigate(options));
-  }, [navigate, setNavigate]);
-
-  return <Outlet />;
-};
-
-// router.tsx
-import { QueryClient } from '@tanstack/react-query';
-import { createRouter } from '@tanstack/react-router';
-import { queryClient } from '../query';
-import { routerTree } from './routes';
-import { Passflow } from '@passflow/react';
-
-export interface RouterContext {
-  queryClient: QueryClient;
-  passflow?: Passflow;
-}
-
-export const router = createRouter({
-  routeTree: routerTree,
-  context: {
-    queryClient,
-    passflow: undefined,
-  },
-  defaultPreload: 'intent',
-});
-
-declare module '@tanstack/react-router' {
-  interface Register {
-    router: typeof router;
-  }
-}
-
-
-// routes.tsx
-import { Outlet, createRootRouteWithContext, createRoute, redirect } from '@tanstack/react-router';
-import { RouterContext } from './router';
-import { Root } from './root';
-import { About, Home } from '@/pages';
-import { ForgotPassword, ForgotPasswordSuccess, SignIn, SignUp } from '@passflow/react';
-import { RootLayout } from '@/layouts';
-
-const redirectToSignin = () => {
-  throw redirect({
-    to: '/signin',
-  });
-};
-
-const rootRoute = createRootRouteWithContext<RouterContext>()({
-  component: Root,
-  notFoundComponent: () => <div>404 Not Found</div>,
-});
-
-// PUBLIC ROUTES
-const publicRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  id: 'public',
-  component: () => <Outlet />,
-});
-
-const signInRoute = createRoute({
-  getParentRoute: () => publicRoute,
-  path: '/signin',
-  component: () => <SignIn redirectUrl='/' signUpPath='/signup' />,
-});
-
-const signUpRoute = createRoute({
-  getParentRoute: () => publicRoute,
-  path: '/signup',
-  component: () => <SignUp redirectUrl='/' signInPath='/signin' />,
-});
-
-const forgotPasswordRoute = createRoute({
-  getParentRoute: () => publicRoute,
-  path: '/forgot-password',
-  component: () => (
-    <ForgotPassword successResetRedirect='/' signInPath='/signin' forgotPasswordSuccessPath='/forgot-password/success' />
-  ),
-});
-
-const forgotPasswordSuccessRoute = createRoute({
-  getParentRoute: () => publicRoute,
-  path: '/forgot-password/success',
-  component: () => <ForgotPasswordSuccess />,
-});
-
-{/* Add other PASSFLOW COMPONENTS routes here */}
-
-// PROTECTED ROUTES
-const protectedRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  id: 'protected',
-  beforeLoad: async ({ context }) => {
-    const { passflow } = context;
-
-    await passflow?.session({
-      createSession: async (tokens) => {
-        console.log(tokens); // if session is created, this function will be called with the tokens
-      },
-      expiredSession: async () => {
-        console.log('expiredSession');
-        redirectToSignin(); // if session is expired and refresh token is not valid, redirect to signin
-      },
-      doRefresh: true,
-    });
-  },
-  component: () => <RootLayout />,
-});
-
-const dashboardRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/',
-  component: () => <Home />,
-});
-
-const aboutRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/about',
-  component: () => <About />,
-});
-
-{/* Add other protected routes here */}
-
-export const routerTree = rootRoute.addChildren([
-  publicRoute.addChildren([signInRoute, signUpRoute, forgotPasswordRoute, forgotPasswordSuccessRoute]),
-  protectedRoute.addChildren([dashboardRoute, aboutRoute]),
-]);
-```
+For Wouter pass `router="wouter"` and a `navigate` that calls the function of `useLocation()`. For TanStack Router pass `router="tanstack-router"` and register the function of `useNavigate()` with `useNavigation().setNavigate` in the root route.
 
 ### Next.js (App Router)
+
+Next.js renders pages on the server, where nobody knows who is signed in. So this example keeps the app's pages public to the provider, with `signInRequired={false}`, and gives the flow a route of its own. Your pages check `useAuth().isSignedIn` themselves.
 
 Three things make the flow work in the App Router:
 
@@ -1585,6 +1396,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     <PassflowProvider
       url={process.env.NEXT_PUBLIC_PASSFLOW_URL}
       appId={process.env.NEXT_PUBLIC_PASSFLOW_APP_ID}
+      signInRequired={false}
       twoFactorVerifyPath="/auth/two-factor-verify"
     >
       {children}
@@ -1644,6 +1456,11 @@ The URL and the session exist only in the browser. So the server renders the flo
 | url | string | Passflow server URL |
 | appId | string | Application ID |
 | createTenantForNewUser | boolean | Whether to create a tenant for new users |
+| signInRequired | boolean | Shows the sign-in in place of the children while nobody is signed in (optional, default true). See [Sign-in required](#sign-in-required) for this and the next four |
+| signInPage | "in-app" \| "hosted" | Which sign-in that is: the screens in the app, or Passflow's hosted page (optional, default "in-app") |
+| redirectUrl | string | The page of the app where a sign-in outside it comes back, and where a user who asked for no page ends (optional, default `/`). Its full address must be one of the app's redirect URLs |
+| pathPrefix | string | Where the sign-in screens are, such as `/auth` for `/auth/signin` (optional, default none) |
+| relyingPartyId | string | The domain passkeys belong to (optional, default the page's host name) |
 | scopes | string[] | The scopes to ask for (optional). Unset, the server's scopes, else core's `DEFAULT_SCOPES`. See [Scopes](#scopes) |
 | router | "default" \| "react-router" \| "wouter" \| "tanstack-router" | Router being used (optional) (default is native window navigation) |
 | navigate | (options: NavigateOptions) => void | Navigation function (optional) (default is native window navigation) |
@@ -1756,7 +1573,7 @@ const { isSignedIn, isAuthenticated, getTokens, logout, isLoading } = useAuth();
 
 The last three are for the [hosted login page](#hosted-login-page).
 
-Render on `isSignedIn`:
+Render on `isSignedIn`, in an app with `signInRequired={false}`:
 
 ```tsx
 const AccountMenu = () => {
