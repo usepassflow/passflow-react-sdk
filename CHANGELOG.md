@@ -37,6 +37,7 @@ Needs the same `@passflow/core` and server as 0.65.0.
 - **A step-up that needs a new sign-in uses the sign-in the provider asks for,** and then opens the same page again. `upgrade.onSignInRequired` still wins. With `signInRequired={false}` nothing changes.
 - **"Sign in again", after a hosted sign-in that failed, shows "Taking you to sign-in" with a busy button while the browser leaves,** also with `signInRequired={false}`. Before, the screen stayed as it was. If the user stops the browser on the way, the page needs a reload.
 - **The title of the step-up dialog has the dialog's text colour.** Before, it took the colour an app gives its own `h2`, and could be close to white on the white dialog.
+- **`DialogContent` has a background and a text colour of its own, those of a login card.** Before, it had neither: the page showed through, and its text took the colour of the app's page. A `className` with colours of your own still wins; set both the background and the text colour there.
 - **Titles of the login screens keep their letter spacing in an app that sets one for its own `h1` or `h2`.**
 
 ## [0.66.3] - 2026-12-27

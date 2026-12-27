@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { waitForStoryRendered } from './storybook.helpers';
 import { viteTemplateCss } from './vite-template.helpers';
@@ -50,13 +50,30 @@ test('a dialog opens above the cover', async ({ page }) => {
   expect(await isOnTop(page, '.passflow-dialog-content')).toBe(true);
 });
 
-test("the dialog's title keeps the dialog's colour over the app's own headings", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await openStory(page, 'under-dialog');
-  const dialog = page.getByRole('dialog', { name: 'Extra verification required' });
-  const colour = await dialog.evaluate((element) => getComputedStyle(element).color);
-  await expect(dialog.getByRole('heading', { name: 'Extra verification required' })).toHaveCSS('color', colour);
-});
+/** What a colour token of the kit is at `dialog`. */
+const kitColour = (dialog: Locator, token: string) =>
+  dialog.evaluate((element, name) => {
+    const probe = element.appendChild(document.createElement('i'));
+    probe.style.backgroundColor = `var(${name})`;
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  }, token);
+
+for (const theme of ['Light', 'Dark']) {
+  test(`a dialog has the kit's text on the kit's surface, whatever colours the app has: ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openStory(page, 'under-dialog', theme);
+    // The app's own CSS is in use.
+    await expect(page.locator('html')).toHaveCSS('color', 'rgb(156, 163, 175)');
+
+    const dialog = page.getByRole('dialog', { name: 'Extra verification required' });
+    const text = await kitColour(dialog, '--passflow-text-color');
+    await expect(dialog).toHaveCSS('color', text);
+    await expect(dialog.getByRole('heading', { name: 'Extra verification required' })).toHaveCSS('color', text);
+    await expect(dialog).toHaveCSS('background-color', await kitColour(dialog, '--passflow-card-color'));
+  });
+}
 
 test('a screen taller than the window scrolls inside the cover', async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 260 });
