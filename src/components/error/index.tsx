@@ -3,6 +3,7 @@ import { LoginScreen } from '@/components/ui';
 import { FlowExitContext, InAppAddressContext } from '@/context';
 import { useAppSettings, useNavigation } from '@/hooks';
 import { inAppPath, isSameOriginPath } from '@/utils';
+import { logoAlt } from '@/utils/logo-alt';
 
 export type TError = {
   goBackRedirectTo: string;
@@ -31,7 +32,7 @@ export const ErrorComponent: FC<TError> = ({ error = defaultErrorMessage, goBack
         title: '',
         customCss: currentStyles?.custom_css,
         customLogo: currentStyles?.logo_url,
-        customLogoAlt: `${loginAppTheme?.application_name ?? 'Application'} logo`,
+        customLogoAlt: logoAlt(loginAppTheme?.application_name),
         removeBranding: loginAppTheme?.remove_passflow_logo,
       }}
       state={{

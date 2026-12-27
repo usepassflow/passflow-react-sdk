@@ -12,4 +12,5 @@ export type {
   BankLockRequestViewProps,
   BankLockRequestViewState,
   BankLockViewAction,
+  BankLockViewLink,
 } from './types';

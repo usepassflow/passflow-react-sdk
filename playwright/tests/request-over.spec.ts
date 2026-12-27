@@ -76,7 +76,7 @@ for (const mode of ['query', 'form_post'] as const) {
     );
     await expect(screen(page)).toBeVisible();
     await expect(
-      page.getByText('This sign-in request has expired. Go back to the app to sign in.', { exact: true }),
+      page.getByText('This sign-in request has expired. Go back to the service to sign in.', { exact: true }),
     ).toBeVisible();
     await expect(emailField(page)).toHaveCount(0);
     await waitForRequestsSoFar(page);
@@ -98,7 +98,7 @@ for (const mode of ['query', 'form_post'] as const) {
 test('a request the server does not know starts again without it', async ({ page }) => {
   await setup(page, refused(404, { id: 'error.auth.flow.parent.not.found' }));
   await expect(
-    page.getByText("We couldn't find this sign-in request. Start again, or go back to the app and sign in there.", { exact: true }),
+    page.getByText("We couldn't find this sign-in request. Start again, or go back to the service and sign in there.", { exact: true }),
   ).toBeVisible();
 
   await button(page, 'Start again').click();

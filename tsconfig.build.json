@@ -19,6 +19,7 @@
     "dist",
     "src/app.tsx",
     "src/main.tsx",
+    "src/dev-bank-lock.tsx",
     "src/dev-tanstack-host.tsx",
     "src/dev-hosted-login.tsx",
     "src/dev-hosted-push.tsx",

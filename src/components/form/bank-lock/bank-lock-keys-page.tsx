@@ -53,6 +53,7 @@ const BankLockKeysPageScreen: FC<BankLockKeysPageProps> = (props) =>
  * confirmation. Render it inside `PassflowProvider`: adding a key asks for a second factor in the provider's step-up
  * prompt.
  *
- * It draws the whole page. To show the keys inside a page of your own, use `BankLockKeysView` with `useBankLockKeys`.
+ * It draws the whole page. To show the keys inside a page of your own, use `BankLockKeysView` with `useBankLockKeys` and
+ * `bankLockKeysScreen`.
  */
 export const BankLockKeysPage = withHydration(BankLockKeysPageScreen);

@@ -60,7 +60,7 @@ export const LoginScopeLine: FC<{ item: LoginConsentScope; disabled: boolean; on
   );
 };
 
-/** "This app will receive": the claims released whatever the switches say. Renders nothing when empty. */
+/** "This service will receive": the claims released whatever the switches say. Renders nothing when empty. */
 export const LoginClaimReceives: FC<{ claims: LoginClaim[] }> = ({ claims }) => {
   const headingId = useId();
   if (!claims.length) return null;
@@ -69,7 +69,7 @@ export const LoginClaimReceives: FC<{ claims: LoginClaim[] }> = ({ claims }) => 
     <div className='passflow-consent-scopes'>
       <div className='passflow-consent-scope passflow-consent-receives' data-testid='consent-receives'>
         <h2 id={headingId} className='passflow-consent-receives-heading'>
-          This app will receive
+          This service will receive
         </h2>
         <ul className='passflow-consent-claims' aria-labelledby={headingId}>
           {claims.map(({ entry, label }) => (

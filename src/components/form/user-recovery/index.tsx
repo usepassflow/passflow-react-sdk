@@ -98,7 +98,7 @@ const failure = (error: unknown): { message: string; retryable: boolean } => {
   }
   if (error.status === 404) return { message: "We couldn't find this user.", retryable: false };
   if (error.status === 400) {
-    return { message: error.message.trim() || "This app can't email a reset link.", retryable: false };
+    return { message: error.message.trim() || "This service can't email a reset link.", retryable: false };
   }
   return generic;
 };

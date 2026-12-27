@@ -56,7 +56,7 @@ usecase({
       title: 'Sign up and get refused',
       run: async (page) => {
         await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
-        await expect(page.getByRole('alert')).toHaveText('You need an invitation to create an account in this app.');
+        await expect(page.getByRole('alert')).toHaveText('You need an invitation to create an account here.');
         expect(new URL(page.url()).pathname).toBe('/web/signup');
         expect(registrations).toEqual([
           expect.objectContaining({ user: expect.objectContaining({ email: 'mailbox@example.com', password }) }),

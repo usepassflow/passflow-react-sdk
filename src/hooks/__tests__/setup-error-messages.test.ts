@@ -13,7 +13,7 @@ import { useUserPasskeys } from '../use-user-passkeys';
 
 vi.mock('../use-passflow', () => ({ usePassflow: vi.fn() }));
 
-const setupText = 'This app is not set up correctly. Contact its administrator.';
+const setupText = 'This service is not set up correctly. Contact its administrator.';
 
 const refuse = async () => {
   throw new PassflowError({

@@ -202,14 +202,14 @@ describe('registration across a step-up prompt', () => {
       await waitFor(() => expect(harness.state?.kind).toBe('error'));
       expect(harness.state).toEqual({
         kind: 'error',
-        message: 'This app is not set up correctly. Contact its administrator.',
+        message: 'This service is not set up correctly. Contact its administrator.',
         onRetry: undefined,
       });
       expect(steps).toEqual(attempt);
     });
 
     it.each([
-      ['error.api.origin.not.allowed', 403, 'This app is not set up correctly. Contact its administrator.', false],
+      ['error.api.origin.not.allowed', 403, 'This service is not set up correctly. Contact its administrator.', false],
       ['error.server', 500, "We couldn't turn on sign-in approvals.", true],
     ])('sends nothing more when the refresh is refused with %s', async (id, status, message, canRetry) => {
       puts = [expired];

@@ -37,7 +37,7 @@ const LoginPushApprovalForm: FC<LoginPushApprovalFormState> = ({
   };
 
   const details = [
-    { label: 'Application', value: appName },
+    { label: 'Service', value: appName },
     { label: 'Browser', value: browser },
     { label: 'Operating system', value: os },
     { label: 'Location', value: location },

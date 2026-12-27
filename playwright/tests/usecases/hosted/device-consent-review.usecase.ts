@@ -54,7 +54,7 @@ usecase({
         await page.goto(`/oidc/device?user_code=${DEVICE_CODE}`);
         await expect(page.getByRole('heading', { name: 'Approve sign-in to Acme CLI' })).toBeVisible();
         await expect(page.getByTestId('access-scope-email').getByRole('listitem')).toHaveText(['email', 'email_verified']);
-        await expect(page.getByText('This app will receive')).toHaveCount(0);
+        await expect(page.getByText('This service will receive')).toHaveCount(0);
       },
     },
     {
@@ -65,7 +65,7 @@ usecase({
         await page.getByRole('button', { name: 'Approve', exact: true }).click();
         await expect(page.getByText('Not approved yet. Review the access below.')).toBeVisible();
         await expect(page.getByTestId('access-scope-email').getByRole('listitem')).toHaveText(['email', 'email_verified']);
-        await expect(page.getByRole('list', { name: 'This app will receive' })).toHaveText('Your subscription plan');
+        await expect(page.getByRole('list', { name: 'This service will receive' })).toHaveText('Your subscription plan');
         await expect(page.getByRole('button', { name: 'Approve this device', exact: true })).toBeEnabled();
         expect(sent.signIns).toEqual([
           { csrf: 'device-csrf', method: 'password', email: 'mailbox@example.com', password, user_code: DEVICE_CODE },

@@ -87,7 +87,7 @@ describe('bank-lock keys screen mapping', () => {
     const view = screen({ phase: { kind: 'ready', failure: { kind: 'step_up' } } });
     expect(view).toMatchObject({
       kind: 'keys',
-      error: "This app can't confirm it's you. (error.banklock.key.step_up_required)",
+      error: "This service can't confirm it's you. (error.banklock.key.step_up_required)",
     });
     if (view.kind !== 'keys') throw new Error(`Expected keys view, got ${view.kind}`);
     expect(view.keys).toHaveLength(3);

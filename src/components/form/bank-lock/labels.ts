@@ -198,9 +198,9 @@ export const bankLockInvitationLabel = ({ kind, payload }: Pick<BankLockRequest,
   return isText(role) ? `${email} as ${role}` : email;
 };
 
-/** The Signed by row: the signers' emails. */
+/** The Signed by row: each signer's email, else their id. */
 export const bankLockSignersLabel = (signatures: BankLockRequest['signatures']): string =>
-  signatures.map((signature) => signature.email).join(', ');
+  signatures.map((signature) => signature.email || signature.user_id).join(', ');
 
 /** The Vetoes row. */
 export const bankLockVetoCountLabel = (cast: number, threshold: number): string => `${cast} of ${threshold}`;
@@ -258,7 +258,7 @@ const ERRORS: Readonly<Record<string, string>> = {
 export const bankLockKeyPromptClosedMessage = 'The key prompt closed. Try again.';
 export const bankLockUnsupportedMessage = 'Security keys are not supported in this browser.';
 /** Shown under the key list where a key add needs a stronger sign-in and no step-up can run in this app. */
-export const bankLockKeyStepUpMessage = `This app can't confirm it's you. (${BANK_LOCK_KEY_STEP_UP_REQUIRED_ERROR_ID})`;
+export const bankLockKeyStepUpMessage = `This service can't confirm it's you. (${BANK_LOCK_KEY_STEP_UP_REQUIRED_ERROR_ID})`;
 
 /** The one sentence shown under the request or the key list after a failed action. */
 export const bankLockFailureMessage = (failure: BankLockFailure): string => {

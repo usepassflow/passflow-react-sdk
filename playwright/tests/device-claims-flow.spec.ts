@@ -148,7 +148,7 @@ for (const disclosure of ['missing claims', 'unseen claims'] as const) {
     await expect(flow.choice('Offline access')).toBeChecked();
     if (disclosure === 'unseen claims') {
       await expect(page.getByTestId('access-scope-email').getByRole('listitem')).toHaveText('email_verified');
-      await expect(page.getByRole('list', { name: 'This app will receive' })).toHaveText('Your subscription plan');
+      await expect(page.getByRole('list', { name: 'This service will receive' })).toHaveText('Your subscription plan');
     }
 
     await flow.toggle('Offline access');
@@ -167,7 +167,7 @@ test('an unseen custom claim opens review before approval', async ({ page }) => 
   await flow.confirm();
   await flow.review();
   await expect(page.getByText('email_verified', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('list', { name: 'This app will receive' })).toHaveText('Your subscription plan');
+  await expect(page.getByRole('list', { name: 'This service will receive' })).toHaveText('Your subscription plan');
   await flow.toggle('Email access');
   await flow.approve.click();
   await flow.done([approval(['openid', 'offline_access'])]);
@@ -285,7 +285,7 @@ test('device tenant wording updates independently of the scoped copy', async ({ 
     claims,
     answers: [{ ...answer, claims }],
   });
-  const line = page.getByRole('list', { name: 'This app will receive' }).getByRole('listitem');
+  const line = page.getByRole('list', { name: 'This service will receive' }).getByRole('listitem');
   const scoped = page.getByTestId('access-scope-tenant:z').getByRole('listitem');
   await expect(line).toHaveText('Only these tenants: z, a');
   await expect(scoped).toHaveText('tenants');

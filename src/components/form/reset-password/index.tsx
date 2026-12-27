@@ -10,6 +10,7 @@ import { useAppSettings, useNavigation, usePassflow, useResetPassword, useSignIn
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import type { SuccessAuthRedirect } from '@/types';
 import { freshSignInSearch, routeToSecondFactor, undefinedOnCatch, useUrlParams } from '@/utils';
+import { logoAlt } from '@/utils/logo-alt';
 import '@/styles/index.css';
 
 const searchParamsResetPasswordSchema = Yup.object().shape({
@@ -98,7 +99,7 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
     variant: 'reset-password',
     customCss: currentStyles?.custom_css,
     customLogo: currentStyles?.logo_url,
-    customLogoAlt: `${loginAppTheme?.application_name ?? 'Application'} logo`,
+    customLogoAlt: logoAlt(loginAppTheme?.application_name),
     removeBranding: loginAppTheme?.remove_passflow_logo,
   };
 

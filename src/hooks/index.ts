@@ -1,3 +1,5 @@
+// Why a bank-lock call did not give its answer, in the phases of the two bank-lock hooks
+export type { BankLockFailure } from '@/utils/bank-lock';
 // Claim disclosures on the consent and device pages
 export type { ClaimDisclosure } from '@/utils/claim-disclosure';
 export { type UseAntiBotResult, useAntiBot } from './use-anti-bot';

@@ -445,14 +445,14 @@ export const LoginPage = () => (
 **Where a sign-in ends.** A sign-in that an app started goes back to that app. For any other sign-in, the first of these that applies decides:
 
 1. The address in an invitation or a password reset, once the server has accepted it. The server checks an address on another origin again before the page opens it.
-2. `redirectto` in the URL, else `successAuthRedirect`. It must be one of your own pages: this origin, under the flow's mount prefix (`/web` here), with no `%` or `//` in the path. For any other address the person sees "Start the sign-in from the app" in place of the form. Give the login page a mount prefix, such as `/web`. Mounted at the root, every path of the origin counts as one of your own pages and is an allowed target.
+2. `redirectto` in the URL, else `successAuthRedirect`. It must be one of your own pages: this origin, under the flow's mount prefix (`/web` here), with no `%` or `//` in the path. For any other address the person sees "Start the sign-in from the service" in place of the form. Give the login page a mount prefix, such as `/web`. Mounted at the root, every path of the origin counts as one of your own pages and is an allowed target.
 3. With no address, or the sign-in page's own, the person sees "You're signed in".
 
 The app's default redirect is not used. Nothing is added to the address, except after an accepted invitation.
 
 <a id="joined_tenant_id"></a>**`joined_tenant_id`.** When a person accepts an invitation, the hosted login opens the invitation's address with `joined_tenant_id=<tenant id>` added: the tenant they have just joined. It comes only after an accepted invitation, and not when the tenant is unknown or the invitation names more than one. In your app, treat it as a hint. Anyone can write it into a link, and the person who accepted the invitation can be another person than the one signed in to your app. So start your app's own sign-in first, and open that tenant only if the signed-in person belongs to it. If a social or SSO sign-in with an invitation comes back with an error, the sign-in form shows the reason, or says that the person has not joined yet. It also asks them to open the invitation link again where that can help. After an invitation without a `redirect_url` the form does not know about the invitation, so an error without a text of its own shows the general text.
 
-**`prompt=login`.** A signed-in person who opens the sign-in page goes straight to the end above, or to the invitation when the URL carries one. Add `prompt=login` to the URL to show the form anyway. It does not override an address that is not allowed ("Start the sign-in from the app") or a sign-in that is just coming back to this page. The flow adds it itself when a sign-in fails on its way back or someone leaves an unfinished step, so that an older session does not finish that sign-in.
+**`prompt=login`.** A signed-in person who opens the sign-in page goes straight to the end above, or to the invitation when the URL carries one. Add `prompt=login` to the URL to show the form anyway. It does not override an address that is not allowed ("Start the sign-in from the service") or a sign-in that is just coming back to this page. The flow adds it itself when a sign-in fails on its way back or someone leaves an unfinished step, so that an older session does not finish that sign-in.
 
 **Pages of your own.** `PassflowFlow` waits for the session where it needs to. Your own pages, such as bank lock and push enrolment, must wait themselves, as `WithSession` does:
 
@@ -488,7 +488,7 @@ import { LoginButton } from '@passflow/react';
 <LoginButton />;
 ```
 
-Signed out, it shows **Sign in** (`signInLabel`) and a click starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events. When a sign-out fails, the user stays signed in and an alert beside the button says "We couldn't sign you out. Try again." When the app is not set up for this page, the alert says "This app is not set up correctly. Contact its administrator.", for a sign-in too. For example, the app is confidential, the page is on plain `http` and not on localhost, or the app has no app id. The browser console then has the reason, in one line that starts with `[passflow]`. Any other sign-in that fails to start shows nothing and is reported as core's `Error` event. The alert stays until the next click, or until the user signs in or out.
+Signed out, it shows **Sign in** (`signInLabel`) and a click starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events. When a sign-out fails, the user stays signed in and an alert beside the button says "We couldn't sign you out. Try again." When the app is not set up for this page, the alert says "This service is not set up correctly. Contact its administrator.", for a sign-in too. For example, the app is confidential, the page is on plain `http` and not on localhost, or the app has no app id. The browser console then has the reason, in one line that starts with `[passflow]`. Any other sign-in that fails to start shows nothing and is reported as core's `Error` event. The alert stays until the next click, or until the user signs in or out.
 
 To use your own button, wrap it. Your element becomes the button: it keeps its props, content and look, and gets a click handler that calls its own `onClick` first, then signs in or out unless that called `event.preventDefault()` (a component that calls `onClick()` with no event still signs in or out). No label is injected, so its text stays as you wrote it. While the sign-out is in flight it gets `disabled` and `aria-busy`; otherwise those stay as you passed them. For text that switches, pass a function, which also receives `busy` and `error`, the alert's text. The button shows the alert itself, after your element:
 
@@ -558,7 +558,7 @@ In a cookie app the server keeps the access and refresh tokens in HttpOnly cooki
 - The exact origin of every page in the app's `origins`. A wildcard entry does not count.
 - The `openid` scope. Without an ID token nobody shows as signed in. See [Scopes](#scopes).
 
-When the server refuses a request because of PKCE or the origin, the sign-in screens say "This app is not set up correctly. Contact its administrator." The device, two-factor and bank-lock cards keep their own error texts. An origin the server does not trust at all gives only a network error, because the browser hides the answer. With PKCE off, a federated sign-in ends on the server's own error page.
+When the server refuses a request because of PKCE or the origin, the sign-in screens say "This service is not set up correctly. Contact its administrator." The device, two-factor and bank-lock cards keep their own error texts. An origin the server does not trust at all gives only a network error, because the browser hides the answer. With PKCE off, a federated sign-in ends on the server's own error page.
 
 **Hosted sign-in does not work yet.** `LoginButton`, `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. Use `PassflowFlow` or the `SignIn` form. `LoginButton` shows the text above, and still signs out. `useAuthCloudRedirect` shows nothing: it reports the refusal only as core's `Error` event, with operation `auth-redirect`, and in the console. With a server older than v0.182.0, which does not send `token_delivery` in the app settings, it is not refused: the hosted sign-in then runs and stores its tokens in the page. Do not start one there.
 
@@ -602,7 +602,7 @@ const Orders = () => {
 
 **Do not sign the user out on a setup error.** An `Error` event with `refresh.classification === 'setup'` means that the app's `origins` are wrong. The session has not ended.
 
-**Step-up** runs in the [dialog](#step-up). Hosted sign-in is not in this release, so when only a new sign-in can meet the step-up, or the user clicks **Sign in again**, and no `PassflowFlow` is mounted, the dialog says "This app is not set up correctly. Contact its administrator." Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.
+**Step-up** runs in the [dialog](#step-up). Hosted sign-in is not in this release, so when only a new sign-in can meet the step-up, or the user clicks **Sign in again**, and no `PassflowFlow` is mounted, the dialog says "This service is not set up correctly. Contact its administrator." Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.
 
 ### Two-factor setup for a signed-in user
 
@@ -711,25 +711,103 @@ A request without `viewer` shows no button. The pages read from the server when 
 
 On the [hosted login page](#hosted-login-page), both pages read the session again before they add or remove a key, start a signature, veto or withdraw; if the person changed or the read failed, nothing is sent.
 
-When no step-up can run in the app (outside a `PassflowProvider`, or in token-exchange mode when the hosted sign-in cannot start), the request page says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert: "This app can't confirm it's you. (error.banklock.key.step_up_required)".
+When no step-up can run in the app (outside a `PassflowProvider`, or in token-exchange mode when the hosted sign-in cannot start), the request page says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert: "This service can't confirm it's you. (error.banklock.key.step_up_required)".
 
 **Allowed origins.** The server accepts security-key ceremonies (signing, adding a key) only from the origins it allows. On any other origin the request page says "Approve on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`. The keys page says "Add the key on the Passflow page." and has no link, because the server gives no address for that page. It says the same when the server takes new keys only on the Passflow page (`error.banklock.key.hosted_only`).
 
-<a id="bank-lock-own-ui"></a>For your own UI, or to show the content inside a page of your own, the views `BankLockRequestView` and `BankLockKeysView` draw only the card. They take `{ state, title }`, with the state types `BankLockRequestViewState` and `BankLockKeysViewState`. The hooks give the data and actions. Your app writes the mapping from the hook's `phase` to the view's `state`, and every text in it, itself:
+<a id="bank-lock-own-ui"></a>**For your own UI.** To show the content inside a page of your own, use the views `BankLockKeysView` and `BankLockRequestView`. They draw only the card, under an `<h2>`, and take `{ state, title }`. The hooks give the data and the actions, and `bankLockKeysScreen` and `bankLockRequestScreen` turn them into the view's `state`, with the same texts as the SDK's own pages. `formatBankLockTime` writes a time in the browser's language; pass your own function for another format. Import `@passflow/react/dist/style.css` once in your app.
+
+The user's keys:
 
 ```tsx
-import { useBankLockKeys, useBankLockRequest } from '@passflow/react';
+import {
+  BankLockKeysView,
+  bankLockKeysScreen,
+  bankLockKeysTitle,
+  formatBankLockTime,
+  useAuth,
+  useBankLockKeys,
+  useUpgrade,
+} from '@passflow/react';
 
-const { request, phase, signStarting, reload, startSign, finishSign, ask, confirm, back } = useBankLockRequest(
-  tenantId,
-  requestId,
-);
-// phase.kind: 'loading' | 'load_failed' | 'ready' | 'sign' | 'confirm' | 'step_up' | 'origin'
-// startSign() fetches the hash to show; finishSign() opens the key prompt. Call finishSign() from a click.
+const KeysCard = ({ backHref }: { backHref?: string }) => {
+  const { keys, phase, reload, add, askRemove, confirmRemove, back } = useBankLockKeys();
+  const { status } = useUpgrade();
+  // While the step-up dialog is open the browser asks for no key, so the card shows "Loading…".
+  const steppingUp = status === 'challenged' || status === 'submitting';
 
-const keys = useBankLockKeys();
-// keys.keys, keys.phase, keys.reload(), keys.add(name?), keys.askRemove(keyId), keys.confirmRemove(), keys.back()
+  return (
+    <BankLockKeysView
+      title={bankLockKeysTitle}
+      state={bankLockKeysScreen({
+        keys,
+        phase: phase.kind === 'adding' && steppingUp ? { kind: 'loading' } : phase,
+        backHref, // optional: the address of the held change
+        formatTime: formatBankLockTime,
+        onReload: reload,
+        onAdd: (name) => void add(name),
+        onAskRemove: askRemove,
+        onConfirmRemove: () => void confirmRemove(),
+        onBack: back,
+      })}
+    />
+  );
+};
+
+// Inside your own page
+export const SecurityKeysCard = ({ backHref }: { backHref?: string }) =>
+  useAuth().isSignedIn ? <KeysCard backHref={backHref} /> : null;
 ```
+
+One held change:
+
+```tsx
+import {
+  BankLockRequestView,
+  bankLockRequestScreen,
+  bankLockRequestScreenTitle,
+  formatBankLockTime,
+  useAuth,
+  useBankLockRequest,
+  useUser,
+} from '@passflow/react';
+
+type LockedChangeProps = { tenantId: string; requestId: string };
+
+const RequestCard = ({ tenantId, requestId }: LockedChangeProps) => {
+  const { id: userId } = useUser();
+  const { request, phase, signStarting, reload, startSign, finishSign, ask, confirm, back } = useBankLockRequest(
+    tenantId,
+    requestId,
+  );
+
+  return (
+    <BankLockRequestView
+      title={bankLockRequestScreenTitle(request)}
+      state={bankLockRequestScreen({
+        request,
+        phase,
+        userId,
+        signStarting,
+        keysHref: '/security-keys', // optional: the address of your keys page
+        formatTime: formatBankLockTime,
+        onReload: reload,
+        onSign: () => void startSign(),
+        onUseKey: () => void finishSign(),
+        onAsk: ask,
+        onConfirm: () => void confirm(),
+        onBack: back,
+      })}
+    />
+  );
+};
+
+// Inside your own page. The key gives each change its own card: an answer that arrives late for one never shows on another.
+export const LockedChangeCard = (props: LockedChangeProps) =>
+  useAuth().isSignedIn ? <RequestCard key={`${props.tenantId}/${props.requestId}`} {...props} /> : null;
+```
+
+For a card of your own design, read the hook's `phase` yourself. Its `failure` has the type `BankLockFailure`.
 
 ### User recovery (admin consoles only)
 
@@ -782,9 +860,9 @@ The step-up dialog is always on for Passflow's own API. It needs no prop, and no
 
 `upgrade={true}` and `upgrade={false}` are deprecated and ignored. An `upgrade` options object still configures the dialog.
 
-An in-app step-up needs a refresh token: an app with PKCE off gets one when `offline` is in its default scopes or in the `scopes` prop, and the app allows refresh tokens. When the page holds the tokens and has no refresh token, the dialog says "Verification is unavailable" and "This app is not set up correctly. Contact its administrator." It asks for no code.
+An in-app step-up needs a refresh token: an app with PKCE off gets one when `offline` is in its default scopes or in the `scopes` prop, and the app allows refresh tokens. When the page holds the tokens and has no refresh token, the dialog says "Verification is unavailable" and "This service is not set up correctly. Contact its administrator." It asks for no code.
 
-In token-exchange mode (`tokenExchange.enabled`) the tokens live on your server, so the step-up runs on the hosted sign-in. The dialog says "Confirm it's you on the sign-in page" with **Continue** and **Cancel**. **Continue** sends the browser to the hosted login with the challenge's level and age (`acr_values`, `max_age`). Core's landing then hands the new tokens to `tokenExchange.callbackUrl`, as after a sign-in, and the provider opens the page the user was on. The user repeats the action; nothing is sent again by itself. It works with PKCE on or off. When the hosted sign-in cannot start, the dialog shows "Verification is unavailable" and nothing navigates. Below that it says "This app is not set up correctly. Contact its administrator." when the app is not set up for hosted sign-in, else "The sign-in page for extra verification can't be opened."
+In token-exchange mode (`tokenExchange.enabled`) the tokens live on your server, so the step-up runs on the hosted sign-in. The dialog says "Confirm it's you on the sign-in page" with **Continue** and **Cancel**. **Continue** sends the browser to the hosted login with the challenge's level and age (`acr_values`, `max_age`). Core's landing then hands the new tokens to `tokenExchange.callbackUrl`, as after a sign-in, and the provider opens the page the user was on. The user repeats the action; nothing is sent again by itself. It works with PKCE on or off. When the hosted sign-in cannot start, the dialog shows "Verification is unavailable" and nothing navigates. Below that it says "This service is not set up correctly. Contact its administrator." when the app is not set up for hosted sign-in, else "The sign-in page for extra verification can't be opened."
 
 The step-up comes back to where the hosted sign-in does, the origin root, `${origin}/`. That URL must be one of the app's registered redirect URLs. An app served under a sub-path sets `upgrade.stepUpRedirectUrl`, on the same origin:
 
@@ -813,7 +891,7 @@ When the step-up cannot go ahead, it ends in one of four ways:
 
 When the user verifies and the repeated call then fails for another reason, such as a 409 or a lost connection, the dialog reports no failure: the call gets its own response or error.
 
-`upgrade.onSignInRequired` is where those sign-ins go. By default it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow)`. If that is refused because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This app is not set up correctly. Contact its administrator." Pass your own to send the user somewhere else:
+`upgrade.onSignInRequired` is where those sign-ins go. By default it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow)`. If that is refused because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This service is not set up correctly. Contact its administrator." Pass your own to send the user somewhere else:
 
 ```tsx
 <PassflowProvider {...config} upgrade={{ interceptFetch: true, onSignInRequired: () => router.navigate('/login') }}>
@@ -983,14 +1061,14 @@ import type { ClaimDisclosure } from '@passflow/react';
 Where a claim is listed:
 
 - A `kind: 'scope'` claim sits under its scope's row and is hidden while that scope's switch is off.
-- Every other claim (access lists, claims a sign-in hook or module adds, and any kind the page does not know) is listed under "This app will receive".
-- A `kind: 'scope'` claim whose scope is granted but has no row on the page (for example a required scope the server leaves out of `scope_metadata`) is also listed under "This app will receive".
+- Every other claim (access lists, claims a sign-in hook or module adds, and any kind the page does not know) is listed under "This service will receive".
+- A `kind: 'scope'` claim whose scope is granted but has no row on the page (for example a required scope the server leaves out of `scope_metadata`) is also listed under "This service will receive".
 - A custom claim shows its description when it has one, else its name. Other claims show their name.
-- When two lines under "This app will receive" would read the same, a resource's line also names the resource: "email (for Notes API)". A resource with no name, or with the same name as another, shows its address.
+- When two lines under "This service will receive" would read the same, a resource's line also names the resource: "email (for Notes API)". A resource with no name, or with the same name as another, shows its address.
 - An access list's `tenants` claim says which tenants the app gets with the scopes that are on: "Only these tenants: <id>, <id>" when only `tenant:<id>` scopes are on, else "All your tenants", so turning off the last tenant scope widens it to all.
-- The same claim can be listed twice, under its scope and under "This app will receive". No claim has its own switch.
+- The same claim can be listed twice, under its scope and under "This service will receive". No claim has its own switch.
 
-**Allow** and **Approve** both send `granted_scopes`: the scopes left on, in requested order. Claims are never sent. A page with no claims (`[]` or missing, as for first-party apps) has no claim lists and no "This app will receive" section; the scope switches are still there.
+**Allow** and **Approve** both send `granted_scopes`: the scopes left on, in requested order. Claims are never sent. A page with no claims (`[]` or missing, as for first-party apps) has no claim lists and no "This service will receive" section; the scope switches are still there.
 
 In consent and full-login modes the device page has a switch per requested scope; every scope starts on and a required scope cannot be turned off. After sign-in, the server's `required_scopes` decides which scopes are required. With every scope off, **Allow** and **Approve** are disabled with "Turn on at least one permission to continue." The full-login **Sign In** stays enabled: signing in approves nothing, and the approval screen after it applies the rule.
 
@@ -1874,7 +1952,7 @@ const { fetch, isLoading, isError, error, isPasswordSaved, isSignInFromApp } = u
 | isPasswordSaved | `boolean` | The password was saved, but the user is not signed in |
 | isSignInFromApp | `boolean` | With `isPasswordSaved`: the user signs in from the app they came from, so show no link to your sign-in page |
 
-When `isPasswordSaved` is true, `fetch` resolved `false` and `error` says what to do next, for example go back to the app and sign in with the new password. Show that text and do not ask for the password again.
+When `isPasswordSaved` is true, `fetch` resolved `false` and `error` says what to do next, for example go back to the service and sign in with the new password. Show that text and do not ask for the password again.
 
 ### useUserPasskeys
 Hook for managing user passkeys (create, edit, delete).

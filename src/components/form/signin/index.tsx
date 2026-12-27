@@ -81,6 +81,7 @@ import {
   twoFactorBackToSignInLabel,
 } from '@/utils/auth-error';
 import { hasEnterpriseConnections } from '@/utils/enterprise-connections';
+import { logoAlt } from '@/utils/logo-alt';
 
 const SIGN_IN_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
 
@@ -489,7 +490,7 @@ const SignInFormScreen: FC<TSignIn> = ({
     variant: 'sign-in',
     customCss: currentStyles?.custom_css,
     customLogo: currentStyles?.logo_url,
-    customLogoAlt: `${loginAppTheme?.application_name ?? 'Application'} logo`,
+    customLogoAlt: logoAlt(loginAppTheme?.application_name),
     removeBranding: loginAppTheme?.remove_passflow_logo,
   };
 

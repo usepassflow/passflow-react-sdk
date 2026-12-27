@@ -59,6 +59,7 @@ for (const theme of themes) {
   ] as const) {
     test(`approval ${slug} ${theme}`, async ({ page }) => {
       const root = await openPushStory(page, 'components-loginscreen-push-approval--' + slug, theme, 'Approve sign-in');
+      await expect(root.getByRole('term').first()).toHaveText('Service');
       await expect(root.getByText('Acme Portal', { exact: true })).toBeVisible();
       const location = root.getByText('Lisbon, Portugal', { exact: true });
       if (slug === 'form-no-location') await expect(location).toHaveCount(0);

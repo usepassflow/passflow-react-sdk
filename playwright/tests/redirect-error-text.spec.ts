@@ -16,11 +16,11 @@ const redirects = [
   ['error.otp.expired', 'The code or link has expired. Start again.'],
   ['error.otp.already.used', 'The code or link was already used. Start again.'],
   ['error.challenge.address.changed', 'Your address changed during the sign-in. Start again.'],
-  ['error.challenge.app_mismatch', 'This sign-in belongs to another app. Start again from the app you want to use.'],
+  ['error.challenge.app_mismatch', 'This sign-in belongs to another service. Start again from the service you want to use.'],
   ['error.email.verification.required', 'Verify your email address first, then sign in.'],
   ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
   ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
-  ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator."],
+  ['error.api.plan.upgrade_required', "Sign-in to this service is paused. Contact its administrator."],
   ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
   [
     'error.federated.connection.upstream_refused',
@@ -53,7 +53,7 @@ const redirects = [
   ['error.api.app.cookie.requires.pkce', setupText],
   ['error.api.origin.not.allowed', setupText],
   ['COOKIE_DELIVERY_NOT_SUPPORTED', setupText],
-  ['error.unknown', "We couldn't continue this authentication request. Return to the app and try again."],
+  ['error.unknown', "We couldn't continue this authentication request. Return to the service and try again."],
 ] as const;
 
 for (const [error, copy] of redirects) {

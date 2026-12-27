@@ -16,7 +16,7 @@ import {
 } from '../auth-error';
 import { classifyTwoFactorError, getUserFriendlyErrorMessage, isTerminalTwoFactorError } from '../classify-two-factor-error';
 
-const setupText = 'This app is not set up correctly. Contact its administrator.';
+const setupText = 'This service is not set up correctly. Contact its administrator.';
 const refusal = (id: string, status = 403) =>
   new PassflowError({ id, message: 'Operator detail', status, location: '', time: '' });
 
@@ -70,7 +70,7 @@ it.each([
   expect(setupErrorMessageFrom(error)).toBeNull();
 });
 
-const generic = "We couldn't continue this authentication request. Return to the app and try again.";
+const generic = "We couldn't continue this authentication request. Return to the service and try again.";
 
 describe('the error a redirect came back with', () => {
   it.each([
@@ -86,11 +86,11 @@ describe('the error a redirect came back with', () => {
     ['error.otp.expired', 'The code or link has expired. Start again.'],
     ['error.otp.already.used', 'The code or link was already used. Start again.'],
     ['error.challenge.address.changed', 'Your address changed during the sign-in. Start again.'],
-    ['error.challenge.app_mismatch', 'This sign-in belongs to another app. Start again from the app you want to use.'],
+    ['error.challenge.app_mismatch', 'This sign-in belongs to another service. Start again from the service you want to use.'],
     ['error.email.verification.required', 'Verify your email address first, then sign in.'],
     ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
     ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
-    ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator."],
+    ['error.api.plan.upgrade_required', 'Sign-in to this service is paused. Contact its administrator.'],
     ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
     [
       'error.federated.connection.upstream_refused',
@@ -134,7 +134,7 @@ describe('the error a redirect came back with', () => {
   const notJoined = "The sign-in was not completed, so you haven't joined yet. To join, open your invitation link again.";
   const domain = "Your email domain can't be used for this invitation.";
   const otherAddress = 'This invitation is for another email address. Open your invitation link again and use that address.';
-  const member = 'You already belong to this workspace. Open the app and sign in there.';
+  const member = 'You already belong to this workspace. Open the service and sign in there.';
 
   it.each([
     // [id, text on an ordinary return, text when the sign-in started from an invitation]
@@ -160,7 +160,7 @@ describe('the error a redirect came back with', () => {
     ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.', true],
     ['error.registration.email.domain_not_allowed', "Your email domain can't be used to sign up here.", false],
     ['error.invite.email.domain_not_allowed', domain, false],
-    ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator.", false],
+    ['error.api.plan.upgrade_required', 'Sign-in to this service is paused. Contact its administrator.', false],
     ['error.api.sign_in.refused', "We couldn't sign you in. Contact support.", false],
     ['error.service.unavailable', 'Passflow is temporarily unavailable. Please try again in a moment.', false],
     ['error.api.origin.not.allowed', setupText, false],

@@ -232,7 +232,7 @@ describe('SDK-mode landing (authorization code with state)', () => {
       await signInAgain();
 
       await waitFor(() =>
-        expect(screen.getByText('This app is not set up correctly. Contact its administrator.')).toBeTruthy(),
+        expect(screen.getByText('This service is not set up correctly. Contact its administrator.')).toBeTruthy(),
       );
       expect(screen.queryByText('Sign-in failed. Start again.')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Sign in again' })).toBeNull();
@@ -415,7 +415,7 @@ describe('a landing that leaves no one signed in', () => {
 
 describe('the error text of a refused landing', () => {
   it.each([
-    ['error.api.origin.not.allowed', 'This app is not set up correctly. Contact its administrator.'],
+    ['error.api.origin.not.allowed', 'This service is not set up correctly. Contact its administrator.'],
     ['error.pkce.exchange', undefined],
   ])('%s', async (id, text) => {
     network = installLandingEnvironment();

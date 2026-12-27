@@ -18,6 +18,7 @@ import {
   withPromptLogin,
 } from '@/utils';
 import { isText } from '@/utils/is-text';
+import { logoAlt } from '@/utils/logo-alt';
 import { accountOfIdToken, checkPerson, personChangedMessage, personSwitchedMessage } from '@/utils/same-person';
 
 export type TInvitationJoinFlow = {
@@ -142,7 +143,7 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     subtitle: 'Review the invitation before continuing.',
     customCss: currentStyles?.custom_css,
     customLogo: currentStyles?.logo_url,
-    customLogoAlt: `${loginAppTheme?.application_name ?? 'Application'} logo`,
+    customLogoAlt: logoAlt(loginAppTheme?.application_name),
     removeBranding: loginAppTheme?.remove_passflow_logo,
   };
 

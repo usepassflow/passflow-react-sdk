@@ -504,7 +504,7 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expect(page.getByText('Sign-in stopped.')).toBeVisible();
     await expect(page.getByText('Waiting for your passkey…')).toHaveCount(0);
     await expect(page.getByRole('alert')).toContainText("This browser can't use a passkey for this sign-in");
-    await expect(page.getByRole('alert')).toContainText('or start again in the app');
+    await expect(page.getByRole('alert')).toContainText('or go back to the service and start again');
   });
 
   test('disabled device mode exposes no approval control', async ({ page }) => {
@@ -758,7 +758,7 @@ test.describe('Consent screen', () => {
   test('a request for no scopes says so and can still be decided', async ({ page }) => {
     await openStory(page, 'components-loginscreen--consent-no-scopes');
 
-    await expect(page.getByText('This application is not requesting access to any of your data.')).toBeVisible();
+    await expect(page.getByText('This service is not requesting access to any of your data.')).toBeVisible();
     await expect(page.getByRole('switch')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Allow' })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Deny' })).toBeEnabled();

@@ -10,7 +10,7 @@ import { appSettingsFixture, passflowSettingsFixture, providerConfig, stubBrowse
 
 export const api = providerConfig.url;
 export const credentials = { email: 'reader@example.test', password: 'Str0ngPassword!724' };
-export const setupText = 'This app is not set up correctly. Contact its administrator.';
+export const setupText = 'This service is not set up correctly. Contact its administrator.';
 export const originId = 'error.api.origin.not.allowed';
 export const tenant = { id: 'notes', name: 'Notes', roles: ['editor'], groups: [] };
 

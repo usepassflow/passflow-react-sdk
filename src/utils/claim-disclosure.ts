@@ -107,7 +107,7 @@ export const claimsUnderScope = (claims: readonly ClaimDisclosure[], scope: stri
     [],
   );
 
-/** "This app will receive": the released claims that no drawn row lists. `onScopes` is in requested order. Undefined when none. */
+/** "This service will receive": the released claims that no drawn row lists. `onScopes` is in requested order. Undefined when none. */
 export const claimsReceived = (
   claims: readonly ClaimDisclosure[],
   rowScopes: readonly string[],

@@ -58,7 +58,7 @@ type Story = StoryObj<typeof meta>;
 const story = (client: Partial<LoginConsentState>, appName = 'Acme Notes'): LoginScreenProps => ({
   chrome: {
     title: `Allow ${appName} to access your account?`,
-    subtitle: 'Choose what this application may use, then allow or deny.',
+    subtitle: 'Choose what this service may use, then allow or deny.',
   },
   state: {
     kind: 'consent',
@@ -245,7 +245,7 @@ const claim = (entry: string, label: string): LoginClaim => ({ entry, label });
 
 /**
  * The server's claims example: `name` under profile, `email` and `email_verified` under email, and the Notes API card
- * with notes:read. "This app will receive" lists the API's access-list `email` and a custom claim shown by its
+ * with notes:read. "This service will receive" lists the API's access-list `email` and a custom claim shown by its
  * description. Switch email off and its claims go; the access-list `email` stays.
  */
 export const ClaimsUnderScopes: Story = {
@@ -285,7 +285,7 @@ export const ClaimsUnderScopes: Story = {
 };
 
 /**
- * One entry in two places: the app's own access list holds `email`, so it is listed under "This app will receive" and
+ * One entry in two places: the app's own access list holds `email`, so it is listed under "This service will receive" and
  * under the email switch. `tenants` sits under two resource-card scopes, and a custom claim with no description is
  * shown by its name.
  */
@@ -333,7 +333,7 @@ export const TenantsReceived: Story = {
 };
 
 /**
- * No scope rows at all, only claims: "This app will receive" lists a claim of a granted scope that has no row (`mcp`)
+ * No scope rows at all, only claims: "This service will receive" lists a claim of a granted scope that has no row (`mcp`)
  * beside the others, and the "not requesting access" hint does not show. A long description and an unbroken name wrap.
  */
 export const ClaimsOnly: Story = {

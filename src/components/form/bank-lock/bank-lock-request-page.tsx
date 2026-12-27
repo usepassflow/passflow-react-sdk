@@ -51,7 +51,8 @@ const BankLockRequest: FC<BankLockRequestPageProps> = ({ tenantId, requestId, ke
 
 const BankLockRequestPageScreen: FC<BankLockRequestPageProps> = (props) =>
   useSettingsSettled() ? (
-    <BankLockRequest {...props} />
+    // A page for each request: an answer that arrives late for one never shows on another.
+    <BankLockRequest key={`${props.tenantId}/${props.requestId}`} {...props} />
   ) : (
     <PageFrame title={bankLockRequestTitle}>
       <BankLockRequestView framed title={bankLockRequestTitle} state={{ kind: 'loading', message: bankLockLoadingMessage }} />
@@ -64,6 +65,6 @@ const BankLockRequestPageScreen: FC<BankLockRequestPageProps> = (props) =>
  * second factor asks for it in the provider's step-up prompt.
  *
  * It draws the whole page. To show the change inside a page of your own, use `BankLockRequestView` with
- * `useBankLockRequest`.
+ * `useBankLockRequest` and `bankLockRequestScreen`.
  */
 export const BankLockRequestPage = withHydration(BankLockRequestPageScreen);

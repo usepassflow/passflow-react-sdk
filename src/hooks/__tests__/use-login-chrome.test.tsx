@@ -79,6 +79,14 @@ describe('useLoginChrome', () => {
     expect(result.current.customLogo).toBe(lightLogo);
   });
 
+  it('names the logo of an app without an application name', () => {
+    const { wrapper } = within(settings({ application_name: undefined }));
+
+    const { result } = renderHook(() => useLoginChrome(), { wrapper });
+
+    expect(result.current.customLogoAlt).toBe('Service logo');
+  });
+
   it('returns an empty object while no settings are loaded', () => {
     const { wrapper } = within(null);
 

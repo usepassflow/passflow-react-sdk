@@ -64,7 +64,8 @@ const AUTH_ERROR_COPY: Record<AuthFlow, Record<AuthOperation, AuthUiError>> = {
   },
 };
 
-export const authRedirectErrorMessage = "We couldn't continue this authentication request. Return to the app and try again.";
+export const authRedirectErrorMessage =
+  "We couldn't continue this authentication request. Return to the service and try again.";
 
 export const verificationLinkErrorMessage =
   'This verification link is invalid or incomplete. Request a new link or code and try again.';
@@ -87,7 +88,7 @@ export const emailSharedUnverifiedErrorId = 'error.api.login.email_shared_unveri
 
 /** The app creates accounts for invited people only, and this request carried no invitation. */
 const invitationOnlyErrorId = 'error.app.registration.by.invitation.only';
-export const invitationOnlyMessage = 'You need an invitation to create an account in this app.';
+export const invitationOnlyMessage = 'You need an invitation to create an account here.';
 
 /** The `reason` value that sends a user whose password must change to forgot-password. */
 export const passwordChangeRequiredReason = 'password_change_required';
@@ -119,11 +120,11 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
   ['error.otp.expired', 'The code or link has expired. Start again.'],
   ['error.otp.already.used', 'The code or link was already used. Start again.'],
   ['error.challenge.address.changed', 'Your address changed during the sign-in. Start again.'],
-  ['error.challenge.app_mismatch', 'This sign-in belongs to another app. Start again from the app you want to use.'],
+  ['error.challenge.app_mismatch', 'This sign-in belongs to another service. Start again from the service you want to use.'],
   ['error.email.verification.required', 'Verify your email address first, then sign in.'],
   ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
   ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
-  ['error.api.plan.upgrade_required', "Sign-in to this app is paused. Contact the app's administrator."],
+  ['error.api.plan.upgrade_required', 'Sign-in to this service is paused. Contact its administrator.'],
   // A refused SSO sign-in: the server names why, and a failure of its own comes with its generic text instead.
   ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
   [
@@ -173,7 +174,7 @@ const INVITATION_COPY: ReadonlyMap<unknown, string> = new Map([
   ['error.api.invite.archived', invitationLinkErrorMessage],
   ['error.api.invite.expired', 'This invitation has expired. Ask for a new one.'],
   ['error.invalid.invite.token.bad.invitee', invitationLinkErrorMessage],
-  ['error.api.invite.user.already.has.role', 'You already belong to this workspace. Open the app and sign in there.'],
+  ['error.api.invite.user.already.has.role', 'You already belong to this workspace. Open the service and sign in there.'],
 ]);
 
 /** The server sends these for any token: they mean the invitation only when the sign-in started from one. */
@@ -182,7 +183,7 @@ const TOKEN_ERROR_IDS: ReadonlySet<unknown> = new Set(['error.api.token.parse.er
 const isBrokenInvitation = (id: unknown, isInvited: boolean): boolean => isInvited && TOKEN_ERROR_IDS.has(id);
 
 /** The app's settings refuse the request: only its administrator can help, so no retry is offered beside this. */
-export const setupErrorMessage = 'This app is not set up correctly. Contact its administrator.';
+export const setupErrorMessage = 'This service is not set up correctly. Contact its administrator.';
 
 const SETUP_ERROR_IDS: ReadonlySet<unknown> = new Set([
   'error.api.app.cookie.requires.pkce',
@@ -283,7 +284,7 @@ export const isRefusedParentId = (id: unknown): id is RefusedParentId =>
 /** The text of the page that stands in for the form of a request that is over. `canReturn`: its button leads to the app. */
 export const requestOverMessage = (id: RefusedParentId, canReturn: boolean): string =>
   `${REFUSED_PARENT_LEADS[id]} ${
-    canReturn ? 'Go back to the app to sign in.' : 'Start again, or go back to the app and sign in there.'
+    canReturn ? 'Go back to the service to sign in.' : 'Start again, or go back to the service and sign in there.'
   }`;
 
 /** The server names the field that belongs to another account. */
@@ -488,7 +489,7 @@ export const passwordSavedRateLimitedMessage =
 /** The password was changed for a client that registered itself: the answer has no tokens, and the user signs in from the app. */
 export const passwordSavedSignInAgainErrorId = 'error.reset.password_saved.sign_in_again';
 export const passwordSavedSignInAgainMessage =
-  'Your new password is saved. Go back to the app and sign in with your new password.';
+  'Your new password is saved. Go back to the service and sign in with your new password.';
 
 /**
  * An error from `/auth/password/change` that comes after the password was already changed, so the screen must not ask

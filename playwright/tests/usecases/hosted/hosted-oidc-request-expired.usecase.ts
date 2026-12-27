@@ -61,7 +61,7 @@ usecase({
       run: async (page) => {
         await page.goto(`/hosted/signin?parent_challenge_id=${parent}`);
         await expect(
-          page.getByText('This sign-in request has expired. Go back to the app to sign in.', { exact: true }),
+          page.getByText('This sign-in request has expired. Go back to the service to sign in.', { exact: true }),
         ).toBeVisible();
         await expect(page.getByRole('textbox')).toHaveCount(0);
         expect(landings).toEqual([]);

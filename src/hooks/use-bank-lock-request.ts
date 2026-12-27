@@ -70,6 +70,9 @@ const phaseAfter = (failure: BankLockFailure): BankLockRequestPhase => {
  * The request is read on mount and when an id changes, never on a timer. A successful action replaces it with the
  * server's answer. An action the server refused reads the request once more, so the page shows what can still be done.
  * Any other failure leaves the request as it was.
+ *
+ * Give a component that shows another request a new `key`, made of both ids: an action's late answer would otherwise land
+ * on the new request.
  */
 export const useBankLockRequest = (tenantId: string, requestId: string): UseBankLockRequestResult => {
   const passflow = usePassflow();

@@ -125,6 +125,22 @@ describe('the account an invitation page names', () => {
     expect(page.textContent).not.toMatch(/signed in as/i);
   });
 
+  it('names the new account when another person signed in, and joins them on the next Accept', async () => {
+    const { net, page } = await openInvitation();
+    net.endpoints.set(join, { data: { tenant_id: 'team' } });
+    net.endpoints.set(infoPath, named('other'));
+    fireEvent.click(screen.getByTestId('invitation-accept'));
+    expect(await screen.findByText('Your sign-in changed. Check the account before you accept.')).toBeTruthy();
+    expect(page.textContent).toContain("You're signed in as other@example.test.");
+    expect(page.textContent).not.toContain('reader@example.test');
+    expect(calls(net, join)).toEqual([]);
+    expect(net.forwards).toEqual([]);
+
+    fireEvent.click(screen.getByTestId('invitation-accept'));
+    await waitFor(() => expect(net.forwards).toEqual([destination + '&joined_tenant_id=team']));
+    expect(calls(net, join)).toHaveLength(1);
+  });
+
   it('still asks after an ordinary join error', async () => {
     const { net, page } = await openInvitation();
     net.endpoints.set(join, failure(500));

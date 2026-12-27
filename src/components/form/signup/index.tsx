@@ -66,6 +66,7 @@ import {
   passwordPolicyAnswer,
   signInAnswer,
 } from '@/utils/agent-tools';
+import { logoAlt } from '@/utils/logo-alt';
 
 const ACTION_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
 
@@ -411,7 +412,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
     variant: 'sign-in',
     customCss: currentStyles?.custom_css,
     customLogo: currentStyles?.logo_url,
-    customLogoAlt: `${loginAppTheme?.application_name ?? 'Application'} logo`,
+    customLogoAlt: logoAlt(loginAppTheme?.application_name),
     removeBranding: loginAppTheme?.remove_passflow_logo,
   };
 
@@ -420,13 +421,13 @@ const SignUpFormScreen: FC<TSignUp> = ({
   if (isSignUpClosed(appSettings))
     return (
       <LoginScreen
-        chrome={{ ...chrome, title: 'Sign up', subtitle: appName ? `For ${appName}` : undefined }}
+        chrome={{ ...chrome, title: 'Registration not available', subtitle: undefined }}
         antiBot={antiBot}
         state={{
           kind: 'status',
           tone: 'info',
           infoIcon: 'info',
-          message: 'Registration is not possible in this app.',
+          message: appName ? `${appName} is not accepting new registrations.` : 'New registrations are not accepted here.',
           testId: 'sign-up-closed',
           link: {
             prompt: 'Already have an account?',

@@ -255,7 +255,7 @@ test.describe('signup flow without invite token', () => {
 
     await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
 
-    await expect(page.getByRole('alert')).toHaveText('You need an invitation to create an account in this app.');
+    await expect(page.getByRole('alert')).toHaveText('You need an invitation to create an account here.');
     await expect(page.getByText('registration is allowed by invitation only', { exact: true })).toHaveCount(0);
     await expect(page.locator('input#email_or_username')).not.toHaveClass(/passflow-field--error/);
     await expect(page.locator('input#password')).not.toHaveClass(/passflow-field--error/);
@@ -278,7 +278,7 @@ test.describe('default signup flow with error', () => {
 
   test('with error and message', async ({ page }) => {
     await expect(
-      page.getByText("We couldn't continue this authentication request. Return to the app and try again.", {
+      page.getByText("We couldn't continue this authentication request. Return to the service and try again.", {
         exact: true,
       }),
     ).toBeVisible();

@@ -104,7 +104,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The link stands alone, so it is a target of 24px, the least WCAG 2.2 asks for. */
 .passflow-bank-lock__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--passflow-spacing-6);
   color: var(--passflow-link-color);
   font-size: var(--passflow-body-2);
   font-weight: var(--passflow-semibold);
@@ -168,6 +172,11 @@
   flex: none;
   font-size: var(--passflow-body-2);
   white-space: nowrap;
+}
+
+/* As high as the least target size. */
+.passflow-bank-lock__key-action .passflow-button--link {
+  min-height: var(--passflow-spacing-6);
 }
 
 .passflow-bank-lock__add {

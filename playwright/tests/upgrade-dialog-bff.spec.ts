@@ -10,7 +10,7 @@ test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 9
 
 const appId = 'step-up-app';
 const redirectCopy = "Confirm it's you on the sign-in page";
-const setupCopy = 'This app is not set up correctly. Contact its administrator.';
+const setupCopy = 'This service is not set up correctly. Contact its administrator.';
 
 /** An app API's RFC 9470 answer: level 2, with a freshness limit, and no factor list. */
 const stepUp = (maxAge?: number) => ({

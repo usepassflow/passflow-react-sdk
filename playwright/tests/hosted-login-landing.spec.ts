@@ -674,7 +674,7 @@ const refuseSetup = (route: Route) =>
   });
 
 const expectSetupEnding = async (page: Page) => {
-  await expect(page.getByTestId('sign-in-setup')).toContainText('This app is not set up correctly. Contact its administrator.');
+  await expect(page.getByTestId('sign-in-setup')).toContainText('This service is not set up correctly. Contact its administrator.');
   await expect(page.getByText('Operator detail')).toHaveCount(0);
   await expect(page.getByRole('button')).toHaveCount(0);
   expect(page.url()).not.toContain('access_token');

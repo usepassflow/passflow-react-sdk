@@ -72,7 +72,13 @@ export default defineConfig(({ command, isPreview }) => ({
       },
     },
   ],
-  resolve: { alias: { '@': path.resolve(__dirname, './src') } },
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, './src'),
+      // The README's examples, which the demo shows, import the package by its name.
+      '@passflow/react': path.resolve(__dirname, './src/index.ts'),
+    },
+  },
   // `vite preview` also runs as 'serve', and would take over the dev server's proxy.
   ...(devProxy && command === 'serve' && !isPreview && { server: { proxy: devProxy } }),
   build: {

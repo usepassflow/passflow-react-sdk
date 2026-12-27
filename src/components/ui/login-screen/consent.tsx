@@ -54,7 +54,7 @@ const ConsentResources: FC<ScopeControl & { resources: LoginConsentResource[] }>
  * nothing the app asked for would be refused by the server.
  *
  * A scope's claims are listed under its row while it is on; claims released
- * whatever the switches say are listed under "This app will receive".
+ * whatever the switches say are listed under "This service will receive".
  */
 export const LoginConsent: FC<LoginConsentState> = ({
   appName,
@@ -157,7 +157,7 @@ export const LoginConsent: FC<LoginConsentState> = ({
             </ul>
           </div>
         ) : resources?.some((resource) => resource.scopes?.length) || receives?.length ? null : (
-          <p className='passflow-login-screen-hint'>This application is not requesting access to any of your data.</p>
+          <p className='passflow-login-screen-hint'>This service is not requesting access to any of your data.</p>
         )}
 
         <LoginClaimReceives claims={receives ?? []} />

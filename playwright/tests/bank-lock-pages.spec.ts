@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import type { BankLockKeysPageProps, BankLockRequestPageProps } from '@/components/form/bank-lock';
 import { expect, test } from '../fixture';
 import {
@@ -9,6 +10,8 @@ import {
   requestPath, requestRegion, requestsPath, requestUrl, stepUpReply, submitTotp,
 } from './bank-lock.helpers';
 import { type Answer, err } from './push-runtime.helpers';
+import { stubKeyBrowser } from './security-keys.helpers';
+import { passkeyPrompts } from './two-factor-passkey.helpers';
 import { stubRegisteredMethods } from './upgrade-held-factors.helpers';
 
 // REQ-19: the build's TypeScript check rejects a sign-in callback on either page.
@@ -419,5 +422,121 @@ for (const url of [requestUrl, keysUrl]) {
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await expect(page.getByRole('button')).toHaveCount(1);
     expect(api.routes()).toEqual([]);
+  });
+}
+
+test.describe("the README's examples inside a page of the app", () => {
+  const ownKeysUrl = keysUrl.replace('/bank-lock/', '/bank-lock/in-page/');
+  const ownRequestUrl = requestUrl.replace('/bank-lock?', '/bank-lock/in-page?');
+
+  /** The app's page has the only `main`, and the card's title is an `h2` in it. */
+  async function expectCardInPage(page: Page, title: string) {
+    const main = page.getByRole('main');
+    await expect(main).toHaveCount(1);
+    await expect(main.getByRole('heading', { name: title, level: 2, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
+  }
+
+  test('the keys example lists a key, and "Add a key" asks for the key', async ({ page }) => {
+    await stubKeyBrowser(page, 'signup');
+    const started = deferred<Answer>();
+    const added = `POST ${keysPath}/add/complete`;
+    await bankLockApi(page, {
+      [listKeys]: mountReplies(deskList),
+      [add]: [() => started.promise],
+      [added]: [{ status: 201, json: keyFixture({ id: 'travel-key', name: 'Travel key' }) }],
+    });
+    await page.goto(ownKeysUrl);
+    const region = keysRegion(page);
+    await expect(region.getByRole('listitem')).toContainText('Desk key');
+    await expectCardInPage(page, 'Bank-lock keys');
+
+    await button(region, 'Add a key').click();
+    await expect(region.getByRole('status')).toHaveText('Touch your security key.');
+    started.resolve({
+      json: {
+        public_key: {
+          challenge: 'AQID',
+          rp: { id: 'localhost', name: 'Passflow' },
+          user: { id: 'AQ', name: 'user@example.test', displayName: 'user@example.test' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        },
+      },
+    });
+
+    await expect(region.getByRole('status')).toHaveText('Key added.');
+    expect(await passkeyPrompts(page)).toBe(1);
+    await expect(region.getByRole('listitem')).toHaveCount(2);
+  });
+
+  test('the keys example shows loading while the step-up dialog is open, and the list after it', async ({ page }) => {
+    const api = await bankLockApi(page, { [listKeys]: mountReplies(deskList), [add]: [stepUpReply(403, keyBlocked)] });
+    await stubRegisteredMethods(page);
+    await page.goto(ownKeysUrl);
+    const region = keysRegion(page);
+    await button(region, 'Add a key').click();
+
+    await expect(dialog(page)).toBeVisible();
+    // The open dialog hides the page behind it from assistive technology.
+    await expect(region.getByRole('status', { includeHidden: true })).toHaveText('Loading…');
+    await cancelUpgrade(page);
+
+    await expect(region.getByRole('listitem')).toContainText('Desk key');
+    await expect(button(region, 'Add a key')).toBeEnabled();
+    await expect(region.getByRole('status')).toHaveCount(0);
+    expect(api.routes()).toEqual([...keysMountTraffic, add]);
+  });
+
+  test("the request example shows the change with the viewer's action", async ({ page }) => {
+    const own = requestFixture({ requested_by: ownRequest, viewer: rights({ can_cancel: true }) });
+    const api = await bankLockApi(page, { [read]: mountReplies({ json: own }) });
+    await page.goto(ownRequestUrl);
+    const region = requestRegion(page);
+
+    await expect(button(region, 'Withdraw')).toBeEnabled();
+    await expect(region.getByTestId('bank-lock-change')).toContainText('tenant-1');
+    await expectCardInPage(page, 'Delete the tenant');
+    expect(api.routes()).toEqual([read, read]);
+  });
+});
+
+for (const [where, path] of [['page', '/bank-lock'], ['in-page example', '/bank-lock/in-page']] as const) {
+  test(`a sign start that answers after the ${where} moved to another request does not show there`, async ({ page }) => {
+    const otherHash = 'c'.repeat(64);
+    const other = requestFixture({
+      id: 'request-2', tenant_id: 'tenant-2', payload_hash: otherHash, viewer: rights({ can_sign: true }),
+    });
+    const started = deferred<Answer>();
+    const api = await bankLockApi(page, {
+      [read]: mountReplies({ json: requestFixture({ viewer: rights({ can_sign: true }) }) }),
+      [listRequests]: mountReplies(requestList),
+      [start]: [() => started.promise],
+      'GET /user/bank-lock/tenants/tenant-2/requests/request-2': mountReplies({ json: other }),
+      'GET /user/bank-lock/tenants/tenant-2/requests': mountReplies(requestList),
+    });
+    await page.goto(requestUrl.replace('/bank-lock?', `${path}?`));
+    const region = requestRegion(page);
+    const hash = region.getByTestId('bank-lock-hash');
+    await expect(hash).toHaveText(requestHash);
+    await button(region, sign).click();
+    await expect.poll(() => api.routes()).toContain(start);
+
+    await page.evaluate((address) => {
+      window.history.pushState(null, '', address);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, `${path}?tenant_id=tenant-2&request_id=request-2`);
+    await expect(hash).toHaveText(otherHash);
+
+    const answered = page.waitForResponse((response) =>
+      response.request().method() === 'POST' && response.url().endsWith('/sign/start'));
+    started.resolve({ json: signStart() });
+    await (await answered).finished();
+    // Two frames, so that an answer that does reach the screen is drawn before the checks.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+    await expect(region).toHaveAttribute('data-state', 'request');
+    await expect(hash).toHaveText(otherHash);
+    await expect(button(region, 'Use security key')).toHaveCount(0);
+    await expect(button(region, sign)).toBeEnabled();
   });
 }

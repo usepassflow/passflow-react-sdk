@@ -185,7 +185,7 @@ for (const flow of ['signup', 'signin'] as const) {
       await page.goto(`${appOrigin}/web/${flow}?${query}`);
       const text = listed
         ? "Your sign-in provider hasn't verified your email address. Verify it there, then try again."
-        : "We couldn't continue this authentication request. Return to the app and try again.";
+        : "We couldn't continue this authentication request. Return to the service and try again.";
       await expect(page.getByText(text, { exact: true })).toBeVisible();
       await expect(page.getByText(message, { exact: true })).toHaveCount(0);
     });

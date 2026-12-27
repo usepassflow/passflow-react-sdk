@@ -54,13 +54,13 @@ describe('Wrapper', () => {
       const container = document.querySelector('.passflow-form-main-container');
       expect(container).toBeInTheDocument();
       // No custom logo image should be present
-      expect(screen.queryByAltText('Application logo')).not.toBeInTheDocument();
+      expect(screen.queryByAltText('Service logo')).not.toBeInTheDocument();
     });
 
     it('renders custom logo image when customLogo provided', () => {
       render(<Wrapper customLogo='https://example.com/logo.png'>Content</Wrapper>);
 
-      const logo = screen.getByAltText('Application logo');
+      const logo = screen.getByAltText('Service logo');
       expect(logo).toBeInTheDocument();
       expect(logo).toHaveAttribute('src', 'https://example.com/logo.png');
     });
@@ -171,7 +171,7 @@ describe('Wrapper', () => {
       );
 
       expect(screen.getByText('Create Account')).toBeInTheDocument();
-      expect(screen.getByAltText('Application logo')).toBeInTheDocument();
+      expect(screen.getByAltText('Service logo')).toBeInTheDocument();
       expect(screen.getByText('Passflow')).toBeInTheDocument();
     });
 
@@ -188,7 +188,7 @@ describe('Wrapper', () => {
       );
 
       expect(screen.getByText('Login')).toBeInTheDocument();
-      expect(screen.getByAltText('Application logo')).toBeInTheDocument();
+      expect(screen.getByAltText('Service logo')).toBeInTheDocument();
       expect(screen.queryByText('Passflow')).not.toBeInTheDocument();
     });
   });

@@ -9,7 +9,7 @@ import settings from './responses/app-settings-default.json';
 export const api = 'http://localhost:5432';
 export const appId = 'test_app_id';
 export const email = 'mailbox@example.com';
-export const setupText = 'This app is not set up correctly. Contact its administrator.';
+export const setupText = 'This service is not set up correctly. Contact its administrator.';
 export const originError = 'error.api.origin.not.allowed';
 export const setupIds = [originError, 'error.api.app.cookie.requires.pkce'] as const;
 export const setupStatus = (id: string) => (id === originError ? 403 : 400);

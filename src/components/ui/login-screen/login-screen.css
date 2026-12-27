@@ -192,12 +192,11 @@
   gap: var(--passflow-spacing-4);
 }
 
-/* The social-button text, shown as written instead of capitalized; a long one ends in an ellipsis. */
+/* The social-button text; a long one ends in an ellipsis. */
 .passflow-provider-text.passflow-login-screen-provider-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-transform: none;
   white-space: nowrap;
 }
 
@@ -549,7 +548,7 @@
   gap: var(--passflow-spacing-1);
 }
 
-/* The claims under a scope, and under "This app will receive". Claim names and hook descriptions can be long and unbroken. */
+/* The claims under a scope, and under "This service will receive". Claim names and hook descriptions can be long and unbroken. */
 .passflow-consent-claims {
   margin: 0;
   padding: 0 0 0 var(--passflow-spacing-4);

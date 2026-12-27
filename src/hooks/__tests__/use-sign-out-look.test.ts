@@ -114,7 +114,7 @@ describe('useSignOutLook', () => {
     );
     const { result } = renderHook(() => useSignOutLook('login-app'));
 
-    await waitFor(() => expect(result.current.customLogoAlt).toBe('Application logo'));
+    await waitFor(() => expect(result.current.customLogoAlt).toBe('Service logo'));
     expect(result.current.removeBranding).toBe(false);
   });
 
