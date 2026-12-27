@@ -11,6 +11,7 @@ import { AntiBotCheck, Button, FieldPhone, FieldText, Icon, Link, LoginAlert } f
 import { PassflowContext, routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAntiBot, useAppSettings, useForgotPassword, useNavigation } from '@/hooks';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import {
   cn,
   emailRegex,
@@ -60,7 +61,8 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
     },
   });
 
-  const { appSettings, currentStyles, isError: isErrorApp, error: errorApp, loginAppTheme } = useAppSettings();
+  const { appSettings, isError: isErrorApp, error: errorApp } = useAppSettings();
+  const chrome = useLoginChrome();
 
   if (isErrorApp) throw new Error(errorApp);
 
@@ -136,14 +138,7 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
       : 'For security reasons, we do NOT store your password. So rest assured that we will never send your password via SMS.';
 
   return (
-    <Wrapper
-      title='Forgot password?'
-      subtitle={currentSubtitle}
-      className='passflow-forgot-password-wrapper'
-      customCss={currentStyles?.custom_css}
-      customLogo={currentStyles?.logo_url}
-      removeBranding={loginAppTheme?.remove_passflow_logo}
-    >
+    <Wrapper title='Forgot password?' subtitle={currentSubtitle} className='passflow-forgot-password-wrapper' {...chrome}>
       <span className='passflow-form-subscriptions'>{currentSubscriptions}</span>
       <form onSubmit={(e) => e.preventDefault()} className='passflow-form'>
         {showPasswordChangeNotice && <LoginAlert tone='info' message={passwordChangeRequiredMessage} />}

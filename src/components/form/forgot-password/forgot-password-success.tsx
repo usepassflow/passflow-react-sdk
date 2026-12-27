@@ -4,6 +4,7 @@ import * as Yup from 'yup';
 import { AntiBotCheck, Button } from '@/components/ui';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAntiBot, useAppSettings, useForgotPassword } from '@/hooks';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { Wrapper } from '../wrapper';
 import '@/styles/index.css';
 import type { PassflowSendPasswordResetEmailPayload } from '@passflow/core';
@@ -16,7 +17,8 @@ const searchParamsForgotPasswordSuccessSchema = Yup.object().shape({
 });
 
 const ForgotPasswordSuccessScreen = () => {
-  const { appSettings, currentStyles, loginAppTheme } = useAppSettings();
+  const { appSettings } = useAppSettings();
+  const chrome = useLoginChrome();
   const { fetch: refetch } = useForgotPassword();
   // The resend sends the reset email again, which the server can ask a human check for.
   const antiBot = useAntiBot(appSettings);
@@ -50,9 +52,7 @@ const ForgotPasswordSuccessScreen = () => {
     <Wrapper
       title={`Check your ${params.identity === 'phone' ? 'phone' : 'email'}`}
       className='passflow-forgot-password-success-wrapper'
-      customCss={currentStyles?.custom_css}
-      customLogo={currentStyles?.logo_url}
-      removeBranding={loginAppTheme?.remove_passflow_logo}
+      {...chrome}
     >
       <div className='passflow-forgot-password-success-container'>
         <p className='passflow-forgot-password-success-text'>

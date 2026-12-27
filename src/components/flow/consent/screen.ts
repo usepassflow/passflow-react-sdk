@@ -10,6 +10,7 @@ import {
 } from '@/hooks/use-consent';
 import { type ClaimDisclosure, claimsReceived, claimsUnderScope } from '@/utils/claim-disclosure';
 import { isText } from '@/utils/is-text';
+import { logoAlt } from '@/utils/logo-alt';
 import { readResource, usable } from '../access-lists';
 
 // Anchored on the whole host: `127.0.0.1.evil.com` and `localhost.evil.com` are remote.
@@ -89,7 +90,7 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
     return {
       chrome: {
         title: 'Taking you back',
-        subtitle: `Returning you to ${consent.info?.app_name || 'the service'}.`,
+        subtitle: `Returning you to ${consent.info?.app_name?.trim() || 'the service'}.`,
       },
       state: {
         kind: 'status',
@@ -104,7 +105,7 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
   const info = consent.info;
   if (!info) return null;
 
-  const appName = info.app_name || info.client_id;
+  const appName = info.app_name?.trim() || info.client_id;
   const busy = consent.status === 'working';
   const { claims, grantedScopes } = consent;
   const resources = usable(info.resources, readConsentResource(grantedScopes, claims, requiredResourceScopes(info)));
@@ -120,7 +121,7 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
       // The app's own logo replaces the Passflow mark, which is what makes this
       // read as "THIS app is asking" rather than a generic Passflow screen.
       customLogo: info.app_logo_url || undefined,
-      customLogoAlt: `${appName} logo`,
+      customLogoAlt: logoAlt(appName),
       account: isText(info.account) ? { prompt: 'Signed in as', hint: info.account } : undefined,
     },
     state: {

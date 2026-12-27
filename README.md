@@ -759,7 +759,7 @@ export const SecurityKeysCard = ({ backHref }: { backHref?: string }) =>
   useAuth().isSignedIn ? <KeysCard backHref={backHref} /> : null;
 ```
 
-One held change:
+One held change. `tenantId` and `requestId` can change while the card is on the page: an answer that arrives late for the old ones is dropped.
 
 ```tsx
 import {
@@ -802,9 +802,9 @@ const RequestCard = ({ tenantId, requestId }: LockedChangeProps) => {
   );
 };
 
-// Inside your own page. The key gives each change its own card: an answer that arrives late for one never shows on another.
+// Inside your own page
 export const LockedChangeCard = (props: LockedChangeProps) =>
-  useAuth().isSignedIn ? <RequestCard key={`${props.tenantId}/${props.requestId}`} {...props} /> : null;
+  useAuth().isSignedIn ? <RequestCard {...props} /> : null;
 ```
 
 For a card of your own design, read the hook's `phase` yourself. Its `failure` has the type `BankLockFailure`.

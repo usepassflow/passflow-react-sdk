@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { KeyListStack } from '@/components/ui';
 import { useAppSettings } from '@/hooks';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { canManageSecurityKeys } from '@/utils/security-keys';
 import { Wrapper } from '../form/wrapper';
 import { KeySection } from './key-section';
@@ -17,18 +18,13 @@ export type PasskeyProps = {
  * rename and remove, and a button to add one.
  */
 export const Passkey: FC<PasskeyProps> = ({ relyingPartyId, relaingPartyId }) => {
-  const { appSettings, currentStyles, loginAppTheme } = useAppSettings();
+  const { appSettings } = useAppSettings();
   // Only once settings are known, so an app with security keys off never shows the section or reads its list.
   const showSecurityKeys = appSettings !== null && canManageSecurityKeys(appSettings);
   const rpId = relyingPartyId ?? relaingPartyId ?? window.location.hostname;
 
   return (
-    <Wrapper
-      title={showSecurityKeys ? 'Passkeys and security keys' : 'Passkeys'}
-      customCss={currentStyles?.custom_css}
-      customLogo={currentStyles?.logo_url}
-      removeBranding={loginAppTheme?.remove_passflow_logo}
-    >
+    <Wrapper title={showSecurityKeys ? 'Passkeys and security keys' : 'Passkeys'} {...useLoginChrome()}>
       <KeyListStack>
         <KeySection kind='passkey' relyingPartyId={rpId} withHeading={showSecurityKeys} />
         {showSecurityKeys ? <KeySection kind='security-key' relyingPartyId={rpId} withHeading /> : null}
