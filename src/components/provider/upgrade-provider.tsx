@@ -77,7 +77,17 @@ import {
   UpgradeUnavailableError,
   type Waiter,
 } from '@passflow/core';
-import { type FC, type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type FC,
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type {
   UpgradeDialogCodeSent,
   UpgradeDialogLabels,
@@ -91,6 +101,7 @@ import {
   UpgradeDialog,
   upgradeResendErrorMessage,
 } from '@/components/ui/upgrade-dialog';
+import { NavigationContext } from '@/context/navigation-context';
 import {
   UpgradeContext,
   type UpgradeContextValue,
@@ -397,9 +408,10 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   shouldInterceptRef.current = shouldIntercept;
   diagnosticRef.current = onUpgradeDiagnostic;
 
+  const { gate } = useContext(NavigationContext);
   const signInRef = useRef<() => void>(() => undefined);
   const signInHosted = () => {
-    startHostedSignIn(passflow).catch((error: unknown) => {
+    (gate?.startHosted?.() ?? startHostedSignIn(passflow)).catch((error: unknown) => {
       const message = setupErrorMessageFrom(error);
       if (message !== null) setOutcome({ kind: 'failed', error: new UpgradeUnavailableError(message) });
     });

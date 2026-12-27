@@ -6,13 +6,12 @@ import { withHydration } from '@/hocs/with-hydration';
 import { useNavigation, usePassflow } from '@/hooks';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useLeaveStep } from '@/hooks/use-leave-step';
-import type { SuccessAuthRedirect } from '@/types';
 import { signInSearch, TwoFactorLoopPrevention } from '@/utils';
+import type { RedirectUrlProps } from '@/utils/redirect-url';
 
 import '@/styles/index.css';
 
-export type TwoFactorSetupFlowProps = {
-  successAuthRedirect?: SuccessAuthRedirect;
+export type TwoFactorSetupFlowProps = RedirectUrlProps & {
   twoFactorVerifyPath?: string;
   signInPath?: string;
 };

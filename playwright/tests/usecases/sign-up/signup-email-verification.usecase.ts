@@ -23,7 +23,7 @@ usecase({
       registration_allowed: true,
       registration_requires_verified_email: true,
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   mocksFrom: ['email-verification.helpers.ts', 'email-verification.spec.ts'],
   mocks: async (page, config) => {

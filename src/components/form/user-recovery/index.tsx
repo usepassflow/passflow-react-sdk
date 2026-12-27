@@ -1,6 +1,7 @@
 import { type FC, useEffect, useRef, useState } from 'react';
 import { type UserRecoveryActionView, UserRecoveryView, type UserRecoveryViewState } from '@/components/ui';
 import { type UserRecoveryAction, type UserRecoveryPhase, useUserRecovery } from '@/hooks/use-user-recovery';
+import { copyToClipboard } from '@/utils/copy-to-clipboard';
 import {
   USER_RECOVERY_AUDIT_LOG_MISSING_ERROR_ID,
   USER_RECOVERY_RATE_LIMITED_ERROR_ID,
@@ -101,17 +102,6 @@ const failure = (error: unknown): { message: string; retryable: boolean } => {
     return { message: error.message.trim() || "This service can't email a reset link.", retryable: false };
   }
   return generic;
-};
-
-/** Resolves `true` only once the text is on the clipboard; a denied or missing clipboard is `false`. */
-const copyToClipboard = async (text: string): Promise<boolean> => {
-  if (!navigator.clipboard) return false;
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
 };
 
 /**

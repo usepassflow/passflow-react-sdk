@@ -42,7 +42,7 @@ it('REQ-3 REQ-4 keeps the same signed-in user and tenant throughout a settings-d
     return null;
   };
   render(
-    <PassflowProvider {...config}>
+    <PassflowProvider {...config} signInRequired={false}>
       <Probe />
     </PassflowProvider>,
   );

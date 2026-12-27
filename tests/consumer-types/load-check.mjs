@@ -39,6 +39,12 @@ for (const name of [
   'bankLockRequestScreenTitle',
   'formatBankLockTime',
   'setupErrorMessage',
+  'TenantMembers',
+  'TenantMembersPage',
+  'TenantMembersView',
+  'useTenantMembers',
+  'FieldSelect',
+  'WindowCover',
 ]) {
   if (cjs[name] == null) fail(`require: ${name} missing`);
   if (esm[name] == null) fail(`import: ${name} missing`);

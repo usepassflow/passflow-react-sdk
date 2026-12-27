@@ -20,7 +20,7 @@ usecase({
       auth_strategies: [{ type: 'internal', strategy: { identity: 'phone', challenge: 'otp', transport: 'sms' } }],
       redirect_urls: ['<app-address>'],
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   mocksFrom: ['passwordless-approval.helpers.ts', 'validate.spec.ts', 'security-key-sign-in.spec.ts'],
   mocks: async (page, config) => {

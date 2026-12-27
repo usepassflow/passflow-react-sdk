@@ -26,7 +26,7 @@ usecase({
     app: {
       two_factor_settings: { policy: 'required', enabled_methods: ['sms_otp'], sms_otp_settings: { code_length: 4 } },
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
     account: 'has a verified phone number, and no authenticator app or recovery codes',
   },
   mocksFrom: ['enrollment-contract.helpers.ts', 'two-factor-sent-code.spec.ts'],

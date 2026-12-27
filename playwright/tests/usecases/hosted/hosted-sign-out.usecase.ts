@@ -21,7 +21,7 @@ usecase({
   docs: 'https://docs.usepassflow.com/guides/authentication/sign-out#end-the-hosted-session',
   config: {
     app: { redirect_urls: ['<app sign-in page>'], oidc_settings: { first_party: true } },
-    props: { SignOutFlow: { passflow: "<the page's own Passflow client>" } },
+    props: { PassflowProvider: { signInRequired: false }, SignOutFlow: { passflow: "<the page's own Passflow client>" } },
     url: '<server>/oidc/end_session?client_id=<app-id>&post_logout_redirect_uri=<app sign-in page>&state=<state>',
   },
   // The page's own requests have no runtime spec: their shapes are the hook's (src/hooks/use-sign-out.ts).

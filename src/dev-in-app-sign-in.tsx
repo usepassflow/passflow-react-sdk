@@ -25,17 +25,13 @@ const appHistory = createHashHistory();
 
 const ControlledHashFlow = () => {
   const location = useSyncExternalStore(appHistory.subscribe, appHistory.read);
-  return <PassflowFlow location={location} navigate={appHistory.navigate} successAuthRedirect={target} />;
+  return <PassflowFlow location={location} navigate={appHistory.navigate} redirectUrl={target} />;
 };
 
 const InAppPage = () => {
   const { isSignedIn } = useAuth();
   const flow =
-    router === 'controlled-hash' ? (
-      <ControlledHashFlow />
-    ) : (
-      <PassflowFlow routerType={routerType} successAuthRedirect={target} />
-    );
+    router === 'controlled-hash' ? <ControlledHashFlow /> : <PassflowFlow routerType={routerType} redirectUrl={target} />;
   // With `?button` the button stays where it is in the tree, so that the sign-in does not mount it again.
   if (isSignedIn && !params.has('button')) {
     return (
@@ -53,7 +49,12 @@ const InAppPage = () => {
 };
 
 export const InAppSignInApp = () => (
-  <PassflowProvider url={url} appId={appId} federatedSignInMode={params.get('google') === 'redirect' ? 'redirect' : undefined}>
+  <PassflowProvider
+    url={url}
+    appId={appId}
+    federatedSignInMode={params.get('google') === 'redirect' ? 'redirect' : undefined}
+    signInRequired={false}
+  >
     <InAppPage />
   </PassflowProvider>
 );

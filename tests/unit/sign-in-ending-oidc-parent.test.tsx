@@ -32,7 +32,7 @@ describe('REQ-2 sign-in ending under an OIDC parent', () => {
     const server = installServer({ pkce: false });
     const { navigations } = installLocation(`${PAGE_ORIGIN}/web/signin?parent_challenge_id=PC-ending-1`);
     const wrapper = ({ children }: PropsWithChildren) => (
-      <PassflowProvider url='https://auth.example.com' appId={APP_ID} parseQueryParams={false}>
+      <PassflowProvider url='https://auth.example.com' appId={APP_ID} parseQueryParams={false} signInRequired={false}>
         {children}
       </PassflowProvider>
     );

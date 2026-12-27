@@ -56,7 +56,7 @@ export const routeToSecondFactor = (
  */
 export const urlCarriesTwoFactorToken = (): boolean => {
   if (typeof window === 'undefined' || !window.location.hash) return false;
-  return new URLSearchParams(window.location.hash.substring(1)).has('tfa_token');
+  return Boolean(new URLSearchParams(window.location.hash.substring(1)).get('tfa_token'));
 };
 
 /**
@@ -65,8 +65,10 @@ export const urlCarriesTwoFactorToken = (): boolean => {
  */
 export const urlCarriesAccessToken = (): boolean =>
   typeof window !== 'undefined' &&
-  (new URLSearchParams(window.location.search).has('access_token') ||
-    new URLSearchParams(window.location.hash.substring(1)).has('access_token'));
+  Boolean(
+    new URLSearchParams(window.location.search).get('access_token') ||
+      new URLSearchParams(window.location.hash.substring(1)).get('access_token'),
+  );
 
 /**
  * Whether the current URL is a return with an authorization code (`?code=`), such as a federated or hosted sign-in
@@ -74,6 +76,26 @@ export const urlCarriesAccessToken = (): boolean =>
  */
 export const urlCarriesCode = (): boolean =>
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('code');
+
+/** What core stores in this tab when it starts a social or a hosted sign-in. */
+const federatedSlotKey = 'passflow_federated_pkce';
+const hostedSlotKey = 'passflow_oidc_pkce';
+
+const isStored = (key: string): boolean => undefinedOnCatch((name: string) => sessionStorage.getItem(name))(key) != null;
+
+/** Whether this tab started a hosted sign-in whose return never arrived. Read it before core takes a return. */
+export const hasStoredHostedStart = (): boolean => isStored(hostedSlotKey);
+
+/**
+ * Whether the current URL is the return of a sign-in this tab started. A `?code=` or `?error=` with nothing stored is
+ * the app's own. It follows the rule by which core takes a return, so read it before core does.
+ */
+export const urlCarriesOwnReturn = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const query = new URLSearchParams(window.location.search);
+  if (query.get('user_state')) return query.has('code') && isStored(federatedSlotKey);
+  return query.has('state') && (query.has('code') || query.has('error')) && isStored(hostedSlotKey);
+};
 
 /**
  * Whether the current URL is a landing whose account has no proved email address: the server mailed a code and names

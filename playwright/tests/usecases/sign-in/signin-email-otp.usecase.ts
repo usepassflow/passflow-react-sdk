@@ -23,7 +23,7 @@ usecase({
       ],
       redirect_urls: ['<app-address>'],
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   mocksFrom: ['passwordless-approval.helpers.ts', 'validate.spec.ts', 'otp-screens-a11y.spec.ts'],
   mocks: async (page, config) => {

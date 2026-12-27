@@ -17,7 +17,7 @@ const EnrolPage = () => {
 };
 
 export const PushApp = () => (
-  <PassflowProvider url={url} appId={appId} router='react-router' deviceKey>
+  <PassflowProvider url={url} appId={appId} router='react-router' deviceKey signInRequired={false}>
     {window.location.pathname.startsWith('/push/enrol') ? <EnrolPage /> : <PassflowFlow pathPrefix='/push' />}
   </PassflowProvider>
 );

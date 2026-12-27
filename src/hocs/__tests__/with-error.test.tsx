@@ -5,7 +5,7 @@ import { initialState, PassflowContext, type PassflowContextType } from '../../c
 import { withError } from '../with-error';
 
 // Mock component to wrap
-const MockComponent: FC<{ successAuthRedirect?: string }> = () => <div>Mock Component Content</div>;
+const MockComponent: FC<{ redirectUrl?: string; successAuthRedirect?: string }> = () => <div>Mock Component Content</div>;
 
 // Mock error component
 const MockErrorComponent: FC<{ goBackRedirectTo: string; error?: string }> = ({ goBackRedirectTo, error }) => (
@@ -53,9 +53,7 @@ describe('withError HOC', () => {
     });
 
     it('passes props to wrapped component', () => {
-      const ComponentWithProps: FC<{ successAuthRedirect?: string; customProp?: string }> = ({ customProp }) => (
-        <div>{customProp}</div>
-      );
+      const ComponentWithProps: FC<{ redirectUrl?: string; customProp?: string }> = ({ customProp }) => <div>{customProp}</div>;
       const WrappedComponent = withError(ComponentWithProps, MockErrorComponent);
       const mockContext = createMockContext({
         appId: 'test-app',
@@ -125,8 +123,12 @@ describe('withError HOC', () => {
     });
   });
 
-  describe('successAuthRedirect handling', () => {
-    it('passes successAuthRedirect to error component', () => {
+  describe('redirectUrl handling', () => {
+    it.each([
+      ['redirectUrl', { redirectUrl: '/dashboard' }],
+      ['the deprecated successAuthRedirect', { successAuthRedirect: '/dashboard' }],
+      ['redirectUrl over successAuthRedirect', { redirectUrl: '/dashboard', successAuthRedirect: '/old' }],
+    ])('passes %s to error component', (_name, props) => {
       const WrappedComponent = withError(MockComponent, MockErrorComponent);
       const mockContext = createMockContext({
         appId: undefined,
@@ -135,14 +137,14 @@ describe('withError HOC', () => {
 
       render(
         <PassflowContext.Provider value={mockContext}>
-          <WrappedComponent successAuthRedirect='/dashboard' />
+          <WrappedComponent {...props} />
         </PassflowContext.Provider>,
       );
 
       expect(screen.getByText('Redirect to: /dashboard')).toBeInTheDocument();
     });
 
-    it('defaults to "/" when successAuthRedirect is not provided', () => {
+    it('defaults to "/" when redirectUrl is not provided', () => {
       const WrappedComponent = withError(MockComponent, MockErrorComponent);
       const mockContext = createMockContext({
         appId: undefined,
@@ -205,7 +207,7 @@ describe('withError HOC', () => {
 
   describe('error boundary', () => {
     it('catches errors thrown by wrapped component', () => {
-      const ThrowingComponent: FC<{ successAuthRedirect?: string }> = () => {
+      const ThrowingComponent: FC<{ redirectUrl?: string }> = () => {
         throw new Error('Test error from component');
       };
 
@@ -221,7 +223,7 @@ describe('withError HOC', () => {
 
       render(
         <PassflowContext.Provider value={mockContext}>
-          <WrappedComponent successAuthRedirect='/home' />
+          <WrappedComponent redirectUrl='/home' />
         </PassflowContext.Provider>,
       );
 
@@ -232,8 +234,8 @@ describe('withError HOC', () => {
       expect(screen.getByText('Redirect to: /home')).toBeInTheDocument();
     });
 
-    it('uses default redirect when error occurs without successAuthRedirect', () => {
-      const ThrowingComponent: FC<{ successAuthRedirect?: string }> = () => {
+    it('uses default redirect when error occurs without redirectUrl', () => {
+      const ThrowingComponent: FC<{ redirectUrl?: string }> = () => {
         throw new Error('Component error');
       };
 
@@ -263,14 +265,14 @@ describe('withError HOC', () => {
       ['a normal route', '/auth'],
     ])('keeps the same error screen node when the wrapper renders again on %s', (_name, pathname) => {
       Object.defineProperty(window, 'location', { value: { pathname }, writable: true });
-      const ThrowingComponent: FC<{ successAuthRedirect?: string }> = () => {
+      const ThrowingComponent: FC<{ redirectUrl?: string }> = () => {
         throw new Error('Component error');
       };
       const WrappedComponent = withError(ThrowingComponent, MockErrorComponent);
       const mockContext = createMockContext({ appId: 'test-app' });
-      const tree = (successAuthRedirect: string) => (
+      const tree = (redirectUrl: string) => (
         <PassflowContext.Provider value={mockContext}>
-          <WrappedComponent successAuthRedirect={successAuthRedirect} />
+          <WrappedComponent redirectUrl={redirectUrl} />
         </PassflowContext.Provider>
       );
 

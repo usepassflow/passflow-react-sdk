@@ -895,6 +895,12 @@ body {
   transform: translate(-50%, -50%);
 }
 
+/* Text and surface of one theme, not the text of the app's page. In `:where`, so that any class of the app wins. */
+:where(.passflow-dialog-content) {
+  color: var(--passflow-text-color);
+  background-color: var(--passflow-card-color);
+}
+
 .passflow-dialog-header {
   display: flex;
   flex-direction: column;
@@ -922,6 +928,8 @@ body {
 }
 
 .passflow-dialog-title {
+  /* An app's own h2 colour is made for its page, not for the dialog. */
+  color: inherit;
   font-size: var(--passflow-h2);
   font-weight: var(--passflow-semibold);
   line-height: 1;

@@ -17,7 +17,7 @@ usecase({
     app: {
       auth_strategies: [{ type: 'internal', strategy: { identity: 'username', challenge: 'password', transport: 'none' } }],
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   mocksFrom: ['signin.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {

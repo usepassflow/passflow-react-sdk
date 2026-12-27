@@ -77,6 +77,12 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSessionExpired, setIsSessionExpired] = useState<boolean>(false);
   const [isSignedIn, setIsSignedIn] = useState<boolean>(() => passflow.isAuthenticated());
+  // Another instance has a session of its own: nothing may render with that of the last one.
+  const [readFrom, setReadFrom] = useState(passflow);
+  if (readFrom !== passflow) {
+    setReadFrom(passflow);
+    setIsSignedIn(passflow.isAuthenticated());
+  }
 
   useEffect(() => {
     // The session may have changed between the first render and this subscription.

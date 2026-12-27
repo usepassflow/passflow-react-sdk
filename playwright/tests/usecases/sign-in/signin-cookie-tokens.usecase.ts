@@ -34,13 +34,13 @@ usecase({
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
     },
     props: {
-      PassflowProvider: { backend: '/api', upgrade: { interceptFetch: true } },
+      PassflowProvider: { signInRequired: false, backend: '/api', upgrade: { interceptFetch: true } },
       PassflowFlow: {
         pathPrefix: '/cookie-app/return',
         location: '<from the app router>',
         navigate: '<from the app router>',
         federatedLanding: 'login-page',
-        successAuthRedirect: accountPage,
+        redirectUrl: accountPage,
       },
     },
     account:

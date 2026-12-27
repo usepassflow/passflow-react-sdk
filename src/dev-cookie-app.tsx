@@ -86,7 +86,7 @@ const ReturnPage = () => {
           location={onAccountPage ? { pathname: `${prefix}/signin`, search: '' } : location}
           navigate={navigate}
           federatedLanding='login-page'
-          successAuthRedirect={target}
+          redirectUrl={target}
         />
       )}
     </>
@@ -255,6 +255,7 @@ export const CookieApp = () =>
         interceptFetch: true,
         ...(view === 'handler' ? { onSignInRequired: () => window.location.assign('/app-login') } : {}),
       }}
+      signInRequired={false}
     >
       <Page />
     </PassflowProvider>

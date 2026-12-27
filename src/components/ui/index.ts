@@ -29,6 +29,7 @@ export * from './providers-box';
 export * from './push-enrolment';
 export { Spinner, type SpinnerProps, type SpinnerSize } from './spinner';
 export { Switch } from './switch';
+export * from './tenant-members';
 export * from './trusted-devices';
 export * from './two-factor-preferred-method';
 // Assurance-upgrade dialog (§13). `AssuranceBar`, `UpgradeFactorType` and
@@ -80,3 +81,4 @@ export {
   upgradeResendErrorMessage,
 } from './upgrade-dialog';
 export * from './user-recovery';
+export { WindowCover } from './window-cover';

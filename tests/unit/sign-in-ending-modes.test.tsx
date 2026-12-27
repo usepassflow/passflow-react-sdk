@@ -33,7 +33,7 @@ const setup = async ({ pkce = false, handOff, search = '' }: Setup = {}) => {
   installServer({ pkce });
   const { navigations } = installLocation(`${PAGE_ORIGIN}/web/signin${search}`);
   const wrapper = ({ children }: PropsWithChildren) => (
-    <PassflowProvider url='https://auth.example.com' appId={APP_ID} parseQueryParams={false} handOff={handOff}>
+    <PassflowProvider url='https://auth.example.com' appId={APP_ID} parseQueryParams={false} handOff={handOff} signInRequired={false}>
       {children}
     </PassflowProvider>
   );

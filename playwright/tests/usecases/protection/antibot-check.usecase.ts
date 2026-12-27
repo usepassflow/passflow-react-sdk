@@ -33,7 +33,7 @@ usecase({
   docs: 'https://docs.usepassflow.com/guides/apps/bot-protection#step-1-make-the-app-human-only',
   config: {
     app: { bot_mode: 'human_only' },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   mocksFrom: ['forced-challenge.spec.ts', 'enrollment-contract.helpers.ts'],
   mocks: async (page, config) => {

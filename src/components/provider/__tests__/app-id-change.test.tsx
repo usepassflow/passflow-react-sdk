@@ -1,5 +1,6 @@
 import { type AppSettings, Passflow } from '@passflow/core';
 import { render, screen, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useAuth } from '@/hooks/use-auth';
@@ -23,7 +24,7 @@ const Session = () => {
 };
 
 const tree = (appId: string) => (
-  <PassflowProvider url={url} appId={appId} parseQueryParams={false}>
+  <PassflowProvider url={url} appId={appId} parseQueryParams={false} signInRequired={false}>
     <Session />
   </PassflowProvider>
 );
@@ -53,6 +54,33 @@ describe('PassflowProvider when the appId prop changes', () => {
   });
 });
 
+it('with the sign-in required, nothing of the app mounts for an app with no session', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  new Passflow({ url, appId: appA, parseQueryParams: false }).setTokens({
+    access_token: jwt({ type: 'access', aud: [appA], sub: 'user-a' }),
+    refresh_token: jwt({ type: 'refresh', aud: [appA] }),
+  });
+  const seen: boolean[] = [];
+  const Page = ({ appId }: { appId: string }) => {
+    const { isAuthenticated } = useAuth();
+    useEffect(() => {
+      seen.push(isAuthenticated());
+    }, [appId, isAuthenticated]);
+    return <p>The app</p>;
+  };
+  const gated = (appId: string) => (
+    <PassflowProvider url={url} appId={appId} parseQueryParams={false}>
+      <Page appId={appId} />
+    </PassflowProvider>
+  );
+  const view = render(gated(appA));
+  await screen.findByText('The app');
+  view.rerender(gated(appB));
+  await waitFor(() => expect(location.pathname).toBe('/signin'));
+  history.replaceState(null, '', '/');
+  expect(seen).not.toContain(false);
+});
+
 const settingsFor = (appId: string | undefined): AppSettings =>
   ({
     name: `${appId} name`,
@@ -72,7 +100,7 @@ const Settings = () => {
 };
 
 const settingsTree = (appId: string, props: { scopes?: string[]; createTenantForNewUser?: boolean } = {}) => (
-  <PassflowProvider url={url} appId={appId} parseQueryParams={false} {...props}>
+  <PassflowProvider url={url} appId={appId} parseQueryParams={false} {...props} signInRequired={false}>
     <Settings />
   </PassflowProvider>
 );

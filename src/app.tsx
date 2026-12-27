@@ -16,6 +16,7 @@ export const PassflowProviderWrapper: FC<PropsWithChildren> = ({ children }) => 
       appId={passflowConfig.appId}
       // createTenantForNewUser={passflowConfig.createTenantForNewUser}
       router='react-router'
+      signInRequired={false}
     >
       {children}
     </PassflowProvider>

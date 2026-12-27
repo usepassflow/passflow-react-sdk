@@ -22,7 +22,7 @@ usecase({
         { type: 'internal', strategy: { identity: 'phone', challenge: 'password', transport: 'none' } },
       ],
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   mocksFrom: ['signin.spec.ts', 'security-key-sign-in.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {

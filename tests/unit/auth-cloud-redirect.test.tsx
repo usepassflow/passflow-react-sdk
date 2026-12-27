@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 const wrapper = ({ children }: PropsWithChildren) => (
-  <PassflowProvider url='https://auth.example.com' appId={APP_ID} parseQueryParams={false}>
+  <PassflowProvider url='https://auth.example.com' appId={APP_ID} parseQueryParams={false} signInRequired={false}>
     {children}
   </PassflowProvider>
 );

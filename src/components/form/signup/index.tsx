@@ -39,7 +39,7 @@ import {
 import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
 import { useFederatedStartError } from '@/hooks/use-federated-start-error';
 import { useReloadWhenRequestIsOver } from '@/hooks/use-reload-when-request-is-over';
-import type { AuthUiError, DefaultMethod, FederatedLanding, SuccessAuthRedirect } from '@/types';
+import type { AuthUiError, DefaultMethod, FederatedLanding } from '@/types';
 import {
   type AuthMethods,
   authRedirectErrorFrom,
@@ -67,6 +67,7 @@ import {
   signInAnswer,
 } from '@/utils/agent-tools';
 import { logoAlt } from '@/utils/logo-alt';
+import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 
 const ACTION_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
 
@@ -109,8 +110,7 @@ const getSignUpMethodConfig = (authMethods: AuthMethods): LoginMethodConfig => {
   };
 };
 
-export type TSignUp = {
-  successAuthRedirect?: SuccessAuthRedirect;
+export type TSignUp = RedirectUrlProps & {
   relyingPartyId?: string;
   federatedDisplayMode?: 'modal' | 'redirect';
   federatedLanding?: FederatedLanding;
@@ -121,14 +121,15 @@ export type TSignUp = {
 };
 
 const SignUpFormScreen: FC<TSignUp> = ({
-  successAuthRedirect,
   relyingPartyId = window.location.hostname,
   federatedLanding,
   signInPath = routes.signin.path,
   verifyOTPPath = routes.verify_otp.path,
   verifyMagicLinkPath = routes.verify_magic_link.path,
   twoFactorVerifyPath = routes.two_factor_verify.path,
+  ...names
 }) => {
+  const redirectUrl = redirectUrlOf(names);
   const passflow = usePassflow();
   const { navigate } = useNavigation();
   const { ending, retry, finishSignIn, showStartFromApp } = useSignInEnding();
@@ -147,7 +148,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
     error: errorApp,
     loginAppTheme,
   } = useAppSettings();
-  const { federatedWithRedirect } = useProvider(successAuthRedirect, createTenantForNewUser, federatedLanding);
+  const { federatedWithRedirect } = useProvider(redirectUrl, createTenantForNewUser, federatedLanding);
 
   if (isErrorApp) throw new Error(errorApp);
 
@@ -167,7 +168,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const { fetch, isError, error, readError, reset, isLoading, emailCode } = useSignUp();
   const passwordlessComplete = usePasswordlessComplete();
   // Sign-up offers the picker on a click only, never when the page opens.
-  const google = useGoogleNative(successAuthRedirect, createTenantForNewUser, federatedLanding);
+  const google = useGoogleNative(redirectUrl, createTenantForNewUser, federatedLanding);
   // A social button's start: a start core could not make shows its message on the form.
   const providerStart = useFederatedStartError();
   // Google's own error, or at first the one the redirect to this page came back with.
@@ -189,7 +190,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
   // `requested` is the server's own target when the answer names one, as a passwordless completion does.
   const completeRegistration = async ({
     oidcMayOwnRedirect = false,
-    requested = successAuthRedirect,
+    requested = redirectUrl,
   }: {
     oidcMayOwnRedirect?: boolean;
     requested?: string;
@@ -220,7 +221,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
       ...(emailRegex.test(email) ? { email } : {}),
       relying_party_id: relyingPartyId,
       create_tenant: createTenantForNewUser,
-      redirect_url: successAuthRedirect ?? '',
+      redirect_url: redirectUrl ?? '',
       ...(inviteToken ? { invite_token: inviteToken } : {}),
       scopes,
     } as PassflowPasskeyRegisterStartPayload;
@@ -235,7 +236,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
       ...identifier,
       relying_party_id: relyingPartyId,
       create_tenant: createTenantForNewUser,
-      redirect_url: successAuthRedirect ?? '',
+      redirect_url: redirectUrl ?? '',
       ...(inviteToken ? { invite_token: inviteToken } : {}),
       scopes,
     } as PassflowSecurityKeyRegisterStartPayload;
@@ -253,7 +254,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
       ...userPayload,
       challenge_type: challengeType,
       create_tenant: createTenantForNewUser,
-      ...(successAuthRedirect ? { redirect_url: successAuthRedirect } : {}),
+      ...(redirectUrl ? { redirect_url: redirectUrl } : {}),
       ...(inviteToken ? { invite_token: inviteToken } : {}),
     } as PassflowPasswordlessSignInPayload;
 

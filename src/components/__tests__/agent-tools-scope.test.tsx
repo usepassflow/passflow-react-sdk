@@ -23,16 +23,20 @@ const passflow = {
   unsubscribe: vi.fn(),
 };
 
+const settings = vi.hoisted(() => ({
+  appSettings: { bot_mode: 'bot_friendly', auth_strategies: [], defaults: { redirect: '/dashboard' } },
+  scopes: ['openid'],
+  passwordPolicy: null,
+  currentStyles: null,
+}));
+
+// Mocked at their own paths too: the provider and the forms import each other, so a form can load before `@/hooks`.
 vi.mock('@/hooks/use-passflow', () => ({ usePassflow: () => passflow }));
+vi.mock('@/hooks/use-app-settings', () => ({ useAppSettings: () => settings }));
 
 vi.mock('@/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks')>()),
-  useAppSettings: () => ({
-    appSettings: { bot_mode: 'bot_friendly', auth_strategies: [], defaults: { redirect: '/dashboard' } },
-    scopes: ['openid'],
-    passwordPolicy: null,
-    currentStyles: null,
-  }),
+  useAppSettings: () => settings,
   usePassflow: () => passflow,
   useNavigation: () => ({ navigate: flow.navigate }),
   useDeviceVerify: () => ({

@@ -123,6 +123,7 @@ function setup(options: {
   }, {
     wrapper: provider({
       hostedSession: options.tokenMode ? undefined : true,
+      signInRequired: !options.tokenMode,
       upgrade: { renderDialog: () => null, onSignInRequired: () => { events.push('sign-in'); } },
     }),
   });

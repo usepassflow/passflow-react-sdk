@@ -23,11 +23,12 @@ export const HostedLogin = () => (
     url={window.location.origin}
     handOff={handOff}
     scopes={startScopes(undefined, handOff)}
+    signInRequired={false}
   >
     <PassflowFlow
       pathPrefix={onHashRouter ? undefined : '/hosted'}
       routerType={onHashRouter ? 'hash' : 'browser'}
-      successAuthRedirect={params.get('redirectto') || undefined}
+      redirectUrl={params.get('redirectto') || undefined}
       federatedDisplayMode='redirect'
       federatedLanding='login-page'
     />

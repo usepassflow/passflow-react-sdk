@@ -60,7 +60,7 @@ describe('device key configuration on the mounted provider', () => {
   async function mount(initial?: boolean) {
     let deviceKey = initial;
     const wrapper = ({ children }: PropsWithChildren) => (
-      <PassflowProvider appId='app' url='https://auth.example.test' deviceKey={deviceKey}>
+      <PassflowProvider appId='app' url='https://auth.example.test' deviceKey={deviceKey} signInRequired={false}>
         {children}
       </PassflowProvider>
     );

@@ -3,15 +3,15 @@
 import type { FC } from 'react';
 import * as Yup from 'yup';
 import { withHydration } from '@/hocs/with-hydration';
-import type { SuccessAuthRedirect } from '@/types';
 import { VerifyChallengeApproval } from './verify-challenge-approval';
 import { VerifyChallengeOTPManual } from './verify-challenge-otp-manual';
 import { VerifyChallengeOTPRedirect } from './verify-challenge-otp-redirect';
 
 import '@/styles/index.css';
 import { useUrlParams, verificationLinkErrorMessage } from '@/utils';
+import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 
-type TVerifyChallengeOTP = {
+type TVerifyChallengeOTP = RedirectUrlProps & {
   numInputs: number;
   shouldAutoFocus: boolean;
   signUpPath: string;
@@ -20,7 +20,6 @@ type TVerifyChallengeOTP = {
    * sign-in path on a page that judges the hosted session.
    */
   signInPath?: string;
-  successAuthRedirect?: SuccessAuthRedirect;
   twoFactorVerifyPath?: string;
 };
 
@@ -39,13 +38,14 @@ const searchParamsVerifyChallengeOtpSchema = Yup.object().shape({
 });
 
 const VerifyChallengeOTPScreen: FC<TVerifyChallengeOTP> = ({
-  successAuthRedirect,
   numInputs,
   shouldAutoFocus,
   signUpPath,
   signInPath,
   twoFactorVerifyPath,
+  ...names
 }) => {
+  const redirectUrl = redirectUrlOf(names);
   const { get } = useUrlParams({
     otp: '',
     app_id: '',
@@ -121,7 +121,7 @@ const VerifyChallengeOTPScreen: FC<TVerifyChallengeOTP> = ({
       shouldAutoFocus={shouldAutoFocus}
       signUpPath={signUpPath}
       signInPath={signInPath}
-      successAuthRedirect={successAuthRedirect}
+      redirectUrl={redirectUrl}
       twoFactorVerifyPath={twoFactorVerifyPath}
     />
   );

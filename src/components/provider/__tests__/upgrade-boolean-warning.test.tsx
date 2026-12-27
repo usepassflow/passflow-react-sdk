@@ -15,7 +15,7 @@ const adapter = axios.defaults.adapter;
 const mount = async (upgrade?: Upgrade) => {
   const { result, unmount } = renderHook(() => useUpgrade(), {
     wrapper: ({ children }: PropsWithChildren) => (
-      <PassflowProvider url='https://auth.example.test' appId='app' upgrade={upgrade}>
+      <PassflowProvider url='https://auth.example.test' appId='app' upgrade={upgrade} signInRequired={false}>
         {children}
       </PassflowProvider>
     ),

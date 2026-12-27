@@ -22,7 +22,7 @@ describe(scenario('Exchange headers'), () => {
     const path = '/auth/session/exchange';
     const redirect_url = 'https://rp.example/cb?code=answer';
     net.endpoints.set(path, { data: { redirect_url } });
-    const { result } = renderHook(usePassflow, { wrapper: provider({ hostedSession: enabled || undefined }) });
+    const { result } = renderHook(usePassflow, { wrapper: provider({ hostedSession: enabled || undefined, signInRequired: enabled }) });
     const device = result.current.getDeviceId();
     await net.releaseSettings(settings(net));
     await waitFor(() => expect(net.forwards).toEqual([redirect_url]));

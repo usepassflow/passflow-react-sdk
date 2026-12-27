@@ -17,7 +17,7 @@ let path: string;
 const mount = (settings: Settings = {}) =>
   renderHook(() => useUpgrade(), {
     wrapper: ({ children }: PropsWithChildren) => (
-      <PassflowProvider url='https://auth.example.test' appId='app' {...settings}>
+      <PassflowProvider url='https://auth.example.test' appId='app' {...settings} signInRequired={false}>
         {children}
       </PassflowProvider>
     ),

@@ -7,6 +7,7 @@ import type { PassflowProps } from '@/components/flow/passflow';
 import type { TInvitationJoinFlow, TSignIn, TSignUp } from '@/components/form';
 import { PassflowContext } from '@/context';
 import { useHydrated } from '@/hooks/use-hydrated';
+import { redirectUrlOf } from '@/utils/redirect-url';
 
 type UnionType = TSignIn | TSignUp | TInvitationJoinFlow | PassflowProps;
 // react-error-boundary 6 types the caught value as unknown: anything can be thrown.
@@ -19,7 +20,7 @@ export const withError =
   (props: P) => {
     const context = useContext(PassflowContext);
     const hydrated = useHydrated();
-    const { successAuthRedirect } = props;
+    const redirectUrl = redirectUrlOf(props);
 
     // The URL exists only in the browser: render nothing on the server and in the hydration render.
     if (!hydrated) return null;
@@ -31,7 +32,7 @@ export const withError =
       return (
         <ErrorBoundary
           fallbackRender={({ error }: FallbackProps) => (
-            <ErrorComponent goBackRedirectTo={successAuthRedirect ?? '/'} error={toErrorMessage(error)} />
+            <ErrorComponent goBackRedirectTo={redirectUrl ?? '/'} error={toErrorMessage(error)} />
           )}
         >
           <Component {...props} />
@@ -48,13 +49,13 @@ export const withError =
     // Only appId is required - URL defaults to current origin if not provided
     if (!context?.state.appId) {
       const errorMessage = 'Missing appId';
-      return <ErrorComponent goBackRedirectTo={successAuthRedirect ?? '/'} error={errorMessage} />;
+      return <ErrorComponent goBackRedirectTo={redirectUrl ?? '/'} error={errorMessage} />;
     }
 
     return (
       <ErrorBoundary
         fallbackRender={({ error }: FallbackProps) => (
-          <ErrorComponent goBackRedirectTo={successAuthRedirect ?? '/'} error={toErrorMessage(error)} />
+          <ErrorComponent goBackRedirectTo={redirectUrl ?? '/'} error={toErrorMessage(error)} />
         )}
       >
         <Component {...props} />

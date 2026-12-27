@@ -89,6 +89,7 @@ const appSettingsFixture = {
 };
 
 const providerConfig = {
+  signInRequired: false,
   url: 'https://auth.example.com',
   appId: '2uocaf41S7tOXb14wrhGTFiSErt',
   parseQueryParams: false,

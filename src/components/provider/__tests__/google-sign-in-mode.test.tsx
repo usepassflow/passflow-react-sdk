@@ -13,7 +13,7 @@ const Probe = () => {
   return null;
 };
 const tree = (props: ModeProps, appId = 'app-a') => (
-  <PassflowProvider url='https://auth.example.com' appId={appId} parseQueryParams={false} {...props}>
+  <PassflowProvider url='https://auth.example.com' appId={appId} parseQueryParams={false} {...props} signInRequired={false}>
     <Probe />
   </PassflowProvider>
 );

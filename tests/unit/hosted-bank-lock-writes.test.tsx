@@ -122,6 +122,7 @@ async function bank(action: Action, hosted = true) {
   let dialog: UpgradeDialogState | undefined;
   const Provider = provider({
     hostedSession: hosted || undefined,
+    signInRequired: hosted,
     upgrade: {
       renderDialog: ({ open, state }) => {
         dialog = open ? state : undefined;

@@ -35,7 +35,7 @@ import { withError } from '@/hocs';
 import { useNavigation, usePassflow, useSignInEnding } from '@/hooks';
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { useLeaveStep } from '@/hooks/use-leave-step';
-import type { FederatedLanding, SuccessAuthRedirect } from '@/types';
+import type { FederatedLanding } from '@/types';
 import {
   authRedirectErrorFrom,
   getUrlErrors,
@@ -48,6 +48,7 @@ import {
 } from '@/utils';
 import { cleanPageAddress, flowAddress, signInAddress } from '@/utils/flow-exit';
 import { plainReturnEnd } from '@/utils/invitation-return';
+import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import {
   createBrowserHistory,
   createHashHistory,
@@ -61,6 +62,7 @@ import {
   type FlowScreen,
   isUnderPrefix,
   matchScreen,
+  navigateTarget,
   normalizePrefix,
   screenPath,
   withQuestionMark,
@@ -68,13 +70,12 @@ import {
 
 export type { FlowLocation as PassflowFlowLocation, FlowNavigate as PassflowFlowNavigate } from './flow-router';
 
-type PassflowBaseProps = {
-  successAuthRedirect?: SuccessAuthRedirect;
+type PassflowBaseProps = RedirectUrlProps & {
   federatedDisplayMode?: 'modal' | 'redirect';
   /**
    * Where a federated redirect comes back. `app` (the default) keeps today's redirect URL. `login-page`, for a hosted
    * login page on a PKCE app, comes back to this page, which exchanges the code and forwards the tokens to
-   * `successAuthRedirect`, else the app's default redirect.
+   * `redirectUrl`, else the app's default redirect.
    */
   federatedLanding?: FederatedLanding;
   error?: string;
@@ -230,7 +231,7 @@ const HostedEntryScreen: FC<{ entry: Exclude<HostedEntry, 'form'>; signInPath: s
 };
 
 type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMode' | 'federatedLanding' | 'relyingPartyId'>> &
-  Pick<PassflowBaseProps, 'successAuthRedirect' | 'pathPrefix'> & {
+  Pick<PassflowBaseProps, 'redirectUrl' | 'pathPrefix'> & {
     location: FlowLocation;
     navigate: FlowNavigate;
     backToForm?: FlowHistory['backToForm'];
@@ -239,7 +240,7 @@ type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMod
   };
 
 const PassflowRoutes: FC<PassflowRoutesProps> = ({
-  successAuthRedirect,
+  redirectUrl,
   federatedDisplayMode,
   federatedLanding,
   relyingPartyId,
@@ -275,23 +276,14 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
         defaultNavigate(options);
         return;
       }
-      const { to, search = '', replace = false, fromForm, backToForm: goesBack } = options;
+      const { replace = false, fromForm, backToForm: goesBack } = options;
       if (goesBack && backToForm?.()) return;
       if (goesBack && !backToForm && formRef.current) {
         navigateRef.current(formRef.current, { replace: true });
         return;
       }
       if (fromForm) formRef.current = locationRef.current;
-      const hashAt = to.indexOf('#');
-      const hash = hashAt >= 0 ? to.slice(hashAt) : '';
-      const target = hashAt >= 0 ? to.slice(0, hashAt) : to;
-      const queryAt = target.indexOf('?');
-      const pathname = queryAt >= 0 ? target.slice(0, queryAt) : target;
-      const query = search || (queryAt >= 0 ? target.slice(queryAt) : '');
-      navigateRef.current(
-        { pathname, search: withQuestionMark(query), ...(hash ? { hash } : {}) },
-        { replace, ...(fromForm && { fromForm }) },
-      );
+      navigateRef.current(navigateTarget(options), { replace, ...(fromForm && { fromForm }) });
     });
   }, [setNavigate, backToForm, keepsOwnHistory]);
 
@@ -312,7 +304,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   const [hostedFlow] = useState<HostedFlow | undefined>(() => {
     if (!hosted?.pageSession) return undefined;
     const place = { href: window.location.href, mount: prefix, signInPath: paths.signin };
-    const target = new URLSearchParams(location.search).get('redirectto') || successAuthRedirect;
+    const target = new URLSearchParams(location.search).get('redirectto') || redirectUrl;
     return { target: judgeTarget(target, place), place };
   });
 
@@ -357,7 +349,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
           <FlowScreenView
             match={match}
             paths={paths}
-            successAuthRedirect={successAuthRedirect}
+            redirectUrl={redirectUrl}
             federatedDisplayMode={federatedDisplayMode}
             federatedLanding={federatedLanding}
             relyingPartyId={relyingPartyId}
@@ -372,7 +364,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
 
 type FlowScreenViewProps = Pick<
   PassflowRoutesProps,
-  'successAuthRedirect' | 'federatedDisplayMode' | 'federatedLanding' | 'relyingPartyId'
+  'redirectUrl' | 'federatedDisplayMode' | 'federatedLanding' | 'relyingPartyId'
 > & {
   match: FlowMatch;
   paths: Record<FlowScreen, string>;
@@ -382,7 +374,7 @@ type FlowScreenViewProps = Pick<
 const FlowScreenView: FC<FlowScreenViewProps> = ({
   match,
   paths,
-  successAuthRedirect,
+  redirectUrl,
   federatedDisplayMode,
   federatedLanding,
   relyingPartyId,
@@ -391,7 +383,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
     case 'signin':
       return (
         <SignIn
-          successAuthRedirect={successAuthRedirect}
+          redirectUrl={redirectUrl}
           relyingPartyId={relyingPartyId}
           federatedDisplayMode={federatedDisplayMode}
           federatedLanding={federatedLanding}
@@ -405,7 +397,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
     case 'signup':
       return (
         <SignUp
-          successAuthRedirect={successAuthRedirect}
+          redirectUrl={redirectUrl}
           relyingPartyId={relyingPartyId}
           federatedDisplayMode={federatedDisplayMode}
           federatedLanding={federatedLanding}
@@ -418,7 +410,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
     case 'verify_otp':
       return (
         <VerifyChallengeOTP
-          successAuthRedirect={successAuthRedirect}
+          redirectUrl={redirectUrl}
           numInputs={6}
           shouldAutoFocus
           signUpPath={paths.signup}
@@ -431,7 +423,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
     case 'forgot_password':
       return (
         <ForgotPassword
-          successResetRedirect={successAuthRedirect}
+          successResetRedirect={redirectUrl}
           signInPath={paths.signin}
           forgotPasswordSuccessPath={paths.forgot_password_success}
         />
@@ -440,29 +432,15 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
       return <ForgotPasswordSuccess />;
     case 'reset_password':
       return (
-        <ResetPassword
-          successAuthRedirect={successAuthRedirect}
-          twoFactorVerifyPath={paths.two_factor_verify}
-          signInPath={paths.signin}
-        />
+        <ResetPassword redirectUrl={redirectUrl} twoFactorVerifyPath={paths.two_factor_verify} signInPath={paths.signin} />
       );
     case 'invitation':
-      return <InvitationJoin successAuthRedirect={successAuthRedirect} signInPath={paths.signin} signUpPath={paths.signup} />;
+      return <InvitationJoin redirectUrl={redirectUrl} signInPath={paths.signin} signUpPath={paths.signup} />;
     case 'two_factor_verify':
-      return (
-        <TwoFactorVerifyFlow
-          successAuthRedirect={successAuthRedirect}
-          signInPath={paths.signin}
-          relyingPartyId={relyingPartyId}
-        />
-      );
+      return <TwoFactorVerifyFlow redirectUrl={redirectUrl} signInPath={paths.signin} relyingPartyId={relyingPartyId} />;
     case 'two_factor_setup':
       return (
-        <TwoFactorSetupFlow
-          successAuthRedirect={successAuthRedirect}
-          twoFactorVerifyPath={paths.two_factor_verify}
-          signInPath={paths.signin}
-        />
+        <TwoFactorSetupFlow redirectUrl={redirectUrl} twoFactorVerifyPath={paths.two_factor_verify} signInPath={paths.signin} />
       );
     case 'two_factor_setup_magic_link':
       return <TwoFactorSetupMagicLinkFlow token={match.params.token ?? ''} signInPath={paths.signin} />;
@@ -472,7 +450,6 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
 };
 
 const PassflowWrapper: FC<PassflowProps> = ({
-  successAuthRedirect,
   federatedDisplayMode = 'redirect',
   federatedLanding = 'app',
   error = undefined,
@@ -481,18 +458,19 @@ const PassflowWrapper: FC<PassflowProps> = ({
   routerType = 'browser',
   location: controlledLocation,
   navigate: controlledNavigate,
+  ...names
 }) => {
-  const { error: errorUrlSuccess, message: messageUrlSuccess } = getUrlErrors(successAuthRedirect);
+  const redirectUrl = redirectUrlOf(names);
+  const { error: errorUrlSuccess, message: messageUrlSuccess } = getUrlErrors(redirectUrl);
   // On an app's own page with the flow's browser router, a full address on this origin is a page of the same app: the
   // sign-in moves there in the app, with no new page load. A hash or memory flow, a location the app passes (offered
   // for routers in hash or memory mode) and a hosted login page keep it as an address to load. Only the ending uses the
   // path: the forms send the server the full address, which it checks against the app's registered redirect URLs.
   const followsAddressPath = controlledLocation === undefined && routerType === 'browser';
-  const appPath =
-    federatedLanding === 'app' && followsAddressPath && successAuthRedirect ? inAppPath(successAuthRedirect) : null;
+  const appPath = federatedLanding === 'app' && followsAddressPath && redirectUrl ? inAppPath(redirectUrl) : null;
   const inAppAddress = useMemo<InAppAddress | null>(
-    () => (successAuthRedirect && appPath !== null ? { address: successAuthRedirect, path: appPath } : null),
-    [successAuthRedirect, appPath],
+    () => (redirectUrl && appPath !== null ? { address: redirectUrl, path: appPath } : null),
+    [redirectUrl, appPath],
   );
   const { location, navigate, backToForm } = useFlowLocation(routerType, controlledLocation, controlledNavigate);
   const passflow = usePassflow();
@@ -511,10 +489,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
 
     const forward = async () => {
       try {
-        await finishSignIn(
-          successAuthRedirect,
-          successAuthRedirect ? undefined : (await passflow.getAppSettings()).defaults?.redirect,
-        );
+        await finishSignIn(redirectUrl, redirectUrl ? undefined : (await passflow.getAppSettings()).defaults?.redirect);
       } catch {
         // No target to forward to: the user stays signed in on this page.
         await finishSignIn();
@@ -544,7 +519,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
   return (
     <InAppAddressContext.Provider value={inAppAddress}>
       <PassflowRoutes
-        successAuthRedirect={successAuthRedirect}
+        redirectUrl={redirectUrl}
         federatedDisplayMode={federatedDisplayMode}
         federatedLanding={federatedLanding}
         relyingPartyId={relyingPartyId}

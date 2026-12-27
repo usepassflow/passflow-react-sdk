@@ -2261,6 +2261,33 @@ export const LandingFailed: Story = {
   ),
 };
 
+/** The page is leaving for the hosted sign-in. */
+export const HostedSignInStarting: Story = {
+  args: story(
+    {
+      kind: 'status',
+      tone: 'working',
+      message: 'One moment.',
+      primaryAction: { label: 'Sign in', busy: true, onClick: handlers.onBackToSignIn },
+    },
+    { title: 'Taking you to sign-in' },
+  ),
+};
+
+/** The session ended in the open page, or the user came back from the hosted page without signing in. */
+export const HostedSignInSignedOut: Story = {
+  args: story(
+    {
+      kind: 'status',
+      tone: 'info',
+      infoIcon: 'info',
+      message: 'Sign in to continue.',
+      primaryAction: { label: 'Sign in', onClick: handlers.onBackToSignIn },
+    },
+    { title: 'You are signed out' },
+  ),
+};
+
 /** The invitation was accepted, and accepting it ended the session. */
 export const JoinedSignedOut: Story = {
   args: story(

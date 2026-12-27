@@ -25,7 +25,10 @@ usecase({
       federated: { oidc: { key: '<oidc-client-id>', other: 'https://idp.example/.well-known/openid-configuration' } },
       login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>', redirect: '<hosted sign-in page>' } },
     },
-    props: { PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' } },
+    props: {
+      PassflowProvider: { signInRequired: false },
+      PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' },
+    },
     url: '<hosted sign-in page>?state=<state>',
     account:
       'the client secret of the OIDC client is saved in the server settings, and the provider lists the callback address of the server',

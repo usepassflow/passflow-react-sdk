@@ -27,7 +27,7 @@ usecase({
   description:
     'A new user types only an email and asks for a link. The user opens the link from the email in a new tab and approves there, and the tab that asked is signed in to the new account.',
   docs: 'https://docs.usepassflow.com/guides/authentication/magic-links#step-3-decide-whether-a-new-email-may-register',
-  config: { app, props: { PassflowFlow: { pathPrefix: '/web' } } },
+  config: { app, props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } } },
   mocksFrom: ['passwordless-approval.helpers.ts', 'passwordless-device-approval.spec.ts', 'passwordless-waiting.spec.ts'],
   mocks: async (page, config) => {
     link = await linkSignIn(page, answer);

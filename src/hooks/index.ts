@@ -72,6 +72,13 @@ export { type SignOutInfo, type SignOutStatus, type UseSignOutProps, useSignOut 
 export { type SignInOutcome, type UseSignInOptions, type UseSignInProps, useSignIn } from './use-signin';
 export { type UseSignUpProps, useSignUp } from './use-signup';
 export {
+  type TenantMembersDone,
+  type TenantMembersFailure,
+  type TenantMembersPhase,
+  type UseTenantMembersResult,
+  useTenantMembers,
+} from './use-tenant-members';
+export {
   type TrustedDevice,
   type TrustedDevicesRevokeAllResult,
   type UseTrustedDevicesProps,

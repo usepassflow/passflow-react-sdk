@@ -20,7 +20,7 @@ usecase({
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
       pkce_enabled: false,
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
     url: '<app>/web/password/reset?token=<reset-token>',
     account: 'has asked for a reset link that is unused and not expired',
   },

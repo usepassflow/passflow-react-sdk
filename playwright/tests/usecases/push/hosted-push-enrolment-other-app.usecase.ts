@@ -45,7 +45,7 @@ usecase({
       },
     },
     props: {
-      PassflowProvider: { deviceKey: true, upgrade: true },
+      PassflowProvider: { signInRequired: false, deviceKey: true, upgrade: true },
       PushEnrolment: {
         serviceWorkerUrl: '/web/passflow-push-sw.js?approval=/web/push-approval',
         serviceWorkerScope: '/web/',

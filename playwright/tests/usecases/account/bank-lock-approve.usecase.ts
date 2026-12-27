@@ -44,7 +44,10 @@ usecase({
         veto_threshold: 1,
       },
     },
-    props: { BankLockRequestPage: { tenantId: '<tenant-id>', requestId: '<request-id>', keysHref: '<keys page>' } },
+    props: {
+      PassflowProvider: { signInRequired: false },
+      BankLockRequestPage: { tenantId: '<tenant-id>', requestId: '<request-id>', keysHref: '<keys page>' },
+    },
     url: '<app>/bank-lock?tenant_id=<tenant-id>&request_id=<request-id>',
     account:
       "is signed in, is an owner or admin in the tenant's root group, and has a bank-lock key; the app is on an address under rp_id",

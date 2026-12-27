@@ -43,6 +43,19 @@ export type NavigationContextType = {
   federatedLandingError?: string;
   /** Forgets that outcome, so a flow left after a failed landing can start again. */
   clearLandingOutcome?: () => void;
+  /** Set only while the provider shows the sign-in screens itself. */
+  gate?: {
+    /** The path its screens are under. */
+    pathPrefix: string;
+    /** Where a sign-in ends when no page was asked for: a full address. */
+    redirectUrl: string;
+    /** The page the signed-out visitor asked for. It is forgotten once read. */
+    takeAskedPage: () => string | undefined;
+    /** Shows the sign-in form although somebody is signed in. */
+    signInAgain: () => void;
+    /** Remembers this page and goes to the hosted sign-in page. Set only when signed-out users go there. */
+    startHosted?: () => Promise<void>;
+  };
 };
 
 export const defaultNavigate: NavigateFunction = ({ to, search, replace }) => {

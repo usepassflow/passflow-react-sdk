@@ -93,6 +93,8 @@
   color: var(--passflow-text-color);
   font-size: var(--passflow-h2);
   font-weight: var(--passflow-bold);
+  /* Not that of the app's own headings. */
+  letter-spacing: normal;
 }
 
 /* A subtitle may carry an address, which wraps where it must. */
@@ -135,6 +137,7 @@
 .passflow-error-container-text {
   font-size: var(--passflow-h2);
   font-weight: var(--passflow-bold);
+  letter-spacing: normal;
   color: var(--passflow-warning);
   text-align: center;
 }
@@ -295,6 +298,11 @@
   flex-direction: column;
   align-items: center;
   gap: var(--passflow-spacing-4);
+}
+
+.passflow-form-error.passflow-form-error--start {
+  justify-content: flex-start;
+  margin-top: 0;
 }
 
 /* An error in a box of its own: the note's box, tinted with the warning colour, which also colours its icon. */
@@ -577,6 +585,7 @@
 
 .passflow-consent-receives-heading {
   margin: 0;
+  letter-spacing: normal;
   color: var(--passflow-text-color);
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-medium);
@@ -655,6 +664,17 @@
   font-weight: var(--passflow-medium);
   line-height: 1.5;
   text-align: center;
+}
+
+.passflow-login-screen-note--start {
+  text-align: start;
+}
+
+/* It waits for its text: out of the layout, but not hidden, or screen readers would not know it. */
+.passflow-login-screen-note:empty {
+  position: absolute;
+  width: 0;
+  padding: 0;
 }
 
 /* White in every theme: a QR code on a dark surface does not scan. */

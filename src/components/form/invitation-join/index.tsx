@@ -4,7 +4,7 @@ import { ErrorComponent } from '@/components/error';
 import { SessionErrorScreen, SessionLoadingScreen } from '@/components/form/hosted-session';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { LoginScreen, type LoginScreenChrome, type LoginScreenState } from '@/components/ui';
-import { PassflowContext, routes, useSearchSource } from '@/context';
+import { NavigationContext, PassflowContext, routes, useSearchSource } from '@/context';
 import { withError } from '@/hocs';
 import { useAppSettings, useAuth, useEmailCodeStep, useJoinInvite, useNavigation, usePassflow, useSignInEnding } from '@/hooks';
 import { useHydrated } from '@/hooks/use-hydrated';
@@ -19,10 +19,10 @@ import {
 } from '@/utils';
 import { isText } from '@/utils/is-text';
 import { logoAlt } from '@/utils/logo-alt';
+import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import { accountOfIdToken, checkPerson, personChangedMessage, personSwitchedMessage } from '@/utils/same-person';
 
-export type TInvitationJoinFlow = {
-  successAuthRedirect?: string;
+export type TInvitationJoinFlow = RedirectUrlProps & {
   signInPath?: string;
   signUpPath?: string;
 };
@@ -30,10 +30,12 @@ export type TInvitationJoinFlow = {
 const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   signInPath = routes.signin.path,
   signUpPath = routes.signup.path,
-  successAuthRedirect,
+  ...names
 }) => {
+  const redirectUrl = redirectUrlOf(names);
   const { appSettings, currentStyles, loginAppTheme } = useAppSettings();
   const { navigate } = useNavigation();
+  const { gate } = useContext(NavigationContext);
   const searchSource = useSearchSource();
   const { get } = useUrlParams();
   const passflow = usePassflow();
@@ -62,7 +64,7 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
 
   // A cookie app has no access token in the page.
   const isSignedIn =
-    passflow.getDeliveryMode() === TokenDeliveryMode.Cookie
+    gate || passflow.getDeliveryMode() === TokenDeliveryMode.Cookie
       ? passflow.isAuthenticated()
       : Boolean(parsedTokenCache?.access_token);
   const hasAuthenticatedSession = judgesSession ? shownTo.current !== undefined : isSignedIn;
@@ -72,9 +74,9 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     if (invitationTokenData && !hasAuthenticatedSession && !isSessionUnknown) {
       // The form by name: the session this page was loaded with may have ended, and would lead back here.
       const search = withoutRedirectErrors(searchSource.read());
-      navigate({ to: signInPath, search: judgesSession ? withPromptLogin(search) : search });
+      navigate({ to: signInPath, search: judgesSession ? withPromptLogin(search) : search, ...(gate && { replace: true }) });
     }
-  }, [hasAuthenticatedSession, isSessionUnknown, invitationTokenData, judgesSession, navigate, searchSource, signInPath]);
+  }, [hasAuthenticatedSession, isSessionUnknown, invitationTokenData, judgesSession, navigate, searchSource, signInPath, gate]);
 
   if (!invitationTokenData) {
     console.error('[passflow] invitation token could not be parsed');
@@ -89,18 +91,18 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   const {
     inviter_name: inviterName,
     tenant_name: tenantName,
-    redirect_url: redirectUrl,
+    redirect_url: invitationAddress,
   } = invitationTokenData as InvitationToken;
 
   // With a hosted session only the invitation the server accepted names an address, and the join has no other.
   const finishJoin = (answer: unknown) =>
     passflow.hostedSession
-      ? finishSignIn(redirectUrl, undefined, {
+      ? finishSignIn(invitationAddress, undefined, {
           issued: true,
           joined: judgesSession,
           joinedTenantId: joinedTenantOf(invitationToken ?? undefined, answer),
         })
-      : finishSignIn(redirectUrl ?? successAuthRedirect, appSettings?.defaults?.redirect);
+      : finishSignIn(invitationAddress ?? redirectUrl, appSettings?.defaults?.redirect);
 
   const acceptInvitation = async () => {
     if (!invitationToken) return;
@@ -130,8 +132,15 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     if (answer) await finishJoin(answer);
   };
 
-  const navigateToSignIn = () => leaveStep(withoutRedirectErrors(searchSource.read()));
-  const navigateToSignUp = () => navigate({ to: signUpPath, search: withoutRedirectErrors(searchSource.read()) });
+  // Somebody is signed in, so a provider that asks for the sign-in itself would not show these forms.
+  const navigateToSignIn = () => {
+    gate?.signInAgain();
+    leaveStep(withoutRedirectErrors(searchSource.read()));
+  };
+  const navigateToSignUp = () => {
+    gate?.signInAgain();
+    navigate({ to: signUpPath, search: withoutRedirectErrors(searchSource.read()) });
+  };
 
   if (ending !== 'none') {
     const signInAgain = () => leaveStep(undefined, { dropInvitation: true });

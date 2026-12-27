@@ -7,7 +7,7 @@ import { LoginAlert } from './shared';
  * A message on a login form. `error` is announced as an alert with a warning
  * icon: a line of text, or with `layout='banner'` a box of its own.
  * `info` is a neutral note announced as a status. Nothing renders without a
- * message.
+ * message, except a `standing` status.
  */
 const meta = {
   title: 'Components/LoginAlert',
@@ -62,7 +62,31 @@ export const ErrorBanner: Story = {
   },
 };
 
-const variants = { Info, ErrorTone, ErrorBanner };
+/** For a card whose content starts at the left edge. */
+export const InfoAtStart: Story = {
+  args: { tone: 'info', align: 'start', message: 'Member removed.' },
+  play: async ({ canvasElement }) => {
+    await expect(getComputedStyle(within(canvasElement).getByRole('status')).textAlign).toBe('start');
+  },
+};
+
+/** For a card whose content starts at the left edge. */
+export const ErrorAtStart: Story = {
+  args: { align: 'start', message: "We couldn't load the members." },
+  play: async ({ canvasElement }) => {
+    await expect(getComputedStyle(within(canvasElement).getByRole('alert')).justifyContent).toBe('flex-start');
+  },
+};
+
+const variants = { Info, ErrorTone, ErrorBanner, InfoAtStart, ErrorAtStart };
+
+/** An empty status that waits for its text: nothing to see, but screen readers know it. */
+export const Standing: Story = {
+  args: { tone: 'info', standing: true, message: null },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('status')).toBeEmptyDOMElement();
+  },
+};
 
 /** Every tone and layout on one page, as the stories above show them one at a time. */
 export const AllAlerts: Story = {

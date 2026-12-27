@@ -62,7 +62,7 @@ const Page = () => {
   const { isAuthenticated } = useAuth();
   const onAppPage = useSyncExternalStore(subscribeToPath, () => window.location.pathname) === '/step-up';
   if (onAppPage && !bff && !isAuthenticated()) {
-    return <PassflowFlow routerType='memory' successAuthRedirect='/step-up' />;
+    return <PassflowFlow routerType='memory' redirectUrl='/step-up' />;
   }
   return (
     <>
@@ -80,6 +80,7 @@ export const StepUpApp = () => (
     upgrade={{ interceptFetch: true, stepUpRedirectUrl: landing }}
     tokenExchange={bff ? { enabled: true, callbackUrl: '/api/auth/callback' } : undefined}
     parseQueryParams={false}
+    signInRequired={false}
   >
     <Page />
   </PassflowProvider>

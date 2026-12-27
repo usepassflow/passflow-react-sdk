@@ -304,6 +304,42 @@ export function ssrHydrationCases(engine: 'default' | '18.3.1') {
     });
   });
 
+  describe(`a provider that asks for the sign-in, React ${engine}`, () => {
+    beforeEach(() => {
+      stubBrowserApis();
+      window.history.replaceState(null, '', '/notes');
+    });
+
+    afterEach(() => {
+      sessionStorage.clear();
+      window.history.replaceState(null, '', '/');
+      vi.unstubAllGlobals();
+    });
+
+    it('hydrates without a mismatch and shows the sign-in', async () => {
+      const page = () => (
+        <PassflowProvider {...providerConfig} signInRequired>
+          <p>The app</p>
+        </PassflowProvider>
+      );
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      container.innerHTML = renderToString(page());
+
+      const recoverable: unknown[] = [];
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      await act(async () => {
+        hydrateRoot(container, page(), { onRecoverableError: (error) => recoverable.push(error) });
+      });
+      await waitFor(() => expect(document.querySelector('.passflow-window-cover form')).not.toBeNull());
+
+      expect(window.location.pathname).toBe('/signin');
+      expect(container.textContent).toBe('');
+      expect(recoverable).toEqual([]);
+      expect(consoleError.mock.calls).toEqual([]);
+    });
+  });
+
   describe(`a page rendered only in the browser, React ${engine}`, () => {
     it('commits the signed-in user in its first render', async () => {
       const commits: string[] = [];

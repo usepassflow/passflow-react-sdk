@@ -1,7 +1,7 @@
 import { type AuthRedirectOptions, Passflow, PassflowError, PassflowOidcError } from '@passflow/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupErrorMessage, setupErrorMessageFrom } from '../auth-error';
-import { startHostedSignIn, takeReturnPath } from '../hosted-sign-in';
+import { forgetReturnPath, goToHostedSignIn, rememberReturnPath, startHostedSignIn, takeReturnPath } from '../hosted-sign-in';
 
 const returnKey = 'passflow_return_to';
 
@@ -19,6 +19,32 @@ afterEach(() => {
   vi.restoreAllMocks();
   sessionStorage.clear();
   window.history.replaceState(null, '', '/');
+});
+
+describe('the remembered page', () => {
+  it('keeps the query and the fragment, and is read once', () => {
+    rememberReturnPath();
+
+    expect(takeReturnPath()).toBe('/account/settings?tab=2#x');
+    expect(takeReturnPath()).toBeUndefined();
+  });
+
+  it('can be forgotten', () => {
+    rememberReturnPath();
+    forgetReturnPath();
+
+    expect(takeReturnPath()).toBeUndefined();
+  });
+
+  it('goToHostedSignIn leaves it as it is', async () => {
+    const { passflow, authRedirect } = fakePassflow();
+    sessionStorage.setItem(returnKey, '/notes');
+
+    await goToHostedSignIn(passflow, { redirectUrl: 'https://app.example.com/' });
+
+    expect(authRedirect).toHaveBeenCalledWith({ redirectUrl: 'https://app.example.com/' });
+    expect(sessionStorage.getItem(returnKey)).toBe('/notes');
+  });
 });
 
 describe('startHostedSignIn', () => {

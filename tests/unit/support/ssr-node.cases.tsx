@@ -15,6 +15,8 @@ import {
   SignInForm,
   SignUp,
   SignUpForm,
+  TenantMembers,
+  TenantMembersPage,
   TwoFactorChallenge,
   TwoFactorRecoveryForm,
   TwoFactorSetupFlow,
@@ -70,6 +72,8 @@ const standaloneScreens: Array<[string, () => ReactNode]> = [
   ['PushEnrolment', () => <PushEnrolment serviceWorkerUrl='/passflow-push-sw.js' />],
   ['BankLockKeysPage', () => <BankLockKeysPage />],
   ['BankLockRequestPage', () => <BankLockRequestPage tenantId='tenant-1' requestId='request-1' />],
+  ['TenantMembers', () => <TenantMembers tenantId='tenant-1' />],
+  ['TenantMembersPage', () => <TenantMembersPage tenantId='tenant-1' />],
 ];
 
 const layoutEffectWarning = 'useLayoutEffect does nothing on the server';
@@ -82,7 +86,7 @@ export function ssrNodeCases(engine: 'default' | '18.3.1') {
     const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const render = () =>
       renderToString(
-        <PassflowProvider url='https://auth.example.test' appId='app_test'>
+        <PassflowProvider url='https://auth.example.test' appId='app_test' signInRequired={false}>
           {child}
         </PassflowProvider>,
       );
@@ -114,12 +118,26 @@ export function ssrNodeCases(engine: 'default' | '18.3.1') {
       expect(typeof window).toBe('undefined');
       expect(() =>
         renderToString(
-          <PassflowProvider appId='app_test' url='https://auth.example.test' googleNative>
+          <PassflowProvider appId='app_test' url='https://auth.example.test' googleNative signInRequired={false}>
             <SignInForm />
           </PassflowProvider>,
         ),
       ).not.toThrow();
     });
+
+    it.each(['/home', 'https://app.example.test/home'])(
+      'a provider that asks for the sign-in draws nothing: %s',
+      (redirectUrl) => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const html = renderToString(
+          <PassflowProvider appId='app_test' url='https://auth.example.test' redirectUrl={redirectUrl}>
+            <p>The app</p>
+          </PassflowProvider>,
+        );
+        expect(html).toBe('');
+        expect(messagesOf(consoleError.mock.calls)).toEqual([]);
+      },
+    );
 
     // These cover the server render of the flow at each path; the screens themselves render after hydration.
     it.each(flowPaths)('PassflowFlow with the app location at %s renders', (pathname) => {

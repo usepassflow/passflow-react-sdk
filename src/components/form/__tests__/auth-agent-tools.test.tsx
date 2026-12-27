@@ -137,7 +137,7 @@ const forms = [
   { name: 'sign-in', Form: SignInForm, passwordTool: 'sign_in_password', fetch: hooks.signIn },
   { name: 'sign-up', Form: SignUpForm, passwordTool: 'sign_up_password', fetch: hooks.signUp },
 ] as const;
-const formProps = { successAuthRedirect: '/dashboard', twoFactorVerifyPath: '/two-factor' };
+const formProps = { redirectUrl: '/dashboard', twoFactorVerifyPath: '/two-factor' };
 const settings = (bot_mode?: BotMode, enabled = true) => ({
   ...(bot_mode ? { bot_mode } : {}),
   auth_strategies: enabled ? enabledStrategies : [],

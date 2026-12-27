@@ -18,6 +18,7 @@ import {
   FieldOtp,
   type FieldOtpProps,
   formatBankLockTime,
+  InvitationJoin,
   LoginButton,
   type LoginButtonProps,
   type LoginButtonRenderProps,
@@ -31,6 +32,13 @@ import {
   type PassflowProps,
   PassflowProvider,
   type PassflowUser,
+  ResetPassword,
+  SignIn,
+  SignUp,
+  TenantMembers,
+  TenantMembersPage,
+  type TenantMembersProps,
+  type TenantMembersViewState,
   type Tokens,
   TwoFactorSetupFlow,
   TwoFactorSetupMagicLinkFlow,
@@ -41,7 +49,10 @@ import {
   useMembership,
   type UserMembership,
   usePassflowStore,
+  type UseTenantMembersResult,
+  useTenantMembers,
   useUser,
+  VerifyChallengeOTP,
 } from '@passflow/react';
 import type { ReactElement } from 'react';
 
@@ -86,6 +97,10 @@ export type Canaries = [
   ExpectFalse<IsAny<BankLockFailure>>,
   ExpectFalse<IsAny<UseBankLockRequestResult>>,
   ExpectFalse<IsAny<UseBankLockRequestResult['phase']>>,
+  ExpectFalse<IsAny<typeof TenantMembersPage>>,
+  ExpectFalse<IsAny<TenantMembersProps>>,
+  ExpectFalse<IsAny<TenantMembersViewState>>,
+  ExpectFalse<IsAny<UseTenantMembersResult['phase']>>,
 ];
 
 const flowProps: PassflowProps = { pathPrefix: '/web', routerType: 'memory' };
@@ -113,7 +128,7 @@ export const otpProps = {
 
 export function App(): ReactElement {
   return (
-    <PassflowProvider url='https://auth.example.com' appId='app'>
+    <PassflowProvider url='https://auth.example.com' appId='app' signInRequired={false}>
       <PassflowFlow />
       <PassflowFlow {...flowProps} />
       <PassflowFlow {...controlledProps} />
@@ -156,7 +171,59 @@ export function App(): ReactElement {
       <BankLockRequestPage tenantId='tenant-1' />
       <BankLockKeysPage />
       <BankLockKeysPage backHref='/locked-changes/request-1' />
+      <TenantMembersPage tenantId='tenant-1' />
+      <TenantMembers tenantId='tenant-1' title='Acme' invitationUrl='https://app.example.com/invitation' />
+      {/* @ts-expect-error tenantId is required */}
+      <TenantMembers />
     </PassflowProvider>
+  );
+}
+
+// The provider that asks for the sign-in, with every prop of it.
+export const gatedApp = (
+  <PassflowProvider
+    url='https://auth.example.com'
+    appId='app'
+    signInPage='hosted'
+    pathPrefix='/app'
+    redirectUrl='/app/'
+    relyingPartyId='example.com'
+  >
+    <p>The app</p>
+  </PassflowProvider>
+);
+
+// @ts-expect-error signInPage is a closed union
+export const badSignInPage = <PassflowProvider url='https://auth.example.com' appId='app' signInPage='popup' children={null} />;
+
+// @ts-expect-error signInRequired is a boolean
+export const badProvider = <PassflowProvider url='https://auth.example.com' appId='app' signInRequired='no' children={null} />;
+
+// Where a sign-in ends: `redirectUrl`, and its deprecated old name.
+export function Destinations(): ReactElement {
+  const otp = { numInputs: 6, shouldAutoFocus: true, signUpPath: '/signup' };
+  return (
+    <>
+      <PassflowFlow redirectUrl='/app' />
+      <PassflowFlow successAuthRedirect='/app' />
+      <PassflowFlow {...controlledProps} redirectUrl='/app' successAuthRedirect='/old' />
+      <SignIn redirectUrl='/app' />
+      <SignIn successAuthRedirect='/app' />
+      <SignUp redirectUrl='/app' />
+      <SignUp successAuthRedirect='/app' />
+      <InvitationJoin redirectUrl='/app' />
+      <InvitationJoin successAuthRedirect='/app' />
+      <ResetPassword redirectUrl='/app' />
+      <ResetPassword successAuthRedirect='/app' />
+      <VerifyChallengeOTP {...otp} redirectUrl='/app' />
+      <VerifyChallengeOTP {...otp} successAuthRedirect='/app' />
+      <TwoFactorVerifyFlow redirectUrl='/app' />
+      <TwoFactorVerifyFlow successAuthRedirect='/app' />
+      <TwoFactorSetupFlow redirectUrl='/app' />
+      <TwoFactorSetupFlow successAuthRedirect='/app' />
+      {/* @ts-expect-error redirectUrl is a string */}
+      <SignIn redirectUrl={1} />
+    </>
   );
 }
 
@@ -226,6 +293,14 @@ export const bankLockPhaseKind = (result: UseBankLockRequestResult): string => {
   const notANumber: number = result.phase.kind;
   void notANumber;
   return result.phase.kind;
+};
+
+// Each action of the members hook answers through its phase.
+export const useMembersPhase = (tenantId: string): UseTenantMembersResult['phase']['kind'] => {
+  const { phase, invite } = useTenantMembers(tenantId);
+  // @ts-expect-error the email is a string, empty for a link
+  void invite(undefined);
+  return phase.kind;
 };
 
 // The SDK's own mapping from a hook to its view, for a view inside an app's own page.

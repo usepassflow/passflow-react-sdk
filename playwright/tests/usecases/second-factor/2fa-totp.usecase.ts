@@ -26,7 +26,7 @@ usecase({
     app: {
       two_factor_settings: { policy: 'required', enabled_methods: ['totp'] },
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
     account: 'has an authenticator app set up, and unused recovery codes',
   },
   mocksFrom: ['enrollment-contract.helpers.ts', 'second-factor-code-entry.spec.ts'],

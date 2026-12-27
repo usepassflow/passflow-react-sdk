@@ -6,6 +6,8 @@ import {
   detectPrefix,
   isUnderPrefix,
   matchScreen,
+  navigateTarget,
+  navigateThrough,
   normalizePrefix,
   screenPath,
 } from '../flow-router';
@@ -137,6 +139,33 @@ describe('the fragment of a sign-in landing', () => {
     window.history.replaceState(null, '', '/app#tfa_token=a');
     createMemoryHistory().navigate(signIn, { replace: true });
     expect(address()).toBe('/app#tfa_token=a');
+  });
+});
+
+describe('navigateTarget', () => {
+  test.each([
+    [{ to: '/notes?id=7#a' }, { pathname: '/notes', search: '?id=7', hash: '#a' }],
+    [
+      { to: '/notes?id=7', search: 'tab=1' },
+      { pathname: '/notes', search: '?tab=1' },
+    ],
+    [{ to: '/notes#a?b' }, { pathname: '/notes', search: '', hash: '#a?b' }],
+  ])('%o', (options, expected) => expect(navigateTarget(options)).toEqual(expected));
+});
+
+describe('navigateThrough', () => {
+  test('moves the address with its query and fragment, and tells the listeners', () => {
+    const history = createBrowserHistory();
+    const listener = vi.fn();
+    const stop = history.subscribe(listener);
+    const entries = window.history.length;
+
+    navigateThrough(history)({ to: '/notes?id=7#a', replace: true });
+
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe('/notes?id=7#a');
+    expect(window.history.length).toBe(entries);
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
   });
 });
 

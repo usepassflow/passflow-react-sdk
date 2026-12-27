@@ -1,8 +1,9 @@
 import { Passflow } from '@passflow/core';
-import { act, render, waitFor } from '@testing-library/react';
-import { type FC, StrictMode, useEffect } from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { type FC, StrictMode, useEffect, useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useNavigation, usePassflow } from '@/hooks';
+import { PassflowFlow } from '@/components/flow/passflow';
+import { useAuth, useNavigation, usePassflow } from '@/hooks';
 import { PassflowProvider } from '../passflow-provider';
 import {
   appId,
@@ -38,6 +39,12 @@ const Probe: FC<{ flowPath?: string }> = ({ flowPath }) => {
   return null;
 };
 
+/** An app's own route guard, which moves the page before any effect of the provider. */
+const Guard: FC = () => {
+  useLayoutEffect(() => window.history.replaceState(null, '', '/login'), []);
+  return null;
+};
+
 const renderProvider = (navigate: ReturnType<typeof vi.fn>, props: { twoFactorVerifyPath?: string; flowPath?: string } = {}) =>
   render(
     <PassflowProvider
@@ -45,6 +52,7 @@ const renderProvider = (navigate: ReturnType<typeof vi.fn>, props: { twoFactorVe
       url='http://localhost:7999'
       navigate={navigate}
       twoFactorVerifyPath={props.twoFactorVerifyPath}
+      signInRequired={false}
     >
       <Probe flowPath={props.flowPath} />
     </PassflowProvider>,
@@ -71,6 +79,20 @@ describe('PassflowProvider on a landing that owes its second factor', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(owesFactor).toBe(true);
     expect(window.location.hash).toBe('');
+  });
+
+  it('opens the 2FA screen although a guard moves the page in a layout effect', async () => {
+    window.history.replaceState(null, '', `/dashboard#tfa_token=${TFA_TOKEN}`);
+    const navigate = vi.fn();
+
+    render(
+      <PassflowProvider url='https://auth.example.com' appId='test_app_id' navigate={navigate} signInRequired={false}>
+        <Guard />
+      </PassflowProvider>,
+    );
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/two-factor-verify', replace: true }));
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 
   it("goes to a mounted flow's own (prefixed) 2FA route", async () => {
@@ -162,7 +184,11 @@ describe('PassflowProvider on a 2FA landing under an OIDC parent', () => {
 
 // The hosted login with no app id: discovery finds it while the tokens wait in the fragment.
 const DiscoveringTree = ({ observed }: { observed: Observed }) => (
-  <PassflowProvider url='https://auth.example.com' navigate={(destination) => observed.navigations.push(destination)}>
+  <PassflowProvider
+    url='https://auth.example.com'
+    navigate={(destination) => observed.navigations.push(destination)}
+    signInRequired={false}
+  >
     <LandingProbe observed={observed} />
   </PassflowProvider>
 );
@@ -224,6 +250,23 @@ describe('PassflowProvider on a landing with tokens in the fragment', () => {
       expect(observed.navigations).toEqual([{ to: '/account/settings', search: '?tab=2', replace: true, isPageAddress: true }]),
     );
     expect(sessionStorage.getItem('passflow_return_to')).toBeNull();
+  });
+
+  it('opens the page the sign-in started on in an app that shows the flow on its own page', async () => {
+    land('/in-app');
+    sessionStorage.setItem('passflow_return_to', '/in-app/settings?tab=2');
+    const Page: FC = () => (useAuth().isSignedIn ? <p>The app</p> : <PassflowFlow />);
+    render(
+      <PassflowProvider url='https://auth.example.com' appId={appId} signInRequired={false}>
+        <Page />
+      </PassflowProvider>,
+    );
+
+    await network!.releaseSettings({ ...network!.settingsData, pkce_enabled: false });
+
+    await screen.findByText('The app');
+    await waitFor(() => expect(sessionStorage.getItem('passflow_return_to')).toBeNull());
+    expect(window.location.pathname + window.location.search).toBe('/in-app/settings?tab=2');
   });
 
   it('an SDK app does not take them', async () => {

@@ -18,6 +18,7 @@ export const DeviceApp = () => (
     appId={params.get('appid') || params.get('app_id') || undefined}
     url={process.env.PASSFLOW_URL || window.location.origin}
     scopes={['openid', 'profile', 'id', 'offline']}
+    signInRequired={false}
   >
     <DeviceVerifyFlow />
   </PassflowProvider>

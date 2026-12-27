@@ -14,20 +14,30 @@ import './login-screen.css';
 
 /**
  * `error` is the default; `info` is a neutral note that is not announced as an alert. An `inline` error is a line of
- * text; a `banner` error is a box of its own.
+ * text; a `banner` error is a box of its own. `align` is for a card whose content starts at the left edge.
+ *
+ * `standing` keeps the empty status of an `info` alert in the page. Some screen readers announce only a text that
+ * arrives in a status they already know.
  */
 export const LoginAlert: FC<{
   message?: string | null;
   id?: string;
   tone?: 'error' | 'info';
   layout?: 'inline' | 'banner';
+  align?: 'center' | 'start';
+  standing?: boolean;
   testId?: string;
-}> = ({ message, id, tone = 'error', layout = 'inline', testId }) => {
-  if (!message) return null;
+}> = ({ message, id, tone = 'error', layout = 'inline', align = 'center', standing = false, testId }) => {
+  if (!message && !(standing && tone === 'info')) return null;
 
   if (tone === 'info') {
     return (
-      <div id={id} className='passflow-login-screen-note' role='status' data-testid={testId}>
+      <div
+        id={id}
+        className={cn('passflow-login-screen-note', { 'passflow-login-screen-note--start': align === 'start' })}
+        role='status'
+        data-testid={testId}
+      >
         {message}
       </div>
     );
@@ -36,7 +46,10 @@ export const LoginAlert: FC<{
   return (
     <div
       id={id}
-      className={cn('passflow-form-error', { 'passflow-form-error--banner': layout === 'banner' })}
+      className={cn('passflow-form-error', {
+        'passflow-form-error--banner': layout === 'banner',
+        'passflow-form-error--start': align === 'start',
+      })}
       role='alert'
       data-testid={testId}
     >

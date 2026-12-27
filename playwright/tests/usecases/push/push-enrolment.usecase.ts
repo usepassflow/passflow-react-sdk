@@ -35,7 +35,7 @@ usecase({
       },
     },
     props: {
-      PassflowProvider: { deviceKey: true },
+      PassflowProvider: { signInRequired: false, deviceKey: true },
       PassflowFlow: { pathPrefix: '/push' },
       PushEnrolment: { serviceWorkerUrl },
     },

@@ -29,7 +29,7 @@ usecase({
         method_priority: ['push_webpush', 'totp'],
       },
     },
-    props: { PassflowProvider: { deviceKey: true }, PassflowFlow: { pathPrefix: '/push' } },
+    props: { PassflowProvider: { signInRequired: false, deviceKey: true }, PassflowFlow: { pathPrefix: '/push' } },
     account: `has an authenticator app and unused recovery codes, and turned sign-in approvals on in another browser; ${PUSH_SERVER}`,
   },
   mocksFrom: ['push-runtime.helpers.ts', 'two-factor-push.spec.ts', 'enrollment-contract.helpers.ts'],

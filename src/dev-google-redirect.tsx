@@ -8,7 +8,13 @@ import { passflowConfig } from './app';
 export const GoogleRedirectApp = () => {
   const mode = window.location.pathname.startsWith('/google-redirect') ? 'redirect' : 'native-then-redirect';
   return (
-    <PassflowProvider url={passflowConfig.url} appId={passflowConfig.appId} router='react-router' federatedSignInMode={mode}>
+    <PassflowProvider
+      url={passflowConfig.url}
+      appId={passflowConfig.appId}
+      router='react-router'
+      federatedSignInMode={mode}
+      signInRequired={false}
+    >
       <PassflowFlow pathPrefix={`/google-${mode}`} />
     </PassflowProvider>
   );
