@@ -350,14 +350,15 @@ export const TenantMembersView: FC<TenantMembersViewProps> = ({ state, title, fr
   const members = state.kind === 'members' ? state : null;
   const heading = framed ? 'h2' : 'h3';
 
-  // A pressed button can be gone with the state it stood in. The keyboard then goes on from the top of the card. After
-  // the first load nothing was pressed, so focus stays where it is.
-  const previous = useRef(state.kind);
+  // A pressed button can be gone with the state or the invitation it stood in. The keyboard then goes on from the top of
+  // the card. After the first load nothing was pressed, so focus stays where it is.
+  const shown = [state.kind, ...(members?.invitations ?? []).map(({ id }) => id)].join(' ');
+  const previous = useRef({ kind: state.kind, shown });
   useEffect(() => {
     const isLost = document.activeElement === document.body;
-    if (previous.current !== state.kind && previous.current !== 'loading' && isLost) sectionRef.current?.focus();
-    previous.current = state.kind;
-  }, [state.kind]);
+    if (previous.current.shown !== shown && previous.current.kind !== 'loading' && isLost) sectionRef.current?.focus();
+    previous.current = { kind: state.kind, shown };
+  }, [state.kind, shown]);
 
   return (
     <section

@@ -105,6 +105,84 @@ describe('useTenantMembers', () => {
     expect(result.current.tenant?.tenant_name).toBe('Acme');
   });
 
+  it('drops the late failure for the tenant shown before', async () => {
+    const late = deferred<ReturnType<typeof tenantFixture>>();
+    tenant.getTenantDetails.mockReturnValueOnce(late.promise.then(() => Promise.reject(refusal(refusedId, 403))));
+    const { result, rerender } = renderHook(({ id }) => useTenantMembers(id), { initialProps: { id: 'tenant-0' } });
+    rerender({ id: tenantId });
+    await waitFor(() => expect(result.current.phase.kind).toBe('ready'));
+
+    await act(async () => late.resolve(tenantFixture()));
+
+    expect(result.current.phase).toEqual({ kind: 'ready' });
+    expect(result.current.tenant?.tenant_name).toBe('Acme');
+  });
+
+  it.each(['answered', 'refused'])('drops an action on the tenant shown before that is %s late', async (how) => {
+    const { result, rerender } = renderHook(({ id }) => useTenantMembers(id), { initialProps: { id: 'tenant-0' } });
+    await waitFor(() => expect(result.current.phase.kind).toBe('ready'));
+    const late = deferred<object>();
+    invites.resendInvitation.mockReturnValueOnce(
+      late.promise.then((answer) => (how === 'answered' ? answer : Promise.reject(refusal('error.other', 400)))),
+    );
+    act(() => void result.current.resend('invite-1'));
+    rerender({ id: tenantId });
+    await waitFor(() => expect(result.current.phase).toEqual({ kind: 'ready' }));
+
+    await act(async () => late.resolve(ok));
+
+    expect(result.current.phase).toEqual({ kind: 'ready' });
+    expect(tenant.getTenantDetails.mock.calls).toEqual([['tenant-0'], [tenantId]]);
+  });
+
+  describe('has empty lists', () => {
+    const empty = { tenant: null, invitations: [], hasMoreInvitations: false };
+    const listsOf = ({ tenant, invitations, hasMoreInvitations }: ReturnType<typeof useTenantMembers>) => ({
+      tenant,
+      invitations,
+      hasMoreInvitations,
+    });
+    beforeEach(() => {
+      invites.getInvitations.mockResolvedValue({ invites: [invitationFixture()], nextPageSkip: 'next' });
+    });
+
+    it.each([
+      ['refused', refusal(refusedId, 403), 'refused'],
+      ['failed', refusal('error.storage', 500), 'load_failed'],
+    ])('from the first render of another tenant on, also when its read is %s', async (_, error, kind) => {
+      const renders: { id: string; lists: object; phase: string }[] = [];
+      const { result, rerender } = renderHook(
+        ({ id }) => {
+          const members = useTenantMembers(id);
+          renders.push({ id, lists: listsOf(members), phase: members.phase.kind });
+          return members;
+        },
+        { initialProps: { id: 'tenant-0' } },
+      );
+      await waitFor(() => expect(result.current.phase.kind).toBe('ready'));
+      expect(result.current.hasMoreInvitations).toBe(true);
+      tenant.getTenantDetails.mockRejectedValue(error);
+
+      rerender({ id: tenantId });
+      await waitFor(() => expect(result.current.phase.kind).toBe(kind));
+
+      const after = renders.filter(({ id }) => id === tenantId);
+      expect(after[0]?.phase).toBe('loading');
+      for (const { lists } of after) expect(lists).toEqual(empty);
+    });
+
+    it('when a later read is refused', async () => {
+      const result = await ready();
+      invites.resendInvitation.mockResolvedValue(ok);
+      tenant.getTenantDetails.mockRejectedValue(refusal(refusedId, 403));
+
+      await act(() => result.current.resend('invite-1'));
+
+      expect(result.current.phase).toEqual({ kind: 'refused' });
+      expect(listsOf(result.current)).toEqual(empty);
+    });
+  });
+
   it('emails an invitation, locked while it runs, then reads the lists again', async () => {
     const result = await ready();
     const sent = deferred<object>();

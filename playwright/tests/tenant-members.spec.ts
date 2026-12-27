@@ -212,6 +212,26 @@ test('an open invitation is sent again, and cancelled after the confirmation', a
   ]);
 });
 
+test('focus stays in the card when the invitation of a pressed button is gone', async ({ page }) => {
+  let gone = false;
+  await tenantServer(page, {
+    answers: {
+      'POST /user/invite/invite-1/resend': async () => {
+        gone = true;
+        return refusedWith(404, 'error.invitation.not_found', 'Invitation not found.');
+      },
+      [`GET /user/tenant/${tenantId}/invitations`]: async () => ({ json: { invites: gone ? [] : [invitationFixture()] } }),
+    },
+  });
+  await page.goto(membersUrl);
+  await region(page)
+    .getByRole('button', { name: /^Resend new@example.test/ })
+    .press('Enter');
+  await expect(region(page).getByRole('alert')).toHaveText('Invitation not found.');
+  await expect(row(page, 'invite-1')).toHaveCount(0);
+  await expect(region(page)).toBeFocused();
+});
+
 test('while an action runs, every other control is locked', async ({ page }) => {
   const answered = deferred<Answer>();
   await tenantServer(page, { answers: { 'POST /user/invite/invite-1/resend': () => answered.promise } });

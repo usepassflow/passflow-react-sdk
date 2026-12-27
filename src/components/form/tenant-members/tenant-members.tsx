@@ -15,7 +15,8 @@ export type TenantMembersProps = {
   /** The heading. Defaults to "Members". */
   title?: string;
   /**
-   * The full address of your app's invitation page. A copied link opens it with `invite_token` in the query, or in the
+   * The address of your app's invitation page: in full with its `https://`, or a path of this origin such as
+   * `/invitation`. An address that cannot be read is logged, and the link is the server's. A copied link opens it with `invite_token` in the query, or in the
    * query inside the hash when the address has a hash route (`#/invitation`).
    * Defaults to the provider's own invitation screen where the provider shows the sign-in screens
    * (`signInRequired`), else to the link the server gives.

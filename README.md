@@ -849,7 +849,7 @@ Both take the same props:
 | --- | --- | --- | --- |
 | `tenantId` | `string` | required | The tenant whose members are shown. |
 | `title` | `string?` | `"Members"` | The heading. With several on one page, give each its own. |
-| `invitationUrl` | `string?` | see below | The full address of your app's invitation page. A copied link opens it with `invite_token` added to the query. An address with a hash route (`#/invitation`) gets it inside the hash. |
+| `invitationUrl` | `string?` | see below | The address of your app's invitation page: in full with its `https://`, or a path such as `/invitation`. A copied link opens it with `invite_token` added to the query. An address with a hash route (`#/invitation`) gets it inside the hash. |
 
 **The copied link.** Without `invitationUrl`, a copied link opens the provider's own `<pathPrefix>/invitation` screen when the provider shows the sign-in screens (`signInRequired`). Otherwise it is the link the server gives.
 

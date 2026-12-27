@@ -86,6 +86,17 @@ describe('the members screen', () => {
     expect(list(screen()).invite.roles).toEqual(['owner', 'admin', 'user']);
   });
 
+  it('hides Remove from an admin for an owner of any group', () => {
+    const abroad = userFixture('abroad', ['owner']);
+    const groups = { 'group-sales': [abroad, userFixture('sam', ['owner'])], 'group-late': [userFixture('abroad', ['user'])] };
+    const seenBy = (role: string) =>
+      screen({ tenant: tenantFixture({ users_in_groups: { ...groups, [rootGroupId]: [userFixture(me, [role]), sam] } }) });
+    expect(actions(seenBy('admin'), 'abroad@example.test')).toEqual([]);
+    expect(actions(seenBy('admin'), 'sam@example.test')).not.toContain('Remove');
+    expect(actions(seenBy('owner'), 'abroad@example.test')).toEqual(['Remove']);
+    expect(actions(seenBy('owner'), 'sam@example.test')).toEqual(['Change role', 'Remove']);
+  });
+
   it('preselects the role user, else guest, else none', () => {
     const preselected = (...names: string[]) => {
       const roles = names.map((name) => ({ id: name, tenant_id: 't', name }));
@@ -254,6 +265,19 @@ describe('the invitation link', () => {
     ],
   ])('keeps an address with %s working', (_, address, expected) => {
     expect(invitationLinkOf({ link: server, token: 'a+b' }, address)).toBe(expected);
+  });
+
+  it("takes a path of the app for one on this page's origin", () => {
+    expect(invitationLinkOf({ link: server, token: 'a' }, '/invitation')).toBe(
+      `${window.location.origin}/invitation?invite_token=a`,
+    );
+  });
+
+  it("is the server's own, and names the prop in the console, when the address cannot be read", () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(invitationLinkOf({ link: server, token: 'a+b' }, 'https://')).toBe(server);
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('invitationUrl'));
+    logged.mockRestore();
   });
 
   it('stays as it is when it carries no token', () => {

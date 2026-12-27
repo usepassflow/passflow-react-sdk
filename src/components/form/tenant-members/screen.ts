@@ -53,7 +53,13 @@ const withInviteToken = (address: string, token: string): string => {
 export const invitationLinkOf = ({ link, token }: InviteLinkResponse, invitationUrl?: string): string => {
   if (!invitationUrl) return link;
   const inviteToken = token || new URLSearchParams(link.split('?')[1]).get('invite_token');
-  return inviteToken ? withInviteToken(invitationUrl, inviteToken) : link;
+  if (!inviteToken) return link;
+  try {
+    return withInviteToken(invitationUrl, inviteToken);
+  } catch {
+    console.error(`TenantMembers: invitationUrl is not an address: "${invitationUrl}". The link is the server's own.`);
+    return link;
+  }
 };
 
 const nameOf = (member: PassflowUserWithRoles | undefined): string => {
@@ -109,6 +115,13 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
     (a, b) =>
       Number(b.id === userId) - Number(a.id === userId) || nameOf(a).localeCompare(nameOf(b)) || a.id.localeCompare(b.id),
   );
+  // The server looks at every group before it removes someone, and at the root group alone before it changes a role there.
+  const ownerIds = new Set(
+    Object.values(tenant.users_in_groups ?? {})
+      .flat()
+      .filter((member) => roleNamesOf(member).includes(OWNER))
+      .map(({ id }) => id),
+  );
   const isOwner = roleNamesOf(inRoot.find(({ id }) => id === userId)).includes(OWNER);
   const roles = (tenant.roles ?? []).map(({ name }) => name).filter((role) => isOwner || role !== OWNER);
   const defaultRole = DEFAULT_ROLES.find((role) => roles.includes(role)) ?? '';
@@ -158,7 +171,8 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
     const isInRoot = rootIds.has(id);
     const held = roleNamesOf(member);
     const isYou = id === userId;
-    const mayAct = !isYou && (isOwner || !isInRoot || !held.includes(OWNER));
+    const mayChangeRole = !isYou && isInRoot && roles.length > 0 && (isOwner || !held.includes(OWNER));
+    const mayRemove = !isYou && (isOwner || !ownerIds.has(id));
     return {
       id,
       name,
@@ -167,12 +181,10 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
         isInRoot ? held.join(', ') || words.noRole : words.otherGroupsOnly,
         isYou ? words.you : '',
       ]),
-      actions: mayAct
-        ? [
-            ...(isInRoot && roles.length > 0 ? [{ label: words.changeRole, onClick: () => members.askChangeRole(id) }] : []),
-            { label: words.remove, onClick: () => members.askRemove(id) },
-          ]
-        : [],
+      actions: [
+        ...(mayChangeRole ? [{ label: words.changeRole, onClick: () => members.askChangeRole(id) }] : []),
+        ...(mayRemove ? [{ label: words.remove, onClick: () => members.askRemove(id) }] : []),
+      ],
     };
   };
 

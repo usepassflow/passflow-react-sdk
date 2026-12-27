@@ -37,7 +37,7 @@ export type TenantMembersPhase =
   | { kind: 'confirm_cancel'; invitationId: string; busy: boolean };
 
 export type UseTenantMembersResult = {
-  /** The tenant with its groups, members and roles, as the server sent it; null until it is read. */
+  /** The tenant with its groups, members and roles, as the server sent it; null until it is read, and once refused. */
   tenant: PassflowTenantResponse | null;
   /**
    * The open invitations, at most 100. Of several for one email, and of several without an email, the server sends only
@@ -69,6 +69,17 @@ export type UseTenantMembersResult = {
   back: () => void;
 };
 
+type State = Pick<UseTenantMembersResult, 'tenant' | 'invitations' | 'hasMoreInvitations' | 'phase'> & { tenantId: string };
+
+/** The lists are empty until the tenant is read. */
+const unread = (tenantId: string, phase: TenantMembersPhase): State => ({
+  tenantId,
+  tenant: null,
+  invitations: [],
+  hasMoreInvitations: false,
+  phase,
+});
+
 const INVITATIONS_LIMIT = 100;
 
 /** The server's answer to a user who may not manage the tenant, member or not. */
@@ -95,10 +106,11 @@ const failureFrom = (error: unknown): TenantMembersFailure => {
  */
 export const useTenantMembers = (tenantId: string): UseTenantMembersResult => {
   const passflow = usePassflow();
-  const [tenant, setTenant] = useState<PassflowTenantResponse | null>(null);
-  const [invitations, setInvitations] = useState<Invitation[]>([]);
-  const [hasMoreInvitations, setHasMoreInvitations] = useState(false);
-  const [phase, setPhase] = useState<TenantMembersPhase>({ kind: 'loading' });
+  const [state, setState] = useState(() => unread(tenantId, { kind: 'loading' }));
+  // In the first render of another tenant the state is still that of the one before.
+  const { tenant, invitations, hasMoreInvitations, phase } =
+    state.tenantId === tenantId ? state : unread(tenantId, { kind: 'loading' });
+  const setPhase = useCallback((next: TenantMembersPhase) => setState((last) => ({ ...last, phase: next })), []);
 
   // The visit whose answers still count. Another tenant or an unmount starts or ends one, and late answers are dropped.
   const visit = useRef<object | null>(null);
@@ -112,32 +124,37 @@ export const useTenantMembers = (tenantId: string): UseTenantMembersResult => {
           passflow.getInvitations({ tenantID: tenantId, limit: INVITATIONS_LIMIT }),
         ]);
         if (visit.current !== current) return;
-        setTenant(details);
-        // The server can answer null for an empty list.
-        setInvitations(open.invites ?? []);
-        setHasMoreInvitations(Boolean(open.nextPageSkip));
-        setPhase(next);
+        setState({
+          tenantId,
+          tenant: details,
+          // The server can answer null for an empty list.
+          invitations: open.invites ?? [],
+          hasMoreInvitations: Boolean(open.nextPageSkip),
+          phase: next,
+        });
       } catch (error) {
         if (visit.current !== current) return;
         const failure = failureFrom(error);
-        setPhase(failure.id === REFUSED_ERROR_ID ? { kind: 'refused' } : { kind: 'load_failed', failure });
+        if (failure.id === REFUSED_ERROR_ID) setState(unread(tenantId, { kind: 'refused' }));
+        else setPhase({ kind: 'load_failed', failure });
       }
     },
-    [passflow, tenantId],
+    [passflow, tenantId, setPhase],
   );
 
   const reload = useCallback(() => {
     setPhase({ kind: 'loading' });
     void read({ kind: 'ready' });
-  }, [read]);
+  }, [read, setPhase]);
 
   useIsomorphicLayoutEffect(() => {
     visit.current = {};
-    reload();
+    setState(unread(tenantId, { kind: 'loading' }));
+    void read({ kind: 'ready' });
     return () => {
       visit.current = null;
     };
-  }, [reload]);
+  }, [read, tenantId]);
 
   const run = async <T>(busy: TenantMembersPhase, call: () => Promise<T>, done: (answer: T) => TenantMembersDone) => {
     const current = visit.current;
