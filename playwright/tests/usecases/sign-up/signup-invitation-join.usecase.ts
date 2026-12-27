@@ -1,7 +1,8 @@
 import { expect } from '../../../fixture';
 import { answerPosts, serveApp } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
-import { expectSignedIn, jwt, password, tokens } from '../../email-verification.helpers';
+import { jwt, password, tokens } from '../../email-verification.helpers';
+import { expectAppAt, useGateApp } from '../../sign-in-gate.helpers';
 
 const email = 'mailbox@example.com';
 const inviteToken = jwt({ type: 'invite', email, tenant_name: 'My Workspace', inviter_name: 'Alex Morgan' });
@@ -14,7 +15,7 @@ usecase({
   surface: 'sdk',
   family: 'sign-up',
   description:
-    'A person with no account opens an invitation link. The page leads to sign-in, then to a sign-up form that names the tenant. The sign-up carries the invitation, so the new user joins the tenant.',
+    'A person with no account opens an invitation link. The page leads to sign-in, then to a sign-up form that names the tenant. The sign-up carries the invitation, so the new user joins the tenant, and the app opens.',
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations#what-the-user-sees',
   config: {
     app: {
@@ -22,13 +23,14 @@ usecase({
       registration_allowed: true,
       invite_only_registration: true,
     },
-    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
-    url: '<app>/web/invitation?invite_token=<invite-token>',
+    props: { PassflowProvider: { signInRequired: true } },
+    url: '<app>/invitation?invite_token=<invite-token>',
     account:
       'has no account yet, and holds an unexpired invitation for the email they sign up with (server src/web/api/registration.go, previewRegistrationInvite)',
   },
-  mocksFrom: ['invitation-flow.spec.ts', 'signup.spec.ts', 'email-verification.helpers.ts'],
+  mocksFrom: ['sign-in-gate.spec.ts', 'invitation-flow.spec.ts', 'signup.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
+    await useGateApp(page);
     registrations = await answerPosts(page, '/auth/register', answer);
     await serveApp(page, config.app);
   },
@@ -36,7 +38,7 @@ usecase({
     {
       title: 'Open the invitation link signed out',
       run: async (page) => {
-        await page.goto(`/web/invitation?invite_token=${inviteToken}`);
+        await page.goto(`/invitation?invite_token=${inviteToken}`);
         await expect(page.getByRole('heading', { name: 'Sign in to join My Workspace.' })).toBeVisible();
         await expect(page.getByText('Alex Morgan invited you. Signing in accepts the invitation.')).toBeVisible();
       },
@@ -61,7 +63,7 @@ usecase({
       title: 'Sign up and join',
       run: async (page) => {
         await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
-        await expectSignedIn(page, answer);
+        await expectAppAt(page, '/');
         expect(registrations).toEqual([expect.objectContaining({ user: { email, password }, invite_token: inviteToken })]);
       },
     },
