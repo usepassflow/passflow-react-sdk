@@ -1145,7 +1145,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  max-width: 100%;
+  width: 100%;
 }
 
 .passflow-verify-otp-resend {

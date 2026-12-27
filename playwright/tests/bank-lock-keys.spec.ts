@@ -18,6 +18,9 @@ type Story = {
   alert?: string;
   keys?: ReadonlyArray<readonly [string, string, string]>;
   typedName?: string;
+  link?: readonly [string, string];
+  /** The heading's level: 1 is the title of the page around the card. */
+  level?: number;
 };
 
 const stories: Story[] = [
@@ -34,6 +37,9 @@ const stories: Story[] = [
   { id: 'removing', kind: 'confirm' },
   { id: 'removed', kind: 'keys', status: 'Key removed.', keys: [spare] },
   { id: 'origin-not-allowed', kind: 'origin' },
+  { id: 'back-to-request', kind: 'keys', keys: [desk, spare], link: ['Back to the request', '#request'] },
+  { id: 'load-failed-back-to-request', kind: 'failed', alert: "We couldn't load your keys.", link: ['Back to the request', '#request'] },
+  { id: 'framed', kind: 'keys', keys: [desk, spare], level: 1 },
 ];
 
 const button = (root: Locator, name: string) => root.getByRole('button', { name, exact: true });
@@ -46,8 +52,10 @@ for (const theme of themes) {
       const region = root.getByRole('region', { name: title, exact: true });
       await expect(region).toHaveAttribute('data-testid', 'bank-lock-keys');
       await expect(region).toHaveAttribute('data-state', story.kind);
-      await expect(region.getByRole('heading', { name: title, level: 2 })).toBeVisible();
-      await expect(region.getByRole('link')).toHaveCount(0);
+      await expect(root.getByRole('heading')).toHaveCount(1);
+      await expect(root.getByRole('heading', { name: title, level: story.level ?? 2 })).toBeVisible();
+      await expect(region.getByRole('link')).toHaveCount(story.link ? 1 : 0);
+      if (story.link) await expect(region.getByRole('link', { name: story.link[0] })).toHaveAttribute('href', story.link[1]);
       if (story.status) await expect(region.getByRole('status')).toHaveText(story.status);
       if (story.alert) await expect(region.getByRole('alert')).toHaveText(story.alert);
       if (story.keys) {
@@ -82,7 +90,7 @@ for (const theme of themes) {
       } else if (story.kind === 'origin') {
         await expect(region.getByText('Add the key on the Passflow page.', { exact: true })).toBeVisible();
         await expect(button(region, 'Back')).toBeEnabled();
-      } else if (story.id === 'load-failed') {
+      } else if (story.id.startsWith('load-failed')) {
         await expect(button(region, 'Try again')).toBeEnabled();
       } else {
         await expect(region.getByRole('button')).toHaveCount(0);

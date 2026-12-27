@@ -426,7 +426,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
           kind: 'status',
           tone: 'info',
           infoIcon: 'info',
-          message: 'This app does not create new accounts.',
+          message: 'Registration is not possible in this app.',
           testId: 'sign-up-closed',
           link: {
             prompt: 'Already have an account?',

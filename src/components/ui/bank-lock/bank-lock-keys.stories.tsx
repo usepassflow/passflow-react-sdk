@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { LoginScreenShell } from '../login-screen/shell';
 import { BankLockKeysView } from './bank-lock-keys';
 import type { BankLockKeyRow, BankLockKeysViewProps, BankLockKeysViewState } from './types';
 
@@ -99,6 +100,24 @@ export const LoadFailed: Story = {
     await expect(canvas.getByRole('alert')).toHaveTextContent("We couldn't load your keys.");
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
     await expect(onRetry).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** Opened from a held change, and the keys could not be read: the link back stays. */
+export const LoadFailedBackToRequest: Story = {
+  args: {
+    title,
+    state: {
+      kind: 'failed',
+      message: "We couldn't load your keys.",
+      retry: { label: 'Try again', onClick: onRetry },
+      link: { label: 'Back to the request', href: '#request' },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await expectFrame(canvasElement, 'failed');
+    await expect(canvas.getByRole('button', { name: 'Try again' })).toBeEnabled();
+    await expect(canvas.getByRole('link', { name: 'Back to the request' })).toHaveAttribute('href', '#request');
   },
 };
 
@@ -250,5 +269,33 @@ export const OriginNotAllowed: Story = {
     await expect(canvas.queryByRole('link')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
     await expect(onBack).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** Opened from a held change: a link leads back to it. */
+export const BackToRequest: Story = {
+  args: keys({ link: { label: 'Back to the request', href: '#request' } }),
+  play: async ({ canvasElement }) => {
+    const canvas = await expectFrame(canvasElement, 'keys');
+    await expect(canvas.getByRole('link', { name: 'Back to the request' })).toHaveAttribute('href', '#request');
+  },
+};
+
+/** The card of `BankLockKeysPage`, which draws the whole page: the page's title is the heading. */
+export const Framed: Story = {
+  args: { ...keys(), framed: true },
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <LoginScreenShell title={title}>
+        <Story />
+      </LoginScreenShell>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('heading')).toHaveLength(1);
+    await expect(canvas.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await expect(canvas.getByRole('region', { name: title })).toBeVisible();
   },
 };

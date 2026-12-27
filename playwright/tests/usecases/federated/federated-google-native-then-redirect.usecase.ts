@@ -1,5 +1,5 @@
 import { expect } from '../../../fixture';
-import { type FederatedStart, federatedStart, serveApp } from '../../../usecases/mocks';
+import { expectSignedInPage, type FederatedStart, federatedStart, serveApp } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
 import { successUrl, tokens } from '../../email-verification.helpers';
 import { complete, fallback, openForm, setupNative } from '../../google-native.helpers';
@@ -73,7 +73,7 @@ usecase({
       title: 'Come back signed in',
       run: async (page) => {
         await page.getByRole('link', { name: 'Continue' }).click();
-        await expect(page.getByRole('heading', { name: 'Authentication complete' })).toBeVisible();
+        await expectSignedInPage(page);
         expect(decodeURIComponent(page.url())).toContain(answer.access_token);
       },
     },

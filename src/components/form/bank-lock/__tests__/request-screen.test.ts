@@ -141,6 +141,48 @@ describe('bank-lock request screen mapping', () => {
   });
 });
 
+describe('the link to the keys page', () => {
+  const refused = (id: string) => ({ kind: 'ready', failure: { kind: 'error', status: 403, id } }) as const;
+  const noKey = 'error.banklock.no_key';
+
+  it('shows under the refusal for a missing key', () => {
+    expect(screen({ phase: refused(noKey), keysHref: '/keys' })).toMatchObject({
+      error: 'Add a bank-lock key first.',
+      link: { label: 'Add a bank-lock key', href: '/keys' },
+    });
+  });
+
+  it.each([
+    ['no refusal', { keysHref: '/keys' }],
+    ['another refusal', { keysHref: '/keys', phase: refused(closed) }],
+    ['no address', { phase: refused(noKey) }],
+  ])('is absent with %s', (_, input) => {
+    expect(screen(input)).toMatchObject({ kind: 'request', link: undefined });
+  });
+});
+
+describe('the invitation row', () => {
+  const { payload } = requestFixture();
+  const rowOf = (args: unknown, kind = 'invite.create') => {
+    const view = screen({ request: requestFixture({ kind, payload: { ...payload, kind, args } as typeof payload }) });
+    return view.kind === 'request' ? view.rows.find((row) => row.label === 'Invitation')?.value : undefined;
+  };
+
+  it.each([
+    ['email and role', { email: 'new@example.test', role: 'admin' }, 'new@example.test as admin'],
+    ['no role', { email: 'new@example.test' }, 'new@example.test'],
+    ['a role that is no text', { email: 'new@example.test', role: 1 }, 'new@example.test'],
+    ['no email', { role: 'admin' }, undefined],
+    ['no args', null, undefined],
+  ])('with %s', (_, args, value) => {
+    expect(rowOf(args)).toBe(value);
+  });
+
+  it('is absent for any other change', () => {
+    expect(rowOf({ email: 'new@example.test', role: 'admin' }, 'tenant.member.remove')).toBeUndefined();
+  });
+});
+
 describe('bank-lock request rows from the review of the approver view', () => {
   const rowsOf = (state: 'created' | 'signing' | 'waiting') => {
     const view = screen({ request: requestFixture({ state, tenant_id: 'tenant-from-server', wait_seconds: 90_000 }) });

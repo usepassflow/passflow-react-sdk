@@ -115,7 +115,7 @@ describe('the account an invitation page names', () => {
     expect(await screen.findByText(changed)).toBeTruthy();
   });
 
-  it.each([['changed', named('other')], ['failed', failure(500)]])('asks nothing about "this account" once the check has %s', async (_name, answer) => {
+  it.each([['changed to a person it cannot name', named('other', {})], ['failed', failure(500)]])('asks nothing about "this account" once the check has %s', async (_name, answer) => {
     const { net, page } = await openInvitation();
     expect(page.textContent).toContain(question);
     net.endpoints.set(infoPath, answer);

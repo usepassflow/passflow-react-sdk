@@ -91,6 +91,19 @@ test('an emailed code has the length the server says, and submits on its last di
   expect(verified).toEqual(['1234']);
 });
 
+// Six full-size boxes take 338px. A shorter code fills that width; a longer one keeps full-size boxes.
+test('a four-digit code is as wide as six digits, and a longer one keeps its full-size boxes', async ({ page }) => {
+  for (const [digits, row] of [[4, 338], [6, 338], [7, 396], [8, 454]] as const) {
+    await challengeApi(page, { method: 'email_otp', code_digits: digits });
+    await page.goto(challengeUrl);
+    await expect(boxes(page)).toHaveCount(digits);
+    const first = await boxes(page).first().boundingBox();
+    const last = await boxes(page).last().boundingBox();
+    const width = (last?.x ?? 0) + (last?.width ?? 0) - (first?.x ?? 0);
+    expect(Math.abs(width - row), `${digits} digits`).toBeLessThanOrEqual(1);
+  }
+});
+
 /** Refuses every code, but only once the test lets it: the returned function sends the answer. */
 const refuseCodes = async (page: Page) => {
   let answer = () => {};

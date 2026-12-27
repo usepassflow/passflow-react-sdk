@@ -100,6 +100,12 @@ export const WithLabel: Story = {
   args: { label: 'Verification code', labelledBy: undefined },
 };
 
+/** A four-digit code under its own label: the boxes share the width that six boxes take. */
+export const WithLabelFourDigits: Story = {
+  args: { label: 'Verification code', labelledBy: undefined, length: 4 },
+  parameters: { layout: 'padded' },
+};
+
 /** Own label, and the server rejected the code: the label stays visible next to the error. */
 export const WithLabelError: Story = {
   name: 'With label, error',

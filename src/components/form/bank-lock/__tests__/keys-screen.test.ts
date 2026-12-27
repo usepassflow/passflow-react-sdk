@@ -62,6 +62,20 @@ describe('bank-lock keys screen mapping', () => {
     expect(screen({ phase: { kind: 'ready', done } })).toMatchObject({ kind: 'keys', note });
   });
 
+  it('links back to the held change only when the address is given', () => {
+    expect(screen({ backHref: '/request' })).toMatchObject({ link: { label: 'Back to the request', href: '/request' } });
+    expect(screen()).toMatchObject({ kind: 'keys', link: undefined });
+  });
+
+  it('keeps the link back when the keys could not be read', () => {
+    const phase = { kind: 'load_failed', failure: { kind: 'not_configured' } } as const;
+    expect(screen({ phase, backHref: '/request' })).toMatchObject({
+      kind: 'failed',
+      link: { label: 'Back to the request', href: '/request' },
+    });
+    expect(screen({ phase })).toMatchObject({ kind: 'failed', link: undefined });
+  });
+
   it('REQ-11 supplies the origin copy and Back, without a link', () => {
     const view = screen({ phase: { kind: 'origin' } });
     expect(view).toMatchObject({ kind: 'origin', message: 'Add the key on the Passflow page.', backLabel: 'Back' });

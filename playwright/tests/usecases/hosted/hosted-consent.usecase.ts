@@ -1,5 +1,5 @@
 import { expect } from '../../../fixture';
-import { OPENID_SCOPE, scopeClaims, serveApp } from '../../../usecases/mocks';
+import { expectAtOtherApp, OPENID_SCOPE, scopeClaims, serveApp, serveOtherApp } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
 import { callback } from '../../two-factor-parent.helpers';
 
@@ -78,7 +78,7 @@ usecase({
         return route.fulfill({ json: { kind: 'redirect', url: returned } });
       },
     );
-    await page.route(`${callback}**`, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Relying party</h1>' }));
+    await serveOtherApp(page, callback);
     await serveApp(page, config.app);
   },
   steps: [
@@ -107,8 +107,7 @@ usecase({
       title: 'Allow and return to the app',
       run: async (page) => {
         await page.getByRole('button', { name: 'Allow', exact: true }).click();
-        await expect(page.getByRole('heading', { name: 'Relying party' })).toBeVisible();
-        expect(page.url()).toBe(returned);
+        await expectAtOtherApp(page, returned);
         expect(decisions).toEqual([{ csrf: 'consent-csrf', body: { granted_scopes: ['openid', 'email'] } }]);
       },
     },

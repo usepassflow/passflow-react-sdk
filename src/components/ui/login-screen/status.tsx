@@ -54,7 +54,7 @@ export const LoginStatus: FC<LoginStatusState> = ({
               {primaryAction.label}
             </Button>
           ) : canRetry ? (
-            <Button size='big' variant='primary' type='button' onClick={onRetry}>
+            <Button size='big' variant='primary' type='button' autoFocus onClick={onRetry}>
               {retryLabel}
             </Button>
           ) : null}

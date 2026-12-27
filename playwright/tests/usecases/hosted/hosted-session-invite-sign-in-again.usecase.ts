@@ -2,6 +2,7 @@ import { expect } from '../../../fixture';
 import {
   expectCookieRequests,
   expectNoTokenKept,
+  expectSignedInAs,
   HOSTED_SESSION_PROPS,
   HOSTED_SESSION_SERVER,
   hostedSession,
@@ -39,6 +40,7 @@ usecase({
       run: async (page) => {
         await page.goto(address('/invitation', { invite_token: token }));
         await expect(page.getByRole('heading', { name: "You've been invited to join My Workspace." })).toBeVisible();
+        await expectSignedInAs(page, 'previous-person');
         await expect(page.getByRole('button', { name: 'Accept invitation', exact: true })).toBeEnabled();
         expect(server.requests(joinPath)).toEqual([]);
       },

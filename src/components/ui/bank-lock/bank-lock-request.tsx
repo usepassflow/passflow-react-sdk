@@ -1,4 +1,5 @@
 import { type FC, useEffect, useId, useRef } from 'react';
+import { cn } from '@/utils';
 import { Button } from '../button';
 import { LoginAlert } from '../login-screen';
 import { LoginRequestDetails } from '../login-screen/request-details';
@@ -11,6 +12,7 @@ import type {
   BankLockOriginState,
   BankLockRequestViewProps,
   BankLockRequestViewState,
+  BankLockViewLink,
 } from './types';
 import './bank-lock.css';
 
@@ -18,6 +20,13 @@ export type { BankLockRequestViewProps, BankLockRequestViewState } from './types
 
 type RequestState = Extract<BankLockRequestViewState, { kind: 'request' }>;
 type SignState = Extract<BankLockRequestViewState, { kind: 'sign' }>;
+
+/** A plain anchor: the address can be on another origin, which the router link cannot open. */
+export const BankLockLink: FC<{ link: BankLockViewLink }> = ({ link }) => (
+  <a className='passflow-bank-lock__link' href={link.href}>
+    {link.label}
+  </a>
+);
 
 /** A hash under its label, drawn exactly as given. */
 const Hash: FC<{ hash: { label: string; value: string } }> = ({ hash }) => (
@@ -84,6 +93,7 @@ export const BankLockSharedState: FC<{
               </Button>
             </LoginActionStack>
           ) : null}
+          {state.link ? <BankLockLink link={state.link} /> : null}
         </>
       );
     case 'confirm':
@@ -92,12 +102,7 @@ export const BankLockSharedState: FC<{
       return (
         <>
           <p className='passflow-bank-lock__text'>{state.message}</p>
-          {state.link ? (
-            // A plain anchor: the address is on another origin, which the router link cannot open.
-            <a className='passflow-bank-lock__link' href={state.link.href}>
-              {state.link.label}
-            </a>
-          ) : null}
+          {state.link ? <BankLockLink link={state.link} /> : null}
           <LoginActionStack>
             <Button size='big' variant='clean' type='button' onClick={state.onBack}>
               {state.backLabel}
@@ -166,6 +171,7 @@ const Request: FC<{ state: RequestState }> = ({ state }) => {
         </LoginActionStack>
       ) : null}
       <LoginAlert message={state.error} />
+      {state.link ? <BankLockLink link={state.link} /> : null}
     </>
   );
 };
@@ -199,9 +205,19 @@ const Sign: FC<{ state: SignState }> = ({ state }) => (
  * It draws one typed state and owns no copy and no data: the caller maps what
  * it loaded to `state` and handles the callbacks.
  */
-export const BankLockRequestView: FC<BankLockRequestViewProps> = ({ state, title, testId = 'bank-lock-request' }) => (
-  <section className='passflow-bank-lock' data-testid={testId} data-state={state.kind} aria-label={title}>
-    <h2 className='passflow-bank-lock__title'>{title}</h2>
+export const BankLockRequestView: FC<BankLockRequestViewProps> = ({
+  state,
+  title,
+  framed = false,
+  testId = 'bank-lock-request',
+}) => (
+  <section
+    className={cn('passflow-bank-lock', { 'passflow-form-container passflow-bank-lock--framed': framed })}
+    data-testid={testId}
+    data-state={state.kind}
+    aria-label={title}
+  >
+    {framed ? null : <h2 className='passflow-bank-lock__title'>{title}</h2>}
     {state.kind === 'request' ? (
       <Request state={state} />
     ) : state.kind === 'sign' ? (

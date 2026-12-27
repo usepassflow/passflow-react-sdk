@@ -44,7 +44,7 @@ usecase({
         veto_threshold: 1,
       },
     },
-    props: { BankLockRequestPage: { tenantId: '<tenant-id>', requestId: '<request-id>' } },
+    props: { BankLockRequestPage: { tenantId: '<tenant-id>', requestId: '<request-id>', keysHref: '<keys page>' } },
     url: '<app>/bank-lock?tenant_id=<tenant-id>&request_id=<request-id>',
     account:
       "is signed in, is an owner or admin in the tenant's root group, and has a bank-lock key; the app is on an address under rp_id",
@@ -68,7 +68,7 @@ usecase({
       run: async (page) => {
         await page.goto(requestUrl);
         const region = requestRegion(page);
-        await expect(region.getByRole('heading', { name: 'Delete the tenant', level: 2 })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Delete the tenant', level: 1 })).toBeVisible();
         await expect(region.getByText('Waiting for signatures', { exact: true })).toBeVisible();
         await expect(region.getByTestId('bank-lock-hash')).toHaveText(requestHash);
         await expect(button(region, 'Sign with security key')).toBeEnabled();

@@ -459,6 +459,7 @@ The app's default redirect is not used. Nothing is added to the address, except 
 - While `isSessionLoading` is true, nobody knows yet whether the person is signed in. Do not send them to sign-in.
 - `sessionError` means the session could not be read, not that the person is signed out. Show its message and a button that calls `retrySession`. On a 403 the server refuses this session, so trying again does not help: also show "Sign in again", which opens the sign-in page with `prompt=login`.
 - After the first good read, keep the page mounted, also when a later read fails. Otherwise the person loses what the page was showing.
+- `BankLockKeysPage`, `BankLockRequestPage` and `PushEnrolment` draw the whole page. Put no layout around them.
 - Do not use `code` as a query parameter of your own page. The provider takes it for a returning sign-in and does not read the session.
 
 **`upgrade.onSignInRequired`.** Pass it when a page has no `PassflowFlow`. The provider calls it when the session ends, or when only a new sign-in can meet a [step-up](#step-up). Without it the provider opens the flow's sign-in page, and on a page without a flow it does not know the prefix and opens `/signin`.
@@ -661,6 +662,8 @@ For your own UI, `useTrustedDevices()` returns `data`, `refetch()`, `revoke(id)`
 
 The bank lock holds a sensitive change on the server until people sign it with security keys. Two pages let a signed-in user act on it. `BankLockRequestPage` shows one held change. `BankLockKeysPage` lists the user's bank-lock security keys, adds one and removes one.
 
+Each one draws the whole page, as the login screens do: the app's logo, the title, a centred card and "Powered by Passflow". Give it a route of its own and put no layout, `<main>` or `<h1>` around it. To show the same content inside a page of your own, use the views `BankLockKeysView` and `BankLockRequestView` with the hooks, [described below](#bank-lock-own-ui).
+
 Mount each at a route you choose, inside `PassflowProvider`, and pass the ids from your own route:
 
 ```tsx
@@ -670,7 +673,9 @@ import type { ReactNode } from 'react';
 
 // Your route, for example /locked-changes/:tenantId/:requestId
 const LockedChange = ({ tenantId, requestId }: { tenantId: string; requestId: string }) =>
-  useAuth().isSignedIn ? <BankLockRequestPage tenantId={tenantId} requestId={requestId} /> : null;
+  useAuth().isSignedIn ? (
+    <BankLockRequestPage tenantId={tenantId} requestId={requestId} keysHref='/security-keys' />
+  ) : null;
 
 // Your route, for example /security-keys
 const SecurityKeys = () => (useAuth().isSignedIn ? <BankLockKeysPage /> : null);
@@ -686,10 +691,10 @@ export const App = ({ children }: { children: ReactNode }) => (
 | --- | --- | --- | --- |
 | `BankLockRequestPage` | `tenantId` | `string` | The tenant the change belongs to. |
 | `BankLockRequestPage` | `requestId` | `string` | The held change to show. |
+| `BankLockRequestPage` | `keysHref` | `string?` | The address of your keys page. When the user signs without a bank-lock key, the page says "Add a bank-lock key first." and links there with **Add a bank-lock key**. Without it there is no link. |
+| `BankLockKeysPage` | `backHref` | `string?` | The address of the held change. The page then shows a **Back to the request** link, also when the keys could not be loaded. |
 
-`BankLockKeysPage` takes no props.
-
-**What the request page shows.** The state of the change in words, who asked for it, when it expires or runs, who signed, the change itself and its hash. The hash is always the string the server sent; the page computes and checks nothing. It offers up to three buttons, and only those the server's `viewer` field allows:
+**What the request page shows.** The state of the change in words, who asked for it, when it expires or runs, who signed, the change itself and its hash. A held invitation also has an **Invitation** row: who is invited and with which role, such as "new@example.com as admin". The hash is always the string the server sent; the page computes and checks nothing. It offers up to three buttons, and only those the server's `viewer` field allows:
 
 | Button | Shown when | What it does |
 | --- | --- | --- |
@@ -710,7 +715,7 @@ When no step-up can run in the app (outside a `PassflowProvider`, or in token-ex
 
 **Allowed origins.** The server accepts security-key ceremonies (signing, adding a key) only from the origins it allows. On any other origin the request page says "Approve on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`. The keys page says "Add the key on the Passflow page." and has no link, because the server gives no address for that page. It says the same when the server takes new keys only on the Passflow page (`error.banklock.key.hosted_only`).
 
-For your own UI, the views `BankLockRequestView` and `BankLockKeysView` take `{ state, title }`, with the state types `BankLockRequestViewState` and `BankLockKeysViewState`. The hooks give the data and actions:
+<a id="bank-lock-own-ui"></a>For your own UI, or to show the content inside a page of your own, the views `BankLockRequestView` and `BankLockKeysView` draw only the card. They take `{ state, title }`, with the state types `BankLockRequestViewState` and `BankLockKeysViewState`. The hooks give the data and actions. Your app writes the mapping from the hook's `phase` to the view's `state`, and every text in it, itself:
 
 ```tsx
 import { useBankLockKeys, useBankLockRequest } from '@passflow/react';
@@ -863,6 +868,8 @@ const Security = () =>
   useAuth().isSignedIn ? <PushEnrolment serviceWorkerUrl='/passflow-push-sw.js?approval=/web/push-approval' /> : null;
 ```
 
+`PushEnrolment` draws the whole page, as the login screens do: the app's logo, the title, a centred card and "Powered by Passflow". Give it a route of its own and put no layout, `<main>` or `<h1>` around it. To show the card inside a page of your own, such as account settings, use `PushEnrolmentView` with `usePushEnrolment` (see the end of this step).
+
 The worker registers with the browser's default scope, the folder it is served from: for `/passflow-push-sw.js` that is the root `/`. A browser keeps one worker per scope, so a root push worker replaces a worker your app already registers at the root, such as a PWA's. To keep both, give the push worker its own scope with `serviceWorkerScope`:
 
 ```tsx
@@ -891,7 +898,52 @@ A browser registered through one app approves the person's sign-ins for every ap
 
 **Turn off** turns approvals off on the server in this browser, for the signed-in person only. The browser keeps its push subscription, because another person may use it. It also keeps its device key and stays trusted. At the 10-browser limit, turning approvals off in one of the listed browsers lets this one turn on.
 
-For your own UI, `PushEnrolmentView` draws the same states from a typed `state` prop.
+For your own UI, or to show the card inside a page of your own, `PushEnrolmentView` draws only the card, from a typed `state` prop. `usePushEnrolment(serviceWorkerUrl, serviceWorkerScope?)` gives `status`, `turnOn()` and `turnOff(deviceId?)`. Your app maps `status` to `state` itself:
+
+```tsx
+import {
+  describeUserAgent,
+  PushEnrolmentView,
+  type PushEnrolmentViewState,
+  useAuth,
+  usePushEnrolment,
+  type UsePushEnrolmentReturn,
+} from '@passflow/react';
+
+const viewState = ({ status, turnOn, turnOff }: UsePushEnrolmentReturn): PushEnrolmentViewState => {
+  switch (status.kind) {
+    case 'idle':
+      return { ...status, onTurnOn: turnOn };
+    case 'permission-denied':
+      return { ...status, onRetry: turnOn };
+    case 'step-up':
+      return { ...status, onConfirm: turnOn };
+    case 'enrolled':
+      return { ...status, onTurnOnAgain: turnOn, onTurnOff: () => turnOff() };
+    case 'device-limit':
+      return {
+        ...status,
+        browsers: status.browsers.map((device) => ({
+          id: device.id,
+          ...describeUserAgent(device.user_agent),
+          lastSeen: `Last seen ${new Date(device.last_used_at ?? device.created_at).toLocaleDateString()}`,
+        })),
+        onTurnOff: turnOff,
+      };
+    case 'error':
+      return { kind: 'error', message: status.message, onRetry: status.canRetry ? turnOn : undefined };
+    default:
+      return status; // checking, unsupported, unavailable, working
+  }
+};
+
+const ApprovalsCard = () => (
+  <PushEnrolmentView state={viewState(usePushEnrolment('/passflow-push-sw.js?approval=/web/push-approval'))} />
+);
+
+// Inside your own page
+export const SignInApprovals = () => (useAuth().isSignedIn ? <ApprovalsCard /> : null);
+```
 
 **4. The approval page**
 

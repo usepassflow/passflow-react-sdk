@@ -27,6 +27,7 @@ const harness = vi.hoisted(() => ({
   },
 }));
 vi.mock('@/hooks/use-passflow', () => ({ usePassflow: () => harness.pf }));
+vi.mock('@/hooks/use-app-settings', () => ({ useAppSettings: () => ({ appSettings: {} }) }));
 vi.mock('@/hooks/use-upgrade', () => ({ useUpgrade: () => ({ elevate: harness.elevate }) }));
 vi.mock('@/components/ui/push-enrolment', async (original) => ({
   ...(await original<typeof import('@/components/ui/push-enrolment')>()),

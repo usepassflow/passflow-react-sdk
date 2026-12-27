@@ -1,8 +1,11 @@
 import type { FC } from 'react';
 import { PushEnrolmentView, type PushEnrolmentViewState } from '@/components/ui';
+import { withHydration } from '@/hocs/with-hydration';
 import { type PushEnrolmentStatus, usePushEnrolment } from '@/hooks/use-push-enrolment';
+import { pushEnrolmentMessages } from '@/push/messages/enrolment';
 import { describeUserAgent } from '@/utils/describe-user-agent';
 import { lastSeenLabel } from '@/utils/last-seen';
+import { PageFrame, useSettingsSettled } from '../page-frame';
 
 export type PushEnrolmentProps = {
   /**
@@ -59,10 +62,30 @@ const viewStateOf = (
   }
 };
 
+const Enrolment: FC<PushEnrolmentProps> = ({ serviceWorkerUrl, serviceWorkerScope, testId }) => {
+  const { status, turnOn, turnOff } = usePushEnrolment(serviceWorkerUrl, serviceWorkerScope);
+  return (
+    <PageFrame title={pushEnrolmentMessages.heading}>
+      <PushEnrolmentView state={viewStateOf(status, turnOn, turnOff)} testId={testId} framed />
+    </PageFrame>
+  );
+};
+
+const PushEnrolmentScreen: FC<PushEnrolmentProps> = (props) =>
+  useSettingsSettled() ? (
+    <Enrolment {...props} />
+  ) : (
+    <PageFrame title={pushEnrolmentMessages.heading}>
+      <PushEnrolmentView state={{ kind: 'checking' }} testId={props.testId} framed />
+    </PageFrame>
+  );
+
 /**
  * Lets a signed-in user turn sign-in approvals on or off in this browser: later sign-ins can be approved here by typing
  * the number the sign-in screen shows. When approvals are on in as many browsers as allowed, it lists them so the user
  * can turn them off in one.
+ *
+ * It draws the whole page. To show the card inside a page of your own, use `PushEnrolmentView` with `usePushEnrolment`.
  *
  * Needs:
  * - a signed-in user;
@@ -75,7 +98,4 @@ const viewStateOf = (
  *   or serve `PASSFLOW_PUSH_SERVICE_WORKER` from a route. It registers with `serviceWorkerScope`, or by default with
  *   the folder the worker is served from. See "Sign-in approvals (push)" in the README.
  */
-export const PushEnrolment: FC<PushEnrolmentProps> = ({ serviceWorkerUrl, serviceWorkerScope, testId }) => {
-  const { status, turnOn, turnOff } = usePushEnrolment(serviceWorkerUrl, serviceWorkerScope);
-  return <PushEnrolmentView state={viewStateOf(status, turnOn, turnOff)} testId={testId} />;
-};
+export const PushEnrolment = withHydration(PushEnrolmentScreen);

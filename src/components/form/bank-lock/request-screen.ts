@@ -2,10 +2,12 @@ import type { BankLockRequest, BankLockState } from '@passflow/core';
 import type { BankLockDetailRow, BankLockRequestViewState } from '@/components/ui';
 import type { BankLockRequestPhase } from '@/hooks/use-bank-lock-request';
 import {
+  BANK_LOCK_NO_KEY_ERROR_ID,
   bankLockActionLabel,
   bankLockActorLabel,
   bankLockCancelledLabel,
   bankLockFailureMessage,
+  bankLockInvitationLabel,
   bankLockLoadingMessage,
   bankLockRequestLoadFailure,
   bankLockRequestTitle,
@@ -26,6 +28,8 @@ export type BankLockRequestScreenInput = {
   userId: string | undefined;
   /** True between pressing Sign and the sign start's answer. */
   signStarting: boolean;
+  /** Where the user adds a bank-lock key; without it the refusal for a missing key has no link. */
+  keysHref?: string;
   /** Formats one of the request's RFC 3339 times for reading. */
   formatTime: (time: string) => string;
   onReload: () => void;
@@ -80,6 +84,7 @@ const rowsOf = (request: BankLockRequest, formatTime: (time: string) => string):
   [
     { label: words.rows.tenant, value: request.tenant_id },
     { label: words.rows.askedBy, value: bankLockActorLabel(request.requested_by) },
+    { label: words.rows.invitation, value: bankLockInvitationLabel(request) },
     ...(STATE_ROWS[request.state] ?? []).map((key) => ({
       label: words.rows[key],
       value: rowValue(key, request, formatTime),
@@ -117,6 +122,7 @@ export const bankLockRequestScreen = (input: BankLockRequestScreenInput): BankLo
   switch (phase.kind) {
     case 'ready': {
       const { viewer } = request;
+      const needsKey = phase.failure?.kind === 'error' && phase.failure.id === BANK_LOCK_NO_KEY_ERROR_ID;
       return {
         kind: 'request',
         status: bankLockStateLabel(request.state),
@@ -128,6 +134,7 @@ export const bankLockRequestScreen = (input: BankLockRequestScreenInput): BankLo
         hash: { label: words.hashLabel, value: request.payload_hash },
         note: phase.done ? NOTES[phase.done] : null,
         error: phase.failure ? bankLockFailureMessage(phase.failure) : null,
+        link: needsKey && input.keysHref ? { label: words.addKeyLabel, href: input.keysHref } : undefined,
         sign: viewer?.can_sign ? { label: words.signLabel, onClick: input.onSign, busy: input.signStarting } : undefined,
         veto: viewer?.can_veto ? { label: words.vetoLabel, onClick: () => input.onAsk('veto') } : undefined,
         withdraw: viewer?.can_cancel
