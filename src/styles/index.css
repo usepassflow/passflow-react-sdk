@@ -922,6 +922,8 @@ body {
 }
 
 .passflow-dialog-title {
+  /* An app's own h2 colour is made for its page, not for the dialog. */
+  color: inherit;
   font-size: var(--passflow-h2);
   font-weight: var(--passflow-semibold);
   line-height: 1;

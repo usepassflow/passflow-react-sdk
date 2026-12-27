@@ -50,6 +50,14 @@ test('a dialog opens above the cover', async ({ page }) => {
   expect(await isOnTop(page, '.passflow-dialog-content')).toBe(true);
 });
 
+test("the dialog's title keeps the dialog's colour over the app's own headings", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openStory(page, 'under-dialog');
+  const dialog = page.getByRole('dialog', { name: 'Extra verification required' });
+  const colour = await dialog.evaluate((element) => getComputedStyle(element).color);
+  await expect(dialog.getByRole('heading', { name: 'Extra verification required' })).toHaveCSS('color', colour);
+});
+
 test('a screen taller than the window scrolls inside the cover', async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 260 });
   await openStory(page, 'sign-in-screen');
