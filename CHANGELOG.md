@@ -10,6 +10,8 @@ Needs the same `@passflow/core` and server as 0.65.0.
 
 - **`useBankLockRequest` drops an answer that belongs to another change.** When `tenantId` or `requestId` changed while a signature, a veto or a withdrawal was running, its late answer showed on the new change, with the other change's data and buttons. A step-up that was open for the old change now sends nothing once it ends. A component that uses the hook no longer needs a `key` made of both ids.
 - **`usePushApproval` drops an answer that belongs to another request.** When `challengeId` changed, or the request was read again, while an approval or a refusal was running, its result showed as the state of the request on screen.
+- **The page that approves a sign-in from an emailed link starts afresh when the link's request changes.** Before, the details of the first request could stay on screen while a click answered the second.
+- **`UserRecovery` and `useUserRecovery` start afresh when `userId` changes.** Before, one user's one-time code, confirmation, result or error stayed on the next user's card.
 - **The logo's alt text names your application on every screen.** The screens for a forgotten password, the emailed or texted code, the sent link and the passkeys said "Service logo" also when the application has a name in Login Appearance.
 - **An application name of only spaces counts as no name on the consent page and on the button "Return to the service".**
 - **A long application name without spaces stays inside the card of the closed sign-up page.** Before, it ran out of the card on a phone.

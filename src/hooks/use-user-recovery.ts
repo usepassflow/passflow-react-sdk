@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   USER_RECOVERY_STEP_UP_REQUIRED_ERROR_ID,
   type UserRecoveryBypassCode,
@@ -7,6 +7,7 @@ import {
   UserRecoveryError,
   type UserRecoveryResetLink,
 } from '@/utils/user-recovery-client';
+import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { useUpgrade } from './use-upgrade';
 
 export type UserRecoveryAction = 'reset_link' | 'clear' | 'bypass_code';
@@ -51,9 +52,24 @@ export type UseUserRecoveryResult = {
 const isStepUpRequired = (error: unknown): boolean =>
   error instanceof UserRecoveryError && error.status === 403 && error.id === USER_RECOVERY_STEP_UP_REQUIRED_ERROR_ID;
 
+/**
+ * Runs the recovery actions of one user, each after a confirmation.
+ *
+ * `userId` can change at any time: the phase goes back to `idle`. An action started for the old user then shows nothing on
+ * the new one, and a step-up it opened sends nothing once it settles.
+ */
 export const useUserRecovery = ({ userId, client, appId, onStepUpRequired }: UseUserRecoveryProps): UseUserRecoveryResult => {
   const [phase, setPhase] = useState<UserRecoveryPhase>({ kind: 'idle' });
   const { enabled: upgradeEnabled, elevate } = useUpgrade();
+
+  // A new object when the user changes, so an action that holds another one is over.
+  const user = useMemo(() => ({ userId }), [userId]);
+  const shown = useRef(user);
+
+  useIsomorphicLayoutEffect(() => {
+    shown.current = user;
+    setPhase({ kind: 'idle' });
+  }, [user]);
 
   const run = useCallback(
     async (action: UserRecoveryAction): Promise<UserRecoveryPhase> => {
@@ -80,13 +96,18 @@ export const useUserRecovery = ({ userId, client, appId, onStepUpRequired }: Use
 
   const execute = useCallback(
     async (action: UserRecoveryAction) => {
-      setPhase({ kind: 'working', action });
+      const show = (next: UserRecoveryPhase) => {
+        if (shown.current === user) setPhase(next);
+      };
+
+      show({ kind: 'working', action });
       try {
-        setPhase(await run(action));
+        show(await run(action));
         return;
       } catch (error) {
+        if (shown.current !== user) return;
         if (!isStepUpRequired(error)) {
-          setPhase({ kind: 'failed', action, error });
+          show({ kind: 'failed', action, error });
           return;
         }
       }
@@ -97,18 +118,19 @@ export const useUserRecovery = ({ userId, client, appId, onStepUpRequired }: Use
       } catch {
         elevated = false;
       }
+      if (shown.current !== user) return;
       if (!elevated) {
-        setPhase({ kind: 'step_up', action });
+        show({ kind: 'step_up', action });
         return;
       }
 
       try {
-        setPhase(await run(action));
+        show(await run(action));
       } catch (error) {
-        setPhase(isStepUpRequired(error) ? { kind: 'step_up', action } : { kind: 'failed', action, error });
+        show(isStepUpRequired(error) ? { kind: 'step_up', action } : { kind: 'failed', action, error });
       }
     },
-    [run, stepUp],
+    [run, stepUp, user],
   );
 
   const ask = useCallback((action: UserRecoveryAction) => setPhase({ kind: 'confirm', action }), []);
