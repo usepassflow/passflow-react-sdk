@@ -35,6 +35,10 @@ import {
   ResetPassword,
   SignIn,
   SignUp,
+  TenantMembers,
+  TenantMembersPage,
+  type TenantMembersProps,
+  type TenantMembersViewState,
   type Tokens,
   TwoFactorSetupFlow,
   TwoFactorSetupMagicLinkFlow,
@@ -45,6 +49,8 @@ import {
   useMembership,
   type UserMembership,
   usePassflowStore,
+  type UseTenantMembersResult,
+  useTenantMembers,
   useUser,
   VerifyChallengeOTP,
 } from '@passflow/react';
@@ -91,6 +97,10 @@ export type Canaries = [
   ExpectFalse<IsAny<BankLockFailure>>,
   ExpectFalse<IsAny<UseBankLockRequestResult>>,
   ExpectFalse<IsAny<UseBankLockRequestResult['phase']>>,
+  ExpectFalse<IsAny<typeof TenantMembersPage>>,
+  ExpectFalse<IsAny<TenantMembersProps>>,
+  ExpectFalse<IsAny<TenantMembersViewState>>,
+  ExpectFalse<IsAny<UseTenantMembersResult['phase']>>,
 ];
 
 const flowProps: PassflowProps = { pathPrefix: '/web', routerType: 'memory' };
@@ -161,6 +171,10 @@ export function App(): ReactElement {
       <BankLockRequestPage tenantId='tenant-1' />
       <BankLockKeysPage />
       <BankLockKeysPage backHref='/locked-changes/request-1' />
+      <TenantMembersPage tenantId='tenant-1' />
+      <TenantMembers tenantId='tenant-1' title='Acme' invitationUrl='https://app.example.com/invitation' />
+      {/* @ts-expect-error tenantId is required */}
+      <TenantMembers />
     </PassflowProvider>
   );
 }
@@ -262,6 +276,14 @@ export const bankLockPhaseKind = (result: UseBankLockRequestResult): string => {
   const notANumber: number = result.phase.kind;
   void notANumber;
   return result.phase.kind;
+};
+
+// Each action of the members hook answers through its phase.
+export const useMembersPhase = (tenantId: string): UseTenantMembersResult['phase']['kind'] => {
+  const { phase, invite } = useTenantMembers(tenantId);
+  // @ts-expect-error the email is a string, empty for a link
+  void invite(undefined);
+  return phase.kind;
 };
 
 // The SDK's own mapping from a hook to its view, for a view inside an app's own page.

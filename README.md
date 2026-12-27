@@ -24,6 +24,7 @@ This is a SDK for react application.
     - [Preferred two-factor method](#preferred-two-factor-method)
     - [Trusted devices](#trusted-devices)
     - [Bank lock](#bank-lock)
+    - [Tenant members](#tenant-members)
     - [User recovery (admin consoles only)](#user-recovery-admin-consoles-only)
     - [What the two-factor screens show at sign-in](#what-the-two-factor-screens-show-at-sign-in)
     - [Step-up](#step-up)
@@ -808,6 +809,44 @@ export const LockedChangeCard = (props: LockedChangeProps) =>
 ```
 
 For a card of your own design, read the hook's `phase` yourself. Its `failure` has the type `BankLockFailure`.
+
+### Tenant members
+
+`TenantMembersPage` lets a signed-in owner or admin manage the people in one tenant: see the members and their roles, invite someone by email or with a link, change a role, remove a member, and resend, copy or cancel an open invitation. The server decides who may do this. Anyone else sees "You can't manage the members here."
+
+It draws the whole page: the app's logo, the title, a centred card and "Powered by Passflow". Give it a route of its own, inside `PassflowProvider`, and put no layout around it:
+
+```tsx
+import { TenantMembersPage } from '@passflow/react';
+
+export const MembersRoute = ({ tenantId }: { tenantId: string }) => <TenantMembersPage tenantId={tenantId} />;
+```
+
+`TenantMembers` is the same content without the frame, for a page of your own. Several can stand on one page:
+
+```tsx
+import { TenantMembers } from '@passflow/react';
+
+export const TeamSettings = ({ tenantId }: { tenantId: string }) => <TenantMembers tenantId={tenantId} />;
+```
+
+Both take the same props:
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tenantId` | `string` | required | The tenant whose members are shown. |
+| `title` | `string?` | `"Members"` | The heading. With several on one page, give each its own. |
+| `invitationUrl` | `string?` | see below | The full address of your app's invitation page, without a query. A copied link opens it with `?invite_token=`. |
+
+**The copied link.** Without `invitationUrl`, a copied link opens the provider's own `<pathPrefix>/invitation` screen when the provider shows the sign-in screens (`signInRequired`). Otherwise it is the link the server gives.
+
+**The emailed link.** An emailed invitation opens the address the server is set to: the hosted login page, or the app's **Invitation URL** in the admin panel. Neither prop changes it.
+
+**Roles.** A new role replaces all roles the member has in the tenant's root group, and signs the member out. Only an owner can act on an owner or give that role.
+
+**Limits.** Groups are not managed here: a member who is only in other groups is listed and can be removed. The first 100 open invitations are shown. When the tenant has a [bank lock](#bank-lock), a change can wait for approval, and the page says so.
+
+For your own UI, `useTenantMembers(tenantId)` returns `tenant`, `invitations`, `phase` and the actions `reload`, `invite`, `resend`, `getLink`, `askChangeRole`, `changeRole`, `askRemove`, `askCancel`, `confirm` and `back`. An action's result is in `phase`: `done` when it worked, `failure` with the server's text when it did not. `TenantMembersView` draws the card from a typed `state`.
 
 ### User recovery (admin consoles only)
 
