@@ -85,11 +85,20 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
   }
 
   useEffect(() => {
+    let latest: boolean;
+    const read = () => {
+      latest = passflow.isAuthenticated();
+      setIsSignedIn(latest);
+    };
     // The session may have changed between the first render and this subscription.
-    setIsSignedIn(passflow.isAuthenticated());
+    read();
+    // React 18 renders a move of the address before a change made outside an event: a sign-in that then opens a page
+    // would show it signed out, and the page could send the user back. Set in this event, both render together.
+    const onMove = () => setIsSignedIn(latest);
+    window.addEventListener('popstate', onMove);
     const subscriber: PassflowSubscriber = {
       onAuthChange: (eventType, payload) => {
-        setIsSignedIn(passflow.isAuthenticated());
+        read();
         if (eventType === PassflowEvent.SessionExpired) {
           const reason = (payload as { reason?: SessionExpiredReason })?.reason ?? 'refresh_failed';
           setIsSessionExpired(true);
@@ -118,6 +127,7 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
     ]);
 
     return () => {
+      window.removeEventListener('popstate', onMove);
       passflow.unsubscribe(subscriber);
     };
   }, [passflow, onSessionExpired]);
