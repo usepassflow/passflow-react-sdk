@@ -1,15 +1,10 @@
-import type { LoginWebAppTheme } from '@passflow/core';
 import { useContext } from 'react';
 import type { LoginScreenChrome } from '@/components/ui/login-screen';
 import { PassflowContext } from '@/context';
+import { isDarkTheme } from '@/utils/login-theme';
 import { logoAlt } from '@/utils/logo-alt';
 
 export type LoginAppChrome = Pick<LoginScreenChrome, 'customCss' | 'customLogo' | 'customLogoAlt' | 'removeBranding'>;
-
-const isDark = ({ color_scheme }: LoginWebAppTheme): boolean => {
-  if (color_scheme === 'dark' || color_scheme === 'light') return color_scheme === 'dark';
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-};
 
 /**
  * The app's logo, custom CSS and branding choice for a login screen's chrome, from the settings the provider already
@@ -23,7 +18,7 @@ export const useLoginChrome = (): LoginAppChrome => {
   if (!appSettings) return {};
 
   const theme = appSettings.login_app_theme;
-  const style = theme && (isDark(theme) ? theme.dark_style : theme.light_style);
+  const style = theme && (isDarkTheme(theme) ? theme.dark_style : theme.light_style);
   return {
     customCss: style?.custom_css,
     customLogo: style?.logo_url,
