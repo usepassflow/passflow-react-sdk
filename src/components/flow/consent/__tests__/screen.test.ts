@@ -174,7 +174,7 @@ describe('getConsentLoginScreenProps', () => {
       ...info,
       requested_scopes: ['mcp', 'notes:read', 'email', 'openid', 'offline_access'],
       scope_metadata: [
-        { scope: 'openid', label: 'Confirm who you are', description: "Lets the app know it's you", required: true },
+        { scope: 'openid', label: 'Confirm who you are', description: "Lets the service know it's you", required: true },
         { scope: 'offline_access', label: 'Stay connected', description: '', required: true },
         { scope: 'email', label: 'See your email address', description: '', required: false },
       ],

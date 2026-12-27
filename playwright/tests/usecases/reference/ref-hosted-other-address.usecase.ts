@@ -6,7 +6,7 @@ usecase({
   title: 'Hosted login opened at another address',
   family: 'reference',
   description:
-    'A hosted page is opened at another address than general.host. Up to v0.193.1 it shows "This page has another address" and a button to the right one, as the server test checks. The direct redirect is not released yet. This needs a real server, so it does not run here.',
+    'A hosted page opened at another address than general.host goes at once to the same page on the right one, since v0.195.1. Before, it had a screen with a button. A tab sent on less than 10 seconds ago shows an error, not a second redirect. Needs a real server: not run here.',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#this-page-has-another-address',
   config: {
     server: { general: { host: 'https://<login-host>' } },

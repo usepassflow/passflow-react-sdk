@@ -59,7 +59,7 @@ describe('bank-lock keys screen mapping', () => {
     ['added', 'Key added.'],
     ['removed', 'Key removed.'],
   ] as const)('REQ-9 maps %s to the success note under the list', (done, note) => {
-    expect(screen({ phase: { kind: 'ready', done } })).toMatchObject({ kind: 'keys', note });
+    expect(screen({ phase: { kind: 'ready', done } })).toMatchObject({ kind: 'keys', note, added: done === 'added' });
   });
 
   it('links back to the held change only when the address is given', () => {

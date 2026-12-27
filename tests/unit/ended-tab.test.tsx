@@ -418,6 +418,7 @@ const otherKinds = {
     'dialogOutcomeFromError',
     'formatBankLockTime',
     'readAssuranceBar',
+    'setupErrorMessage',
     'toDialogFactors',
     'toDialogState',
     'upgradeCodeNoticeText',

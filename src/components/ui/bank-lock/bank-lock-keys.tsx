@@ -1,4 +1,4 @@
-import { type FC, type FormEvent, useId, useState } from 'react';
+import { type FC, type FormEvent, useEffect, useId, useState } from 'react';
 import { cn } from '@/utils';
 import { Button } from '../button';
 import { FieldText } from '../fields';
@@ -13,9 +13,8 @@ export type { BankLockKeyRow, BankLockKeysViewProps, BankLockKeysViewState } fro
 
 type KeysState = Extract<BankLockKeysViewState, { kind: 'keys' }>;
 
-const Keys: FC<{ state: KeysState }> = ({ state }) => {
+const Keys: FC<{ state: KeysState; name: string; onNameChange: (name: string) => void }> = ({ state, name, onNameChange }) => {
   const nameId = useId();
-  const [name, setName] = useState('');
 
   const add = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -51,7 +50,7 @@ const Keys: FC<{ state: KeysState }> = ({ state }) => {
           <label htmlFor={nameId} className='passflow-field-label'>
             {state.nameLabel}
           </label>
-          <FieldText id={nameId} autoComplete='off' value={name} onChange={(event) => setName(event.target.value)} />
+          <FieldText id={nameId} autoComplete='off' value={name} onChange={(event) => onNameChange(event.target.value)} />
         </div>
         <LoginActionStack>
           <Button size='big' variant='primary' type='submit'>
@@ -71,19 +70,32 @@ const Keys: FC<{ state: KeysState }> = ({ state }) => {
  *
  * The view asks for no confirmation by itself: `onRemove` reports the key, and
  * the caller shows the `confirm` state before it removes it. The name field's
- * text lives here and reaches the caller in `onAdd`.
+ * text lives here and reaches the caller in `onAdd`. It stays through every
+ * state until `added` says that a key was added.
  *
  * It draws one typed state and owns no copy and no data. In an app's own page,
  * `bankLockKeysScreen` makes `state` from what `useBankLockKeys` returns.
  */
-export const BankLockKeysView: FC<BankLockKeysViewProps> = ({ state, title, framed = false, testId = 'bank-lock-keys' }) => (
-  <section
-    className={cn('passflow-bank-lock', { 'passflow-form-container passflow-bank-lock--framed': framed })}
-    data-testid={testId}
-    data-state={state.kind}
-    aria-label={title}
-  >
-    {framed ? null : <h2 className='passflow-bank-lock__title'>{title}</h2>}
-    {state.kind === 'keys' ? <Keys state={state} /> : <BankLockSharedState state={state} />}
-  </section>
-);
+export const BankLockKeysView: FC<BankLockKeysViewProps> = ({ state, title, framed = false, testId = 'bank-lock-keys' }) => {
+  const [name, setName] = useState('');
+  const added = state.kind === 'keys' && state.added;
+  useEffect(() => {
+    if (added) setName('');
+  }, [added]);
+
+  return (
+    <section
+      className={cn('passflow-bank-lock', { 'passflow-form-container passflow-bank-lock--framed': framed })}
+      data-testid={testId}
+      data-state={state.kind}
+      aria-label={title}
+    >
+      {framed ? null : <h2 className='passflow-bank-lock__title'>{title}</h2>}
+      {state.kind === 'keys' ? (
+        <Keys state={state} name={name} onNameChange={setName} />
+      ) : (
+        <BankLockSharedState state={state} />
+      )}
+    </section>
+  );
+};

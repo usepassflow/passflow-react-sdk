@@ -116,6 +116,8 @@ export type BankLockKeysViewState =
       addLabel: string;
       /** The result of the last action, e.g. `Key added.` */
       note?: string | null;
+      /** The last action added a key: the name field is emptied. Until then it keeps its text. */
+      added?: boolean;
       error?: string | null;
       /** Shown last, e.g. back to the held change. */
       link?: BankLockViewLink;

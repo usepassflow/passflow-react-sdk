@@ -100,7 +100,13 @@ const warnings: LoginConsentState['warnings'] = [
 
 /** What a current server lists below the resources for an MCP request. */
 const mcpScopes: LoginConsentScope[] = [
-  { scope: 'openid', label: 'Confirm who you are', description: "Lets the app know it's you", required: true, granted: true },
+  {
+    scope: 'openid',
+    label: 'Confirm who you are',
+    description: "Lets the service know it's you",
+    required: true,
+    granted: true,
+  },
   {
     scope: 'offline_access',
     label: 'Stay connected',

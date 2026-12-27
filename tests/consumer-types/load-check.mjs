@@ -38,6 +38,7 @@ for (const name of [
   'bankLockRequestScreen',
   'bankLockRequestScreenTitle',
   'formatBankLockTime',
+  'setupErrorMessage',
 ]) {
   if (cjs[name] == null) fail(`require: ${name} missing`);
   if (esm[name] == null) fail(`import: ${name} missing`);
