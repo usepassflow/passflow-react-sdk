@@ -19,7 +19,7 @@ usecase({
   family: 'federated',
   description:
     'An app shows the sign-in form on its own page and sets `federatedSignInMode` to `redirect`, so Google never opens the account picker of the browser. Google sends the user back to that page, which then shows who is signed in.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#turn-it-off',
+  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#choose-what-a-click-does',
   config: {
     app: {
       auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }],
