@@ -1,0 +1,180 @@
+/*
+ * The card surface, the form's fields, the rows and the invitation link. The actions are `Button`, the messages
+ * `LoginAlert`, the fields those of the library; loading, a failed read and the confirmations are drawn as on the
+ * bank-lock cards. The 1px row divider is the hairline every other divider in this library uses.
+ */
+
+/* As wide as its place: narrow in a column, wide on a page. */
+.passflow-tenant-members {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--passflow-spacing-5);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--passflow-spacing-4);
+  border-radius: var(--passflow-radius);
+  background-color: var(--passflow-card-color);
+  color: var(--passflow-text-color);
+  font-family: var(--passflow-font-family);
+}
+
+/* It takes focus after a question is answered, from script only. It is no control, so it shows no ring. */
+.passflow-tenant-members:focus {
+  outline: none;
+}
+
+/* On a page of its own the card looks as every login card: `passflow-form-container` draws the shadow. */
+.passflow-tenant-members--framed {
+  max-width: var(--passflow-surface-width);
+  padding: var(--passflow-spacing-6);
+}
+
+.passflow-tenant-members__title {
+  margin: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-h2);
+  font-weight: var(--passflow-bold);
+  text-align: center;
+}
+
+.passflow-tenant-members__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-3);
+  width: 100%;
+}
+
+/* Nothing to tell: the empty box must not double the gap. */
+.passflow-tenant-members__part:empty {
+  display: none;
+}
+
+.passflow-tenant-members__subtitle,
+.passflow-tenant-members__name {
+  margin: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-body-1);
+  font-weight: var(--passflow-semibold);
+  overflow-wrap: anywhere;
+}
+
+.passflow-tenant-members__text {
+  margin: 0;
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-body-2);
+  line-height: 1.5;
+}
+
+.passflow-tenant-members__detail {
+  margin: 0;
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-body-2);
+  overflow-wrap: anywhere;
+}
+
+/* Side by side where both fit, else one under the other. */
+.passflow-tenant-members__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--passflow-spacing-3);
+}
+
+.passflow-tenant-members__field {
+  display: flex;
+  flex: 1 1 calc(var(--passflow-surface-width) / 2);
+  flex-direction: column;
+  gap: var(--passflow-spacing-1);
+  min-width: 0;
+}
+
+/* In the column of the role choice the width above would be a height. */
+.passflow-tenant-members__part > .passflow-tenant-members__field {
+  flex: none;
+}
+
+.passflow-tenant-members__list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The actions stand to the right of the name where both fit, else under it. */
+.passflow-tenant-members__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--passflow-spacing-2) var(--passflow-spacing-4);
+  padding: var(--passflow-spacing-3) 0;
+}
+
+.passflow-tenant-members__row + .passflow-tenant-members__row {
+  border-top: 1px solid var(--passflow-divider-color);
+}
+
+.passflow-tenant-members__who {
+  display: flex;
+  flex: 1 1 calc(var(--passflow-surface-width) / 2);
+  flex-direction: column;
+  gap: var(--passflow-spacing-1);
+  min-width: 0;
+}
+
+/* On the narrow card some actions would fit and others not: all go under the name. */
+.passflow-tenant-members--framed .passflow-tenant-members__who {
+  flex-basis: 100%;
+}
+
+.passflow-tenant-members__actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--passflow-spacing-4);
+  font-size: var(--passflow-body-2);
+  white-space: nowrap;
+}
+
+/* As high as the least target size. */
+.passflow-tenant-members__actions .passflow-button--link {
+  display: inline-flex;
+  min-height: var(--passflow-spacing-6);
+}
+
+.passflow-tenant-members__link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--passflow-spacing-2);
+  width: 100%;
+}
+
+/* The whole address shows, and one click selects it for a copy by hand. */
+.passflow-tenant-members__url {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--passflow-spacing-3);
+  border-radius: var(--passflow-radius);
+  background-color: var(--passflow-input-background-color);
+  color: var(--passflow-text-color);
+  font-family: var(--passflow-font-family-mono);
+  font-size: var(--passflow-caption);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.passflow-tenant-members__copy-status {
+  min-height: calc(var(--passflow-caption) * 1.5);
+  margin: 0;
+  color: var(--passflow-secondary-text-color);
+  font-size: var(--passflow-caption);
+  line-height: 1.5;
+}
+
+.passflow-tenant-members__copy-status[data-tone="error"] {
+  color: var(--passflow-warning);
+}
