@@ -2,6 +2,43 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.67.0] - 2026-12-27
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Breaking
+
+- **`PassflowProvider` asks for the sign-in by itself.** Its children show only to a signed-in user. Everybody else gets the sign-in screens over the whole window, and then the page they asked for, with its query and fragment. After a sign-out, or when the session runs out, the sign-in shows again. To keep the behaviour of 0.66, set `signInRequired={false}`. The README section "Sign-in required" has the details. What to do:
+  - **An app that wants this** can remove its sign-in routes, its route guards and the code that opens a login page after `logout()`.
+  - **An app that keeps its own sign-in** sets `signInRequired={false}`: one that mounts `PassflowFlow`, or `SignIn`, `SignUp` and the other forms on routes of its own, or that starts the sign-in with `LoginButton` on a page for signed-out users. So does an app that mounts the device, consent or sign-out pages.
+  - **An app with pages for everybody** sets `signInRequired={false}`, or puts the provider only around the part that needs a sign-in. So does an app whose pages the server renders, for example with Next.js: with the default, the server sends no HTML of the app.
+  - **An app that keeps its session on its own server** (`tokenExchange`) sets `signInRequired={false}`.
+  - **An app that gets its tokens in cookies** can use the default. When its cookies have expired, the app shows for a moment before the sign-in, because only the server knows that they have.
+  - With `hostedSession` nothing changes: the sign-in is never asked for there.
+- **The provider takes over the addresses of its sign-in screens:** `/signin`, `/signup`, `/verify-challenge-otp`, `/verify-challenge-magic-link`, `/forgot-password`, `/forgot-password/success`, `/password/reset`, `/invitation`, `/two-factor-verify`, `/two-factor-setup`, `/two-factor-setup-magic-link/:token` and `/push-approval`. If your app uses one of them itself, move the screens with `pathPrefix`, such as `pathPrefix="/auth"` for `/auth/signin`. Your server must answer these addresses with the app's page. An app with a hash router sets `signInRequired={false}`.
+- **`${origin}/`, with its slash, must be one of the app's redirect URLs.** Social and hosted sign-in, emailed codes and links, and password reset come back there. If they come back to another page, set `redirectUrl` and register its full address. An app served under a path sets both, such as `pathPrefix="/app" redirectUrl="/app/"`.
+
+### Added
+
+- **`PassflowProvider` takes five props for the sign-in it asks for.** The last four have an effect only while `signInRequired` is on.
+  - `signInRequired`, default `true`.
+  - `signInPage`, `"in-app"` (default) or `"hosted"`. With `"hosted"` a signed-out user goes to Passflow's own sign-in page and comes back. That page needs `https` or localhost, and does not work for an app that gets its tokens in cookies or has a client secret. An invitation is still accepted in the app.
+  - `redirectUrl`, default `/`: the page of your app where a sign-in outside it comes back, and where a user who asked for no page ends.
+  - `pathPrefix`, default none: where the sign-in screens are.
+  - `relyingPartyId`, default the page's host name: the domain passkeys belong to, for ones registered for a parent domain.
+- **`TenantMembersPage` lets an owner or admin manage the people in one tenant.** They see the members and their roles, invite someone by email or with a link, change a role, remove a member, and resend, copy or cancel an open invitation. Anyone else sees that they can't manage the members. The page draws the whole window, so give it a route of its own. `TenantMembers` is the same content for a page of yours. Both take `tenantId`, `title` (default "Members") and `invitationUrl`, the address a copied invitation link opens. By default the link opens the provider's own invitation screen, or with `signInRequired={false}` it is the server's link.
+- **`useTenantMembers(tenantId)` and `TenantMembersView` are for your own members page.** The hook reads the lists and runs the actions, and the view draws the card from a typed `state`. Their types are exported too.
+- **The components `FieldSelect` and `WindowCover` are exported:** a select field that looks like the other fields, and the surface over the whole window that the provider uses.
+- **`LoginAlert` takes `align`** (`"center"` by default, or `"start"`) **and `standing`** (default `false`), which keeps an empty `info` status in the page so that screen readers announce a text that arrives later.
+
+### Changed
+
+- **`redirectUrl` replaces `successAuthRedirect`** on `PassflowFlow`, `SignIn`, `SignUp`, `ResetPassword`, `VerifyChallengeOTP`, `InvitationJoin`, `TwoFactorVerifyFlow` and `TwoFactorSetupFlow`. The old name still works and is deprecated. When both are given, `redirectUrl` wins.
+- **A step-up that needs a new sign-in uses the sign-in the provider asks for,** and then opens the same page again. `upgrade.onSignInRequired` still wins. With `signInRequired={false}` nothing changes.
+- **"Sign in again", after a hosted sign-in that failed, shows "Taking you to sign-in" with a busy button while the browser leaves,** also with `signInRequired={false}`. Before, the screen stayed as it was. If the user stops the browser on the way, the page needs a reload.
+- **The title of the step-up dialog has the dialog's text colour.** Before, it took the colour an app gives its own `h2`, and could be close to white on the white dialog.
+- **Titles of the login screens keep their letter spacing in an app that sets one for its own `h1` or `h2`.**
+
 ## [0.66.3] - 2026-12-27
 
 Needs the same `@passflow/core` and server as 0.65.0.
