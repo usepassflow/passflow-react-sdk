@@ -112,7 +112,10 @@ export const usePushApproval = (challengeId: string | null): UsePushApprovalRetu
     if (!challengeId || view.kind !== 'form' || view.busy) return;
     const form: FormView = { ...view, busy: true, error: null };
     setView(form);
+    const key = requested.current;
     const result = await approvalDecide(passflow, challengeId, decision, sign);
+    // The answer is for a request, or a read of it, that is no longer on screen.
+    if (requested.current !== key) return;
     setView((current) => (current.kind === 'form' ? viewAfterAnswer(form, result) : current));
   };
 

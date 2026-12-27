@@ -7,6 +7,7 @@ import { routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAntiBot, useAppSettings, usePassflow, useSignIn, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
+import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { reloadWhenRequestIsOver, useReloadWhenRequestIsOver } from '@/hooks/use-reload-when-request-is-over';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { Wrapper } from '../wrapper';
@@ -21,7 +22,6 @@ import {
   signInSearch,
   useUrlParams,
 } from '@/utils';
-import { logoAlt } from '@/utils/logo-alt';
 
 const challengeTypeFullString = {
   email: 'email address',
@@ -67,7 +67,8 @@ const useResendPayload = () => {
 
 /** A link was sent and this tab has nothing to wait for: the user follows it. */
 const MagicLinkSent: FC = () => {
-  const { appSettings, currentStyles, loginAppTheme } = useAppSettings();
+  const { appSettings } = useAppSettings();
+  const chrome = useLoginChrome();
   const { fetch: refetch } = useSignIn();
   // The resend is a passwordless start, which the server can ask a human check for.
   const antiBot = useAntiBot(appSettings);
@@ -78,13 +79,7 @@ const MagicLinkSent: FC = () => {
   };
 
   return (
-    <Wrapper
-      title='Check your email'
-      className='passflow-verify-challenge-magic-link-wrapper'
-      customCss={currentStyles?.custom_css}
-      customLogo={currentStyles?.logo_url}
-      removeBranding={loginAppTheme?.remove_passflow_logo}
-    >
+    <Wrapper title='Check your email' className='passflow-verify-challenge-magic-link-wrapper' {...chrome}>
       <div className='passflow-verify-challenge-magic-link-container'>
         <p className='passflow-verify-challenge-magic-link-text'>
           We sent a link to {challengeTypeFullString[identity as keyof typeof challengeTypeFullString]}{' '}
@@ -118,7 +113,8 @@ type MagicLinkWaitingProps = {
 /** This tab started the sign-in and holds its secret: it takes the session once the link is approved on any device. */
 const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, onResent }) => {
   const passflow = usePassflow();
-  const { appSettings, currentStyles, loginAppTheme } = useAppSettings();
+  const { appSettings } = useAppSettings();
+  const chrome = useLoginChrome();
   // The wait below starts once, and settings can arrive after it.
   const appDefault = useRef<string | undefined>(undefined);
   appDefault.current = appSettings?.defaults?.redirect;
@@ -169,13 +165,6 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
   };
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
-
-  const chrome = {
-    customCss: currentStyles?.custom_css,
-    customLogo: currentStyles?.logo_url,
-    customLogoAlt: logoAlt(loginAppTheme?.application_name),
-    removeBranding: loginAppTheme?.remove_passflow_logo,
-  };
 
   if (failure) {
     return (

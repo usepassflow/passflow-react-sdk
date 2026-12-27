@@ -58,7 +58,12 @@ const VerifyChallengeOTPScreen: FC<TVerifyChallengeOTP> = ({
   });
 
   // The approving device never completes the link itself, so nothing below applies to it.
-  if (get('flow') === 'approval') return <VerifyChallengeApproval challengeId={get('challenge_id')} otp={get('otp')} />;
+  if (get('flow') === 'approval') {
+    const challengeId = get('challenge_id');
+    const otp = get('otp');
+    // The key starts afresh for another request: its details and answers never mix with this one's.
+    return <VerifyChallengeApproval key={`${challengeId} ${otp}`} challengeId={challengeId} otp={otp} />;
+  }
 
   const typeChallenge = get('type');
 

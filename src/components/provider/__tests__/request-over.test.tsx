@@ -94,6 +94,7 @@ describe('a page opened with a sign-in request that is over', () => {
   it.each([
     ['a named app', { app_name: 'Acme Portal' }, 'Return to Acme Portal'],
     ['an app without a name', {}, 'Return to the service'],
+    ['an app whose name is only spaces', { app_name: '  ' }, 'Return to the service'],
     ['prompt=none', { oidc_prompt_none: true }, 'Return to the service'],
   ])('returns to %s only on the click', async (_name, extra, button) => {
     const active = await openPage(over(expiredId, { ...answer, ...extra }));
