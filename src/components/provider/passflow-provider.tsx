@@ -178,7 +178,8 @@ type PassflowProviderProps = PassflowConfig & {
   /**
    * Shows the sign-in in place of the children while nobody is signed in, and brings the user back to the page they
    * asked for. `false` shows the children to everybody: for an app with public or server-rendered pages, one that keeps
-   * its session on its own server, or one with its own sign-in pages. Always off with `hostedSession`. Default true.
+   * its session on its own server, or one with its own sign-in pages. Only one provider on a page can have it on. Always
+   * off with `hostedSession`. Default true.
    */
   signInRequired?: boolean;
   /**

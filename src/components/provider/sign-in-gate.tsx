@@ -14,6 +14,9 @@ import type { SignInGateState } from './use-sign-in-gate';
 
 const noLocation = () => null;
 
+/** The gate that moves the address of this page. Two would undo each other's moves without end. */
+let mover: SignInGateState['memory'] | undefined;
+
 /** What a refused return says, for the sign-in form to show. */
 const errorsOf = (location: FlowLocation): string => {
   const from = new URLSearchParams(location.search);
@@ -44,18 +47,19 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
   hasSearched.current ||= !isDiscoveringAppId;
 
   const isKnown = hydrated && location !== null && hasSearched.current;
+  // Once that session ended, a page on the same path is one the user asked for.
+  const cameBack = gate.cameBack && !memory.current.hasEnded;
   const decision: GateDecision | undefined =
     isKnown && landingSettled
       ? decideGate({
-          // The instance is asked too, as `useAuth` reads a replaced one only after the render. Not once a session ended:
-          // the other tab that ended it may not have emptied the shared storage yet.
+          // The instance is asked too: after a sign-in the address can move before `useAuth` knows of it. Not once a
+          // session ended: the other tab that ended it may not have emptied the shared storage yet.
           isSignedIn: auth.isSignedIn || (!memory.current.hasEnded && passflow.isAuthenticated()),
           location,
           hash: window.location.hash,
           prefix: gate.context.pathPrefix,
           home: gate.home,
-          // Once that session ended, a page on the same path is one the user asked for.
-          cameBack: gate.cameBack && !memory.current.hasEnded,
+          cameBack,
           isFirstAddress: location === gate.firstAddress,
           hasSignedOut: memory.current.hasSignedOut,
           signedInHere: location === memory.current.signedInAt,
@@ -66,8 +70,21 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
       : undefined;
 
   useIsomorphicLayoutEffect(() => {
+    if (mover) {
+      console.error(
+        '[passflow] Only one PassflowProvider on a page can ask for the sign-in. Set signInRequired={false} on the others.',
+      );
+      return;
+    }
+    mover = memory;
+    return () => {
+      mover = undefined;
+    };
+  }, [memory]);
+
+  useIsomorphicLayoutEffect(() => {
     // StrictMode runs this twice: the second time the address has moved already.
-    if (!location || history.read() !== location) return;
+    if (mover !== memory || !location || history.read() !== location) return;
     const move = (to: string, search?: string) => gate.navigate({ to, search, replace: true });
     if (decision === 'sign-in-and-remember') rememberReturnPath();
     if (decision === 'sign-in' || decision === 'sign-in-and-remember') {
@@ -75,7 +92,7 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
       move(gate.signInPath, decision === 'sign-in' && gate.cameBack ? errorsOf(location) : undefined);
     } else if (decision === 'asked-page') move(gate.context.takeAskedPage() ?? gate.home);
     else if (decision === 'invitation') move(gate.invitationPath, location.search);
-  }, [decision, location, gate]);
+  }, [decision, location, gate, memory]);
 
   if (decision === 'app') return children;
   if (decision === 'flow') {
@@ -91,10 +108,10 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
   }
   if (gate.hosted && (decision === 'sign-in' || decision === 'sign-in-and-remember')) {
     const { start, hasStarted, isUnanswered } = gate.hosted;
-    const { hasEnded, hasSignedOut } = memory.current;
+    const { hasEnded } = memory.current;
     // It starts by itself once for each page load, and never on the one a start came back to, with its answer or without,
-    // so it cannot loop. After a sign-out the browser may be on its way to the hosted sign-out.
-    const canStart = !gate.cameBack && !isUnanswered && !hasStarted.current && !hasSignedOut;
+    // so it cannot loop. Nor after a session ended in the open page: the browser may be on its way to the hosted sign-out.
+    const canStart = !gate.cameBack && !isUnanswered && !hasStarted.current && !hasEnded;
     return (
       <WindowCover>
         <HostedSignIn

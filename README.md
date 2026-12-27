@@ -265,6 +265,8 @@ The server must answer the paths of the screens with the app's page, as it does 
 
 With `hostedSession` it is always off.
 
+**Only one provider on a page asks for the sign-in.** If your page has more than one `PassflowProvider` at the same time, set `signInRequired={false}` on all but one. Otherwise only the first one shows its sign-in, and the console says so.
+
 **Known limits.** A [cookie app](#cookie-apps) whose cookies have expired shows the app for a moment before the sign-in, since only the server knows that they have. Something your app draws outside the provider, with a `z-index` of its own, stays above the sign-in.
 
 ### Scopes

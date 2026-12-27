@@ -11,8 +11,8 @@ import {
 } from '@/components/flow/passflow/flow-router';
 import type { NavigateFunction, NavigationContextType } from '@/context';
 import { forgetReturnPath, goToHostedSignIn, rememberReturnPath, takeReturnPath } from '@/utils/hosted-sign-in';
-import { inAppPath } from '@/utils/is-sign-in-page';
 import { hasStoredHostedStart } from '@/utils/second-factor';
+import { isStep } from './gate-decision';
 
 /** What happened to the session on this page load, as far as the address alone does not tell. */
 type GateMemory = {
@@ -101,7 +101,8 @@ export const useSignInGate = ({
             hasSignedOut: false,
             hasEnded: false,
           };
-        } else {
+        } else if (eventType !== PassflowEvent.TokenCacheExpired || !passflow.isAuthenticated()) {
+          // An access token that ran out ends only a session that cannot refresh.
           const isOver =
             eventType === PassflowEvent.SignOut ||
             (payload as PassflowEventPayload[PassflowEvent.SessionExpired] | undefined)?.reason === 'identity_changed';
@@ -112,13 +113,16 @@ export const useSignInGate = ({
             hasSignedOut: isOver || memory.current.hasSignedOut,
             hasEnded: true,
           };
-          // App code can move the address right after its sign-out, and an app router tells nobody. Look once more then.
-          setTimeout(render);
         }
         render();
       },
     };
-    passflow.subscribe(subscriber, [PassflowEvent.SignIn, PassflowEvent.SignOut, PassflowEvent.SessionExpired]);
+    passflow.subscribe(subscriber, [
+      PassflowEvent.SignIn,
+      PassflowEvent.SignOut,
+      PassflowEvent.SessionExpired,
+      PassflowEvent.TokenCacheExpired,
+    ]);
     return () => passflow.unsubscribe(subscriber);
   }, [isOn, passflow, history]);
 
@@ -126,7 +130,8 @@ export const useSignInGate = ({
   const [searched] = useState(() => new URLSearchParams(address?.search));
   return useMemo(() => {
     if (!isOn) return undefined;
-    const prefix = normalizePrefix(pathPrefix);
+    // Encoded as in the address of the page.
+    const prefix = normalizePrefix(new URL(normalizePrefix(pathPrefix), 'http://localhost').pathname);
     const signInPath = screenPath('signin', prefix);
     const navigate = navigateThrough(history);
     const signInAgain = () => {
@@ -134,8 +139,13 @@ export const useSignInGate = ({
     };
     // A server render shows nothing that depends on them.
     const isServer = typeof window === 'undefined';
-    const home = isServer ? '/' : (inAppPath(redirectUrl) ?? '/');
-    const homeAddress = isServer ? redirectUrl : new URL(redirectUrl, window.location.origin).href;
+    const origin = isServer ? 'http://localhost' : window.location.origin;
+    const target = new URL(redirectUrl, origin);
+    const screen = matchScreen(target.pathname, prefix);
+    // A signed-in user cannot end on a step of the sign-in.
+    const isInApp = target.origin === origin && !(screen && isStep(screen, target.searchParams));
+    const home = isInApp ? target.pathname + target.search + target.hash : '/';
+    const homeAddress = target.href;
     const start = () => goToHostedSignIn(passflow, { redirectUrl: homeAddress });
     const rememberPage = () => {
       if (!matchScreen(history.read().pathname, prefix)) rememberReturnPath();

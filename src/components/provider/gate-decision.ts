@@ -36,7 +36,7 @@ const pathOf = (address: string) => address.replace(/[?#].*$/, '');
  * Whether the screen is a step of a sign-in, which is only for a signed-out user. The others are links that carry their
  * own token and open for everybody. A code typed here has `type` in its address, a code opened from a mail has not.
  */
-const isStep = ({ screen }: FlowMatch, query: URLSearchParams): boolean => {
+export const isStep = ({ screen }: FlowMatch, query: URLSearchParams): boolean => {
   switch (screen) {
     case 'signin':
     case 'signup':

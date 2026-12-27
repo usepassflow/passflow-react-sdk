@@ -2,7 +2,7 @@ import { Passflow, useAuth, useNavigation, usePassflow } from '@passflow/react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, StrictMode, useContext, useEffect } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PassflowProvider } from '@/components/provider';
 import { NavigationContext, type NavigationContextType } from '@/context';
 import { claims, credentials, json, page } from './cookie-page';
@@ -55,7 +55,11 @@ const inAnotherTab = async (change: (other: Passflow) => unknown) => {
   other.dispose();
 };
 
-type Options = { signedIn?: boolean; remembered?: string; provider?: Partial<ComponentProps<typeof PassflowProvider>> };
+type Options = {
+  signedIn?: boolean | Partial<ReturnType<typeof json>>;
+  remembered?: string;
+  provider?: Partial<ComponentProps<typeof PassflowProvider>>;
+};
 
 const open = (path: string, { signedIn, remembered, provider }: Options = {}) => {
   mounts = 0;
@@ -69,7 +73,7 @@ const open = (path: string, { signedIn, remembered, provider }: Options = {}) =>
   server.routes.set('/auth/logout', { data: { status: 'ok' } });
   if (signedIn) {
     const earlier = new Passflow({ url: providerConfig.url, appId: providerConfig.appId });
-    earlier.setTokens(json());
+    earlier.setTokens(signedIn === true ? json() : (signedIn as ReturnType<typeof json>));
     earlier.dispose();
   }
   if (remembered) sessionStorage.setItem(askedPage, remembered);
@@ -82,6 +86,19 @@ const open = (path: string, { signedIn, remembered, provider }: Options = {}) =>
   );
   return { ...server, view };
 };
+
+/** Tokens whose access token ends in a minute. */
+const shortSession = (refresh = true) => {
+  const { refresh_token, ...tokens } = json();
+  const access_token = jwt({ ...claims(), type: 'access', jti: 'short', exp: Math.floor(Date.now() / 1000) + 60 });
+  return { ...tokens, access_token, ...(refresh ? { refresh_token } : {}) };
+};
+/** The page is looked at again after the access token ran out. */
+const expire = () =>
+  act(async () => {
+    vi.setSystemTime(Date.now() + 120_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
 
 const form = () => screen.findByRole('button', { name: 'Sign In' });
 const app = () => screen.findByText('The app');
@@ -293,12 +310,100 @@ export function signInGateCases(engine: string) {
       expect(stored()).toBe('/signin');
     });
 
+    it.each(['', '/signin', '/signup?a=1'])(
+      'signed in on /signin with redirectUrl [%s], the app opens',
+      async (redirectUrl) => {
+        open('/signin', { signedIn: true, provider: { redirectUrl } });
+        await app();
+        expect(address()).toBe('/');
+      },
+    );
+
+    it('a prefix with a letter the browser encodes', async () => {
+      open('/notes', { provider: { pathPrefix: '/café' } });
+      await form();
+      expect(address()).toBe('/caf%C3%A9/signin');
+      await signIn();
+      await app();
+      expect(address()).toBe('/notes');
+    });
+
+    it('a session that ended stays ended while the shared storage still has its tokens', async () => {
+      open('/notes', { signedIn: true });
+      await app();
+      const tokens = { ...localStorage };
+      await act(async () => {
+        await core.logOut();
+        // As another tab leaves them for a moment.
+        Object.assign(localStorage, tokens);
+      });
+      await form();
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      expect(core.isAuthenticated()).toBe(true);
+      expect(address()).toBe('/signin');
+      expect(screen.queryByText('The app')).toBeNull();
+    });
+
     it('a refused return keeps the remembered page and says why', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
       open('/?error=access_denied&message=No', { remembered: '/notes' });
       expect(await screen.findByText(/couldn't continue this authentication request/)).toBeInTheDocument();
       expect(address()).toBe('/signin?error=access_denied&message=No');
       expect(stored()).toBe('/notes');
+    });
+  });
+
+  describe(`the sign-in gate with the hosted page, React ${engine}`, () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const hosted = { signInPage: 'hosted' } as const;
+    const stubStart = () => vi.spyOn(Passflow.prototype, 'authRedirect').mockReturnValue(new Promise(() => undefined));
+
+    it('a sign-out waits for the button', async () => {
+      const start = stubStart();
+      open('/notes', { signedIn: true, provider: hosted });
+      await app();
+      await act(async () => {
+        await core.logOut();
+      });
+      expect(await screen.findByTestId('hosted-sign-in-signed-out')).toBeInTheDocument();
+      expect(start).not.toHaveBeenCalled();
+      expect(stored()).toBeNull();
+    });
+
+    it('a session with no refresh token that runs out waits for the button and keeps the page', async () => {
+      const start = stubStart();
+      open('/notes', { signedIn: shortSession(false), provider: hosted });
+      await app();
+      await expire();
+      expect(await screen.findByTestId('hosted-sign-in-signed-out')).toBeInTheDocument();
+      expect(start).not.toHaveBeenCalled();
+      expect(stored()).toBe('/notes');
+    });
+
+    it('an access token that runs out does not end a session that can refresh', async () => {
+      open('/notes', { signedIn: shortSession() });
+      await app();
+      await act(async () => {
+        gate?.signInAgain();
+        navigation.navigate({ to: '/signin' });
+      });
+      await form();
+      await expire();
+      await form();
+      expect(address()).toBe('/signin');
+    });
+
+    it('a session that ran out before the page loaded starts the sign-in by itself', async () => {
+      const start = stubStart();
+      const tokens = shortSession(false);
+      vi.setSystemTime(Date.now() + 120_000);
+      open('/notes', { signedIn: tokens, provider: hosted });
+      expect(await screen.findByTestId('hosted-sign-in-starting')).toBeInTheDocument();
+      expect(start).toHaveBeenCalledTimes(1);
     });
   });
 

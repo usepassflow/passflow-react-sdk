@@ -270,6 +270,32 @@ describe('a hosted sign-in that ends on the home page', () => {
   });
 });
 
+it('of two providers that ask for a sign-in on one page, only the first moves the address', async () => {
+  network = installLandingEnvironment({ pathname: '/notes' });
+  const moves = vi.spyOn(history, 'replaceState');
+  const providers = ['/one', '/two'].map((pathPrefix) => (
+    <PassflowProvider key={pathPrefix} appId={appId} url='https://auth.example.com' pathPrefix={pathPrefix}>
+      <App />
+    </PassflowProvider>
+  ));
+  const view = render(<StrictMode>{providers}</StrictMode>);
+  await waitFor(() => expect(location.pathname).toBe('/one/signin'));
+  expect(moves).toHaveBeenCalledTimes(1);
+  expect(console.error).toHaveBeenCalledWith(expect.stringContaining('signInRequired'));
+
+  // Another one that takes the place of both is the only one again.
+  vi.mocked(console.error).mockClear();
+  view.rerender(
+    <StrictMode>
+      <PassflowProvider key='next' appId={appId} url='https://auth.example.com' pathPrefix='/next'>
+        <App />
+      </PassflowProvider>
+    </StrictMode>,
+  );
+  await waitFor(() => expect(location.pathname).toBe('/next/signin'));
+  expect(console.error).not.toHaveBeenCalledWith(expect.stringContaining('signInRequired'));
+});
+
 describe("an app's own code in the address", () => {
   const withScopes = () => {
     const scopes = ['openid', 'reports'];
