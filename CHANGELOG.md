@@ -2,6 +2,18 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.67.2] - 2026-12-28
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Fixed
+
+- **`/forgot-password` opens without its query.** Before, it showed "Invalid default method param". It now asks for what the sign-in form asks first: the email or username, or the phone number.
+- **A sign-in address opened without the query of its link or form goes to the sign-in:** `/password/reset`, `/forgot-password/success`, `/invitation`, `/verify-challenge-otp` and `/verify-challenge-magic-link`. Before, they showed an error, or a message about a link that nobody had sent. A damaged link still shows its error.
+- **The step-up dialog wears the login theme after a page reload too.** It reads the app's settings when it opens, once for each page load, and only the dialog takes the theme.
+- **The icon beside a red message has the colour of the message on a dark card.**
+- **An app's own `--passflow-warning` colours the warning button, the error of `LoginButton` and the red menu item on a dark card too.** A browser without CSS style queries shows the default red there.
+
 ## [0.67.1] - 2026-12-28
 
 Needs the same `@passflow/core` and server as 0.65.0.
