@@ -1,0 +1,188 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixture';
+import { jwt } from './email-verification.helpers';
+import { signedJwt, signedTokens } from './hosted-landing.helpers';
+import { waitForRequestsSoFar } from './network.helpers';
+import {
+  api,
+  app,
+  appOrigin,
+  askedPage,
+  expectAppAt,
+  gateAppId,
+  loginButton,
+  mockGateServer,
+  signedIn,
+  signInForm,
+  useGateApp,
+} from './sign-in-gate.helpers';
+
+// The app of src/dev-gate.tsx with `signInPage='hosted'`: a signed-out user goes to the hosted sign-in page and back.
+
+const hostedPage = (page: Page) => page.getByRole('heading', { name: 'Hosted sign-in' });
+const failed = (page: Page) => page.getByTestId('sign-in-return-failed');
+const signInAgain = (page: Page) => page.getByRole('button', { name: 'Sign in again', exact: true });
+const invitation = jwt({ type: 'invite', email: 'mailbox@example.com', tenant_name: 'My Workspace' });
+const setupText = 'This service is not set up correctly. Contact its administrator.';
+
+/** The hosted login: its sign-in page, its token endpoint and its sign-out. Returns the sign-ins it was asked for. */
+const install = async (page: Page, settings: Record<string, unknown> = {}, props: Record<string, unknown> = {}) => {
+  await mockGateServer(page, settings);
+  await useGateApp(page, { signInPage: 'hosted', ...props });
+  const starts: URL[] = [];
+  await page.route(`${api}/oidc/authorize**`, (route) => {
+    starts.push(new URL(route.request().url()));
+    return route.fulfill({ contentType: 'text/html', body: '<h1>Hosted sign-in</h1>' });
+  });
+  await page.route(`${api}/oidc/token`, (route) =>
+    route.fulfill({
+      json: {
+        ...signedTokens(undefined, [gateAppId]),
+        id_token: signedJwt({
+          type: 'id_token',
+          aud: [gateAppId],
+          email: 'mailbox@example.com',
+          nonce: starts.at(-1)?.searchParams.get('nonce'),
+        }),
+        token_type: 'Bearer',
+        expires_in: 3600,
+      },
+    }),
+  );
+  return starts;
+};
+const answerOf = (starts: URL[], answer: Record<string, string>) =>
+  `/?${new URLSearchParams({ ...answer, state: starts.at(-1)?.searchParams.get('state') ?? '' })}`;
+
+test('a deep page goes to the hosted page and opens after it', async ({ page }) => {
+  const starts = await install(page);
+  await page.goto('/notes?id=7#a');
+  await expect(hostedPage(page)).toBeVisible();
+  expect(starts).toHaveLength(1);
+  expect(starts[0]?.searchParams.get('redirect_uri')).toBe(`${appOrigin}/`);
+
+  await page.goto(answerOf(starts, { code: 'hosted-code' }));
+  await expectAppAt(page, '/notes?id=7#a');
+  expect(starts).toHaveLength(1);
+});
+
+test('a refused return waits for the user, and the next sign-in ends on the asked page', async ({ page }) => {
+  const starts = await install(page);
+  await page.goto('/notes');
+  await expect(hostedPage(page)).toBeVisible();
+  await page.goto(answerOf(starts, { error: 'access_denied' }));
+  await expect(failed(page)).toBeVisible();
+  await waitForRequestsSoFar(page, api);
+  expect(starts).toHaveLength(1);
+
+  await signInAgain(page).click();
+  await expect(hostedPage(page)).toBeVisible();
+  expect(starts).toHaveLength(2);
+  await page.goto(answerOf(starts, { code: 'hosted-code' }));
+  await expectAppAt(page, '/notes');
+});
+
+test('an error at the return address that is not of this sign-in does not start one', async ({ page }) => {
+  const starts = await install(page);
+  await page.goto('/?error=server_error');
+  await expect(failed(page)).toBeVisible();
+  await waitForRequestsSoFar(page, api);
+  expect(starts).toHaveLength(0);
+});
+
+test('a start that fails is not repeated by itself', async ({ page }) => {
+  const starts = await install(page);
+  let reads = 0;
+  await page.route(
+    (url) => url.pathname === '/app/settings',
+    (route) => {
+      reads += 1;
+      return route.abort();
+    },
+  );
+  await page.goto('/notes');
+  await expect(failed(page)).toBeVisible();
+  const before = reads;
+  await waitForRequestsSoFar(page, api);
+  expect(reads).toBe(before);
+  expect(starts).toHaveLength(0);
+  await expect(signInAgain(page)).toBeEnabled();
+  expect(await askedPage(page)).toBe('/notes');
+});
+
+for (const [name, settings] of [
+  ['an app that keeps its tokens in cookies', { token_delivery: 'cookie' }],
+  ['an app with a client secret', { public_client: false }],
+] as const) {
+  test(`${name} says that it is not set up, with no button`, async ({ page }) => {
+    const starts = await install(page, settings);
+    await page.goto('/notes');
+    await expect(failed(page).getByText(setupText)).toBeVisible();
+    await expect(page.locator('.passflow-window-cover').getByRole('button')).toHaveCount(0);
+    expect(starts).toHaveLength(0);
+  });
+}
+
+test('a page on plain http says that it is not set up, with no button', async ({ page }) => {
+  const starts = await install(page);
+  // Off localhost, a browser gives a plain http page no Web Crypto.
+  await page.route('http://app.example.test/**', async (route) => {
+    const url = new URL(route.request().url());
+    return route.fulfill({ response: await route.fetch({ url: appOrigin + url.pathname }) });
+  });
+  await page.goto('http://app.example.test/notes');
+  await expect(failed(page).getByText(setupText)).toBeVisible();
+  await expect(page.locator('.passflow-window-cover').getByRole('button')).toHaveCount(0);
+  expect(starts).toHaveLength(0);
+});
+
+test('a sign-out stays on the page and waits for the button', async ({ page }) => {
+  const starts = await install(page);
+  await signedIn(page);
+  await page.goto('/notes');
+  await expect(app(page)).toBeVisible();
+  await loginButton(page).click();
+  await expect(page.getByRole('heading', { name: 'You are signed out' })).toBeVisible();
+  await waitForRequestsSoFar(page, api);
+  expect(starts).toHaveLength(0);
+  expect(await askedPage(page)).toBeNull();
+
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(hostedPage(page)).toBeVisible();
+  await page.goto(answerOf(starts, { code: 'hosted-code' }));
+  await expectAppAt(page, '/');
+});
+
+test('Back from the hosted page starts once more, or gives a button that works', async ({ page }) => {
+  const starts = await install(page);
+  await page.goto('/notes');
+  await expect(hostedPage(page)).toBeVisible();
+  await page.goBack({ waitUntil: 'commit' }).catch(() => undefined);
+  const button = page.getByRole('button', { name: 'Sign in', exact: true });
+  await expect(hostedPage(page).or(button.and(page.locator(':enabled')))).toBeVisible();
+  expect(starts.length).toBeLessThanOrEqual(2);
+});
+
+test('the button works again on a page the browser restores', async ({ page }) => {
+  await install(page);
+  // The start never gets on, as on a page the browser froze while it left.
+  await page.route(
+    (url) => url.pathname === '/app/settings',
+    () => undefined,
+  );
+  await page.goto('/notes');
+  const button = page.getByRole('button', { name: 'Sign in', exact: true });
+  await expect(button).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(button).toBeEnabled();
+});
+
+test('an invitation opens in the app', async ({ page }) => {
+  const starts = await install(page);
+  await page.goto(`/signin?invite_token=${invitation}`);
+  await expect(signInForm(page)).toBeVisible();
+  await page.goto(`/invitation?invite_token=${invitation}`);
+  await expect(page).toHaveURL((url) => url.pathname === '/signin');
+  await expect(signInForm(page)).toBeVisible();
+  expect(starts).toHaveLength(0);
+});

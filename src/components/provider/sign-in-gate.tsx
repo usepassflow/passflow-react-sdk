@@ -9,6 +9,7 @@ import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect'
 import { usePassflow } from '@/hooks/use-passflow';
 import { rememberReturnPath } from '@/utils/hosted-sign-in';
 import { decideGate, type GateDecision } from './gate-decision';
+import { HostedSignIn } from './hosted-sign-in';
 import type { SignInGateState } from './use-sign-in-gate';
 
 const noLocation = () => null;
@@ -46,8 +47,9 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
   const decision: GateDecision | undefined =
     isKnown && landingSettled
       ? decideGate({
-          // The instance is asked too: `useAuth` reads a replaced one only after the render.
-          isSignedIn: auth.isSignedIn || passflow.isAuthenticated(),
+          // The instance is asked too, as `useAuth` reads a replaced one only after the render. Not once a session ended:
+          // the other tab that ended it may not have emptied the shared storage yet.
+          isSignedIn: auth.isSignedIn || (!memory.current.hasEnded && passflow.isAuthenticated()),
           location,
           hash: window.location.hash,
           prefix: gate.context.pathPrefix,
@@ -58,7 +60,7 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
           signedInHere: location === memory.current.signedInAt,
           asksAgain: memory.current.asksAgain,
           owesSecondFactor: passflow.isTwoFactorVerificationRequired(),
-          isHostedPage: false,
+          isHostedPage: gate.hosted !== undefined,
         })
       : undefined;
 
@@ -68,6 +70,7 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
     const move = (to: string, search?: string) => gate.navigate({ to, search, replace: true });
     if (decision === 'sign-in-and-remember') rememberReturnPath();
     if (decision === 'sign-in' || decision === 'sign-in-and-remember') {
+      if (gate.hosted) return;
       move(gate.signInPath, decision === 'sign-in' && gate.cameBack ? errorsOf(location) : undefined);
     } else if (decision === 'asked-page') move(gate.context.takeAskedPage() ?? gate.home);
     else if (decision === 'invitation') move(gate.invitationPath, location.search);
@@ -81,6 +84,24 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
           pathPrefix={gate.context.pathPrefix}
           redirectUrl={gate.context.redirectUrl}
           relyingPartyId={gate.relyingPartyId}
+        />
+      </WindowCover>
+    );
+  }
+  if (gate.hosted && (decision === 'sign-in' || decision === 'sign-in-and-remember')) {
+    const { start, hasStarted } = gate.hosted;
+    const { hasEnded, hasSignedOut } = memory.current;
+    // It starts by itself once for each page load, and never on the one a start came back to, so it cannot loop. After a
+    // sign-out the browser may be on its way to the hosted sign-out.
+    const canStart = !gate.cameBack && !hasStarted.current && !hasSignedOut;
+    return (
+      <WindowCover>
+        <HostedSignIn
+          start={() => {
+            hasStarted.current = true;
+            return start();
+          }}
+          initial={canStart ? 'starting' : hasEnded ? 'signed-out' : 'failed'}
         />
       </WindowCover>
     );

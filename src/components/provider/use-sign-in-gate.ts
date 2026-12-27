@@ -10,7 +10,7 @@ import {
   screenPath,
 } from '@/components/flow/passflow/flow-router';
 import type { NavigateFunction, NavigationContextType } from '@/context';
-import { forgetReturnPath, rememberReturnPath, takeReturnPath } from '@/utils/hosted-sign-in';
+import { forgetReturnPath, goToHostedSignIn, rememberReturnPath, takeReturnPath } from '@/utils/hosted-sign-in';
 import { inAppPath } from '@/utils/is-sign-in-page';
 
 /** What happened to the session on this page load, as far as the address alone does not tell. */
@@ -21,6 +21,8 @@ type GateMemory = {
   asksAgain: boolean;
   /** The last session ended by a sign-out or for another user. */
   hasSignedOut: boolean;
+  /** A session ended, for any reason, and nobody signed in since. */
+  hasEnded: boolean;
 };
 
 export type SignInGateState = {
@@ -28,6 +30,12 @@ export type SignInGateState = {
   /** Moves the address in the app, with no page load, also while no flow is mounted. */
   navigate: NavigateFunction;
   firstAddress: FlowLocation | null;
+  /** Set when a signed-out user goes to the hosted sign-in page, not to the forms here. */
+  hosted?: {
+    start: () => Promise<void>;
+    /** The start that needs no click has run on this page load. It is never cleared. */
+    hasStarted: { current: boolean };
+  };
   /** This page loaded as the return of a sign-in. */
   cameBack: boolean;
   /** The path, query and fragment of `redirectUrl`. */
@@ -38,14 +46,15 @@ export type SignInGateState = {
   twoFactorVerifyPath: string;
   /** A ref: a move of the address renders before a state set in the same call would. */
   memory: { current: GateMemory };
-  /** The user must sign in again and then come back to this page. */
-  signInAndReturn: () => void;
+  /** The user must sign in again and then come back to this page. Not set with `hosted`: a step-up goes there by itself. */
+  signInAndReturn?: () => void;
   /** For the screens. */
   context: NonNullable<NavigationContextType['gate']>;
 };
 
 type SignInGateOptions = {
   isOn: boolean;
+  isHostedPage: boolean;
   passflow: Passflow;
   /** The address this page loaded with, read before core cleans it. */
   arrival: { history: FlowHistory; address: FlowLocation | null };
@@ -64,6 +73,7 @@ export const readArrival = (): SignInGateOptions['arrival'] => {
 /** What the provider needs to ask for a sign-in by itself. Undefined when it does not. */
 export const useSignInGate = ({
   isOn,
+  isHostedPage,
   passflow,
   arrival,
   landed,
@@ -71,7 +81,8 @@ export const useSignInGate = ({
   redirectUrl = '/',
   relyingPartyId,
 }: SignInGateOptions): SignInGateState | undefined => {
-  const memory = useRef<GateMemory>({ signedInAt: null, asksAgain: false, hasSignedOut: false });
+  const memory = useRef<GateMemory>({ signedInAt: null, asksAgain: false, hasSignedOut: false, hasEnded: false });
+  const hasStarted = useRef(false);
   const [, render] = useReducer((count: number) => count + 1, 0);
   const { history, address } = arrival;
 
@@ -81,13 +92,23 @@ export const useSignInGate = ({
       onAuthChange: (eventType, payload) => {
         if (eventType === PassflowEvent.SignIn || eventType === PassflowEvent.Register) {
           const isHere = (payload as PassflowEventPayload[PassflowEvent.SignIn] | undefined)?.origin !== 'other-tab';
-          memory.current = { signedInAt: isHere ? history.read() : null, asksAgain: false, hasSignedOut: false };
+          memory.current = {
+            signedInAt: isHere ? history.read() : null,
+            asksAgain: false,
+            hasSignedOut: false,
+            hasEnded: false,
+          };
         } else {
           const isOver =
             eventType === PassflowEvent.SignOut ||
             (payload as PassflowEventPayload[PassflowEvent.SessionExpired] | undefined)?.reason === 'identity_changed';
           if (isOver) forgetReturnPath();
-          memory.current = { signedInAt: null, asksAgain: false, hasSignedOut: isOver || memory.current.hasSignedOut };
+          memory.current = {
+            signedInAt: null,
+            asksAgain: false,
+            hasSignedOut: isOver || memory.current.hasSignedOut,
+            hasEnded: true,
+          };
           // App code can move the address right after its sign-out, and an app router tells nobody. Look once more then.
           setTimeout(render);
         }
@@ -112,28 +133,34 @@ export const useSignInGate = ({
     const signInAgain = () => {
       memory.current = { ...memory.current, asksAgain: true };
     };
+    const home = inAppPath(redirectUrl) ?? '/';
+    const homeAddress = typeof window === 'undefined' ? redirectUrl : new URL(redirectUrl, window.location.origin).href;
     return {
       history,
       navigate,
+      hosted: isHostedPage ? { start: () => goToHostedSignIn(passflow, { redirectUrl: homeAddress }), hasStarted } : undefined,
       firstAddress: address,
-      cameBack: landed || searched.has('error'),
-      home: inAppPath(redirectUrl) ?? '/',
+      // An error on any other page is the app's own.
+      cameBack: landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, '')),
+      home,
       relyingPartyId,
       signInPath,
       invitationPath: screenPath('invitation', prefix),
       twoFactorVerifyPath: screenPath('two_factor_verify', prefix),
       memory,
-      signInAndReturn: () => {
-        signInAgain();
-        if (!matchScreen(history.read().pathname, prefix)) rememberReturnPath();
-        navigate({ to: signInPath });
-      },
+      signInAndReturn: isHostedPage
+        ? undefined
+        : () => {
+            signInAgain();
+            if (!matchScreen(history.read().pathname, prefix)) rememberReturnPath();
+            navigate({ to: signInPath });
+          },
       context: {
         pathPrefix: prefix,
-        redirectUrl: typeof window === 'undefined' ? redirectUrl : new URL(redirectUrl, window.location.origin).href,
+        redirectUrl: homeAddress,
         takeAskedPage: takeReturnPath,
         signInAgain,
       },
     };
-  }, [isOn, history, address, landed, searched, pathPrefix, redirectUrl, relyingPartyId]);
+  }, [isOn, isHostedPage, passflow, history, address, landed, searched, pathPrefix, redirectUrl, relyingPartyId]);
 };

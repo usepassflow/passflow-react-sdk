@@ -15,6 +15,7 @@ import {
   registerFetchMiddleware,
 } from '@passflow/core';
 import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { HostedSignIn } from '@/components/provider/hosted-sign-in';
 import { SignInGate } from '@/components/provider/sign-in-gate';
 import { UpgradeProvider, type UpgradeProviderProps } from '@/components/provider/upgrade-provider';
 import { useDisposeOnReplace } from '@/components/provider/use-dispose-on-replace';
@@ -49,13 +50,7 @@ import { antiBotHostFor } from '@/hooks/anti-bot-host';
 import { useAntiBotFor } from '@/hooks/use-anti-bot';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
-import {
-  authRedirectErrorMessage,
-  passwordlessSignInFailedMessage,
-  type RefusedParentId,
-  requestOverMessage,
-  setupErrorMessageFrom,
-} from '@/utils/auth-error';
+import { authRedirectErrorMessage, type RefusedParentId, requestOverMessage, setupErrorMessageFrom } from '@/utils/auth-error';
 import { isDevicePagePath } from '@/utils/device-page';
 import { submitFormPost } from '@/utils/form-post';
 import { startScopes } from '@/utils/hand-off';
@@ -83,26 +78,6 @@ import { readParentChallengeIdFromURL, urlWithoutParentChallenge } from '@/utils
 import '@/styles/index.css';
 
 export { readParentChallengeIdFromURL };
-
-/** A hosted sign-in return this tab refused, such as one whose state is not its sign-in. */
-const SignInReturnFailed: FC<{ signInAgain: () => Promise<void> }> = ({ signInAgain }) => {
-  const chrome = useLoginChrome();
-  const [setupMessage, setSetupMessage] = useState<string | null>(null);
-  // Any failure but a setup error is reported only by core's Error event.
-  const handleSignInAgain = () => void signInAgain().catch((error) => setSetupMessage(setupErrorMessageFrom(error)));
-  return (
-    <LoginScreen
-      chrome={{ ...chrome, title: 'We could not sign you in' }}
-      state={{
-        kind: 'status',
-        tone: 'error',
-        message: setupMessage ?? passwordlessSignInFailedMessage,
-        testId: 'sign-in-return-failed',
-        primaryAction: setupMessage === null ? { label: 'Sign in again', onClick: handleSignInAgain } : undefined,
-      }}
-    />
-  );
-};
 
 /** A parent's answer that could not be followed: the page shows this instead of a form or a status. */
 const AnswerRefused: FC = () => (
@@ -205,7 +180,11 @@ type PassflowProviderProps = PassflowConfig & {
    * its session on its own server, or one with its own sign-in pages. Always off with `hostedSession`. Default true.
    */
   signInRequired?: boolean;
-  /** Has no effect yet. Which sign-in a signed-out user gets: the screens in the app, or the hosted page at `url`. */
+  /**
+   * With `signInRequired`: which sign-in a signed-out user gets, the screens in the app or Passflow's hosted page. The
+   * hosted page needs an app that delivers its tokens in the page and has no client secret. An invitation is accepted in
+   * the app with either. Default `'in-app'`.
+   */
   signInPage?: 'in-app' | 'hosted';
   /**
    * With `signInRequired`: where the sign-in screens are, such as `/auth` for `/auth/signin`. For an app that uses
@@ -1333,7 +1312,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   twoFactorVerifyPath,
   googleNative,
   signInRequired = true,
-  signInPage: _signInPage,
+  signInPage = 'in-app',
   pathPrefix,
   redirectUrl,
   relyingPartyId,
@@ -1500,6 +1479,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const gate = useSignInGate({
     // The hosted login page is the sign-in itself.
     isOn: signInRequired && !isHosted,
+    isHostedPage: signInPage === 'hosted',
     passflow,
     arrival,
     landed,
@@ -1726,10 +1706,11 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
             >
               {signInReturnFailed ? (
                 page(
-                  <SignInReturnFailed
-                    signInAgain={() =>
+                  <HostedSignIn
+                    start={() =>
                       gate ? goToHostedSignIn(passflow, { redirectUrl: gate.context.redirectUrl }) : startHostedSignIn(passflow)
                     }
+                    initial='failed'
                   />,
                 )
               ) : answerRefused ? (

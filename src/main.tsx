@@ -4,6 +4,7 @@ import { AccountApp } from './dev-account';
 import { BankLockApp } from './dev-bank-lock';
 import { CookieApp } from './dev-cookie-app';
 import { CookieLoginApp } from './dev-cookie-login';
+import { GateApp } from './dev-gate';
 import { GoogleRedirectApp } from './dev-google-redirect';
 import { HostedLogin } from './dev-hosted-login';
 import { HostedPushApp } from './dev-hosted-push';
@@ -44,7 +45,7 @@ if (!rootElement) throw new Error('Root element not found');
 // /oidc/device and /hosted-push/* the consent, device and sign-in approvals pages as the hosted login app mounts them,
 // /cookie-login the hosted login page with its cookie session, /cookie-app/<view> an app whose
 // tokens stay in cookies, one SDK part per view, /email-verification-complete the app's page a sign-in goes to in the
-// use cases; everything else is the plain demo. /device is the device page too: behind the dev proxy, /oidc/* goes to the server.
+// use cases, /gate an app whose provider asks for the sign-in by itself; everything else is the plain demo. /device is the device page too: behind the dev proxy, /oidc/* goes to the server.
 // /hosted-push comes before /hosted, which would match it too.
 // A use case that serves the demo as another app's page, at that app's own address, names the demo path in `demoPath`.
 const pathname = window.demoPath ?? window.location.pathname;
@@ -92,7 +93,9 @@ const Host = pathname.startsWith('/tanstack')
                                           ? SignedInApp
                                           : pathname.startsWith('/tenant-members')
                                             ? TenantMembersApp
-                                            : App;
+                                            : pathname.startsWith('/gate')
+                                              ? GateApp
+                                              : App;
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <Host />
