@@ -46,7 +46,7 @@ export type SignInGateState = {
   twoFactorVerifyPath: string;
   /** A ref: a move of the address renders before a state set in the same call would. */
   memory: { current: GateMemory };
-  /** The user must sign in again and then come back to this page. Not set with `hosted`: a step-up goes there by itself. */
+  /** The user must sign in again and then come back to this page. Not set with `hosted`: a step-up starts that sign-in through `context`. */
   signInAndReturn?: () => void;
   /** For the screens. */
   context: NonNullable<NavigationContextType['gate']>;
@@ -58,7 +58,7 @@ type SignInGateOptions = {
   passflow: Passflow;
   /** The address this page loaded with, read before core cleans it. */
   arrival: { history: FlowHistory; address: FlowLocation | null };
-  /** This page loaded as a sign-in landing. */
+  /** This page loaded as the return of a sign-in this tab started, or with tokens. */
   landed: boolean;
   pathPrefix?: string;
   redirectUrl?: string;
@@ -90,7 +90,7 @@ export const useSignInGate = ({
     if (!isOn) return;
     const subscriber: PassflowSubscriber = {
       onAuthChange: (eventType, payload) => {
-        if (eventType === PassflowEvent.SignIn || eventType === PassflowEvent.Register) {
+        if (eventType === PassflowEvent.SignIn) {
           const isHere = (payload as PassflowEventPayload[PassflowEvent.SignIn] | undefined)?.origin !== 'other-tab';
           memory.current = {
             signedInAt: isHere ? history.read() : null,
@@ -115,12 +115,7 @@ export const useSignInGate = ({
         render();
       },
     };
-    passflow.subscribe(subscriber, [
-      PassflowEvent.SignIn,
-      PassflowEvent.Register,
-      PassflowEvent.SignOut,
-      PassflowEvent.SessionExpired,
-    ]);
+    passflow.subscribe(subscriber, [PassflowEvent.SignIn, PassflowEvent.SignOut, PassflowEvent.SessionExpired]);
     return () => passflow.unsubscribe(subscriber);
   }, [isOn, passflow, history]);
 
@@ -133,12 +128,18 @@ export const useSignInGate = ({
     const signInAgain = () => {
       memory.current = { ...memory.current, asksAgain: true };
     };
-    const home = inAppPath(redirectUrl) ?? '/';
-    const homeAddress = typeof window === 'undefined' ? redirectUrl : new URL(redirectUrl, window.location.origin).href;
+    // A server render shows nothing that depends on them.
+    const isServer = typeof window === 'undefined';
+    const home = isServer ? '/' : (inAppPath(redirectUrl) ?? '/');
+    const homeAddress = isServer ? redirectUrl : new URL(redirectUrl, window.location.origin).href;
+    const start = () => goToHostedSignIn(passflow, { redirectUrl: homeAddress });
+    const rememberPage = () => {
+      if (!matchScreen(history.read().pathname, prefix)) rememberReturnPath();
+    };
     return {
       history,
       navigate,
-      hosted: isHostedPage ? { start: () => goToHostedSignIn(passflow, { redirectUrl: homeAddress }), hasStarted } : undefined,
+      hosted: isHostedPage ? { start, hasStarted } : undefined,
       firstAddress: address,
       // An error on any other page is the app's own.
       cameBack: landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, '')),
@@ -152,7 +153,7 @@ export const useSignInGate = ({
         ? undefined
         : () => {
             signInAgain();
-            if (!matchScreen(history.read().pathname, prefix)) rememberReturnPath();
+            rememberPage();
             navigate({ to: signInPath });
           },
       context: {
@@ -160,6 +161,12 @@ export const useSignInGate = ({
         redirectUrl: homeAddress,
         takeAskedPage: takeReturnPath,
         signInAgain,
+        startHosted: isHostedPage
+          ? () => {
+              rememberPage();
+              return start();
+            }
+          : undefined,
       },
     };
   }, [isOn, isHostedPage, passflow, history, address, landed, searched, pathPrefix, redirectUrl, relyingPartyId]);

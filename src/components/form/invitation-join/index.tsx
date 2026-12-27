@@ -4,7 +4,7 @@ import { ErrorComponent } from '@/components/error';
 import { SessionErrorScreen, SessionLoadingScreen } from '@/components/form/hosted-session';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { LoginScreen, type LoginScreenChrome, type LoginScreenState } from '@/components/ui';
-import { PassflowContext, routes, useSearchSource } from '@/context';
+import { NavigationContext, PassflowContext, routes, useSearchSource } from '@/context';
 import { withError } from '@/hocs';
 import { useAppSettings, useAuth, useEmailCodeStep, useJoinInvite, useNavigation, usePassflow, useSignInEnding } from '@/hooks';
 import { useHydrated } from '@/hooks/use-hydrated';
@@ -34,7 +34,8 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
 }) => {
   const redirectUrl = redirectUrlOf(names);
   const { appSettings, currentStyles, loginAppTheme } = useAppSettings();
-  const { navigate, gate } = useNavigation();
+  const { navigate } = useNavigation();
+  const { gate } = useContext(NavigationContext);
   const searchSource = useSearchSource();
   const { get } = useUrlParams();
   const passflow = usePassflow();

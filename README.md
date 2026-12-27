@@ -943,7 +943,7 @@ When the step-up cannot go ahead, it ends in one of four ways:
 
 When the user verifies and the repeated call then fails for another reason, such as a 409 or a lost connection, the dialog reports no failure: the call gets its own response or error.
 
-`upgrade.onSignInRequired` is where those sign-ins go. By default the provider shows its [sign-in screen](#sign-in-required) and then the same page. With `signInPage="hosted"` it calls `startHostedSignIn(passflow)`. With `signInRequired={false}` it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow)`. If that is refused because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This service is not set up correctly. Contact its administrator." Pass your own to send the user somewhere else:
+`upgrade.onSignInRequired` is where those sign-ins go. By default the provider shows its [sign-in screen](#sign-in-required) and then the same page. With `signInPage="hosted"` it goes to the hosted sign-in page, which sends the user back to the provider's `redirectUrl`, and then the same page opens. With `signInRequired={false}` it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow)`. If that is refused because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This service is not set up correctly. Contact its administrator." Pass your own to send the user somewhere else:
 
 ```tsx
 <PassflowProvider {...config} upgrade={{ interceptFetch: true, onSignInRequired: () => router.navigate('/login') }}>

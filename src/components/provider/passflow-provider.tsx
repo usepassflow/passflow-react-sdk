@@ -72,6 +72,7 @@ import {
   urlCarriesAccessToken,
   urlCarriesCode,
   urlCarriesEmailChallenge,
+  urlCarriesOwnReturn,
   urlCarriesTwoFactorToken,
 } from '@/utils/second-factor';
 import { readParentChallengeIdFromURL, urlWithoutParentChallenge } from '@/utils/url-params';
@@ -1098,7 +1099,7 @@ const useSecondFactorLanding = (
   // Called when the server accepted the landing's sign-in, before anything it still owes.
   onAccepted: () => void,
   exchangeRef: { current: boolean },
-  // This page loaded with something core may take as a landing.
+  // This page loaded with something core takes as a landing.
   mayLand: boolean,
   gate: SignInGateState | undefined,
 ): {
@@ -1132,11 +1133,12 @@ const useSecondFactorLanding = (
   // A fragment cannot travel through an app's `navigate`, so a page with one is loaded in full.
   const returnToStartPage = () => {
     const to = takeReturnPath();
+    const { pathname, search, hash } = window.location;
     if (gate) {
-      if (to !== undefined) gate.navigate({ to, replace: true });
+      // Also when the page stays: a router made outside React read the return address, and must hear that it changed.
+      gate.navigate({ to: to ?? pathname + search + hash, replace: true });
       return;
     }
-    const { pathname, search, hash } = window.location;
     if (to === undefined || to === pathname + search + hash) return;
     const url = new URL(to, window.location.origin);
     if (url.hash) window.location.replace(to);
@@ -1385,11 +1387,9 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const [arrival] = useState(readArrival);
   // This page loaded as a sign-in landing; fixed for the life of the provider.
   const landed = landedWithTwoFactorToken || landedWithAccessToken || landedWithCode || landedWithEmailChallenge;
-  // A refused hosted sign-in comes back with `?error=&state=`, which core takes too.
-  const [landedWithError] = useState(() => {
-    const query = new URLSearchParams(arrival.address?.search);
-    return query.has('error') && query.has('state');
-  });
+  // For the provider's own sign-in only a return this tab waits for counts: any other code is the app's.
+  const [landedWithOwnReturn] = useState(urlCarriesOwnReturn);
+  const mayLand = landedWithTwoFactorToken || landedWithAccessToken || landedWithOwnReturn;
   const takeTokensFromUrl = landedWithAccessToken && config.parseQueryParams !== false;
 
   // OIDC AuthFlow integration: the interceptor injects
@@ -1482,7 +1482,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     isHostedPage: signInPage === 'hosted',
     passflow,
     arrival,
-    landed,
+    landed: mayLand,
     pathPrefix,
     redirectUrl,
     relyingPartyId,
@@ -1599,7 +1599,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     judgesSession ? setLanding : undefined,
     keepInvitationReturn,
     landingExchangeRef,
-    landed || landedWithError,
+    mayLand,
     gate,
   );
   const { federatedLandingOutcome, federatedLandingError, clearLandingOutcome, signInReturnFailed, landingSettled } =

@@ -33,7 +33,7 @@ export const HostedSignIn: FC<HostedSignInProps> = ({ start, initial }) => {
     }
     // The browser's Back can restore this page as it was left: the button must work again.
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setView('signed-out');
+      if (event.persisted) setView(initial === 'starting' ? 'signed-out' : initial);
     };
     window.addEventListener('pageshow', onPageShow);
     return () => window.removeEventListener('pageshow', onPageShow);

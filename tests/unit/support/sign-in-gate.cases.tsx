@@ -1,9 +1,10 @@
 import { Passflow, useAuth, useNavigation, usePassflow } from '@passflow/react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ComponentProps, StrictMode, useEffect } from 'react';
+import { type ComponentProps, StrictMode, useContext, useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { PassflowProvider } from '@/components/provider';
+import { NavigationContext, type NavigationContextType } from '@/context';
 import { claims, credentials, json, page } from './cookie-page';
 import { jwt } from './handoff-harness';
 import { providerConfig } from './passflow-fixtures';
@@ -14,10 +15,12 @@ const stored = () => sessionStorage.getItem(askedPage);
 
 let core: Passflow;
 let navigation: ReturnType<typeof useNavigation>;
+let gate: NavigationContextType['gate'];
 let mounts = 0;
 const App = () => {
   core = usePassflow();
   navigation = useNavigation();
+  gate = useContext(NavigationContext).gate;
   useAuth();
   useEffect(() => {
     mounts += 1;
@@ -114,6 +117,13 @@ export function signInGateCases(engine: string) {
       expect(stored()).toBeNull();
     });
 
+    it('keeps its own state out of the public navigation hook', async () => {
+      open('/notes', { signedIn: true });
+      await app();
+      expect(gate).toBeDefined();
+      expect(navigation).not.toHaveProperty('gate');
+    });
+
     it('a visit to the home page ends there', async () => {
       open('/');
       await form();
@@ -206,7 +216,7 @@ export function signInGateCases(engine: string) {
       open('/notes', { signedIn: true });
       await app();
       await act(async () => {
-        navigation.gate?.signInAgain();
+        gate?.signInAgain();
         navigation.navigate({ to: '/signin' });
       });
       await form();

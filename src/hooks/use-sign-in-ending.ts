@@ -1,7 +1,7 @@
 import { SERVICE_UNAVAILABLE_ERROR_ID } from '@passflow/core';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
-import { HostedFlowContext, InAppAddressContext, PassflowContext, routes } from '@/context';
+import { HostedFlowContext, InAppAddressContext, NavigationContext, PassflowContext, routes } from '@/context';
 import {
   getUrlWithTokens,
   type HostedPlace,
@@ -71,7 +71,8 @@ export const useSignInEnding = () => {
   const hosted = context?.hosted;
   const flow = useContext(HostedFlowContext);
   const inAppAddress = useContext(InAppAddressContext);
-  const { navigate, signInPath, gate } = useNavigation();
+  const { navigate, signInPath } = useNavigation();
+  const { gate } = useContext(NavigationContext);
   // `confirming` shows as `checking`: the sign-in is done and its session is not confirmed yet.
   const [ending, setEnding] = useState<SignInEnding | 'confirming'>('none');
   // The external ending last started, for `retry`: a requested target is checked again, the app default is not.

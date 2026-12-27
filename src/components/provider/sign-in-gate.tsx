@@ -54,7 +54,8 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
           hash: window.location.hash,
           prefix: gate.context.pathPrefix,
           home: gate.home,
-          cameBack: gate.cameBack,
+          // Once that session ended, a page on the same path is one the user asked for.
+          cameBack: gate.cameBack && !memory.current.hasEnded,
           isFirstAddress: location === gate.firstAddress,
           hasSignedOut: memory.current.hasSignedOut,
           signedInHere: location === memory.current.signedInAt,
