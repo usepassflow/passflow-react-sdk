@@ -2,6 +2,22 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.67.1] - 2026-12-28
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Fixed
+
+- **On React 18, a sign-in in the app ends on its page also when that page shows the sign-in to a signed-out user,** with `PassflowFlow` in place or behind a route guard that reads `isSignedIn`. Before, the page rendered once as signed out after the move, and the address ended on the sign-in, such as `/in-app/signin`.
+- **Red messages read on a dark login theme,** in the step-up dialog and on the sign-in screens. The default red was too dark for a dark card. A light theme looks the same.
+
+### A note for the upgrade to 0.67.0
+
+Two more cases set `signInRequired={false}`:
+
+- **Your app's own tests** that render the provider without a session. With the default they find the sign-in in place of your app.
+- **Pages of a browser extension.** A sign-in outside the page cannot come back to them, and they have no server to answer the addresses of the sign-in screens.
+
 ## [0.67.0] - 2026-12-27
 
 Needs the same `@passflow/core` and server as 0.65.0.
