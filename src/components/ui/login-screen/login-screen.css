@@ -93,6 +93,8 @@
   color: var(--passflow-text-color);
   font-size: var(--passflow-h2);
   font-weight: var(--passflow-bold);
+  /* Not that of the app's own headings. */
+  letter-spacing: normal;
 }
 
 /* A subtitle may carry an address, which wraps where it must. */
@@ -135,6 +137,7 @@
 .passflow-error-container-text {
   font-size: var(--passflow-h2);
   font-weight: var(--passflow-bold);
+  letter-spacing: normal;
   color: var(--passflow-warning);
   text-align: center;
 }
@@ -582,6 +585,7 @@
 
 .passflow-consent-receives-heading {
   margin: 0;
+  letter-spacing: normal;
   color: var(--passflow-text-color);
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-medium);

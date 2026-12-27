@@ -15,6 +15,8 @@
   background-color: var(--passflow-card-color);
   color: var(--passflow-text-color);
   font-family: var(--passflow-font-family);
+  /* Also in an app that centres its page. */
+  text-align: start;
 }
 
 /* It takes focus after a question is answered, from script only. It is no control, so it shows no ring. */
@@ -26,6 +28,12 @@
 .passflow-tenant-members--framed {
   max-width: var(--passflow-surface-width);
   padding: var(--passflow-spacing-6);
+}
+
+.passflow-tenant-members__title,
+.passflow-tenant-members__subtitle {
+  /* Not that of the app's own headings. */
+  letter-spacing: normal;
 }
 
 .passflow-tenant-members__title {
