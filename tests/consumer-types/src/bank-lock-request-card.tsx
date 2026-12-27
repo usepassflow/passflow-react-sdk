@@ -38,6 +38,6 @@ const RequestCard = ({ tenantId, requestId }: LockedChangeProps) => {
   );
 };
 
-// Inside your own page
+// Inside your own page. The key gives each change its own card: an answer that arrives late for one never shows on another.
 export const LockedChangeCard = (props: LockedChangeProps) =>
-  useAuth().isSignedIn ? <RequestCard {...props} /> : null;
+  useAuth().isSignedIn ? <RequestCard key={`${props.tenantId}/${props.requestId}`} {...props} /> : null;

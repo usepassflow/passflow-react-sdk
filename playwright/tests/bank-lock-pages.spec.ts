@@ -499,3 +499,44 @@ test.describe("the README's examples inside a page of the app", () => {
     expect(api.routes()).toEqual([read, read]);
   });
 });
+
+for (const [where, path] of [['page', '/bank-lock'], ['in-page example', '/bank-lock/in-page']] as const) {
+  test(`a sign start that answers after the ${where} moved to another request does not show there`, async ({ page }) => {
+    const otherHash = 'c'.repeat(64);
+    const other = requestFixture({
+      id: 'request-2', tenant_id: 'tenant-2', payload_hash: otherHash, viewer: rights({ can_sign: true }),
+    });
+    const started = deferred<Answer>();
+    const api = await bankLockApi(page, {
+      [read]: mountReplies({ json: requestFixture({ viewer: rights({ can_sign: true }) }) }),
+      [listRequests]: mountReplies(requestList),
+      [start]: [() => started.promise],
+      'GET /user/bank-lock/tenants/tenant-2/requests/request-2': mountReplies({ json: other }),
+      'GET /user/bank-lock/tenants/tenant-2/requests': mountReplies(requestList),
+    });
+    await page.goto(requestUrl.replace('/bank-lock?', `${path}?`));
+    const region = requestRegion(page);
+    const hash = region.getByTestId('bank-lock-hash');
+    await expect(hash).toHaveText(requestHash);
+    await button(region, sign).click();
+    await expect.poll(() => api.routes()).toContain(start);
+
+    await page.evaluate((address) => {
+      window.history.pushState(null, '', address);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, `${path}?tenant_id=tenant-2&request_id=request-2`);
+    await expect(hash).toHaveText(otherHash);
+
+    const answered = page.waitForResponse((response) =>
+      response.request().method() === 'POST' && response.url().endsWith('/sign/start'));
+    started.resolve({ json: signStart() });
+    await (await answered).finished();
+    // Two frames, so that an answer that does reach the screen is drawn before the checks.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+    await expect(region).toHaveAttribute('data-state', 'request');
+    await expect(hash).toHaveText(otherHash);
+    await expect(button(region, 'Use security key')).toHaveCount(0);
+    await expect(button(region, sign)).toBeEnabled();
+  });
+}

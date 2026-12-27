@@ -9,6 +9,7 @@ Needs the same `@passflow/core` and server as 0.65.0.
 ### Added
 
 - **The mapping that `BankLockKeysPage` and `BankLockRequestPage` use is exported,** so an app that shows `BankLockKeysView` or `BankLockRequestView` inside its own page no longer writes it, or the texts, itself. `bankLockKeysScreen` and `bankLockRequestScreen` turn what `useBankLockKeys` and `useBankLockRequest` return into the view's `state`. `bankLockKeysTitle` and `bankLockRequestScreenTitle` give the title, and `formatBankLockTime` writes the times. The types `BankLockKeysScreenInput`, `BankLockRequestScreenInput` and `BankLockFailure` are exported too. The README has a complete example for each view.
+- **The type `BankLockViewLink` is exported,** next to `BankLockViewAction`.
 
 ### Changed
 
@@ -32,12 +33,12 @@ Needs the same `@passflow/core` and server as 0.65.0.
   - "This consent link is missing required information. Please return to the service and try again." and "We could not load this consent request. Please return to the service and try again.", in `useConsent`.
   - The row "Service" on the pages that approve a sign-in, by push or by an emailed link. It was "Application".
   - "Service logo", the alt text of a logo when the application has no name. It was "Application logo". A name of only spaces counts as no name.
-- **The type `BankLockViewLink` is exported,** next to `BankLockViewAction`.
 
 ### Fixed
 
 - **The "Signed by" row of a held change shows a signer who has no email,** by the user id. Before, that signer was missing.
 - **"Remove" on the bank-lock keys and the links of the bank-lock views are at least 24px high,** the target size WCAG 2.2 asks for.
+- **`BankLockRequestPage` starts afresh when `tenantId` or `requestId` changes.** Before, an answer that arrived late for one change could show on the next, for example the hash to sign. If you use `useBankLockRequest` in a component of your own, give that component a `key` made of both ids, as the README example does.
 
 ### Left out of the 0.66.0 entry
 
