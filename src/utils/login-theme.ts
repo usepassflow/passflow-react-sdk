@@ -50,11 +50,13 @@ export const applyLoginThemeStyles = (
   style: CompatibleLoginWebAppStyle,
   scheme?: 'light' | 'dark',
 ): void => {
+  const lightRed = needsLightRed(nonEmpty(style.card_color));
   const variables = {
     ...getLoginThemeCssVariables(style),
     '--passflow-color-scheme': scheme ?? null,
     // The theme has no setting for the red text. The card decides, not `scheme`: a dark side can have a white card.
-    '--passflow-theme-warning': needsLightRed(nonEmpty(style.card_color)) ? 'var(--passflow-warning-light)' : null,
+    '--passflow-theme-warning': lightRed ? 'var(--passflow-warning-light)' : null,
+    '--passflow-theme-warning-fill': lightRed ? 'var(--passflow-warning-default)' : null,
   };
   for (const [property, value] of Object.entries(variables)) {
     if (value === null) root.style.removeProperty(property);

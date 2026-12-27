@@ -1,7 +1,9 @@
 import { SERVICE_UNAVAILABLE_MESSAGE } from '@passflow/core';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { contrast, drawn } from './colour.helpers';
 import { approvalUrl, info, MATCH_CODE, OTP, reject, setupPasswordless } from './passwordless-approval.helpers';
+import appSettings from './responses/app-settings-default.json';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 
@@ -63,6 +65,35 @@ test("REQ-5 REQ-6 This wasn't me denies in one click and never signs anyone in",
   expect(bodies).toEqual([{ challenge_id: 'approval-row', otp: OTP, approve: false }]);
   expect(await page.evaluate(() => localStorage.getItem('access'))).toBeNull();
 });
+
+for (const { name, scheme, card, fill } of [
+  { name: 'a light login theme with a dark card', scheme: 'light', card: '#1b2733', fill: 'rgb(180, 35, 24)' },
+  { name: 'a light login theme with a white card', scheme: 'light', card: '#ffffff', fill: 'rgb(180, 35, 24)' },
+  { name: 'a dark login theme with a dark card', scheme: 'dark', card: '#1b2733', fill: 'rgb(143, 31, 23)' },
+]) {
+  test(`the label of the warning button reads on ${name}`, async ({ page }) => {
+    await setupPasswordless(page);
+    const style = { card_color: card, button_text_color: '#ffffff' };
+    await page.route('**/app/settings', (route) =>
+      route.fulfill({
+        json: {
+          ...appSettings,
+          active: true,
+          pkce_enabled: true,
+          login_app_theme: { color_scheme: scheme, light_style: style, dark_style: style },
+        },
+      }),
+    );
+    await page.route('**/auth/passwordless/approval/info', (route) => route.fulfill({ json: info() }));
+    await page.goto(approvalUrl());
+    await expect(notMe(page)).toBeEnabled();
+    await expect(page.locator('html')).toHaveCSS('--passflow-card-color', card);
+
+    const { surface, label } = await drawn(notMe(page));
+    expect(surface).toBe(fill);
+    expect(contrast(label, surface)).toBeGreaterThanOrEqual(4.5);
+  });
+}
 
 test('REQ-6 both answers are locked while one is in flight', async ({ page }) => {
   await setupPasswordless(page);

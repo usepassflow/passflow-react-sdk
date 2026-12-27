@@ -62,6 +62,17 @@ async function expectLook(page: Page, button: Locator, expected: Look) {
     .toEqual(expected);
 }
 
+test('LoginButton · the error on the app page stays the default red when a login theme with a dark card lightens the red', async ({
+  page,
+}) => {
+  await openStory(page, 'sign-out-failed');
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--passflow-theme-warning', 'var(--passflow-warning-light)');
+    document.documentElement.style.setProperty('--passflow-theme-warning-fill', 'var(--passflow-warning-default)');
+  });
+  await expect(page.locator('.passflow-login-button-error')).toHaveCSS('color', 'rgb(180, 35, 24)');
+});
+
 test('LoginButton · every state has its name and its state', async ({ page }) => {
   await openStory(page, 'all-login-buttons');
   const state = (name: string) => page.getByRole('region', { name, exact: true });

@@ -130,6 +130,14 @@ const lightenInputs = (page: Page) =>
     }
   });
 
+test("the warning button takes an app's own warning colour", async ({ page }) => {
+  await page.goto('http://localhost:6107/iframe.html?id=components-button--warning&viewMode=story');
+  await waitForStoryRendered(page);
+  await page.evaluate(() => document.documentElement.style.setProperty('--passflow-warning', '#7a1fa2'));
+  await waitForStoryRendered(page);
+  await expect(page.getByRole('button', { name: 'Delete account' })).toHaveCSS('background-color', 'rgb(122, 31, 162)');
+});
+
 for (const variant of ['primary', 'warning', 'dark'] as const) {
   test(`a disabled ${variant} button reads on a dark theme with light input colours`, async ({ page }) => {
     await openDark(page, `components-button--${variant}`, '&globals=theme:Dark');

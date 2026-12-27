@@ -70,7 +70,8 @@
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-medium);
   line-height: var(--passflow-caption-line-height);
-  color: var(--passflow-warning);
+  /* It stands on the app's page, not on the login card. */
+  color: var(--passflow-theme-warning-fill, var(--passflow-warning));
 }
 
 .passflow-login-button-error--shadcn {

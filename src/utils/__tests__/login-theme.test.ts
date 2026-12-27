@@ -51,6 +51,8 @@ describe('login theme compatibility', () => {
     root.style.setProperty('--passflow-theme-warning', 'left from the theme before');
     applyLoginThemeStyles(root, { card_color }, scheme);
     expect(root.style.getPropertyValue('--passflow-theme-warning')).toBe(red);
+    // The light red is too pale behind a button's label and on a white surface, so both keep the default red.
+    expect(root.style.getPropertyValue('--passflow-theme-warning-fill')).toBe(red && 'var(--passflow-warning-default)');
   });
 
   it('removes missing inline values so stylesheet defaults remain active', () => {
