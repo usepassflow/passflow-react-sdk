@@ -22,24 +22,29 @@ const wear = (dialog: HTMLElement, theme?: LoginWebAppTheme) => {
 };
 
 /**
- * A ref for a dialog on an app page, where no sign-in screen has loaded the login theme (after a reload, for example):
- * reads the settings when the dialog opens, and sets the theme on the dialog alone. Unread, the default look stays.
+ * A ref for a dialog on an app page, where no sign-in screen has set the login theme (after a reload, for example): sets
+ * the theme on the dialog alone, from the settings the provider holds, else reads them when the dialog opens. Unread, the
+ * default look stays.
  */
 export const useDialogTheme = () => {
   const context = useContext(PassflowContext);
   const passflow = context?.passflow;
-  const isLoaded = Boolean(context?.state.appSettings);
+  const held = context?.state.appSettings;
   const settings = useRef<Promise<AppSettings>>(undefined);
 
   return useCallback(
     (dialog: HTMLElement | null) => {
-      if (!dialog || !passflow || isLoaded) return;
+      if (!dialog || !passflow) return;
+      if (held) {
+        wear(dialog, held.login_app_theme);
+        return;
+      }
       settings.current ??= passflow.getAppSettings();
       settings.current.then(
         ({ login_app_theme }) => wear(dialog, login_app_theme),
         () => undefined,
       );
     },
-    [passflow, isLoaded],
+    [passflow, held],
   );
 };
