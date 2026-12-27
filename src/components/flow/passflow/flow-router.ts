@@ -9,7 +9,7 @@
  * router listens to, so the host's location follows. Back and Forward reach the
  * flow through the same event.
  */
-import { routes } from '@/context';
+import { type NavigateFunction, type NavigateOptions, routes } from '@/context';
 import { urlCarriesAccessToken, urlCarriesEmailChallenge, urlCarriesTwoFactorToken } from '@/utils/second-factor';
 
 export { isUnderPrefix } from '@/utils/is-under-prefix';
@@ -115,6 +115,26 @@ export const screenPath = (screen: FlowScreen, prefix: string, params: Record<st
   `${prefix}${routes[screen].path.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? ''))}`;
 
 export const withQuestionMark = (search: string) => (search && !search.startsWith('?') ? `?${search}` : search);
+
+/** Where a `navigate` call leads. `to` can carry a query and a fragment of its own. */
+export const navigateTarget = ({ to, search = '' }: NavigateOptions): FlowLocation => {
+  const hashAt = to.indexOf('#');
+  const hash = hashAt >= 0 ? to.slice(hashAt) : '';
+  const target = hashAt >= 0 ? to.slice(0, hashAt) : to;
+  const queryAt = target.indexOf('?');
+  const pathname = queryAt >= 0 ? target.slice(0, queryAt) : target;
+  const query = search || (queryAt >= 0 ? target.slice(queryAt) : '');
+  return { pathname, search: withQuestionMark(query), ...(hash ? { hash } : {}) };
+};
+
+/** The provider's `navigate` when no flow is mounted to register its own: it moves the address with no page load. */
+export const navigateThrough =
+  (history: FlowHistory): NavigateFunction =>
+  (options) => {
+    const { replace = false, fromForm, backToForm } = options;
+    if (backToForm && history.backToForm()) return;
+    history.navigate(navigateTarget(options), { replace, fromForm });
+  };
 
 /** Keeps `read` stable between changes, as `useSyncExternalStore` requires. */
 const cached = (compute: () => FlowLocation) => {

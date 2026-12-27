@@ -10,11 +10,26 @@ const logSetupError = (error: unknown): void => {
   console.error(`[passflow] ${id ?? code}: ${message?.replace(/(\w+:\/\/[^\s?#]*)[?#]\S*/g, '$1')}`);
 };
 
-const redirect = (passflow: Passflow, options?: AuthRedirectOptions): Promise<void> =>
+/** Goes to the hosted sign-in. The remembered page stays as it is. */
+export const goToHostedSignIn = (passflow: Passflow, options?: AuthRedirectOptions): Promise<void> =>
   passflow.authRedirect(options).catch((error: unknown) => {
     logSetupError(error);
     throw error;
   });
+
+/** Remembers this page, with its query and fragment, as the one to open after a sign-in in this tab. */
+export const rememberReturnPath = (): void => {
+  const { pathname, search, hash } = window.location;
+  try {
+    sessionStorage.setItem(returnPathKey, pathname + search + hash);
+  } catch {}
+};
+
+export const forgetReturnPath = (): void => {
+  try {
+    sessionStorage.removeItem(returnPathKey);
+  } catch {}
+};
 
 /**
  * Starts the hosted sign-in. With no `redirectUrl`, the hosted login sends the
@@ -34,18 +49,13 @@ const redirect = (passflow: Passflow, options?: AuthRedirectOptions): Promise<vo
  */
 export const startHostedSignIn = (passflow: Passflow, options?: AuthRedirectOptions): Promise<void> => {
   // The hosted login page itself has no hosted sign-in to go to: core rejects, and no page is stored.
-  if (passflow.hostedSession) return redirect(passflow, options);
+  if (passflow.hostedSession) return goToHostedSignIn(passflow, options);
   if (options?.redirectUrl) {
-    try {
-      sessionStorage.removeItem(returnPathKey);
-    } catch {}
-    return redirect(passflow, options);
+    forgetReturnPath();
+    return goToHostedSignIn(passflow, options);
   }
-  const { pathname, search, hash, origin } = window.location;
-  try {
-    sessionStorage.setItem(returnPathKey, pathname + search + hash);
-  } catch {}
-  return redirect(passflow, { ...options, redirectUrl: `${origin}/` });
+  rememberReturnPath();
+  return goToHostedSignIn(passflow, { ...options, redirectUrl: `${window.location.origin}/` });
 };
 
 /**
@@ -72,7 +82,7 @@ const rootRelativePath = (value: string): string | undefined => {
 };
 
 /**
- * Reads and forgets the page stored by `startHostedSignIn()`. Undefined when
+ * Reads and forgets the page stored by `rememberReturnPath()`. Undefined when
  * none is stored; `/` when the stored value is not a path on this origin.
  */
 export const takeReturnPath = (): string | undefined => {

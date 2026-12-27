@@ -1,0 +1,8 @@
+/* No z-index: the SDK's popovers and dialogs, and vendor widgets, open above the cover. */
+.passflow-window-cover {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  isolation: isolate;
+  background-color: var(--passflow-background-color);
+}

@@ -62,6 +62,7 @@ import {
   type FlowScreen,
   isUnderPrefix,
   matchScreen,
+  navigateTarget,
   normalizePrefix,
   screenPath,
   withQuestionMark,
@@ -275,23 +276,14 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
         defaultNavigate(options);
         return;
       }
-      const { to, search = '', replace = false, fromForm, backToForm: goesBack } = options;
+      const { replace = false, fromForm, backToForm: goesBack } = options;
       if (goesBack && backToForm?.()) return;
       if (goesBack && !backToForm && formRef.current) {
         navigateRef.current(formRef.current, { replace: true });
         return;
       }
       if (fromForm) formRef.current = locationRef.current;
-      const hashAt = to.indexOf('#');
-      const hash = hashAt >= 0 ? to.slice(hashAt) : '';
-      const target = hashAt >= 0 ? to.slice(0, hashAt) : to;
-      const queryAt = target.indexOf('?');
-      const pathname = queryAt >= 0 ? target.slice(0, queryAt) : target;
-      const query = search || (queryAt >= 0 ? target.slice(queryAt) : '');
-      navigateRef.current(
-        { pathname, search: withQuestionMark(query), ...(hash ? { hash } : {}) },
-        { replace, ...(fromForm && { fromForm }) },
-      );
+      navigateRef.current(navigateTarget(options), { replace, ...(fromForm && { fromForm }) });
     });
   }, [setNavigate, backToForm, keepsOwnHistory]);
 

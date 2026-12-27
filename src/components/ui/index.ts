@@ -80,3 +80,4 @@ export {
   upgradeResendErrorMessage,
 } from './upgrade-dialog';
 export * from './user-recovery';
+export { WindowCover } from './window-cover';
