@@ -12,6 +12,7 @@ import {
 import type { NavigateFunction, NavigationContextType } from '@/context';
 import { forgetReturnPath, goToHostedSignIn, rememberReturnPath, takeReturnPath } from '@/utils/hosted-sign-in';
 import { inAppPath } from '@/utils/is-sign-in-page';
+import { hasStoredHostedStart } from '@/utils/second-factor';
 
 /** What happened to the session on this page load, as far as the address alone does not tell. */
 type GateMemory = {
@@ -35,6 +36,8 @@ export type SignInGateState = {
     start: () => Promise<void>;
     /** The start that needs no click has run on this page load. It is never cleared. */
     hasStarted: { current: boolean };
+    /** This page loaded while an earlier start had no answer: a server may drop it, and starting again would loop. */
+    isUnanswered: boolean;
   };
   /** This page loaded as the return of a sign-in. */
   cameBack: boolean;
@@ -119,6 +122,7 @@ export const useSignInGate = ({
     return () => passflow.unsubscribe(subscriber);
   }, [isOn, passflow, history]);
 
+  const [hadStart] = useState(hasStoredHostedStart);
   const [searched] = useState(() => new URLSearchParams(address?.search));
   return useMemo(() => {
     if (!isOn) return undefined;
@@ -136,13 +140,14 @@ export const useSignInGate = ({
     const rememberPage = () => {
       if (!matchScreen(history.read().pathname, prefix)) rememberReturnPath();
     };
+    // An error on any other page is the app's own.
+    const cameBack = landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, ''));
     return {
       history,
       navigate,
-      hosted: isHostedPage ? { start, hasStarted } : undefined,
+      hosted: isHostedPage ? { start, hasStarted, isUnanswered: hadStart && !cameBack } : undefined,
       firstAddress: address,
-      // An error on any other page is the app's own.
-      cameBack: landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, '')),
+      cameBack,
       home,
       relyingPartyId,
       signInPath,
@@ -169,5 +174,5 @@ export const useSignInGate = ({
           : undefined,
       },
     };
-  }, [isOn, isHostedPage, passflow, history, address, landed, searched, pathPrefix, redirectUrl, relyingPartyId]);
+  }, [isOn, isHostedPage, passflow, history, address, landed, hadStart, searched, pathPrefix, redirectUrl, relyingPartyId]);
 };

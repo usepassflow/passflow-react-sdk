@@ -81,6 +81,9 @@ const hostedSlotKey = 'passflow_oidc_pkce';
 
 const isStored = (key: string): boolean => undefinedOnCatch((name: string) => sessionStorage.getItem(name))(key) != null;
 
+/** Whether this tab started a hosted sign-in whose return never arrived. Read it before core takes a return. */
+export const hasStoredHostedStart = (): boolean => isStored(hostedSlotKey);
+
 /**
  * Whether the current URL is the return of a sign-in this tab started. A `?code=` or `?error=` with nothing stored is
  * the app's own. It follows the rule by which core takes a return, so read it before core does.

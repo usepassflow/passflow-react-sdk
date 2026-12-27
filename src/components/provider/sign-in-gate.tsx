@@ -90,11 +90,11 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
     );
   }
   if (gate.hosted && (decision === 'sign-in' || decision === 'sign-in-and-remember')) {
-    const { start, hasStarted } = gate.hosted;
+    const { start, hasStarted, isUnanswered } = gate.hosted;
     const { hasEnded, hasSignedOut } = memory.current;
-    // It starts by itself once for each page load, and never on the one a start came back to, so it cannot loop. After a
-    // sign-out the browser may be on its way to the hosted sign-out.
-    const canStart = !gate.cameBack && !hasStarted.current && !hasSignedOut;
+    // It starts by itself once for each page load, and never on the one a start came back to, with its answer or without,
+    // so it cannot loop. After a sign-out the browser may be on its way to the hosted sign-out.
+    const canStart = !gate.cameBack && !isUnanswered && !hasStarted.current && !hasSignedOut;
     return (
       <WindowCover>
         <HostedSignIn
@@ -102,7 +102,7 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
             hasStarted.current = true;
             return start();
           }}
-          initial={canStart ? 'starting' : hasEnded ? 'signed-out' : 'failed'}
+          initial={canStart ? 'starting' : hasEnded || isUnanswered ? 'signed-out' : 'failed'}
         />
       </WindowCover>
     );

@@ -153,15 +153,30 @@ test('a sign-out with no hosted session to end stays on the page and waits for t
   await expectAppAt(page, '/');
 });
 
-test('Back from the hosted page starts once more, or gives a button that works', async ({ page }) => {
-  const starts = await install(page);
-  await page.goto('/notes');
-  await expect(hostedPage(page)).toBeVisible();
-  await page.goBack({ waitUntil: 'commit' }).catch(() => undefined);
-  const button = page.getByRole('button', { name: 'Sign in', exact: true });
-  await expect(hostedPage(page).or(button.and(page.locator(':enabled')))).toBeVisible();
-  expect(starts.length).toBeLessThanOrEqual(2);
-});
+for (const [name, comeBack] of [
+  ['Back', (page: Page) => page.goBack()],
+  ['a second visit', (page: Page) => page.goto('/reports')],
+  ['a server that dropped the answer', (page: Page) => page.goto('/')],
+] as const) {
+  test(`after the hosted page, ${name} gives a button that works with one click, also after a reload`, async ({ page }) => {
+    const starts = await install(page);
+    await page.goto('/notes');
+    await expect(hostedPage(page)).toBeVisible();
+    await comeBack(page);
+    const button = page.getByRole('button', { name: 'Sign in', exact: true });
+    await expect(button).toBeEnabled();
+    await page.reload();
+    await expect(button).toBeEnabled();
+    await waitForRequestsSoFar(page, api);
+    expect(starts).toHaveLength(1);
+
+    await button.click();
+    await expect(hostedPage(page)).toBeVisible();
+    expect(starts).toHaveLength(2);
+    await page.goto(answerOf(starts, { code: 'hosted-code' }));
+    await expect(app(page)).toBeVisible();
+  });
+}
 
 test('the button works again on a page the browser restores', async ({ page }) => {
   await install(page);

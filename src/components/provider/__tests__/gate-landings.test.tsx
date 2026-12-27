@@ -1,9 +1,11 @@
 import { Passflow, PassflowEvent } from '@passflow/core';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { type ComponentProps, StrictMode, useEffect } from 'react';
 import { createBrowserRouter, RouterProvider, useLoaderData, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppSettings, usePassflow } from '@/hooks';
+import { urlCarriesOwnReturn } from '@/utils/second-factor';
 import { PassflowProvider } from '../passflow-provider';
 import {
   appId,
@@ -336,4 +338,60 @@ it('a step-up that needs a new sign-in goes to the hosted page and names the red
   });
   await waitFor(() => expect(start).toHaveBeenCalledWith({ redirectUrl: `${location.origin}/app/` }));
   expect(sessionStorage.getItem(askedPage)).toBe('/app/reports?tab=1');
+});
+
+describe('a hosted sign-in that this tab started and never got an answer to', () => {
+  // Such as a server that redirects the return address and drops its query, or a user who came back with Back.
+  it('waits for the button, and one click starts the next', async () => {
+    const start = vi.spyOn(Passflow.prototype, 'authRedirect').mockReturnValue(new Promise(() => undefined));
+    const mount = open('', { signInPage: 'hosted', redirectUrl: '/app' }, '/app/');
+    writeOidcSlot({ state: 'landing-state' });
+    mount();
+    await network.releaseSettings();
+    expect(await screen.findByTestId('hosted-sign-in-signed-out')).toBeInTheDocument();
+    expect(start).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('a failed return that the browser restores after the next start still says so', async () => {
+  vi.spyOn(Passflow.prototype, 'authRedirect').mockReturnValue(new Promise(() => undefined));
+  const mount = open('?error=access_denied&state=landing-state', { signInPage: 'hosted' });
+  writeOidcSlot({ state: 'landing-state' });
+  mount();
+  await network.releaseSettings();
+  await userEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+  expect(screen.getByTestId('hosted-sign-in-starting')).toBeInTheDocument();
+  act(() => {
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+  });
+  expect(screen.getByTestId('sign-in-return-failed')).toBeInTheDocument();
+});
+
+describe('the return of a sign-in that core started is known by what core stored', () => {
+  const start = async (go: (core: Passflow) => unknown) => {
+    network = installLandingEnvironment({ pathname: '/', search: '' });
+    const core = new Passflow({ url: 'https://auth.example.com', appId, parseQueryParams: false });
+    void go(core);
+    await network.releaseSettings({ ...network.settingsData, pkce_enabled: true, public_client: true });
+    await waitFor(() => expect(network.forwards).toHaveLength(1));
+    core.dispose();
+  };
+
+  it('hosted', async () => {
+    await start((core) => core.authRedirect({ redirectUrl: `${location.origin}/` }));
+    history.replaceState(null, '', '/?code=X&state=Y');
+    expect(urlCarriesOwnReturn()).toBe(true);
+  });
+
+  it('social', async () => {
+    await start((core) =>
+      core.federatedAuthWithRedirect({ provider: 'google', redirect_url: `${location.origin}/` } as Parameters<
+        Passflow['federatedAuthWithRedirect']
+      >[0]),
+    );
+    history.replaceState(null, '', '/?code=X&user_state=Y');
+    expect(urlCarriesOwnReturn()).toBe(true);
+  });
 });
