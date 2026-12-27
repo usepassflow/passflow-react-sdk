@@ -139,7 +139,7 @@ const RequestOver: FC<{ refusedId: RefusedParentId; meta?: ParentChallengeMeta }
         message: requestOverMessage(refusedId, canReturn),
         testId: 'oidc-request-over',
         primaryAction: canReturn
-          ? { label: `Return to ${meta?.app_name || 'the app'}`, busy: isLeaving, onClick: returnToApp }
+          ? { label: `Return to ${meta?.app_name || 'the service'}`, busy: isLeaving, onClick: returnToApp }
           : { label: 'Start again', busy: isLeaving, onClick: startAgain },
       }}
     />

@@ -2,6 +2,34 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.66.2] - 2026-12-27
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Changed
+
+- **The closed sign-up page has the title "Registration not available" and names your application.** It says "Acme is not accepting new registrations.", with the application name set in Login Appearance, or "New registrations are not accepted here." when there is none. The subtitle is gone. Before, the title was "Sign up" and the text "Registration is not possible in this app."
+- **Texts that end users read say "service" where they said "app".** A test or a translation keyed on an old text needs the new one. The changed texts:
+  - "This service is not set up correctly. Contact its administrator."
+  - "This service does not allow the address it was asked to return to. Contact your administrator."
+  - "Start the sign-in from the service", with "Open the service you want to use and sign in from there."
+  - "We couldn't continue this authentication request. Return to the service and try again."
+  - "Go back to the service to sign in." and "Start again, or go back to the service and sign in there.", for a sign-in request that is over. Its button is "Return to the service" when the application has no name.
+  - "You need an invitation to create an account here."
+  - "You already belong to this workspace. Open the service and sign in there."
+  - "This sign-in belongs to another service. Start again from the service you want to use."
+  - "Sign-in to this service is paused. Contact its administrator."
+  - "Your new password is saved. Go back to the service and sign in with your new password."
+  - "This service will receive", on the consent and device pages.
+  - On the device page: "This sign-in method is turned off. Go back to your device and sign in another way.", "The service that asked you to sign in is no longer available. Start again from your device." and "This browser can't use a passkey for this sign-in. Open this page on another device, or go back to the service and start again."
+  - "This service can't confirm it's you.", on the bank-lock keys page.
+  - "This service can't email a reset link.", in `UserRecovery`.
+- **The type `BankLockViewLink` is exported,** next to `BankLockViewAction`.
+
+### Left out of the 0.66.0 entry
+
+- **Since 0.66.0, `PushEnrolment`, `BankLockKeysPage` and `BankLockRequestPage` wait for the app settings before they show their content.** Until then they show their loading state. The bank-lock pages did not request the settings before. A failed request does not hold the pages: they then work without the settings. A request that never answers keeps them on loading.
+
 ## [0.66.0] - 2026-12-27
 
 Needs the same `@passflow/core` and server as 0.65.0.

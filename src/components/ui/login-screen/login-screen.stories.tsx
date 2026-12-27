@@ -267,18 +267,25 @@ export const CreateAccount: Story = {
   ),
 };
 
+const signUpClosed = (message: string): LoginScreenProps => ({
+  chrome: { title: 'Registration not available', variant: 'sign-in' },
+  state: {
+    kind: 'status',
+    tone: 'info',
+    infoIcon: 'info',
+    message,
+    testId: 'sign-up-closed',
+    link: { prompt: 'Already have an account?', label: 'Sign In', to: '/signin' },
+  },
+});
+
 export const SignUpClosed: Story = {
-  args: story(
-    {
-      kind: 'status',
-      tone: 'info',
-      infoIcon: 'info',
-      message: 'Registration is not possible in this app.',
-      testId: 'sign-up-closed',
-      link: { prompt: 'Already have an account?', label: 'Sign In', to: '/signin' },
-    },
-    { title: 'Sign up', subtitle: 'For Passflow by Madappgang', variant: 'sign-in' },
-  ),
+  args: signUpClosed('Passflow by Madappgang is not accepting new registrations.'),
+};
+
+/** The app's settings give no name. */
+export const SignUpClosedWithoutName: Story = {
+  args: signUpClosed('New registrations are not accepted here.'),
 };
 
 export const PhoneSignUp: Story = {
@@ -1423,7 +1430,7 @@ export const RequestOverReturn: Story = {
 };
 
 export const RequestOverReturnUnnamedApp: Story = {
-  args: requestOver('error.auth.flow.parent.expired', { label: 'Return to the app', canReturn: true }),
+  args: requestOver('error.auth.flow.parent.expired', { label: 'Return to the service', canReturn: true }),
 };
 
 /** No address to return to: the button starts a sign-in without the request. */
@@ -2271,7 +2278,7 @@ export const JoinedAddressRefused: Story = {
       kind: 'status',
       tone: 'info',
       infoIcon: 'info',
-      message: 'This app does not allow the address it was asked to return to. Contact your administrator.',
+      message: 'This service does not allow the address it was asked to return to. Contact your administrator.',
       testId: 'joined-refused',
     },
     { title: "You've joined the workspace" },
@@ -2293,10 +2300,10 @@ export const StartFromApp: Story = {
       kind: 'status',
       tone: 'info',
       infoIcon: 'info',
-      message: 'Open the app you want to use and sign in from there.',
+      message: 'Open the service you want to use and sign in from there.',
       testId: 'start-from-app',
     },
-    { title: 'Start the sign-in from the app' },
+    { title: 'Start the sign-in from the service' },
   ),
 };
 

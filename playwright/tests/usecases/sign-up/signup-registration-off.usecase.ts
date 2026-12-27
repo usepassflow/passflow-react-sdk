@@ -10,7 +10,7 @@ usecase({
   surface: 'hosted',
   family: 'sign-up',
   description:
-    'The app creates no accounts. The sign-in form has no Sign Up link, and the sign-up page says so and leads back to sign-in. The server also refuses any sign-up sent to it, which is not shown.',
+    'The app accepts no new registrations. The sign-in form has no Sign Up link, and the sign-up page says so and leads back to sign-in. The server also refuses any sign-up sent to it, which is not shown.',
   docs: 'https://docs.usepassflow.com/guides/authentication/sign-up#step-1-turn-on-allow-registration',
   config: {
     app: {
@@ -36,7 +36,8 @@ usecase({
       title: 'Open the sign-up page directly',
       run: async (page) => {
         await page.goto(`/hosted/signup?appid=${appId}`);
-        await expect(page.getByTestId('sign-up-closed')).toContainText('Registration is not possible in this app.');
+        await expect(page.getByRole('heading', { name: 'Registration not available', exact: true })).toBeVisible();
+        await expect(page.getByTestId('sign-up-closed')).toContainText('Passflow is not accepting new registrations.');
         await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toHaveCount(0);
       },
     },

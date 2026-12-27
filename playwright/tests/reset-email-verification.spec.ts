@@ -132,7 +132,7 @@ test('back to sign in keeps the parent request and drops the reset token', async
 
 test.describe('a 403 after the new password was sent', () => {
   const raw = 'Raw server message about the reset.';
-  const savedText = 'Your new password is saved. Go back to the app and sign in with your new password.';
+  const savedText = 'Your new password is saved. Go back to the service and sign in with your new password.';
   const saveRefused = async (page: Page, id: string) => {
     await page.route('**/auth/password/change', (route) => route.fulfill({
       status: 403, json: errorBody(id, raw, 403, '/auth/password/change'),

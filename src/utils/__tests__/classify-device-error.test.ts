@@ -34,7 +34,7 @@ describe('classifyDeviceError — WebAuthn failures', () => {
     expect(result.message).not.toContain('Resident credentials');
     expect(result.message).not.toContain('allowCredentials');
     expect(result.message).toBe(
-      "This browser can't use a passkey for this sign-in. Open this page on another device, or start again in the app.",
+      "This browser can't use a passkey for this sign-in. Open this page on another device, or go back to the service and start again.",
     );
     // The detail is kept — for the console, not the screen.
     expect(result.detail).toContain(CHROME_RESIDENT_CREDENTIAL_ERROR);

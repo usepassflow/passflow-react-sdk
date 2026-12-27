@@ -549,7 +549,7 @@
   gap: var(--passflow-spacing-1);
 }
 
-/* The claims under a scope, and under "This app will receive". Claim names and hook descriptions can be long and unbroken. */
+/* The claims under a scope, and under "This service will receive". Claim names and hook descriptions can be long and unbroken. */
 .passflow-consent-claims {
   margin: 0;
   padding: 0 0 0 var(--passflow-spacing-4);

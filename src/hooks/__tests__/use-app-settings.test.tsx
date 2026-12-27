@@ -514,7 +514,9 @@ describe('REQ-4 shared app settings load', () => {
       </PassflowProvider>,
     );
     await waitFor(() => expect(observed.context?.state.hasSettingsError).toBe(true));
-    expect(observed.context?.state.settingsErrorMessage).toBe('This app is not set up correctly. Contact its administrator.');
+    expect(observed.context?.state.settingsErrorMessage).toBe(
+      'This service is not set up correctly. Contact its administrator.',
+    );
   });
 
   it('an old settings failure cannot replace the new app’s successful load', async () => {

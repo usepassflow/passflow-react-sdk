@@ -369,7 +369,7 @@ test.describe('default signin flow with error', () => {
 
   test('with error and message', async ({ page }) => {
     await expect(
-      page.getByText("We couldn't continue this authentication request. Return to the app and try again.", {
+      page.getByText("We couldn't continue this authentication request. Return to the service and try again.", {
         exact: true,
       }),
     ).toBeVisible();
@@ -379,7 +379,7 @@ test.describe('default signin flow with error', () => {
 });
 
 test.describe('a refused SSO sign-in', () => {
-  const generic = "We couldn't continue this authentication request. Return to the app and try again.";
+  const generic = "We couldn't continue this authentication request. Return to the service and try again.";
 
   const openWith = async (page: Page, error: string, message: string) => {
     await page.route('**/settings', async (route) => {

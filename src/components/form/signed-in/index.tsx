@@ -10,7 +10,7 @@ export const SIGNED_IN_MESSAGE = "You're signed in";
 
 const COULD_NOT_FINISH = 'We could not finish your sign-in';
 const JOINED = "You've joined the workspace";
-const ADDRESS_REFUSED = 'This app does not allow the address it was asked to return to. Contact your administrator.';
+const ADDRESS_REFUSED = 'This service does not allow the address it was asked to return to. Contact your administrator.';
 
 type ScreenEnding = Exclude<SignInEnding, 'none' | 'session-error'>;
 
@@ -64,12 +64,12 @@ const screens: Record<
     state: { kind: 'status', tone: 'error', message: setupErrorMessage, testId: 'sign-in-setup' },
   }),
   'start-from-app': () => ({
-    title: 'Start the sign-in from the app',
+    title: 'Start the sign-in from the service',
     state: {
       kind: 'status',
       tone: 'info',
       infoIcon: 'info',
-      message: 'Open the app you want to use and sign in from there.',
+      message: 'Open the service you want to use and sign in from there.',
       testId: 'start-from-app',
     },
   }),

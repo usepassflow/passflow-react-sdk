@@ -36,15 +36,15 @@ for (const [name, slug, screen, title, message, actions] of [
   ],
   [
     'JoinedAddressRefused', 'joined-address-refused', 'joined-refused', "You've joined the workspace",
-    'This app does not allow the address it was asked to return to. Contact your administrator.', [],
+    'This service does not allow the address it was asked to return to. Contact your administrator.', [],
   ],
   [
-    'StartFromApp', 'start-from-app', 'start-from-app', 'Start the sign-in from the app',
-    'Open the app you want to use and sign in from there.', [],
+    'StartFromApp', 'start-from-app', 'start-from-app', 'Start the sign-in from the service',
+    'Open the service you want to use and sign in from there.', [],
   ],
   [
     'SignInSetupError', 'sign-in-setup-error', 'sign-in-setup', 'We could not finish your sign-in',
-    'This app is not set up correctly. Contact its administrator.', [],
+    'This service is not set up correctly. Contact its administrator.', [],
   ],
 ] as const) {
   test(`LoginScreen · ${name} · shows the specified actions`, async ({ page }) => {
@@ -148,7 +148,7 @@ test('LoginScreen · UrlErrorOnForm · keeps the form usable', async ({ page }) 
   const story = await openStory(page, 'url-error-on-form');
   await expect(story.getByRole('heading', { name: 'Sign In to your account' })).toBeVisible();
   await expect(story.getByRole('alert')).toContainText(
-    "We couldn't continue this authentication request. Return to the app and try again.",
+    "We couldn't continue this authentication request. Return to the service and try again.",
   );
   await expect(story.getByRole('button', { name: /^google$/i })).toBeEnabled();
   await expectAccessible(page);

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { beginMagicLink, expiresAt, fillCredentials, MATCH_CODE, reject, setupPasswordless } from './passwordless-approval.helpers';
 
-const setupText = 'This app is not set up correctly. Contact its administrator.';
+const setupText = 'This service is not set up correctly. Contact its administrator.';
 
 test.beforeEach(({ page }) => setupPasswordless(page));
 

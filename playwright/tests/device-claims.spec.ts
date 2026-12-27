@@ -16,7 +16,7 @@ const checkPhone = async (page: Page) => {
   expect(violations.map(({ id, help }) => `${id}: ${help}`)).toEqual([]);
 };
 
-const receives = (page: Page) => page.getByRole('list', { name: 'This app will receive' });
+const receives = (page: Page) => page.getByRole('list', { name: 'This service will receive' });
 const emailLabel = 'See your email address';
 const email = (page: Page) => page.getByRole('switch', { name: emailLabel, exact: true });
 const toggleEmail = (page: Page) => page.getByText(emailLabel, { exact: true }).click();
@@ -64,7 +64,7 @@ test('full login opens approval on the signed-in line', async ({ page }) => {
 test('a stopped tap focuses the review message without a live announcement', async ({ page }) => {
   await openStory(page, 'unseen-claims-review');
   await expectReviewFocus(page, stopped);
-  await expect(page.getByRole('heading', { name: 'This app will receive' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This service will receive' })).toBeVisible();
   await expect(receives(page).getByRole('listitem')).toHaveText(['Your subscription plan']);
   await expect(email(page)).toHaveCount(0);
   await expect(page.getByTestId('access-scope-email').getByRole('listitem')).toHaveText(['email', 'email_verified']);
@@ -127,6 +127,6 @@ test('first-party approval focuses identity and omits both claim lists', async (
   await expectReviewFocus(page, /Signed in as\s*jack@example\.com/i);
   await expect(email(page)).toBeChecked();
   await expect(page.getByTestId('access-scope-email').getByRole('list')).toHaveCount(0);
-  await expect(page.getByText('This app will receive')).toHaveCount(0);
+  await expect(page.getByText('This service will receive')).toHaveCount(0);
   await expect(receives(page)).toHaveCount(0);
 });

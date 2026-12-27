@@ -110,7 +110,7 @@ describe('a passkey sign-up refused because of the typed email address', () => {
 
 describe('an app that takes invited people only', () => {
   const id = 'error.app.registration.by.invitation.only';
-  const message = 'You need an invitation to create an account in this app.';
+  const message = 'You need an invitation to create an account here.';
 
   it.each(['password', 'passwordless', 'passkey', 'security-key', 'google-native'] as const)(
     'says so on a refused %s sign-up',

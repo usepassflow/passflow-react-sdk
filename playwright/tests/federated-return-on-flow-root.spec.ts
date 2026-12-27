@@ -186,7 +186,7 @@ test('a federated return whose code is refused because the app is not set up say
   );
   await land(page, '/in-app?code=landing-code&user_state=state');
   await expect(
-    page.getByText('This app is not set up correctly. Contact its administrator.', { exact: true }),
+    page.getByText('This service is not set up correctly. Contact its administrator.', { exact: true }),
   ).toBeVisible();
   await expect(page.getByText('Operator detail')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /try again/i })).toHaveCount(0);
@@ -220,7 +220,7 @@ for (const path of ['/in-app', '/cookie-login']) {
     const answer = new URLSearchParams({ appid: APP, error: 'error.federated.app.redirect.not.allowed', message: 'Refused' });
     await page.goto(`${path}?${answer}`);
     await expect(
-      page.getByText("We couldn't continue this authentication request. Return to the app and try again.", { exact: true }),
+      page.getByText("We couldn't continue this authentication request. Return to the service and try again.", { exact: true }),
     ).toBeVisible();
   });
 }

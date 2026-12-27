@@ -177,7 +177,7 @@ export const OldServer: Story = {
 
 /**
  * A third-party app with claims: each claim is listed under the scope that releases it,
- * the rest under "This app will receive". Allow's error names the scopes Allow would have granted.
+ * the rest under "This service will receive". Allow's error names the scopes Allow would have granted.
  */
 export const ThirdPartyClaims: Story = {
   beforeEach: serve({

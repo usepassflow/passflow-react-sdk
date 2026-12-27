@@ -54,7 +54,7 @@ const ConsentResources: FC<ScopeControl & { resources: LoginConsentResource[] }>
  * nothing the app asked for would be refused by the server.
  *
  * A scope's claims are listed under its row while it is on; claims released
- * whatever the switches say are listed under "This app will receive".
+ * whatever the switches say are listed under "This service will receive".
  */
 export const LoginConsent: FC<LoginConsentState> = ({
   appName,

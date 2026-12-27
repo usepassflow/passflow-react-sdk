@@ -420,13 +420,13 @@ const SignUpFormScreen: FC<TSignUp> = ({
   if (isSignUpClosed(appSettings))
     return (
       <LoginScreen
-        chrome={{ ...chrome, title: 'Sign up', subtitle: appName ? `For ${appName}` : undefined }}
+        chrome={{ ...chrome, title: 'Registration not available', subtitle: undefined }}
         antiBot={antiBot}
         state={{
           kind: 'status',
           tone: 'info',
           infoIcon: 'info',
-          message: 'Registration is not possible in this app.',
+          message: appName ? `${appName} is not accepting new registrations.` : 'New registrations are not accepted here.',
           testId: 'sign-up-closed',
           link: {
             prompt: 'Already have an account?',

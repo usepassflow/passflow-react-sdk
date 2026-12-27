@@ -6,6 +6,7 @@ import {
   BankLockKeysPage,
   BankLockRequestPage,
   type BankLockRequestViewState,
+  type BankLockViewLink,
   FieldOtp,
   type FieldOtpProps,
   LoginButton,
@@ -68,6 +69,7 @@ export type Canaries = [
   ExpectFalse<IsAny<typeof BankLockRequestPage>>,
   ExpectFalse<IsAny<typeof BankLockKeysPage>>,
   ExpectFalse<IsAny<BankLockRequestViewState>>,
+  ExpectFalse<IsAny<BankLockViewLink>>,
   ExpectFalse<IsAny<UseBankLockRequestResult>>,
   ExpectFalse<IsAny<UseBankLockRequestResult['phase']>>,
 ];

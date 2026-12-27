@@ -8,7 +8,7 @@ const openFlow = async (page: Page, name: string, query = '') => {
 };
 
 const allow = (page: Page) => page.getByRole('button', { name: 'Allow', exact: true });
-const receives = (page: Page) => page.getByRole('list', { name: 'This app will receive' }).getByRole('listitem');
+const receives = (page: Page) => page.getByRole('list', { name: 'This service will receive' }).getByRole('listitem');
 const disclosures = [
   { kind: 'scope', scope: 'email', name: 'email', entry: 'claim:email' },
   { kind: 'access_list', name: 'email', entry: 'claim:email' },
@@ -62,7 +62,7 @@ for (const [name, fields] of [
       await expect(receives(page)).toHaveText(['email', 'Your subscription plan']);
     } else {
       await expect(row.getByRole('list')).toHaveCount(0);
-      await expect(page.getByText('This app will receive')).toHaveCount(0);
+      await expect(page.getByText('This service will receive')).toHaveCount(0);
     }
 
     await profile.click();
@@ -109,7 +109,7 @@ for (const story of ['mcp-verified-local-client', 'mcp-verified-web-client', 'mc
     await openFlow(page, story);
     await expect(allow(page)).toBeEnabled();
     await expect(page.getByRole('switch')).toHaveCount(story === 'old-server' ? 4 : 3);
-    await expect(page.getByText('This app will receive')).toHaveCount(0);
+    await expect(page.getByText('This service will receive')).toHaveCount(0);
     await expect(receives(page)).toHaveCount(0);
   });
 }

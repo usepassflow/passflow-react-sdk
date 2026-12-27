@@ -536,7 +536,7 @@ export type LoginClaim = { entry: string; label: string };
 /** Switchable scopes with their claims, for the device screens. */
 export type LoginScopeChoicesProps = {
   scopes: LoginConsentScope[];
-  /** Claims released whatever the switches say: drawn under "This app will receive". */
+  /** Claims released whatever the switches say: drawn under "This service will receive". */
   receives?: LoginClaim[];
   /** No scope is on: the approving buttons are disabled and LoginNoScopeHint shows. */
   noScopeOn?: boolean;
@@ -580,7 +580,7 @@ export type LoginConsentState = {
   /** Shown in the given order. They never lock Allow. */
   warnings?: LoginConsentWarning[];
   scopes: LoginConsentScope[];
-  /** Claims released whatever the switches say: drawn under "This app will receive". */
+  /** Claims released whatever the switches say: drawn under "This service will receive". */
   receives?: LoginClaim[];
   /** No scope is on: Allow is disabled and LoginNoScopeHint shows. */
   noScopeOn?: boolean;

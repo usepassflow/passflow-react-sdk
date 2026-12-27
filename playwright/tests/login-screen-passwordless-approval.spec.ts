@@ -12,23 +12,23 @@ const parentCopy = {
 };
 const requestOver: Record<string, { message: string; button: string }> = {
   RequestOverReturn: {
-    message: 'This sign-in request has expired. Go back to the app to sign in.',
+    message: 'This sign-in request has expired. Go back to the service to sign in.',
     button: 'Return to Acme Portal',
   },
   RequestOverReturnUnnamedApp: {
-    message: 'This sign-in request has expired. Go back to the app to sign in.',
-    button: 'Return to the app',
+    message: 'This sign-in request has expired. Go back to the service to sign in.',
+    button: 'Return to the service',
   },
   RequestOverExpired: {
-    message: 'This sign-in request has expired. Start again, or go back to the app and sign in there.',
+    message: 'This sign-in request has expired. Start again, or go back to the service and sign in there.',
     button: 'Start again',
   },
   RequestOverNotFound: {
-    message: "We couldn't find this sign-in request. Start again, or go back to the app and sign in there.",
+    message: "We couldn't find this sign-in request. Start again, or go back to the service and sign in there.",
     button: 'Start again',
   },
   RequestOverCompleted: {
-    message: 'This sign-in request was already completed. Start again, or go back to the app and sign in there.',
+    message: 'This sign-in request was already completed. Start again, or go back to the service and sign in there.',
     button: 'Start again',
   },
 };

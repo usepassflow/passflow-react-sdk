@@ -198,7 +198,7 @@ export const ApprovingWithChoices: Story = {
   args: approval(choices({ disabled: true }), {}, { busy: true }),
 };
 
-/** The app asks for no scope rows, only claims: the label and rows are left out and "This app will receive" shows. */
+/** The app asks for no scope rows, only claims: the label and rows are left out and "This service will receive" shows. */
 export const ClaimsOnlyNoScopes: Story = {
   args: approval(
     choices({

@@ -23,7 +23,7 @@ export const foreign = 'https://return.example.test/done?view=one%20two&mode=ful
 /** Where a person who joined the tenant by invitation goes: the invitation's address with the tenant added. */
 export const joined = (tenant: string) =>
   `https://return.example.test/done?view=one%20two&mode=full&joined_tenant_id=${tenant}#finish`;
-export const refusal = 'This app does not allow the address it was asked to return to. Contact your administrator.';
+export const refusal = 'This service does not allow the address it was asked to return to. Contact your administrator.';
 /** The server refused the address after a sign-in or a join. Only a proven join says so. */
 export async function expectRefusedAddress(page: Page, hasJoined: boolean) {
   await expect(page.getByTestId(hasJoined ? 'joined-refused' : 'sign-in-refused')).toBeVisible();
@@ -219,8 +219,8 @@ export async function expectDestination(page: Page, expected: string) {
 
 export async function expectStopped(page: Page) {
   await expect(page.getByTestId('start-from-app')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Start the sign-in from the app' })).toBeVisible();
-  await expect(page.getByText('Open the app you want to use and sign in from there.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Start the sign-in from the service' })).toBeVisible();
+  await expect(page.getByText('Open the service you want to use and sign in from there.', { exact: true })).toBeVisible();
   await expect(page.locator('form, #password, ' + formSelector)).toHaveCount(0);
   await expect(page.getByRole('button')).toHaveCount(0);
   const links = await page.locator('a[href]').evaluateAll((items) => items.map((item) => (item as HTMLAnchorElement).href));

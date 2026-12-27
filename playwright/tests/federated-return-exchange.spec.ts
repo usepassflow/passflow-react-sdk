@@ -58,7 +58,7 @@ for (const id of setupIds) {
     await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
     await button(page, 'Go back').click();
     await expectForm(page);
-    await expect(page.getByText('This app is not set up correctly. Contact its administrator.')).toHaveCount(0);
+    await expect(page.getByText('This service is not set up correctly. Contact its administrator.')).toHaveCount(0);
     expect(exchanges.map((req) => req.postDataJSON().authz_code)).toEqual([returned.code]);
   });
 }

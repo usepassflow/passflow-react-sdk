@@ -83,13 +83,13 @@ async function expectRequestOver(active: Network, message: string, button: strin
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
 
 describe('a page opened with a sign-in request that is over', () => {
-  const returnMessage = 'This sign-in request has expired. Go back to the app to sign in.';
+  const returnMessage = 'This sign-in request has expired. Go back to the service to sign in.';
   const answer = { redirect_uri: callback, state, issuer };
 
   it.each([
     ['a named app', { app_name: 'Acme Portal' }, 'Return to Acme Portal'],
-    ['an app without a name', {}, 'Return to the app'],
-    ['prompt=none', { oidc_prompt_none: true }, 'Return to the app'],
+    ['an app without a name', {}, 'Return to the service'],
+    ['prompt=none', { oidc_prompt_none: true }, 'Return to the service'],
   ])('returns to %s only on the click', async (_name, extra, button) => {
     const active = await openPage(over(expiredId, { ...answer, ...extra }));
     await expectRequestOver(active, returnMessage, button);
@@ -112,9 +112,9 @@ describe('a page opened with a sign-in request that is over', () => {
 
   it('posts the answer on the click for response_mode form_post', async () => {
     const active = await openPage(over(expiredId, { ...answer, response_mode: 'form_post' }));
-    await expectRequestOver(active, returnMessage, 'Return to the app');
+    await expectRequestOver(active, returnMessage, 'Return to the service');
 
-    await press('Return to the app');
+    await press('Return to the service');
 
     expect(submitted).toHaveLength(1);
     const form = submitted[0]!;
@@ -133,23 +133,23 @@ describe('a page opened with a sign-in request that is over', () => {
 
   it.each(['query', 'form_post'])('answers the app once on a double click, by %s', async (mode) => {
     const active = await openPage(over(expiredId, { ...answer, response_mode: mode }));
-    const button = await screen.findByRole('button', { name: 'Return to the app' });
+    const button = await screen.findByRole('button', { name: 'Return to the service' });
 
     await userEvent.dblClick(button);
 
     expect([...active.forwards, ...submitted]).toHaveLength(1);
     expect(button).toBeDisabled();
-    expect(button).toHaveTextContent('Return to the app');
+    expect(button).toHaveTextContent('Return to the service');
   });
 
   it("keeps the button for an app's own scheme, which leaves this page open", async () => {
     const active = await openPage(over(expiredId, { ...answer, redirect_uri: 'com.example.app://callback' }));
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Return to the app' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Return to the service' }));
     expect(active.forwards).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Return to the app' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Return to the service' })).toBeEnabled();
 
-    await press('Return to the app');
+    await press('Return to the service');
     expect(active.forwards).toHaveLength(2);
   });
 
@@ -164,7 +164,7 @@ describe('a page opened with a sign-in request that is over', () => {
     ],
   ])('starts again without the request when it is %s and has no return address', async (_name, reply, lead) => {
     const active = await openPage(reply);
-    await expectRequestOver(active, `${lead} Start again, or go back to the app and sign in there.`, 'Start again');
+    await expectRequestOver(active, `${lead} Start again, or go back to the service and sign in there.`, 'Start again');
 
     await press('Start again');
 

@@ -67,7 +67,7 @@ test('when the app cannot use the hosted sign-in, Sign in again says so and goes
   await expect(page.getByText(failedCopy, { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign in again', exact: true }).click();
-  await expect(page.getByText('This app is not set up correctly. Contact its administrator.', { exact: true })).toBeVisible();
+  await expect(page.getByText('This service is not set up correctly. Contact its administrator.', { exact: true })).toBeVisible();
   await expect(page.getByText(failedCopy, { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Sign in again', exact: true })).toHaveCount(0);
   await expect(page).toHaveURL((url) => url.origin === appOrigin && url.pathname === '/account');

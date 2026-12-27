@@ -16,7 +16,7 @@ const checkPhone = async (page: Page) => {
   expect(violations.map(({ id, help }) => `${id}: ${help}`)).toEqual([]);
 };
 
-const receives = (page: Page) => page.getByRole('list', { name: 'This app will receive' });
+const receives = (page: Page) => page.getByRole('list', { name: 'This service will receive' });
 const emailLabel = 'See your email address';
 const email = (page: Page) => page.getByRole('switch', { name: emailLabel, exact: true });
 const toggleEmail = (page: Page) => page.getByText(emailLabel, { exact: true }).click();
@@ -29,7 +29,7 @@ test('a switch announces its claims only while on', async ({ page }) => {
   await expect(items).toHaveText(['email', 'email_verified']);
   await expect(email(page)).toHaveAccessibleDescription(/email.*email_verified/s);
   await expect(page.getByRole('switch', { name: 'See your name and profile picture' })).toHaveAccessibleDescription(/name/);
-  await expect(page.getByRole('heading', { name: 'This app will receive' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This service will receive' })).toBeVisible();
   await expect(receives(page).getByRole('listitem')).toHaveText(['email', 'Your subscription plan']);
   await expect(page.getByRole('switch')).toHaveCount(3);
   await expect(page.getByRole('checkbox')).toHaveCount(0);
@@ -110,7 +110,7 @@ for (const story of [
   test(`${story} has no disclosure section or claim sublists`, async ({ page }) => {
     await openStory(page, story);
     await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible();
-    await expect(page.getByText('This app will receive')).toHaveCount(0);
+    await expect(page.getByText('This service will receive')).toHaveCount(0);
     await expect(receives(page)).toHaveCount(0);
     const scope = story.startsWith('mcp-') || story === 'old-server' ? 'email' : 'profile';
     const row = page.getByTestId(`consent-scope-${scope}`);

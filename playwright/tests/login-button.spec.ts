@@ -248,7 +248,7 @@ test.describe('LoginButton in a cookie app whose sign-out or sign-in is refused'
       'an origin that is not allowed',
       (route) =>
         route.fulfill({ status: 403, json: errorBody('error.api.origin.not.allowed', serverText, 403, '/auth/logout') }),
-      'This app is not set up correctly. Contact its administrator.',
+      'This service is not set up correctly. Contact its administrator.',
     ],
   ];
 
@@ -289,7 +289,7 @@ test.describe('LoginButton in a cookie app whose sign-out or sign-in is refused'
     await openApp(page, '?button');
     // The flow's own button is "Sign In".
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.getByRole('alert')).toHaveText('This app is not set up correctly. Contact its administrator.');
+    await expect(page.getByRole('alert')).toHaveText('This service is not set up correctly. Contact its administrator.');
 
     await signIn(page);
     await expect(page.getByRole('alert')).toHaveCount(0);
@@ -303,7 +303,7 @@ test('LoginButton in a confidential app shows the setup text when the hosted sig
   const button = page.getByRole('button', { name: 'Sign in', exact: true });
 
   await button.click();
-  await expect(page.getByRole('alert')).toHaveText('This app is not set up correctly. Contact its administrator.');
+  await expect(page.getByRole('alert')).toHaveText('This service is not set up correctly. Contact its administrator.');
   await expect(button).toBeEnabled();
   // The flow's own sign-in route: the browser did not leave.
   await expect(page).toHaveURL((url) => url.origin === appOrigin && url.pathname === '/in-app/signin');

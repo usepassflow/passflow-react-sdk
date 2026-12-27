@@ -125,7 +125,7 @@ test('sign-in required in a cookie app with no sign-in route of its own says tha
 
   await expect(dialog(page).getByText('Verification is unavailable', { exact: true })).toBeVisible();
   await expect(
-    dialog(page).getByText('This app is not set up correctly. Contact its administrator.', { exact: true }),
+    dialog(page).getByText('This service is not set up correctly. Contact its administrator.', { exact: true }),
   ).toBeVisible();
   await expect(dialog(page).getByRole('button', { name: /try again/i })).toHaveCount(0);
   await dialog(page).getByRole('button', { name: 'Close', exact: true }).click();

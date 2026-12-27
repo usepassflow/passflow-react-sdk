@@ -9,7 +9,7 @@ import { test } from './hosted-page-account.helpers';
 
 test.use({ storageApp: app });
 
-const general = "We couldn't continue this authentication request. Return to the app and try again.";
+const general = "We couldn't continue this authentication request. Return to the service and try again.";
 const notJoined = "The sign-in was not completed, so you haven't joined yet. To join, open your invitation link again.";
 
 type Return =

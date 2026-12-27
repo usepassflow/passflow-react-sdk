@@ -190,7 +190,7 @@ describe('useResetPassword', () => {
   });
 
   describe('a 403 after the new password was sent', () => {
-    const savedText = 'Your new password is saved. Go back to the app and sign in with your new password.';
+    const savedText = 'Your new password is saved. Go back to the service and sign in with your new password.';
     const refuse = async (id: string) => {
       mockPassflow.resetPassword.mockRejectedValue(
         new PassflowError({ id, message: 'Raw server message.', status: 403, location: '', time: '' }),
