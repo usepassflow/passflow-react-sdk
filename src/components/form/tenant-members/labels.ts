@@ -40,7 +40,7 @@ export const tenantMembersWords = {
   copyLink: 'Copy link',
   copied: 'Copied.',
   copyFailed: "We couldn't copy the link. Select it and copy it.",
-  roleChanged: 'Role changed. They have to sign in again.',
+  roleChanged: 'Role changed. They will have to sign in again.',
   removed: 'Member removed.',
   cancelled: 'Invitation cancelled.',
   held: 'This change waits for approval.',
@@ -58,7 +58,7 @@ export const membersListTitle = (count: number): string => `Members (${count})`;
 
 export const changeRoleTitle = (name: string): string => `Change the role of ${name}`;
 export const changeRoleMessage = (roles: readonly string[]): string =>
-  `${roles.length > 0 ? `The new role replaces: ${roles.join(', ')}. ` : ''}This signs them out.`;
+  `${roles.length > 0 ? `The new role replaces: ${roles.join(', ')}. ` : ''}They will have to sign in again.`;
 
 /** One of the server's RFC 3339 times as "Expires Dec 31, 2026". A string that is no date gives nothing. */
 export const invitationExpiresLabel = (time: string): string => {

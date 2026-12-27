@@ -76,9 +76,13 @@ const REFUSED_ERROR_ID = 'error.storage.tenant.user.has.no.permission';
 
 const failureFrom = (error: unknown): TenantMembersFailure => {
   const id = serverErrorIdFrom(error);
-  // The text of a server fault is written for operators. Core gives an answer without an error body an id of its own.
+  // The text of a server fault or a 401 is written for developers. Core gives an answer without an error body an id of its own.
   const isRefusal =
-    error instanceof PassflowError && error.status >= 400 && error.status < 500 && !error.id.startsWith('error.http.');
+    error instanceof PassflowError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.status !== 401 &&
+    !error.id.startsWith('error.http.');
   return { id: typeof id === 'string' ? id : null, message: isRefusal ? error.message : null };
 };
 

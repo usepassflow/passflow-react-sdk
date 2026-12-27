@@ -85,6 +85,7 @@ describe('useTenantMembers', () => {
     ['an error that is not from the server', new TypeError('x is undefined'), null],
     ['a fault of the server', refusal('error.storage', 500), 'error.storage'],
     ['an answer without an error body', refusal('error.http.404', 404), 'error.http.404'],
+    ['a session the server no longer takes', refusal('error.token.blocked', 401), 'error.token.blocked'],
     ['a request without an answer', refusal('error.service.unavailable', 0), 'error.service.unavailable'],
   ])('gives no text for %s', async (_, error, id) => {
     tenant.getTenantDetails.mockRejectedValue(error);

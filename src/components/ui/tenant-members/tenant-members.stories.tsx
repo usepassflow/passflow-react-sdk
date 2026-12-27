@@ -98,7 +98,7 @@ const role = (overrides: Partial<Extract<TenantMembersViewState, { kind: 'role' 
   state: {
     kind: 'role',
     title: 'Change the role of Grace Hopper',
-    message: 'The new role replaces: admin. This signs them out.',
+    message: 'The new role replaces: admin. They will have to sign in again.',
     roleLabel: 'Role',
     roles: ['owner', 'admin', 'user'],
     role: 'admin',
@@ -346,7 +346,7 @@ export const ChangeRole: Story = {
 
 /** A member with several roles has no single one to start from, so any role is a change. */
 export const ChangeSeveralRoles: Story = {
-  args: role({ message: 'The new role replaces: user, admin. This signs them out.', role: '' }),
+  args: role({ message: 'The new role replaces: user, admin. They will have to sign in again.', role: '' }),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'role');
     await expect(canvas.getByRole('combobox', { name: 'Role' })).toHaveDisplayValue('Choose a role');

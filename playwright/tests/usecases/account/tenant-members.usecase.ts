@@ -61,7 +61,7 @@ usecase({
         await region(page)
           .getByRole('button', { name: /^Change role sam@example.test/ })
           .click();
-        await expect(region(page).getByRole('form')).toContainText('This signs them out.');
+        await expect(region(page).getByRole('form')).toContainText('They will have to sign in again.');
       },
     },
     {
@@ -69,7 +69,7 @@ usecase({
       run: async (page) => {
         await region(page).getByRole('combobox', { name: 'Role' }).selectOption('admin');
         await region(page).getByRole('button', { name: 'Change role' }).click();
-        await expect(region(page).getByRole('status')).toHaveText('Role changed. They have to sign in again.');
+        await expect(region(page).getByRole('status')).toHaveText('Role changed. They will have to sign in again.');
         expect(server.writes.at(-1)).toEqual({
           route: `POST /user/tenant/${tenantId}/group/${rootGroupId}/change`,
           body: { user_id: 'sam', roles: ['admin'] },

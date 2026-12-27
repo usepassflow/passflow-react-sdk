@@ -149,7 +149,7 @@ describe('the members screen', () => {
       {
         kind: 'role',
         title: 'Change the role of sam@example.test',
-        message: 'The new role replaces: user, editor. This signs them out.',
+        message: 'The new role replaces: user, editor. They will have to sign in again.',
         roles: ['owner', 'admin', 'user'],
       },
     ],
@@ -184,7 +184,7 @@ describe('the members screen', () => {
       'Invitation sent to a@x.test. The old link no longer works.',
       null,
     ],
-    [{ kind: 'ready', done: { kind: 'role_changed' } }, 'Role changed. They have to sign in again.', null],
+    [{ kind: 'ready', done: { kind: 'role_changed' } }, 'Role changed. They will have to sign in again.', null],
     [{ kind: 'ready', done: { kind: 'removed' } }, 'Member removed.', null],
     [{ kind: 'ready', done: { kind: 'cancelled' } }, 'Invitation cancelled.', null],
     [{ kind: 'ready', done: { kind: 'held' } }, 'This change waits for approval.', null],

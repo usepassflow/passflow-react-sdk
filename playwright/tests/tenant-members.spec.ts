@@ -145,13 +145,13 @@ test('a role changes after the choice, which says that the member is signed out'
   await page.goto(membersUrl);
   await press(page, /^Change role sam@example.test/);
   const form = region(page).getByRole('form', { name: 'Change the role of sam@example.test' });
-  await expect(form).toContainText('The new role replaces: user, editor. This signs them out.');
+  await expect(form).toContainText('The new role replaces: user, editor. They will have to sign in again.');
   // Two roles: neither is preselected, and nothing is sent before a choice.
   await expect(form.getByRole('button', { name: 'Change role' })).toBeDisabled();
   await form.getByRole('combobox', { name: 'Role' }).selectOption('admin');
   await form.getByRole('button', { name: 'Change role' }).click();
 
-  await expect(region(page).getByRole('status')).toHaveText('Role changed. They have to sign in again.');
+  await expect(region(page).getByRole('status')).toHaveText('Role changed. They will have to sign in again.');
   await expect(row(page, 'sam')).toContainText('admin');
   await expect(row(page, 'sam')).not.toContainText('editor');
   expect(server.writes).toEqual([
@@ -412,7 +412,7 @@ test('everything works with the keyboard alone', async ({ page }) => {
   await keyboard.press('u');
   await keyboard.press('Tab');
   await keyboard.press('Enter');
-  await expect(region(page).getByRole('status')).toHaveText('Role changed. They have to sign in again.');
+  await expect(region(page).getByRole('status')).toHaveText('Role changed. They will have to sign in again.');
   expect(server.writes.map(({ route }) => route)).toEqual([
     'POST /user/invite',
     `POST /user/tenant/${tenantId}/group/${rootGroupId}/change`,
