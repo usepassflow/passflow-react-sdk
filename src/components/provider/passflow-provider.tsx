@@ -198,6 +198,14 @@ type PassflowProviderProps = PassflowConfig & {
   children: ReactNode;
   /** Has no effect yet: the provider shows its children to signed-out visitors too, whatever the value. */
   signInRequired?: boolean;
+  /** Has no effect yet. Which sign-in a signed-out user gets: the screens in the app, or the hosted page at `url`. */
+  signInPage?: 'in-app' | 'hosted';
+  /** Has no effect yet. Moves the in-app screens, such as `/auth` for `/auth/signin`. */
+  pathPrefix?: string;
+  /** Has no effect yet. The page of this app a sign-in comes back to. Default `/`. */
+  redirectUrl?: string;
+  /** Has no effect yet. For passkeys registered for a parent domain. Default: the page's host name. */
+  relyingPartyId?: string;
   navigate?: NavigateFunction;
   router?: RouterType;
   /**
@@ -1284,10 +1292,14 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   twoFactorVerifyPath,
   googleNative,
   signInRequired: _signInRequired,
+  signInPage: _signInPage,
+  pathPrefix: _pathPrefix,
+  redirectUrl: _redirectUrl,
+  relyingPartyId: _relyingPartyId,
   // `backend` and `upgrade` are destructured out on purpose: they are
   // interception policy, not client-wide configuration, and §13.5 keeps them
   // off `PassflowConfig` — which is what `config` is spread into below.
-  // `googleNative` is too: core knows only `federatedSignInMode`. `signInRequired` is the provider's own.
+  // `googleNative` is too: core knows only `federatedSignInMode`. `signInRequired` and the four after it are the provider's own.
   ...config
 }) => {
   // Read before core is constructed: core adopts `#tfa_token=` and strips it.

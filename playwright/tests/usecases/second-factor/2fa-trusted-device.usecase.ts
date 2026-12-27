@@ -31,7 +31,7 @@ usecase({
         device_trust_duration_days: 30,
       },
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
     account: 'has an authenticator app set up and unused recovery codes, and has not trusted this browser yet',
   },
   mocksFrom: ['enrollment-contract.helpers.ts', 'trust-device-availability.spec.ts'],

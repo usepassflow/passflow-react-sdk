@@ -24,7 +24,7 @@ usecase({
       'OAuth client in the Google Cloud console': { 'Authorized JavaScript origins': ['<app-origin>'] },
     },
     props: {
-      PassflowProvider: { appId: '<app-id>', federatedSignInMode: 'native-then-redirect' },
+      PassflowProvider: { signInRequired: false, appId: '<app-id>', federatedSignInMode: 'native-then-redirect' },
       PassflowFlow: { pathPrefix: '/google-native-then-redirect' },
     },
     account:

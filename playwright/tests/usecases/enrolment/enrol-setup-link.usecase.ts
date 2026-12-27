@@ -25,7 +25,7 @@ usecase({
   docs: 'https://docs.usepassflow.com/reference/sdks/react#usetwofactorsetupmagiclink',
   config: {
     app,
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
     url: '<app>/web/two-factor-setup-magic-link/<token>?appid=<app-id>',
     account: 'holds an unused setup link and no second factor the app accepts',
   },

@@ -18,7 +18,7 @@ usecase({
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-totp#step-2-add-the-authenticator-app-setup',
   config: {
     app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
     account:
       'has no second factor and no verified email: enrolment state "direct" (server src/web/api/2fa_enrolment.go, enrolment)',
   },

@@ -25,7 +25,7 @@ usecase({
   description:
     'The user asks for a sign-in link by email and opens it in a new tab of the same browser. The user approves the sign-in there, and the tab that asked is signed in.',
   docs: 'https://docs.usepassflow.com/guides/authentication/magic-links#how-it-works',
-  config: { app, props: { PassflowFlow: { pathPrefix: '/web' } } },
+  config: { app, props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } } },
   mocksFrom: ['passwordless-approval.helpers.ts', 'passwordless-device-approval.spec.ts', 'passwordless-waiting.spec.ts'],
   mocks: async (page, config) => {
     link = await linkSignIn(page, answer);

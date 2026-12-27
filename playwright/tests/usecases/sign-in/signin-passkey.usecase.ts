@@ -22,7 +22,7 @@ usecase({
         { type: 'passkey', strategy: {} },
       ],
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   tags: ['@passkey'],
   mocksFrom: ['security-keys.helpers.ts', 'signin.spec.ts'],

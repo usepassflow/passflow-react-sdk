@@ -16,7 +16,7 @@ usecase({
   docs: 'https://docs.usepassflow.com/reference/api/two-factor#post-auth2faenrollmentemail-link',
   config: {
     app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
     account:
       'has a verified email and no second factor the app accepts: enrolment state "email_link" (server src/web/api/2fa_enrolment.go, enrolment)',
   },

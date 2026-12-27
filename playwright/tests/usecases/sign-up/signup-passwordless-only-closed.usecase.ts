@@ -19,7 +19,7 @@ usecase({
       registration_allowed: true,
       passwordless_registration_allowed: false,
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   mocksFrom: ['registration-flags.spec.ts'],
   mocks: async (page, config) => {

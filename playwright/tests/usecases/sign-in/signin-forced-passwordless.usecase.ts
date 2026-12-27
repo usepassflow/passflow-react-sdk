@@ -26,7 +26,7 @@ usecase({
         { type: 'passkey', strategy: {} },
       ],
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   tags: ['@passkey'],
   mocksFrom: ['signin.spec.ts', 'security-keys.helpers.ts', 'email-verification.helpers.ts'],

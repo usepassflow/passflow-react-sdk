@@ -23,7 +23,7 @@ usecase({
       passwordless_registration_allowed: true,
       redirect_urls: ['<app-address>'],
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   mocksFrom: ['passwordless-approval.helpers.ts', 'signup.spec.ts', 'validate.spec.ts'],
   mocks: async (page, config) => {

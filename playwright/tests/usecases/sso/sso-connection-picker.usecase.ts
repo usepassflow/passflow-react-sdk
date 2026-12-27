@@ -58,7 +58,10 @@ usecase({
         },
       ],
     },
-    props: { PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' } },
+    props: {
+      PassflowProvider: { signInRequired: false },
+      PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' },
+    },
     url: '<hosted sign-in page>?state=<state>',
     account:
       'the client secret of the Okta app is saved in its connection, and both connections are verified (signsInFor in server src/server/controller/connection/admission.go)',

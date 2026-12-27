@@ -27,7 +27,7 @@ usecase({
         enabled_methods: ['totp', 'push_webpush'],
       },
     },
-    props: { PassflowProvider: { deviceKey: true }, PassflowFlow: { pathPrefix: '/push' } },
+    props: { PassflowProvider: { signInRequired: false, deviceKey: true }, PassflowFlow: { pathPrefix: '/push' } },
     url: '<app>/push/push-approval?challenge_id=<challenge-id>',
     account: `turned on sign-in approvals in this browser, which still holds its device key after the user signed out; ${PUSH_SERVER}`,
   },

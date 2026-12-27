@@ -25,7 +25,10 @@ usecase({
       federated: { apple: { key: '<services-id>', team_id: '<team-id>', key_id: '<key-id>', bundle_id: '<bundle-id>' } },
       login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>', redirect: '<hosted sign-in page>' } },
     },
-    props: { PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' } },
+    props: {
+      PassflowProvider: { signInRequired: false },
+      PassflowFlow: { pathPrefix: '/hosted', federatedDisplayMode: 'redirect', federatedLanding: 'login-page' },
+    },
     url: '<hosted sign-in page>?state=<state>',
     account:
       'the .p8 private key of the Apple key is saved in the server settings, and the provider lists the callback address of the server',

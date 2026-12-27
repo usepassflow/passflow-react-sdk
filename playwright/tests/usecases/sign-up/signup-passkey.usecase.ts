@@ -24,7 +24,7 @@ usecase({
       registration_allowed: true,
       passwordless_registration_allowed: true,
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   tags: ['@passkey'],
   mocksFrom: ['security-keys.helpers.ts', 'email-verification.helpers.ts'],

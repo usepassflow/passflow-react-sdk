@@ -26,7 +26,7 @@ usecase({
     app: {
       two_factor_settings: { policy: 'required', enabled_methods: ['email_otp'] },
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
     account: 'has a verified email address, and no authenticator app or recovery codes',
   },
   mocksFrom: ['enrollment-contract.helpers.ts', 'two-factor-sent-code.spec.ts'],

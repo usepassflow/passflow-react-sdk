@@ -29,7 +29,13 @@ usecase({
   docs: 'https://docs.usepassflow.com/guides/authentication/step-up#step-3-turn-on-step-up-in-the-react-sdk',
   config: {
     props: {
-      PassflowProvider: { appId: '<app-id>', backend: '/api', upgrade: { interceptFetch: true }, parseQueryParams: false },
+      PassflowProvider: {
+        signInRequired: false,
+        appId: '<app-id>',
+        backend: '/api',
+        upgrade: { interceptFetch: true },
+        parseQueryParams: false,
+      },
       PassflowFlow: { pathPrefix: '/step-up/auth' },
     },
     account:

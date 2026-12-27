@@ -23,7 +23,7 @@ usecase({
     resources: {
       'OAuth client in the Google Cloud console': { 'Authorized JavaScript origins': ['<app-origin>'] },
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   mocksFrom: ['google-native.helpers.ts', 'google-native.spec.ts'],
   mocks: async (page, config) => {

@@ -23,7 +23,7 @@ usecase({
       ],
       security_keys: 'sign_in',
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   tags: ['@security-key'],
   mocksFrom: ['security-keys.helpers.ts', 'security-key-sign-in.spec.ts'],

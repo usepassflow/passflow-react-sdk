@@ -19,6 +19,25 @@ const App = () => {
   return <p>The app</p>;
 };
 
+it('none of the sign-in props reaches the client configuration', () => {
+  render(
+    <PassflowProvider
+      url='https://auth.example.com'
+      appId='app'
+      parseQueryParams={false}
+      signInRequired={false}
+      signInPage='hosted'
+      pathPrefix='/auth'
+      redirectUrl='/home'
+      relyingPartyId='example.com'
+    >
+      <App />
+    </PassflowProvider>,
+  );
+  expect(screen.getByText('The app')).toBeInTheDocument();
+  for (const prop of ['signInPage', 'pathPrefix', 'redirectUrl', 'relyingPartyId']) expect(state).not.toHaveProperty(prop);
+});
+
 it('signInRequired={false} shows the app and stays out of the client configuration', () => {
   render(
     <PassflowProvider url='https://auth.example.com' appId='app' parseQueryParams={false} signInRequired={false}>

@@ -19,7 +19,7 @@ usecase({
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
       registration_allowed: true,
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
   mocksFrom: ['signup.spec.ts', 'password-policy.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {

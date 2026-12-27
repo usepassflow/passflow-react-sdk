@@ -28,7 +28,7 @@ usecase({
     app: {
       two_factor_settings: { policy: 'required', enabled_methods: ['passkey'] },
     },
-    props: { PassflowFlow: { pathPrefix: '/web' } },
+    props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
     account: 'has a passkey registered for the sign-in page, and no other second factor',
   },
   mocksFrom: ['two-factor-passkey.helpers.ts', 'enrollment-contract.helpers.ts', 'two-factor-multi-method.spec.ts'],

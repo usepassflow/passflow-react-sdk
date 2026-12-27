@@ -25,7 +25,7 @@ usecase({
   config: {
     app: { origins: ['<app-origin>'] },
     server: { security: { bank_lock: { rp_id: '<domain>' } } },
-    props: { BankLockKeysPage: {} },
+    props: { PassflowProvider: { signInRequired: false }, BankLockKeysPage: {} },
     url: '<app>/bank-lock/keys',
     account:
       'signed in with a second factor (not an emailed code) in the last 10 minutes, and has no bank-lock key yet; the app is on an address under rp_id',
