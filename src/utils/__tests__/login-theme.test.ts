@@ -39,6 +39,16 @@ describe('login theme compatibility', () => {
     expect(root.style.colorScheme ?? '').toBe('');
   });
 
+  it('lightens the red text only for the dark side of a theme', () => {
+    const root = document.createElement('div');
+    const warning = () => root.style.getPropertyValue('--passflow-theme-warning');
+
+    applyLoginThemeStyles(root, {}, 'dark');
+    expect(warning()).toBe('var(--passflow-warning-light)');
+    applyLoginThemeStyles(root, {}, 'light');
+    expect(warning()).toBe('');
+  });
+
   it('removes missing inline values so stylesheet defaults remain active', () => {
     const root = document.createElement('div');
     root.style.setProperty('--passflow-button-text-color', 'undefined');

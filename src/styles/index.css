@@ -17,7 +17,8 @@ body {
   /* Colors */
   --passflow-primary: #0c59dd;
   --passflow-primary-dark: #0a47b1;
-  --passflow-warning: #b42318;
+  --passflow-warning-light: #f97066;
+  --passflow-warning: var(--passflow-theme-warning, #b42318);
   --passflow-warning-dark: #8f1f17;
   --passflow-dark: #1e1e1e;
   --passflow-dark-two: #2e2e2e;
