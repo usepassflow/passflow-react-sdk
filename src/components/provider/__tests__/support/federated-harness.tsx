@@ -259,6 +259,7 @@ export function LandingTree({
       navigate={(destination) => {
         observed.navigations.push(destination);
       }}
+      signInRequired={false}
     >
       <LandingProbe observed={observed} factorPath={factorPath} />
       {flow && <PassflowFlow federatedLanding={mode} redirectUrl={successRedirect ?? undefined} />}

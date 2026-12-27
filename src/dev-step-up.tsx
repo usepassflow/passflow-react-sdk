@@ -80,6 +80,7 @@ export const StepUpApp = () => (
     upgrade={{ interceptFetch: true, stepUpRedirectUrl: landing }}
     tokenExchange={bff ? { enabled: true, callbackUrl: '/api/auth/callback' } : undefined}
     parseQueryParams={false}
+    signInRequired={false}
   >
     <Page />
   </PassflowProvider>

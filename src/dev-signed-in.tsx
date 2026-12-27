@@ -19,6 +19,7 @@ export const SignedInApp = () => (
     url={process.env.PASSFLOW_URL ?? 'http://localhost:5432'}
     appId={process.env.PASSFLOW_APP_ID ?? 'test_app_id'}
     parseQueryParams={false}
+    signInRequired={false}
   >
     <SignInEndingScreen ending='signed-in' onRetry={() => undefined} />
   </PassflowProvider>

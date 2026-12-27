@@ -196,6 +196,8 @@ type PassflowProviderProps = PassflowConfig & {
    */
   hostedSession?: PassflowConfig['hostedSession'];
   children: ReactNode;
+  /** Has no effect yet: the provider shows its children to signed-out visitors too, whatever the value. */
+  signInRequired?: boolean;
   navigate?: NavigateFunction;
   router?: RouterType;
   /**
@@ -1281,10 +1283,11 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   upgrade,
   twoFactorVerifyPath,
   googleNative,
+  signInRequired: _signInRequired,
   // `backend` and `upgrade` are destructured out on purpose: they are
   // interception policy, not client-wide configuration, and §13.5 keeps them
   // off `PassflowConfig` — which is what `config` is spread into below.
-  // `googleNative` is too: core knows only `federatedSignInMode`.
+  // `googleNative` is too: core knows only `federatedSignInMode`. `signInRequired` is the provider's own.
   ...config
 }) => {
   // Read before core is constructed: core adopts `#tfa_token=` and strips it.

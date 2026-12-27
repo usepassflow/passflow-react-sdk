@@ -31,7 +31,7 @@ const mount = async (pathname: string, registers = false) => {
   appNavigate.mockClear();
   await act(async () => {
     render(
-      <PassflowProvider appId={appId} url='https://auth.example.com' router='react-router'>
+      <PassflowProvider appId={appId} url='https://auth.example.com' router='react-router' signInRequired={false}>
         <App registers={registers}>
           <PassflowFlow location={{ pathname, search: '' }} navigate={flowNavigate} />
         </App>

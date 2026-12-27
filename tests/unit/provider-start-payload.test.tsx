@@ -30,7 +30,7 @@ const startFederated = async ({ pkce, handOff, search = '', scopes }: Setup) => 
   const server = installServer({ pkce });
   const { navigations } = installLocation(`${PAGE_ORIGIN}/web/signin${search}`);
   const wrapper = ({ children }: PropsWithChildren) => (
-    <PassflowProvider url='https://auth.example.com' appId={APP_ID} parseQueryParams={false} handOff={handOff} scopes={scopes}>
+    <PassflowProvider url='https://auth.example.com' appId={APP_ID} parseQueryParams={false} handOff={handOff} scopes={scopes} signInRequired={false}>
       {children}
     </PassflowProvider>
   );

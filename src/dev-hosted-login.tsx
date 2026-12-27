@@ -23,6 +23,7 @@ export const HostedLogin = () => (
     url={window.location.origin}
     handOff={handOff}
     scopes={startScopes(undefined, handOff)}
+    signInRequired={false}
   >
     <PassflowFlow
       pathPrefix={onHashRouter ? undefined : '/hosted'}

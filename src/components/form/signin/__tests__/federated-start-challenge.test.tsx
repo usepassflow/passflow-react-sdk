@@ -47,7 +47,7 @@ const renderSignIn = async (attackProtection?: Record<string, unknown>, pathname
   network = http;
   http.endpoints.set('/auth/anti-bot/challenge', { data: builtinChallenge });
   render(
-    <PassflowProvider appId={appId} url='https://auth.example.com' navigate={() => {}}>
+    <PassflowProvider appId={appId} url='https://auth.example.com' navigate={() => {}} signInRequired={false}>
       <PassflowFlow pathPrefix='/web' location={{ pathname, search: `?appid=${appId}` }} navigate={() => {}} />
     </PassflowProvider>,
   );

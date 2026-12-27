@@ -6,7 +6,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
-        <PassflowProvider url="https://auth.example.test" appId="app_test">
+        <PassflowProvider url="https://auth.example.test" appId="app_test" signInRequired={false}>
           {children}
         </PassflowProvider>
       </body>

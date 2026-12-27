@@ -49,7 +49,12 @@ const InAppPage = () => {
 };
 
 export const InAppSignInApp = () => (
-  <PassflowProvider url={url} appId={appId} federatedSignInMode={params.get('google') === 'redirect' ? 'redirect' : undefined}>
+  <PassflowProvider
+    url={url}
+    appId={appId}
+    federatedSignInMode={params.get('google') === 'redirect' ? 'redirect' : undefined}
+    signInRequired={false}
+  >
     <InAppPage />
   </PassflowProvider>
 );

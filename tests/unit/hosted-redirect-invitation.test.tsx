@@ -169,7 +169,7 @@ const useStarts = () => ({
 
 async function open(hosted = true, pkce = false) {
   const net = openPage('/web/signin', '', undefined, hosted);
-  const { result } = renderHook(useStarts, { wrapper: hosted ? flow() : provider({ hostedSession: undefined }) });
+  const { result } = renderHook(useStarts, { wrapper: hosted ? flow() : provider({ hostedSession: undefined, signInRequired: false }) });
   await net.releaseSettings({ ...settings(net), pkce_enabled: pkce });
   await waitFor(() => expect(result.current.settings.appSettings).toBeTruthy());
   if (hosted) await waitFor(() => expect(result.current.auth.isSignedIn).toBe(true));

@@ -14,7 +14,7 @@ function Account() {
 describe(scenario('Server rendering'), () => {
   it.each([true, undefined])('renders without browser globals with hostedSession=%s', (hostedSession) => {
     const html = renderToString(
-      <PassflowProvider url='https://id.example' appId='login' hostedSession={hostedSession}>
+      <PassflowProvider url='https://id.example' appId='login' hostedSession={hostedSession} signInRequired={hostedSession === true}>
         <Account />
         <PassflowFlow pathPrefix='/web' />
       </PassflowProvider>,

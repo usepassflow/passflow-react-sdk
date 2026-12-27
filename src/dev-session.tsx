@@ -37,6 +37,7 @@ export const SessionApp = () => (
     appId={passflowConfig.appId}
     scopes={withPhone ? [...DEFAULT_SCOPES, 'phone'] : undefined}
     router='react-router'
+    signInRequired={false}
   >
     <SessionProbe />
     <PassflowFlow pathPrefix='/session' />

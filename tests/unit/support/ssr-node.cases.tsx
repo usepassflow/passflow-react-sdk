@@ -82,7 +82,7 @@ export function ssrNodeCases(engine: 'default' | '18.3.1') {
     const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const render = () =>
       renderToString(
-        <PassflowProvider url='https://auth.example.test' appId='app_test'>
+        <PassflowProvider url='https://auth.example.test' appId='app_test' signInRequired={false}>
           {child}
         </PassflowProvider>,
       );
@@ -114,7 +114,7 @@ export function ssrNodeCases(engine: 'default' | '18.3.1') {
       expect(typeof window).toBe('undefined');
       expect(() =>
         renderToString(
-          <PassflowProvider appId='app_test' url='https://auth.example.test' googleNative>
+          <PassflowProvider appId='app_test' url='https://auth.example.test' googleNative signInRequired={false}>
             <SignInForm />
           </PassflowProvider>,
         ),

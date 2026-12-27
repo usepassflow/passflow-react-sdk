@@ -22,7 +22,7 @@ it('a server render of the provider and the sign-in screen reads no random value
 
   try {
     renderToString(
-      <PassflowProvider url='https://auth.example.test' appId='app_test'>
+      <PassflowProvider url='https://auth.example.test' appId='app_test' signInRequired={false}>
         <PassflowFlow location={{ pathname: '/signin', search: '' }} navigate={() => undefined} />
       </PassflowProvider>,
     );

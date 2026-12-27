@@ -33,7 +33,7 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
     function wrapper({ children }: PropsWithChildren) {
       return (
         <React.StrictMode>
-          <PassflowProvider appId='enrollment-contract-app' url='https://auth.example.com' navigate={() => {}}>
+          <PassflowProvider appId='enrollment-contract-app' url='https://auth.example.com' navigate={() => {}} signInRequired={false}>
             {children}
           </PassflowProvider>
         </React.StrictMode>

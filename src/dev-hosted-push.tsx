@@ -43,6 +43,7 @@ export const HostedPushApp = () => {
       scopes={['openid', 'profile', 'id', 'offline']}
       deviceKey
       upgrade={isEnrolment || undefined}
+      signInRequired={false}
     >
       {isEnrolment ? (
         <EnrolmentPage />

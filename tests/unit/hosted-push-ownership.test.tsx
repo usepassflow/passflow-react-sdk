@@ -182,6 +182,7 @@ async function setup(options: { key?: Key; list?: HttpReply; token?: boolean; of
   ];
   const Provider = provider({
     hostedSession: options.token ? undefined : true,
+    signInRequired: !options.token,
     navigate: ({ to }) => {
       events.push('navigate ' + to);
     },

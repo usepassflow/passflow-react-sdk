@@ -26,7 +26,7 @@ function setup(pending = true) {
 function wrapper({ children }: PropsWithChildren) {
   return (
     <React.StrictMode>
-      <PassflowProvider appId='verify-contract-app' url='https://auth.example.com' navigate={() => {}}>
+      <PassflowProvider appId='verify-contract-app' url='https://auth.example.com' navigate={() => {}} signInRequired={false}>
         {children}
       </PassflowProvider>
     </React.StrictMode>

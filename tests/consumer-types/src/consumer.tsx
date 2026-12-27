@@ -118,7 +118,7 @@ export const otpProps = {
 
 export function App(): ReactElement {
   return (
-    <PassflowProvider url='https://auth.example.com' appId='app'>
+    <PassflowProvider url='https://auth.example.com' appId='app' signInRequired={false}>
       <PassflowFlow />
       <PassflowFlow {...flowProps} />
       <PassflowFlow {...controlledProps} />
@@ -164,6 +164,9 @@ export function App(): ReactElement {
     </PassflowProvider>
   );
 }
+
+// @ts-expect-error signInRequired is a boolean
+export const badProvider = <PassflowProvider url='https://auth.example.com' appId='app' signInRequired='no' children={null} />;
 
 // Where a sign-in ends: `redirectUrl`, and its deprecated old name.
 export function Destinations(): ReactElement {

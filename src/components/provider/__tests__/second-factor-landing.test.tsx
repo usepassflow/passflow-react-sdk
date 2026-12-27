@@ -45,6 +45,7 @@ const renderProvider = (navigate: ReturnType<typeof vi.fn>, props: { twoFactorVe
       url='http://localhost:7999'
       navigate={navigate}
       twoFactorVerifyPath={props.twoFactorVerifyPath}
+      signInRequired={false}
     >
       <Probe flowPath={props.flowPath} />
     </PassflowProvider>,
@@ -162,7 +163,11 @@ describe('PassflowProvider on a 2FA landing under an OIDC parent', () => {
 
 // The hosted login with no app id: discovery finds it while the tokens wait in the fragment.
 const DiscoveringTree = ({ observed }: { observed: Observed }) => (
-  <PassflowProvider url='https://auth.example.com' navigate={(destination) => observed.navigations.push(destination)}>
+  <PassflowProvider
+    url='https://auth.example.com'
+    navigate={(destination) => observed.navigations.push(destination)}
+    signInRequired={false}
+  >
     <LandingProbe observed={observed} />
   </PassflowProvider>
 );

@@ -165,7 +165,7 @@ export function hostedLifecycle(version: string) {
 
     it(scenario('Auth transitions') + ': retry is inert without the option', async () => {
       const net = openPage('/web/signin', '', person(), false);
-      const { result } = mount({ hostedSession: undefined });
+      const { result } = mount({ hostedSession: undefined, signInRequired: false });
       await net.releaseSettings(settings(net));
       act(() => result.current.auth.retrySession());
       expect(result.current.auth.isSessionLoading).toBe(false);

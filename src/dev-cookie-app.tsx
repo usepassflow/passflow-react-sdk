@@ -255,6 +255,7 @@ export const CookieApp = () =>
         interceptFetch: true,
         ...(view === 'handler' ? { onSignInRequired: () => window.location.assign('/app-login') } : {}),
       }}
+      signInRequired={false}
     >
       <Page />
     </PassflowProvider>

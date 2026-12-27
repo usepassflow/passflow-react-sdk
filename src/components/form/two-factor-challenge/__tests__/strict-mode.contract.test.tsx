@@ -37,7 +37,12 @@ describe('REQ-13 TwoFactorChallenge HTTP lifecycle under StrictMode', () => {
     function tree(firstFactorMethod: string) {
       return (
         <React.StrictMode>
-          <PassflowProvider appId='challenge-contract-app' url='https://auth.example.com' navigate={() => {}}>
+          <PassflowProvider
+            appId='challenge-contract-app'
+            url='https://auth.example.com'
+            navigate={() => {}}
+            signInRequired={false}
+          >
             <TwoFactorChallenge firstFactorMethod={firstFactorMethod} />
           </PassflowProvider>
         </React.StrictMode>
@@ -89,7 +94,12 @@ describe('sign-in verify challenge HTTP lifecycle under StrictMode', () => {
 
     const tree = (mode: 'visible' | 'hidden') => (
       <React.StrictMode>
-        <PassflowProvider appId='challenge-contract-app' url='https://auth.example.com' navigate={() => {}}>
+        <PassflowProvider
+          appId='challenge-contract-app'
+          url='https://auth.example.com'
+          navigate={() => {}}
+          signInRequired={false}
+        >
           <Shown mode={mode}>
             <PassflowFlow pathPrefix='/web' location={{ pathname, search: '' }} navigate={() => {}} />
           </Shown>

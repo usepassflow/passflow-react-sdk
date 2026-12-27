@@ -100,7 +100,7 @@ describe('useAppSettings with app-id discovery', () => {
     answerFetch = (path) => (path === '/settings' ? discovery.promise : Promise.resolve({ status: 404 }));
 
     render(
-      <PassflowProvider url='https://auth.example.com'>
+      <PassflowProvider url='https://auth.example.com' signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -127,7 +127,7 @@ describe('useAppSettings settings dispatch', () => {
     core.appSettings = () => settings.promise;
 
     render(
-      <PassflowProvider appId='known-app' url='https://auth.example.com'>
+      <PassflowProvider appId='known-app' url='https://auth.example.com' signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -155,7 +155,12 @@ describe('PassflowProvider instance under StrictMode', () => {
 
     const view = render(
       <StrictMode>
-        <PassflowProvider appId='known-app' url='https://auth.example.com' scopes={['openid', 'profile']}>
+        <PassflowProvider
+          appId='known-app'
+          url='https://auth.example.com'
+          scopes={['openid', 'profile']}
+          signInRequired={false}
+        >
           <Probe />
         </PassflowProvider>
       </StrictMode>,
@@ -176,7 +181,12 @@ describe('PassflowProvider instance under StrictMode', () => {
     });
     view.rerender(
       <StrictMode>
-        <PassflowProvider appId='known-app' url='https://auth.example.com' scopes={['openid', 'profile']}>
+        <PassflowProvider
+          appId='known-app'
+          url='https://auth.example.com'
+          scopes={['openid', 'profile']}
+          signInRequired={false}
+        >
           <Probe />
         </PassflowProvider>
       </StrictMode>,
@@ -191,7 +201,7 @@ describe('PassflowProvider instance under StrictMode', () => {
 describe('useAppSettings after discovery', () => {
   it('discovery that finds no app id gives the empty default settings', async () => {
     render(
-      <PassflowProvider url='https://auth.example.com'>
+      <PassflowProvider url='https://auth.example.com' signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -205,7 +215,7 @@ describe('useAppSettings after discovery', () => {
 
   it('discovery ending builds no new instance', async () => {
     render(
-      <PassflowProvider url='https://auth.example.com'>
+      <PassflowProvider url='https://auth.example.com' signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -222,7 +232,7 @@ describe('useAppSettings after discovery', () => {
     const appId = new URLSearchParams(window.location.search).get('appid') ?? undefined;
 
     render(
-      <PassflowProvider appId={appId} url='https://auth.example.com'>
+      <PassflowProvider appId={appId} url='https://auth.example.com' signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -238,7 +248,12 @@ describe('useAppSettings after discovery', () => {
 describe('PassflowProvider construction-time options', () => {
   it('a new tokenExchange object on rerender builds no new instance', async () => {
     const view = render(
-      <PassflowProvider appId='known-app' url='https://auth.example.com' tokenExchange={{ enabled: false }}>
+      <PassflowProvider
+        appId='known-app'
+        url='https://auth.example.com'
+        tokenExchange={{ enabled: false }}
+        signInRequired={false}
+      >
         <Probe />
       </PassflowProvider>,
     );
@@ -247,7 +262,12 @@ describe('PassflowProvider construction-time options', () => {
     const instance = observed.context?.passflow;
 
     view.rerender(
-      <PassflowProvider appId='known-app' url='https://auth.example.com' tokenExchange={{ enabled: false }}>
+      <PassflowProvider
+        appId='known-app'
+        url='https://auth.example.com'
+        tokenExchange={{ enabled: false }}
+        signInRequired={false}
+      >
         <Probe />
       </PassflowProvider>,
     );
@@ -260,7 +280,13 @@ describe('PassflowProvider construction-time options', () => {
   it('an instance built later still gets the options from mount', async () => {
     const mountExchange = { enabled: false };
     const view = render(
-      <PassflowProvider appId='known-app' url='https://auth.example.com' keyStoragePrefix='mount' tokenExchange={mountExchange}>
+      <PassflowProvider
+        appId='known-app'
+        url='https://auth.example.com'
+        keyStoragePrefix='mount'
+        tokenExchange={mountExchange}
+        signInRequired={false}
+      >
         <Probe />
       </PassflowProvider>,
     );
@@ -271,6 +297,7 @@ describe('PassflowProvider construction-time options', () => {
         url='https://auth.example.com'
         keyStoragePrefix='later'
         tokenExchange={{ enabled: true }}
+        signInRequired={false}
       >
         <Probe />
       </PassflowProvider>,
@@ -290,7 +317,7 @@ describe('PassflowProvider construction-time options', () => {
 
   it('an equal scopes array written to the state builds no new instance', async () => {
     render(
-      <PassflowProvider appId='known-app' url='https://auth.example.com' scopes={['openid', 'profile']}>
+      <PassflowProvider appId='known-app' url='https://auth.example.com' scopes={['openid', 'profile']} signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -318,6 +345,7 @@ const HostedProvider = ({ appId, requested }: { appId?: string; requested?: stri
       url='https://auth.example.com'
       handOff={handOff}
       scopes={withScope(handOffScopes(handOff) ?? [], 'offline')}
+      signInRequired={false}
     >
       <Probe />
     </PassflowProvider>
@@ -364,7 +392,7 @@ describe('hand-off scopes', () => {
     discoveryAnswers({ login_app: { app_id: 'discovered-app', scopes: ['openid', 'email'] } });
 
     render(
-      <PassflowProvider url='https://auth.example.com' scopes={['openid', 'profile']}>
+      <PassflowProvider url='https://auth.example.com' scopes={['openid', 'profile']} signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -379,7 +407,7 @@ describe('hand-off scopes', () => {
     core.appSettings = async () => ({ ...appSettingsFixture, defaults: { scopes: ['phone'] } });
 
     render(
-      <PassflowProvider appId='known-app' url='https://auth.example.com'>
+      <PassflowProvider appId='known-app' url='https://auth.example.com' signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -396,7 +424,7 @@ describe('hand-off scopes', () => {
     });
 
     render(
-      <PassflowProvider appId='known-app' url='https://auth.example.com'>
+      <PassflowProvider appId='known-app' url='https://auth.example.com' signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -478,7 +506,7 @@ describe('REQ-4 shared app settings load', () => {
       return null;
     }
     const tree = (late: boolean) => (
-      <PassflowProvider url='https://auth.example.com' appId='shared'>
+      <PassflowProvider url='https://auth.example.com' appId='shared' signInRequired={false}>
         <Consumer id='first' />
         {late && <Consumer id='late' />}
       </PassflowProvider>
@@ -509,7 +537,7 @@ describe('REQ-4 shared app settings load', () => {
       throw { id: 'error.api.origin.not.allowed', message: 'Operator detail', status: 403 };
     };
     render(
-      <PassflowProvider appId='known-app' url='https://auth.example.com'>
+      <PassflowProvider appId='known-app' url='https://auth.example.com' signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -529,7 +557,7 @@ describe('REQ-4 shared app settings load', () => {
       return { ...appSettingsFixture, id };
     };
     render(
-      <PassflowProvider appId='a' url='https://auth.example.com'>
+      <PassflowProvider appId='a' url='https://auth.example.com' signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -552,7 +580,7 @@ describe('REQ-2 scope selection', () => {
     discoveryAnswers({ login_app: { app_id: 'discovered-app', scopes: [] } });
     core.appSettings = async () => ({ ...appSettingsFixture, name: 'ready', defaults: { scopes } });
     render(
-      <PassflowProvider appId={appId} url='https://auth.example.com'>
+      <PassflowProvider appId={appId} url='https://auth.example.com' signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -565,7 +593,7 @@ describe('REQ-2 scope selection', () => {
     discoveryAnswers({ login_app: { app_id: 'discovered-app', scopes: ['email'] } });
     core.appSettings = async () => ({ ...appSettingsFixture, name: 'ready', defaults: { scopes: ['profile'] } });
     render(
-      <PassflowProvider scopes={[]} url='https://auth.example.com'>
+      <PassflowProvider scopes={[]} url='https://auth.example.com' signInRequired={false}>
         <Probe />
       </PassflowProvider>,
     );
@@ -576,7 +604,12 @@ describe('REQ-2 scope selection', () => {
   it('signs in with requested hand-off scopes plus offline without a scopes prop', async () => {
     core.appSettings = async () => ({ ...appSettingsFixture, name: 'ready', defaults: { scopes: ['phone'] } });
     render(
-      <PassflowProvider appId='known-app' url='https://auth.example.com' handOff={{ scopes: ['email'], state: 'app' }}>
+      <PassflowProvider
+        appId='known-app'
+        url='https://auth.example.com'
+        handOff={{ scopes: ['email'], state: 'app' }}
+        signInRequired={false}
+      >
         <Probe />
       </PassflowProvider>,
     );

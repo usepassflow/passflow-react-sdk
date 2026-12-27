@@ -23,7 +23,7 @@ const Session = () => {
 };
 
 const tree = (appId: string) => (
-  <PassflowProvider url={url} appId={appId} parseQueryParams={false}>
+  <PassflowProvider url={url} appId={appId} parseQueryParams={false} signInRequired={false}>
     <Session />
   </PassflowProvider>
 );
@@ -72,7 +72,7 @@ const Settings = () => {
 };
 
 const settingsTree = (appId: string, props: { scopes?: string[]; createTenantForNewUser?: boolean } = {}) => (
-  <PassflowProvider url={url} appId={appId} parseQueryParams={false} {...props}>
+  <PassflowProvider url={url} appId={appId} parseQueryParams={false} {...props} signInRequired={false}>
     <Settings />
   </PassflowProvider>
 );
