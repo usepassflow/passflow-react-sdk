@@ -20,6 +20,14 @@ describe('urlCarriesAccessToken', () => {
     expect(urlCarriesAccessToken()).toBe(true);
   });
 
+  it('ignores an empty token', () => {
+    for (const address of ['/#access_token=', '/?access_token=', '/#tfa_token=']) {
+      window.history.replaceState(null, '', address);
+      expect(urlCarriesAccessToken()).toBe(false);
+      expect(urlCarriesTwoFactorToken()).toBe(false);
+    }
+  });
+
   it('ignores a fragment with only a 2FA token', () => {
     window.history.replaceState(null, '', '/web/signin#tfa_token=a.b.c');
     expect(urlCarriesAccessToken()).toBe(false);

@@ -344,6 +344,11 @@ export function signInGateCases(engine: string) {
       expect(address()).toBe('/notes');
     });
 
+    it.each(['/#access_token=', '/?access_token=', '/#tfa_token='])('%s is no return', async (path) => {
+      open(path);
+      await form();
+    });
+
     it('a session that ended stays ended while the shared storage still has its tokens', async () => {
       open('/notes', { signedIn: true });
       await app();

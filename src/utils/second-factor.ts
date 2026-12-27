@@ -56,7 +56,7 @@ export const routeToSecondFactor = (
  */
 export const urlCarriesTwoFactorToken = (): boolean => {
   if (typeof window === 'undefined' || !window.location.hash) return false;
-  return new URLSearchParams(window.location.hash.substring(1)).has('tfa_token');
+  return Boolean(new URLSearchParams(window.location.hash.substring(1)).get('tfa_token'));
 };
 
 /**
@@ -65,8 +65,10 @@ export const urlCarriesTwoFactorToken = (): boolean => {
  */
 export const urlCarriesAccessToken = (): boolean =>
   typeof window !== 'undefined' &&
-  (new URLSearchParams(window.location.search).has('access_token') ||
-    new URLSearchParams(window.location.hash.substring(1)).has('access_token'));
+  Boolean(
+    new URLSearchParams(window.location.search).get('access_token') ||
+      new URLSearchParams(window.location.hash.substring(1)).get('access_token'),
+  );
 
 /**
  * Whether the current URL is a return with an authorization code (`?code=`), such as a federated or hosted sign-in
