@@ -18,6 +18,9 @@ body {
   --passflow-primary: #0c59dd;
   --passflow-primary-dark: #0a47b1;
   --passflow-warning-light: #f97066;
+  /* Draws a black icon in --passflow-warning-light. */
+  --passflow-warning-light-filter: brightness(0) saturate(100%) invert(42%) sepia(20%) saturate(2079%) hue-rotate(316deg)
+    brightness(138%) contrast(95%);
   --passflow-warning-default: #b42318;
   /*
    * For text, outlines and tints on the login card. Behind a label, or on a surface that is not the card, use
@@ -220,6 +223,15 @@ body {
 @supports (color: light-dark(black, white)) {
   .passflow-button--warning {
     background-color: light-dark(var(--passflow-theme-warning-fill, var(--passflow-warning)), var(--passflow-warning-dark));
+  }
+}
+
+/* An app's own --passflow-warning stays on a dark card too. A browser without style queries shows the default red there. */
+@container not style(--passflow-warning: var(--passflow-warning-light)) {
+  .passflow-button--warning,
+  .passflow-login-button-error,
+  .passflow-popover-menu-item-text--warning {
+    --passflow-theme-warning-fill: initial;
   }
 }
 

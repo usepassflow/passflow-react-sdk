@@ -1,5 +1,9 @@
 .icon-warning {
-  filter: brightness(0) saturate(100%) invert(17%) sepia(98%) saturate(3037%) hue-rotate(354deg) brightness(87%) contrast(90%);
+  /* The theme sets the variable when it lightens the red of messages. */
+  filter: var(
+    --passflow-theme-warning-icon,
+    brightness(0) saturate(100%) invert(17%) sepia(98%) saturate(3037%) hue-rotate(354deg) brightness(87%) contrast(90%)
+  );
 }
 
 .icon-white {

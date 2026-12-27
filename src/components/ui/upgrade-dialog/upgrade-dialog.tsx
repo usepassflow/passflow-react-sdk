@@ -1,4 +1,5 @@
 import type { FC } from 'react';
+import { useDialogTheme } from '@/hooks/use-dialog-theme';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../dialog';
 import { UpgradeChallengeView } from './challenge';
 import { upgradeDialogDismissHandler } from './state-mapping';
@@ -19,6 +20,7 @@ const DESCRIPTION_ID = 'passflow-upgrade-dialog-description';
  */
 export const UpgradeDialog: FC<UpgradeDialogProps> = ({ open, title = 'Extra verification required', state }) => {
   const dismiss = upgradeDialogDismissHandler(state);
+  const themeRef = useDialogTheme();
   const description = state.kind === 'challenge' ? state.reason : undefined;
 
   return (
@@ -29,6 +31,7 @@ export const UpgradeDialog: FC<UpgradeDialogProps> = ({ open, title = 'Extra ver
       }}
     >
       <DialogContent
+        ref={themeRef}
         className='passflow-upgrade-dialog'
         data-testid='upgrade-dialog'
         aria-describedby={description ? DESCRIPTION_ID : undefined}

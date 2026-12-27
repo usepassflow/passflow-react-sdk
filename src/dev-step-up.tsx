@@ -1,6 +1,7 @@
 // Dev only (not in the package): an app page at /step-up whose own API (`/api`) may answer with a step-up challenge, for
 // the Playwright checks of the in-app step-up dialog in a real browser. It mounts a PassflowFlow under /step-up/auth, so
 // the app has its own sign-in route; `?flow=0` leaves the flow out, and a sign-in that a step-up requires then goes through the hosted login.
+// `?plain` leaves out the SDK's page frame, which loads the login theme: the page is then as unthemed as an app's own.
 // `?bff=1` runs it in token-exchange (BFF) mode, where the step-up continues on the hosted sign-in; `?landing=<url>` is
 // where that step-up comes back to (`upgrade.stepUpRedirectUrl`). `?url=<passflow url>` and `?app=<app id>` point it at
 // another Passflow server.
@@ -15,6 +16,7 @@ import { SignedInScreen } from './dev-signed-in';
 
 const params = new URLSearchParams(window.location.search);
 const withFlow = params.get('flow') !== '0';
+const plain = params.has('plain');
 const bff = params.get('bff') === '1';
 const landing = params.get('landing') ?? undefined;
 const passflowUrl = params.get('url') ?? window.location.origin;
@@ -37,13 +39,14 @@ const ProtectedCall = () => {
       (error: { code?: unknown }) => setResult(settled(typeof error?.code === 'string' ? error.code : 'failed')),
     );
   };
+  const button = (
+    <Button size='big' variant='primary' type='button' onClick={loadProtected}>
+      Load protected
+    </Button>
+  );
   return (
     <>
-      <SignedInScreen>
-        <Button size='big' variant='primary' type='button' onClick={loadProtected}>
-          Load protected
-        </Button>
-      </SignedInScreen>
+      {plain ? button : <SignedInScreen>{button}</SignedInScreen>}
       <div data-testid='protected-result'>
         <VisuallyHidden>{result}</VisuallyHidden>
       </div>

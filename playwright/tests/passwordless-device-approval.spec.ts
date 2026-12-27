@@ -95,6 +95,26 @@ for (const { name, scheme, card, fill } of [
   });
 }
 
+test("on a dark card the warning button keeps an app's own warning colour", async ({ page }) => {
+  await setupPasswordless(page);
+  const style = { card_color: '#1b2733', button_text_color: '#ffffff' };
+  await page.route('**/app/settings', (route) =>
+    route.fulfill({
+      json: {
+        ...appSettings,
+        active: true,
+        pkce_enabled: true,
+        login_app_theme: { color_scheme: 'light', light_style: style, dark_style: style },
+      },
+    }),
+  );
+  await page.route('**/auth/passwordless/approval/info', (route) => route.fulfill({ json: info() }));
+  await page.goto(approvalUrl());
+  await expect(page.locator('html')).toHaveCSS('--passflow-card-color', '#1b2733');
+  await page.addStyleTag({ content: ':root:root { --passflow-warning: #7a1fa2; }' });
+  await expect(notMe(page)).toHaveCSS('background-color', 'rgb(122, 31, 162)');
+});
+
 test('REQ-6 both answers are locked while one is in flight', async ({ page }) => {
   await setupPasswordless(page);
   await page.route('**/auth/passwordless/approval/info', (route) => route.fulfill({ json: info() }));

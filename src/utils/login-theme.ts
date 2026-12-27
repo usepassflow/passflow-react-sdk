@@ -1,4 +1,4 @@
-import type { LoginWebAppStyle } from '@passflow/core';
+import type { LoginWebAppStyle, LoginWebAppTheme } from '@passflow/core';
 
 export type CompatibleLoginWebAppStyle = Partial<LoginWebAppStyle> & {
   /** Legacy field used by themes created before text_color was introduced. */
@@ -44,6 +44,12 @@ const needsLightRed = (card: string | null): boolean => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.195;
 };
 
+/** Whether the login theme shows its dark side now: its own choice, else the browser's. */
+export const isDarkTheme = ({ color_scheme }: LoginWebAppTheme): boolean => {
+  if (color_scheme === 'dark' || color_scheme === 'light') return color_scheme === 'dark';
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+};
+
 /** `scheme` is the side of the theme `style` came from: the kit's buttons follow it (see src/styles/index.css). */
 export const applyLoginThemeStyles = (
   root: HTMLElement,
@@ -56,6 +62,7 @@ export const applyLoginThemeStyles = (
     '--passflow-color-scheme': scheme ?? null,
     // The theme has no setting for the red text. The card decides, not `scheme`: a dark side can have a white card.
     '--passflow-theme-warning': lightRed ? 'var(--passflow-warning-light)' : null,
+    '--passflow-theme-warning-icon': lightRed ? 'var(--passflow-warning-light-filter)' : null,
     '--passflow-theme-warning-fill': lightRed ? 'var(--passflow-warning-default)' : null,
   };
   for (const [property, value] of Object.entries(variables)) {

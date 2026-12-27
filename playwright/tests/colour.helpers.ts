@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /** The WCAG contrast ratio of two computed `rgb(…)` colours. */
 export const contrast = (a: string, b: string): number => {
@@ -43,3 +43,24 @@ export const drawn = (locator: Locator) =>
       edge: style.borderTopWidth === '0px' ? undefined : paint([...fill, style.borderTopColor]),
     };
   });
+
+/** The colour of a red icon as it shows, read from a picture: a CSS filter is not in any computed colour. */
+export const strongestRed = async (page: Page, icon: Locator): Promise<number[]> => {
+  const picture = (await icon.screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('expected a canvas');
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    let best = [0, 0, 0];
+    for (let at = 0; at < pixels.length; at += 4) {
+      const [r = 0, g = 0, b = 0] = pixels.slice(at, at + 3);
+      if (r - g > (best[0] ?? 0) - (best[1] ?? 0)) best = [r, g, b];
+    }
+    return best;
+  }, picture);
+};

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { contrast, drawn } from './colour.helpers';
+import { contrast, drawn, strongestRed } from './colour.helpers';
 import { jwt } from './email-verification.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 import { appOrigin, setupPasswordless } from './passwordless-approval.helpers';
@@ -33,7 +33,7 @@ const dialog = (page: Page) => page.getByTestId('upgrade-dialog');
 const signedInOnStepUp = async (
   page: Page,
   protectedReplies: Array<{ status: number; json: unknown }>,
-  options: { flow?: boolean; cookies?: boolean; theme?: Record<string, unknown> } = {},
+  options: { flow?: boolean; plain?: boolean; cookies?: boolean; theme?: Record<string, unknown> } = {},
 ) => {
   await setupPasswordless(page, { pkce: false });
   if (options.theme) {
@@ -61,7 +61,7 @@ const signedInOnStepUp = async (
     const reply = protectedReplies[Math.min(calls++, protectedReplies.length - 1)];
     await route.fulfill(reply as { status: number; json: unknown });
   });
-  await page.goto(`${appOrigin}/step-up${options.flow === false ? '?flow=0' : ''}`);
+  await page.goto(`${appOrigin}/step-up${options.plain ? '?flow=0&plain' : options.flow === false ? '?flow=0' : ''}`);
   await expect(page.getByRole('button', { name: 'Load protected' })).toBeVisible();
   return { calls: () => calls };
 };
@@ -163,15 +163,30 @@ test('unsatisfiable shows why with a Close action, and goes nowhere', async ({ p
 
 const whiteCard = { text_color: '#1e1e1e', background_color: '#ffffff', card_color: '#ffffff' };
 const darkCard = { text_color: '#f2f5f7', background_color: '#101820', card_color: '#1b2733' };
-for (const { name, scheme, dark, card, red } of [
-  { name: 'light login theme', scheme: 'light', dark: darkCard, card: 'rgb(255, 255, 255)', red: 'rgb(180, 35, 24)' },
-  { name: 'dark login theme', scheme: 'dark', dark: darkCard, card: 'rgb(27, 39, 51)', red: 'rgb(249, 112, 102)' },
+for (const { name, scheme, dark, card, red, icon } of [
+  {
+    name: 'light login theme',
+    scheme: 'light',
+    dark: darkCard,
+    card: 'rgb(255, 255, 255)',
+    red: 'rgb(180, 35, 24)',
+    icon: [196, 38, 26],
+  },
+  {
+    name: 'dark login theme',
+    scheme: 'dark',
+    dark: darkCard,
+    card: 'rgb(27, 39, 51)',
+    red: 'rgb(249, 112, 102)',
+    icon: [249, 112, 102],
+  },
   {
     name: 'dark login theme with a white card',
     scheme: 'dark',
     dark: whiteCard,
     card: 'rgb(255, 255, 255)',
     red: 'rgb(180, 35, 24)',
+    icon: [196, 38, 26],
   },
 ]) {
   test(`the red message reads on a ${name}`, async ({ page }) => {
@@ -186,8 +201,51 @@ for (const { name, scheme, dark, card, red } of [
     expect(shown.card).toBe(card);
     expect(shown.label).toBe(red);
     expect(contrast(shown.label, shown.card)).toBeGreaterThanOrEqual(4.5);
+    // The browser rounds each step of a filter.
+    const drawnIcon = await strongestRed(page, dialog(page).locator('.icon-warning'));
+    for (const [at, channel] of icon.entries()) expect(Math.abs((drawnIcon[at] ?? 0) - channel)).toBeLessThanOrEqual(2);
   });
 }
+
+test('after a reload the dialog reads the login theme when it opens, and only the dialog wears it', async ({ page }) => {
+  const reads: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/app/settings')) reads.push(request.url());
+  });
+  await signedInOnStepUp(page, [challenge({ acr_values: '3', available_factors: [], sign_in_required: false })], {
+    plain: true,
+    theme: { color_scheme: 'dark', light_style: whiteCard, dark_style: { ...darkCard, primary_color: '#7fd1ff' } },
+  });
+  await waitForRequestsSoFar(page);
+  // Core may read them for itself as the page loads; the dialog adds one read, when it opens.
+  const onLoad = reads.length;
+
+  await loadProtected(page);
+  const message = dialog(page).getByText("Extra security isn't set up", { exact: true });
+  await expect(message).toHaveCSS('color', 'rgb(249, 112, 102)');
+  expect((await drawn(message)).card).toBe('rgb(27, 39, 51)');
+  await expect(dialog(page)).toHaveCSS('--passflow-link-color', '#7fd1ff');
+  expect(await page.evaluate(() => document.documentElement.getAttribute('style') ?? '')).not.toContain('--passflow');
+
+  await dialog(page).getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await loadProtected(page);
+  await expect(message).toHaveCSS('color', 'rgb(249, 112, 102)');
+  expect(reads).toHaveLength(onLoad + 1);
+});
+
+test('a login theme that cannot be read leaves the dialog its default look', async ({ page }) => {
+  await signedInOnStepUp(page, [challenge({ acr_values: '3', available_factors: [], sign_in_required: false })], {
+    plain: true,
+  });
+  await page.route('**/app/settings', (route) => route.fulfill({ status: 500, json: {} }));
+  const read = page.waitForResponse('**/app/settings');
+  await loadProtected(page);
+  await read;
+  const message = dialog(page).getByText("Extra security isn't set up", { exact: true });
+  await expect(message).toBeVisible();
+  expect(await drawn(message)).toMatchObject({ card: 'rgb(255, 255, 255)', label: 'rgb(180, 35, 24)' });
+});
 
 test('a rate-limited answer says how long to wait, and asks for no new code', async ({ page }) => {
   await signedInOnStepUp(page, [challenge({ acr_values: '2', available_factors: ['totp'], totp_digits: 6 })]);
