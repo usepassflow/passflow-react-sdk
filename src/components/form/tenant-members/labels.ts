@@ -21,10 +21,11 @@ export const tenantMembersWords = {
   invite: {
     title: 'Invite someone',
     emailLabel: 'Email (optional)',
-    emailHint: 'Without an email you get a link to send yourself.',
+    emailHint: 'Leave the email empty to get a link you can share.',
     submitLabel: 'Invite',
   },
   roleLabel: 'Role',
+  chooseRole: 'Choose a role',
   openInvitations: 'Open invitations',
   noOpenInvitations: 'No open invitations',
   firstInvitations: 'Showing the first 100 invitations.',
@@ -47,9 +48,11 @@ export const invitationSentNote = (email: string): string => `Invitation sent to
 export const invitationResentNote = (email: string): string => `${invitationSentNote(email)} The old link no longer works.`;
 
 export const removeMemberQuestion = (name: string, tenant: string): string =>
-  `Remove ${name} from ${tenant}? They lose access at once.`;
+  `Remove ${name} from ${tenant}? They lose access at once. You can invite them again.`;
 export const cancelInvitationQuestion = (email: string | undefined): string =>
   `Cancel ${email ? `the invitation for ${email}` : 'this invitation'}? Its link stops working.`;
+
+export const membersListTitle = (count: number): string => `Members (${count})`;
 
 export const changeRoleTitle = (name: string): string => `Change the role of ${name}`;
 export const changeRoleMessage = (roles: readonly string[]): string =>

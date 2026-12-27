@@ -59,6 +59,17 @@ export const Focused: Story = {
   },
 };
 
+/** Nothing is chosen yet. The placeholder cannot be chosen again. */
+export const Placeholder: Story = {
+  args: { value: '', placeholder: 'Choose a role' },
+  play: async ({ canvasElement, args }) => {
+    const select = within(canvasElement).getByRole('combobox', { name: 'Role' });
+    await expect(select).toHaveDisplayValue('Choose a role');
+    await userEvent.selectOptions(select, 'editor');
+    await expect(args.onChange).toHaveBeenLastCalledWith('editor');
+  },
+};
+
 export const Disabled: Story = {
   args: { disabled: true },
   play: async ({ canvasElement }) => {

@@ -1,14 +1,12 @@
 /*
  * The card surface, the form's fields, the rows and the invitation link. The actions are `Button`, the messages
- * `LoginAlert`, the fields those of the library; loading, a failed read and the confirmations are drawn as on the
- * bank-lock cards. The 1px row divider is the hairline every other divider in this library uses.
+ * `LoginAlert`, the fields those of the library. Everything starts at one left edge. The 1px row divider is the hairline every other divider in this library uses.
  */
 
 /* As wide as its place: narrow in a column, wide on a page. */
 .passflow-tenant-members {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--passflow-spacing-5);
   width: 100%;
   box-sizing: border-box;
@@ -35,7 +33,44 @@
   color: var(--passflow-text-color);
   font-size: var(--passflow-h2);
   font-weight: var(--passflow-bold);
-  text-align: center;
+}
+
+/* The library centres its messages. Here they start where the form and the lists do. */
+.passflow-tenant-members .passflow-login-screen-note {
+  text-align: start;
+}
+
+.passflow-tenant-members .passflow-form-error {
+  justify-content: flex-start;
+  margin-top: 0;
+}
+
+.passflow-tenant-members__loading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--passflow-spacing-3);
+}
+
+.passflow-tenant-members--framed .passflow-tenant-members__loading {
+  align-items: center;
+}
+
+/* The answers to a question stand side by side. On a page of its own they fill the card, as on every login card. */
+.passflow-tenant-members__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--passflow-spacing-3);
+}
+
+.passflow-tenant-members__answers > .passflow-button--big {
+  flex: none;
+  width: auto;
+  min-width: calc(var(--passflow-surface-width) / 3);
+}
+
+.passflow-tenant-members--framed .passflow-tenant-members__answers {
+  flex-direction: column;
 }
 
 .passflow-tenant-members__part {
@@ -73,10 +108,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Side by side where both fit, else one under the other. */
+/* Side by side where they fit, else one under the other. */
 .passflow-tenant-members__fields {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--passflow-spacing-3);
 }
 
@@ -88,9 +124,21 @@
   min-width: 0;
 }
 
-/* In the column of the role choice the width above would be a height. */
+/*
+ * The button ends the row of the fields. Under one and a half card widths there is no room for all three, and the
+ * huge basis gives it a full row of its own; above that the basis is negative, so it counts as 0.
+ */
+.passflow-tenant-members__fields > .passflow-button--big {
+  flex: 0 1 calc((var(--passflow-surface-width) * 1.5 - 100%) * 999);
+  width: auto;
+  min-width: calc(var(--passflow-surface-width) / 3);
+  max-width: none;
+}
+
+/* In the column of the role choice the basis above would be a height. One role needs no more than a card's width. */
 .passflow-tenant-members__part > .passflow-tenant-members__field {
   flex: none;
+  max-width: var(--passflow-surface-width);
 }
 
 .passflow-tenant-members__list {

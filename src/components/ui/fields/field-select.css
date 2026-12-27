@@ -17,6 +17,15 @@
   cursor: pointer;
 }
 
+/*
+ * The value still says what is chosen, so it stays readable: the kit's own disabled grey is under 2:1 on a light field,
+ * and browsers fade a disabled select on top of that.
+ */
+.passflow-field-select .passflow-field-select__control:disabled {
+  opacity: 1;
+  color: var(--passflow-secondary-text-color);
+}
+
 .passflow-field-select__icon {
   position: absolute;
   top: 0;

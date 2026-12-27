@@ -1,24 +1,25 @@
 import { type FC, type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/utils';
-import { BankLockSharedState } from '../bank-lock/bank-lock-request';
 import { Button } from '../button';
 import { FieldSelect, FieldText } from '../fields';
 import { LoginAlert } from '../login-screen';
-import { LoginActionStack } from '../login-screen/shared';
+import { Spinner } from '../spinner';
 import { VisuallyHidden } from '../visually-hidden';
 import type { TenantMembersLink, TenantMembersRow, TenantMembersViewProps, TenantMembersViewState } from './types';
 import './tenant-members.css';
 
 type MembersState = Extract<TenantMembersViewState, { kind: 'members' }>;
 type RoleState = Extract<TenantMembersViewState, { kind: 'role' }>;
+type ConfirmState = Extract<TenantMembersViewState, { kind: 'confirm' }>;
 
 const RoleField: FC<{
   label: string;
   roles: readonly string[];
   value: string;
+  placeholder?: string;
   disabled: boolean;
   onChange: (role: string) => void;
-}> = ({ label, roles, value, disabled, onChange }) => {
+}> = ({ label, roles, value, placeholder, disabled, onChange }) => {
   const id = useId();
   return (
     <div className='passflow-tenant-members__field'>
@@ -29,6 +30,7 @@ const RoleField: FC<{
         id={id}
         options={roles.map((role) => ({ value: role, label: role }))}
         value={value}
+        placeholder={placeholder}
         disabled={disabled}
         onChange={onChange}
       />
@@ -62,6 +64,9 @@ const Invite: FC<{ state: MembersState; heading: 'h2' | 'h3' }> = ({ state, head
       <Heading id={`${id}-title`} className='passflow-tenant-members__subtitle'>
         {invite.title}
       </Heading>
+      <p id={`${id}-hint`} className='passflow-tenant-members__detail'>
+        {invite.emailHint}
+      </p>
       <div className='passflow-tenant-members__fields'>
         <div className='passflow-tenant-members__field'>
           <label htmlFor={`${id}-email`} className='passflow-field-label'>
@@ -81,15 +86,10 @@ const Invite: FC<{ state: MembersState; heading: 'h2' | 'h3' }> = ({ state, head
         {invite.roles.length > 0 ? (
           <RoleField label={invite.roleLabel} roles={invite.roles} value={role} disabled={busy} onChange={setRole} />
         ) : null}
-      </div>
-      <p id={`${id}-hint`} className='passflow-tenant-members__detail'>
-        {invite.emailHint}
-      </p>
-      <LoginActionStack>
         <Button size='big' variant='primary' type='submit' loading={invite.busy} disabled={busy && !invite.busy}>
           {invite.submitLabel}
         </Button>
-      </LoginActionStack>
+      </div>
     </form>
   );
 };
@@ -129,13 +129,8 @@ const InvitationLink: FC<{ link: TenantMembersLink; busy: boolean }> = ({ link, 
   );
 };
 
-const Rows: FC<{ rows: readonly TenantMembersRow[]; busy: boolean; label?: string; labelledBy?: string }> = ({
-  rows,
-  busy,
-  label,
-  labelledBy,
-}) => (
-  <ul className='passflow-tenant-members__list' aria-label={label} aria-labelledby={labelledBy}>
+const Rows: FC<{ rows: readonly TenantMembersRow[]; busy: boolean; labelledBy: string }> = ({ rows, busy, labelledBy }) => (
+  <ul className='passflow-tenant-members__list' aria-labelledby={labelledBy}>
     {rows.map((row) => (
       <li key={row.id} className='passflow-tenant-members__row' data-testid={`tenant-members-row-${row.id}`}>
         <div className='passflow-tenant-members__who'>
@@ -167,6 +162,7 @@ const Rows: FC<{ rows: readonly TenantMembersRow[]; busy: boolean; label?: strin
 const Members: FC<{ state: MembersState; heading: 'h2' | 'h3' }> = ({ state, heading: Heading }) => {
   const { note, error, link } = state;
   const linkUrl = link?.url;
+  const membersId = useId();
   const invitationsId = useId();
   const resultRef = useRef<HTMLDivElement>(null);
 
@@ -183,7 +179,12 @@ const Members: FC<{ state: MembersState; heading: 'h2' | 'h3' }> = ({ state, hea
         <LoginAlert message={error} />
         {link ? <InvitationLink link={link} busy={state.busy} /> : null}
       </div>
-      <Rows rows={state.members} busy={state.busy} label={state.label} />
+      <div className='passflow-tenant-members__part'>
+        <Heading id={membersId} className='passflow-tenant-members__subtitle'>
+          {state.membersTitle}
+        </Heading>
+        <Rows rows={state.members} busy={state.busy} labelledBy={membersId} />
+      </div>
       <div className='passflow-tenant-members__part'>
         <Heading id={invitationsId} className='passflow-tenant-members__subtitle'>
           {state.invitationsTitle}
@@ -223,17 +224,84 @@ const RoleChoice: FC<{ state: RoleState }> = ({ state }) => {
       <p id={`${id}-message`} className='passflow-tenant-members__text'>
         {state.message}
       </p>
-      <RoleField label={state.roleLabel} roles={state.roles} value={role} disabled={state.busy} onChange={setRole} />
-      <LoginActionStack>
-        <Button size='big' variant='primary' type='submit' loading={state.busy}>
+      <RoleField
+        label={state.roleLabel}
+        roles={state.roles}
+        value={role}
+        placeholder={state.rolePlaceholder}
+        disabled={state.busy}
+        onChange={setRole}
+      />
+      <div className='passflow-tenant-members__answers'>
+        {/* The same role again would only sign the member out. */}
+        <Button size='big' variant='primary' type='submit' loading={state.busy} disabled={!state.busy && role === state.role}>
           {state.confirmLabel}
         </Button>
         <Button size='big' variant='clean' type='button' disabled={state.busy} onClick={state.onCancel}>
           {state.cancelLabel}
         </Button>
-      </LoginActionStack>
+      </div>
     </form>
   );
+};
+
+/** The question names the group, and keyboard focus moves to the confirm button when it appears. */
+const Confirm: FC<{ state: ConfirmState }> = ({ state }) => {
+  const messageId = useId();
+  const groupRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    groupRef.current?.querySelector('button')?.focus();
+  }, []);
+
+  return (
+    <div ref={groupRef} role='group' aria-labelledby={messageId} className='passflow-tenant-members__part'>
+      <p id={messageId} className='passflow-tenant-members__text'>
+        {state.message}
+      </p>
+      <div className='passflow-tenant-members__answers'>
+        <Button size='big' variant='warning' type='button' loading={state.busy} onClick={state.onConfirm}>
+          {state.confirmLabel}
+        </Button>
+        <Button size='big' variant='clean' type='button' disabled={state.busy} onClick={state.onCancel}>
+          {state.cancelLabel}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+const Body: FC<{ state: TenantMembersViewState; framed: boolean }> = ({ state, framed }) => {
+  switch (state.kind) {
+    case 'loading':
+      return (
+        <div className='passflow-tenant-members__loading'>
+          <Spinner />
+          <p className='passflow-tenant-members__detail' role='status'>
+            {state.message}
+          </p>
+        </div>
+      );
+    case 'failed':
+      return (
+        <div className='passflow-tenant-members__part'>
+          <LoginAlert message={state.message} />
+          {state.retry ? (
+            <div className='passflow-tenant-members__answers'>
+              <Button size='big' variant='primary' type='button' onClick={state.retry.onClick}>
+                {state.retry.label}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      );
+    case 'members':
+      return <Members state={state} heading={framed ? 'h2' : 'h3'} />;
+    case 'role':
+      return <RoleChoice state={state} />;
+    case 'confirm':
+      return <Confirm state={state} />;
+  }
 };
 
 /**
@@ -267,13 +335,7 @@ export const TenantMembersView: FC<TenantMembersViewProps> = ({ state, title, fr
       aria-label={title}
     >
       {framed ? null : <h2 className='passflow-tenant-members__title'>{title}</h2>}
-      {state.kind === 'members' ? (
-        <Members state={state} heading={framed ? 'h2' : 'h3'} />
-      ) : state.kind === 'role' ? (
-        <RoleChoice state={state} />
-      ) : (
-        <BankLockSharedState state={state} />
-      )}
+      <Body state={state} framed={framed} />
     </section>
   );
 };

@@ -113,7 +113,7 @@ describe('the members screen', () => {
       { kind: 'confirm_remove', userId: 'grace', busy: true },
       {
         kind: 'confirm',
-        message: 'Remove Grace Hopper from Acme? They lose access at once.',
+        message: 'Remove Grace Hopper from Acme? They lose access at once. You can invite them again.',
         confirmLabel: 'Remove',
         busy: true,
       },
@@ -129,11 +129,25 @@ describe('the members screen', () => {
         title: 'Change the role of sam@example.test',
         message: 'The new role replaces: user, editor. This signs them out.',
         roles: ['owner', 'admin', 'user'],
-        role: 'user',
       },
     ],
   ])('draws %j', (phase, expected) => {
     expect(inPhase(phase)).toMatchObject(expected);
+  });
+
+  it('starts a role change from the one role the member has, and from none with several or an unlisted one', () => {
+    const from = (roles: string[]) => {
+      const tenant = tenantFixture({ users_in_groups: { [rootGroupId]: [owner, userFixture('ada', roles)] } });
+      return screen({ tenant, phase: { kind: 'change_role', userId: 'ada', busy: false } });
+    };
+    expect(from(['admin'])).toMatchObject({ role: 'admin', rolePlaceholder: 'Choose a role' });
+    expect(from(['admin', 'user'])).toMatchObject({ role: '' });
+    expect(from([])).toMatchObject({ role: '' });
+    expect(from(['retired'])).toMatchObject({ role: '' });
+  });
+
+  it('counts the members in their heading', () => {
+    expect(list(screen()).membersTitle).toBe('Members (4)');
   });
 
   it('offers a refused person nothing to press', () => {

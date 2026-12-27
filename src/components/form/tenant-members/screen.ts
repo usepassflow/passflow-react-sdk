@@ -11,9 +11,9 @@ import {
   invitationExpiresLabel,
   invitationResentNote,
   invitationSentNote,
+  membersListTitle,
   removeMemberQuestion,
   tenantMembersLoadingMessage,
-  tenantMembersTitle,
   tenantMembersWords as words,
 } from './labels';
 
@@ -112,7 +112,8 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
         message: changeRoleMessage(current),
         roleLabel: words.roleLabel,
         roles,
-        role: current.find((role) => roles.includes(role)) ?? defaultRole,
+        role: current.length === 1 ? (roles.find((role) => role === current[0]) ?? '') : '',
+        rolePlaceholder: words.chooseRole,
         confirmLabel: words.changeRole,
         cancelLabel: words.back,
         busy: phase.busy,
@@ -172,7 +173,7 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
   return {
     kind: 'members',
     busy: phase.kind !== 'ready',
-    label: tenantMembersTitle,
+    membersTitle: membersListTitle(everyone.length),
     members: everyone.map(memberRow),
     invitationsTitle: invitations.length > 0 ? words.openInvitations : words.noOpenInvitations,
     invitations: invitations.map(({ id, email, role, expires_at }) => ({

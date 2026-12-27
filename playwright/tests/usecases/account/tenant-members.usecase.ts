@@ -82,7 +82,9 @@ usecase({
         await region(page)
           .getByRole('button', { name: /^Remove Grace Hopper/ })
           .click();
-        await expect(region(page).getByText('Remove Grace Hopper from Acme? They lose access at once.')).toBeVisible();
+        await expect(
+          region(page).getByText('Remove Grace Hopper from Acme? They lose access at once. You can invite them again.'),
+        ).toBeVisible();
       },
     },
     {

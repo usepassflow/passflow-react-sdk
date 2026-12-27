@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { LoginScreenShell } from '../login-screen/shell';
 import { TenantMembersView } from './tenant-members';
 import type { TenantMembersRow, TenantMembersViewProps, TenantMembersViewState } from './types';
@@ -18,7 +18,7 @@ const onConfirm = fn();
 const onCancel = fn();
 
 const title = 'Members';
-const REMOVE_QUESTION = 'Remove Grace Hopper from Acme? They lose access at once.';
+const REMOVE_QUESTION = 'Remove Grace Hopper from Acme? They lose access at once. You can invite them again.';
 const CANCEL_QUESTION = 'Cancel the invitation for new@example.com? Its link stops working.';
 const LINK = 'https://app.example.com/invitation?invite_token=eyJhbGciOiJSUzI1NiJ9.eyJpbnZpdGUiOiJpbnZpdGUtMyJ9.c2lnbmF0dXJl';
 
@@ -53,7 +53,7 @@ const invitations = (busy: 'resend' | 'link' | null = null): readonly TenantMemb
 const invite: MembersState['invite'] = {
   title: 'Invite someone',
   emailLabel: 'Email (optional)',
-  emailHint: 'Without an email you get a link to send yourself.',
+  emailHint: 'Leave the email empty to get a link you can share.',
   roleLabel: 'Role',
   roles: ['owner', 'admin', 'user'],
   role: 'user',
@@ -67,7 +67,7 @@ const lists = (overrides: Partial<MembersState> = {}): TenantMembersViewProps =>
   state: {
     kind: 'members',
     busy: false,
-    label: title,
+    membersTitle: 'Members (3)',
     members,
     invitationsTitle: 'Open invitations',
     invitations: invitations(),
@@ -89,7 +89,7 @@ const link = (status: string | null = null, failed = false): MembersState['link'
   onCopy,
 });
 
-const role = (busy = false): TenantMembersViewProps => ({
+const role = (overrides: Partial<Extract<TenantMembersViewState, { kind: 'role' }>> = {}): TenantMembersViewProps => ({
   title,
   state: {
     kind: 'role',
@@ -98,11 +98,13 @@ const role = (busy = false): TenantMembersViewProps => ({
     roleLabel: 'Role',
     roles: ['owner', 'admin', 'user'],
     role: 'admin',
+    rolePlaceholder: 'Choose a role',
     confirmLabel: 'Change role',
     cancelLabel: 'Back',
-    busy,
+    busy: false,
     onConfirm,
     onCancel,
+    ...overrides,
   },
 });
 
@@ -188,7 +190,7 @@ export const List: Story = {
   args: lists(),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'members');
-    const rows = within(canvas.getByRole('list', { name: 'Members' })).getAllByRole('listitem');
+    const rows = within(canvas.getByRole('list', { name: 'Members (3)' })).getAllByRole('listitem');
     await expect(rows).toHaveLength(3);
     await expect(within(rows[0] as HTMLElement).queryByRole('button')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: /^Change role Grace Hopper/ }));
@@ -266,7 +268,7 @@ export const InvitationLink: Story = {
     const canvas = await expectFrame(canvasElement, 'members');
     await expect(canvas.getByText(LINK)).toBeVisible();
     const copy = canvas.getByRole('button', { name: 'Copy link' });
-    await expect(copy).toHaveFocus();
+    await waitFor(() => expect(copy).toHaveFocus());
     await userEvent.click(copy);
     await expect(onCopy).toHaveBeenCalledTimes(1);
   },
@@ -309,25 +311,38 @@ export const Held: Story = {
   },
 };
 
-/** Choosing a member's new role. Focus is on the role field. */
+/** Choosing a member's new role. Focus is on the role field. The button waits for a role the member does not have. */
 export const ChangeRole: Story = {
   args: role(),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'role');
     const form = within(canvas.getByRole('form', { name: 'Change the role of Grace Hopper' }));
     const field = form.getByRole('combobox', { name: 'Role' });
-    await expect(field).toHaveFocus();
+    await waitFor(() => expect(field).toHaveFocus());
+    await expect(field).toHaveValue('admin');
+    const change = form.getByRole('button', { name: 'Change role' });
+    await expect(change).toBeDisabled();
     await userEvent.selectOptions(field, 'user');
-    await userEvent.click(form.getByRole('button', { name: 'Change role' }));
+    await userEvent.click(change);
     await expect(onConfirm).toHaveBeenLastCalledWith('user');
     await userEvent.click(form.getByRole('button', { name: 'Back' }));
     await expect(onCancel).toHaveBeenCalledTimes(1);
   },
 };
 
+/** A member with several roles has no single one to start from, so any role is a change. */
+export const ChangeSeveralRoles: Story = {
+  args: role({ message: 'The new role replaces: user, admin. This signs them out.', role: '' }),
+  play: async ({ canvasElement }) => {
+    const canvas = await expectFrame(canvasElement, 'role');
+    await expect(canvas.getByRole('combobox', { name: 'Role' })).toHaveDisplayValue('Choose a role');
+    await expect(canvas.getByRole('button', { name: 'Change role' })).toBeDisabled();
+  },
+};
+
 /** The role is being changed. */
 export const ChangingRole: Story = {
-  args: role(true),
+  args: role({ busy: true }),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'role');
     await expect(canvas.getByRole('button', { name: 'Change role' })).toHaveAttribute('aria-busy', 'true');
@@ -341,7 +356,7 @@ export const RemoveConfirm: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'confirm');
     const group = within(canvas.getByRole('group', { name: REMOVE_QUESTION }));
-    await expect(group.getByRole('button', { name: 'Remove' })).toHaveFocus();
+    await waitFor(() => expect(group.getByRole('button', { name: 'Remove' })).toHaveFocus());
     await userEvent.click(group.getByRole('button', { name: 'Remove' }));
     await expect(onConfirm).toHaveBeenCalledTimes(1);
   },
@@ -382,5 +397,16 @@ export const Framed: Story = {
     await expect(canvas.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await expect(canvas.getByRole('heading', { level: 2, name: 'Invite someone' })).toBeVisible();
     await expect(canvas.queryByRole('heading', { level: 3 })).toBeNull();
+  },
+};
+
+/** On the page of its own the answers fill the card. */
+export const FramedChangeRole: Story = {
+  ...Framed,
+  args: { ...role(), framed: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Change role' })).toBeDisabled();
   },
 };

@@ -133,6 +133,8 @@ test('a role changes after the choice, which says that the member is signed out'
   await press(page, /^Change role sam@example.test/);
   const form = region(page).getByRole('form', { name: 'Change the role of sam@example.test' });
   await expect(form).toContainText('The new role replaces: user, editor. This signs them out.');
+  // Two roles: neither is preselected, and nothing is sent before a choice.
+  await expect(form.getByRole('button', { name: 'Change role' })).toBeDisabled();
   await form.getByRole('combobox', { name: 'Role' }).selectOption('admin');
   await form.getByRole('button', { name: 'Change role' }).click();
 
@@ -144,10 +146,26 @@ test('a role changes after the choice, which says that the member is signed out'
   ]);
 });
 
+test('the role a member already has cannot be given again', async ({ page }) => {
+  await tenantServer(page);
+  await page.goto(membersUrl);
+  await press(page, /^Change role Grace Hopper/);
+  const role = region(page).getByRole('combobox', { name: 'Role' });
+  const change = region(page).getByRole('button', { name: 'Change role' });
+  await expect(role).toHaveValue('admin');
+  await expect(change).toBeDisabled();
+  await role.selectOption('user');
+  await expect(change).toBeEnabled();
+  await role.selectOption('admin');
+  await expect(change).toBeDisabled();
+});
+
 test('a member is removed only after the confirmation', async ({ page }) => {
   const server = await tenantServer(page);
   await page.goto(membersUrl);
-  const question = region(page).getByRole('group', { name: 'Remove Grace Hopper from Acme? They lose access at once.' });
+  const question = region(page).getByRole('group', {
+    name: 'Remove Grace Hopper from Acme? They lose access at once. You can invite them again.',
+  });
   await press(page, /^Remove Grace Hopper/);
   await question.getByRole('button', { name: 'Back' }).click();
   await expect(row(page, 'grace')).toBeVisible();

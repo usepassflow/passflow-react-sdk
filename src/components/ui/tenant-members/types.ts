@@ -26,14 +26,14 @@ export type TenantMembersLink = {
 
 export type TenantMembersViewState =
   | BankLockLoadingState
-  | BankLockFailedState
+  | Omit<BankLockFailedState, 'link'>
   | BankLockConfirmState
   | {
       kind: 'members';
       /** An action is running: every control is locked. */
       busy: boolean;
-      /** Names the list of members for assistive technology. */
-      label: string;
+      /** The heading over the members, e.g. with their number. */
+      membersTitle: string;
       members: readonly TenantMembersRow[];
       /** The heading over the invitations. It also says when there are none. */
       invitationsTitle: string;
@@ -68,8 +68,10 @@ export type TenantMembersViewState =
       message: string;
       roleLabel: string;
       roles: readonly string[];
-      /** The preselected role. */
+      /** The role to change from. It is preselected, and confirming waits for another one. Empty: any role will do. */
       role: string;
+      /** The field's text while no role is chosen. */
+      rolePlaceholder: string;
       confirmLabel: string;
       cancelLabel: string;
       busy: boolean;
