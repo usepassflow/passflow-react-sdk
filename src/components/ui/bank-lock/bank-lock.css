@@ -24,6 +24,12 @@
   font-family: var(--passflow-font-family);
 }
 
+/* On a page of its own the card looks as every login card: `passflow-form-container` draws the shadow. */
+.passflow-bank-lock--framed {
+  max-width: var(--passflow-surface-width);
+  padding: var(--passflow-spacing-6);
+}
+
 .passflow-bank-lock__title {
   margin: 0;
   color: var(--passflow-text-color);

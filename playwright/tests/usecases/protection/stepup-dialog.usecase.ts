@@ -3,6 +3,7 @@ import { serveApp } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
 import { jwt } from '../../email-verification.helpers';
 import { mockRoute } from '../../push-runtime.helpers';
+import { expectSignedInCard } from '../../screen-frame.helpers';
 import { stubRegisteredMethods } from '../../upgrade-held-factors.helpers';
 
 const appId = 'step-up-app';
@@ -65,7 +66,7 @@ usecase({
           localStorage.setItem('refresh', refresh);
         }, session);
         await page.reload();
-        await expect(page.getByRole('button', { name: 'Load protected', exact: true })).toBeVisible();
+        await expectSignedInCard(page, page.getByRole('button', { name: 'Load protected', exact: true }));
       },
     },
     {

@@ -3,10 +3,10 @@
 // are the host's own pages, which wait for the session themselves; /cookie-login/signout is the sign-out confirmation;
 // every other /cookie-login path is a PassflowFlow. `?appid=` or PASSFLOW_APP_ID names the app, else it is read from the
 // server's settings. `?url=` or PASSFLOW_URL names the server, else it is this origin.
-import { type FC, type PropsWithChildren, useState } from 'react';
+import { type FC, type PropsWithChildren, useEffect, useState } from 'react';
 import { PassflowFlow, SignOutFlow } from '@/components/flow';
 import { BankLockKeysPage, BankLockRequestPage, PushEnrolment } from '@/components/form';
-import { Button, LoginAlert } from '@/components/ui';
+import { SessionErrorScreen, SessionLoadingScreen } from '@/components/form/hosted-session';
 import { useAuth, usePassflow } from '@/hooks';
 import { PassflowProvider } from './components/provider';
 
@@ -25,37 +25,25 @@ const signIn = () => {
 };
 
 /**
- * Once opened, the page stays through later and failed reads. When the session is known to be gone, the provider's
- * `onSignInRequired` leaves for sign-in, and the button shows until the browser has left.
+ * A signed-out person goes straight to the form. Once opened, the page stays through later and failed reads. When the
+ * session is known to be gone, the provider's `onSignInRequired` leaves for the form.
  */
 const SignedIn: FC<PropsWithChildren> = ({ children }) => {
   const passflow = usePassflow();
   const { isSignedIn, isSessionLoading, sessionError, retrySession } = useAuth();
   const [opened, setOpened] = useState(false);
   if (isSignedIn && !isSessionLoading && !opened) setOpened(true);
-  const signedOut = passflow.hostedSession?.state.status === 'signed-out';
-  if (opened && !signedOut) return children;
-  if (isSessionLoading) return <LoginAlert tone='info' testId='cookie-login-loading' message='Checking your session' />;
-  if (sessionError) {
-    return (
-      <>
-        <LoginAlert tone='error' testId='cookie-login-error' message={sessionError.message} />
-        <Button size='big' variant='primary' type='button' onClick={retrySession}>
-          Try again
-        </Button>
-        {sessionError.status === 403 ? (
-          <Button size='big' variant='clean' type='button' onClick={signIn}>
-            Sign in again
-          </Button>
-        ) : null}
-      </>
-    );
+  const needsSignIn = !opened && !isSignedIn && !isSessionLoading && !sessionError;
+  useEffect(() => {
+    if (needsSignIn) signIn();
+  }, [needsSignIn]);
+
+  if (opened && passflow.hostedSession?.state.status !== 'signed-out') return children;
+  if (sessionError && !isSessionLoading) {
+    return <SessionErrorScreen error={sessionError} onRetry={retrySession} onSignInAgain={signIn} />;
   }
-  return (
-    <Button size='big' variant='primary' type='button' onClick={signIn}>
-      Sign in
-    </Button>
-  );
+  // Also while the browser leaves for the form.
+  return <SessionLoadingScreen />;
 };
 
 const Page = () => {

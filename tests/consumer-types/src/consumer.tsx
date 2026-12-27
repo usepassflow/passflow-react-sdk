@@ -135,9 +135,11 @@ export function App(): ReactElement {
       <LoginButton followSamlLogout={false} />
       <LoginButtonView state='signing-out' label='jane@example.com' onClick={() => undefined} />
       <BankLockRequestPage tenantId='tenant-1' requestId='request-1' />
+      <BankLockRequestPage tenantId='tenant-1' requestId='request-1' keysHref='/security-keys' />
       {/* @ts-expect-error requestId is required */}
       <BankLockRequestPage tenantId='tenant-1' />
       <BankLockKeysPage />
+      <BankLockKeysPage backHref='/locked-changes/request-1' />
     </PassflowProvider>
   );
 }

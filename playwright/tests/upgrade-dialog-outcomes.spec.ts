@@ -103,6 +103,8 @@ test('sign-in required closes the dialog and goes to the app sign-in route, with
 
   await expect(page).toHaveURL((url) => url.pathname === '/step-up/auth/signin');
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Load protected' })).toHaveCount(0);
   await expect(dialog(page)).toHaveCount(0);
   await expect.poll(() => protectedSettled(page)).toBe('sign-in-required');
   expect(api.calls()).toBe(1);

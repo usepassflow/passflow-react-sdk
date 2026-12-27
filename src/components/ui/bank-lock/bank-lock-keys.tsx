@@ -1,10 +1,11 @@
 import { type FC, type FormEvent, useId, useState } from 'react';
+import { cn } from '@/utils';
 import { Button } from '../button';
 import { FieldText } from '../fields';
 import { LoginAlert } from '../login-screen';
 import { LoginActionStack } from '../login-screen/shared';
 import { VisuallyHidden } from '../visually-hidden';
-import { BankLockSharedState } from './bank-lock-request';
+import { BankLockLink, BankLockSharedState } from './bank-lock-request';
 import type { BankLockKeysViewProps, BankLockKeysViewState } from './types';
 import './bank-lock.css';
 
@@ -59,6 +60,7 @@ const Keys: FC<{ state: KeysState }> = ({ state }) => {
         </LoginActionStack>
       </form>
       <LoginAlert message={state.error} />
+      {state.link ? <BankLockLink link={state.link} /> : null}
     </>
   );
 };
@@ -74,9 +76,14 @@ const Keys: FC<{ state: KeysState }> = ({ state }) => {
  * It draws one typed state and owns no copy and no data: the caller maps what
  * it loaded to `state` and handles the callbacks.
  */
-export const BankLockKeysView: FC<BankLockKeysViewProps> = ({ state, title, testId = 'bank-lock-keys' }) => (
-  <section className='passflow-bank-lock' data-testid={testId} data-state={state.kind} aria-label={title}>
-    <h2 className='passflow-bank-lock__title'>{title}</h2>
+export const BankLockKeysView: FC<BankLockKeysViewProps> = ({ state, title, framed = false, testId = 'bank-lock-keys' }) => (
+  <section
+    className={cn('passflow-bank-lock', { 'passflow-form-container passflow-bank-lock--framed': framed })}
+    data-testid={testId}
+    data-state={state.kind}
+    aria-label={title}
+  >
+    {framed ? null : <h2 className='passflow-bank-lock__title'>{title}</h2>}
     {state.kind === 'keys' ? <Keys state={state} /> : <BankLockSharedState state={state} />}
   </section>
 );

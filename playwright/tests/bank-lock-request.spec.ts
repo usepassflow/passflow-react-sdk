@@ -24,6 +24,10 @@ type Story = {
   busy?: string;
   disabled?: string;
   focus?: string;
+  title?: string;
+  link?: readonly [string, string];
+  /** The heading's level: 1 is the title of the page around the card. */
+  level?: number;
 };
 
 const stories: Story[] = [
@@ -55,7 +59,11 @@ const stories: Story[] = [
   { id: 'withdraw-busy', kind: 'confirm', question: withdrawQuestion, buttons: ['Withdraw', 'Back'], busy: 'Withdraw', disabled: 'Back' },
   { id: 'reject-confirm', kind: 'confirm', question: rejectQuestion, buttons: ['Reject', 'Back'], focus: 'Reject' },
   { id: 'action-error', kind: 'request', text: 'This request is closed.', announcement: 'alert', buttons: [sign, 'Withdraw'] },
-  { id: 'origin-not-allowed', kind: 'origin', text: 'Approve on the Passflow page.', buttons: ['Back'] },
+  { id: 'origin-not-allowed', kind: 'origin', text: 'Approve on the Passflow page.', buttons: ['Back'],
+    link: ['Open the Passflow page', 'https://auth.example.com/web/bank-lock?appid=D&tenant_id=T&request_id=R'] },
+  { id: 'no-key', kind: 'request', text: 'Add a bank-lock key first.', announcement: 'alert', buttons: [sign], link: ['Add a bank-lock key', '#keys'] },
+  { id: 'invitation', kind: 'request', title: 'Invite someone', buttons: [], rows: { Invitation: 'new@x.test as admin' } },
+  { id: 'framed', kind: 'request', text: 'Waiting for signatures', buttons: [sign, 'Withdraw'], hash: true, level: 1 },
 ];
 
 const button = (root: Locator, name: string) => root.getByRole('button', { name, exact: true });
@@ -64,12 +72,13 @@ for (const theme of themes) {
   for (const story of stories) {
     // REQ-1 through REQ-6, REQ-10 through REQ-12, REQ-19
     test(`BankLockRequest · ${story.id} · shows its ${story.kind} state and passes axe (${theme})`, async ({ page }) => {
-      const title = ['loading', 'failed'].includes(story.kind) ? 'Locked change' : 'Delete the tenant';
+      const title = story.title ?? (['loading', 'failed'].includes(story.kind) ? 'Locked change' : 'Delete the tenant');
       const root = await openPushStory(page, `components-banklockrequest--${story.id}`, theme, title);
       const region = root.getByRole('region', { name: title, exact: true });
       await expect(region).toHaveAttribute('data-testid', 'bank-lock-request');
       await expect(region).toHaveAttribute('data-state', story.kind);
-      await expect(region.getByRole('heading', { name: title, level: 2 })).toBeVisible();
+      await expect(root.getByRole('heading')).toHaveCount(1);
+      await expect(root.getByRole('heading', { name: title, level: story.level ?? 2 })).toBeVisible();
       if (story.text) {
         if (story.announcement) await expect(region.getByRole(story.announcement)).toHaveText(story.text);
         else await expect(region.getByText(story.text, { exact: true })).toBeVisible();
@@ -92,13 +101,8 @@ for (const theme of themes) {
       }
       if (story.id === 'created') await expect(region.getByTestId('bank-lock-change')).toContainText('tenant.delete');
       if (story.id === 'sign-hash') await expect(region.getByText('Touch your security key.')).toHaveCount(0);
-      if (story.id === 'origin-not-allowed') {
-        await expect(region.getByRole('link', { name: 'Open the Passflow page' })).toHaveAttribute(
-          'href', 'https://auth.example.com/web/bank-lock?appid=D&tenant_id=T&request_id=R',
-        );
-      } else {
-        await expect(region.getByRole('link')).toHaveCount(0);
-      }
+      await expect(region.getByRole('link')).toHaveCount(story.link ? 1 : 0);
+      if (story.link) await expect(region.getByRole('link', { name: story.link[0] })).toHaveAttribute('href', story.link[1]);
     });
   }
 }

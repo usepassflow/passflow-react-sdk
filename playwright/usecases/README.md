@@ -108,7 +108,14 @@ Playwright tries the newest route first, so a later route overrides a helper's.
 - Move a mock to `mocks.ts` only when two entries repeat it and both get shorter.
 - Match `url.pathname === '…'`, never the glob `'**/settings'`.
 - Reset the entry's module variables on the first lines, so a second run starts clean.
-- Answer any page outside the demo with a one-line page. Every other request to another origin is aborted.
+- Another app's page is `serveOtherApp(page, address)`: the demo's signed-in page at that app's own address. Check it with
+  `expectAtOtherApp`. When nobody is signed in there, name another demo page as `demoPath`.
+- Only a page that is not ours, such as an identity provider's, is a one-line page. Every other request to another origin
+  is aborted.
+- The page a sign-in goes to in the app, `/email-verification-complete`, is the demo's own (`src/dev-signed-in.tsx`). It
+  shows the SDK's signed-in screen, and `serveApp` lets it through.
+- Never write a text or a screen for the demo. A demo page shows the SDK's components with the SDK's texts, and gives only
+  the label of its own action. What only a check reads goes in `VisuallyHidden`.
 - With device trust off, send `device_trust_available: false` (`totpWithoutDeviceTrust`): without the field the SDK shows
   "Trust this device".
 - `enrol-setup-link` calls `serveApp` in its last step, not in `mocks()`: the setup page must fetch no settings.

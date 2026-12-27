@@ -1,10 +1,11 @@
 import { expect } from '../../../fixture';
 import { serveApp, signInWithPassword } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
-import { active, appId, cookieSession, email, openApp } from '../../cookie-app.helpers';
+import { active, appId, button, cookieSession, email, openApp } from '../../cookie-app.helpers';
 import { appOrigin } from '../../email-verification.helpers';
-import { exchangePath } from '../../hosted-page.helpers';
+import { exchangePath, formSelector, watchFor } from '../../hosted-page.helpers';
 import { err, mockRoute } from '../../push-runtime.helpers';
+import { expectSignedInCard } from '../../screen-frame.helpers';
 
 const accountPage = '/cookie-app/return/account';
 const accessCookie = `pf_at_${appId}`;
@@ -98,6 +99,7 @@ usecase({
       run: async (page) => {
         await signInWithPassword(page);
         await expect(page).toHaveURL(appOrigin + accountPage);
+        await expectSignedInCard(page, button(page, 'Request another code'));
         await expect(active(page)).toBeVisible();
         expect(challenges).toEqual([expect.any(String)]);
         expect(exchanges).toEqual([expect.objectContaining({ authz_code: 'sign-in-code' })]);
@@ -107,8 +109,11 @@ usecase({
         expect(await page.evaluate(() => document.cookie)).toBe('');
 
         reads = [];
+        const expectNoForm = await watchFor(page, formSelector);
         await page.reload();
         await expect(active(page)).toBeVisible();
+        await expectSignedInCard(page, button(page, 'Request another code'));
+        await expectNoForm();
         expect(reads.length).toBeGreaterThan(0);
         for (const headers of reads) {
           expect(headers).toMatchObject({ cookie: `${accessCookie}=access`, 'x-passflow-csrf': '1' });

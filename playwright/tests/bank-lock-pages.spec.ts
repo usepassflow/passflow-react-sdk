@@ -52,14 +52,14 @@ test('REQ-1 REQ-6 REQ-7 shows loading, then request details after two demo mount
 
   await page.goto(requestUrl);
   try {
-    await expect(region.getByRole('heading', { name: 'Locked change', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Locked change', level: 1 })).toBeVisible();
     await expect(region.getByRole('status')).toHaveText('Loading…');
     await expect(region.getByRole('button')).toHaveCount(0);
   } finally {
     gate.resolve({ json: requestFixture() });
   }
 
-  await expect(region.getByRole('heading', { name: 'Delete the tenant', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Delete the tenant', level: 1 })).toBeVisible();
   for (const text of ['Waiting for signatures', 'Asked by', 'owner@example.test', 'Expires', 'Dec 7, 2026, 10:00 AM']) {
     await expect(region.getByText(text, { exact: true })).toBeVisible();
   }
@@ -82,7 +82,7 @@ for (const [status, id, message] of [
 
     const region = requestRegion(page);
     await expect(region).toHaveAttribute('data-state', 'failed');
-    await expect(region.getByRole('heading', { level: 2, name: 'Locked change' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Locked change' })).toBeVisible();
     await expect(region.getByRole('alert')).toHaveText(message);
     await expect(region.getByRole('button')).toHaveCount(0);
   });
@@ -170,6 +170,34 @@ test('REQ-7 REQ-11 sign origin refusal opens the server approval URL and Back re
   await button(region, 'Back').click();
   await expect(button(region, sign)).toBeEnabled();
   expect(api.routes().sort()).toEqual([...requestMountTraffic, start].sort());
+});
+
+test('a signer without a bank-lock key follows the link to the keys page and goes back to the request', async ({ page }) => {
+  const held = { json: requestFixture({ viewer: rights({ can_sign: true }) }) };
+  const api = await bankLockApi(page, {
+    // Two visits, and the read that follows the refusal.
+    [read]: [...mountReplies(held), held, ...mountReplies(held)],
+    [listRequests]: [...mountReplies(requestList), ...mountReplies(requestList)],
+    [start]: [err(403, 'error.banklock.no_key')],
+    [listKeys]: mountReplies(deskList),
+  });
+  await page.goto(requestUrl);
+  const region = requestRegion(page);
+  await expect(button(region, sign)).toBeEnabled();
+  await expect(region.getByRole('link')).toHaveCount(0);
+  await button(region, sign).click();
+  await expect(region.getByRole('alert')).toHaveText('Add a bank-lock key first.');
+  // The refusal reads the request again: leave only after that read.
+  await expect.poll(() => api.routes().filter((route) => route === read)).toHaveLength(3);
+  await region.getByRole('link', { name: 'Add a bank-lock key', exact: true }).click();
+
+  await expect(page).toHaveURL((url) => url.pathname === '/bank-lock/keys');
+  await expect(keysRegion(page).getByRole('listitem')).toContainText('Desk key');
+  await keysRegion(page).getByRole('link', { name: 'Back to the request', exact: true }).click();
+
+  await expect(page).toHaveURL(requestUrl);
+  await expect(button(region, sign)).toBeEnabled();
+  expect(api.routes().sort()).toEqual([...requestMountTraffic, start, read, ...keysMountTraffic, ...requestMountTraffic].sort());
 });
 
 for (const result of ['cancelled', 'closed'] as const) {
@@ -272,7 +300,7 @@ for (const [kind, answer] of [
     await page.goto(keysUrl);
 
     const region = keysRegion(page);
-    await expect(region.getByRole('heading', { name: 'Bank-lock keys', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Bank-lock keys', level: 1 })).toBeVisible();
     if (kind === 'unavailable') {
       await expect(region.getByRole('alert')).toHaveText(unavailable);
       await expect(region.getByRole('button')).toHaveCount(0);

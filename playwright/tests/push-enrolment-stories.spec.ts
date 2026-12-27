@@ -47,6 +47,7 @@ for (const theme of themes) {
     ['device-limit-no-list', 'status', 'The sign-in approval screen already opens in 10 browsers, the most allowed.', []],
     ['error-retry', 'alert', "We couldn't turn on sign-in approvals.", ['Try again']],
     ['error-no-retry', 'alert', "We couldn't turn on sign-in approvals in this browser.", []],
+    ['framed', null, 'Approve your sign-ins from this browser.', ['Turn on']],
   ] as const) {
     test(`enrolment ${slug} ${theme}`, async ({ page }) => {
       const root = await openPushStory(page, 'components-pushenrolment--' + slug, theme, 'Sign-in approvals');

@@ -8,6 +8,7 @@ import {
 } from '@passflow/core';
 import { twoFactorTryAgainMessage } from '@/utils/auth-error';
 import type { BankLockFailure } from '@/utils/bank-lock';
+import { isText } from '@/utils/is-text';
 import { personChangedMessage } from '@/utils/same-person';
 
 // The words of the two bank-lock pages. An id the tables do not know shows as itself.
@@ -35,6 +36,7 @@ export const bankLockRequestWords = {
   rows: {
     tenant: 'Tenant',
     askedBy: 'Asked by',
+    invitation: 'Invitation',
     expires: 'Expires',
     wait: 'Wait before it runs',
     runs: 'Runs',
@@ -45,6 +47,7 @@ export const bankLockRequestWords = {
   changeLabel: 'Change',
   hashLabel: 'Hash',
   signLabel: 'Sign with security key',
+  addKeyLabel: 'Add a bank-lock key',
   vetoLabel: 'Veto',
   withdrawLabel: 'Withdraw',
   rejectLabel: 'Reject',
@@ -91,6 +94,7 @@ export const bankLockKeysWords = {
   nameLabel: 'Key name (optional)',
   addLabel: 'Add a key',
   removeLabel: 'Remove',
+  backToRequest: 'Back to the request',
   unusable: "Can't sign on this server",
   added: 'Key added.',
   removed: 'Key removed.',
@@ -186,6 +190,14 @@ const CANCELLED_AS: Readonly<Record<string, string>> = {
 /** How a cancelled request ended, by the role the server says cancelled it. */
 export const bankLockCancelledLabel = (as: BankLockCancel['as']): string => CANCELLED_AS[as] ?? 'Cancelled';
 
+/** The Invitation row: who is invited and with which role. Empty for any other change, and when no email is given. */
+export const bankLockInvitationLabel = ({ kind, payload }: Pick<BankLockRequest, 'kind' | 'payload'>): string => {
+  if (kind !== 'invite.create') return '';
+  const { email, role } = (payload.args ?? {}) as { email?: unknown; role?: unknown };
+  if (!isText(email)) return '';
+  return isText(role) ? `${email} as ${role}` : email;
+};
+
 /** The Signed by row: the signers' emails. */
 export const bankLockSignersLabel = (signatures: BankLockRequest['signatures']): string =>
   signatures.map((signature) => signature.email).join(', ');
@@ -220,9 +232,12 @@ export const bankLockKeyAddedLabel = (time: string): string => `Added ${time}`;
 /** The question of a key's removal. */
 export const bankLockRemoveKeyQuestion = (name: string): string => `Remove ${name}? It can no longer sign.`;
 
+/** The user signs without a bank-lock key. */
+export const BANK_LOCK_NO_KEY_ERROR_ID = 'error.banklock.no_key';
+
 const ERRORS: Readonly<Record<string, string>> = {
   'error.banklock.not_approver': "You can't sign this request.",
-  'error.banklock.no_key': 'Add a bank-lock key first.',
+  [BANK_LOCK_NO_KEY_ERROR_ID]: 'Add a bank-lock key first.',
   'error.banklock.cancel.not_allowed': "You can't do this on this request.",
   'error.banklock.veto.not_allowed': "You can't do this on this request.",
   'error.banklock.request.closed': 'This request is closed.',

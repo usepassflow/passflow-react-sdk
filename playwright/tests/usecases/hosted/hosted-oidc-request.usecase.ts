@@ -1,12 +1,12 @@
 import { expect } from '../../../fixture';
-import { serveApp, signInWithPassword, totpWithoutDeviceTrust } from '../../../usecases/mocks';
+import { expectAtOtherApp, serveApp, serveOtherApp, signInWithPassword, totpWithoutDeviceTrust } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
 import { corsHeaders, factorPaths, installEnrollmentBoundary, onFactorPost } from '../../enrollment-contract.helpers';
 import { installDiscovery } from '../../hosted-landing.helpers';
-import { callback, expectAtRelyingParty, mockHostedParent, parent } from '../../two-factor-parent.helpers';
+import { callback, mockHostedParent, parent } from '../../two-factor-parent.helpers';
 
 const returned = `${callback}?code=rp-code&state=rp-state&iss=${encodeURIComponent('https://auth.example.com')}`;
-let landings: Awaited<ReturnType<typeof mockHostedParent>> = [];
+let landings: Awaited<ReturnType<typeof serveOtherApp>> = [];
 let codes: unknown[] = [];
 
 usecase({
@@ -36,7 +36,8 @@ usecase({
     codes = [];
     await installEnrollmentBoundary(page);
     await totpWithoutDeviceTrust(page);
-    landings = await mockHostedParent(page);
+    await mockHostedParent(page);
+    landings = await serveOtherApp(page, callback);
     await onFactorPost(page, factorPaths.totp, (route) => {
       codes.push(route.request().postDataJSON());
       return route.fulfill({
@@ -68,8 +69,8 @@ usecase({
       title: 'Type the authenticator code and return to the app',
       run: async (page) => {
         await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially('123456');
-        await expectAtRelyingParty(page, landings);
-        expect(landings[0]).toMatchObject({ method: 'GET', url: returned });
+        await expectAtOtherApp(page, returned);
+        expect(landings.map((landing) => [landing.method(), landing.url()])).toEqual([['GET', returned]]);
         expect(codes).toHaveLength(1);
         expect(codes[0]).toMatchObject({ parent_challenge_id: parent, code: '123456' });
       },

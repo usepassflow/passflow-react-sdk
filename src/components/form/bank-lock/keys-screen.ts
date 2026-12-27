@@ -17,6 +17,8 @@ export type BankLockKeysScreenInput = {
   /** The user's keys as the server sent them. */
   keys: readonly BankLockKey[];
   phase: BankLockKeysPhase;
+  /** Where the held change is; without it the view has no link back. */
+  backHref?: string;
   /** Formats one of a key's RFC 3339 times for reading. */
   formatTime: (time: string) => string;
   onReload: () => void;
@@ -39,6 +41,7 @@ const NOTES = { added: words.added, removed: words.removed } as const;
 /** What the keys page draws for a phase. */
 export const bankLockKeysScreen = (input: BankLockKeysScreenInput): BankLockKeysViewState => {
   const { keys, phase, formatTime } = input;
+  const link = input.backHref ? { label: words.backToRequest, href: input.backHref } : undefined;
 
   switch (phase.kind) {
     case 'loading':
@@ -49,6 +52,7 @@ export const bankLockKeysScreen = (input: BankLockKeysScreenInput): BankLockKeys
         kind: 'failed',
         message,
         retry: canRetry ? { label: bankLockTryAgainLabel, onClick: input.onReload } : undefined,
+        link,
       };
     }
     case 'ready':
@@ -62,6 +66,7 @@ export const bankLockKeysScreen = (input: BankLockKeysScreenInput): BankLockKeys
         addLabel: words.addLabel,
         note: phase.done ? NOTES[phase.done] : null,
         error: phase.failure ? bankLockFailureMessage(phase.failure) : null,
+        link,
         onAdd: input.onAdd,
         onRemove: input.onAskRemove,
       };

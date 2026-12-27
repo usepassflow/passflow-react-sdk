@@ -134,7 +134,7 @@ test('a bank-lock 403 offers a fresh sign-in with the app and full return addres
   await mockHosted(page, { account: 403 });
   const original = address('/bank-lock', { tenant_id: tenantId, request_id: requestId });
   await page.goto(original);
-  const error = page.getByTestId('cookie-login-error');
+  const error = page.getByTestId('session-error');
   await expect(error).toBeVisible();
   await expect(error).toContainText(readMessage(403));
   await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeEnabled();

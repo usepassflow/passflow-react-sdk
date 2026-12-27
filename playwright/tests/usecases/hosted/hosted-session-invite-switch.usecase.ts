@@ -1,16 +1,18 @@
 import { expect } from '../../../fixture';
 import {
+  expectAtOtherApp,
   expectCookieRequests,
   expectNoTokenKept,
+  expectSignedInAs,
   HOSTED_SESSION_PROPS,
   HOSTED_SESSION_SERVER,
   hostedSession,
+  serveOtherApp,
   signInWithPassword,
 } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
 import {
   address,
-  expectDestination,
   expectPrompt,
   foreign,
   type HostedServer,
@@ -39,6 +41,7 @@ usecase({
   mocksFrom: ['hosted-page.helpers.ts', 'hosted-page-invitations.spec.ts'],
   mocks: async (page, config) => {
     server = await hostedSession(page, config.app, 'previous-person');
+    await serveOtherApp(page, foreign);
   },
   steps: [
     {
@@ -46,6 +49,7 @@ usecase({
       run: async (page) => {
         await page.goto(address('/invitation', { invite_token: token }));
         await expect(page.getByRole('heading', { name: "You've been invited to join My Workspace." })).toBeVisible();
+        await expectSignedInAs(page, 'previous-person');
         await expect(page.getByRole('button', { name: 'Accept invitation', exact: true })).toBeEnabled();
         expect(server.requests(joinPath)).toEqual([]);
       },
@@ -62,7 +66,7 @@ usecase({
       title: 'Sign in with the other account and go to the app',
       run: async (page) => {
         await signInWithPassword(page);
-        await expectDestination(page, foreign);
+        await expectAtOtherApp(page, foreign);
         expect(server.requests('/auth/login').map((login) => login.postDataJSON())).toEqual([
           expect.objectContaining({ invite_token: token }),
         ]);

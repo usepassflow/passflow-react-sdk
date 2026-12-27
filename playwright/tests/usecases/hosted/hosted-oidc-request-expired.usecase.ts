@@ -1,12 +1,12 @@
 import { expect } from '../../../fixture';
-import { serveApp } from '../../../usecases/mocks';
+import { serveApp, serveOtherApp } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
 import { installEnrollmentBoundary } from '../../enrollment-contract.helpers';
 import { installDiscovery } from '../../hosted-landing.helpers';
-import { callback, expectAtRelyingParty, mockHostedParent, parent } from '../../two-factor-parent.helpers';
+import { callback, mockHostedParent, parent } from '../../two-factor-parent.helpers';
 
 const issuer = 'https://auth.example.com';
-let landings: Awaited<ReturnType<typeof mockHostedParent>> = [];
+let landings: Awaited<ReturnType<typeof serveOtherApp>> = [];
 
 usecase({
   id: 'hosted-oidc-request-expired',
@@ -32,7 +32,9 @@ usecase({
   ],
   mocks: async (page, config) => {
     await installEnrollmentBoundary(page);
-    landings = await mockHostedParent(page);
+    await mockHostedParent(page);
+    // Nobody is signed in there: the app shows its PassflowFlow, which reads the error in the address.
+    landings = await serveOtherApp(page, callback, '/');
     await page.route(
       (url) => url.pathname === `/oidc/requests/${parent}`,
       (route) =>
@@ -69,9 +71,13 @@ usecase({
       title: 'Return to the app',
       run: async (page) => {
         await page.getByRole('button', { name: 'Return to Acme Portal', exact: true }).click();
-        await expectAtRelyingParty(page, landings);
-        expect(landings[0]?.method).toBe('GET');
-        expect(Object.fromEntries(new URL(landings[0]?.url ?? '').searchParams)).toEqual({
+        await expect(page).toHaveURL((url) => url.origin + url.pathname === callback);
+        await expect(
+          page.getByRole('heading', { name: "We couldn't continue this authentication request.", level: 1 }),
+        ).toBeVisible();
+        expect(landings.map((landing) => landing.method())).toEqual(['GET']);
+        expect(page.url()).toBe(landings[0]?.url());
+        expect(Object.fromEntries(new URL(landings[0]?.url() ?? '').searchParams)).toEqual({
           error: 'login_required',
           error_description: 'user is not authenticated',
           state: 'rp-state',

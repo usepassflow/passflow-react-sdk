@@ -5,7 +5,7 @@ import { appOrigin, password, tokens } from '../../email-verification.helpers';
 import { SIGNED_IN } from '../../hosted-landing.helpers';
 
 const appId = 'test_app_id';
-const signedOutPage = `${appOrigin}/signed-out`;
+const signInPage = `${appOrigin}/web/signin`;
 const answer = tokens();
 const issued = [answer.access_token, answer.refresh_token, answer.id_token];
 let confirmations: Record<string, string>[] = [];
@@ -17,12 +17,12 @@ usecase({
   surface: 'hosted',
   family: 'hosted',
   description:
-    'An app sends the user to the hosted sign-out page, which names the app and the account. The user confirms, the session ends, the stored tokens are deleted, and the browser goes to the address the app named.',
+    'An app sends the user to the hosted sign-out page, which names the app and the account. The user confirms, the session ends, the stored tokens are deleted, and the browser goes to the address the app named, here its own sign-in page.',
   docs: 'https://docs.usepassflow.com/guides/authentication/sign-out#end-the-hosted-session',
   config: {
-    app: { redirect_urls: ['<signed-out page>'], oidc_settings: { first_party: true } },
+    app: { redirect_urls: ['<app sign-in page>'], oidc_settings: { first_party: true } },
     props: { SignOutFlow: { passflow: "<the page's own Passflow client>" } },
-    url: '<server>/oidc/end_session?client_id=<app-id>&post_logout_redirect_uri=<signed-out page>&state=<state>',
+    url: '<server>/oidc/end_session?client_id=<app-id>&post_logout_redirect_uri=<app sign-in page>&state=<state>',
   },
   // The page's own requests have no runtime spec: their shapes are the hook's (src/hooks/use-sign-out.ts).
   mocksFrom: ['email-verification.helpers.ts', 'hosted-landing.helpers.ts'],
@@ -45,7 +45,7 @@ usecase({
       (route) => {
         const form = Object.fromEntries(new URLSearchParams(route.request().postData() ?? ''));
         confirmations.push(form);
-        return route.fulfill({ json: { redirect_url: `${signedOutPage}?state=${form.state}` } });
+        return route.fulfill({ json: { redirect_url: `${signInPage}?state=${form.state}` } });
       },
     );
     await page.route(
@@ -54,10 +54,6 @@ usecase({
         revocations.push(route.request().postDataJSON());
         return route.fulfill({ json: {} });
       },
-    );
-    await page.route(
-      (url) => url.pathname === '/signed-out',
-      (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Signed out</h1>' }),
     );
     await serveApp(page, config.app, { defaults: {} });
   },
@@ -84,7 +80,7 @@ usecase({
         const query = new URLSearchParams({
           app_id: appId,
           client_id: appId,
-          post_logout_redirect_uri: signedOutPage,
+          post_logout_redirect_uri: signInPage,
           state: 'usecase-state',
         });
         await page.goto(`/web/signout?${query}`);
@@ -97,18 +93,18 @@ usecase({
       title: 'Confirm the sign-out',
       run: async (page) => {
         await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-        await expect(page.getByRole('heading', { name: 'Signed out' })).toBeVisible();
-        expect(page.url()).toBe(`${signedOutPage}?state=usecase-state`);
+        await expect(page.getByRole('heading', { name: 'Sign In to your account' })).toBeVisible();
+        expect(page.url()).toBe(`${signInPage}?state=usecase-state`);
         expect(confirmations).toEqual([
           {
             confirm: '1',
             csrf_token: 'sign-out-csrf',
             client_id: appId,
-            post_logout_redirect_uri: signedOutPage,
+            post_logout_redirect_uri: signInPage,
             state: 'usecase-state',
           },
         ]);
-        expect(revocations).toEqual([{ refresh_token: answer.refresh_token, post_logout_redirect_uri: signedOutPage }]);
+        expect(revocations).toEqual([{ refresh_token: answer.refresh_token, post_logout_redirect_uri: signInPage }]);
         const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
         expect(
           issued.filter((token) => stored.includes(token)),

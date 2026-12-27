@@ -4,6 +4,7 @@ import { usecase } from '../../../usecases/runner';
 import { appOrigin } from '../../email-verification.helpers';
 import { stubFedCM } from '../../google-native.helpers';
 import { installServerKeys, signedTokens } from '../../hosted-landing.helpers';
+import { expectSignedInCard } from '../../screen-frame.helpers';
 import settings from '../../responses/app-settings-google-native.json';
 
 const email = 'mailbox@example.com';
@@ -73,7 +74,7 @@ usecase({
       title: 'Come back to the app signed in',
       run: async (page) => {
         await page.getByRole('link', { name: 'Continue' }).click();
-        await expect(page.getByRole('button', { name: email })).toBeVisible();
+        await expectSignedInCard(page, page.getByRole('button', { name: email }));
         const url = new URL(page.url());
         expect(url.pathname).toBe('/in-app/signin');
         expect(url.hash).toBe('');

@@ -9,7 +9,9 @@ import { InvitationJoin, PushEnrolment, VerifyChallengeOTP } from '@/components/
 import { LoginButton } from '@/components/login-button';
 import { PassflowProvider } from '@/components/provider';
 import { Button } from '@/components/ui';
+import { VisuallyHidden } from '@/components/ui/visually-hidden';
 import { useAppSettings, useAuth, useAuthCloudRedirect, useAuthLevel, usePassflow, useSignInEnding, useUser } from '@/hooks';
+import { SignedInScreen } from './dev-signed-in';
 
 declare global {
   interface Window {
@@ -36,7 +38,10 @@ const Action = ({ label, onClick }: ActionProps) => (
 /** Numbers the clients in the order the page sees them, so a test can tell whether the provider replaced one. */
 const clients: unknown[] = [];
 
-/** The flow on the app's own router, with the client, the scopes and the session beside it. */
+/**
+ * The flow on the app's own router, and the app's account page at `target`, where a signed-out user gets the sign-in form.
+ * For the tests, hidden text says which client, scopes and session the page has.
+ */
 const ReturnPage = () => {
   const passflow = usePassflow();
   const { scopes } = useAppSettings();
@@ -50,27 +55,35 @@ const ReturnPage = () => {
     setLocation(next);
   }, []);
   if (!clients.includes(passflow)) clients.push(passflow);
+  const hasSession = isSignedIn && passflow.isAuthenticated();
+  const onAccountPage = location.pathname === target;
 
   return (
     <>
-      <p>Client {clients.indexOf(passflow) + 1}</p>
-      <p>Scopes: {scopes?.join(' ')}</p>
-      <p>{isSignedIn && passflow.isAuthenticated() ? 'Active session' : 'No active session'}</p>
-      {location.pathname === target ? (
-        <Action
-          label='Request another code'
-          onClick={() =>
-            void passflow.passwordlessSignIn({
-              email: user.email,
-              challenge_type: 'otp',
-              redirect_url: window.location.href,
-            })
-          }
-        />
+      <VisuallyHidden>{`Client ${clients.indexOf(passflow) + 1}`}</VisuallyHidden>
+      <VisuallyHidden>{`Scopes: ${scopes?.join(' ') ?? ''}`}</VisuallyHidden>
+      <VisuallyHidden>{hasSession ? 'Active session' : 'No active session'}</VisuallyHidden>
+      {onAccountPage && hasSession ? (
+        <SignedInScreen>
+          <Button
+            size='big'
+            variant='primary'
+            type='button'
+            onClick={() =>
+              void passflow.passwordlessSignIn({
+                email: user.email,
+                challenge_type: 'otp',
+                redirect_url: window.location.href,
+              })
+            }
+          >
+            Request another code
+          </Button>
+        </SignedInScreen>
       ) : (
         <PassflowFlow
           pathPrefix={prefix}
-          location={location}
+          location={onAccountPage ? { pathname: `${prefix}/signin`, search: '' } : location}
           navigate={navigate}
           federatedLanding='login-page'
           successAuthRedirect={target}

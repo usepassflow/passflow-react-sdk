@@ -1,4 +1,6 @@
 import {
+  BankLockKeysPage,
+  BankLockRequestPage,
   ConsentFlow,
   DeviceVerifyFlow,
   ForgotPassword,
@@ -7,6 +9,7 @@ import {
   LoginButton,
   PassflowFlow,
   PassflowProvider,
+  PushEnrolment,
   ResetPassword,
   SignIn,
   SignInForm,
@@ -64,6 +67,9 @@ const standaloneScreens: Array<[string, () => ReactNode]> = [
   ['ConsentFlow', () => <ConsentFlow />],
   ['DeviceVerifyFlow', () => <DeviceVerifyFlow />],
   ['LoginButton', () => <LoginButton />],
+  ['PushEnrolment', () => <PushEnrolment serviceWorkerUrl='/passflow-push-sw.js' />],
+  ['BankLockKeysPage', () => <BankLockKeysPage />],
+  ['BankLockRequestPage', () => <BankLockRequestPage tenantId='tenant-1' requestId='request-1' />],
 ];
 
 const layoutEffectWarning = 'useLayoutEffect does nothing on the server';

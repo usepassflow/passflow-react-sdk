@@ -81,6 +81,26 @@ for (const { name, answer } of changes) {
   });
 }
 
+// REQ-person
+test('Join names each new account and waits for another Accept before it joins', async ({ page }) => {
+  const { api, joins, token } = await invitation(page, { json: { tenant_id: 'shared' } });
+  for (const person of ['person-two', 'person-three']) {
+    const email = person + '@example.test';
+    api.state.answer = { json: { ...signedIn(person).json, account: email } };
+    await joinButton(page).click();
+
+    await expect.soft(page.getByText(`You're signed in as ${email}.`, { exact: true })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText('Your sign-in changed. Check the account before you accept.');
+    await expect(joinButton(page)).toBeEnabled();
+    await waitForRequestsSoFar(page);
+    expect(joins).toHaveLength(0);
+  }
+
+  await joinButton(page).click();
+  await expect(page.getByRole('heading', { name: "You're signed in", exact: true })).toBeVisible();
+  expect(joins.map((r) => r.postDataJSON())).toEqual([expect.objectContaining({ invite_token: token })]);
+});
+
 async function expectJoinedSignedOut(page: Page, { api, url }: Awaited<ReturnType<typeof invitation>>) {
   await expect(page.getByRole('heading', { name: "You've joined the workspace", exact: true })).toBeVisible();
   await expect(page.getByTestId('joined-signed-out')).toBeVisible();

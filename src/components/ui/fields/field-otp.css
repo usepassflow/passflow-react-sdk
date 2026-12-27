@@ -8,19 +8,24 @@
  * spacing the boxes have always had. Colour, radius and type come from
  * `--passflow-*` tokens.
  *
- * The size is the most a box takes. The server picks the digit count, so the
- * row never grows past its container: the boxes narrow to fit, and keep their
- * height and gap. Each level between the container and the boxes carries a
- * `max-width: 100%`, because a flex parent that aligns its items sizes them to
- * their content, and the content is the full-size row.
+ * The server picks the digit count, so the row never grows past its container:
+ * the boxes narrow to fit, and keep their height and gap. The size is the most
+ * a box takes, except in a short code with `label`: fewer than six boxes share
+ * the width of six full-size ones. Each level between the container and the boxes
+ * carries a `max-width: 100%`, because a flex parent that aligns its items
+ * sizes them to their content, and the content is the full-size row.
  *
  * Each box keeps the `passflow-field-otp` class the old per-box inputs had,
  * so an app's custom CSS aimed at the boxes still applies.
  */
 
-.passflow-field-otp-group {
+.passflow-field-otp-group,
+.passflow-field-otp-field {
   --passflow-field-otp-size: 48px;
   --passflow-field-otp-gap: 10px;
+}
+
+.passflow-field-otp-group {
   max-width: 100%;
 }
 
@@ -96,7 +101,17 @@
   max-width: 100%;
 }
 
-/* A parent can stretch the field wider than a short code. */
+/* A parent can stretch the field wider than its boxes. */
 .passflow-field-otp-field .passflow-field-otp-slots {
   justify-content: flex-start;
+}
+
+/* Fewer than six boxes. */
+.passflow-field-otp-field:not(:has(.passflow-field-otp:nth-child(6))) {
+  width: 100%;
+  max-width: min(100%, calc(6 * var(--passflow-field-otp-size) + 5 * var(--passflow-field-otp-gap)));
+}
+
+.passflow-field-otp-field:not(:has(.passflow-field-otp:nth-child(6))) .passflow-field-otp {
+  flex: 1 1 var(--passflow-field-otp-size);
 }
