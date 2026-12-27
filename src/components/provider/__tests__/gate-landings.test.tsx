@@ -64,7 +64,8 @@ afterEach(() => network.restore());
 
 const expectAppOnceAt = async (page: string) => {
   await screen.findByText('The app');
-  expect([...mountedAt]).toEqual([page]);
+  // React 18 runs the effect that notes the address after the app shows.
+  await waitFor(() => expect([...mountedAt]).toEqual([page]));
   expect(address()).toBe(page);
   expect(checking()).toBeNull();
   expect(network.forwards).toEqual([]);
