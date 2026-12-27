@@ -66,6 +66,7 @@ export const bankLockKeysScreen = (input: BankLockKeysScreenInput): BankLockKeys
         nameLabel: words.nameLabel,
         addLabel: words.addLabel,
         note: phase.done ? NOTES[phase.done] : null,
+        added: phase.done === 'added',
         error: phase.failure ? bankLockFailureMessage(phase.failure) : null,
         link,
         onAdd: input.onAdd,

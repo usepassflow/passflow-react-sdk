@@ -3,7 +3,7 @@ import { AntiBotCheck, type AntiBotCheckProps } from '../anti-bot';
 import './style.css';
 
 export type ContinuingStatusProps = {
-  /** The app the user is being taken to; without it the line stays generic. */
+  /** The app the user is being taken to; without it, or with only spaces, the line stays generic. */
   appName?: string;
   /** A human check the hand-over must pass, drawn under the line. Absent: no check. */
   antiBot?: AntiBotCheckProps;
@@ -16,7 +16,7 @@ export type ContinuingStatusProps = {
 export const ContinuingStatus: FC<ContinuingStatusProps> = ({ appName, antiBot }) => (
   <div className='passflow-continuing-status'>
     <p className='passflow-continuing-status-line' role='status'>
-      {appName ? `Continuing to ${appName}…` : 'Continuing…'}
+      {appName?.trim() ? `Continuing to ${appName.trim()}…` : 'Continuing…'}
     </p>
     {antiBot ? <AntiBotCheck {...antiBot} /> : null}
   </div>

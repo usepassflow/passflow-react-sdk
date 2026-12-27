@@ -40,6 +40,28 @@ describe('usePushApproval', () => {
     expect(harness.approvalInfo.mock.calls.map((call) => call[1])).toEqual(['c1', 'c1']);
   });
 
+  it('reads the same request again after a time without one', async () => {
+    harness.approvalInfo.mockResolvedValue({ kind: 'expired' });
+    const { result, rerender } = renderHook(({ id }) => usePushApproval(id), { initialProps: { id: 'c1' as string | null } });
+    await waitFor(() => expect(result.current.view.kind).toBe('expired'));
+    rerender({ id: null });
+    expect(result.current.view).toEqual({ kind: 'invalid' });
+
+    rerender({ id: 'c1' });
+    await waitFor(() => expect(result.current.view).toEqual({ kind: 'expired' }));
+    expect(harness.approvalInfo).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops a read that answers once there is no request', async () => {
+    const gate = deferred<PushApprovalInfoResult>();
+    harness.approvalInfo.mockReturnValue(gate.promise);
+    const { result, rerender } = renderHook(({ id }) => usePushApproval(id), { initialProps: { id: 'c1' as string | null } });
+    rerender({ id: null });
+    await act(async () => gate.resolve({ kind: 'expired' }));
+
+    expect(result.current.view).toEqual({ kind: 'invalid' });
+  });
+
   describe('an answer that arrives late', () => {
     const infoOf = (id: string): PushApprovalInfoResult => ({
       kind: 'info',

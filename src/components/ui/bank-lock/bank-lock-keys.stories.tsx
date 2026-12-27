@@ -197,6 +197,7 @@ export const Added: Story = {
   args: keys({
     keys: [...keyRows, { id: 'k4', name: 'Travel key', detail: 'Added Dec 6, 2026, 10:00 AM' }],
     note: 'Key added.',
+    added: true,
   }),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'keys');

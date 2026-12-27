@@ -96,6 +96,7 @@ export const usePushApproval = (challengeId: string | null): UsePushApprovalRetu
   const requested = useRef<string | null>(null);
   useEffect(() => {
     if (!challengeId) {
+      requested.current = null;
       setView({ kind: 'invalid' });
       return;
     }

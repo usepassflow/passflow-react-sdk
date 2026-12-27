@@ -82,7 +82,7 @@ const base: ConsentInfo = {
 const mcpRequest: Pick<ConsentInfo, 'requested_scopes' | 'scope_metadata' | 'resources'> = {
   requested_scopes: ['mcp', 'notes:read', 'notes:write', 'notes:share', 'openid', 'email', 'offline_access'],
   scope_metadata: [
-    { scope: 'openid', label: 'Confirm who you are', description: "Lets the app know it's you", required: true },
+    { scope: 'openid', label: 'Confirm who you are', description: "Lets the service know it's you", required: true },
     {
       scope: 'offline_access',
       label: 'Stay connected',
@@ -186,7 +186,7 @@ export const ThirdPartyClaims: Story = {
     app_name: 'Notes',
     requested_scopes: ['openid', 'profile', 'email', 'notes:read', 'offline_access'],
     scope_metadata: [
-      { scope: 'openid', label: 'Confirm who you are', description: "Lets the app know it's you", required: true },
+      { scope: 'openid', label: 'Confirm who you are', description: "Lets the service know it's you", required: true },
       {
         scope: 'offline_access',
         label: 'Stay connected',
@@ -237,7 +237,7 @@ export const TenantClaims: Story = {
     app_name: 'Notes',
     requested_scopes: ['openid', 'tenant:acme', 'tenant:globex'],
     scope_metadata: [
-      { scope: 'openid', label: 'Confirm who you are', description: "Lets the app know it's you", required: true },
+      { scope: 'openid', label: 'Confirm who you are', description: "Lets the service know it's you", required: true },
       { scope: 'tenant:acme', label: 'tenant:acme', description: '', required: false },
       { scope: 'tenant:globex', label: 'tenant:globex', description: '', required: false },
     ],

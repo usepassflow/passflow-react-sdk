@@ -307,7 +307,7 @@ export const DEVICE_CODE = 'WDJB-MJHT';
 export const OPENID_SCOPE = {
   scope: 'openid',
   label: 'Confirm who you are',
-  description: "Lets the app know it's you",
+  description: "Lets the service know it's you",
   required: true,
 };
 
