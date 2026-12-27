@@ -17,7 +17,13 @@ body {
   /* Colors */
   --passflow-primary: #0c59dd;
   --passflow-primary-dark: #0a47b1;
-  --passflow-warning: #b42318;
+  --passflow-warning-light: #f97066;
+  --passflow-warning-default: #b42318;
+  /*
+   * For text, outlines and tints on the login card. Behind a label, or on a surface that is not the card, use
+   * var(--passflow-theme-warning-fill, var(--passflow-warning)): the theme sets it when it lightens this one.
+   */
+  --passflow-warning: var(--passflow-theme-warning, var(--passflow-warning-default));
   --passflow-warning-dark: #8f1f17;
   --passflow-dark: #1e1e1e;
   --passflow-dark-two: #2e2e2e;
@@ -201,7 +207,7 @@ body {
 }
 
 .passflow-button--warning {
-  background-color: var(--passflow-warning);
+  background-color: var(--passflow-theme-warning-fill, var(--passflow-warning));
   color: var(--passflow-button-text-color);
   box-shadow: 0 5px 9px 0 rgba(216, 93, 93, 0.25);
 }
@@ -213,7 +219,7 @@ body {
  */
 @supports (color: light-dark(black, white)) {
   .passflow-button--warning {
-    background-color: light-dark(var(--passflow-warning), var(--passflow-warning-dark));
+    background-color: light-dark(var(--passflow-theme-warning-fill, var(--passflow-warning)), var(--passflow-warning-dark));
   }
 }
 
@@ -976,7 +982,8 @@ body {
 }
 
 .passflow-popover-menu-item-text--warning {
-  color: var(--passflow-warning);
+  /* The menu is white with any theme. */
+  color: var(--passflow-theme-warning-fill, var(--passflow-warning));
 }
 
 /* SWITCH */

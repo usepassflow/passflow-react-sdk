@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { contrast, drawn } from './colour.helpers';
 import { jwt } from './email-verification.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 import { appOrigin, setupPasswordless } from './passwordless-approval.helpers';
@@ -32,9 +33,14 @@ const dialog = (page: Page) => page.getByTestId('upgrade-dialog');
 const signedInOnStepUp = async (
   page: Page,
   protectedReplies: Array<{ status: number; json: unknown }>,
-  options: { flow?: boolean; cookies?: boolean } = {},
+  options: { flow?: boolean; cookies?: boolean; theme?: Record<string, unknown> } = {},
 ) => {
   await setupPasswordless(page, { pkce: false });
+  if (options.theme) {
+    await page.route('**/app/settings', (route) =>
+      route.fulfill({ json: { ...appSettings, active: true, login_app_theme: options.theme } }),
+    );
+  }
   if (options.cookies) {
     await page.route('**/app/settings', (route) =>
       route.fulfill({ json: { ...appSettings, active: true, pkce_enabled: true, token_delivery: 'cookie' } }),
@@ -114,9 +120,7 @@ test('sign-in required on an app with no sign-in route of its own goes to the ho
   await signedInOnStepUp(page, [signInAgain], { flow: false });
   await loadProtected(page);
 
-  await expect(page).toHaveURL(
-    (url) => url.pathname === '/oidc/authorize' && url.searchParams.get('client_id') === appId,
-  );
+  await expect(page).toHaveURL((url) => url.pathname === '/oidc/authorize' && url.searchParams.get('client_id') === appId);
 });
 
 test('sign-in required in a cookie app with no sign-in route of its own says that the app is not set up', async ({ page }) => {
@@ -156,6 +160,34 @@ test('unsatisfiable shows why with a Close action, and goes nowhere', async ({ p
   await expect(page).toHaveURL((url) => url.pathname === '/step-up');
   expect(api.calls()).toBe(1);
 });
+
+const whiteCard = { text_color: '#1e1e1e', background_color: '#ffffff', card_color: '#ffffff' };
+const darkCard = { text_color: '#f2f5f7', background_color: '#101820', card_color: '#1b2733' };
+for (const { name, scheme, dark, card, red } of [
+  { name: 'light login theme', scheme: 'light', dark: darkCard, card: 'rgb(255, 255, 255)', red: 'rgb(180, 35, 24)' },
+  { name: 'dark login theme', scheme: 'dark', dark: darkCard, card: 'rgb(27, 39, 51)', red: 'rgb(249, 112, 102)' },
+  {
+    name: 'dark login theme with a white card',
+    scheme: 'dark',
+    dark: whiteCard,
+    card: 'rgb(255, 255, 255)',
+    red: 'rgb(180, 35, 24)',
+  },
+]) {
+  test(`the red message reads on a ${name}`, async ({ page }) => {
+    await signedInOnStepUp(page, [challenge({ acr_values: '3', available_factors: [], sign_in_required: false })], {
+      theme: { color_scheme: scheme, light_style: whiteCard, dark_style: dark },
+    });
+    await loadProtected(page);
+
+    const message = dialog(page).getByText("Extra security isn't set up", { exact: true });
+    await expect(message).toBeVisible();
+    const shown = await drawn(message);
+    expect(shown.card).toBe(card);
+    expect(shown.label).toBe(red);
+    expect(contrast(shown.label, shown.card)).toBeGreaterThanOrEqual(4.5);
+  });
+}
 
 test('a rate-limited answer says how long to wait, and asks for no new code', async ({ page }) => {
   await signedInOnStepUp(page, [challenge({ acr_values: '2', available_factors: ['totp'], totp_digits: 6 })]);

@@ -262,6 +262,8 @@ The server must answer the paths of the screens with the app's page, as it does 
 - an app whose pages the server renders: whether somebody is signed in is known only in the browser, so the server sends no HTML of the app
 - an app in token-exchange mode, which keeps its session on its own server
 - an app that mounts the device, consent or sign-out pages, or a sign-in page of its own
+- your app's own tests that render the provider without a session: with the default they find the sign-in in place of your app
+- the pages of a browser extension: a sign-in outside the page cannot come back to them, and they have no server to answer the addresses of the sign-in screens
 
 With `hostedSession` it is always off.
 

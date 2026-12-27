@@ -112,6 +112,18 @@ describe('a consumer rendering on the signed-in state', () => {
     expectShown('signed out');
   });
 
+  it('stays signed out as the address moves after a logout() that sent no event', async () => {
+    const session = createSession(true);
+    session.passflow.logOut = async () => {
+      session.passflow.isAuthenticated = () => false;
+    };
+    renderStatus(session);
+    await act(async () => fireEvent.click(screen.getByText('auth logout')));
+    expectShown('signed out');
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
+    expectShown('signed out');
+  });
+
   it('flips to signed out after useLogout().fetch()', async () => {
     renderStatus(createSession(true));
     await act(async () => fireEvent.click(screen.getByText('logout hook')));

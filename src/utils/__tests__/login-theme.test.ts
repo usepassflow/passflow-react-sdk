@@ -39,6 +39,22 @@ describe('login theme compatibility', () => {
     expect(root.style.colorScheme ?? '').toBe('');
   });
 
+  it.each([
+    ['dark side, dark card', 'dark', '#1b2733', 'var(--passflow-warning-light)'],
+    ['dark side, white card', 'dark', '#ffffff', ''],
+    ['light side, dark card', 'light', '#123', 'var(--passflow-warning-light)'],
+    ['no card colour', 'dark', undefined, ''],
+    ['a card colour it cannot read', 'dark', 'black', ''],
+    ['a mid-tone card, where the default red reads better', 'dark', '#9aa5b1', ''],
+  ] as const)('chooses the red text by the card: %s', (_name, scheme, card_color, red) => {
+    const root = document.createElement('div');
+    root.style.setProperty('--passflow-theme-warning', 'left from the theme before');
+    applyLoginThemeStyles(root, { card_color }, scheme);
+    expect(root.style.getPropertyValue('--passflow-theme-warning')).toBe(red);
+    // The light red is too pale behind a button's label and on a white surface, so both keep the default red.
+    expect(root.style.getPropertyValue('--passflow-theme-warning-fill')).toBe(red && 'var(--passflow-warning-default)');
+  });
+
   it('removes missing inline values so stylesheet defaults remain active', () => {
     const root = document.createElement('div');
     root.style.setProperty('--passflow-button-text-color', 'undefined');

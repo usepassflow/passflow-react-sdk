@@ -15,6 +15,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -84,12 +85,22 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
     setIsSignedIn(passflow.isAuthenticated());
   }
 
+  const latest = useRef(isSignedIn);
+  const read = useCallback(() => {
+    latest.current = passflow.isAuthenticated();
+    setIsSignedIn(latest.current);
+  }, [passflow]);
+
   useEffect(() => {
     // The session may have changed between the first render and this subscription.
-    setIsSignedIn(passflow.isAuthenticated());
+    read();
+    // React 18 renders a move of the address before a change made outside an event: a sign-in that then opens a page
+    // would show it signed out, and the page could send the user back. Set in this event, both render together.
+    const onMove = () => setIsSignedIn(latest.current);
+    window.addEventListener('popstate', onMove);
     const subscriber: PassflowSubscriber = {
       onAuthChange: (eventType, payload) => {
-        setIsSignedIn(passflow.isAuthenticated());
+        read();
         if (eventType === PassflowEvent.SessionExpired) {
           const reason = (payload as { reason?: SessionExpiredReason })?.reason ?? 'refresh_failed';
           setIsSessionExpired(true);
@@ -118,9 +129,10 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
     ]);
 
     return () => {
+      window.removeEventListener('popstate', onMove);
       passflow.unsubscribe(subscriber);
     };
-  }, [passflow, onSessionExpired]);
+  }, [passflow, read, onSessionExpired]);
 
   const hosted = useContext(PassflowContext)?.hosted;
   const subscribeToSession = useCallback(
@@ -167,10 +179,10 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
       try {
         return await passflow.logOut(options);
       } finally {
-        setIsSignedIn(passflow.isAuthenticated());
+        read();
       }
     },
-    [passflow],
+    [passflow, read],
   );
 
   const value = {
