@@ -49,6 +49,7 @@ import {
 import { antiBotHostFor } from '@/hooks/anti-bot-host';
 import { useAntiBotFor } from '@/hooks/use-anti-bot';
 import { useHydrated } from '@/hooks/use-hydrated';
+import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { authRedirectErrorMessage, type RefusedParentId, requestOverMessage, setupErrorMessageFrom } from '@/utils/auth-error';
 import { isDevicePagePath } from '@/utils/device-page';
@@ -1045,9 +1046,9 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current:
  * Sends a landing that owes its second factor to the 2FA screen.
  *
  * A federated sign-in on a non-PKCE app comes back to its redirect URL with
- * the 2FA token in the fragment and no tokens. Core adopts it as it is
- * constructed (`parseQueryParams`, on by default) and strips the fragment;
- * with that off, the token is adopted here through `handleTokensRedirect()`.
+ * the 2FA token in the fragment and no tokens. Core adopts it from an effect,
+ * not in its constructor: React 18's StrictMode renders a new provider twice
+ * from nothing, and the second one would find the fragment stripped.
  *
  * The navigation runs one render after mount, not in the mount effect: the
  * flow's 2FA route registers itself in its own mount effect, which runs
@@ -1223,10 +1224,12 @@ const useSecondFactorLanding = (
   }, [passflow, ready]);
 
   // Runs once per landing, after the render that applied the settings the exchange held back, so it asks the instance
-  // in use. Not derived in render: a later sign-out does not make the landing a failed one.
+  // in use, and shows the app as signed in: a flow still on the page would send the user back to its sign-in. Not
+  // derived in render: a later sign-out does not make the landing a failed one.
   useEffect(() => {
     if (!landedSignIn) return;
     const isHostedSignIn = landedSignIn.source === 'oidc-landing';
+    const cameWithTokens = landedSignIn.source === 'tokens-in-url';
     if (!currentPassflowRef.current.isAuthenticated()) {
       setFederatedLandingOutcome('failed');
       if (isHostedSignIn) setSignInReturnFailed(true);
@@ -1234,8 +1237,8 @@ const useSecondFactorLanding = (
       return;
     }
     if (landedSignIn.provider) recordLastSignInMethod(landedSignIn.appId, lastSignInMethodOf(landedSignIn.provider));
-    setFederatedLandingOutcome('signed-in');
-    if (isHostedSignIn || gate) returnToStartPage();
+    setFederatedLandingOutcome(cameWithTokens ? 'tokens-in-url' : 'signed-in');
+    if (isHostedSignIn || cameWithTokens || gate) returnToStartPage();
     setIsOver(true);
   }, [landedSignIn]);
 
@@ -1258,9 +1261,7 @@ const useSecondFactorLanding = (
           passflow.unsubscribe(subscriber);
           const current = currentPassflowRef.current;
           if (current !== passflow && signIn.tokens) current.setTokens(signIn.tokens);
-          setFederatedLandingOutcome('tokens-in-url');
-          returnToStartPage();
-          setIsOver(true);
+          setLandedSignIn({ source: signIn.source });
         }
       },
     };
@@ -1268,6 +1269,11 @@ const useSecondFactorLanding = (
     passflow.subscribe(subscriber, [PassflowEvent.SignIn, PassflowEvent.Error]);
     passflow.handleTokensRedirect();
   }, [passflow, takeTokensFromUrl, isDiscoveringAppId]);
+
+  // Core takes the 2FA token here, before any effect that may move the page and drop the fragment.
+  useIsomorphicLayoutEffect(() => {
+    if (landedWithTwoFactorToken && !isHosted) passflow.handleTokensRedirect();
+  }, []);
 
   // Once, on mount — the landing is a property of the page load. A hydrated page waits for the render after
   // hydration: the flow mounts its routes only then, and the navigation must come one render after them.
@@ -1282,7 +1288,6 @@ const useSecondFactorLanding = (
       setIsOver(true);
       return;
     }
-    if (!passflow.isTwoFactorVerificationRequired()) passflow.handleTokensRedirect();
     if (passflow.isTwoFactorVerificationRequired()) setPending(true);
     else setIsOver(true);
   }, [hydrated]);
@@ -1324,7 +1329,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // `googleNative` is too: core knows only `federatedSignInMode`. `signInRequired` and the four after it are the provider's own.
   ...config
 }) => {
-  // Read before core is constructed: core adopts `#tfa_token=` and strips it.
+  // Read at mount: core adopts `#tfa_token=` in the first effect and strips it.
   const [appIdFromToken] = useState(() => (config.appId ? undefined : twoFactorTokenAppId(config.url)));
 
   // If appId is not provided, set isDiscoveringAppId to true to signal
@@ -1377,7 +1382,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   }));
   const isHosted = fixedConfig.hostedSession === true;
 
-  // Read before core is constructed: core adopts `#tfa_token=` and strips it.
+  // Read at mount: core adopts `#tfa_token=` in the first effect and strips it.
   const [landedWithTwoFactorToken] = useState(urlCarriesTwoFactorToken);
   // The hosted login page takes no tokens from its URL.
   const [landedWithAccessToken] = useState(() => !isHosted && urlCarriesAccessToken());
@@ -1458,7 +1463,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     const instance = new Passflow({
       ...fixedConfig,
       ...instanceConfig,
-      parseQueryParams: landedWithAccessToken ? false : instanceConfig.parseQueryParams,
+      parseQueryParams: landedWithAccessToken || landedWithTwoFactorToken ? false : instanceConfig.parseQueryParams,
       deferFederatedLanding: true,
     });
     instance.setAntiBotTokenProvider(antiBotHostFor(instance).tokenFor);
@@ -1473,6 +1478,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     instanceConfig.createTenantForNewUser,
     instanceConfig.parseQueryParams,
     landedWithAccessToken,
+    landedWithTwoFactorToken,
   ]);
   passflowRef.current = passflow;
   useDisposeOnReplace(passflow);

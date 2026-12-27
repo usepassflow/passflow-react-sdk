@@ -1,8 +1,9 @@
 import { Passflow } from '@passflow/core';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { type FC, StrictMode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useNavigation, usePassflow } from '@/hooks';
+import { PassflowFlow } from '@/components/flow/passflow';
+import { useAuth, useNavigation, usePassflow } from '@/hooks';
 import { PassflowProvider } from '../passflow-provider';
 import {
   appId,
@@ -19,22 +20,29 @@ import {
 
 // A federated sign-in on a non-PKCE app lands back on its redirect URL with
 // the 2FA token in the fragment and no tokens. These render the real provider
-// over the real core, which adopts the token as it is constructed.
+// over the real core.
 // Built here rather than written out: a JWT-shaped literal reads as a leaked
 // secret to the repository's secret scanner.
 const segment = (value: string) => btoa(value).replace(/=+$/, '');
 const TFA_TOKEN = [segment('{"alg":"HS256"}'), segment('{"sub":"user"}'), segment('signature')].join('.');
 
-let owesFactor: boolean | undefined;
+/** Asks the instance in use. */
+let owesFactor: (() => boolean) | undefined;
 
 const Probe: FC<{ flowPath?: string }> = ({ flowPath }) => {
   const passflow = usePassflow();
   const { setTwoFactorVerifyPath } = useNavigation();
-  owesFactor = passflow.isTwoFactorVerificationRequired();
+  owesFactor = () => passflow.isTwoFactorVerificationRequired();
   // Stands in for a mounted PassflowFlow registering its prefixed route.
   useEffect(() => {
     if (flowPath) setTwoFactorVerifyPath?.(flowPath);
   }, [flowPath, setTwoFactorVerifyPath]);
+  return null;
+};
+
+/** An app's own route guard, which moves the page as it mounts. */
+const Guard: FC = () => {
+  useEffect(() => window.history.replaceState(null, '', '/login'), []);
   return null;
 };
 
@@ -70,8 +78,24 @@ describe('PassflowProvider on a landing that owes its second factor', () => {
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/two-factor-verify', replace: true }));
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(owesFactor).toBe(true);
+    expect(owesFactor?.()).toBe(true);
     expect(window.location.hash).toBe('');
+  });
+
+  it('takes the token once under StrictMode, before a child moves the page', async () => {
+    window.history.replaceState(null, '', `/dashboard#tfa_token=${TFA_TOKEN}`);
+    const navigate = vi.fn();
+
+    render(
+      <StrictMode>
+        <PassflowProvider url='https://auth.example.com' appId='test_app_id' navigate={navigate} signInRequired={false}>
+          <Guard />
+        </PassflowProvider>
+      </StrictMode>,
+    );
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/two-factor-verify', replace: true }));
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 
   it("goes to a mounted flow's own (prefixed) 2FA route", async () => {
@@ -113,7 +137,7 @@ describe('PassflowProvider on a landing that owes its second factor', () => {
 
     renderProvider(navigate);
 
-    await waitFor(() => expect(owesFactor).toBe(false));
+    await waitFor(() => expect(owesFactor?.()).toBe(false));
     expect(navigate).not.toHaveBeenCalled();
   });
 });
@@ -157,7 +181,7 @@ describe('PassflowProvider on a 2FA landing under an OIDC parent', () => {
     renderProvider(navigate);
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/two-factor-verify' })));
-    expect(owesFactor).toBe(true);
+    expect(owesFactor?.()).toBe(true);
   });
 });
 
@@ -229,6 +253,23 @@ describe('PassflowProvider on a landing with tokens in the fragment', () => {
       expect(observed.navigations).toEqual([{ to: '/account/settings', search: '?tab=2', replace: true, isPageAddress: true }]),
     );
     expect(sessionStorage.getItem('passflow_return_to')).toBeNull();
+  });
+
+  it('opens the page the sign-in started on in an app that shows the flow on its own page', async () => {
+    land('/in-app');
+    sessionStorage.setItem('passflow_return_to', '/in-app/settings?tab=2');
+    const Page: FC = () => (useAuth().isSignedIn ? <p>The app</p> : <PassflowFlow />);
+    render(
+      <PassflowProvider url='https://auth.example.com' appId={appId} signInRequired={false}>
+        <Page />
+      </PassflowProvider>,
+    );
+
+    await network!.releaseSettings({ ...network!.settingsData, pkce_enabled: false });
+
+    await screen.findByText('The app');
+    await waitFor(() => expect(sessionStorage.getItem('passflow_return_to')).toBeNull());
+    expect(window.location.pathname + window.location.search).toBe('/in-app/settings?tab=2');
   });
 
   it('an SDK app does not take them', async () => {
