@@ -139,6 +139,11 @@ test('R2 ContinuingStatus · CheckingBrowser · announces the browser check unde
   await audit(page);
 });
 
+test('ContinuingStatus · BlankAppName · names no app', async ({ page }) => {
+  const root = await openStory(page, 'components-continuingstatus--blank-app-name');
+  await expect(root.getByRole('status')).toHaveText('Continuing…');
+});
+
 test('R2 ContinuingStatus · Turnstile · draws the widget the server named under the hand-over line', async ({ page }) => {
   const root = await openStory(page, 'components-continuingstatus--turnstile');
   const widget = root.locator('[data-anti-bot-provider="turnstile"]');

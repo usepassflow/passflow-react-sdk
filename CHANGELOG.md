@@ -2,6 +2,20 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.66.4] - 2026-12-27
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Added
+
+- **`setupErrorMessage` is exported:** "This service is not set up correctly. Contact its administrator.", for a hosted page that shows this error itself.
+
+### Fixed
+
+- **`usePushApproval` reads a request again when `challengeId` becomes `null` and then the same id.** Before, the view stayed `invalid`. An answer that arrives while there is no id is dropped.
+- **The bank-lock keys keep the typed key name until a key was added.** Before, the name was lost when the browser's key prompt was closed, the server refused the key, or the removal of a key was opened, and the next try added the key without it. If you make the `state` of `BankLockKeysView` yourself, without `bankLockKeysScreen`, set the new optional `added` to `true` after a key was added: it empties the field.
+- **An application name of only spaces counts as no name on the line "Continuing…",** shown while a sign-in is handed over to your application.
+
 ## [0.66.3] - 2026-12-27
 
 Needs the same `@passflow/core` and server as 0.65.0.

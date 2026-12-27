@@ -29,6 +29,11 @@ export const Generic: Story = {
   args: {},
 };
 
+/** A name of only spaces counts as no name. */
+export const BlankAppName: Story = {
+  args: { appName: '   ' },
+};
+
 /** The server asked the hand-over for the built-in check, and core is solving it. */
 export const CheckingBrowser: Story = {
   args: { appName: 'Acme Portal', antiBot: { provider: 'builtin', solving: true } },

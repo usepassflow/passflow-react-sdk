@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { BankLockKeysPageProps, BankLockRequestPageProps } from '@/components/form/bank-lock';
 import { expect, test } from '../fixture';
 import {
@@ -38,6 +38,18 @@ const cancel = `POST ${requestPath}/cancel`;
 const veto = `POST ${requestPath}/veto`;
 const add = `POST ${keysPath}/add/start`;
 const remove = `DELETE ${keysPath}/desk-key`;
+const keyName = (region: Locator) => region.getByRole('textbox', { name: 'Key name (optional)', exact: true });
+/** What the server sends to start adding a key. */
+const keyOptions = {
+  public_key: {
+    challenge: 'AQID',
+    rp: { id: 'localhost', name: 'Passflow' },
+    user: { id: 'AQ', name: 'user@example.test', displayName: 'user@example.test' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+    excludeCredentials: [],
+    attestation: 'direct',
+  },
+};
 const sign = 'Sign with security key';
 const unavailable = 'Bank lock is not available on this server.';
 const requestList = { json: { requests: [], next_cursor: null } };
@@ -413,6 +425,52 @@ test('a key add refused after a passed step-up closes the dialog and shows the p
   await expect(button(region, 'Add a key')).toBeEnabled();
   expect(commits).toHaveLength(1);
   expect(api.routes()).toEqual([...keysMountTraffic, add, add]);
+});
+
+test('the typed key name stays when the browser\'s key prompt is closed', async ({ page }) => {
+  await stubKeyBrowser(page, 'signup', true);
+  await bankLockApi(page, { [listKeys]: mountReplies(deskList), [add]: [{ json: keyOptions }] });
+  await page.goto(keysUrl);
+  const region = keysRegion(page);
+  await keyName(region).fill('Travel key');
+  await button(region, 'Add a key').click();
+
+  await expect.poll(() => passkeyPrompts(page)).toBe(1);
+  await expect(keyName(region)).toHaveValue('Travel key');
+});
+
+test('the typed key name stays until a key was added', async ({ page }) => {
+  await stubKeyBrowser(page, 'signup');
+  const spare = keyFixture({ id: 'spare-key', name: 'Spare key' });
+  const api = await bankLockApi(page, {
+    [listKeys]: mountReplies({ json: { keys: [keyFixture(), spare] } }),
+    [add]: [err(400, 'error.banklock.key.invalid'), { json: keyOptions }],
+    [`POST ${keysPath}/add/complete`]: [{ status: 201, json: keyFixture({ id: 'travel-key', name: 'Travel key' }) }],
+    [remove]: [{ status: 204 }],
+  });
+  await page.goto(keysUrl);
+  const region = keysRegion(page);
+  await keyName(region).fill('Travel key');
+  await button(region, 'Add a key').click();
+  await expect(region.getByRole('alert')).toBeVisible();
+  await expect(keyName(region)).toHaveValue('Travel key');
+
+  await button(region, 'Remove Spare key').click();
+  await button(region, 'Back').click();
+  await expect(keyName(region)).toHaveValue('Travel key');
+
+  await button(region, 'Remove Desk key').click();
+  await button(region, 'Remove').click();
+  await expect(region.getByRole('status')).toHaveText('Key removed.');
+  await expect(keyName(region)).toHaveValue('Travel key');
+
+  await button(region, 'Add a key').click();
+  await expect(region.getByRole('status')).toHaveText('Key added.');
+  await expect(keyName(region)).toHaveValue('');
+  expect(api.traffic.filter(({ route }) => route === add)).toMatchObject([
+    { body: { name: 'Travel key' } },
+    { body: { name: 'Travel key' } },
+  ]);
 });
 
 for (const url of [requestUrl, keysUrl]) {

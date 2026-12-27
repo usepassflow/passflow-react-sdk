@@ -33,7 +33,7 @@ for (const viewport of [
     for (const scope of ['openid', 'offline_access', 'notes:read']) {
       await expect(page.getByTestId(`consent-scope-${scope}`).getByRole('switch')).toHaveCount(0);
     }
-    await expect(page.getByTestId('consent-scope-openid')).toHaveText("Confirm who you areLets the app know it's you");
+    await expect(page.getByTestId('consent-scope-openid')).toHaveText("Confirm who you areLets the service know it's you");
     await expect(page.getByTestId('consent-scope-notes:read')).toHaveText('Read your notes');
 
     await expect(page.getByRole('switch', { name: 'See your email address', exact: true })).toBeChecked();
