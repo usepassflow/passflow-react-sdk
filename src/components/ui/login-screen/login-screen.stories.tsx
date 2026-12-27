@@ -421,8 +421,8 @@ export const CredentialsGooglePending: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'google' })).toHaveAttribute('aria-busy', 'true');
-    await expect(canvas.getByRole('button', { name: 'facebook' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Google' })).toHaveAttribute('aria-busy', 'true');
+    await expect(canvas.getByRole('button', { name: 'Facebook' })).toBeDisabled();
     await expect(canvas.getByLabelText('Email')).toBeDisabled();
   },
 };
