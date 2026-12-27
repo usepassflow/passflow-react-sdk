@@ -49,6 +49,18 @@ describe('bank-lock labels', () => {
     expect(formatBankLockTime('unknown time')).toBe('unknown time');
   });
 
+  it('names a signer without an email by the user id', () => {
+    const signer = (user_id: string, email: string) => ({
+      email,
+      user_id,
+      aaguid: 'model',
+      credential_id: user_id,
+      signed_at: '2026-12-06T10:00:00Z',
+    });
+    expect(bankLockSignersLabel([signer('user-1', '')])).toBe('user-1');
+    expect(bankLockSignersLabel([signer('user-1', ''), signer('user-2', 'two@x.test')])).toBe('user-1, two@x.test');
+  });
+
   it('REQ-1 distinguishes success from a refusal with no reason label', () => {
     expect(bankLockResultLabel('executed', { status: 200, reason: '', error: '' })).toBe('The change was made.');
     const failure = 'error.banklock.execution.refused';

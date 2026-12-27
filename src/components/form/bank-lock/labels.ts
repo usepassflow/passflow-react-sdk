@@ -198,9 +198,9 @@ export const bankLockInvitationLabel = ({ kind, payload }: Pick<BankLockRequest,
   return isText(role) ? `${email} as ${role}` : email;
 };
 
-/** The Signed by row: the signers' emails. */
+/** The Signed by row: each signer's email, else their id. */
 export const bankLockSignersLabel = (signatures: BankLockRequest['signatures']): string =>
-  signatures.map((signature) => signature.email).join(', ');
+  signatures.map((signature) => signature.email || signature.user_id).join(', ');
 
 /** The Vetoes row. */
 export const bankLockVetoCountLabel = (cast: number, threshold: number): string => `${cast} of ${threshold}`;

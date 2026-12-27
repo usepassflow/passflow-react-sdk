@@ -31,8 +31,13 @@ Needs the same `@passflow/core` and server as 0.65.0.
   - On the consent page: "Choose what this service may use, then allow or deny.", "This service is not requesting access to any of your data." and, when the application has no name, "Returning you to the service."
   - "This consent link is missing required information. Please return to the service and try again." and "We could not load this consent request. Please return to the service and try again.", in `useConsent`.
   - The row "Service" on the pages that approve a sign-in, by push or by an emailed link. It was "Application".
-  - "Service logo", the alt text of a logo when the application has no name. It was "Application logo".
+  - "Service logo", the alt text of a logo when the application has no name. It was "Application logo". A name of only spaces counts as no name.
 - **The type `BankLockViewLink` is exported,** next to `BankLockViewAction`.
+
+### Fixed
+
+- **The "Signed by" row of a held change shows a signer who has no email,** by the user id. Before, that signer was missing.
+- **"Remove" on the bank-lock keys and the links of the bank-lock views are at least 24px high,** the target size WCAG 2.2 asks for.
 
 ### Left out of the 0.66.0 entry
 

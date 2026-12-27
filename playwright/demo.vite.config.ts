@@ -8,7 +8,13 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   root: path.resolve(__dirname, '..'),
   plugins: [react()],
-  resolve: { alias: { '@': path.resolve(__dirname, '../src') } },
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, '../src'),
+      // The README's examples, which the demo shows, import the package by its name.
+      '@passflow/react': path.resolve(__dirname, '../src/index.ts'),
+    },
+  },
   // The demo reads its server's address from the environment; the tests always use the default one.
   define: { 'process.env.PASSFLOW_URL': 'undefined' },
   assetsInclude: ['**/*.svg'],

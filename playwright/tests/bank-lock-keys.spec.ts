@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { openPushStory, themes } from './push-stories.helpers';
+import { boundsOf } from './screen-frame.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 
@@ -97,4 +98,17 @@ for (const theme of themes) {
       }
     });
   }
+}
+
+// WCAG 2.2, 2.5.8: a target is at least 24px high.
+for (const [story, heading, role, name] of [
+  ['banklockkeys--list', title, 'button', 'Remove Desk key'],
+  ['banklockkeys--back-to-request', title, 'link', 'Back to the request'],
+  ['banklockrequest--no-key', 'Delete the tenant', 'link', 'Add a bank-lock key'],
+] as const) {
+  test(`"${name}" is at least 24px high`, async ({ page }) => {
+    const root = await openPushStory(page, `components-${story}`, 'Light', heading);
+    const { height } = await boundsOf(root.getByRole(role, { name, exact: true }));
+    expect(height).toBeGreaterThanOrEqual(24);
+  });
 }

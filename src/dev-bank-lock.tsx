@@ -1,20 +1,25 @@
 // Dev only (not in the package): an app's own pages at /bank-lock, with no PassflowFlow. /bank-lock/keys is the SDK's
 // bank-lock keys page; /bank-lock?tenant_id=&request_id= is the page of one held change. Each links to the other, and the
-// query goes along, so the keys page leads back to the change. Signed out it offers the hosted sign-in. With `tenant_id`
-// it also says, visually hidden, how many open requests the tenant has, to show the list call answers.
+// query goes along, so the keys page leads back to the change. /bank-lock/in-page/keys and
+// /bank-lock/in-page?tenant_id=&request_id= show the README's own-page examples inside a page of the app. Signed out it
+// offers the hosted sign-in. With `tenant_id` the SDK's request page also says, visually hidden, how many open requests
+// the tenant has, to show the list call answers.
 import { useEffect, useState } from 'react';
 import { BankLockKeysPage, BankLockRequestPage } from '@/components/form';
 import { Button } from '@/components/ui';
 import { VisuallyHidden } from '@/components/ui/visually-hidden';
 import { useAuth, usePassflow } from '@/hooks';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
+import { SecurityKeysCard } from '../tests/consumer-types/src/bank-lock-keys-card';
+import { LockedChangeCard } from '../tests/consumer-types/src/bank-lock-request-card';
 import { PassflowProviderWrapper } from './app';
 
-const { search } = window.location;
+const { pathname, search } = window.location;
 const params = new URLSearchParams(search);
 const tenantId = params.get('tenant_id') ?? '';
 const requestId = params.get('request_id') ?? '';
-const onKeysPage = window.location.pathname.startsWith('/bank-lock/keys');
+const onKeysPage = pathname.startsWith('/bank-lock/keys');
+const inOwnPage = pathname.startsWith('/bank-lock/in-page');
 
 const OpenRequests = () => {
   const passflow = usePassflow();
@@ -43,6 +48,13 @@ const BankLockPages = () => {
       <Button size='big' variant='primary' type='button' onClick={() => void startHostedSignIn(passflow)}>
         Sign in
       </Button>
+    );
+  }
+  if (inOwnPage) {
+    return (
+      <main>
+        {pathname.endsWith('/keys') ? <SecurityKeysCard /> : <LockedChangeCard tenantId={tenantId} requestId={requestId} />}
+      </main>
     );
   }
   if (onKeysPage) return <BankLockKeysPage backHref={requestId ? `/bank-lock${search}` : undefined} />;

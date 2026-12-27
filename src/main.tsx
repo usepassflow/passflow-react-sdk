@@ -37,7 +37,8 @@ if (!rootElement) throw new Error('Root element not found');
 // an app page with the SDK's TwoFactorPreferredMethodForm, /web/signout the sign-out confirmation as the hosted login
 // app mounts it, /push the sign-in approvals host with device keys on, /user-recovery an admin page with the SDK's
 // UserRecovery, /trusted-devices an app page with the SDK's TrustedDevices, /bank-lock app pages with the SDK's
-// BankLockRequestPage and BankLockKeysPage, /passkeys an app page with the SDK's Passkey, /google-redirect and
+// BankLockRequestPage and BankLockKeysPage or the README's own-page examples, /passkeys an app page with the SDK's
+// Passkey, /google-redirect and
 // /google-native-then-redirect the plain demo in those Google sign-in modes, /session the flow with a markup-free probe that writes useUser() and useMembership() to window, /web/consent,
 // /oidc/device and /hosted-push/* the consent, device and sign-in approvals pages as the hosted login app mounts them,
 // /cookie-login the hosted login page with its cookie session, /cookie-app/<view> an app whose
