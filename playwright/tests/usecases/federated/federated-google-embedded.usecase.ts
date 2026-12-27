@@ -29,7 +29,7 @@ usecase({
     server: { federated: { google: { key: '<google-client-id>' } } },
     props: {
       PassflowProvider: { appId: '<app-id>', federatedSignInMode: 'redirect' },
-      PassflowFlow: { successAuthRedirect: '<your app page>' },
+      PassflowFlow: { redirectUrl: '<your app page>' },
     },
     url: '<your app page>',
     account:

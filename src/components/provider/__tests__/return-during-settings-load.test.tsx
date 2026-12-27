@@ -61,7 +61,7 @@ async function landing(route: (typeof returns)[number], mode: 'json_body' | 'coo
     {
       wrapper: ({ children }: PropsWithChildren) => (
         <net.Provider>
-          <PassflowFlow pathPrefix='/web' federatedLanding='login-page' successAuthRedirect={TARGET} />
+          <PassflowFlow pathPrefix='/web' federatedLanding='login-page' redirectUrl={TARGET} />
           {children}
         </net.Provider>
       ),

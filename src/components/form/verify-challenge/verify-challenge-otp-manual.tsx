@@ -30,7 +30,7 @@ type VerifyChallengeOTPManualProps = {
   shouldAutoFocus: boolean;
   signUpPath: string;
   signInPath?: string;
-  successAuthRedirect?: string;
+  redirectUrl?: string;
   twoFactorVerifyPath?: string;
 };
 
@@ -47,7 +47,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   type,
   numInputs,
   shouldAutoFocus,
-  successAuthRedirect,
+  redirectUrl,
   signUpPath,
   signInPath,
   twoFactorVerifyPath,
@@ -97,7 +97,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
       const payload: PassflowPasswordlessSignInPayload = {
         create_tenant: createTenantForNewUser,
         challenge_type: challengeType as InternalStrategyChallenge,
-        redirect_url: successAuthRedirect ?? '',
+        redirect_url: redirectUrl ?? '',
         ...(identity === 'email' ? { email: identityValue } : { phone: identityValue }),
         ...(inviteToken ? { invite_token: inviteToken } : {}),
       };

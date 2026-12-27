@@ -86,7 +86,7 @@ const ReturnPage = () => {
           location={onAccountPage ? { pathname: `${prefix}/signin`, search: '' } : location}
           navigate={navigate}
           federatedLanding='login-page'
-          successAuthRedirect={target}
+          redirectUrl={target}
         />
       )}
     </>

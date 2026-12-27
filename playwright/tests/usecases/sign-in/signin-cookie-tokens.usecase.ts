@@ -40,7 +40,7 @@ usecase({
         location: '<from the app router>',
         navigate: '<from the app router>',
         federatedLanding: 'login-page',
-        successAuthRedirect: accountPage,
+        redirectUrl: accountPage,
       },
     },
     account:

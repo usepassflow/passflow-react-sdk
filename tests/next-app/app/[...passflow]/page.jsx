@@ -2,5 +2,5 @@
 import { PassflowFlow } from '@passflow/react';
 
 export default function FlowPage() {
-  return <PassflowFlow pathPrefix="" successAuthRedirect="/dashboard" />;
+  return <PassflowFlow pathPrefix="" redirectUrl="/dashboard" />;
 }

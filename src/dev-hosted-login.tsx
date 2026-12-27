@@ -27,7 +27,7 @@ export const HostedLogin = () => (
     <PassflowFlow
       pathPrefix={onHashRouter ? undefined : '/hosted'}
       routerType={onHashRouter ? 'hash' : 'browser'}
-      successAuthRedirect={params.get('redirectto') || undefined}
+      redirectUrl={params.get('redirectto') || undefined}
       federatedDisplayMode='redirect'
       federatedLanding='login-page'
     />

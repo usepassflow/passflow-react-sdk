@@ -62,7 +62,7 @@ const Page = () => {
   const { isAuthenticated } = useAuth();
   const onAppPage = useSyncExternalStore(subscribeToPath, () => window.location.pathname) === '/step-up';
   if (onAppPage && !bff && !isAuthenticated()) {
-    return <PassflowFlow routerType='memory' successAuthRedirect='/step-up' />;
+    return <PassflowFlow routerType='memory' redirectUrl='/step-up' />;
   }
   return (
     <>

@@ -247,7 +247,7 @@ export const App = () => (
     <PassflowProviderWrapper>
       <PassflowFlow
         federatedDisplayMode='redirect'
-        successAuthRedirect='https://jwt.io'
+        redirectUrl='https://jwt.io'
         pathPrefix='/web'
       />
     </PassflowProviderWrapper>
@@ -331,7 +331,7 @@ The whole sign-in experience on its own pages: sign-in, sign-up, one-time codes,
 
 | Prop | Type | Description |
 |------|------|-------------|
-| successAuthRedirect | string | URL to redirect after successful authentication. A full URL must be in the app's redirect URLs. |
+| redirectUrl | string | URL to redirect after successful authentication. A full URL must be in the app's redirect URLs. Its old name, `successAuthRedirect`, still works on every component that had it; `redirectUrl` wins when both are given. |
 | federatedDisplayMode | "modal" \| "redirect" | Federated authentication display mode |
 | pathPrefix | string | Where the flow lives, such as `/auth`. Optional: worked out from the first URL |
 | routerType | "browser" \| "hash" \| "memory" | The history the flow keeps. Default `browser` |
@@ -374,7 +374,7 @@ function AuthPage() {
 }
 ```
 
-With a location the app passes, a sign-in whose `successAuthRedirect` is a full address loads that page, as before; only the built-in browser router moves there in the app without a reload.
+With a location the app passes, a sign-in whose `redirectUrl` is a full address loads that page, as before; only the built-in browser router moves there in the app without a reload.
 
 `TwoFactorSetupMagicLinkFlow` can also be mounted on its own page. It reads the token from the URL (the segment after `/two-factor-setup-magic-link/`), or takes it as a `token` prop.
 
@@ -445,7 +445,7 @@ export const LoginPage = () => (
 **Where a sign-in ends.** A sign-in that an app started goes back to that app. For any other sign-in, the first of these that applies decides:
 
 1. The address in an invitation or a password reset, once the server has accepted it. The server checks an address on another origin again before the page opens it.
-2. `redirectto` in the URL, else `successAuthRedirect`. It must be one of your own pages: this origin, under the flow's mount prefix (`/web` here), with no `%` or `//` in the path. For any other address the person sees "Start the sign-in from the service" in place of the form. Give the login page a mount prefix, such as `/web`. Mounted at the root, every path of the origin counts as one of your own pages and is an allowed target.
+2. `redirectto` in the URL, else `redirectUrl`. It must be one of your own pages: this origin, under the flow's mount prefix (`/web` here), with no `%` or `//` in the path. For any other address the person sees "Start the sign-in from the service" in place of the form. Give the login page a mount prefix, such as `/web`. Mounted at the root, every path of the origin counts as one of your own pages and is an allowed target.
 3. With no address, or the sign-in page's own, the person sees "You're signed in".
 
 The app's default redirect is not used. Nothing is added to the address, except after an accepted invitation.
@@ -1269,8 +1269,8 @@ export const App = () => (
     <PassflowProviderWrapper>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/signin" element={<SignIn successAuthRedirect="/" signUpPath="/signup" />} />
-        <Route path="/signup" element={<SignUp successAuthRedirect="/" signInPath="/signin" />} />
+        <Route path="/signin" element={<SignIn redirectUrl="/" signUpPath="/signup" />} />
+        <Route path="/signup" element={<SignUp redirectUrl="/" signInPath="/signin" />} />
         <Route 
           path="/forgot-password" 
           element={
@@ -1459,13 +1459,13 @@ const publicRoute = createRoute({
 const signInRoute = createRoute({
   getParentRoute: () => publicRoute,
   path: '/signin',
-  component: () => <SignIn successAuthRedirect='/' signUpPath='/signup' />,
+  component: () => <SignIn redirectUrl='/' signUpPath='/signup' />,
 });
 
 const signUpRoute = createRoute({
   getParentRoute: () => publicRoute,
   path: '/signup',
-  component: () => <SignUp successAuthRedirect='/' signInPath='/signin' />,
+  component: () => <SignUp redirectUrl='/' signInPath='/signin' />,
 });
 
 const forgotPasswordRoute = createRoute({
@@ -1571,7 +1571,7 @@ function Flow() {
   return (
     <PassflowFlow
       pathPrefix="/auth"
-      successAuthRedirect="/dashboard"
+      redirectUrl="/dashboard"
       location={{ pathname, search: searchParams.toString() }}
       navigate={(to, { replace }) => {
         const href = `${to.pathname}${to.search}${to.hash ?? ''}`;
@@ -1622,7 +1622,7 @@ Component for user authentication.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
-| successAuthRedirect | string | URL to redirect after successful sign in | Required |
+| redirectUrl | string | URL to redirect after successful sign in | Required |
 | signUpPath | string | Path to sign up page (optional) | /signup |
 | forgotPasswordPath | string | Path to forgot password page (optional) | /forgot-password |
 | verifyMagicLinkPath | string | Path to verify magic link page (optional) | /verify-challenge-magic-link |
@@ -1635,7 +1635,7 @@ Component for user registration.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
-| successAuthRedirect | string | URL to redirect after successful sign up | Required |
+| redirectUrl | string | URL to redirect after successful sign up | Required |
 | signInPath | string | Path to sign in page (optional) | /signin |
 | verifyMagicLinkPath | string | Path to verify magic link page (optional) | /verify-challenge-magic-link |
 | verifyOTPPath | string | Path to verify OTP page (optional) | /verify-challenge-otp |
@@ -1663,7 +1663,7 @@ Component for setting a new password.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
-| successAuthRedirect | string | URL to redirect after successful password reset | Required |
+| redirectUrl | string | URL to redirect after successful password reset | Required |
 
 ### VerifyChallengeMagicLink
 
@@ -1677,7 +1677,7 @@ Component for OTP verification.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
-| successAuthRedirect | string | URL to redirect after successful verification | Required |
+| redirectUrl | string | URL to redirect after successful verification | Required |
 | numInputs | number | Number of OTP input fields (optional) | 6 |
 | shouldAutoFocus | boolean | Whether to autofocus the first input (optional) | true |
 | signInPath | string | Where the button with the email or phone leads when no form of the flow opened this screen (optional). Otherwise it goes back to that form | signUpPath |
@@ -1689,7 +1689,7 @@ Component for accepting invitations and joining organizations.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
-| successAuthRedirect | string | URL to redirect after successful join | Required |
+| redirectUrl | string | URL to redirect after successful join | Required |
 | signInPath | string | Path to sign in page (optional) | /signin |
 
 ## Hooks

@@ -96,8 +96,8 @@ const paths = (): Path[] => [
 
 const renderFor = (path: Path) =>
   path.fetch === signIn
-    ? render(<SignInForm successAuthRedirect='/dashboard' twoFactorVerifyPath='/web/two-factor-verify' />)
-    : render(<SignUpForm successAuthRedirect='/dashboard' twoFactorVerifyPath='/web/two-factor-verify' />);
+    ? render(<SignInForm redirectUrl='/dashboard' twoFactorVerifyPath='/web/two-factor-verify' />)
+    : render(<SignUpForm redirectUrl='/dashboard' twoFactorVerifyPath='/web/two-factor-verify' />);
 
 describe('credential forms and a second factor', () => {
   beforeEach(() => {
@@ -123,7 +123,7 @@ describe('credential forms and a second factor', () => {
   }
 
   it('sign-up with a passkey sends the typed email address', async () => {
-    render(<SignUpForm successAuthRedirect='/dashboard' twoFactorVerifyPath='/web/two-factor-verify' />);
+    render(<SignUpForm redirectUrl='/dashboard' twoFactorVerifyPath='/web/two-factor-verify' />);
 
     credentials().onPasskey?.(values);
 

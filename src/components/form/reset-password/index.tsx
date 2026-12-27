@@ -8,17 +8,16 @@ import { PassflowContext, routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAppSettings, useNavigation, usePassflow, useResetPassword, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
-import type { SuccessAuthRedirect } from '@/types';
 import { freshSignInSearch, routeToSecondFactor, undefinedOnCatch, useUrlParams } from '@/utils';
 import { logoAlt } from '@/utils/logo-alt';
+import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import '@/styles/index.css';
 
 const searchParamsResetPasswordSchema = Yup.object().shape({
   token: Yup.string().required(),
 });
 
-type TResetPassword = {
-  successAuthRedirect?: SuccessAuthRedirect;
+type TResetPassword = RedirectUrlProps & {
   twoFactorVerifyPath?: string;
   /** Where `Back to sign in` goes once the password is saved. */
   signInPath?: string;
@@ -34,10 +33,11 @@ type ResetToken = Token & {
 };
 
 const ResetPasswordScreen: FC<TResetPassword> = ({
-  successAuthRedirect,
   twoFactorVerifyPath = routes.two_factor_verify.path,
   signInPath = routes.signin.path,
+  ...names
 }) => {
+  const redirectUrl = redirectUrlOf(names);
   const passflow = usePassflow();
   const { fetch, error, isError, isLoading, isPasswordSaved, isSignInFromApp, emailCode } = useResetPassword();
   const { navigate } = useNavigation();
@@ -68,10 +68,7 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
   const completeSignIn = async (answerRedirectUrl?: string) => {
     if (routeToSecondFactor(passflow, navigate, twoFactorVerifyPath, searchSource.read())) return;
     if (hasFollowedOIDCRedirect()) return;
-    await finishSignIn(
-      answerRedirectUrl ?? resetTokenData?.redirect_url ?? successAuthRedirect,
-      appSettings?.defaults?.redirect,
-    );
+    await finishSignIn(answerRedirectUrl ?? resetTokenData?.redirect_url ?? redirectUrl, appSettings?.defaults?.redirect);
   };
 
   const savePassword = async (password: string) => {

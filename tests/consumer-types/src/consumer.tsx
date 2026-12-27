@@ -18,6 +18,7 @@ import {
   FieldOtp,
   type FieldOtpProps,
   formatBankLockTime,
+  InvitationJoin,
   LoginButton,
   type LoginButtonProps,
   type LoginButtonRenderProps,
@@ -31,6 +32,9 @@ import {
   type PassflowProps,
   PassflowProvider,
   type PassflowUser,
+  ResetPassword,
+  SignIn,
+  SignUp,
   type Tokens,
   TwoFactorSetupFlow,
   TwoFactorSetupMagicLinkFlow,
@@ -42,6 +46,7 @@ import {
   type UserMembership,
   usePassflowStore,
   useUser,
+  VerifyChallengeOTP,
 } from '@passflow/react';
 import type { ReactElement } from 'react';
 
@@ -157,6 +162,34 @@ export function App(): ReactElement {
       <BankLockKeysPage />
       <BankLockKeysPage backHref='/locked-changes/request-1' />
     </PassflowProvider>
+  );
+}
+
+// Where a sign-in ends: `redirectUrl`, and its deprecated old name.
+export function Destinations(): ReactElement {
+  const otp = { numInputs: 6, shouldAutoFocus: true, signUpPath: '/signup' };
+  return (
+    <>
+      <PassflowFlow redirectUrl='/app' />
+      <PassflowFlow successAuthRedirect='/app' />
+      <PassflowFlow {...controlledProps} redirectUrl='/app' successAuthRedirect='/old' />
+      <SignIn redirectUrl='/app' />
+      <SignIn successAuthRedirect='/app' />
+      <SignUp redirectUrl='/app' />
+      <SignUp successAuthRedirect='/app' />
+      <InvitationJoin redirectUrl='/app' />
+      <InvitationJoin successAuthRedirect='/app' />
+      <ResetPassword redirectUrl='/app' />
+      <ResetPassword successAuthRedirect='/app' />
+      <VerifyChallengeOTP {...otp} redirectUrl='/app' />
+      <VerifyChallengeOTP {...otp} successAuthRedirect='/app' />
+      <TwoFactorVerifyFlow redirectUrl='/app' />
+      <TwoFactorVerifyFlow successAuthRedirect='/app' />
+      <TwoFactorSetupFlow redirectUrl='/app' />
+      <TwoFactorSetupFlow successAuthRedirect='/app' />
+      {/* @ts-expect-error redirectUrl is a string */}
+      <SignIn redirectUrl={1} />
+    </>
   );
 }
 

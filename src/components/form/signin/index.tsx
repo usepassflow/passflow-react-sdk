@@ -42,7 +42,7 @@ import { useEnterpriseSso } from '@/hooks/use-enterprise-sso';
 import { useFederatedStartError } from '@/hooks/use-federated-start-error';
 import { useGooglePageOpen } from '@/hooks/use-google-native';
 import { useReloadWhenRequestIsOver } from '@/hooks/use-reload-when-request-is-over';
-import type { AuthUiError, FederatedLanding, SuccessAuthRedirect } from '@/types';
+import type { AuthUiError, FederatedLanding } from '@/types';
 import {
   type AuthMethods,
   authRedirectErrorFrom,
@@ -82,6 +82,7 @@ import {
 } from '@/utils/auth-error';
 import { hasEnterpriseConnections } from '@/utils/enterprise-connections';
 import { logoAlt } from '@/utils/logo-alt';
+import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 
 const SIGN_IN_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
 
@@ -119,8 +120,7 @@ const getLoginMethodConfig = (authMethods: AuthMethods): LoginMethodConfig => {
   };
 };
 
-export type TSignIn = {
-  successAuthRedirect?: SuccessAuthRedirect;
+export type TSignIn = RedirectUrlProps & {
   relyingPartyId?: string;
   federatedDisplayMode?: 'modal' | 'redirect';
   federatedLanding?: FederatedLanding;
@@ -132,7 +132,6 @@ export type TSignIn = {
 };
 
 const SignInFormScreen: FC<TSignIn> = ({
-  successAuthRedirect,
   relyingPartyId = window.location.hostname,
   federatedLanding,
   signUpPath = routes.signup.path,
@@ -140,7 +139,9 @@ const SignInFormScreen: FC<TSignIn> = ({
   verifyMagicLinkPath = routes.verify_magic_link.path,
   forgotPasswordPath = routes.forgot_password.path,
   twoFactorVerifyPath = routes.two_factor_verify.path,
+  ...names
 }) => {
+  const redirectUrl = redirectUrlOf(names);
   const passflow = usePassflow();
   const { navigate } = useNavigation();
   const { ending, retry, finishSignIn, showStartFromApp } = useSignInEnding();
@@ -159,7 +160,7 @@ const SignInFormScreen: FC<TSignIn> = ({
     error: errorApp,
     loginAppTheme,
   } = useAppSettings();
-  const { federatedWithRedirect } = useProvider(successAuthRedirect, createTenantForNewUser, federatedLanding);
+  const { federatedWithRedirect } = useProvider(redirectUrl, createTenantForNewUser, federatedLanding);
 
   if (isErrorApp) throw new Error(errorApp);
 
@@ -221,7 +222,7 @@ const SignInFormScreen: FC<TSignIn> = ({
     hosted?.clearLanding();
   };
   const passwordlessComplete = usePasswordlessComplete();
-  const google = useGoogleNative(successAuthRedirect, createTenantForNewUser, federatedLanding);
+  const google = useGoogleNative(redirectUrl, createTenantForNewUser, federatedLanding);
   // A social button's start: a start core could not make shows its message on the form.
   const providerStart = useFederatedStartError();
   // Google's own error, or at first the one the redirect to this page came back with.
@@ -249,7 +250,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   };
 
   // `requested` is the server's own target when the answer names one, as a passwordless completion does.
-  const completeAuthentication = async (requested: string | undefined = successAuthRedirect) => {
+  const completeAuthentication = async (requested: string | undefined = redirectUrl) => {
     if (routeToSecondFactor(passflow, navigate, twoFactorVerifyPath ?? routes.two_factor_verify.path, searchSource.read()))
       return;
     if (oidcLayerOwnsRedirect()) return;
@@ -296,7 +297,7 @@ const SignInFormScreen: FC<TSignIn> = ({
       ...userPayload,
       challenge_type: challengeType,
       create_tenant: createTenantForNewUser,
-      ...(successAuthRedirect && { redirect_url: successAuthRedirect }),
+      ...(redirectUrl && { redirect_url: redirectUrl }),
       ...(inviteToken && { invite_token: inviteToken }),
     } as PassflowPasswordlessSignInPayload;
 

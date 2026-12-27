@@ -19,7 +19,6 @@ import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { isSignInMethod, useTwoFactorChallenge } from '@/hooks/use-two-factor-challenge';
 import { useTwoFactorEnrollment } from '@/hooks/use-two-factor-enrollment';
-import type { SuccessAuthRedirect } from '@/types';
 import {
   endsTwoFactorSignIn,
   getUserFriendlyErrorMessage,
@@ -28,22 +27,23 @@ import {
   twoFactorSwitchLimitedMessage,
   twoFactorTryAgainMessage,
 } from '@/utils';
+import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import { getTwoFactorChallengeScreenProps, getTwoFactorEnrollmentScreenProps, type TwoFactorChallengeStep } from './screen';
 
 import '@/styles/index.css';
 
-export type TwoFactorVerifyFlowProps = {
-  successAuthRedirect?: SuccessAuthRedirect;
+export type TwoFactorVerifyFlowProps = RedirectUrlProps & {
   signInPath?: string;
   /** The relying party a passkey second factor is checked against: the one the first factor's passkey uses. */
   relyingPartyId?: string;
 };
 
 const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
-  successAuthRedirect,
   signInPath = routes.signin.path,
   relyingPartyId,
+  ...names
 }) => {
+  const redirectUrl = redirectUrlOf(names);
   const [step, setStep] = useState<TwoFactorChallengeStep>({ kind: 'challenging' });
   const passflow = usePassflow();
   // A page that opens on the second factor has no earlier screen to load the app's look.
@@ -71,8 +71,8 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
       // With nowhere to go the user stays: the screen is already the finished one, which says they are signed in.
       // With a hosted session the app's default is not used, and a failed read must not stop the end of the sign-in.
       await finishSignIn(
-        successAuthRedirect,
-        successAuthRedirect || passflow.hostedSession ? undefined : (await passflow.getAppSettings()).defaults?.redirect,
+        redirectUrl,
+        redirectUrl || passflow.hostedSession ? undefined : (await passflow.getAppSettings()).defaults?.redirect,
       );
     } catch {
       // No target to go to: as above.

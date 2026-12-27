@@ -19,10 +19,10 @@ import {
 } from '@/utils';
 import { isText } from '@/utils/is-text';
 import { logoAlt } from '@/utils/logo-alt';
+import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import { accountOfIdToken, checkPerson, personChangedMessage, personSwitchedMessage } from '@/utils/same-person';
 
-export type TInvitationJoinFlow = {
-  successAuthRedirect?: string;
+export type TInvitationJoinFlow = RedirectUrlProps & {
   signInPath?: string;
   signUpPath?: string;
 };
@@ -30,8 +30,9 @@ export type TInvitationJoinFlow = {
 const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   signInPath = routes.signin.path,
   signUpPath = routes.signup.path,
-  successAuthRedirect,
+  ...names
 }) => {
+  const redirectUrl = redirectUrlOf(names);
   const { appSettings, currentStyles, loginAppTheme } = useAppSettings();
   const { navigate } = useNavigation();
   const searchSource = useSearchSource();
@@ -89,18 +90,18 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   const {
     inviter_name: inviterName,
     tenant_name: tenantName,
-    redirect_url: redirectUrl,
+    redirect_url: invitationAddress,
   } = invitationTokenData as InvitationToken;
 
   // With a hosted session only the invitation the server accepted names an address, and the join has no other.
   const finishJoin = (answer: unknown) =>
     passflow.hostedSession
-      ? finishSignIn(redirectUrl, undefined, {
+      ? finishSignIn(invitationAddress, undefined, {
           issued: true,
           joined: judgesSession,
           joinedTenantId: joinedTenantOf(invitationToken ?? undefined, answer),
         })
-      : finishSignIn(redirectUrl ?? successAuthRedirect, appSettings?.defaults?.redirect);
+      : finishSignIn(invitationAddress ?? redirectUrl, appSettings?.defaults?.redirect);
 
   const acceptInvitation = async () => {
     if (!invitationToken) return;
