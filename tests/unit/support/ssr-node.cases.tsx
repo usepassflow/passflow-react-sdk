@@ -15,6 +15,8 @@ import {
   SignInForm,
   SignUp,
   SignUpForm,
+  TenantMembers,
+  TenantMembersPage,
   TwoFactorChallenge,
   TwoFactorRecoveryForm,
   TwoFactorSetupFlow,
@@ -70,6 +72,8 @@ const standaloneScreens: Array<[string, () => ReactNode]> = [
   ['PushEnrolment', () => <PushEnrolment serviceWorkerUrl='/passflow-push-sw.js' />],
   ['BankLockKeysPage', () => <BankLockKeysPage />],
   ['BankLockRequestPage', () => <BankLockRequestPage tenantId='tenant-1' requestId='request-1' />],
+  ['TenantMembers', () => <TenantMembers tenantId='tenant-1' />],
+  ['TenantMembersPage', () => <TenantMembersPage tenantId='tenant-1' />],
 ];
 
 const layoutEffectWarning = 'useLayoutEffect does nothing on the server';

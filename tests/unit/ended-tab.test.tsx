@@ -5,6 +5,7 @@ import axios from 'axios';
 import { type ReactElement, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keyFixture, requestFixture, requestId, rights, signStart, tenantId } from '../../src/test/bank-lock-fixtures';
+import { invitationFixture, tenantId as membersTenantId, tenantFixture } from '../../src/test/tenant-members-fixtures';
 import {
   cookie,
   deferred,
@@ -105,6 +106,21 @@ const Elevate = () => {
   );
 };
 
+const manageMembers: Record<string, Step[]> = {
+  mount: [],
+  'invite by email': [type('n@example.test'), click('Invite')],
+  'invite with a link': [click('Invite')],
+  resend: [click(/^Resend/)],
+  'get the link': [click(/^Get link/)],
+  'cancel an invitation': [click(/^Cancel/), click('Cancel invitation')],
+  'change a role': [
+    click(/^Change role Grace/),
+    onLast('combobox', 'Role', (field) => fireEvent.change(field, { target: { value: 'user' } })),
+    click('Change role'),
+  ],
+  'remove a member': [click(/^Remove Grace/), click('Remove')],
+};
+
 const signedIn = {
   BankLockKeysPage: component(<pkg.BankLockKeysPage />, {
     mount: [],
@@ -153,6 +169,8 @@ const signedIn = {
     },
     { deviceKey: true },
   ),
+  TenantMembers: component(<pkg.TenantMembers tenantId={membersTenantId} />, manageMembers),
+  TenantMembersPage: component(<pkg.TenantMembersPage tenantId={membersTenantId} />, manageMembers),
   TrustedDevices: component(<pkg.TrustedDevices />, {
     mount: [],
     revoke: [click(/^Revoke Unknown/), click('Revoke')],
@@ -244,6 +262,16 @@ const signedIn = {
     refetch: [(sessions) => sessions.refetch()],
     revoke: [(sessions) => sessions.revoke('session-z')],
     'sign out others': [(sessions) => sessions.signOutOthers()],
+  }),
+  useTenantMembers: hook(() => pkg.useTenantMembers(membersTenantId), {
+    mount: [],
+    reload: [(members) => members.reload()],
+    invite: [(members) => members.invite('n@example.test', 'user')],
+    resend: [(members) => members.resend('invite-1')],
+    'get the link': [(members) => members.getLink('invite-1')],
+    'change a role': [(members) => members.askChangeRole('grace'), (members) => members.changeRole('user')],
+    'remove a member': [(members) => members.askRemove('grace'), (members) => members.confirm()],
+    'cancel an invitation': [(members) => members.askCancel('invite-1'), (members) => members.confirm()],
   }),
   useTrustedDevices: hook(pkg.useTrustedDevices, {
     mount: [],
@@ -370,6 +398,7 @@ const otherKinds = {
     'FieldOtp',
     'FieldPassword',
     'FieldPhone',
+    'FieldSelect',
     'FieldText',
     'Icon',
     'KeyList',
@@ -387,6 +416,7 @@ const otherKinds = {
     'PushEnrolmentView',
     'Spinner',
     'Switch',
+    'TenantMembersView',
     'TrustedDevicesView',
     'TwoFactorPreferredMethodView',
     'UpgradeChallengeView',
@@ -394,6 +424,7 @@ const otherKinds = {
     'UpgradeFactorList',
     'UpgradeStatus',
     'UserRecoveryView',
+    'WindowCover',
     'useNavigation',
     'useOutsideClick',
   ],
@@ -461,6 +492,8 @@ const answers: Record<string, Reply> = {
   '/user/bank-lock/keys': { data: { keys: [keyFixture()] } },
   [lockRequest]: { data: requestFixture({ viewer: rights({ can_sign: true, can_veto: true, can_cancel: true }) }) },
   [`${lockRequest}/sign/start`]: { data: signStart() },
+  [`/user/tenant/${membersTenantId}`]: { data: tenantFixture() },
+  [`/user/tenant/${membersTenantId}/invitations`]: { data: { invites: [invitationFixture()] } },
   '/user/passkey': { data: [key('laptop', 'Laptop')] },
   '/user/webauthn': { data: [key('stick', 'Stick')] },
   '/user/sessions': { data: { sessions: [{ id: 'session-z', current: false }] } },

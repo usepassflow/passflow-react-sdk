@@ -8,6 +8,7 @@ export * from './push-enrolment';
 export * from './reset-password';
 export * from './signin';
 export * from './signup';
+export * from './tenant-members';
 export * from './trusted-devices';
 export * from './two-factor-challenge';
 export * from './two-factor-preferred-method';
