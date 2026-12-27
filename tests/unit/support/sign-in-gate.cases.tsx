@@ -328,6 +328,22 @@ export function signInGateCases(engine: string) {
       expect(address()).toBe('/notes');
     });
 
+    it('a visit to the home page forgets the page of an earlier visit', async () => {
+      open('/', { remembered: '/old' });
+      await form();
+      expect(stored()).toBeNull();
+      await signIn();
+      await app();
+      expect(address()).toBe('/');
+    });
+
+    it('a reload at the form keeps the remembered page', async () => {
+      open('/signin', { remembered: '/notes' });
+      await signIn();
+      await app();
+      expect(address()).toBe('/notes');
+    });
+
     it('a session that ended stays ended while the shared storage still has its tokens', async () => {
       open('/notes', { signedIn: true });
       await app();

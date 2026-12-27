@@ -1,13 +1,13 @@
 import { type FC, type PropsWithChildren, useRef, useSyncExternalStore } from 'react';
 import { PassflowFlow } from '@/components/flow/passflow';
-import type { FlowLocation } from '@/components/flow/passflow/flow-router';
+import { type FlowLocation, matchScreen } from '@/components/flow/passflow/flow-router';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { WindowCover } from '@/components/ui/window-cover';
 import { useAuth } from '@/hooks/use-auth';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { usePassflow } from '@/hooks/use-passflow';
-import { rememberReturnPath } from '@/utils/hosted-sign-in';
+import { forgetReturnPath, rememberReturnPath } from '@/utils/hosted-sign-in';
 import { decideGate, type GateDecision } from './gate-decision';
 import { HostedSignIn } from './hosted-sign-in';
 import type { SignInGateState } from './use-sign-in-gate';
@@ -87,12 +87,15 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, isDiscoveringAppId, land
     if (mover !== memory || !location || history.read() !== location) return;
     const move = (to: string, search?: string) => gate.navigate({ to, search, replace: true });
     if (decision === 'sign-in-and-remember') rememberReturnPath();
+    // A plain visit to the home page: the page stored earlier was asked for on another visit.
+    else if (decision === 'sign-in' && !cameBack && !matchScreen(location.pathname, gate.context.pathPrefix))
+      forgetReturnPath();
     if (decision === 'sign-in' || decision === 'sign-in-and-remember') {
       if (gate.hosted) return;
       move(gate.signInPath, decision === 'sign-in' && gate.cameBack ? errorsOf(location) : undefined);
     } else if (decision === 'asked-page') move(gate.context.takeAskedPage() ?? gate.home);
     else if (decision === 'invitation') move(gate.invitationPath, location.search);
-  }, [decision, location, gate, memory]);
+  }, [decision, location, gate, cameBack, memory]);
 
   if (decision === 'app') return children;
   if (decision === 'flow') {
