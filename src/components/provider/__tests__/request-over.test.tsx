@@ -46,7 +46,7 @@ const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve
 
 async function openPage(
   parentAnswer: HttpReply | undefined,
-  { pathname = '/web/signin', magicLink = false, challenge = '' } = {},
+  { pathname = '/web/signin', magicLink = false, passkey = false, challenge = '' } = {},
 ) {
   const active = installLandingEnvironment({
     pathname,
@@ -61,9 +61,14 @@ async function openPage(
   renderLanding({ observed: makeObserved(), flow: true });
   const { settingsData } = active;
   const emailLink = { strategy: { identity: 'email', challenge: 'magic_link', transport: 'email' }, type: 'internal' };
-  await active.releaseSettings(
-    magicLink ? { ...settingsData, auth_strategies: [...settingsData.auth_strategies, emailLink] } : settingsData,
-  );
+  await active.releaseSettings({
+    ...settingsData,
+    auth_strategies: [
+      ...settingsData.auth_strategies,
+      ...(magicLink ? [emailLink] : []),
+      ...(passkey ? [{ type: 'passkey', strategy: {} }] : []),
+    ],
+  });
   return active;
 }
 
@@ -140,6 +145,26 @@ describe('a page opened with a sign-in request that is over', () => {
     expect([...active.forwards, ...submitted]).toHaveLength(1);
     expect(button).toBeDisabled();
     expect(button).toHaveTextContent('Return to the service');
+  });
+
+  it.each([
+    ['Return to the service', answer],
+    ['Start again', {}],
+  ])('enables "%s" again when the browser restores the page as it was left', async (name, extra) => {
+    const active = await openPage(over(expiredId, extra));
+    const button = await screen.findByRole('button', { name });
+    const show = (persisted: boolean) => act(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted })));
+    await userEvent.click(button);
+    expect(button).toBeDisabled();
+
+    show(false);
+    expect(button).toBeDisabled();
+
+    show(true);
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(active.forwards).toHaveLength(2);
+    expect(active.forwards[1]).toBe(active.forwards[0]);
   });
 
   it("keeps the button for an app's own scheme, which leaves this page open", async () => {
@@ -224,6 +249,48 @@ describe('a request that ends while its form is open', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('This sign-in request has expired. Start again.');
     await settle();
     expect(screen.getByRole('alert')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Start again' })).toBeVisible();
+    expect(active.reloads).toBe(0);
+  });
+
+  async function refusePasskey(parentAnswer: HttpReply) {
+    const active = await openPage(live, { passkey: true });
+    const bytes = (value: number) => Uint8Array.of(value).buffer;
+    const get = vi.fn(async () => ({
+      id: 'AQ',
+      rawId: bytes(1),
+      type: 'public-key',
+      authenticatorAttachment: 'platform',
+      response: { authenticatorData: bytes(2), clientDataJSON: bytes(3), signature: bytes(4), userHandle: bytes(5) },
+      getClientExtensionResults: () => ({}),
+    }));
+    vi.stubGlobal('PublicKeyCredential', class {});
+    vi.stubGlobal('navigator', Object.create(navigator, { credentials: { value: { get } } }));
+    active.endpoints.set('/auth/passkey/authenticate/start', {
+      data: { challenge_id: 'ceremony-1', publicKey: { challenge: 'AQID', rpId: 'localhost' } },
+    });
+    active.endpoints.set('/auth/passkey/authenticate/complete', refusal(expiredId));
+    await waitFor(() => expect(signInForm()).toBeVisible());
+    active.endpoints.set(parentPath, parentAnswer);
+    await press('Sign In with a Passkey');
+    await waitFor(() => expect(sent(active, '/auth/passkey/authenticate/complete')).toHaveLength(1));
+    expect(get).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(sent(active, parentPath)).toHaveLength(2));
+    return active;
+  }
+
+  it('reloads the page once after a refused passkey sign-in', async () => {
+    const active = await refusePasskey(over(expiredId));
+    await waitFor(() => expect(active.reloads).toBe(1));
+    await settle();
+    expect(active.reloads).toBe(1);
+    expect(active.forwards).toEqual([]);
+  });
+
+  it('keeps the alert of a refused passkey sign-in when the server does not name the request as over', async () => {
+    const active = await refusePasskey(over(undefined));
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent('This sign-in request has expired. Start again.');
     expect(screen.getByRole('button', { name: 'Start again' })).toBeVisible();
     expect(active.reloads).toBe(0);
   });

@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.66.2] - 2026-12-27
 
 Needs the same `@passflow/core` and server as 0.65.0.
 
@@ -34,16 +34,21 @@ Needs the same `@passflow/core` and server as 0.65.0.
   - "Service logo", the alt text of a logo when the application has no name. It was "Application logo".
 - **The type `BankLockViewLink` is exported,** next to `BankLockViewAction`.
 
+### Left out of the 0.66.0 entry
+
+- **Since 0.66.0, `PushEnrolment`, `BankLockKeysPage` and `BankLockRequestPage` wait for the app settings before they show their content.** Until then they show their loading state. The bank-lock pages did not request the settings before. A failed request does not hold the pages: they then work without the settings. A request that never answers keeps them on loading.
+
+## [0.66.1] - 2026-12-27
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
 ### Fixed
 
+- **The button on the screen for a sign-in request that is over works again after the browser's Back.** Before, "Return to <app name>" or "Start again" could stay disabled when the browser restored the page as it was left.
 - **The sign-in button for X says "X".** It said "Twitter". GitHub, GitLab, HubSpot, LinkedIn and TikTok are spelled as those companies spell them.
 - **The button of the server's own OpenID Connect provider says "Another account" and has an icon.** It said "Oidc" with an empty icon.
 
 A test that finds a provider button by its exact name, such as `google`, now needs `Google`.
-
-### Left out of the 0.66.0 entry
-
-- **Since 0.66.0, `PushEnrolment`, `BankLockKeysPage` and `BankLockRequestPage` wait for the app settings before they show their content.** Until then they show their loading state. The bank-lock pages did not request the settings before. A failed request does not hold the pages: they then work without the settings. A request that never answers keeps them on loading.
 
 ## [0.66.0] - 2026-12-27
 
