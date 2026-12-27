@@ -250,7 +250,7 @@ That is all: a signed-out user gets the sign-in, and a signed-in user gets `App`
 
 The server must answer the paths of the screens with the app's page, as it does for the app's own routes. The app must use paths, not a hash router.
 
-**The hosted page.** With `signInPage="hosted"` the user leaves for the hosted page at once, once for each page load. After a refused sign-in or a sign-out they stay and get a button. An invitation is still accepted in the app. It needs `https` or localhost, and does not work for an app with a client secret or for a [cookie app](#cookie-apps): those say "This service is not set up correctly. Contact its administrator."
+**The hosted page.** With `signInPage="hosted"` the user leaves for the hosted page at once, once for each page load. A sign-out ends there too when the user signed in on the hosted page: `logout()` leaves for the hosted sign-out, the browser comes back to the app, and the app sends them on to the sign-in form. Where the page does not start by itself, the user gets a button: after a refused sign-in, and when the session ends in the open page without a page load. An invitation is still accepted in the app. It needs `https` or localhost, and does not work for an app with a client secret or for a [cookie app](#cookie-apps): those say "This service is not set up correctly. Contact its administrator."
 
 **Links to the screens.** Link to a sign-in screen, such as an invitation, with a plain `<a href>`. A router's own link changes the address without telling anybody, so the screen shows only at the next move. Links in emails open the pages set for the app on the server, by default the hosted login's. To open them in your app, set the full addresses there, with the prefix.
 

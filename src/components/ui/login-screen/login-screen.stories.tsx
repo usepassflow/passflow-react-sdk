@@ -2274,7 +2274,7 @@ export const HostedSignInStarting: Story = {
   ),
 };
 
-/** The user signed out on a page whose sign-in is the hosted one. */
+/** The session ended in the open page, with no page load, and the sign-in is the hosted one. */
 export const HostedSignInSignedOut: Story = {
   args: story(
     {

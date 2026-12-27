@@ -136,7 +136,7 @@ test('a page on plain http says that it is not set up, with no button', async ({
   expect(starts).toHaveLength(0);
 });
 
-test('a sign-out stays on the page and waits for the button', async ({ page }) => {
+test('a sign-out with no hosted session to end stays on the page and waits for the button', async ({ page }) => {
   const starts = await install(page);
   await signedIn(page);
   await page.goto('/notes');
