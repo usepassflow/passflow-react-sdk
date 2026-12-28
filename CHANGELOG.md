@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+Needs `@passflow/core` 0.60.0 or later. One code at the setup needs a server that finishes the sign-in with it; with an older one the sign-in ends as before.
+
+### Changed
+
+- **A user who sets up an authenticator app at sign-in types one code.** It confirms the setup and finishes the sign-in, after the recovery codes. Before, a user who took more than about half a minute to save the codes had to type a second one. Nobody is signed in before **Continue**: a user who leaves the recovery codes has saved the setup and signs in again. A sign-in that another app started returns to that app after the codes.
+
 ## [0.69.0] - 2026-12-29
 
 Needs `@passflow/core` 0.59.6 or later, which this package installs, and the same server as 0.65.0.

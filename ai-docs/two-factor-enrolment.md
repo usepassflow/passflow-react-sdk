@@ -12,8 +12,10 @@ Verified while building 0.20.0 with `pnpm test:unit` and Playwright over mocked 
 ## Gotchas
 
 - The verify flow must not call `useAppSettings`: it dispatches, which replaces the Passflow instance and loses an in-memory link session. That is why these screens are plain and unbranded.
-- Verify cannot run before the recovery codes show: `/auth/2fa/verify` matches the OIDC interceptor, which follows `redirect_url` as soon as the response loads.
-- A held code goes stale after about 30-60 seconds on the recovery codes screen. The finishing verify then answers wrong code, so the user gets the "Your setup is saved" notice and one new prompt. This is common, not rare.
+- The confirm asks the server to finish the sign-in too (`completeLogin`). Core then waits in `beforeSignIn` while the recovery codes show, and stores the session after **Continue**. The provider's OIDC interceptor does not follow this one answer: the hook does, after the codes.
+- Core's wait is dropped, never ended, when the user leaves the codes or signs out. Ending it would sign them in.
+- An older server answers the confirm without `login_completed`. Verify then runs with the held code after the codes. That code goes stale after about 30-60 seconds: the user gets the "Your setup is saved" notice and one new prompt.
+- The hosted login page sends no `SignOut` event.
 - Core throws a plain `Error` with no id or status when its 5 minute pending state has gone. Only its two exact messages mean the sign-in is over; a network error must not.
 - GET 429s are retried by core at 1s, 2s and 4s, then rejected as raw axios errors. `retry-after` is unreadable cross-origin unless the server exposes it.
 - `validateTwoFactorSetupMagicLink` puts a raw 429's body in `code`, so it never reads `RATE_LIMITED`. The hook treats an unknown code as rate limited.

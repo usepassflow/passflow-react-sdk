@@ -2,6 +2,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { jwt, password } from './email-verification.helpers';
 import { linkApproval, linkSignIn } from '../usecases/mocks';
+import { corsHeaders, onState } from './enrollment-contract.helpers';
+import { completedData, endpoint, finish, ok, paths, setupData, showCodes } from './enrollment-runtime.helpers';
 import { installServerKeys, signedTokens } from './hosted-landing.helpers';
 import { answerTypedCodes, approvalUrl, expiresAt, fillCredentials, OTP } from './passwordless-approval.helpers';
 import { mockRoute } from './push-runtime.helpers';
@@ -53,6 +55,21 @@ test('a deep page asks for the sign-in and opens after it with no page load', as
   expect(loads()).toBe(1);
   // StrictMode mounts twice, at one address.
   expect(new Set(await page.evaluate(() => window.gateApp?.mounts))).toEqual(new Set(['/notes?id=7#a']));
+});
+
+test('a second factor set up during the sign-in opens the asked page after the recovery codes', async ({ page }) => {
+  await mockGateServer(page);
+  await oweSecondFactor(page);
+  await onState(page, (route) => route.fulfill({ headers: corsHeaders, json: { enrollment: 'direct' } }));
+  await endpoint(page, paths.begin, [ok(setupData())]);
+  await endpoint(page, paths.confirm, [ok({ ...completedData, ...tokens() })]);
+  await useGateApp(page);
+  await page.goto('/notes?id=7#a');
+  await signInWithPassword(page);
+  await showCodes(page);
+  await expect(app(page)).toHaveCount(0);
+  await finish(page);
+  await expectAppAt(page, '/notes?id=7#a');
 });
 
 test('a signed-in reload shows the app and never the sign-in', async ({ page }) => {
