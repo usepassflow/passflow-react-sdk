@@ -44,6 +44,10 @@ Needs `@passflow/core` 0.59.6 or later, which this package installs, and the sam
 - **The link copied from the members screen opens your app** when `screens` lists `invitation`, else the hosted page.
 - **Buttons and fields follow `--passflow-radius`,** and so does the card of a sign-in screen above its own 6px. The default look is the same.
 
+### A note on the hosted forgot password
+
+With a Passflow server up to v0.195.5, your own link to `/forgot-password` needs `?default_method=email_or_username` when that flow is on the hosted page. The link of our sign-in form already has it.
+
 ### A note on open invitations
 
 The members screen lists every open invitation with a Passflow server v0.195.5 or later. An older server can leave some out: it lists only the newest for each email and the newest link.

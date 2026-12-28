@@ -45,13 +45,19 @@ const HOSTED_PAGES = {
 
 /**
  * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the page's own
- * token goes along, never the rest of the query.
+ * token or method goes along, never the rest of the query.
  */
 export const openHostedPage = (passflow: Passflow, page: keyof typeof HOSTED_PAGES, redirectUrl: string): void => {
   const url = new URL(`${passflow.url.replace(/\/+$/, '')}${HOSTED_PAGES[page].path}`);
   const appId = passflow.appId ?? '';
   if (page === 'forgotPassword') {
-    url.search = new URLSearchParams({ appid: appId, redirectto: redirectUrl }).toString();
+    // The sign-in form names the method in the address. Older hosted pages show an error without it.
+    const method = new URLSearchParams(window.location.search).get('default_method');
+    url.search = new URLSearchParams({
+      appid: appId,
+      redirectto: redirectUrl,
+      ...(method && { default_method: method }),
+    }).toString();
   } else {
     const { token } = HOSTED_PAGES[page];
     const value = new URLSearchParams(unescapeAmpersands(window.location.search)).get(token) ?? '';

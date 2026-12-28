@@ -248,6 +248,7 @@ test('the links of the sign-in screen open the hosted sign-up and password reset
   await page.getByRole('link', { name: 'Forgot Password?' }).click();
   await expect(page.getByRole('heading', { name: 'Hosted page' })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/web/forgot-password');
+  expect(new URL(page.url()).searchParams.get('default_method')).toBe('email_or_username');
 
   await page.goto('/notes');
   await page.getByRole('link', { name: 'Sign Up' }).click();

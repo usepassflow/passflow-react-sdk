@@ -352,6 +352,8 @@ Define it outside a render. A component written inside one is a new form each ti
 
 **Links in emails** open the addresses set for the app in the admin panel, by default the hosted ones. To open a screen of your app, set its full address there.
 
+**An older server and a forgotten password.** The hosted page of a Passflow server up to v0.195.5 opens only when the address names the sign-in method, else it says "Invalid default method param". The link of our sign-in form names it, and the provider passes it on. A link of your own to `/forgot-password` works with those servers as `/forgot-password?default_method=email_or_username`. The hosted page for a new password works with them too.
+
 **What the hosted page needs.** It needs `https` or localhost. It does not work for an app with a client secret or for a [cookie app](#cookie-apps): those see "This service is not set up correctly. Contact its administrator." and use `screens={passflowScreens}`.
 
 **When the user gets a button.** The app goes to the hosted page by itself once for each page load. The user presses a button after a refused sign-in, after coming back without signing in, and after a session that ended in the open page. A visit to the hosted page that got no answer counts for the whole tab. An address such as `/signin` that only sends on to the hosted page is not kept in the history, so Back returns to the page before it. With a `platform` of your own, its `navigateTo` decides.
