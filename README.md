@@ -513,13 +513,13 @@ The whole sign-in experience on its own pages: sign-in, sign-up, one-time codes,
 
 ```tsx
 <PassflowProvider url="https://auth.example.com" appId="your-app-id" signInRequired={false}>
-  <PassflowFlow />
+  <PassflowFlow redirectUrl="/" />
 </PassflowProvider>
 ```
 
 | Prop | Type | Description |
 |------|------|-------------|
-| redirectUrl | string | URL to redirect after successful authentication. A full URL must be in the app's redirect URLs. Its old name, `successAuthRedirect`, still works on every component that had it; `redirectUrl` wins when both are given. |
+| redirectUrl | string | Where the browser goes after the sign-in. Set it: without it the browser goes to the app's default redirect on the server, which can be a page of the server and not your app. A full URL must be in the app's redirect URLs. Its old name, `successAuthRedirect`, still works on every component that had it; `redirectUrl` wins when both are given. |
 | federatedDisplayMode | "modal" \| "redirect" | Federated authentication display mode |
 | pathPrefix | string | Where the flow lives, such as `/auth`. Optional: worked out from the first URL |
 | routerType | "browser" \| "hash" \| "memory" | The history the flow keeps. Default `browser` |
@@ -1084,7 +1084,9 @@ When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired
 - `useTwoFactorChallenge()` also returns `suggestedMethod`, the method the server says to offer first, and `methods`, everything the challenge can be answered with, the suggestion first. After `switchMethod()` both follow the answer to the switch. `TwoFactorChallenge` lists the methods in that order.
 - For your own passkey step, `verifyPasskey({ trustDevice })` asks the browser for the challenge's passkey and verifies it. `passkeyPhase` is `idle`, `prompting` or `verifying`; `cancelled` is true when the browser gave no passkey, and nothing was sent. `offeredMethods` is what **Use another way** lists. `requestChallenge()` and `switchMethod()` resolve `{ ok: true, challenge }` or `{ ok: false, error }`.
 - The recovery-code screen also accepts a one-time code an administrator issued for the user. It has the same `XXXX-XXXX-XXXX` shape and goes in the same field. Such a code does not trust the device, and the screen says so when **Trust this device** is offered.
-- A user who must set up an authenticator app at sign-in types one code. It confirms the setup and finishes the sign-in; the recovery codes show in between, and the user is signed in after **Continue**. On the hosted page the user should leave the codes within the time of the sign-in (ten minutes from its start when an app started it, else two minutes): after it the setup is saved and the user signs in again. An older server does not finish the sign-in with that code: the screen then sends it once more, and asks for a new one when it is no longer valid.
+- A user who must set up an authenticator app at sign-in types one code. It confirms the setup and finishes the sign-in: the recovery codes show, and **Continue** goes on. An older server cannot finish the sign-in with that code and always asks for a second one after the recovery codes.
+- On the hosted page the session exists already while the recovery codes show, so a user who leaves or reloads the page there is signed in. In your app nobody is signed in before **Continue**: a user who leaves the codes has saved the setup and signs in again.
+- When an app started the sign-in on your project's own login page, the user has two minutes to save the recovery codes. After that the setup is saved and the user signs in again.
 - A setup link an administrator sent to replace a lost authenticator opens on **Set Up a New Authenticator**, also for a user who is signed in and already has one. Pressing **Get Started** uses the link and replaces the old authenticator: from then on only the new one works.
 - Inside a `PassflowProvider` whose app settings are loaded, the two-factor setup and sign-in screens show the app's logo, apply its custom CSS and follow its powered-by setting. They do not load the settings themselves.
 
