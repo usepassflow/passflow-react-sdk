@@ -61,6 +61,18 @@ describe('without a tenantId', () => {
   });
 });
 
+it('follows a change of the tenants in the open page', async () => {
+  memberOf(tenantId);
+  const { rerender } = render(<TenantMembers />);
+  await screen.findByText('Grace Hopper');
+  memberOf('tenant-2');
+  rerender(<TenantMembers title='Members' />);
+  await vi.waitFor(() => expect(getTenantDetails).toHaveBeenLastCalledWith('tenant-2'));
+  memberOf(tenantId, 'tenant-2');
+  rerender(<TenantMembers />);
+  nothing();
+});
+
 it('the prop wins over the tenant of the user', async () => {
   memberOf('tenant-2');
   render(<TenantMembers tenantId={tenantId} />);

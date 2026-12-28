@@ -20,8 +20,8 @@ export type TenantMembersProps = {
   title?: string;
   /**
    * The address of your app's invitation page: in full with its `https://`, or a path of this origin such as
-   * `/invitation`. An address that cannot be read is logged, and the link is the server's. A copied link opens it with `invite_token` in the query, or in the
-   * query inside the hash when the address has a hash route (`#/invitation`).
+   * `/invitation`. An address that cannot be read is logged, and the link is the server's. A copied link opens it with
+   * `invite_token` in the query, or in the query inside the hash when the address has a hash route (`#/invitation`).
    * Defaults to the invitation screen in the provider's `screens`, else to the link the server gives.
    */
   invitationUrl?: string;
@@ -41,9 +41,10 @@ const Members: FC<CardProps & { tenantId: string; userId: string | undefined }> 
   const { gate } = useContext(NavigationContext);
   const [copyResult, setCopyResult] = useState<TenantMembersScreenInput['copyResult']>(null);
   const [hasRead, setHasRead] = useState(false);
-  if (!hasRead && members.phase.kind !== 'loading') setHasRead(true);
-  // Only the first answer tells whether this user may manage the members: a card shown before it could flash.
-  if (!framed && (!hasRead || members.phase.kind === 'refused')) return null;
+  // Only an answer tells whether this user may manage the members: a card shown before it could flash.
+  const isRefused = members.phase.kind === 'refused';
+  if (!hasRead && !isRefused && members.phase.kind !== 'loading') setHasRead(true);
+  if (!framed && (!hasRead || isRefused)) return null;
 
   return (
     <TenantMembersView
@@ -69,7 +70,11 @@ const Card: FC<CardProps> = ({ tenantId: given, title = tenantMembersTitle, invi
   if (userId && !hadUser) setHadUser(true);
   const isUnknownTenant = Boolean(userId) && !tenantId;
   useEffect(() => {
-    if (isUnknownTenant) console.error('TenantMembers: this user has no tenant or several. Pass the one to show as tenantId.');
+    if (isUnknownTenant) {
+      console.error(
+        'TenantMembers: the sign-in names no tenant, or several. Pass the one to show as tenantId. A sign-in without the tenant scopes, or a hosted session, names none.',
+      );
+    }
   }, [isUnknownTenant]);
 
   // Signed out: nothing of that user stays, and the server is not asked for nobody.

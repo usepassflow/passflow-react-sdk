@@ -40,8 +40,8 @@ export type UseTenantMembersResult = {
   /** The tenant with its groups, members and roles, as the server sent it; null until it is read, and once refused. */
   tenant: PassflowTenantResponse | null;
   /**
-   * The open invitations, at most 100. Of several for one email, and of several without an email, the server sends only
-   * the newest; the older ones work until they expire.
+   * The open invitations, at most 100. A server before v0.195.5 leaves some out: of several for one email, and of several
+   * without an email, it sends only the newest. The older ones work until they expire.
    */
   invitations: Invitation[];
   /** The server has more to list than `invitations`. */
