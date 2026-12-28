@@ -297,6 +297,30 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
         });
       }
 
+      // Core finishes the sign-in before it shows the codes, so what fails there comes first.
+      for (const [name, session] of [
+        ['a code that cannot be exchanged', { code: 'one-time' }],
+        ['a cookie answer with no cookies', { token_delivery: 'cookie', cookies: [], id_token: authTokens().id_token }],
+      ] as const) {
+        it(`${name}: the codes of the saved setup show, and Continue asks for a new sign-in`, async () => {
+          const page = await atCodeStep(completed(session));
+          await page.confirm();
+          await page.expectCodes();
+          await page.finish();
+          expect(page.screen()).toEqual({ kind: 'ended', message: savedMessage });
+          expect(page.result.current.isSignedIn).toBe(false);
+          expect(page.seen).toEqual({ signIns: 0, finished: 0 });
+          expect(page.sent('/auth/2fa/setup/confirm')).toHaveLength(1);
+          expect(page.sent('/auth/2fa/verify')).toEqual([]);
+        });
+      }
+
+      it('a saved setup with no codes whose sign-in fails asks for a new sign-in at once', async () => {
+        const page = await atCodeStep(completed({ code: 'one-time', recovery_codes: null }));
+        await page.confirm();
+        await waitFor(() => expect(page.screen()).toEqual({ kind: 'ended', message: savedMessage }));
+      });
+
       it('an answer with no codes that leaves the sign-in pending is verified with the same code', async () => {
         const page = await atCodeStep(completed({ enabled: false, recovery_codes: null, login_completed: undefined }));
         page.http.endpoints.set('/auth/2fa/verify', { data: authTokens() });

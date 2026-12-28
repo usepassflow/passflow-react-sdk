@@ -2,6 +2,18 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- **Since 0.70.0, a password reset or an invitation that ends on the path in `redirectUrl` moves there in the app** also with `routerType="hash"` or `"memory"`, and with a `location` your app passes to `PassflowFlow`. A sign-in with a password always ended this way. Before, the page was loaded in full. The notes of 0.70.0 did not say so. With a full address in `redirectUrl` these flows still load the page.
+- **README: a guarded page opened from the recovery codes in a cookie app.** By Back or a link, the user can end on your home page, signed in, and not on the guarded page. After **Continue** the asked page opens.
+
+### Fixed
+
+- **The recovery codes show also when the sign-in fails after the setup is saved,** such as on a lost connection. **Continue** then says "Your setup is saved. Sign in again." Before, the user saw an error at the code field and never got the codes.
+- **`VerifyChallengeOTP` takes `shouldAutoFocus` as an optional prop, default `true`,** as the README says.
+
 ## [0.70.0] - 2026-12-29
 
 Needs `@passflow/core` 0.60.0 or later. One code at the setup needs a server that finishes the sign-in with it; an older one always asks for a second code, as before.
