@@ -252,6 +252,20 @@ for (const router of ['react-router', 'tanstack'] as const) {
     expect(starts).toHaveLength(0);
     expect(await askedPage(page)).toBeNull();
   });
+
+  for (const link of ['Sign-in page', 'Private']) {
+    test(`after a sign-out, the ${router} link "${link}" starts the hosted sign-in at once`, async ({ page }) => {
+      const starts = await install(page, {}, { signInRequired: false, screens: {} });
+      await useAppRouter(page, router);
+      await signedIn(page);
+      await page.goto('/notes');
+      await loginButton(page).click();
+      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+      await page.getByRole('link', { name: link }).click();
+      await expect(hostedPage(page)).toBeVisible();
+      expect(starts).toHaveLength(1);
+    });
+  }
 }
 
 test('the links of the sign-in screen open the hosted sign-up and password reset', async ({ page }) => {

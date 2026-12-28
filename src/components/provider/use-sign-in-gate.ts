@@ -22,6 +22,8 @@ type GateMemory = {
   hasSignedOut: boolean;
   /** A session ended, for any reason, and nobody signed in since. */
   hasEnded: boolean;
+  /** The user has clicked something since, so a move is theirs and not a part of the sign-out. */
+  hasClickedSince: boolean;
 };
 
 export type SignInGateState = {
@@ -117,7 +119,13 @@ export const useSignInGate = ({
   redirectUrl = '/',
   relyingPartyId,
 }: SignInGateOptions): SignInGateState | undefined => {
-  const memory = useRef<GateMemory>({ signedInAt: null, asksAgain: false, hasSignedOut: false, hasEnded: false });
+  const memory = useRef<GateMemory>({
+    signedInAt: null,
+    asksAgain: false,
+    hasSignedOut: false,
+    hasEnded: false,
+    hasClickedSince: false,
+  });
   const hasStarted = useRef(false);
   const [, render] = useReducer((count: number) => count + 1, 0);
   const { history, address, href } = arrival;
@@ -133,6 +141,7 @@ export const useSignInGate = ({
             asksAgain: false,
             hasSignedOut: false,
             hasEnded: false,
+            hasClickedSince: false,
           };
         } else if (eventType !== PassflowEvent.TokenCacheExpired || !passflow.isAuthenticated()) {
           // An access token that ran out ends only a session that cannot refresh.
@@ -145,6 +154,7 @@ export const useSignInGate = ({
             asksAgain: false,
             hasSignedOut: isOver || memory.current.hasSignedOut,
             hasEnded: true,
+            hasClickedSince: false,
           };
         }
         render();
@@ -156,7 +166,14 @@ export const useSignInGate = ({
       PassflowEvent.SessionExpired,
       PassflowEvent.TokenCacheExpired,
     ]);
-    return () => passflow.unsubscribe(subscriber);
+    const onClick = () => {
+      memory.current.hasClickedSince = memory.current.hasEnded;
+    };
+    window.addEventListener('click', onClick, true);
+    return () => {
+      passflow.unsubscribe(subscriber);
+      window.removeEventListener('click', onClick, true);
+    };
   }, [isOn, passflow, history]);
 
   /** Remembers the page the app left for the sign-in. Set below: it needs the current screens. */
