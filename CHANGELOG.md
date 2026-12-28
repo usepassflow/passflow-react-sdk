@@ -14,6 +14,7 @@ Needs `@passflow/core` 0.60.0 or later. One code at the setup needs a server tha
 ### Fixed
 
 - **A path in `redirectUrl` works for every sign-in of `PassflowFlow` and of the single forms.** `redirectUrl="/"` went to the server as `/` for an emailed code or link, a sign-up and a password reset, and the server takes only full addresses. Now the server gets the full address, such as `https://app.example.com/`, which must be one of the app's redirect URLs. In `PassflowFlow` the user still moves to the path with no page load. The `redirectUrl` of `LoginButton` and `startHostedSignIn()` can be a path too. A full address and the scheme of a native app are sent as they are.
+- **`VerifyChallengeOTP` without `numInputs` takes a code of six digits,** as the README says. Before, a typed code was not sent.
 
 ## [0.69.0] - 2026-12-29
 
