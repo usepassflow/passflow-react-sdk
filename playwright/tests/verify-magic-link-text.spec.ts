@@ -16,9 +16,9 @@ test.describe('magic link sent screen', () => {
       'http://localhost:5173/web/verify-challenge-magic-link?email=jack%40example.com&challenge_type=magic_link&type=passwordless',
     );
 
-    const text = page.locator('.passflow-verify-challenge-magic-link-text');
+    const text = page.getByRole('status');
     await expect(text).toBeVisible();
     await expect(text).not.toContainText('registration');
-    await expect(text).toHaveText('We sent a link to email address jack@example.com. Open the link to continue.');
+    await expect(text).toHaveText('We sent a link to jack@example.com. Open it to continue.');
   });
 });

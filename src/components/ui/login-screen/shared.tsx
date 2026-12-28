@@ -18,6 +18,8 @@ import './login-screen.css';
  *
  * `standing` keeps the empty status of an `info` alert in the page. Some screen readers announce only a text that
  * arrives in a status they already know.
+ *
+ * `detail` is a second line of an error, read out with it.
  */
 export const LoginAlert: FC<{
   message?: string | null;
@@ -26,8 +28,9 @@ export const LoginAlert: FC<{
   layout?: 'inline' | 'banner';
   align?: 'center' | 'start';
   standing?: boolean;
+  detail?: string;
   testId?: string;
-}> = ({ message, id, tone = 'error', layout = 'inline', align = 'center', standing = false, testId }) => {
+}> = ({ message, id, tone = 'error', layout = 'inline', align = 'center', standing = false, detail, testId }) => {
   if (!message && !(standing && tone === 'info')) return null;
 
   if (tone === 'info') {
@@ -43,18 +46,26 @@ export const LoginAlert: FC<{
     );
   }
 
-  return (
+  const error = (
     <div
       id={id}
       className={cn('passflow-form-error', {
         'passflow-form-error--banner': layout === 'banner',
         'passflow-form-error--start': align === 'start',
       })}
-      role='alert'
+      role={detail ? undefined : 'alert'}
       data-testid={testId}
     >
       <Icon size='small' id='warning' type='general' className='icon-warning' decorative matchTextColor={layout === 'banner'} />
       <span className='passflow-form-error-text'>{message}</span>
+    </div>
+  );
+  if (!detail) return error;
+
+  return (
+    <div className='passflow-login-screen-alert' role='alert'>
+      {error}
+      <p className='passflow-login-screen-hint'>{detail}</p>
     </div>
   );
 };

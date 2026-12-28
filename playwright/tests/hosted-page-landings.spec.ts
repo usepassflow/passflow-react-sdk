@@ -27,8 +27,8 @@ async function expectClean(page: Page) {
 }
 
 async function expectFactorFinished(page: Page) {
-  await expect(page.getByText("You're signed in", { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Two-Factor Authentication', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "You're signed in", exact: true })).toBeVisible();
+  await expect(page.getByText('You can close this page.', { exact: true })).toBeVisible();
   await expect(page).toHaveURL((url) => url.pathname === mount + '/two-factor-verify');
 }
 

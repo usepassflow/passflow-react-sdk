@@ -2,6 +2,26 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.67.3] - 2026-12-28
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Fixed
+
+- **Every screen sits in the centre of the window.** Before, the "Powered by Passflow" line pushed the logo and the card about 26 pixels up. A screen taller than the window still starts at its top.
+- **The error that ends a sign-in looks like every other error:** a title, the message in a card and a full-width button. Before, the whole message was a large red title over a small button. The title is now "Something went wrong", or the screen's own title. A screen reader reads the whole message.
+- **"Check your email", after a password reset link or a sign-in link, shows its message in a card with a full-width button.** The message is one short text: "We sent a link to ada@example.com. Open it to reset your password."
+- **A sign-in with a second factor that has no address to go to ends on "You're signed in", like every other sign-in,** on the hosted login and in your app. Before, the title stayed "Two-Factor Authentication".
+- **The sign-in approvals and bank-lock cards have more space between their texts, fields and buttons.**
+- **On the device approval, the line "Signed in as" has no focus ring.** It is a text, not a button.
+
+### If you have your own CSS for the sign-in screens
+
+- `justify-content` on `.passflow-form-main-wrapper` no longer moves the screen up or down while the "Powered by Passflow" line shows. To put the screen at the top, use `.passflow-form-spacer { display: none }`.
+- `align-self` on `.passflow-branding` now places the line inside a new element, `.passflow-form-footer`. To centre the line, use `.passflow-form-footer { justify-content: center }`. `display: none` on `.passflow-branding` works as before.
+
+These classes are gone: `passflow-error-container` and the classes that start with it, `passflow-button-go-back-error`, `passflow-button-resend-reset-password`, `passflow-button-resend-magic-link`, and the classes that start with `passflow-forgot-password-success` or `passflow-verify-challenge-magic-link`.
+
 ## [0.67.2] - 2026-12-28
 
 Needs the same `@passflow/core` and server as 0.65.0.

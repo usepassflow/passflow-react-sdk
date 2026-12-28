@@ -42,9 +42,9 @@ export const LoginStatus: FC<LoginStatusState> = ({
             <p className='passflow-login-screen-text passflow-login-screen-centered-text'>{message}</p>
           </div>
         ) : (
-          <LoginAlert message={message} />
+          <LoginAlert message={message} detail={detail} />
         )}
-        {detail ? <p className='passflow-login-screen-hint'>{detail}</p> : null}
+        {detail && tone !== 'error' ? <p className='passflow-login-screen-hint'>{detail}</p> : null}
         <LoginAlert message={error} />
       </div>
       {primaryAction || canRetry || secondaryAction ? (

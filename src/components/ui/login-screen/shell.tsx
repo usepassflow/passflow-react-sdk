@@ -33,7 +33,7 @@ export const LoginScreenShell: FC<LoginScreenShellProps> = ({
   customLogoAlt = logoAlt(),
   removeBranding = false,
 }) => (
-  <div id='passflow-wrapper' className='passflow-wrapper'>
+  <div id='passflow-wrapper' className={cn('passflow-wrapper', { 'passflow-wrapper--branded': !removeBranding })}>
     {/*
      * The app's custom CSS (login theme `custom_css`), rendered inline as the
      * last layer so it overrides the kit's styles. Only when there is some.
@@ -43,6 +43,8 @@ export const LoginScreenShell: FC<LoginScreenShellProps> = ({
         {customCss}
       </style>
     ) : null}
+    {/* As much space as the footer takes, so the branding line does not push the content off the window's centre. */}
+    {!removeBranding ? <div className='passflow-form-spacer' aria-hidden='true' /> : null}
     <main className={cn('passflow-form-main-wrapper', className)}>
       <div className='passflow-form-main-container'>
         {customLogo ? (
@@ -69,10 +71,12 @@ export const LoginScreenShell: FC<LoginScreenShellProps> = ({
       {children}
     </main>
     {!removeBranding ? (
-      <footer className='passflow-branding'>
-        <p className='passflow-branding-text'>
-          Powered by <span className='passflow-branding-text-secondary passflow-secondary-font'>Passflow</span>
-        </p>
+      <footer className='passflow-form-footer'>
+        <div className='passflow-branding'>
+          <p className='passflow-branding-text'>
+            Powered by <span className='passflow-branding-text-secondary passflow-secondary-font'>Passflow</span>
+          </p>
+        </div>
       </footer>
     ) : null}
   </div>

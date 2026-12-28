@@ -169,24 +169,66 @@ test.describe('LoginScreen Storybook catalog', () => {
     }
   }
 
-  test('preserves the original general-error composition', async ({ page }) => {
+  test('a general error is a title over the card of every other error', async ({ page }) => {
     await openStory(page, 'components-loginscreen--general-error');
 
-    const error = page.locator('.passflow-error-container');
-    const message = page.locator('.passflow-error-container-text');
-    const action = page.getByRole('button', { name: 'Go back' });
+    const logo = page.locator('.passflow-form-main-container .passflow-icon');
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveAttribute('alt', '');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Something went wrong']);
+    const card = page.locator('.passflow-form-container');
+    await expect(card.getByRole('alert')).toHaveText('Network ErrorGo back to start again.');
+    await expect(page.getByRole('button', { name: 'Go back' })).toHaveCSS('width', '336px');
+  });
 
-    const decorativeLogo = page.locator('.passflow-form-main-container .passflow-icon');
-    await expect(decorativeLogo).toBeVisible();
-    await expect(decorativeLogo).toHaveAttribute('alt', '');
-    await expect(error).toHaveCSS('gap', '32px');
-    await expect(error).toHaveCSS('margin-top', '-8px');
-    await expect(page.getByRole('heading', { level: 1, name: 'Network Error' })).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText('Go back to start again.');
-    await expect(message).toHaveCSS('font-size', '24px');
-    await expect(message).toHaveCSS('color', 'rgb(180, 35, 24)');
-    await expect(action).toHaveClass(/passflow-button-go-back-error/);
-    await expect(action).toHaveCSS('width', '196px');
+  /** The space above the logo and under the last thing of the screen, without the branding line. */
+  const spaceAround = (page: Page) =>
+    page.locator('main').evaluate((main) => {
+      const parts = Array.from(main.children, (part) => part.getBoundingClientRect());
+      return {
+        above: Math.min(...parts.map(({ top }) => top)) + window.scrollY,
+        under: window.innerHeight - Math.max(...parts.map(({ bottom }) => bottom)) - window.scrollY,
+        left: Math.min(...parts.map(({ left }) => left)),
+        right: document.documentElement.clientWidth - Math.max(...parts.map(({ right }) => right)),
+      };
+    });
+
+  for (const story of ['general-error', 'create-account', 'invitation-signed-in']) {
+    for (const viewport of [
+      { width: 1280, height: 1100 },
+      { width: 390, height: 1100 },
+    ]) {
+      test(`the screen sits in the centre of the window: ${story}, ${viewport.width} wide`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await openStory(page, `components-loginscreen--${story}`);
+
+        await expect(page.getByText('Powered by Passflow')).toBeVisible();
+        const { above, under, left, right } = await spaceAround(page);
+        expect(Math.abs(above - under), 'above and under').toBeLessThanOrEqual(1);
+        expect(Math.abs(left - right), 'left and right').toBeLessThanOrEqual(1);
+      });
+    }
+  }
+
+  test("an app's own ::before on the wrapper leaves the screen in the centre", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openStory(page, 'components-loginscreen--general-error');
+    await page.addStyleTag({ content: '.passflow-wrapper::before { content: ""; position: absolute; inset: 0; }' });
+
+    const { above, under } = await spaceAround(page);
+    expect(Math.abs(above - under)).toBeLessThanOrEqual(1);
+  });
+
+  test('a screen taller than the window starts at its top, and the branding line stays under it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 400 });
+    await openStory(page, 'components-loginscreen--create-account');
+
+    const main = await page.locator('main').boundingBox();
+    const branding = await page.locator('.passflow-branding').boundingBox();
+    if (!main || !branding) throw new Error('expected the screen to be drawn');
+    expect(main.height).toBeGreaterThan(400);
+    expect(main.y).toBe(0);
+    expect(branding.y).toBeGreaterThanOrEqual(main.y + main.height);
   });
 
   test('preserves wide custom-logo proportions', async ({ page }) => {

@@ -508,10 +508,7 @@ body {
 .passflow-button-signup,
 .passflow-button-passwordless,
 .passflow-button-send-reset-password,
-.passflow-button-resend-reset-password,
-.passflow-button-resend-magic-link,
-.passflow-button-reset-password,
-.passflow-button-go-back-error {
+.passflow-button-reset-password {
   margin: 0 auto;
   font-size: var(--passflow-body-2);
   line-height: 18px;
@@ -556,28 +553,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 24px;
-}
-
-.passflow-button-resend-reset-password,
-.passflow-button-resend-magic-link {
-  max-width: 196px;
-  font-weight: var(--passflow-medium);
-}
-
-.passflow-button-go-back-error {
-  width: 196px;
-  max-width: 100%;
-  font-weight: var(--passflow-medium);
-}
-
-.passflow-button-resend-magic-link:hover {
-  background-color: var(--passflow-grey-four);
-}
-
-@supports (color: light-dark(black, white)) {
-  .passflow-button-resend-magic-link:hover {
-    background-color: light-dark(var(--passflow-grey-four), color-mix(in srgb, var(--passflow-text-color) 10%, transparent));
-  }
 }
 
 .passflow-button-timer {
@@ -1494,62 +1469,6 @@ body {
   text-align: center;
   width: 100%;
   display: block;
-}
-
-/* FORGOT PASSWORD SUCCESS */
-.passflow-forgot-password-success-wrapper {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.passflow-forgot-password-success-container {
-  width: 100%;
-  max-width: 336px;
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-  margin-top: -8px;
-}
-
-.passflow-forgot-password-success-text {
-  font-size: var(--passflow-body-2);
-  font-weight: var(--passflow-medium);
-  color: var(--passflow-secondary-text-color);
-  text-align: center;
-}
-
-.passflow-forgot-password-success-text--strong {
-  font-weight: var(--passflow-bold);
-}
-
-/* VERIFY CHALLENGE MAGIC LINK */
-.passflow-verify-challenge-magic-link-wrapper {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  margin: 0 auto;
-}
-
-.passflow-verify-challenge-magic-link-container {
-  width: 100%;
-  max-width: 336px;
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-  margin-top: -24px;
-}
-
-.passflow-verify-challenge-magic-link-text {
-  font-size: var(--passflow-body-2);
-  font-weight: var(--passflow-medium);
-  color: var(--passflow-secondary-text-color);
-  text-align: center;
-}
-
-.passflow-verify-challenge-magic-link-text--strong {
-  font-weight: var(--passflow-bold);
 }
 
 /* RESET PASSWORD */

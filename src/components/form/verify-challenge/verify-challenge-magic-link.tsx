@@ -2,7 +2,7 @@
 import type { PassflowPasswordlessResponse, PassflowPasswordlessSignInPayload } from '@passflow/core';
 import { type FC, useEffect, useMemo, useRef, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
-import { AntiBotCheck, Button, LoginScreen } from '@/components/ui';
+import { LoginScreen } from '@/components/ui';
 import { routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAntiBot, useAppSettings, usePassflow, useSignIn, useSignInEnding } from '@/hooks';
@@ -10,7 +10,6 @@ import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { reloadWhenRequestIsOver, useReloadWhenRequestIsOver } from '@/hooks/use-reload-when-request-is-over';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
-import { Wrapper } from '../wrapper';
 import '@/styles/index.css';
 import {
   invitationErrorMessageFrom,
@@ -22,11 +21,6 @@ import {
   signInSearch,
   useUrlParams,
 } from '@/utils';
-
-const challengeTypeFullString = {
-  email: 'email address',
-  phone: 'phone number',
-};
 
 const WAIT_FAILURE_MESSAGES = {
   denied: passwordlessWaitDeniedMessage,
@@ -72,35 +66,26 @@ const MagicLinkSent: FC = () => {
   const { fetch: refetch } = useSignIn();
   // The resend is a passwordless start, which the server can ask a human check for.
   const antiBot = useAntiBot(appSettings);
-  const { identity, identityValue, type, resendPayload } = useResendPayload();
+  const { identityValue, type, resendPayload } = useResendPayload();
 
   const onClickResendHandler = async () => {
     await refetch(resendPayload, type);
   };
 
   return (
-    <Wrapper title='Check your email' className='passflow-verify-challenge-magic-link-wrapper' {...chrome}>
-      <div className='passflow-verify-challenge-magic-link-container'>
-        <p className='passflow-verify-challenge-magic-link-text'>
-          We sent a link to {challengeTypeFullString[identity as keyof typeof challengeTypeFullString]}{' '}
-          {identityValue && <strong className='passflow-verify-challenge-magic-link-text--strong'>{identityValue}</strong>}.
-          Open the link to continue.
-        </p>
-        {type === 'passwordless' && (
-          <Button
-            size='big'
-            variant='secondary'
-            type='button'
-            className='passflow-button-resend-magic-link'
-            // eslint-disable-next-line @typescript-eslint/no-misused-promises
-            onClick={onClickResendHandler}
-          >
-            Resend email
-          </Button>
-        )}
-        {antiBot ? <AntiBotCheck {...antiBot} /> : null}
-      </div>
-    </Wrapper>
+    <LoginScreen
+      chrome={{ ...chrome, title: 'Check your email' }}
+      state={{
+        kind: 'status',
+        tone: 'info',
+        message: identityValue
+          ? `We sent a link to ${identityValue}. Open it to continue.`
+          : 'Open the link we sent you to continue.',
+        primaryAction:
+          type === 'passwordless' ? { label: 'Resend email', onClick: () => void onClickResendHandler() } : undefined,
+      }}
+      antiBot={antiBot}
+    />
   );
 };
 

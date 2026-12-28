@@ -2208,7 +2208,7 @@ export const StatusInvitationRefused: Story = {
   },
 };
 
-/** A finished sign-in with nowhere to send the user. */
+/** The second factor is accepted, and the page works out where the user goes. */
 export const StatusSignedIn: Story = {
   args: enrollmentScreen({ kind: 'finished' }),
 };

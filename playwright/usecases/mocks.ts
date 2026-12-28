@@ -32,6 +32,10 @@ export type Derived = Partial<
   >
 >;
 
+/** A page that is not Passflow's, such as the sign-in page of a provider, in the centre of the window. */
+export const standInPage = (body: string) =>
+  `<body style="display:grid;place-content:center;min-height:100vh;margin:0;text-align:center;font-family:sans-serif">${body}</body>`;
+
 /**
  * The one owner of /app/settings. Call it last in mocks(): Playwright tries the newest matching route first, so a
  * helper's own /app/settings route registered before it never answers. Of config.app it serves only the fields the
@@ -159,7 +163,7 @@ export async function federatedStart(page: Page, options: FederatedStartOptions)
       callback.hash = fragment.toString();
       await route.fulfill({
         contentType: 'text/html',
-        body: `<h1>${provider} sign-in (simulated)</h1><a href="${escapeAttribute(callback.href)}">Continue</a>`,
+        body: standInPage(`<h1>${provider} sign-in (simulated)</h1><a href="${escapeAttribute(callback.href)}">Continue</a>`),
       });
     },
   );

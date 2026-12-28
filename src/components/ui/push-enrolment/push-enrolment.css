@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--passflow-spacing-3);
+  gap: var(--passflow-spacing-4);
   width: 100%;
   padding: var(--passflow-spacing-4);
   border-radius: var(--passflow-radius);

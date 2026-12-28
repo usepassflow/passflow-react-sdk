@@ -68,7 +68,6 @@ describe('getConsentLoginScreenProps', () => {
       }),
     );
 
-    expect(screen?.chrome.title).toBe('Consent request unavailable');
     expect(screen?.state).toMatchObject({
       kind: 'general-error',
       message: 'Consent request unavailable',
@@ -84,7 +83,7 @@ describe('getConsentLoginScreenProps', () => {
   it('falls back to generic copy when an invalid link carries no error', () => {
     const screen = getConsentLoginScreenProps(consent({ status: 'invalid', info: null }));
 
-    expect(screen?.chrome.title).toBe('Consent request unavailable');
+    expect(screen?.state).toMatchObject({ kind: 'general-error', message: 'Consent request unavailable' });
   });
 
   it('maps a recorded decision to a success status naming the app', () => {
