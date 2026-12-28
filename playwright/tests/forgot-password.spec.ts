@@ -62,6 +62,20 @@ test.describe('forgot password after a forced password change', () => {
   });
 });
 
+test('forgot password announces a refused request', async ({ page }) => {
+  await page.route('**/auth/password/reset', (route) =>
+    route.fulfill({
+      status: 500,
+      headers: corsHeaders,
+      json: { error: { id: 'api.internal_server_error', message: 'Internal server error.', status: 500, location: '', time: '' } },
+    }),
+  );
+  await openForgotPassword(page, { default_method: 'email_or_username', email: 'jack@example.com' });
+  await sendButton(page).click();
+
+  await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again later.');
+});
+
 test.describe('forgot password identifier', () => {
   test('is named by its label', async ({ page }) => {
     await openForgotPassword(page, { default_method: 'email_or_username' });
