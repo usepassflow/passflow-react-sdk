@@ -12,7 +12,9 @@ import {
   gateAppId,
   loginButton,
   mockGateServer,
+  oweSecondFactor,
   signedIn,
+  signInWithPassword,
   useGateApp,
 } from './sign-in-gate.helpers';
 
@@ -189,6 +191,32 @@ test('the button works again on a page the browser restores', async ({ page }) =
   await expect(button).toBeDisabled();
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
   await expect(button).toBeEnabled();
+});
+
+test('a password and its second factor stay in an app where every other flow is hosted', async ({ page }) => {
+  const starts = await install(page, {}, { screens: { signIn: 'ours' } });
+  await oweSecondFactor(page);
+  await page.goto('/notes');
+  await signInWithPassword(page);
+  await expect(page).toHaveURL(`${appOrigin}/two-factor-verify`);
+  await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially('123456');
+  await expectAppAt(page, '/notes');
+  expect(starts).toHaveLength(0);
+});
+
+test('the links of the sign-in screen open the hosted sign-up and password reset', async ({ page }) => {
+  const starts = await install(page, {}, { screens: { signIn: 'ours' } });
+  await page.route(`${api}/web/**`, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Hosted page</h1>' }));
+  await page.goto('/notes');
+  await page.getByRole('link', { name: 'Forgot Password?' }).click();
+  await expect(page.getByRole('heading', { name: 'Hosted page' })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/web/forgot-password');
+
+  await page.goto('/notes');
+  await page.getByRole('link', { name: 'Sign Up' }).click();
+  await expect(hostedPage(page)).toBeVisible();
+  expect(starts).toHaveLength(1);
+  expect(starts[0]?.searchParams.get('prompt')).toBe('create');
 });
 
 for (const [name, link, forwarded] of [

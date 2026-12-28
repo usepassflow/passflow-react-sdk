@@ -120,13 +120,28 @@ describe('SignInForm email shared by accounts and unconfirmed', () => {
     });
   }
 
-  it("shows the server's message and sends no link when the app does not offer email link", async () => {
+  it('names Forgot password and sends no link when the app does not offer email link', async () => {
     authStrategies = [emailPassword];
     const { container } = render(<SignInForm />);
 
     await signInWithPassword(container);
 
+    const message = 'More than one account uses this email address. Choose Forgot password to confirm it is yours.';
+    expect(await until(() => screen.queryByText(message))).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Forgot Password?' })).toBeInTheDocument();
+    expect(screen.queryByText(serverMessage)).toBeNull();
+    expect(passflow.passwordlessSignIn).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's message when the app offers neither an email link nor a password reset", async () => {
+    authStrategies = [emailPassword];
+    const { container } = render(<SignInForm forgotPasswordPath={null} />);
+
+    await signInWithPassword(container);
+
     expect(await until(() => screen.queryByText(serverMessage))).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Forgot Password?' })).toBeNull();
     expect(screen.queryByText(fixedCopy)).toBeNull();
     expect(passflow.passwordlessSignIn).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();

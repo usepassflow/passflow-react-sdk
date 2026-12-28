@@ -159,6 +159,10 @@ export const useSignInGate = ({
     const rememberPage = () => {
       if (!matchAddress(history.read().pathname, screens)) rememberReturnPath();
     };
+    const goToSignIn = () => {
+      rememberPage();
+      navigate({ to: signInPath });
+    };
     // An error on any other page is the app's own.
     const cameBack = landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, ''));
     return {
@@ -180,14 +184,14 @@ export const useSignInGate = ({
         ? undefined
         : () => {
             signInAgain();
-            rememberPage();
-            navigate({ to: signInPath });
+            goToSignIn();
           },
       context: {
         pathPrefix,
         redirectUrl: homeAddress,
         takeAskedPage: takeReturnPath,
         signInAgain,
+        goToSignIn: isSignInHosted ? undefined : goToSignIn,
         startHosted: isSignInHosted
           ? () => {
               rememberPage();

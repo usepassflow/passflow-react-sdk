@@ -408,6 +408,29 @@ test('signInRequired={false} with no screens shows the app to everybody and leav
   expect(await askedPage(page)).toBeNull();
 });
 
+test("the app's own sign-in button opens the listed screen and returns to the page", async ({ page }) => {
+  await mockGateServer(page);
+  await useGateApp(page, { signInRequired: false });
+  await page.goto('/notes?id=7#a');
+  await expectAppAt(page, '/notes?id=7#a');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(`${appOrigin}/signin`);
+  await signInWithPassword(page);
+  await expectAppAt(page, '/notes?id=7#a');
+  await expect(loginButton(page)).toBeVisible();
+});
+
+test('a disabled flow has no link and no screen', async ({ page }) => {
+  await mockGateServer(page);
+  await useGateApp(page, { screens: { signIn: 'ours', signUp: 'disabled', forgotPassword: 'disabled' } });
+  await page.goto('/notes');
+  await expect(signInForm(page)).toBeVisible();
+  await expect(page.getByRole('link')).toHaveCount(0);
+  await page.goto('/signup');
+  await expect(page).toHaveURL(`${appOrigin}/signin`);
+  await expect(signInForm(page)).toBeVisible();
+});
+
 test('the step-up dialog opens over the app and keeps the page', async ({ page }) => {
   await mockGateServer(page);
   await useGateApp(page);

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { MouseEvent, ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/context/auth-context';
+import { NavigationContext, type NavigationContextType } from '@/context/navigation-context';
 import { initialState, PassflowContext, type PassflowContextType } from '@/context/passflow-context';
 import { setupErrorMessage, signOutFailedMessage } from '@/utils/auth-error';
 import { LoginButton } from '..';
@@ -78,6 +79,39 @@ const renderWith = (session: Session, ui: ReactElement) => {
 const click = async (name: string) => {
   await act(async () => fireEvent.click(screen.getByRole('button', { name })));
 };
+
+describe('LoginButton in an app that lists its own sign-in screen', () => {
+  const renderInApp = (session: Session, ui: ReactElement) => {
+    const goToSignIn = vi.fn();
+    const navigation = { gate: { goToSignIn } } as unknown as NavigationContextType;
+    renderWith(session, <NavigationContext.Provider value={navigation}>{ui}</NavigationContext.Provider>);
+    return goToSignIn;
+  };
+
+  it('signed out, a click opens that screen', async () => {
+    const session = createSession(false);
+    const goToSignIn = renderInApp(session, <LoginButton />);
+    await click('Sign in');
+    expect(goToSignIn).toHaveBeenCalledTimes(1);
+    expect(session.passflow.authRedirect).not.toHaveBeenCalled();
+  });
+
+  it('options of the hosted request still start the hosted sign-in', async () => {
+    const session = createSession(false);
+    const goToSignIn = renderInApp(session, <LoginButton authRedirectOptions={{ prompt: 'create' }} />);
+    await click('Sign in');
+    expect(goToSignIn).not.toHaveBeenCalled();
+    expect(session.passflow.authRedirect).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'create' }));
+  });
+
+  it('signed in, a click signs out', async () => {
+    const session = createSession(true);
+    const goToSignIn = renderInApp(session, <LoginButton />);
+    await click('jane@example.com');
+    expect(goToSignIn).not.toHaveBeenCalled();
+    expect(session.passflow.logOut).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('LoginButton', () => {
   it('signed out, a click starts the hosted sign-in with the given options', async () => {

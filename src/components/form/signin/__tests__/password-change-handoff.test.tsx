@@ -50,6 +50,19 @@ beforeEach(() => {
 afterEach(() => window.history.replaceState(null, '', '/'));
 
 describe('SignInForm password change handoff', () => {
+  it("shows the server's message when the app offers no password reset", async () => {
+    passflow.signIn.mockRejectedValue(serverError('error.api.password.change.required', 403));
+    const { container } = render(<SignInForm forgotPasswordPath={null} signUpPath={null} />);
+
+    await userEvent.type(container.querySelector('input#email_or_username') as HTMLInputElement, 'jack@example.com');
+    await userEvent.type(container.querySelector('input#password') as HTMLInputElement, 'Correct-horse-battery-9!');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    expect(await screen.findByText('Server text')).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole('link')).toEqual([]);
+  });
+
   it('carries no identifier from an earlier password attempt into a refused passkey sign-in', async () => {
     passflow.signIn.mockRejectedValue(serverError('error.api.credentials.invalid', 401));
     passflow.passkeyAuthenticate.mockRejectedValue(serverError('error.api.password.change.required', 403));

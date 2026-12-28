@@ -70,6 +70,7 @@ import {
   signInAnswer,
 } from '@/utils/agent-tools';
 import {
+  emailSharedUnverifiedResetMessage,
   enterpriseContinueLabel,
   enterpriseEmailLabel,
   enterpriseEmailStepSubtitle,
@@ -195,8 +196,10 @@ const SignInFormScreen: FC<TSignIn> = ({
       }),
     });
   };
-  // The email link confirms the email: the only way into an account whose email is shared and unconfirmed.
-  const sendEmailLink = (options?: PassflowAuthOptions) => {
+  // The email link confirms the email, and so does a password reset: the ways into an account whose email is shared and
+  // unconfirmed.
+  const confirmSharedEmail = (options?: PassflowAuthOptions) => {
+    if (!authMethods.internal.email.magicLink) return forgotPasswordPath !== null && emailSharedUnverifiedResetMessage;
     const { email } = passwordIdentityRef.current;
     if (!email) return false;
     void submitPasswordless({ email, scopes }, 'email_or_username', 'magic_link', options);
@@ -205,7 +208,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   const { fetch, isError, error, readError, reset, cancelPasskey, isLoading, pendingOperation, emailCode } = useSignIn({
     // With no way to a new password, the server's message shows on the form.
     onPasswordChangeRequired: forgotPasswordPath === null ? undefined : goToPasswordReset,
-    onEmailSharedUnverified: authMethods.internal.email.magicLink ? sendEmailLink : undefined,
+    onEmailSharedUnverified: confirmSharedEmail,
   });
   // A redirect that landed here and owes an emailed code: the step opens before the first paint.
   const landing = hosted?.landing;

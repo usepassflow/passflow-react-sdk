@@ -240,6 +240,11 @@ export const EmailAndPassword: Story = {
   args: story(credentials(methods({ emailPassword: true }))),
 };
 
+/** The app offers no password reset and no sign-up. */
+export const SignInNoLinks: Story = {
+  args: story(credentials(methods({ emailPassword: true }), { forgotPassword: undefined, footer: undefined })),
+};
+
 export const UsernameAndPassword: Story = {
   args: story(credentials(methods({ usernamePassword: true }))),
 };
