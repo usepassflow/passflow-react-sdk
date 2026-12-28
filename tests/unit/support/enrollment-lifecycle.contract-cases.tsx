@@ -6,6 +6,7 @@ import { PassflowProvider } from '@/components/provider/passflow-provider';
 import { useAuth } from '@/hooks/use-auth';
 import { useLogout } from '@/hooks/use-logout';
 import { usePassflow } from '@/hooks/use-passflow';
+import { useAppSettings } from '@/hooks/use-app-settings';
 import { useTwoFactorEnrollment } from '@/hooks/use-two-factor-enrollment';
 import {
   authTokens, installLandingEnvironment, jwt, type Network,
@@ -170,6 +171,7 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
       async function atCodeStep(
         answer: { status: number; data: unknown },
         provider: Partial<ComponentProps<typeof PassflowProvider>> = {},
+        settingsArrive = true,
       ) {
         const http = setup();
         http.endpoints.set('/auth/2fa/enrollment', { status: 200, data: { enrollment: 'direct' } });
@@ -180,33 +182,33 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
           return answer;
         });
         const seen = { signIns: 0, finished: 0 };
-        const settings = { current: provider };
         const view = renderHook(() => {
           const core = usePassflow();
+          const { appSettings } = useAppSettings();
           useEffect(() => {
             const subscriber = { onAuthChange: () => { seen.signIns += 1; } };
             core.subscribe(subscriber, [PassflowEvent.SignIn]);
             return () => core.unsubscribe(subscriber);
           }, [core]);
-          return { core, logout: useLogout(), isSignedIn: useAuth().isSignedIn, flow: useTwoFactorEnrollment({ onFinished: () => { seen.finished += 1; } }) };
+          return { core, appSettings, logout: useLogout(), isSignedIn: useAuth().isSignedIn, flow: useTwoFactorEnrollment({ onFinished: () => { seen.finished += 1; } }) };
         }, {
           wrapper: ({ children }: PropsWithChildren) => (
             <React.StrictMode>
               <PassflowProvider appId='enrollment-contract-app' url='https://auth.example.com' navigate={() => {}}
-                signInRequired={false} {...settings.current}>
+                signInRequired={false} {...provider}>
                 <WhenPending>{children}</WhenPending>
               </PassflowProvider>
             </React.StrictMode>
           ),
         });
-        await http.releaseSettings();
+        if (settingsArrive) await http.releaseSettings();
         view.rerender();
         await waitFor(() => expect(view.result.current?.flow.screen.kind).toBe('direct'));
         await act(async () => { await view.result.current.flow.begin(); });
         const screen = () => view.result.current.flow.screen;
         const sent = (path: string) => http.requests.filter((request) => request.path === path);
         return {
-          ...view, http, seen, settings, screen, sent,
+          ...view, http, seen, screen, sent,
           // Not awaited: with codes the confirm ends only after Continue.
           confirm: () => act(async () => { void view.result.current.flow.confirm('123456'); }),
           finish: () => act(async () => { await view.result.current.flow.finish(); }),
@@ -238,13 +240,12 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
           expect(page.sent('/auth/2fa/verify')).toEqual([]);
         });
 
-        it(`${name}: six minutes on the codes and new settings do not lose the sign-in`, async () => {
+        it(`${name}: six minutes on the codes do not lose the sign-in`, async () => {
           const page = await atCodeStep(completed(session()), provider);
           await page.confirm();
           await page.expectCodes();
           const later = Date.now() + 360_000;
           vi.spyOn(Date, 'now').mockImplementation(() => later);
-          page.settings.current = { ...provider, scopes: ['openid', 'email', 'offline'] };
           await act(async () => { page.rerender(); });
           await page.expectCodes();
 
@@ -252,6 +253,23 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
           await waitFor(() => expect(page.screen()).toEqual({ kind: 'finished' }));
           await waitFor(() => expect(page.result.current.isSignedIn).toBe(true));
           expect(page.seen.finished).toBe(1);
+        });
+
+        // Settings with scopes of their own give the provider a new core instance. The hosted login page waits with it.
+        const isHosted = provider.hostedSession === true;
+        it(`${name}: settings that arrive during the codes ${isHosted ? 'keep the sign-in' : 'end in a new sign-in'}`, async () => {
+          const page = await atCodeStep(completed(session()), provider, false);
+          await page.confirm();
+          await page.expectCodes();
+          const waiting = page.result.current.core;
+          await page.http.releaseSettings({ ...page.http.settingsData, defaults: { scopes: ['openid', 'email', 'offline'] } });
+          await waitFor(() => expect(page.result.current.appSettings).toBeTruthy());
+          expect(page.result.current.core === waiting).toBe(isHosted);
+          await page.expectCodes();
+
+          await page.finish();
+          await waitFor(() => expect(page.screen()).toEqual(isHosted ? { kind: 'finished' } : { kind: 'ended', message: savedMessage }));
+          await waitFor(() => expect(page.result.current.isSignedIn).toBe(isHosted));
         });
       }
 

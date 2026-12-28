@@ -290,7 +290,7 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
       await passflow.verifyTwoFactor(code);
       complete();
     } catch (error) {
-      // The held code goes stale after about 30-60 seconds on the codes: a common case, so it gets its own screen.
+      // An older server has spent the held code at the confirm: a common case, so it gets its own screen.
       if (enrollmentFailureFrom(error) === 'wrong_code') {
         setScreen({
           kind: 'verify',
