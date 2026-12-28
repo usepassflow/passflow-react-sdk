@@ -54,6 +54,8 @@ const Members: FC<CardProps & { tenantId: string; userId: string | undefined }> 
         members,
         userId,
         invitationUrl: invitationUrl ?? defaultInvitationUrl(gate, window.location.origin),
+        // The app's own invitation page decides by itself where the person ends.
+        invitationCallback: invitationUrl ? undefined : gate?.invitationCallback,
         copyResult,
         onCopy: (link, answer) => void copyToClipboard(link).then((ok) => setCopyResult({ answer, ok })),
       })}

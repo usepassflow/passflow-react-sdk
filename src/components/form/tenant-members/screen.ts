@@ -23,6 +23,8 @@ export type TenantMembersScreenInput = {
   userId: string | undefined;
   /** The app's own invitation page. Without it the server's link is shown as it is. */
   invitationUrl?: string;
+  /** Where the invited person ends. */
+  invitationCallback?: string;
   /** How the last copy went, and of which answer: the same link asked for again is a new answer, not copied yet. */
   copyResult: { answer: InviteLinkResponse; ok: boolean } | null;
   onCopy: (link: string, answer: InviteLinkResponse) => void;
@@ -89,7 +91,7 @@ const noteOf = (done: TenantMembersDone): string | null => {
 
 /** What the members screen draws for the hook's phase. Controls the server would refuse are left out. */
 export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMembersViewState => {
-  const { members, userId, invitationUrl, copyResult } = input;
+  const { members, userId, invitationUrl, invitationCallback, copyResult } = input;
   const { tenant, invitations, phase } = members;
 
   if (phase.kind === 'refused') return { kind: 'failed', message: words.refused };
@@ -227,7 +229,7 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
       role: defaultRole,
       rolePlaceholder: words.chooseRole,
       busy: phase.kind === 'inviting',
-      onSubmit: (email, role) => void members.invite(email, role || undefined),
+      onSubmit: (email, role) => void members.invite(email, role || undefined, invitationCallback),
     },
     note: done ? noteOf(done) : null,
     error: failure ? (failure.message ?? words.failed) : null,

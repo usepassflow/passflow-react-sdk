@@ -49,8 +49,11 @@ export type UseTenantMembersResult = {
   phase: TenantMembersPhase;
   /** Reads the lists again. */
   reload: () => void;
-  /** Emails an invitation. With an empty `email` nothing is sent, and `done` carries the link. */
-  invite: (email: string, role?: string) => Promise<void>;
+  /**
+   * Emails an invitation. With an empty `email` nothing is sent, and `done` carries the link. `callback` is where the
+   * invited person ends: an address registered for the app, or the server refuses the invitation.
+   */
+  invite: (email: string, role?: string, callback?: string) => Promise<void>;
   /** Emails an open invitation again, with a new link. The old link stops working. */
   resend: (invitationId: string) => Promise<void>;
   /** Asks for the link of an open invitation. */
@@ -168,11 +171,18 @@ export const useTenantMembers = (tenantId: string): UseTenantMembersResult => {
     }
   };
 
-  const invite = (typed: string, role?: string) => {
+  const invite = (typed: string, role?: string, callback?: string) => {
     const email = typed.trim();
     return run(
       { kind: 'inviting' },
-      () => passflow.requestInviteLink({ tenant: tenantId, ...(email ? { email } : {}), role, send_to_email: email !== '' }),
+      () =>
+        passflow.requestInviteLink({
+          tenant: tenantId,
+          ...(email && { email }),
+          role,
+          ...(callback && { callback }),
+          send_to_email: email !== '',
+        }),
       (answer) => (email ? { kind: 'invited', email } : { kind: 'link', answer }),
     );
   };
