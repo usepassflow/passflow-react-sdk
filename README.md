@@ -347,6 +347,16 @@ Define it outside a render. A component written inside one is a new form each ti
 
 Send only a signed-out user there. A signed-in user who opens `/signin` goes back to the app, so a guard that sends a user without the right role to the sign-in loops without end. Show that user a page of your own.
 
+The provider does this for its own screens. When you mount `PassflowFlow` on routes of your own, your sign-in route does it:
+
+```tsx
+const SignInRoute = () => (useAuth().isSignedIn ? <Navigate to="/" replace /> : <PassflowFlow redirectUrl="/" />);
+
+<Route path="/signin" element={<SignInRoute />} />
+```
+
+Do it for the sign-in route only: the invitation, password reset and setup links open for a signed-in user too.
+
 A redirect in a React Router loader does not bring the user back to the page they asked for: the provider never sees that page. Use a guard in a component. Never put such a redirect on the `redirectUrl` page. It removes `?code=` from the address before the provider mounts, and the sign-in never finishes.
 
 In a browser without the Navigation API, the provider does not hear a guard that moves after the first page load. No sign-in shows then, and your router draws its own page for `/signin`, often an empty one. A guard on the first page load works there, but the sign-in ends on `redirectUrl`. For people with such a browser, let the guard show a `LoginButton` or call `window.location.assign('/signin')`.
@@ -1104,7 +1114,7 @@ When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired
 - The recovery-code screen also accepts a one-time code an administrator issued for the user. It has the same `XXXX-XXXX-XXXX` shape and goes in the same field. Such a code does not trust the device, and the screen says so when **Trust this device** is offered.
 - A user who must set up an authenticator app at sign-in types one code. It confirms the setup and finishes the sign-in: the recovery codes show, and **Continue** goes on. An older server cannot finish the sign-in with that code and always asks for a second one after the recovery codes.
 - On the hosted page the session exists already while the recovery codes show, so a user who leaves or reloads the page there is signed in. In your app nobody is signed in before **Continue**: a user who leaves the codes has saved the setup and signs in again.
-- In a [cookie app](#cookie-apps) the browser is signed in as soon as the code is accepted. The codes stay on the screen until the user leaves them, and `useAuth().isSignedIn` is false until then. **Continue**, Back and a link in the app all leave the user signed in, and so does a reload. A closed tab can be opened again, signed in. Every way but **Continue** can lose codes that were not saved: they are not shown again. `passflow.isAuthenticated()` is true already while the codes show, so choose between your sign-in page and your app by `useAuth().isSignedIn`.
+- In a [cookie app](#cookie-apps) the browser is signed in as soon as the code is accepted. The codes stay on the screen until the user leaves them, and `useAuth().isSignedIn` is false until then. **Continue**, Back and a link in the app all leave the user signed in, and so does a reload. A closed tab can be opened again, signed in. Every way but **Continue** can lose codes that were not saved: they are not shown again. `passflow.isAuthenticated()` is true already while the codes show, so choose between your sign-in page and your app by `useAuth().isSignedIn`. With `PassflowFlow` on routes of your own, let the sign-in route send a signed-in user on to the app, as in [Guards](#screens): a guarded page opened by a link from the codes can go to the sign-in for a moment first.
 - When an app started the sign-in on your project's own login page, the user has two minutes to save the recovery codes. After that the setup is saved and the user signs in again.
 - A setup link an administrator sent to replace a lost authenticator opens on **Set Up a New Authenticator**, also for a user who is signed in and already has one. Pressing **Get Started** uses the link and replaces the old authenticator: from then on only the new one works.
 - Inside a `PassflowProvider` whose app settings are loaded, the two-factor setup and sign-in screens show the app's logo, apply its custom CSS and follow its powered-by setting. They do not load the settings themselves.
