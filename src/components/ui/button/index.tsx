@@ -7,9 +7,11 @@ import {
   type JSX,
   type MouseEvent,
   type PropsWithChildren,
+  useContext,
   useEffect,
   useState,
 } from 'react';
+import { type PassflowButtonProps, ThemeContext } from '@/context/theme-context';
 import { cn } from '@/utils';
 import '@/styles/index.css';
 
@@ -62,6 +64,17 @@ type TButton = PropsWithChildren &
     loading?: boolean;
   };
 
+/** The looks an app's own button draws. The others are parts of a layout of ours. */
+const REPLACED_BY: Partial<Record<TButton['variant'], PassflowButtonProps['variant']>> = {
+  primary: 'primary',
+  secondary: 'secondary',
+  outlined: 'secondary',
+  dark: 'secondary',
+  // Beside a primary one, as in approve and deny, it must not look the same.
+  warning: 'secondary',
+  link: 'link',
+};
+
 export const Button: FC<TButton> = ({
   size,
   variant,
@@ -78,6 +91,8 @@ export const Button: FC<TButton> = ({
   ...rest
 }) => {
   const [ripples, setRipples] = useState<JSX.Element[]>();
+  const OwnButton = useContext(ThemeContext)?.components?.Button;
+  const ownVariant = asIcon ? undefined : REPLACED_BY[variant];
 
   const styles = {
     'passflow-button passflow-button--big': size === 'big',
@@ -128,6 +143,18 @@ export const Button: FC<TButton> = ({
     }
     return () => clearTimeout(timer);
   }, [ripples]);
+
+  if (OwnButton && ownVariant) {
+    const press = (e: MouseEvent<HTMLButtonElement>) => {
+      if (ariaDisabled || loading) e.preventDefault();
+      else onClick?.(e);
+    };
+    return (
+      <OwnButton {...rest} type={type} variant={ownVariant} disabled={rest.disabled ?? false} loading={loading} onClick={press}>
+        {children}
+      </OwnButton>
+    );
+  }
 
   return (
     <button

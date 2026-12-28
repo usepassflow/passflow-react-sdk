@@ -1,7 +1,7 @@
-import type { AppSettings, LoginWebAppTheme } from '@passflow/core';
+import type { AppSettings, LoginWebAppTheme, Passflow } from '@passflow/core';
 import { useCallback, useContext, useRef } from 'react';
-import { PassflowContext } from '@/context';
-import { applyLoginThemeStyles, isDarkTheme } from '@/utils/login-theme';
+import { PassflowContext, type PassflowTheme, ThemeContext } from '@/context';
+import { applyLoginTheme } from '@/utils/login-theme';
 
 // :root works these out from other colours, and the dialog inherits the result, not the rule.
 const DERIVED = [
@@ -10,15 +10,15 @@ const DERIVED = [
   ['--passflow-link-color', '--passflow-primary-color', 'var(--passflow-primary-color)'],
 ] as const;
 
-const wear = (dialog: HTMLElement, theme?: LoginWebAppTheme) => {
-  if (!theme) return;
-  const dark = isDarkTheme(theme);
+const wear = (dialog: HTMLElement, loginTheme?: LoginWebAppTheme, theme?: PassflowTheme) => {
+  // The page wears the `theme` prop, and the dialog inherits it.
+  if (!loginTheme) return;
   const page = getComputedStyle(document.documentElement);
   // An app's own value of a derived colour stays.
   for (const [name, source, value] of DERIVED) {
     if (page.getPropertyValue(name) === page.getPropertyValue(source)) dialog.style.setProperty(name, value);
   }
-  applyLoginThemeStyles(dialog, (dark ? theme.dark_style : theme.light_style) ?? {}, dark ? 'dark' : 'light');
+  applyLoginTheme(dialog, loginTheme, theme);
 };
 
 /**
@@ -28,23 +28,25 @@ const wear = (dialog: HTMLElement, theme?: LoginWebAppTheme) => {
  */
 export const useDialogTheme = () => {
   const context = useContext(PassflowContext);
+  const theme = useContext(ThemeContext);
   const passflow = context?.passflow;
   const held = context?.state.appSettings;
-  const settings = useRef<Promise<AppSettings>>(undefined);
+  // Kept with the client that read them: another client can be another app's.
+  const read = useRef<{ passflow: Passflow; settings: Promise<AppSettings> }>(undefined);
 
   return useCallback(
     (dialog: HTMLElement | null) => {
       if (!dialog || !passflow) return;
       if (held) {
-        wear(dialog, held.login_app_theme);
+        wear(dialog, held.login_app_theme, theme);
         return;
       }
-      settings.current ??= passflow.getAppSettings();
-      settings.current.then(
-        ({ login_app_theme }) => wear(dialog, login_app_theme),
+      if (read.current?.passflow !== passflow) read.current = { passflow, settings: passflow.getAppSettings() };
+      read.current.settings.then(
+        ({ login_app_theme }) => wear(dialog, login_app_theme, theme),
         () => undefined,
       );
     },
-    [passflow, held],
+    [passflow, held, theme],
   );
 };

@@ -6,4 +6,5 @@ export * from './navigation-context';
 export * from './passflow-context';
 export * from './router-context';
 export * from './search-context';
+export * from './theme-context';
 export * from './upgrade-context';

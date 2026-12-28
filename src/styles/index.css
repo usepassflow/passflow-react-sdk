@@ -131,7 +131,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: var(--passflow-spacing-3) var(--passflow-spacing-6);
-  border-radius: 4px;
+  border-radius: var(--passflow-radius);
   font-size: var(--passflow-body-2);
   font-weight: 500;
   cursor: pointer;
@@ -540,7 +540,7 @@ body {
   width: 56px;
   margin-left: 8px;
   padding: 12px 4px;
-  border-radius: 4px;
+  border-radius: var(--passflow-radius);
   gap: 4px;
   background-color: var(--passflow-input-background-color);
 }
@@ -577,7 +577,7 @@ body {
   min-height: 48px;
   width: 100%;
   padding: 11px var(--passflow-spacing-3);
-  border-radius: 4px;
+  border-radius: var(--passflow-radius);
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -726,7 +726,7 @@ body {
   width: 100%;
   min-height: 48px;
   padding: 11px var(--passflow-spacing-3);
-  border-radius: 4px;
+  border-radius: var(--passflow-radius);
   background-color: var(--passflow-input-background-color);
   color: var(--passflow-text-color);
   font-size: var(--passflow-body-2);
@@ -778,7 +778,7 @@ body {
   background-color: var(--passflow-input-background-color);
   height: 48px;
   width: 100%;
-  border-radius: 4px;
+  border-radius: var(--passflow-radius);
   color: var(--passflow-text-color);
   font-size: var(--passflow-body-2);
   font-weight: var(--passflow-medium);
@@ -805,7 +805,7 @@ body {
   color: var(--passflow-text-color);
   font-size: var(--passflow-body-2);
   font-weight: var(--passflow-medium);
-  border-radius: 4px;
+  border-radius: var(--passflow-radius);
 }
 
 .passflow-field-phone-input:focus-within {
@@ -818,7 +818,7 @@ body {
   z-index: 20;
   padding-left: 28px;
   background-color: var(--passflow-input-background-color);
-  border-radius: 4px;
+  border-radius: var(--passflow-radius);
 }
 
 .passflow-field-country-search {
@@ -829,7 +829,7 @@ body {
   color: var(--passflow-text-color);
   font-size: var(--passflow-body-2);
   font-weight: var(--passflow-medium);
-  border-radius: 4px;
+  border-radius: var(--passflow-radius);
 }
 
 .passflow-field-country-search::placeholder {
@@ -938,7 +938,7 @@ body {
 .passflow-popover-content {
   z-index: 10;
   background-color: var(--passflow-white);
-  border-radius: 4px;
+  border-radius: var(--passflow-radius);
   box-shadow: 0 5px 20px 0 rgba(0, 0, 0, 0.05);
 }
 

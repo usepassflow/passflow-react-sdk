@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { ThemeContext } from '@/context/theme-context';
+import { ownParts } from '../../../../.storybook/own-parts';
 import { Variants, withProductFont, withSurface } from '../../../../.storybook/variants';
 import { Button } from '.';
 
@@ -343,6 +345,22 @@ const variants = {
   OptionDisabled,
   OptionPressedDisabled,
   OptionDescribed,
+};
+
+/** With a button of the app in the `theme`: it draws the first four. A provider's, a list's and a quiet button stay ours. */
+export const Replaced: Story = {
+  render: ({ size, type }) => (
+    <ThemeContext.Provider value={ownParts}>
+      <Variants
+        items={Object.fromEntries(
+          Object.entries({ Primary, PrimaryLoading, Outlined, Link, Provider, Option, Clean }).map(([name, story]) => [
+            name,
+            <Button key={name} size={size} type={type} {...story.args} />,
+          ]),
+        )}
+      />
+    </ThemeContext.Provider>
+  ),
 };
 
 /** Every variant and state on one page, as the stories above show them one at a time. */

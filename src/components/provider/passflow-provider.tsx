@@ -44,14 +44,17 @@ import {
   type OIDCParentState,
   PassflowContext,
   type PassflowState,
+  type PassflowTheme,
   passflowReducer,
   type RouterType,
   routes,
+  ThemeContext,
 } from '@/context';
 import { antiBotHostFor } from '@/hooks/anti-bot-host';
 import { useAntiBotFor } from '@/hooks/use-anti-bot';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
+import { usePageTheme } from '@/hooks/use-page-theme';
 import { authRedirectErrorMessage, type RefusedParentId, requestOverMessage, setupErrorMessageFrom } from '@/utils/auth-error';
 import { isDevicePagePath } from '@/utils/device-page';
 import { submitFormPost } from '@/utils/form-post';
@@ -191,6 +194,11 @@ type PassflowProviderProps = PassflowConfig & {
    * when a list is given. The next steps of a sign-in, such as a second factor, stay where it started.
    */
   screens?: PassflowScreens;
+  /**
+   * Colours, corners and parts of our screens and components, over the look set in the admin panel. Passflow's hosted
+   * pages keep the look of the admin panel, and custom CSS set there can still change what this sets.
+   */
+  theme?: PassflowTheme;
   /**
    * What the default addresses of the flows start with, such as `/auth` for `/auth/signin`. For an app that uses
    * `/signin` or another of them itself, or is served under a path. Default none: `/signin`.
@@ -1331,13 +1339,14 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   googleNative,
   signInRequired = true,
   screens,
+  theme,
   pathPrefix,
   redirectUrl,
   relyingPartyId,
   // `backend` and `upgrade` are destructured out on purpose: they are
   // interception policy, not client-wide configuration, and §13.5 keeps them
   // off `PassflowConfig` — which is what `config` is spread into below.
-  // `googleNative` is too: core knows only `federatedSignInMode`. `signInRequired` and the four after it are the provider's own.
+  // `googleNative` is too: core knows only `federatedSignInMode`. `signInRequired` and the five after it are the provider's own.
   ...config
 }) => {
   // Read before core is constructed: core adopts `#tfa_token=` and strips it.
@@ -1440,6 +1449,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     currentPassflow,
     state.appId,
   );
+
+  usePageTheme(theme, state.appSettings?.login_app_theme);
 
   // The fields core reads. While the step-up dialog is open they stay as they were: the dialog is the current
   // instance's hosted step-up, and replacing the instance would cancel it. What arrived meanwhile, such as the app's
@@ -1720,46 +1731,48 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   };
   const page = (screen: ReactNode) => (gate ? <WindowCover>{screen}</WindowCover> : screen);
   return (
-    <PassflowContext.Provider value={passflowValue}>
-      <NavigationContext.Provider value={navigationValue}>
-        <OIDCExchangeContext.Provider value={oidcExchangeValue}>
-          <AuthProvider>
-            {/* Mounted outside the exchange branch so a state change does not
+    <ThemeContext.Provider value={theme}>
+      <PassflowContext.Provider value={passflowValue}>
+        <NavigationContext.Provider value={navigationValue}>
+          <OIDCExchangeContext.Provider value={oidcExchangeValue}>
+            <AuthProvider>
+              {/* Mounted outside the exchange branch so a state change does not
                 tear down and reinstall the upgrade interceptors. */}
-            <UpgradeProvider
-              {...upgradeOptions}
-              facade={underParent ? passflow.hostedUpgrade : undefined}
-              interceptFetch={underParent ? false : upgradeOptions.interceptFetch}
-              onSignInRequired={isHosted ? askForSignInElsewhere : askForSignIn}
-              failures={underParent ? 'caller' : 'dialog'}
-              backend={backend}
-            >
-              {signInReturnFailed ? (
-                page(<HostedSignIn start={signInAfterReturn} initial='failed' />)
-              ) : answerRefused ? (
-                page(<AnswerRefused />)
-              ) : (exchangeState === 'unsatisfiable' || exchangeState === 'rate_limited') && stepUpFailure ? (
-                page(<StepUpFailed message={stepUpFailure} testId={`exchange-${exchangeState.replace('_', '-')}`} />)
-              ) : exchangeState === 'request_over' && refusedId ? (
-                page(<RequestOver refusedId={refusedId} meta={parentMeta} />)
-              ) : showContinuing ? (
-                page(<ContinuingStatus appName={parentMeta?.app_name} antiBot={continuingAntiBot} />)
-              ) : gate ? (
-                <SignInGate
-                  gate={gate}
-                  screens={resolvedScreens}
-                  isDiscoveringAppId={state.isDiscoveringAppId === true}
-                  landingSettled={landingSettled}
-                >
-                  {children}
-                </SignInGate>
-              ) : (
-                children
-              )}
-            </UpgradeProvider>
-          </AuthProvider>
-        </OIDCExchangeContext.Provider>
-      </NavigationContext.Provider>
-    </PassflowContext.Provider>
+              <UpgradeProvider
+                {...upgradeOptions}
+                facade={underParent ? passflow.hostedUpgrade : undefined}
+                interceptFetch={underParent ? false : upgradeOptions.interceptFetch}
+                onSignInRequired={isHosted ? askForSignInElsewhere : askForSignIn}
+                failures={underParent ? 'caller' : 'dialog'}
+                backend={backend}
+              >
+                {signInReturnFailed ? (
+                  page(<HostedSignIn start={signInAfterReturn} initial='failed' />)
+                ) : answerRefused ? (
+                  page(<AnswerRefused />)
+                ) : (exchangeState === 'unsatisfiable' || exchangeState === 'rate_limited') && stepUpFailure ? (
+                  page(<StepUpFailed message={stepUpFailure} testId={`exchange-${exchangeState.replace('_', '-')}`} />)
+                ) : exchangeState === 'request_over' && refusedId ? (
+                  page(<RequestOver refusedId={refusedId} meta={parentMeta} />)
+                ) : showContinuing ? (
+                  page(<ContinuingStatus appName={parentMeta?.app_name} antiBot={continuingAntiBot} />)
+                ) : gate ? (
+                  <SignInGate
+                    gate={gate}
+                    screens={resolvedScreens}
+                    isDiscoveringAppId={state.isDiscoveringAppId === true}
+                    landingSettled={landingSettled}
+                  >
+                    {children}
+                  </SignInGate>
+                ) : (
+                  children
+                )}
+              </UpgradeProvider>
+            </AuthProvider>
+          </OIDCExchangeContext.Provider>
+        </NavigationContext.Provider>
+      </PassflowContext.Provider>
+    </ThemeContext.Provider>
   );
 };

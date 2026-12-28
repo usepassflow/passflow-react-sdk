@@ -3,7 +3,7 @@ import { expect, test } from '../fixture';
 import { jwt, password } from './email-verification.helpers';
 import { linkApproval, linkSignIn } from '../usecases/mocks';
 import { installServerKeys, signedTokens } from './hosted-landing.helpers';
-import { answerTypedCodes, approvalUrl, expiresAt, OTP } from './passwordless-approval.helpers';
+import { answerTypedCodes, approvalUrl, expiresAt, fillCredentials, OTP } from './passwordless-approval.helpers';
 import { mockRoute } from './push-runtime.helpers';
 import {
   api,
@@ -445,4 +445,19 @@ test('the step-up dialog opens over the app and keeps the page', async ({ page }
   await page.getByRole('button', { name: 'Load protected' }).click();
   await expect(page.getByTestId('upgrade-dialog')).toBeVisible();
   await expect(page).toHaveURL(`${appOrigin}/notes`);
+});
+
+test("the theme of the provider wins over the admin panel's, in the sign-in and in the app", async ({ page }) => {
+  await mockGateServer(page);
+  await useGateApp(page, { theme: { colors: { primary: '#5b21b6' }, radius: '12px' } });
+  await page.goto('/notes');
+  await expect(signInForm(page)).toBeVisible();
+  await fillCredentials(page);
+  await expect(signInForm(page)).toHaveCSS('background-color', 'rgb(91, 33, 182)');
+  await expect(signInForm(page)).toHaveCSS('border-radius', '12px');
+  await expect(page.getByLabel('Email', { exact: true })).toHaveCSS('border-radius', '12px');
+
+  await signInForm(page).click();
+  await expect(app(page)).toHaveCSS('border-top-color', 'rgb(91, 33, 182)');
+  await expect(app(page)).toHaveCSS('border-radius', '12px');
 });

@@ -1,9 +1,9 @@
 import type { AppSettings, LoginWebAppStyle, LoginWebAppTheme, PassflowPasswordPolicySettings } from '@passflow/core';
 import { type Dispatch, useContext } from 'react';
-import { initialState, type PassflowAction, PassflowContext, type PassflowState } from '@/context';
+import { initialState, type PassflowAction, PassflowContext, type PassflowState, ThemeContext } from '@/context';
 import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { withScope } from '@/utils/hand-off';
-import { applyLoginThemeStyles, type CompatibleLoginWebAppStyle } from '@/utils/login-theme';
+import { applyLoginThemeStyles, type CompatibleLoginWebAppStyle, withTheme } from '@/utils/login-theme';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 
 export type UseAppSettingsProps = () => {
@@ -183,6 +183,7 @@ export const useLoadAppSettings = () => {
 
 export const useAppSettings: UseAppSettingsProps = () => {
   const context = useContext(PassflowContext);
+  const theme = useContext(ThemeContext);
   const { isLoading, isError, errorMessage, reset } = useLoadAppSettings();
 
   if (!context) {
@@ -214,7 +215,7 @@ export const useAppSettings: UseAppSettingsProps = () => {
     : null;
 
   if (selectedStyle) {
-    applyThemeStyles(selectedStyle);
+    applyThemeStyles(withTheme(selectedStyle, theme));
   }
 
   return {

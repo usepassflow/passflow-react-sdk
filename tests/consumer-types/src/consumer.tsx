@@ -25,6 +25,7 @@ import {
   LoginButtonView,
   type LogOutOptions,
   type LogOutResult,
+  type PassflowButtonProps,
   PassflowEvent,
   PassflowFlow,
   type PassflowFlowLocation,
@@ -34,6 +35,8 @@ import {
   type PassflowScreenProps,
   type PassflowScreens,
   passflowScreens,
+  type PassflowTextFieldProps,
+  type PassflowTheme,
   type PassflowUser,
   ResetPassword,
   SignIn,
@@ -57,7 +60,7 @@ import {
   useUser,
   VerifyChallengeOTP,
 } from '@passflow/react';
-import type { ReactElement } from 'react';
+import { forwardRef, type ReactElement } from 'react';
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
 type ExpectFalse<T extends false> = T;
@@ -80,6 +83,7 @@ export type Canaries = [
   ExpectFalse<IsAny<typeof FieldOtp>>,
   ExpectFalse<IsAny<FieldOtpProps>>,
   ExpectFalse<IsAny<PassflowProps>>,
+  ExpectFalse<IsAny<PassflowTheme>>,
   ExpectFalse<IsAny<PassflowFlowLocation>>,
   ExpectFalse<IsAny<PassflowFlowNavigate>>,
   ExpectFalse<IsAny<LogOutOptions>>,
@@ -186,6 +190,20 @@ const OwnSignUp = ({ signInPath, forgotPasswordPath }: PassflowScreenProps) => (
   <a href={signInPath}>{forgotPasswordPath === null ? 'Sign in' : 'Sign in or reset'}</a>
 );
 
+const OwnButton = ({ variant, loading, disabled, ...props }: PassflowButtonProps) => (
+  <button data-variant={variant} disabled={disabled || loading} {...props} />
+);
+const OwnTextField = forwardRef<HTMLInputElement, Omit<PassflowTextFieldProps, 'ref'>>(({ invalid, ...props }, ref) => (
+  <input ref={ref} data-invalid={invalid} {...props} />
+));
+const theme: PassflowTheme = {
+  colors: { primary: '#5b21b6' },
+  radius: '12px',
+  components: { Button: OwnButton, TextField: OwnTextField },
+};
+// @ts-expect-error the colours are a closed list
+export const badTheme: PassflowTheme = { colors: { accent: '#5b21b6' } };
+
 // The provider that asks for the sign-in, with every prop of it.
 export const gatedApp = (
   <PassflowProvider
@@ -195,6 +213,7 @@ export const gatedApp = (
     pathPrefix='/app'
     redirectUrl='/app/'
     relyingPartyId='example.com'
+    theme={theme}
   >
     <p>The app</p>
   </PassflowProvider>

@@ -16,6 +16,7 @@ export {
 } from './components/provider/screens';
 export * from './components/ui';
 export type { HandOff } from './context/passflow-context';
+export type { PassflowButtonProps, PassflowTextFieldProps, PassflowTheme } from './context/theme-context';
 // Assurance upgrade (step-up): the context types and the free-function adapters.
 export {
   INERT_UPGRADE_CONTEXT,

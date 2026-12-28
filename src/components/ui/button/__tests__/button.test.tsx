@@ -1,6 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { type PassflowButtonProps, ThemeContext } from '@/context/theme-context';
 import { Button } from '../index';
 
 describe('Button', () => {
@@ -284,5 +286,68 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'Use recovery code' });
     expect(button).toHaveClass('passflow-button--link');
     expect(button.querySelector('.passflow-ripple-container')).not.toBeInTheDocument();
+  });
+});
+
+describe('a Button replaced through the theme', () => {
+  const seen = vi.fn();
+  const Own = (props: PassflowButtonProps) => {
+    seen(props);
+    return (
+      <button type={props.type} data-variant={props.variant} onClick={props.onClick}>
+        {props.children}
+      </button>
+    );
+  };
+  const show = (props: Partial<ComponentProps<typeof Button>>) =>
+    render(
+      <ThemeContext.Provider value={{ components: { Button: Own } }}>
+        <Button size='big' variant='primary' type='button' {...props}>
+          Save
+        </Button>
+      </ThemeContext.Provider>,
+    );
+
+  it.each([
+    ['primary', 'primary'],
+    ['secondary', 'secondary'],
+    ['outlined', 'secondary'],
+    ['dark', 'secondary'],
+    ['warning', 'secondary'],
+    ['link', 'link'],
+  ] as const)('draws %s as %s', (variant, own) => {
+    show({ variant });
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('data-variant', own);
+  });
+
+  it.each([{ variant: 'option' }, { variant: 'provider' }, { variant: 'clean' }, { asIcon: true }] as const)(
+    'keeps our own for %o',
+    (props) => {
+      show(props);
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('passflow-button');
+    },
+  );
+
+  it('gets its state as props, and none of our classes', () => {
+    show({ loading: true, className: 'passflow-button-signin', 'aria-describedby': 'note' });
+    const props = seen.mock.lastCall?.[0];
+    expect(props).toMatchObject({ loading: true, disabled: false, 'aria-describedby': 'note' });
+    expect(props).not.toHaveProperty('className');
+  });
+
+  it('a press while the action runs does nothing, also when the part does not lock itself', async () => {
+    const onClick = vi.fn();
+    const { rerender } = show({ onClick });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    rerender(
+      <ThemeContext.Provider value={{ components: { Button: Own } }}>
+        <Button size='big' variant='primary' type='button' loading onClick={onClick}>
+          Save
+        </Button>
+      </ThemeContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
