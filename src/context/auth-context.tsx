@@ -21,6 +21,7 @@ import {
 } from 'react';
 import { useHydrated } from '../hooks/use-hydrated';
 import { usePassflow } from '../hooks/use-passflow';
+import { recoveryCodesShown } from '../utils/recovery-codes-shown';
 import { PassflowContext } from './passflow-context';
 
 export type SessionExpiredHandler = (reason: SessionExpiredReason) => void;
@@ -82,21 +83,23 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
   const [readFrom, setReadFrom] = useState(passflow);
   if (readFrom !== passflow) {
     setReadFrom(passflow);
-    setIsSignedIn(passflow.isAuthenticated());
+    setIsSignedIn(passflow.isAuthenticated() && !recoveryCodesShown.current);
   }
 
   const latest = useRef(isSignedIn);
+  const show = useCallback(() => setIsSignedIn(latest.current && !recoveryCodesShown.current), []);
   const read = useCallback(() => {
     latest.current = passflow.isAuthenticated();
-    setIsSignedIn(latest.current);
-  }, [passflow]);
+    show();
+  }, [passflow, show]);
 
   useEffect(() => {
     // The session may have changed between the first render and this subscription.
     read();
     // React 18 renders a move of the address before a change made outside an event: a sign-in that then opens a page
     // would show it signed out, and the page could send the user back. Set in this event, both render together.
-    const onMove = () => setIsSignedIn(latest.current);
+    // Recovery codes show over a session no event has told of yet: the user may leave them with this move.
+    const onMove = () => (recoveryCodesShown.current ? read() : show());
     window.addEventListener('popstate', onMove);
     const subscriber: PassflowSubscriber = {
       onAuthChange: (eventType, payload) => {
@@ -132,7 +135,7 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
       window.removeEventListener('popstate', onMove);
       passflow.unsubscribe(subscriber);
     };
-  }, [passflow, read, onSessionExpired]);
+  }, [passflow, read, show, onSessionExpired]);
 
   const hosted = useContext(PassflowContext)?.hosted;
   const subscribeToSession = useCallback(

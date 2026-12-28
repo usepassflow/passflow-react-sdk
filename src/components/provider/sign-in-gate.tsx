@@ -8,6 +8,7 @@ import { useHydrated } from '@/hooks/use-hydrated';
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { usePassflow } from '@/hooks/use-passflow';
 import { forgetReturnPath, rememberReturnPath } from '@/utils/hosted-sign-in';
+import { recoveryCodesShown } from '@/utils/recovery-codes-shown';
 import { decideGate, type GateDecision } from './gate-decision';
 import { HostedSignIn } from './hosted-sign-in';
 import { matchAddress, type ResolvedScreens } from './resolve-screens';
@@ -51,8 +52,9 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, screens, isDiscoveringAp
   else if (isKnown && landingSettled) {
     decision = decideGate({
       // The instance is asked too: after a sign-in the address can move before `useAuth` knows of it. Not once a
-      // session ended: the other tab that ended it may not have emptied the shared storage yet.
-      isSignedIn: auth.isSignedIn || (!memory.current.hasEnded && passflow.isAuthenticated()),
+      // session ended: the other tab that ended it may not have emptied the shared storage yet. Recovery codes that show
+      // belong to a later session.
+      isSignedIn: auth.isSignedIn || ((!memory.current.hasEnded || recoveryCodesShown.current) && passflow.isAuthenticated()),
       location,
       hash: window.location.hash,
       screens,
@@ -63,7 +65,7 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, screens, isDiscoveringAp
       hasSignedOut: memory.current.hasSignedOut,
       signedInHere: location === memory.current.signedInAt,
       asksAgain: memory.current.asksAgain,
-      owesSecondFactor: passflow.isTwoFactorVerificationRequired(),
+      owesSecondFactor: passflow.isTwoFactorVerificationRequired() || recoveryCodesShown.current,
     });
   }
 

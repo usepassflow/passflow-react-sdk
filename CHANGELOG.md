@@ -8,7 +8,7 @@ Needs `@passflow/core` 0.60.0 or later. One code at the setup needs a server tha
 
 ### Changed
 
-- **A user who sets up an authenticator app at sign-in types one code.** It confirms the setup and finishes the sign-in, and the recovery codes show in between. Before, the user typed a second code after them. In your app nobody is signed in before **Continue**: a user who leaves the recovery codes has saved the setup and signs in again. On the hosted page the session exists already while the codes show. A sign-in that another app started returns to that app after the codes, which the user has two minutes to save on a project's own login page.
+- **A user who sets up an authenticator app at sign-in types one code.** It confirms the setup and finishes the sign-in, and the recovery codes show in between. Before, the user typed a second code after them. In your app nobody is signed in before **Continue**: a user who leaves the recovery codes has saved the setup and signs in again. In a cookie app the browser is signed in with the code: the codes stay until the user leaves them, and Back, a link, a reload or a closed tab leave the user signed in. `useAuth().isSignedIn` turns true as the user leaves the codes. On the hosted page the session exists already while the codes show. A sign-in that another app started returns to that app after the codes, which the user has two minutes to save on a project's own login page.
 - **README: the addresses of the invitation and password reset emails are set with the admin API,** not in the admin panel, as 0.69.0 said. See "Links in emails".
 
 ## [0.69.0] - 2026-12-29

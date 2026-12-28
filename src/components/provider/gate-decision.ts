@@ -21,6 +21,7 @@ export type GateInput = {
   signedInHere: boolean;
   /** The signed-in user asked for the sign-in form. */
   asksAgain: boolean;
+  /** The second factor is owed, or the recovery codes of its first setup show. */
   owesSecondFactor: boolean;
 };
 

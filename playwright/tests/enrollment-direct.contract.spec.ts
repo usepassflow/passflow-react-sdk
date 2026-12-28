@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { expectReadOnly, screen } from './enrollment-contract.helpers';
+import { cookieSession } from './cookie-app.helpers';
 import { expectSignedIn, tokens } from './email-verification.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 import { setupPasswordless } from './passwordless-approval.helpers';
@@ -135,6 +136,18 @@ test('browser Back on the recovery codes of a finished sign-in leaves nobody sig
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
   await waitForRequestsSoFar(page);
+  expect(await session(page)).toBeNull();
+});
+
+test('in a cookie app browser Back on the recovery codes leaves the user signed in', async ({ page }) => {
+  await runtime(page, 'direct');
+  await endpoint(page, paths.confirm, [ok({ ...completedData, ...cookieSession() })]);
+  await land(page, 'direct');
+  await showCodes(page);
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+  // The page keeps only the ID token.
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((name) => name.includes('id_token')))).toHaveLength(1);
   expect(await session(page)).toBeNull();
 });
 

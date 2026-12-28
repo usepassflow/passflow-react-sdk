@@ -9,7 +9,7 @@ import { usePassflow } from '@/hooks/use-passflow';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useTwoFactorEnrollment } from '@/hooks/use-two-factor-enrollment';
 import {
-  authTokens, installLandingEnvironment, jwt, type Network,
+  authTokens, type HttpReply, installLandingEnvironment, jwt, type Network,
 } from '../../../src/components/provider/__tests__/support/federated-harness';
 
 // Non-visual public hook outputs over real provider/core and a stubbed HTTP boundary.
@@ -182,6 +182,13 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
           return answer;
         });
         const seen = { signIns: 0, finished: 0 };
+        const shown = { flow: true };
+        let flow: ReturnType<typeof useTwoFactorEnrollment> | undefined;
+        const Flow = () => {
+          flow = useTwoFactorEnrollment({ onFinished: () => { seen.finished += 1; } });
+          return null;
+        };
+        // The app around the flow: it stays when the user leaves the flow.
         const view = renderHook(() => {
           const core = usePassflow();
           const { appSettings } = useAppSettings();
@@ -190,28 +197,30 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
             core.subscribe(subscriber, [PassflowEvent.SignIn]);
             return () => core.unsubscribe(subscriber);
           }, [core]);
-          return { core, appSettings, logout: useLogout(), isSignedIn: useAuth().isSignedIn, flow: useTwoFactorEnrollment({ onFinished: () => { seen.finished += 1; } }) };
+          return { core, appSettings, logout: useLogout(), isSignedIn: useAuth().isSignedIn };
         }, {
           wrapper: ({ children }: PropsWithChildren) => (
             <React.StrictMode>
               <PassflowProvider appId='enrollment-contract-app' url='https://auth.example.com' navigate={() => {}}
                 signInRequired={false} {...provider}>
-                <WhenPending>{children}</WhenPending>
+                {shown.flow && <WhenPending><Flow /></WhenPending>}
+                {children}
               </PassflowProvider>
             </React.StrictMode>
           ),
         });
         if (settingsArrive) await http.releaseSettings();
         view.rerender();
-        await waitFor(() => expect(view.result.current?.flow.screen.kind).toBe('direct'));
-        await act(async () => { await view.result.current.flow.begin(); });
-        const screen = () => view.result.current.flow.screen;
+        await waitFor(() => expect(flow?.screen.kind).toBe('direct'));
+        await act(async () => { await flow!.begin(); });
+        const screen = () => flow!.screen;
         const sent = (path: string) => http.requests.filter((request) => request.path === path);
         return {
           ...view, http, seen, screen, sent,
           // Not awaited: with codes the confirm ends only after Continue.
-          confirm: () => act(async () => { void view.result.current.flow.confirm('123456'); }),
-          finish: () => act(async () => { await view.result.current.flow.finish(); }),
+          confirm: () => act(async () => { void flow!.confirm('123456'); }),
+          finish: () => act(async () => { await flow!.finish(); }),
+          leave: () => act(async () => { shown.flow = false; view.rerender(); }),
           expectCodes: () => waitFor(() => expect(screen()).toMatchObject({ kind: 'direct', step: 'codes', codes, busy: false })),
         };
       }
@@ -228,6 +237,8 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
           await page.confirm();
           await page.expectCodes();
           expect(page.result.current.isSignedIn).toBe(false);
+          // In a cookie app the browser has the session with the answer: core stores its state at once.
+          expect(page.result.current.core.isAuthenticated()).toBe(name === 'cookies');
           expect(page.seen).toEqual({ signIns: 0, finished: 0 });
 
           await page.finish();
@@ -294,14 +305,34 @@ export function enrollmentLifecycleCases(engine: 'default' | '18.3.1') {
         expect(page.sent('/auth/2fa/verify').map(({ body }) => body)).toEqual([expect.objectContaining({ code: '123456' })]);
       });
 
-      it('leaving the codes signs nobody in', async () => {
-        const page = await atCodeStep(completed(authTokens()));
+      for (const [name, provider, session] of deliveries) {
+        const isCookie = name === 'cookies';
+        for (const when of ['the codes', 'the confirm request'] as const) {
+          it(`${name}: leaving during ${when} ${isCookie ? 'ends signed in' : 'signs nobody in'}`, async () => {
+            const page = await atCodeStep(completed(session()), provider);
+            const answer = Promise.withResolvers<HttpReply>();
+            if (when === 'the confirm request') page.http.endpoints.set('/auth/2fa/setup/confirm', answer.promise);
+            await page.confirm();
+            if (when === 'the codes') await page.expectCodes();
+            await page.leave();
+            await act(async () => { answer.resolve(completed(session())); });
+            await waitFor(() => expect(page.seen).toEqual({
+              signIns: isCookie ? 1 : 0, finished: isCookie && when === 'the confirm request' ? 1 : 0,
+            }));
+            expect(page.result.current.isSignedIn).toBe(isCookie);
+            expect(page.result.current.core.isAuthenticated()).toBe(isCookie);
+          });
+        }
+      }
+
+      it('a cookie app: leaving after a sign-out during the codes stays signed out', async () => {
+        const page = await atCodeStep(completed(deliveries[1]![2]()));
+        page.http.endpoints.set('/auth/logout', { data: {} });
         await page.confirm();
         await page.expectCodes();
-        const { core } = page.result.current;
-        page.unmount();
-        await act(async () => {});
-        expect(core.isAuthenticated()).toBe(false);
+        await act(async () => { expect(await page.result.current.logout.fetch()).toBe(true); });
+        await page.leave();
+        expect(page.result.current.core.isAuthenticated()).toBe(false);
         expect(page.seen).toEqual({ signIns: 0, finished: 0 });
       });
 

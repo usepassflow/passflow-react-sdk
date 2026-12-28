@@ -1,5 +1,6 @@
 import {
   PassflowEvent,
+  TokenDeliveryMode,
   type TwoFactorEnrollmentConfirmResponse,
   type TwoFactorEnrollmentResponse,
   type TwoFactorSetupResponse,
@@ -23,6 +24,8 @@ import {
   twoFactorTryAgainMessage,
   twoFactorWrongCodeMessage,
 } from '@/utils/auth-error';
+import { recoveryCodesShown } from '@/utils/recovery-codes-shown';
+import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
 /** Send taps on the email link screen: send, begin and challenge share 3 requests per 5 minutes on the server. */
@@ -112,9 +115,15 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
   const beganAgain = useRef(false);
   // The code that confirmed. An older server leaves the sign-in pending: the same code then goes to verify.
   const heldCode = useRef<string | null>(null);
-  // Ends core's wait on the codes: core has the finished sign-in and stores no session before it. It is dropped, not
-  // called, when the user leaves the codes or signs out: nobody is signed in then.
+  // Ends core's wait on the codes, and the sign-in finishes. In a cookie app the browser is signed in already, so leaving
+  // the codes ends it too. Everywhere else, and after a sign-out, it is dropped: nobody is signed in then.
   const endWait = useRef<(() => void) | null>(null);
+  const takeWait = () => {
+    const end = endWait.current;
+    endWait.current = null;
+    recoveryCodesShown.current = false;
+    return end;
+  };
   const mounted = useRef(false);
   // The state read's `device_trust_available`, for the code screen that follows an enrolment here.
   const deviceTrustAvailable = useRef<boolean | undefined>(undefined);
@@ -173,20 +182,21 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
     else setScreen({ kind: 'verify' });
   }, [isDiscovering, passflow]);
 
-  useEffect(() => {
+  // A layout effect: the page the user leaves for must not find the codes still shown.
+  useIsomorphicLayoutEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      endWait.current = null;
+      const isSignedIn = recoveryCodesShown.current;
+      const end = takeWait();
+      if (isSignedIn) end?.();
     };
   }, []);
 
   useEffect(() => {
     const subscriber = {
       onAuthChange: () => {
-        if (!endWait.current) return;
-        endWait.current = null;
-        endSignIn();
+        if (takeWait()) endSignIn();
       },
     };
     passflow.subscribe(subscriber, [PassflowEvent.SignOut]);
@@ -232,9 +242,14 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
       answer = await passflow.confirmTwoFactorEnrollment(code, {
         completeLogin: true,
         beforeSignIn: ({ recovery_codes: codes }) => {
+          const isCookieApp = !passflow.hostedSession && passflow.getDeliveryMode() === TokenDeliveryMode.Cookie;
+          // The user left during the request: a cookie app goes on as after an answer with no codes.
+          if (!mounted.current && isCookieApp) return;
           showCodes(codes);
           return new Promise<void>((resolve) => {
-            if (mounted.current) endWait.current = resolve;
+            if (!mounted.current) return;
+            endWait.current = resolve;
+            recoveryCodesShown.current = isCookieApp;
           });
         },
       });
@@ -256,6 +271,8 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
       }
       return;
     }
+    // The user went elsewhere from the codes and stays there.
+    if (codesShown && !mounted.current) return;
     if (answer.login_completed) {
       const parentAnswer = followParentAnswer(answer, state?.appId);
       if (parentAnswer === 'refused') setScreen({ kind: 'ended', message: authRedirectErrorMessage });
@@ -275,10 +292,10 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
 
   const finish = async () => {
     if (screen.kind !== 'direct' || screen.busy || heldCode.current === null) return;
-    if (endWait.current) {
+    const end = takeWait();
+    if (end) {
       updateDirect({ busy: true, error: undefined });
-      endWait.current();
-      endWait.current = null;
+      end();
       return;
     }
     await verifyHeldCode(heldCode.current, screen.data?.totp_digits);

@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { cookieSession } from './cookie-app.helpers';
 import { jwt, password } from './email-verification.helpers';
 import { linkApproval, linkSignIn } from '../usecases/mocks';
 import { corsHeaders, onState } from './enrollment-contract.helpers';
-import { completedData, endpoint, finish, ok, paths, setupData, showCodes } from './enrollment-runtime.helpers';
+import { completedData, endpoint, expectCodes, finish, ok, paths, setupData, showCodes } from './enrollment-runtime.helpers';
 import { installServerKeys, signedTokens } from './hosted-landing.helpers';
 import { answerTypedCodes, approvalUrl, expiresAt, fillCredentials, OTP } from './passwordless-approval.helpers';
 import { mockRoute } from './push-runtime.helpers';
@@ -70,6 +71,43 @@ test('a second factor set up during the sign-in opens the asked page after the r
   await expect(app(page)).toHaveCount(0);
   await finish(page);
   await expectAppAt(page, '/notes?id=7#a');
+});
+
+test.describe('in a cookie app, the recovery codes of a first setup', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+    await mockGateServer(page, { token_delivery: 'cookie' });
+    await oweSecondFactor(page);
+    await onState(page, (route) => route.fulfill({ headers: corsHeaders, json: { enrollment: 'direct' } }));
+    await endpoint(page, paths.begin, [ok(setupData())]);
+    await endpoint(page, paths.confirm, [ok({ ...completedData, ...cookieSession() })]);
+    await useGateApp(page);
+    await page.goto('/notes?id=7#a');
+    await signInWithPassword(page);
+    await showCodes(page);
+  });
+
+  test('stay for longer than five minutes, and Continue opens the asked page', async ({ page }) => {
+    await page.clock.runFor(6 * 60_000);
+    // As a move of the page does, it asks again who is signed in.
+    await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')));
+    await expectCodes(page);
+    await expect(app(page)).toHaveCount(0);
+    await finish(page);
+    await expectAppAt(page, '/notes?id=7#a');
+  });
+
+  test('lead to the app with browser Back, signed in', async ({ page }) => {
+    await page.goBack();
+    await expectAppAt(page, '/notes?id=7#a');
+    await expect(loginButton(page)).toBeVisible();
+  });
+
+  test('lead to the app with a reload, signed in', async ({ page }) => {
+    await page.reload();
+    await expect(app(page)).toBeVisible();
+    await expect(loginButton(page)).toBeVisible();
+  });
 });
 
 test('a signed-in reload shows the app and never the sign-in', async ({ page }) => {
