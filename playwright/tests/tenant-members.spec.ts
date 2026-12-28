@@ -374,6 +374,41 @@ test('an admin who is no owner gets no control on an owner and cannot give that 
   await expect(region(page).getByRole('combobox', { name: 'Role' }).getByRole('option')).toHaveText(['admin', 'user']);
 });
 
+test('a user of one tenant needs no tenant id', async ({ page }) => {
+  await tenantServer(page);
+  await page.goto(`${appOrigin}/tenant-members`);
+  await expect(row(page, 'grace')).toBeVisible();
+  await page.goto(`${appOrigin}/tenant-members/in-page`);
+  await expect(row(page, 'grace')).toBeVisible();
+});
+
+test('without a tenant id, a user of two tenants sees one line on the page and nothing in it', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  await tenantServer(page, { tenants: [tenantFixture(), tenantFixture({ tenant_id: 'tenant-2' })] });
+  await page.goto(`${appOrigin}/tenant-members`);
+  await expect(region(page).getByRole('alert')).toHaveText("You can't manage the members here.");
+  expect(errors.join()).toContain('tenantId');
+  await page.goto(`${appOrigin}/tenant-members/in-page`);
+  await expect(page.getByRole('heading', { name: 'Team' })).toBeVisible();
+  await expect(page.getByRole('main')).toHaveText('Team');
+});
+
+test('a plain member sees nothing of the list inside a page, not even while it is read', async ({ page }) => {
+  const answered = deferred<Answer>();
+  const refused = page.waitForResponse((response) => response.status() === 403);
+  await tenantServer(page, { answers: { [`GET /user/tenant/${tenantId}`]: () => answered.promise } });
+  const asked = page.waitForRequest((request) => request.url().endsWith(`/user/tenant/${tenantId}`));
+  await page.goto(`${appOrigin}/tenant-members/in-page?tenant_id=${tenantId}`);
+  await asked;
+  await expect(page.getByRole('main')).toHaveText('Team');
+  answered.resolve(err(403, refusedId));
+  await refused;
+  // A card would come with the next render: give it the time to.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(page.getByRole('main')).toHaveText('Team');
+});
+
 test('two tenants on one page do not touch each other', async ({ page }) => {
   const other = tenantFixture({
     tenant_id: 'tenant-2',

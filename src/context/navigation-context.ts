@@ -47,6 +47,8 @@ export type NavigationContextType = {
   gate?: {
     /** The path its screens are under. */
     pathPrefix: string;
+    /** The invitation screen of the app. Set only when the app shows one. */
+    invitationPath?: string;
     /** Where a sign-in ends when no page was asked for: a full address. */
     redirectUrl: string;
     /** The page the signed-out visitor asked for. It is forgotten once read. */

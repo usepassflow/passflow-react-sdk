@@ -180,8 +180,9 @@ export function App(): ReactElement {
       <BankLockKeysPage backHref='/locked-changes/request-1' />
       <TenantMembersPage tenantId='tenant-1' />
       <TenantMembers tenantId='tenant-1' title='Acme' invitationUrl='https://app.example.com/invitation' />
-      {/* @ts-expect-error tenantId is required */}
       <TenantMembers />
+      {/* @ts-expect-error tenantId is a string */}
+      <TenantMembers tenantId={1} />
     </PassflowProvider>
   );
 }

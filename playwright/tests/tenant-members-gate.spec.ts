@@ -24,3 +24,12 @@ test('an invitation link opens in an app whose sign-in screens have a prefix', a
   await expect(invited).toHaveURL((url) => url.pathname === '/app/signin' && url.searchParams.get('invite_token') === token);
   await context.close();
 });
+
+test('an invitation link is the hosted one where the app has no invitation screen', async ({ page }) => {
+  const token = jwt({ type: 'invite', email: 'ada@example.test' });
+  await tenantServer(page, { answers: { 'POST /user/invite': { json: { link: serverLink(token), token } } } });
+  await useGateApp(page, { screens: { signIn: 'ours' } });
+  await page.goto('/members');
+  await region(page).getByRole('button', { name: 'Invite' }).click();
+  await expect(region(page).getByTestId('tenant-members-link')).toHaveText(serverLink(token));
+});

@@ -8,6 +8,7 @@ import { TenantMembers } from '..';
 
 vi.mock('@/hooks/use-passflow', () => ({ usePassflow: vi.fn() }));
 vi.mock('@/hooks/use-user', () => ({ useUser: vi.fn() }));
+vi.mock('@/hooks/use-membership', () => ({ useMembership: () => undefined }));
 // With a hook of its own, as the real one has.
 vi.mock('../../page-frame', async () => {
   const { useState } = await import('react');
@@ -32,7 +33,7 @@ it('drops the lists when the user signs out, and asks the server nothing', async
   rerender(<TenantMembers tenantId={tenantId} title='Members' />);
 
   expect(screen.queryByText('Grace Hopper')).not.toBeInTheDocument();
-  expect(screen.getByRole('alert')).toHaveTextContent("You can't manage the members here.");
+  expect(document.body).toHaveTextContent(/^$/);
   expect(getTenantDetails).toHaveBeenCalledTimes(1);
 });
 
@@ -46,6 +47,6 @@ it("drops one user's lists as soon as another user is signed in", async () => {
   rerender(<TenantMembers tenantId={tenantId} title='Members' />);
 
   expect(screen.queryByText('Grace Hopper')).not.toBeInTheDocument();
-  expect(screen.getByText('Loading…')).toBeInTheDocument();
+  expect(document.body).toHaveTextContent(/^$/);
   expect(getTenantDetails).toHaveBeenCalledTimes(2);
 });

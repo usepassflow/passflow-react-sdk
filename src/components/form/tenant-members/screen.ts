@@ -1,6 +1,6 @@
 import type { InviteLinkResponse, PassflowUserWithRoles } from '@passflow/core';
 import type { TenantMembersRow, TenantMembersViewState } from '@/components/ui';
-import { type NavigationContextType, routes } from '@/context';
+import type { NavigationContextType } from '@/context';
 import type { TenantMembersDone, UseTenantMembersResult } from '@/hooks/use-tenant-members';
 import { roleNamesOf, rootMembersOf } from '@/utils/tenant-members';
 import {
@@ -33,11 +33,11 @@ const OWNER = 'owner';
 /** Safe to preselect, the first on offer. The server prefers the same two for someone invited without a role. */
 const DEFAULT_ROLES = ['user', 'guest'];
 
-/** The invitation page of the sign-in screens the provider shows, or nothing when it shows none. */
+/** The app's invitation screen, or nothing when invitations open the hosted page or a page the provider does not know. */
 export const defaultInvitationUrl = (
-  gate: Pick<NonNullable<NavigationContextType['gate']>, 'pathPrefix'> | undefined,
+  gate: Pick<NonNullable<NavigationContextType['gate']>, 'invitationPath'> | undefined,
   origin: string,
-): string | undefined => gate && `${origin}${gate.pathPrefix}${routes.invitation.path}`;
+): string | undefined => (gate?.invitationPath ? origin + gate.invitationPath : undefined);
 
 const withInviteToken = (address: string, token: string): string => {
   const url = new URL(address, window.location.href);

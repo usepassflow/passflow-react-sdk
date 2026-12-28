@@ -188,6 +188,7 @@ export const useSignInGate = ({
           },
       context: {
         pathPrefix,
+        invitationPath: flows.invitation.kind === 'screen' ? flows.invitation.path : undefined,
         redirectUrl: homeAddress,
         takeAskedPage: takeReturnPath,
         signInAgain,

@@ -1,7 +1,8 @@
 import { expect } from '../../../fixture';
 import { serveApp } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
-import { membersUrl, region, rootGroupId, type TenantServer, tenantId, tenantServer } from '../../tenant-members.helpers';
+import { appOrigin } from '../../email-verification.helpers';
+import { region, rootGroupId, type TenantServer, tenantId, tenantServer } from '../../tenant-members.helpers';
 
 let server: TenantServer;
 
@@ -11,13 +12,13 @@ usecase({
   surface: 'sdk',
   family: 'account',
   description:
-    'An owner invites someone to the tenant by email or with a link to send by hand, changes the role of a member and removes one. Removing asks first, and a role change signs the member out.',
+    'An owner invites someone to the tenant by email or with a link to send by hand, changes the role of a member and removes one. Removing asks first, and a role change signs the member out. A user of several tenants needs the tenantId prop.',
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations',
   config: {
     app: { origins: ['<app-origin>'] },
-    props: { PassflowProvider: { signInRequired: false }, TenantMembersPage: { tenantId: '<tenant-id>' } },
-    url: '<app>/tenant-members?tenant_id=<tenant-id>',
-    account: 'signed in as an owner of the tenant, which has two more members and an open invitation',
+    props: { PassflowProvider: { signInRequired: false }, TenantMembersPage: {} },
+    url: '<app>/tenant-members',
+    account: 'signed in as an owner of one tenant, which has two more members and an open invitation',
   },
   mocksFrom: ['tenant-members.helpers.ts', 'bank-lock.helpers.ts'],
   mocks: async (page, config) => {
@@ -28,7 +29,7 @@ usecase({
     {
       title: 'Open the members page, already signed in',
       run: async (page) => {
-        await page.goto(membersUrl);
+        await page.goto(`${appOrigin}/tenant-members`);
         await expect(page.getByRole('heading', { name: 'Members', level: 1 })).toBeVisible();
         await expect(region(page).getByRole('list', { name: 'Members' })).toContainText('Grace Hopper');
         await expect(region(page).getByRole('list', { name: 'Open invitations' })).toContainText('new@example.test');
