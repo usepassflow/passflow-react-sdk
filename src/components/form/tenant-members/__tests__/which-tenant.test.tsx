@@ -60,7 +60,6 @@ describe('without a tenantId', () => {
   it.each([
     ['no tenant', () => Promise.resolve({})],
     ['several tenants', () => Promise.resolve({ 'tenant-1': {}, 'tenant-2': {} })],
-    ['tenants that cannot be read', () => Promise.reject(refusal(500, 'error.storage'))],
   ])('a user of %s by the answer of the server sees nothing, or the one line on the page', async (_, answer) => {
     getUserTenantMembership.mockImplementation(answer);
     const { unmount } = render(<TenantMembers />);
@@ -72,6 +71,18 @@ describe('without a tenantId', () => {
     expect(screen.getByText('Loading…')).toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent(line);
     expect(getTenantDetails).not.toHaveBeenCalled();
+  });
+
+  it('a failed question for the tenant shows nothing, and on the page that the members could not be loaded', async () => {
+    getUserTenantMembership.mockRejectedValue(refusal(500, 'error.storage'));
+    const { unmount } = render(<TenantMembers />);
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledWith(expect.stringContaining('could not be read')));
+    nothing();
+    expect(getUserTenantMembership).toHaveBeenCalledTimes(1);
+    unmount();
+    render(<TenantMembersPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load the members.");
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 
   it('does not show the tenant of the user before', async () => {

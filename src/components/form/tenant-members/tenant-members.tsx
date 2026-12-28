@@ -66,31 +66,31 @@ const Members: FC<CardProps & { tenantId: string; userId: string | undefined }> 
 
 /**
  * The only tenant of the user, asked of the server: a sign-in without the tenant scopes names none. Undefined until the
- * answer, null when there is not exactly one.
+ * answer. It has no `tenantId` when there is not exactly one, or when the question failed.
  */
-const useAskedTenant = (userId: string | undefined, isNeeded: boolean): string | null | undefined => {
+const useAskedTenant = (userId: string | undefined, isNeeded: boolean) => {
   const passflow = usePassflow();
-  const [answer, setAnswer] = useState<{ userId: string; tenantId: string | null }>();
+  const [answer, setAnswer] = useState<{ userId: string; tenantId?: string; hasFailed?: boolean }>();
   useEffect(() => {
     if (!userId || !isNeeded) return;
     let isLeft = false;
-    const settle = (tenantId: string | null, problem: string) => {
+    const settle = (result: { tenantId?: string; hasFailed?: boolean }, problem: string) => {
       if (isLeft) return;
-      if (!tenantId) console.error(`TenantMembers: ${problem} Pass the one to show as tenantId.`);
-      setAnswer({ userId, tenantId });
+      if (!result.tenantId) console.error(`TenantMembers: ${problem} Pass the one to show as tenantId.`);
+      setAnswer({ userId, ...result });
     };
     passflow.tenant.getUserTenantMembership().then(
       (tenants) => {
         const ids = Object.keys(tenants ?? {});
-        settle(ids.length === 1 ? (ids[0] ?? null) : null, 'the user has no tenant, or several.');
+        settle({ tenantId: ids.length === 1 ? ids[0] : undefined }, 'the user has no tenant, or several.');
       },
-      () => settle(null, "the user's tenants could not be read."),
+      () => settle({ hasFailed: true }, "the user's tenants could not be read."),
     );
     return () => {
       isLeft = true;
     };
   }, [passflow, userId, isNeeded]);
-  return isNeeded && answer?.userId === userId ? answer?.tenantId : undefined;
+  return isNeeded && answer?.userId === userId ? answer : undefined;
 };
 
 const Card: FC<CardProps> = ({ tenantId: given, title = tenantMembersTitle, invitationUrl, framed }) => {
@@ -99,7 +99,7 @@ const Card: FC<CardProps> = ({ tenantId: given, title = tenantMembersTitle, invi
   const isSettled = useSettingsSettled();
   const isNeeded = !given && !tenants?.length && isSettled;
   const asked = useAskedTenant(userId, isNeeded);
-  const tenantId = given ?? (tenants?.length === 1 ? tenants[0]?.tenant.id : asked);
+  const tenantId = given ?? (tenants?.length === 1 ? tenants[0]?.tenant.id : asked?.tenantId);
   const [hadUser, setHadUser] = useState(false);
   if (userId && !hadUser) setHadUser(true);
   const hasSeveral = Boolean(userId) && !given && (tenants?.length ?? 0) > 1;
@@ -110,9 +110,8 @@ const Card: FC<CardProps> = ({ tenantId: given, title = tenantMembersTitle, invi
 
   // Signed out: nothing of that user stays, and the server is not asked for nobody.
   if ((!tenantId && !isAsking) || (!userId && hadUser)) {
-    return framed ? (
-      <TenantMembersView framed title={title} state={{ kind: 'failed', message: tenantMembersWords.refused }} />
-    ) : null;
+    const message = asked?.hasFailed ? tenantMembersWords.loadFailed : tenantMembersWords.refused;
+    return framed ? <TenantMembersView framed title={title} state={{ kind: 'failed', message }} /> : null;
   }
   if (!isSettled || !tenantId) {
     return framed ? (
