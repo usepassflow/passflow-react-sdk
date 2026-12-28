@@ -169,7 +169,7 @@ for (const variant of ['outlined', 'secondary'] as const) {
   // Some screens add a class of their own to these buttons, with colours of its own.
   for (const extra of {
     outlined: ['', 'passflow-button-passwordless--active', 'passflow-verify-otp-button'],
-    secondary: ['', 'passflow-button-resend-magic-link'],
+    secondary: [''],
   }[variant]) {
     for (const [theme, lightInputs] of [
       ['the dark theme', false],

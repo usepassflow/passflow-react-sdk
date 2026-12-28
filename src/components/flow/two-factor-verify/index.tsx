@@ -67,16 +67,10 @@ const TwoFactorVerifyFlowScreen: FC<TwoFactorVerifyFlowProps> = ({
 
     // A landing that owed this factor is over: settings that waited for it can apply.
     hosted?.clearLanding();
-    try {
-      // With nowhere to go the user stays: the screen is already the finished one, which says they are signed in.
-      // With a hosted session the app's default is not used, and a failed read must not stop the end of the sign-in.
-      await finishSignIn(
-        redirectUrl,
-        redirectUrl || passflow.hostedSession ? undefined : (await passflow.getAppSettings()).defaults?.redirect,
-      );
-    } catch {
-      // No target to go to: as above.
-    }
+    // With a hosted session the app's default is not used. A failed read must not stop the end of the sign-in: it ends
+    // as one without a default.
+    const settings = redirectUrl || passflow.hostedSession ? undefined : await passflow.getAppSettings().catch(() => undefined);
+    await finishSignIn(redirectUrl, settings?.defaults?.redirect);
   };
 
   const enrollment = useTwoFactorEnrollment({ onFinished: () => void continueSignIn() });

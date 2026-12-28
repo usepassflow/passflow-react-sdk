@@ -177,8 +177,7 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expect(logo).toHaveAttribute('alt', '');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(['Something went wrong']);
     const card = page.locator('.passflow-form-container');
-    await expect(card.getByRole('alert')).toHaveText('Network Error');
-    await expect(card).toContainText('Go back to start again.');
+    await expect(card.getByRole('alert')).toHaveText('Network ErrorGo back to start again.');
     await expect(page.getByRole('button', { name: 'Go back' })).toHaveCSS('width', '336px');
   });
 
@@ -210,6 +209,15 @@ test.describe('LoginScreen Storybook catalog', () => {
       });
     }
   }
+
+  test("an app's own ::before on the wrapper leaves the screen in the centre", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openStory(page, 'components-loginscreen--general-error');
+    await page.addStyleTag({ content: '.passflow-wrapper::before { content: ""; position: absolute; inset: 0; }' });
+
+    const { above, under } = await spaceAround(page);
+    expect(Math.abs(above - under)).toBeLessThanOrEqual(1);
+  });
 
   test('a screen taller than the window starts at its top, and the branding line stays under it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 400 });

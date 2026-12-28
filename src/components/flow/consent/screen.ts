@@ -70,12 +70,10 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
 
   if (consent.status === 'invalid') {
     return {
-      chrome: {
-        title: consent.error?.message ?? 'Consent request unavailable',
-      },
+      chrome: { title: '' },
       state: {
         kind: 'general-error',
-        message: consent.error?.message,
+        message: consent.error?.message ?? 'Consent request unavailable',
         detail: consent.error?.description,
         actionLabel: 'Back to login',
         testId: 'consent-invalid',

@@ -35,8 +35,7 @@
  * The free space splits evenly above and under the content, so the branding line does not push the content off the
  * window's centre. On a page taller than the window the space above is the one that goes.
  */
-.passflow-wrapper--branded::before {
-  content: "";
+.passflow-form-spacer {
   flex: 1 1 0;
 }
 
@@ -246,6 +245,14 @@
 .passflow-login-screen-identity {
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+/* An error with its second line: the card's own gap between them. */
+.passflow-login-screen-alert {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
 }
 
 .passflow-login-screen-hint {

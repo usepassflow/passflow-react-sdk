@@ -43,6 +43,8 @@ export const LoginScreenShell: FC<LoginScreenShellProps> = ({
         {customCss}
       </style>
     ) : null}
+    {/* As much space as the footer takes, so the branding line does not push the content off the window's centre. */}
+    {!removeBranding ? <div className='passflow-form-spacer' aria-hidden='true' /> : null}
     <main className={cn('passflow-form-main-wrapper', className)}>
       <div className='passflow-form-main-container'>
         {customLogo ? (
