@@ -347,15 +347,26 @@ Define it outside a render. A component written inside one is a new form each ti
 
 Send only a signed-out user there. A signed-in user who opens `/signin` goes back to the app, so a guard that sends a user without the right role to the sign-in loops without end. Show that user a page of your own.
 
-The provider does this for its own screens. When you mount `PassflowFlow` on routes of your own, your sign-in route does it:
+To bring users back to the page they asked for, let the provider show the screens. It remembers the page, and the guard is one line:
 
 ```tsx
-const SignInRoute = () => (useAuth().isSignedIn ? <Navigate to="/" replace /> : <PassflowFlow redirectUrl="/" />);
+// <PassflowProvider url={url} appId={appId} signInRequired={false} screens={passflowScreens}>
+const Guard = ({ children }: PropsWithChildren) => (useAuth().isSignedIn ? children : <Navigate to="/signin" replace />);
 
-<Route path="/signin" element={<SignInRoute />} />
+<Route path="/notes" element={<Guard><Notes /></Guard>} />
 ```
 
-Do it for the sign-in route only: the invitation, password reset and setup links open for a signed-in user too.
+`PassflowFlow` on a route of your own, without `screens`, always ends on its `redirectUrl`, not on the page the user asked for. Do not pass that page as `redirectUrl`: for an emailed code, Google or a passkey the server takes only a full address from the app's redirect URLs. Send a signed-in user on from the sign-in to the same address:
+
+```tsx
+const SignInRoute = () => {
+  // Only the sign-in: an invitation or a password reset opens for a signed-in user too.
+  const isSignIn = useLocation().pathname === '/auth/signin';
+  return useAuth().isSignedIn && isSignIn ? <Navigate to="/" replace /> : <PassflowFlow redirectUrl={`${window.location.origin}/`} />;
+};
+
+<Route path="/auth/*" element={<SignInRoute />} />
+```
 
 A redirect in a React Router loader does not bring the user back to the page they asked for: the provider never sees that page. Use a guard in a component. Never put such a redirect on the `redirectUrl` page. It removes `?code=` from the address before the provider mounts, and the sign-in never finishes.
 
