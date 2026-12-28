@@ -643,6 +643,10 @@ export const serverErrorIdFrom = (error: unknown): unknown => readField(readServ
 export const serverErrorStatusFrom = (error: unknown): unknown =>
   readField(readServerError(error), 'status') ?? readField(readField(error, 'response'), 'status');
 
+/** The SDK's text for a 5xx, whose own message is not written for the user, else `null`. */
+export const serverFailureMessageFrom = (error: unknown): string | null =>
+  Number(serverErrorStatusFrom(error)) >= 500 ? (serverMessageFor(error) ?? approvalUnknownErrorMessage) : null;
+
 /** The refused parents: a retry gets the same answer. */
 const OVER_PARENT_IDS: ReadonlySet<unknown> = new Set([
   'error.auth.flow.parent.not.found',

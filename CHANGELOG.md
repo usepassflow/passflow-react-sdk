@@ -47,6 +47,20 @@ Needs `@passflow/core` 0.59.6 or later, which this package installs, and the sam
 
 The members screen lists every open invitation with a Passflow server v0.195.5 or later. An older server can leave some out: it lists only the newest for each email and the newest link.
 
+## [0.67.4] - 2026-12-28
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Fixed
+
+- **"Check your email": the resend button is locked while the email is being sent, and a refusal shows on the card.** Before, a second press sent another email, and a refused one showed nothing.
+- **A sign-in or sign-up with provider buttons only has its last line, such as "Don't have an account? Sign Up", under the buttons.** Before, it was above them.
+- **When the server fails, a page that reads its session and the password reset say "Something went wrong. Try again later."** Before, they showed the server's own "Internal server error."
+
+### Added
+
+- **`LoginScreen` with the state `general-error` can leave out `onAction`.** The screen then has no button, for an error the user cannot leave.
+
 ## [0.67.3] - 2026-12-28
 
 Needs the same `@passflow/core` and server as 0.65.0.

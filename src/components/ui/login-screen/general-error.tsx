@@ -6,10 +6,10 @@ import type { LoginGeneralErrorState } from './types';
 export const LoginGeneralError: FC<LoginGeneralErrorState & { title: string }> = ({
   title,
   message,
-  detail = 'Go back to start again.',
   actionLabel = 'Go back',
   testId,
   onAction,
+  detail = onAction ? 'Go back to start again.' : undefined,
 }) => {
   const ownMessage = message && message !== title ? message : undefined;
 
@@ -17,9 +17,9 @@ export const LoginGeneralError: FC<LoginGeneralErrorState & { title: string }> =
     <LoginStatus
       kind='status'
       tone='error'
-      message={ownMessage ?? detail}
+      message={ownMessage ?? detail ?? 'Try again later.'}
       detail={ownMessage ? detail : undefined}
-      primaryAction={{ label: actionLabel, onClick: onAction }}
+      primaryAction={onAction && { label: actionLabel, onClick: onAction }}
       testId={testId}
     />
   );

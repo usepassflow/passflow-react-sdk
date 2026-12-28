@@ -17,7 +17,7 @@ const searchParamsForgotPasswordSuccessSchema = Yup.object().shape({
 const ForgotPasswordSuccessScreen = () => {
   const { appSettings } = useAppSettings();
   const chrome = useLoginChrome();
-  const { fetch: refetch } = useForgotPassword();
+  const { fetch: refetch, isLoading, isError, error } = useForgotPassword();
   // The resend sends the reset email again, which the server can ask a human check for.
   const antiBot = useAntiBot(appSettings);
   const { get } = useUrlParams();
@@ -55,8 +55,10 @@ const ForgotPasswordSuccessScreen = () => {
         kind: 'status',
         tone: 'info',
         message: `We sent a link to ${recipient}. Open it to reset your password.`,
+        error: isError ? error : null,
         primaryAction: {
-          label: `Resend ${params.identity === 'phone' ? 'SMS' : 'email'}`,
+          label: isLoading ? 'Sending…' : `Resend ${params.identity === 'phone' ? 'SMS' : 'email'}`,
+          busy: isLoading,
           onClick: () => void onClickResendHandler(),
         },
       }}

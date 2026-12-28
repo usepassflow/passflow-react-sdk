@@ -119,6 +119,50 @@ test('forgot password names the identity just submitted, not one left in the URL
   await expect.poll(() => sent).toEqual([{ username: 'someuser' }, { username: 'someuser' }]);
 });
 
+for (const { name, api, open, refused } of [
+  {
+    name: 'a sign-in link',
+    api: '/auth/passwordless/start',
+    open: `/hosted/verify-challenge-magic-link?appid=${APP}&type=passwordless&challenge_type=magic_link&email=new%40example.com`,
+    refused: "We couldn't start passwordless sign-in. Check your connection and try again.",
+  },
+  {
+    name: 'a password reset link',
+    api: '/auth/password/reset',
+    open: `/hosted/forgot-password/success?appid=${APP}&email=new%40example.com`,
+    refused: 'Something went wrong. Try again later.',
+  },
+]) {
+  test(`${name}: Resend is locked while it runs, and a refusal shows until the next try`, async ({ page }) => {
+    await setupPasswordless(page, { pkce: false });
+    let sends = 0;
+    let answer = () => {};
+    await page.route(`**${api}`, async (route) => {
+      sends += 1;
+      if (sends > 1) return route.fulfill({ json: { challenge_id: 'row', expires_at: expiresAt } });
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      return route.fulfill({
+        status: 500,
+        json: { error: { id: 'api.internal_server_error', message: 'Internal server error.', status: 500, location: '', time: '' } },
+      });
+    });
+    await page.goto(`${appOrigin}${open}`);
+
+    await page.getByRole('button', { name: 'Resend email' }).click();
+    await expect(page.getByRole('button', { name: 'Sending…' })).toBeDisabled();
+    await expect.poll(() => sends).toBe(1);
+    answer();
+    await expect(page.getByRole('alert')).toHaveText(refused);
+
+    await page.getByRole('button', { name: 'Resend email' }).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Resend email' })).toBeEnabled();
+    expect(sends).toBe(2);
+  });
+}
+
 test('an opened link completes once under StrictMode', async ({ page }) => {
   await setupPasswordless(page);
   let completes = 0;
