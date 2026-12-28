@@ -315,7 +315,7 @@ This hides the way there. To refuse new accounts, close the registration in the 
 | `invitation` | `InvitationJoin` | `/invitation` | yes | yes |
 | `pushApproval` | `PushApprovalFlow` | `/push-approval` | no | yes |
 
-- **`{ component, route }`**: the app shows it. `route` is its whole address, such as `/join`; `pathPrefix` is not added to it.
+- **`{ component, route }`**: the app shows it. `route` is its whole address, such as `/join`; `pathPrefix` is not added to it. In TypeScript, a list with a `route` that you keep in a constant needs `as const` or the type `PassflowScreens`.
 - **`'redirect'`**: the hosted page shows it. This is the same as leaving the flow out. Its address in the app still works and sends the user on, also from a link in an old email.
 - **`'disabled'`**: nobody shows it. The address belongs to your app.
 - **`pushApproval`** has no hosted page. Not listed, it is off. List it when you use [sign-in approvals](#sign-in-approvals-push).
@@ -344,6 +344,10 @@ Define it outside a render. A component written inside one is a new form each ti
 **Links to the screens.** A plain `<a href="/signup">` works everywhere. So does the `<Link>` of a router in a browser with the [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API). An older browser does not tell the provider that a router moved, so the screen shows only at the next move: use `LoginButton` or a plain `<a href>` for people who have one.
 
 **Guards.** With `signInRequired={false}`, a guard of your app can send a signed-out user to the sign-in, such as `<Navigate to="/signin" replace />`. After the sign-in the page the user asked for opens. A `<Link>` to the sign-in returns to its own page in the same way. After a sign-out the page is forgotten, because the next user may be another person.
+
+Send only a signed-out user there. A signed-in user who opens `/signin` goes back to the app, so a guard that sends a user without the right role to the sign-in loops without end. Show that user a page of your own.
+
+A redirect in a React Router loader does not bring the user back to the page they asked for: the provider never sees that page. Use a guard in a component. Never put such a redirect on the `redirectUrl` page. It removes `?code=` from the address before the provider mounts, and the sign-in never finishes.
 
 In a browser without the Navigation API, the provider does not hear a guard that moves after the first page load. No sign-in shows then, and your router draws its own page for `/signin`, often an empty one. A guard on the first page load works there, but the sign-in ends on `redirectUrl`. For people with such a browser, let the guard show a `LoginButton` or call `window.location.assign('/signin')`.
 
@@ -402,10 +406,11 @@ const theme: PassflowTheme = { components: { Button, TextField } };
 
 - Define them outside a render, or a field loses what the user typed.
 - Pass `ref` to the `<input>`. The forms focus it and read it.
+- Pass on `type`, `id`, `name`, `autoComplete` and every `aria-*` too, as `{...props}` does here. A button that ignores `type` submits the form it is in.
 - Give the button its own width. Ours fill the form.
 - `variant` is `primary`, `secondary`, `danger` (removes or denies something) or `link` (inside running text).
 - Show `loading`. A press does nothing until it ends.
-- These stay ours: quiet buttons such as **Cancel**, **Back** and **Resend**, provider and icon buttons, `LoginButton`, the `TwoFactorChallenge` form, and password, phone, code and select fields.
+- These stay ours: quiet buttons such as **Cancel**, **Back** and **Resend**, provider and icon buttons, `LoginButton`, the `TwoFactorChallenge` form, password, phone and select fields, and the boxes for a code. The device code, a recovery code and a step-up code that is typed in one field use your field.
 
 ### Upgrade from 0.68
 
@@ -424,12 +429,13 @@ To use the hosted page instead, check first:
 - **Cookie apps and apps with a client secret** cannot use it. Keep `passflowScreens`.
 - **Origins.** The app's origin is allowed on the server, because the browser finishes the sign-in itself.
 - **Passkeys.** One made for your app's domain does not work on the hosted page, unless both share the passkey domain. Keep the screens, or your users make a new passkey.
-- **Emailed links.** The addresses of the invitation and the password reset in the admin panel can stay. Links that open the app are sent on to the hosted page.
+- **Emailed links.** The addresses of the invitation and the password reset in the admin panel can stay. Links that open the app are sent on to the hosted page. The email sign-in link (`/verify-challenge-magic-link`) and the two-factor setup link (`/two-factor-setup-magic-link/...`) are not sent on: with no sign-in screen in your app, the app does not open them. Let those emails open the hosted page.
+- **Scopes.** The hosted sign-in asks for the `scopes` of the provider, else for the defaults of `@passflow/core`. It does not read the app's default scopes on the server. An app that relies on them passes them as `scopes`.
 - **Sign-in approvals.** An app that serves `/push-approval` lists `pushApproval: { component: PushApprovalFlow }`.
 - **Look.** The hosted page has the look of the admin panel, not the CSS of your app.
 - **Tests and browser extensions** without a session now leave for another page. Set `signInRequired={false}` there.
 
-**2. `signInPage` is gone.** Replace `"in-app"` with `screens={passflowScreens}`, and delete `"hosted"`. An invitation then opens on the hosted page too. To keep it in the app, use `screens={{ invitation: { component: InvitationJoin } }}`.
+**2. `signInPage` is gone.** Replace `"in-app"` with `screens={passflowScreens}`, and delete `"hosted"`. An invitation then opens on the hosted page too. To keep it in the app, use `screens={{ invitation: { component: InvitationJoin } }}`. An app that serves `/push-approval` lists `pushApproval: { component: PushApprovalFlow }`: with `"hosted"` the provider served it by itself, and now it does not.
 
 With `signIn` in your app, list `forgotPassword`, `resetPassword` and `invitation` there too, and set the addresses for their emails in the admin panel. Otherwise your app asks for the password again after a new password or an accepted invitation on the hosted page. See [Screens](#screens).
 
@@ -1008,7 +1014,7 @@ import { TenantMembersPage } from '@passflow/react';
 export const MembersRoute = () => <TenantMembersPage />;
 ```
 
-`TenantMembers` is the same content without the frame, for a page of your own. It draws nothing until the server has answered, and nothing for a member who may not manage. So you can put it on a page for everybody, without a check of your own. Several can stand on one page:
+`TenantMembers` is the same content without the frame, for a page of your own. It draws nothing until the server has answered, and nothing for a member who may not manage. So you can put it on a page for everybody, without a check of your own. A request for the members that fails shows an error, also to a member who may not manage. Several can stand on one page:
 
 ```tsx
 import { TenantMembers } from '@passflow/react';
@@ -1028,7 +1034,7 @@ Both take the same props:
 
 **The copied link.** Without `invitationUrl`, a copied link opens the invitation screen of your app when the provider's [`screens`](#screens) lists `invitation`. Otherwise it is the link the server gives.
 
-**The emailed link.** An emailed invitation opens the address the server is set to: the hosted login page, or the app's **Invitation URL** in the admin panel. Neither prop changes it. When both `signIn` and `invitation` are on the hosted page, the invited person ends in your app, at `redirectUrl`. That address must be registered for the app, or the server refuses the invitation. When only the invitation is there, the person ends on the hosted page: "You're signed in". With `invitationUrl` set, no return address is sent either.
+**The emailed link.** An emailed invitation opens the address the server is set to: the hosted login page, or the app's **Invitation URL** in the admin panel. Neither prop changes it. When both `signIn` and `invitation` are on the hosted page, the invited person ends in your app, at `redirectUrl`. That address must be registered for the app, or the server refuses the invitation. For that the provider needs a sign-in of its own to come back to: with `signInRequired={false}` and no `screens`, no return address is sent, and the person ends on the hosted page. When only the invitation is there, the person ends on the hosted page: "You're signed in". With `invitationUrl` set, no return address is sent either.
 
 **Roles.** A new role replaces all roles the member has in the tenant's root group, and the member has to sign in again. A page they have open can stay until its access token expires. Only an owner can act on an owner or give that role. The invite form starts with the role `user`, else `guest`. In a tenant with neither, a role has to be picked first.
 

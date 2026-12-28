@@ -28,6 +28,7 @@ export type NavigationContextType = {
    * page outside the forms (a federated redirect carrying `#tfa_token=`).
    * `PassflowProvider` resolves it: a mounted `PassflowFlow` registers its own
    * (prefixed) route, else the provider's `twoFactorVerifyPath` prop, else
+   * the step in the provider's `screens`, else
    * `routes.two_factor_verify.path`.
    */
   twoFactorVerifyPath?: string;

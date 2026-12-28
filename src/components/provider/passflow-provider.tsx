@@ -250,7 +250,8 @@ type PassflowProviderProps = PassflowConfig & {
    * a federated redirect on a non-PKCE app comes back with `#tfa_token=` and
    * no tokens. A mounted `PassflowFlow` registers its own (prefixed) route,
    * which wins; set this when the landing page renders no flow, or the flow
-   * is mounted elsewhere. Defaults to `routes.two_factor_verify.path`.
+   * is mounted elsewhere. Defaults to the address of the step when `screens`
+   * has one, else to `routes.two_factor_verify.path`.
    */
   twoFactorVerifyPath?: string;
   /**
