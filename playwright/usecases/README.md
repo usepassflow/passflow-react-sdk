@@ -8,6 +8,8 @@ hosted page) updates its use case in the same PR.
 
 ## Browse
 
+Once, and again after a Playwright update, install its browser: `pnpm exec playwright install chromium`.
+
 ```sh
 pnpm usecases                        # Playwright UI mode
 pnpm usecases:run                    # every flow, no UI
