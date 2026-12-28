@@ -274,7 +274,8 @@ export const useSignInGate = ({
       context: {
         pathPrefix,
         invitationPath: flows.invitation.kind === 'screen' ? flows.invitation.path : undefined,
-        // The hosted sign-in uses this address, so it is registered. The server refuses an invitation with any other.
+        // The provider's own hosted sign-in needs this address registered too. The server refuses an invitation with one
+        // that is not.
         invitationCallback: isSignInHosted && flows.invitation.kind === 'redirect' ? homeAddress : undefined,
         redirectUrl: homeAddress,
         takeAskedPage: takeReturnPath,
