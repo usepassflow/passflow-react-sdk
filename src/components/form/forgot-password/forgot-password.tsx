@@ -6,7 +6,7 @@ import { phone } from 'phone';
 /* eslint-disable jsx-a11y/label-has-associated-control */
 import { type FC, useContext, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { AntiBotCheck, Button, FieldPhone, FieldText, Icon, Link, LoginAlert } from '@/components/ui';
+import { AntiBotCheck, Button, FieldPhone, FieldText, Link, LoginAlert } from '@/components/ui';
 import { PassflowContext, routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAntiBot, useAppSettings, useForgotPassword, useNavigation } from '@/hooks';
@@ -192,12 +192,7 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
                 />
               </>
             )}
-            {isError && (
-              <div className='passflow-form-error'>
-                <Icon size='small' id='warning' type='general' className='icon-warning' />
-                <span className='passflow-form-error-text'>{error}</span>
-              </div>
-            )}
+            {isError && <LoginAlert message={error} />}
           </div>
         </div>
         {antiBot ? <AntiBotCheck {...antiBot} /> : null}

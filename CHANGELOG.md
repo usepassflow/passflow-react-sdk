@@ -2,6 +2,12 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **"Forgot password?": a screen reader announces the error of a refused request.** Before, the error was only drawn.
+
 ## [0.68.0] - 2026-12-29
 
 Needs the same `@passflow/core` and server as 0.65.0.
