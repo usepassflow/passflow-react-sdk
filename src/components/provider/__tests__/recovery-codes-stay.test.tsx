@@ -1,9 +1,9 @@
 import { Passflow, PassflowEvent } from '@passflow/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { StrictMode, useEffect, useState, useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PassflowFlow } from '@/components/flow/passflow';
-import { useAuth } from '@/hooks';
+import { useAuth, usePassflow } from '@/hooks';
 import { PassflowProvider } from '../passflow-provider';
 import { passflowScreens } from '../screens';
 import { appId, authTokens, installLandingEnvironment, jwt, type Network } from './support/federated-harness';
@@ -30,12 +30,34 @@ const App = () => {
   told.push(isSignedIn);
   return <p>{isSignedIn ? 'The app, signed in' : 'The app, signed out'}</p>;
 };
+/** A page of the app that is open to everybody. */
+const useIsNotes = () =>
+  useSyncExternalStore(
+    (listener) => {
+      window.addEventListener('popstate', listener);
+      return () => window.removeEventListener('popstate', listener);
+    },
+    () => window.location.pathname === '/notes',
+  );
 /** An app that shows its own flow until somebody is signed in. */
-const OwnFlow = () => (useAuth().isSignedIn ? <App /> : <PassflowFlow redirectUrl='/home' />);
+const OwnFlow = () => (useAuth().isSignedIn || useIsNotes() ? <App /> : <PassflowFlow redirectUrl='/home' />);
+
+/** The same, by core's event. */
+const OwnFlowUntilSignIn = () => {
+  const passflow = usePassflow();
+  const [isOver, setIsOver] = useState(false);
+  useEffect(() => {
+    const subscriber = { onAuthChange: () => setIsOver(true) };
+    passflow.subscribe(subscriber, [PassflowEvent.SignIn]);
+    return () => passflow.unsubscribe(subscriber);
+  }, [passflow]);
+  return useIsNotes() || isOver ? <App /> : <PassflowFlow redirectUrl='/home' />;
+};
 
 const places = [
   ['the gate', { screens: passflowScreens, redirectUrl: '/home' }, <App key='app' />],
-  ["an app's own PassflowFlow", { signInRequired: false }, <OwnFlow key='app' />],
+  ["an app's own PassflowFlow, by isSignedIn", { signInRequired: false }, <OwnFlow key='app' />],
+  ["an app's own PassflowFlow, by the SignIn event", { signInRequired: false }, <OwnFlowUntilSignIn key='app' />],
 ] as const;
 
 const codes = () => screen.queryByText('A1B2-C3D4');
@@ -76,6 +98,8 @@ describe.each(places)('the recovery codes in %s', (place, props, app) => {
       act(() => core['subscribeStore'].notify(PassflowEvent.SessionExpired, { reason: 'refresh_failed' } as never));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm & Enable' }));
     await waitFor(() => expect(codes()).toBeInTheDocument());
+    // Core checks the session after `SignIn` and ends the call later than that: the flow is gone by then, as in a browser.
+    core.session({ createSession: () => new Promise((resolve) => setTimeout(resolve, 30)) });
   };
 
   it.each(deliveries)('%s: stay for longer than five minutes, also as the session is refreshed', async (name, session) => {
@@ -93,6 +117,8 @@ describe.each(places)('the recovery codes in %s', (place, props, app) => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText('The app, signed in')).toBeInTheDocument();
+    // The flow may be gone by now: Continue still ends on `redirectUrl`.
+    await waitFor(() => expect([window.location.pathname, ...network.forwards].join(' ')).toContain('/home'));
   });
 
   it.each([
@@ -105,9 +131,27 @@ describe.each(places)('the recovery codes in %s', (place, props, app) => {
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     expect(await screen.findByText('The app, signed in')).toBeInTheDocument();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 80)));
+    expect(network.forwards).toEqual([]);
     expect(told).not.toContain(false);
     expect(window.location.pathname).toBe(place === 'the gate' ? '/home' : '/signin');
   });
+
+  // With tokens the gate asks for the sign-in at every address.
+  it.each(place === 'the gate' ? [deliveries[0]] : deliveries)(
+    '%s: whoever leaves them by a link stays on its page',
+    async (name, session) => {
+      await showCodes(session());
+      await act(async () => {
+        window.history.pushState(null, '', '/notes');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      expect(await screen.findByText(name === 'cookies' ? 'The app, signed in' : 'The app, signed out')).toBeInTheDocument();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 80)));
+      expect(window.location.pathname).toBe('/notes');
+      expect(network.forwards).toEqual([]);
+    },
+  );
 
   it('tokens: whoever leaves them with Back signs in again', async () => {
     await showCodes(authTokens());

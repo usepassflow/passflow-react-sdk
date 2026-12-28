@@ -124,6 +124,8 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
     recoveryCodesShown.current = false;
     return end;
   };
+  // The user left the codes. After Continue the flow can be gone too: an app may take it away on `SignIn`.
+  const hasLeft = useRef(false);
   const mounted = useRef(false);
   // The state read's `device_trust_available`, for the code screen that follows an enrolment here.
   const deviceTrustAvailable = useRef<boolean | undefined>(undefined);
@@ -189,7 +191,10 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
       mounted.current = false;
       const isSignedIn = recoveryCodesShown.current;
       const end = takeWait();
-      if (isSignedIn) end?.();
+      if (isSignedIn && end) {
+        hasLeft.current = true;
+        end();
+      }
     };
   }, []);
 
@@ -272,7 +277,7 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
       return;
     }
     // The user went elsewhere from the codes and stays there.
-    if (codesShown && !mounted.current) return;
+    if (hasLeft.current) return;
     if (answer.login_completed) {
       const parentAnswer = followParentAnswer(answer, state?.appId);
       if (parentAnswer === 'refused') setScreen({ kind: 'ended', message: authRedirectErrorMessage });
