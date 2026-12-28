@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.70.0] - 2026-12-29
 
 Needs `@passflow/core` 0.60.0 or later. One code at the setup needs a server that finishes the sign-in with it; an older one always asks for a second code, as before.
 
