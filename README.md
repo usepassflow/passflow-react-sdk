@@ -138,7 +138,7 @@ we are using pnpm. Please ansure you have it in the system.
 
 ## UI Testing
 
-All UI behavior and Storybook state tests use Playwright. Install Chromium once:
+All UI behavior and Storybook state tests use Playwright. Install Chromium once, and again after a Playwright update:
 
 ```sh
 pnpm exec playwright install chromium
