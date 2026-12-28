@@ -256,6 +256,28 @@ describe('an app with public pages', () => {
     expect(start.mock.calls).toEqual([]);
   });
 
+  it('the button after a failed return keeps the page asked for before it', async () => {
+    const mount = open('/?code=landing-code&state=landing-state', { ...publicApp, screens: { signIn } });
+    writeOidcSlot({ state: 'landing-state' });
+    sessionStorage.setItem(askedPage, '/private');
+    network.endpoints.set('/oidc/token', { data: { error: 'invalid_grant' }, status: 400 });
+    // jsdom has no Navigation API.
+    const navigation = new EventTarget();
+    vi.stubGlobal('navigation', navigation);
+    const replaceState = history.replaceState.bind(history);
+    vi.spyOn(history, 'replaceState').mockImplementation((...args) => {
+      const from = { url: location.href };
+      replaceState(...args);
+      navigation.dispatchEvent(Object.assign(new Event('currententrychange'), { navigationType: 'replace', from }));
+    });
+    mount();
+    await network.releaseSettings();
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+    await form();
+    expect(sessionStorage.getItem(askedPage)).toBe('/private');
+    vi.unstubAllGlobals();
+  });
+
   it('a refused social sign-in says why once the sign-in button opens the form', async () => {
     await show('/?error=access_denied&message=No', { ...publicApp, screens: { signIn } }, <LoginButton />);
     await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));

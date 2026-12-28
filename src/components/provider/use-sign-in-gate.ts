@@ -84,7 +84,7 @@ export const errorsOf = (location: FlowLocation): string => {
 
 /**
  * Hears also a link of the app's own router, which moves the address with no `popstate`, where the browser has the
- * Navigation API. One task later: a router may move inside a React effect that must not render.
+ * Navigation API. One microtask later: a router may move inside a React effect that must not render.
  */
 const createGateHistory = (): FlowHistory => {
   const history = createBrowserHistory();
@@ -178,6 +178,8 @@ export const useSignInGate = ({
 
   /** Remembers the page the app left for the sign-in. Set below: it needs the current screens. */
   const rememberLeft = useRef<(from: string) => void>(() => undefined);
+  /** The gate itself is moving the address. A ref: StrictMode makes the gate twice. */
+  const isOwnMove = useRef(false);
   useEffect(() => {
     if (!isOn || isRequired) return;
     // A guard of the app may have moved the first page already: a child's effects run before these.
@@ -228,14 +230,13 @@ export const useSignInGate = ({
     const rememberPage = () => {
       if (!matchAddress(history.read().pathname, screens) && !refusal()) rememberReturnPath();
     };
-    let isOwnMove = false;
     // The same for a move the app makes itself: a link of its router, or a guard's.
     rememberLeft.current = (from) => {
       const page = new URL(from);
       const to = matchAddress(history.read().pathname, screens)?.screen;
       if ((to !== 'signin' && to !== 'signup') || matchAddress(page.pathname, screens)) return;
       // Not after a sign-out: the page is not the next person's.
-      if (isOwnMove || memory.current.hasSignedOut || passflow.isAuthenticated()) return;
+      if (isOwnMove.current || memory.current.hasSignedOut || passflow.isAuthenticated()) return;
       if (cameBack && page.searchParams.has('error')) return;
       rememberReturnPath(page.pathname + page.search + page.hash);
     };
@@ -250,9 +251,9 @@ export const useSignInGate = ({
       start,
       signIn: async () => {
         if (isSignInHosted) return start('signIn');
-        isOwnMove = true;
+        isOwnMove.current = true;
         navigate({ to: signInPath, replace: true });
-        isOwnMove = false;
+        isOwnMove.current = false;
       },
       hasStarted,
       isUnanswered: hadStart && !cameBack,
@@ -273,7 +274,7 @@ export const useSignInGate = ({
       context: {
         pathPrefix,
         invitationPath: flows.invitation.kind === 'screen' ? flows.invitation.path : undefined,
-        // A hosted sign-in works only with this address registered. The server refuses an invitation with any other.
+        // The hosted sign-in uses this address, so it is registered. The server refuses an invitation with any other.
         invitationCallback: isSignInHosted && flows.invitation.kind === 'redirect' ? homeAddress : undefined,
         redirectUrl: homeAddress,
         takeAskedPage: takeReturnPath,
