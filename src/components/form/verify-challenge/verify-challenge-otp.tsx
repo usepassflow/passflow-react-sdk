@@ -12,7 +12,8 @@ import { useUrlParams, verificationLinkErrorMessage } from '@/utils';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 
 type TVerifyChallengeOTP = RedirectUrlProps & {
-  numInputs: number;
+  /** How many digits the code has. Default 6. */
+  numInputs?: number;
   shouldAutoFocus: boolean;
   signUpPath: string | null;
   /**
@@ -38,7 +39,7 @@ const searchParamsVerifyChallengeOtpSchema = Yup.object().shape({
 });
 
 const VerifyChallengeOTPScreen: FC<TVerifyChallengeOTP> = ({
-  numInputs,
+  numInputs = 6,
   shouldAutoFocus,
   signUpPath,
   signInPath,

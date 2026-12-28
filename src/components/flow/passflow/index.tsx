@@ -42,6 +42,7 @@ import {
   type HostedEntry,
   hostedEntry,
   inAppPath,
+  isSameOriginPath,
   judgeTarget,
   passwordlessSignInFailedMessage,
   withPromptLogin,
@@ -518,7 +519,9 @@ const PassflowWrapper: FC<ScreensFlowProps> = ({
   // for routers in hash or memory mode) and a hosted login page keep it as an address to load. Only the ending uses the
   // path: the forms send the server the full address, which it checks against the app's registered redirect URLs.
   const followsAddressPath = controlledLocation === undefined && routerType === 'browser';
-  const appPath = federatedLanding === 'app' && followsAddressPath && redirectUrl ? inAppPath(redirectUrl) : null;
+  // A path stays in the app with every history. The server answers it with the full address it was sent.
+  const staysInApp = redirectUrl && (isSameOriginPath(redirectUrl) || (federatedLanding === 'app' && followsAddressPath));
+  const appPath = staysInApp ? inAppPath(redirectUrl) : null;
   const inAppAddress = useMemo<InAppAddress | null>(
     () => (redirectUrl && appPath !== null ? { address: redirectUrl, path: appPath } : null),
     [redirectUrl, appPath],

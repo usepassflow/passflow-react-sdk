@@ -3,9 +3,9 @@ import { expect } from '../fixture';
 import { appOrigin, codeInput, codeStep } from './email-verification.helpers';
 import { failState, onState, screen } from './enrollment-contract.helpers';
 import { linkBeginPath, linkConfirmPath, linkToken, statusPath, validationPath } from './enrollment-link-session.helpers';
-import { confirmData, finish, paths, setupData, showCodes } from './enrollment-runtime.helpers';
+import { completedData, confirmData, finish, paths, setupData, showCodes } from './enrollment-runtime.helpers';
 import {
-  address, app, expectFactor, expectForm, expectNoDeparture, expectPrompt, factor, failure, type HostedServer, infoPath,
+  address, app, expectDestination, expectFactor, expectForm, expectNoDeparture, expectPrompt, factor, failure, type HostedServer, infoPath,
   invite, mailed, mockHosted, mount, own, submit, urlError, urlErrorText, watchFor,
 } from './hosted-page.helpers';
 import { test } from './hosted-page-account.helpers';
@@ -249,6 +249,25 @@ test('setup without a pending sign-in returns to the form without a counter writ
   await expectPrompt(page);
   await waitForRequestsSoFar(page);
   expect(counters).toEqual([]);
+});
+
+test('one code sets up the app and finishes the sign-in', async ({ page }) => {
+  const server = await mockHosted(page);
+  await page.route('**/auth/login', (route) => route.fulfill({ json: factor }));
+  await onState(page, (route) => route.fulfill({ json: { enrollment: 'direct' } }));
+  await page.route('**' + paths.begin, (route) => route.fulfill({ json: setupData() }));
+  await page.route('**' + paths.confirm, (route) => server.complete(route, completedData));
+  await page.goto(address('/signin', { redirectto: own }));
+  await submit(page);
+  await showCodes(page);
+  await expectNoDeparture(page, server);
+
+  await finish(page);
+  await expectDestination(page, appOrigin + own);
+  expect(server.requests(paths.confirm).map((request) => request.postDataJSON())).toEqual([
+    expect.objectContaining({ code: '123456', complete_login: true }),
+  ]);
+  expect(server.requests(paths.verify)).toEqual([]);
 });
 
 // REQ-independent, REQ-setup

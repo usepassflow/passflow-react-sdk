@@ -12,6 +12,7 @@ import type { AuthUiError, CredentialAuthOperation } from '@/types';
 import { accountExistsErrorFrom, authErrorFrom, invitationEnd, withoutOwnRedirect } from '@/utils';
 import { clearInvitationReturn } from '@/utils/invitation-return';
 import { lacksSession } from '@/utils/lacks-session';
+import { withFullRedirect } from '@/utils/redirect-url';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
 import type { SignInOutcome } from './use-signin';
@@ -96,7 +97,7 @@ export const useSignUp: UseSignUpProps = () => {
       setError(null);
       const cleanup = () => setIsLoading(false);
       const sent = requested as SignUpPayload & { redirect_url?: string; invite_token?: string };
-      const payload = passflow.hostedSession ? withoutOwnRedirect(sent, window.location.origin) : sent;
+      const payload = passflow.hostedSession ? withoutOwnRedirect(sent, window.location.origin) : withFullRedirect(sent);
       // Only a request the server accepted may say where its sign-in ends.
       const keepIssuedAddress = (answer: unknown) => {
         if (issuedAddress) issuedAddress.current = invitationEnd(payload.invite_token, answer);

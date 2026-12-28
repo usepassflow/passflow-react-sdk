@@ -31,7 +31,7 @@ export type LoginButtonProps = {
    * Passed to `passflow.authRedirect()` on sign-in. Given, the sign-in is always the hosted one, also in an app that
    * lists a sign-in screen of its own. Without `redirectUrl`, the hosted login returns to the app
    * root, `${origin}/` (the URL to register), and the provider then takes the user back to the page they
-   * started on. A `redirectUrl` given here is used as it is. It must be on the origin of the page with the button:
+   * started on. A `redirectUrl` given here is used, a path as its full address. It must be on the origin of the page with the button:
    * on another origin the landing cannot finish the sign-in, and core sends neither `SignIn` nor `Error` there.
    */
   authRedirectOptions?: AuthRedirectOptions;

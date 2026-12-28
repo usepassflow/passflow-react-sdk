@@ -5,6 +5,7 @@ import type { FederatedLanding } from '@/types';
 import { hostedLandingUrl, isValidUrl, readParentChallengeIdFromURL } from '@/utils';
 import { handOffScopes } from '@/utils/hand-off';
 import { clearInvitationReturn, storeInvitationReturn } from '@/utils/invitation-return';
+import { fullRedirectUrl } from '@/utils/redirect-url';
 import { useNavigation } from './use-navigation';
 import { usePassflow } from './use-passflow';
 
@@ -14,7 +15,7 @@ const getFullRedirectUrl = (redirectUrl?: string): string => {
     return redirectUrl;
   }
   if (typeof window === 'undefined') return '';
-  return redirectUrl ? `${window.location.origin}${redirectUrl.startsWith('/') ? '' : '/'}${redirectUrl}` : '';
+  return redirectUrl ? fullRedirectUrl(redirectUrl) : '';
 };
 
 /**

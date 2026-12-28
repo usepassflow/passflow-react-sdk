@@ -83,6 +83,9 @@ describe('useBankLockKeys', () => {
     expect(result.current.phase).toEqual({ kind: 'added', name: 'Travel key' });
     act(() => result.current.back());
     expect(result.current.phase).toEqual({ kind: 'ready' });
+    // A second key starts with an empty name.
+    act(() => result.current.askAdd());
+    expect(result.current.phase).toEqual({ kind: 'naming', name: '' });
   });
 
   it('asks for a name before an add, and Cancel drops it and sends nothing', async () => {
