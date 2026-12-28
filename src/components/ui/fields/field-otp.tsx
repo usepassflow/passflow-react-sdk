@@ -98,6 +98,16 @@ export const FieldOtp = forwardRef<HTMLInputElement, FieldOtpProps>(function Fie
   ref,
 ) {
   const { pattern, inputMode } = CHARSETS[charset];
+  // White space and dashes are removed from a paste when what is left fits the
+  // code. Any other text is passed on unchanged and handled as before.
+  const pasteTransformer = (pasted: string) => {
+    const code = pasted.replace(/[\s\p{Pd}]/gu, '');
+    return code !== '' && code.length <= length ? code : pasted;
+  };
+  // input-otp reports a paste even when it leaves the value as it was.
+  const change = (next: string) => {
+    if (next !== value) onChange(next);
+  };
 
   const input = (
     <OTPInput
@@ -106,9 +116,10 @@ export const FieldOtp = forwardRef<HTMLInputElement, FieldOtpProps>(function Fie
       name={name}
       maxLength={length}
       value={value}
-      onChange={onChange}
+      onChange={change}
       onComplete={onComplete}
       pattern={pattern}
+      pasteTransformer={pasteTransformer}
       inputMode={inputMode}
       autoComplete='one-time-code'
       disabled={state === 'disabled'}
