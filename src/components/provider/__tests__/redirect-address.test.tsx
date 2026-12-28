@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PassflowFlow } from '@/components/flow/passflow';
+import { ForgotPassword, SignIn, SignUp } from '@/components/form';
 import { PassflowProvider } from '../passflow-provider';
 import { passflowScreens } from '../screens';
 import { appId, authTokens, type HttpReply, installLandingEnvironment, type Network } from './support/federated-harness';
@@ -22,7 +24,22 @@ const email = (challenge: string) => ({
 const passkey = { type: 'passkey', strategy: {} };
 const google = { type: 'fim', strategy: { fim_type: 'google' } };
 
+const forms = { '/signin': SignIn, '/signup': SignUp, '/forgot-password': ForgotPassword };
+/** The single forms, each on a route of the app. */
+const SingleForm = ({ redirectUrl }: { redirectUrl: string }) => {
+  const [Form] = useState(() => forms[window.location.pathname as keyof typeof forms]);
+  return <Form redirectUrl={redirectUrl} />;
+};
+
 const places = [
+  [
+    'a single form',
+    (redirectUrl: string) => (
+      <PassflowProvider appId={appId} url='https://auth.example.com' signInRequired={false} federatedSignInMode='redirect'>
+        <SingleForm redirectUrl={redirectUrl} />
+      </PassflowProvider>
+    ),
+  ],
   [
     'PassflowFlow',
     (redirectUrl: string) => (
@@ -73,7 +90,7 @@ const starts: Record<string, Start> = {
   },
 };
 
-describe.each(places)('the redirectUrl of %s', (_place, app) => {
+describe.each(places)('the redirectUrl of %s', (place, app) => {
   const open = async (page: string, methods: object[], redirectUrl: string) => {
     network = installLandingEnvironment({ pathname: page, search: '' });
     vi.stubGlobal('PublicKeyCredential', class {});
@@ -91,7 +108,8 @@ describe.each(places)('the redirectUrl of %s', (_place, app) => {
       const sent = () => network.requests.filter((request) => request.path === path).map(({ body }) => body.redirect_url);
       const address = `${window.location.origin}/home`;
       await waitFor(() => expect(sent()).toEqual([address]));
-      if (!again) return;
+      // Only a flow shows the next screen by itself.
+      if (!again || place === 'a single form') return;
       fireEvent.click(await screen.findByRole('button', { name: again }));
       await waitFor(() => expect(sent()).toEqual([address, address]));
     });
