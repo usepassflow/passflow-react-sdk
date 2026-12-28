@@ -5,7 +5,7 @@ import { PassflowFlow } from '@/components/flow/passflow';
 import { ForgotPassword, SignIn, SignUp } from '@/components/form';
 import { PassflowProvider } from '../passflow-provider';
 import { passflowScreens } from '../screens';
-import { appId, authTokens, type HttpReply, installLandingEnvironment, type Network } from './support/federated-harness';
+import { appId, authTokens, type HttpReply, installLandingEnvironment, jwt, type Network } from './support/federated-harness';
 
 // The server takes only full addresses, so a path in `redirectUrl` leaves as one with every start that carries it.
 
@@ -104,7 +104,10 @@ describe.each(places)('the redirectUrl of %s', (place, app) => {
       network.endpoints.set('/auth/passwordless/status', { data: { status: 'pending' } });
       const identity = await screen.findByRole('textbox', { name: /email/i });
       fireEvent.change(identity, { target: { value: 'reader@example.com' } });
-      fireEvent.click(await screen.findByRole('button', { name: button }));
+      const submit = await screen.findByRole('button', { name: button });
+      // The form checks what was typed first.
+      await waitFor(() => expect(submit).toBeEnabled());
+      fireEvent.click(submit);
       const sent = () => network.requests.filter((request) => request.path === path).map(({ body }) => body.redirect_url);
       const address = `${window.location.origin}/home`;
       await waitFor(() => expect(sent()).toEqual([address]));
@@ -152,3 +155,32 @@ it.each(['browser', 'hash', 'memory'] as const)(
     expect(network.forwards).toEqual([]);
   },
 );
+
+// A reset link can name the address itself. It ends where a sign-in with the password ends.
+it.each(['hash', 'an app router'] as const)('a new password ends on the path with no page load, on %s', async (router) => {
+  const token = jwt({ type: 'reset', redirect_url: `${window.location.origin}/home` });
+  const isHash = router === 'hash';
+  network = installLandingEnvironment({ pathname: '/', search: isHash ? `#/auth/password/reset?token=${token}` : '' });
+  network.endpoints.set('/auth/password/change', { data: authTokens() });
+  const navigate = vi.fn();
+  const flow = isHash
+    ? { routerType: 'hash' as const }
+    : { location: { pathname: '/auth/password/reset', search: `token=${token}` }, navigate };
+  render(
+    <PassflowProvider appId={appId} url='https://auth.example.com' signInRequired={false}>
+      <PassflowFlow redirectUrl='/home' pathPrefix='/auth' {...flow} />
+    </PassflowProvider>,
+  );
+  await network.releaseSettings();
+  fireEvent.change(await screen.findByLabelText('New password'), { target: { value: 'Str0ng!Passw0rd#2026' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save new password' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Save new password' }));
+  await waitFor(() => expect(network.requests.map(({ path }) => path)).toContain('/auth/password/change'));
+  if (isHash) await waitFor(() => expect(window.location.hash).toBe('#/home'));
+  else
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/home' }), expect.anything()),
+    );
+  expect(network.requests.some(({ path }) => path === '/auth/redirect/check')).toBe(false);
+  expect(network.forwards).toEqual([]);
+});
