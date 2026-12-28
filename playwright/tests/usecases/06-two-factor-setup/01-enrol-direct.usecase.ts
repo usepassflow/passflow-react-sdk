@@ -3,7 +3,7 @@ import { serveApp, signInWithPassword } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
 import { expectSignedIn, tokens } from '../../email-verification.helpers';
 import { screen } from '../../enrollment-contract.helpers';
-import { begin, endpoint, enterSetupCode, expectCodes, finish, ok, paths, runtime } from '../../enrollment-runtime.helpers';
+import { begin, completedData, endpoint, enterSetupCode, expectCodes, finish, ok, paths, runtime } from '../../enrollment-runtime.helpers';
 
 const answer = tokens();
 let http: Awaited<ReturnType<typeof runtime>>;
@@ -25,7 +25,7 @@ usecase({
   mocksFrom: ['enrollment-runtime.helpers.ts', 'enrollment-direct.contract.spec.ts'],
   mocks: async (page, config) => {
     http = await runtime(page, 'direct');
-    await endpoint(page, paths.verify, [ok(answer)]);
+    await endpoint(page, paths.confirm, [ok({ ...completedData, ...answer })]);
     await serveApp(page, config.app);
   },
   steps: [
@@ -57,7 +57,6 @@ usecase({
       run: async (page) => {
         await enterSetupCode(page);
         await expectCodes(page);
-        expect(http.count(paths.verify)).toBe(0);
       },
     },
     {
@@ -65,11 +64,9 @@ usecase({
       run: async (page) => {
         await finish(page);
         await expectSignedIn(page, answer);
-        const codes = http.posts.filter(({ path }) => path === paths.confirm || path === paths.verify);
-        expect(codes.map(({ path, body }) => ({ path, code: body.code }))).toEqual([
-          { path: paths.confirm, code: '123456' },
-          { path: paths.verify, code: '123456' },
-        ]);
+        // The code that confirmed the setup finished the sign-in too.
+        expect(http.posts.filter(({ path }) => path === paths.confirm).map(({ body }) => body.code)).toEqual(['123456']);
+        expect(http.count(paths.verify)).toBe(0);
       },
     },
   ],

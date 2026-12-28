@@ -1,8 +1,12 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { expectReadOnly, screen } from './enrollment-contract.helpers';
+import { cookieSession } from './cookie-app.helpers';
 import { expectSignedIn, tokens } from './email-verification.helpers';
+import { waitForRequestsSoFar } from './network.helpers';
+import { setupPasswordless } from './passwordless-approval.helpers';
 import {
-  begin, changedCopy, confirmData, endpoint, enterSetupCode, expectCodes, failure, finish,
+  begin, changedCopy, completedData, confirmData, endpoint, enterSetupCode, expectCodes, failure, finish,
   genericCopy, land, noSetupLink, ok, paths, replacementSecret, runtime, savedOverCopy,
   secret, setupData, showCodes, staleCopy, wrongCopy,
 } from './enrollment-runtime.helpers';
@@ -95,6 +99,59 @@ test('TEST-D6 REQ-8 REQ-17 second setup incomplete is a plain error, not a begin
   expect(http.count(paths.read)).toBe(1);
 });
 
+const session = (page: Page) => page.evaluate(() => localStorage.getItem('access'));
+
+for (const pkce of [false, true]) {
+  test(`one code sets up the app and signs in, ${pkce ? 'PKCE' : 'tokens in the answer'}`, async ({ page }) => {
+    const http = await runtime(page, 'direct');
+    const response = tokens();
+    if (pkce) {
+      await setupPasswordless(page);
+      await endpoint(page, '/auth/pkce_exchange', [ok(response)]);
+    }
+    await endpoint(page, paths.confirm, [ok({ ...completedData, ...(pkce ? { code: 'sign-in-code' } : response) })]);
+    await land(page, 'direct');
+    await showCodes(page, '654321');
+    await waitForRequestsSoFar(page);
+    expect(await session(page)).toBeNull();
+
+    await finish(page);
+    // With PKCE the address of the app carries no tokens.
+    if (pkce) {
+      await expect(page.getByRole('heading', { name: 'Authentication complete' })).toBeVisible();
+      expect(await session(page)).toBe(response.access_token);
+    } else await expectSignedIn(page, response);
+    expect(http.posts.filter((r) => r.path === paths.confirm).map((r) => r.body)).toEqual([
+      expect.objectContaining({ code: '654321', complete_login: true }),
+    ]);
+    expect(http.count(paths.verify)).toBe(0);
+  });
+}
+
+test('browser Back on the recovery codes of a finished sign-in leaves nobody signed in', async ({ page }) => {
+  await runtime(page, 'direct');
+  await endpoint(page, paths.confirm, [ok({ ...completedData, ...tokens() })]);
+  await land(page, 'direct');
+  await showCodes(page);
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+  await waitForRequestsSoFar(page);
+  expect(await session(page)).toBeNull();
+});
+
+test('in a cookie app browser Back on the recovery codes leaves the user signed in', async ({ page }) => {
+  await runtime(page, 'direct');
+  await endpoint(page, paths.confirm, [ok({ ...completedData, ...cookieSession() })]);
+  await land(page, 'direct');
+  await showCodes(page);
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+  // The page keeps only the ID token.
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((name) => name.includes('id_token')))).toHaveLength(1);
+  expect(await session(page)).toBeNull();
+});
+
+// D7 to D12: a server that does not finish the sign-in with the confirm code.
 test('TEST-D7 REQ-3 recovery codes are shown before any finishing verify request', async ({ page }) => {
   const http = await runtime(page, 'direct');
   await land(page, 'direct');

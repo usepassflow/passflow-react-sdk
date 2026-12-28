@@ -9,6 +9,7 @@ const mockOrigin = 'https://app.example.com';
 Object.defineProperty(window, 'location', {
   value: {
     origin: mockOrigin,
+    href: `${mockOrigin}/`,
   },
   writable: true,
 });
@@ -108,6 +109,19 @@ describe('useProvider', () => {
         expect.objectContaining({
           redirect_url: `${mockOrigin}/callback`,
         }),
+        undefined,
+      );
+    });
+
+    it.each(['com.example.app://callback', '//other.example.com/callback'])('sends %s as it is', (redirectUrl) => {
+      const { result } = renderHook(() => useProvider(redirectUrl), {
+        wrapper: createWrapper(mockContext),
+      });
+
+      result.current.federatedWithPopup('google' as any);
+
+      expect(mockPassflow.federatedAuthWithPopup).toHaveBeenCalledWith(
+        expect.objectContaining({ redirect_url: redirectUrl }),
         undefined,
       );
     });
