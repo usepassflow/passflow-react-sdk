@@ -1,4 +1,4 @@
-import type { AuthRedirectOptions, Passflow } from '@passflow/core';
+import { type AuthRedirectOptions, type Passflow, type PlatformAdapter, WebAdapter } from '@passflow/core';
 import { setupErrorMessageFrom } from './auth-error';
 import { unescapeAmpersands } from './url-params';
 
@@ -11,12 +11,30 @@ const logSetupError = (error: unknown): void => {
   console.error(`[passflow] ${id ?? code}: ${message?.replace(/(\w+:\/\/[^\s?#]*)[?#]\S*/g, '$1')}`);
 };
 
+/** The page that leaves now only sends on, so the browser's Back must not stop at it. */
+let isPassedThrough = false;
+
+/** Core's browser platform, which can also leave a page without keeping it in the history. */
+export const createWebPlatform = (): PlatformAdapter => {
+  const platform = new WebAdapter();
+  const navigateTo = platform.navigateTo.bind(platform);
+  platform.navigateTo = (url) => (isPassedThrough ? window.location.replace(url) : navigateTo(url));
+  return platform;
+};
+
 /** Goes to the hosted sign-in. The remembered page stays as it is. */
-export const goToHostedSignIn = (passflow: Passflow, options?: AuthRedirectOptions): Promise<void> =>
-  passflow.authRedirect(options).catch((error: unknown) => {
-    logSetupError(error);
-    throw error;
-  });
+export const goToHostedSignIn = (passflow: Passflow, options?: AuthRedirectOptions, passesThrough = false): Promise<void> => {
+  isPassedThrough = passesThrough;
+  return passflow
+    .authRedirect(options)
+    .catch((error: unknown) => {
+      logSetupError(error);
+      throw error;
+    })
+    .finally(() => {
+      isPassedThrough = false;
+    });
+};
 
 /** The hosted pages that are opened by their address, not by a sign-in request. */
 const HOSTED_PAGES = {

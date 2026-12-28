@@ -60,7 +60,7 @@ import { isDevicePagePath } from '@/utils/device-page';
 import { submitFormPost } from '@/utils/form-post';
 import { startScopes } from '@/utils/hand-off';
 import { leaveSearch } from '@/utils/hosted-entry';
-import { startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
+import { createWebPlatform, startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
 import { isSignInPage } from '@/utils/is-sign-in-page';
 import {
   adoptServerLastSignInMethod,
@@ -1396,7 +1396,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const [fixedConfig] = useState<PassflowConfig>(() => ({
     keyStoragePrefix: config.keyStoragePrefix,
     tokenExchange: config.tokenExchange,
-    platform: config.platform,
+    platform: config.platform ?? createWebPlatform(),
     refreshCoordination: config.refreshCoordination,
     refreshStrikes: config.refreshStrikes,
     antiBotWorkerUrl: config.antiBotWorkerUrl,

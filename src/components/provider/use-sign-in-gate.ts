@@ -196,12 +196,13 @@ export const useSignInGate = ({
     const homeAddress = target.href;
     const start = async (flow: HostedPageFlow) => {
       if (flow !== 'signIn' && flow !== 'signUp') return openHostedPage(passflow, flow, homeAddress);
-      return goToHostedSignIn(passflow, {
+      const options = {
         redirectUrl: homeAddress,
         ...(flow === 'signUp' && { prompt: 'create' as const }),
         // Without it the hosted page would finish with the session the user wants to leave.
         ...(memory.current.asksAgain && { maxAge: 0 }),
-      });
+      };
+      return goToHostedSignIn(passflow, options, matchAddress(history.read().pathname, screens) !== null);
     };
     // An error on any other page is the app's own.
     const cameBack = landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, ''));
