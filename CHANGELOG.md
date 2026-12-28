@@ -12,6 +12,7 @@ All notable changes to `@passflow/react` are documented in this file.
 ### Fixed
 
 - **The recovery codes show also when the sign-in fails after the setup is saved,** such as on a lost connection. **Continue** then says "Your setup is saved. Sign in again." Before, the user saw an error at the code field and never got the codes.
+- **When the server fails (a 5xx) at a sign-in or sign-up, the form says "Something went wrong. Try again later."** Before, it asked the user to check the details. The same text shows in the bank-lock components when the server fails.
 - **`VerifyChallengeOTP` takes `shouldAutoFocus` as an optional prop, default `true`,** as the README says.
 
 ## [0.70.0] - 2026-12-29
