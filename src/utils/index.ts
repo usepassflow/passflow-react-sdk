@@ -38,6 +38,7 @@ export {
   passwordSavedSignInAgainErrorId,
   requestOverMessage,
   serverErrorIdFrom,
+  serverFailureMessageFrom,
   serverMessageFor,
   setupErrorMessage,
   setupErrorMessageFrom,

@@ -516,7 +516,8 @@ export type LoginGeneralErrorState = {
   detail?: string;
   actionLabel?: string;
   testId?: string;
-  onAction: () => void;
+  /** The way on. Without it the screen has no button, for an error the user cannot leave. */
+  onAction?: () => void;
 };
 
 export type LoginConsentScope = {
