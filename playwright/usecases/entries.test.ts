@@ -21,7 +21,8 @@ it.each(files)('%s registers one valid entry named after its file', async (file,
   expect(registered, 'entries registered by the file').toHaveLength(1);
   const entry = registered[0] as Usecase;
   assertEntry(entry);
-  expect(entry.id, 'id must be the file name').toBe(basename(file, '.usecase.ts'));
+  expect(file, 'the folder and the file name start with a two-digit number').toMatch(/\/\d{2}-[^/]+\/\d{2}-[^/]+$/);
+  expect(entry.id, 'id must be the file name without its number').toBe(basename(file, '.usecase.ts').slice(3));
   expect(fileById.get(entry.id), `id ${entry.id} is already used`).toBeUndefined();
   fileById.set(entry.id, file);
   const sources = entry.kind === 'reference' ? [] : entry.mocksFrom;

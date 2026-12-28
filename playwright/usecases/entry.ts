@@ -83,7 +83,7 @@ export type Step = {
 };
 
 type Common = {
-  /** kebab-case, equals the file name without .usecase.ts, unique across the use cases. */
+  /** kebab-case, equals the file name without its number and .usecase.ts, unique across the use cases. */
   id: string;
   /** The test title in the sidebar. */
   title: string;

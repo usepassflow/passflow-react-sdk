@@ -13,26 +13,30 @@ Once, and again after a Playwright update, install its browser: `pnpm exec playw
 ```sh
 pnpm usecases                        # Playwright UI mode
 pnpm usecases:run                    # every flow, no UI
-pnpm usecases:run '/<id>\.usecase'  # one flow; without the slash and dot, every id that contains the text
+pnpm usecases:run '\d-<id>\.usecase'  # one flow; without the ending, every path that contains the text
 pnpm usecases:docs                   # checks every docs link on the live site
 ```
 
 In UI mode, pick a flow and press Run. The Annotations tab has the description, docs link and config. The Attachments tab
 has `config.json`, one screenshot per step and `served-app-settings.json`. Filter by tag, such as `@passkey` or `@hosted`.
 
+The list runs from the main flows to the additional ones, then enterprise SSO, then experimental features. The numbers in
+the folder and file names set that order.
+
 The servers use port 5173, so only one run at a time per machine. Hosted entries show the SDK at this commit; the hosted
 login ships it with its next SDK update.
 
 ## Add a flow
 
-Copy the nearest entry to `playwright/tests/usecases/<family>/<id>.usecase.ts`. That is the only file you add.
+Copy the nearest entry to `playwright/tests/usecases/<nn>-<section>/<nn>-<id>.usecase.ts`, with the next free
+number in that section. That is the only file you add. An experimental feature goes in the last section.
 
 ```ts
 const answer = tokens();
 let logins: unknown[] = [];
 
 usecase({
-  id: 'signin-email-password', // the file name
+  id: 'signin-email-password', // the file name without its number
   title: 'Sign in with email and password',
   surface: 'sdk', // or 'hosted'
   family: 'sign-in',
@@ -63,18 +67,18 @@ usecase({
 });
 ```
 
-| Entry to copy                             | For                                      |
-| ----------------------------------------- | ---------------------------------------- |
-| `sign-in/signin-email-password`           | a form in an app                         |
-| `sign-in/signin-magic-link-other-browser` | a second browser                         |
-| `federated/federated-google-redirect`     | a redirect to a provider, and SSO        |
-| `second-factor/2fa-totp`                  | a second factor                          |
-| `hosted/device-consent`                   | a hosted page                            |
-| `hosted/hosted-session-signin`            | the hosted login with its cookie session |
-| `push/hosted-push-enrolment`              | push approvals                           |
-| `reference/ref-cli-copy-paste-code`       | a page only the server can show          |
+| Entry to copy                                   | For                                      |
+| ----------------------------------------------- | ---------------------------------------- |
+| `01-sign-in/01-signin-email-password`           | a form in an app                         |
+| `01-sign-in/07-signin-magic-link-other-browser` | a second browser                         |
+| `04-providers/01-federated-google-redirect`     | a redirect to a provider, and SSO        |
+| `05-second-factor/01-2fa-totp`                  | a second factor                          |
+| `09-device-and-cli/03-device-consent`           | a hosted page                            |
+| `07-hosted-login/01-hosted-session-signin`      | the hosted login with its cookie session |
+| `10-sign-in-approvals/03-hosted-push-enrolment` | push approvals                           |
+| `09-device-and-cli/08-ref-cli-copy-paste-code`  | a page only the server can show          |
 
-Then run `pnpm usecases:run '/<id>\.usecase'` twice, look at every screenshot, and run `pnpm test:unit`,
+Then run `pnpm usecases:run '\d-<id>\.usecase'` twice, look at every screenshot, and run `pnpm test:unit`,
 `pnpm exec tsc` and `pnpm usecases:docs`.
 
 ## Change or delete a flow
