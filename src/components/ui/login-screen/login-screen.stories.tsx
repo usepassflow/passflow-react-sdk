@@ -432,7 +432,7 @@ export const CredentialsGooglePending: Story = {
   },
 };
 
-/** A form with providers only still shows the form's error, above the providers. */
+/** A form with providers only: the form's error above the providers, the link to sign up under them. */
 export const ProvidersOnlyWithError: Story = {
   args: story(
     credentials(methods({ providers: [Providers.google] }), {
@@ -596,6 +596,11 @@ export const GeneralError: Story = {
     },
     { title: '' },
   ),
+};
+
+/** An error the user cannot leave: no button. */
+export const GeneralErrorWithoutAction: Story = {
+  args: story({ kind: 'general-error', message: setupErrorMessage }, { title: '' }),
 };
 
 export const ValidationError: Story = {

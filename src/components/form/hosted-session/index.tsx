@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import { LoginScreen, type LoginScreenProps } from '@/components/ui';
 import { useAppSettings } from '@/hooks';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
-import { passwordlessSignInFailedMessage } from '@/utils';
+import { passwordlessSignInFailedMessage, serverFailureMessageFrom } from '@/utils';
 
 const StatusScreen: FC<Pick<LoginScreenProps, 'state'> & { title: string }> = ({ title, state }) => {
   // The first screen of a page: nothing before it has loaded the app's look.
@@ -33,7 +33,7 @@ export const SessionErrorScreen: FC<SessionErrorScreenProps> = ({ error, onRetry
     state={{
       kind: 'status',
       tone: 'error',
-      message: error?.message || 'Try again later.',
+      message: serverFailureMessageFrom(error) ?? (error?.message || 'Try again later.'),
       recoverable: true,
       onRetry,
       secondaryAction: onSignInAgain && error?.status === 403 ? { label: 'Sign in again', onClick: onSignInAgain } : undefined,

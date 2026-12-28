@@ -61,10 +61,15 @@ export function failure(route: Route, status: number, id: string, message: strin
   return route.fulfill({ status, json: errorBody(id, message, status, new URL(route.request().url()).pathname) });
 }
 
-export const readMessage = (status: number) =>
+/** What the server answers a failed session read with. */
+const sentMessage = (status: number) =>
   status === 403
     ? 'This application signs its users in through its own identity provider. Sign in with it to continue.'
     : 'Internal server error.';
+
+/** What the page shows for it: the server's own text only when it is written for the user. */
+export const readMessage = (status: number) =>
+  status >= 500 ? 'Something went wrong. Try again later.' : sentMessage(status);
 
 type Account = string | null | 403 | 500;
 type Options = {
@@ -115,7 +120,7 @@ export async function mockHosted(page: Page, options: Options = {}) {
     if (person === null) return failure(route, 401, 'error.api.hosted_session.required', 'Sign in first.');
     if (typeof person === 'number') {
       const id = person === 403 ? 'error.auth.flow.connection.required' : 'api.internal_server_error';
-      return failure(route, person, id, readMessage(person));
+      return failure(route, person, id, sentMessage(person));
     }
     return route.fulfill({ json: {
       sub: person, acr: '1', amr: ['pwd'], methods: ['password'],

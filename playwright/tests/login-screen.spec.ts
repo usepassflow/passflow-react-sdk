@@ -91,6 +91,21 @@ test.describe('LoginScreen Storybook catalog', () => {
     });
   }
 
+  test('a sign-in with providers only has its sign-up link under them', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--one-provider');
+    const provider = await page.getByRole('button', { name: 'Google' }).boundingBox();
+    const signUp = await page.getByRole('link', { name: 'Sign Up' }).boundingBox();
+    if (!provider || !signUp) throw new Error('the provider button or the link is not drawn');
+    expect(signUp.y).toBeGreaterThanOrEqual(provider.y + provider.height);
+  });
+
+  test('a general error without an action has its title, its message and no button', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--general-error-without-action');
+    await expect(page.getByRole('heading', { name: 'Something went wrong', exact: true })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText('This service is not set up correctly. Contact its administrator.');
+    await expect(page.getByRole('button')).toHaveCount(0);
+  });
+
   test('preserves the canonical sign-in visual baseline', async ({ page }) => {
     await page.setViewportSize({ width: 715, height: 786 });
     await openStory(page, 'components-loginscreen--default-sign-in');
