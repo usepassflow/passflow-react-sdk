@@ -11,6 +11,10 @@ Needs `@passflow/core` 0.60.0 or later. One code at the setup needs a server tha
 - **A user who sets up an authenticator app at sign-in types one code.** It confirms the setup and finishes the sign-in, and the recovery codes show in between. Before, the user typed a second code after them. In your app nobody is signed in before **Continue**: a user who leaves the recovery codes has saved the setup and signs in again. In a cookie app the browser is signed in with the code: the codes stay until the user leaves them, and Back, a link, a reload or a closed tab leave the user signed in. `useAuth().isSignedIn` turns true as the user leaves the codes. On the hosted page the session exists already while the codes show. A sign-in that another app started returns to that app after the codes, which the user has two minutes to save on a project's own login page.
 - **README: the addresses of the invitation and password reset emails are set with the admin API,** not in the admin panel, as 0.69.0 said. See "Links in emails".
 
+### Fixed
+
+- **A path in `redirectUrl` works for every sign-in of `PassflowFlow` and of the single forms.** `redirectUrl="/"` went to the server as `/` for an emailed code or link, a sign-up and a password reset, and the server takes only full addresses. Now the server gets the full address, such as `https://app.example.com/`, which must be one of the app's redirect URLs. In `PassflowFlow` the user still moves to the path with no page load. The `redirectUrl` of `LoginButton` and `startHostedSignIn()` can be a path too. A full address and the scheme of a native app are sent as they are.
+
 ## [0.69.0] - 2026-12-29
 
 Needs `@passflow/core` 0.59.6 or later, which this package installs, and the same server as 0.65.0.

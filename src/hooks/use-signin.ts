@@ -22,6 +22,7 @@ import {
 } from '@/utils';
 import { clearInvitationReturn } from '@/utils/invitation-return';
 import { lacksSession } from '@/utils/lacks-session';
+import { withFullRedirect } from '@/utils/redirect-url';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
 
@@ -131,7 +132,7 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
       const attempt = attemptRef.current;
       const isCurrent = () => attempt === attemptRef.current;
       const sent = requested as SignInPayload & { redirect_url?: string; invite_token?: string };
-      const payload = passflow.hostedSession ? withoutOwnRedirect(sent, window.location.origin) : sent;
+      const payload = passflow.hostedSession ? withoutOwnRedirect(sent, window.location.origin) : withFullRedirect(sent);
       // Only a request the server accepted may say where its sign-in ends.
       const keepIssuedAddress = (answer: unknown) => {
         if (issuedAddress) issuedAddress.current = invitationEnd(payload.invite_token, answer);

@@ -1,5 +1,6 @@
 import { type AuthRedirectOptions, type Passflow, type PlatformAdapter, WebAdapter } from '@passflow/core';
 import { setupErrorMessageFrom } from './auth-error';
+import { fullRedirectUrl } from './redirect-url';
 import { unescapeAmpersands } from './url-params';
 
 const returnPathKey = 'passflow_return_to';
@@ -88,7 +89,7 @@ export const forgetReturnPath = (): void => {
  * fallback. An app served under a sub-path is not at `/`: it passes its own
  * `redirectUrl`, such as `${origin}/app/`.
  *
- * A `redirectUrl` the caller gives is used as it is, and any page an earlier,
+ * A `redirectUrl` the caller gives is used, a path as its full address, and any page an earlier,
  * abandoned sign-in stored is forgotten, so that landing goes nowhere else. It
  * must be on the origin of the page that starts the sign-in: a landing on another
  * origin gives neither `SignIn` nor `Error`.
@@ -100,7 +101,7 @@ export const startHostedSignIn = (passflow: Passflow, options?: AuthRedirectOpti
   if (passflow.hostedSession) return goToHostedSignIn(passflow, options);
   if (options?.redirectUrl) {
     forgetReturnPath();
-    return goToHostedSignIn(passflow, options);
+    return goToHostedSignIn(passflow, { ...options, redirectUrl: fullRedirectUrl(options.redirectUrl) });
   }
   rememberReturnPath();
   return goToHostedSignIn(passflow, { ...options, redirectUrl: `${window.location.origin}/` });

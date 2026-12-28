@@ -356,13 +356,13 @@ const Guard = ({ children }: PropsWithChildren) => (useAuth().isSignedIn ? child
 <Route path="/notes" element={<Guard><Notes /></Guard>} />
 ```
 
-`PassflowFlow` on a route of your own, without `screens`, always ends on its `redirectUrl`, not on the page the user asked for. Do not pass that page as `redirectUrl`: for an emailed code, Google or a passkey the server takes only a full address from the app's redirect URLs. Send a signed-in user on from the sign-in to the same address:
+`PassflowFlow` on a route of your own, without `screens`, always ends on its `redirectUrl`, not on the page the user asked for. Do not pass that page as `redirectUrl`: its full address would have to be in the app's [redirect URLs](#passflowflow). Send a signed-in user on from the sign-in to the same address:
 
 ```tsx
 const SignInRoute = () => {
   // Only the sign-in: an invitation or a password reset opens for a signed-in user too.
   const isSignIn = useLocation().pathname === '/auth/signin';
-  return useAuth().isSignedIn && isSignIn ? <Navigate to="/" replace /> : <PassflowFlow redirectUrl={`${window.location.origin}/`} />;
+  return useAuth().isSignedIn && isSignIn ? <Navigate to="/" replace /> : <PassflowFlow redirectUrl="/" />;
 };
 
 <Route path="/auth/*" element={<SignInRoute />} />
@@ -558,7 +558,7 @@ The whole sign-in experience on its own pages: sign-in, sign-up, one-time codes,
 
 | Prop | Type | Description |
 |------|------|-------------|
-| redirectUrl | string | Where the browser goes after the sign-in. Set it: without it the browser goes to the app's default redirect on the server, which can be a page of the server and not your app. A full URL must be in the app's redirect URLs. Its old name, `successAuthRedirect`, still works on every component that had it; `redirectUrl` wins when both are given. |
+| redirectUrl | string | Where the browser goes after the sign-in. Set it: without it the browser goes to the app's default redirect on the server, which can be a page of the server and not your app. A path such as `/` is a page of your app, and the server gets its full address: `https://app.example.com/`. That full address must be in the app's redirect URLs, for an emailed code or link, Google and other providers, a sign-up and a password reset. Its old name, `successAuthRedirect`, still works on every component that had it; `redirectUrl` wins when both are given. |
 | federatedDisplayMode | "modal" \| "redirect" | Federated authentication display mode |
 | pathPrefix | string | Where the flow lives, such as `/auth`. Optional: worked out from the first URL |
 | routerType | "browser" \| "hash" \| "memory" | The history the flow keeps. Default `browser` |
@@ -735,7 +735,7 @@ In an app styled with shadcn/ui, `appearance="shadcn"` takes `--primary`, `--pri
 
 #### Where the hosted sign-in returns
 
-The redirect URL the SDK sends is the app root, `${origin}/`, unless `authRedirectOptions.redirectUrl` is given. Register `${origin}/` as a redirect URL of the app. The page the user started on is kept in sessionStorage, and once the provider has taken the sign-in at `/` it navigates back there with `replace`, so a sign-in started on `/account/settings?tab=2` ends on that page. While a `PassflowFlow` with `routerType="hash"` or `"memory"` is mounted, it loads that page in full instead. A `redirectUrl` you pass is sent as it is, and the user lands there instead. It must be on the same origin as the page that starts the sign-in. The key that finishes the sign-in stays in that origin's sessionStorage, so on another origin nobody is signed in, and core sends neither `SignIn` nor `Error`. An app served under a sub-path (Vite `base: '/app/'`) is not at the origin root, so it passes its own `redirectUrl`, such as `${origin}/app/`, in `LoginButton`'s `authRedirectOptions` or to `startHostedSignIn()`.
+The redirect URL the SDK sends is the app root, `${origin}/`, unless `authRedirectOptions.redirectUrl` is given. Register `${origin}/` as a redirect URL of the app. The page the user started on is kept in sessionStorage, and once the provider has taken the sign-in at `/` it navigates back there with `replace`, so a sign-in started on `/account/settings?tab=2` ends on that page. While a `PassflowFlow` with `routerType="hash"` or `"memory"` is mounted, it loads that page in full instead. A `redirectUrl` you pass is sent instead, a path as its full address, and the user lands there. It must be on the same origin as the page that starts the sign-in. The key that finishes the sign-in stays in that origin's sessionStorage, so on another origin nobody is signed in, and core sends neither `SignIn` nor `Error`. An app served under a sub-path (Vite `base: '/app/'`) is not at the origin root, so it passes its own `redirectUrl`, such as `${origin}/app/`, in `LoginButton`'s `authRedirectOptions` or to `startHostedSignIn()`.
 
 A person who accepted an invitation on the hosted login arrives at the invitation's address with [`joined_tenant_id`](#joined_tenant_id) in the query. Read there how to use it safely.
 

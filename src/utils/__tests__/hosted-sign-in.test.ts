@@ -89,6 +89,14 @@ describe('startHostedSignIn', () => {
     expect(sessionStorage.getItem(returnKey)).toBeNull();
   });
 
+  it('sends a path as the full address', async () => {
+    const { passflow, authRedirect } = fakePassflow();
+
+    await startHostedSignIn(passflow, { redirectUrl: '/app/', scopes: ['email'] });
+
+    expect(authRedirect).toHaveBeenCalledWith({ redirectUrl: `${window.location.origin}/app/`, scopes: ['email'] });
+  });
+
   it('still signs in when sessionStorage refuses the write', async () => {
     const { passflow, authRedirect } = fakePassflow();
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {

@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { appOrigin, password, tokens } from './email-verification.helpers';
-import { expiresAt, setupPasswordless } from './passwordless-approval.helpers';
+import { expiresAt, OTP, setupPasswordless } from './passwordless-approval.helpers';
 import appSettings from './responses/app-settings-default.json';
 
 // The app page shows PassflowFlow while signed out and returns to a full address on its own origin after a sign-in.
@@ -93,6 +93,29 @@ test('on the memory router a full address to another page on this origin really 
 
   await expect(page.getByRole('heading', { name: 'Elsewhere' })).toBeVisible();
   await expect(page).toHaveURL(target);
+});
+
+test('a path is sent as the full address, and the typed code ends on it without loading the page again', async ({ page }) => {
+  await setupPasswordless(page, { magic: false });
+  const sent: string[] = [];
+  await page.route('**/auth/passwordless/start', (route) => {
+    sent.push(route.request().postDataJSON().redirect_url);
+    return route.fulfill({ json: { challenge_id: 'in-app-row', expires_at: expiresAt } });
+  });
+  await page.route('**/auth/passwordless/complete', (route) =>
+    route.fulfill({ json: { ...tokens(), redirect_url: sent[0] } }));
+  await page.goto(`${pageUrl}?to=/in-app`);
+  await page.evaluate(() => {
+    (window as MarkedWindow).__sameDocument = true;
+  });
+  await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
+  await page.getByRole('button', { name: 'Sign In with email code', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Verification code', exact: true }).fill(OTP);
+
+  await expect(page.getByRole('button', { name: /mailbox@example\.com/ })).toBeVisible();
+  await expect(page).toHaveURL(pageUrl);
+  expect(sent).toEqual([pageUrl]);
+  expect(await sameDocument(page)).toBe(true);
 });
 
 test('an email-link sign-in sends the server the full address the app passed, not its path', async ({ page }) => {
