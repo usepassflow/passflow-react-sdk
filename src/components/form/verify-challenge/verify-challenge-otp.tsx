@@ -14,7 +14,8 @@ import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 type TVerifyChallengeOTP = RedirectUrlProps & {
   /** How many digits the code has. Default 6. */
   numInputs?: number;
-  shouldAutoFocus: boolean;
+  /** Default true. */
+  shouldAutoFocus?: boolean;
   signUpPath: string | null;
   /**
    * Where the edit button goes when no form of the flow opened this screen. Without it, `signUpPath`, or the default
@@ -40,7 +41,7 @@ const searchParamsVerifyChallengeOtpSchema = Yup.object().shape({
 
 const VerifyChallengeOTPScreen: FC<TVerifyChallengeOTP> = ({
   numInputs = 6,
-  shouldAutoFocus,
+  shouldAutoFocus = true,
   signUpPath,
   signInPath,
   twoFactorVerifyPath,

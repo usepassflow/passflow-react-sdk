@@ -103,7 +103,7 @@ describe('a passkey sign-up refused because of the typed email address', () => {
   });
 
   it('keeps the passkey copy for any other refusal', () => {
-    const refused = { id: 'error.unknown', message: 'Private diagnostics', status: 500 };
+    const refused = { id: 'error.unknown', message: 'Private diagnostics', status: 400 };
     expect(authErrorFrom(refused, 'sign-up', 'passkey')).toEqual(authErrorFor('sign-up', 'passkey'));
   });
 });

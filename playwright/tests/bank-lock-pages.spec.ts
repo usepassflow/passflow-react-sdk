@@ -379,7 +379,7 @@ test('REQ-12 a failed removal keeps its question, with the reason, and can be tr
   const group = region.getByRole('group', { name: 'Remove Desk key? It can no longer sign.' });
   await button(group, 'Remove').click();
 
-  await expect(group.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+  await expect(group.getByRole('alert')).toHaveText('Something went wrong. Try again later.');
   await expect(button(group, 'Remove')).toBeFocused();
   await expect(region.getByRole('list')).toHaveCount(0);
 

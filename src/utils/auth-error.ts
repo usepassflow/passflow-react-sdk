@@ -322,8 +322,8 @@ const PASSKEY_SIGN_UP_EMAIL_COPY: ReadonlyMap<unknown, string> = new Map([
 
 /**
  * A hook's display error: the anti-bot message, a refused parent's copy, the copy for an invalid email address at a
- * passkey sign-up, the SDK's copy for a refused invitation, the server's message for an allow-listed id, else the
- * operation's fixed copy. `isInvited`: the refused request carried an invitation.
+ * passkey sign-up, the SDK's copy for a refused invitation, the server's message for an allow-listed id, the shared
+ * text for a 5xx, else the operation's fixed copy. `isInvited`: the refused request carried an invitation.
  */
 export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOperation, isInvited = false): AuthUiError => {
   const antiBotMessage = antiBotErrorMessageFrom(error);
@@ -337,7 +337,7 @@ export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOpe
   const refusedEmail = flow === 'sign-up' && operation === 'passkey' ? PASSKEY_SIGN_UP_EMAIL_COPY.get(id) : undefined;
   if (refusedEmail !== undefined) return { message: refusedEmail, scope: 'form' };
 
-  const message = serverMessageFor(error);
+  const message = serverMessageFor(error) ?? serverFailureMessageFrom(error);
   return message === null ? authErrorFor(flow, operation) : { message, scope: 'form' };
 };
 
