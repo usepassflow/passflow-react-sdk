@@ -61,10 +61,11 @@ describe('useBankLockKeys', () => {
     ['  Travel key  ', 'Travel key'],
     ['   ', undefined],
     [undefined, undefined],
-  ] as const)('REQ-8 REQ-9 add name %s is normalized and the resulting key is listed', async (name, expected) => {
+  ] as const)('REQ-8 REQ-9 add name %s is normalized and the resulting key is named', async (name, expected) => {
     const pending = deferred<typeof travel>();
     const result = await ready();
     bankLock.addKey.mockReturnValueOnce(pending.promise);
+    act(() => result.current.askAdd());
     let adding!: Promise<void>;
 
     act(() => {
@@ -79,7 +80,30 @@ describe('useBankLockKeys', () => {
     expect(bankLock.addKey).toHaveBeenCalledTimes(1);
     expect(bankLock.addKey.mock.calls[0]?.[0]).toBe(expected);
     expect(result.current.keys.map((key) => key.id).sort()).toEqual([desk.id, travel.id].sort());
-    expect(result.current.phase).toMatchObject({ kind: 'ready', done: 'added' });
+    expect(result.current.phase).toEqual({ kind: 'added', name: 'Travel key' });
+    act(() => result.current.back());
+    expect(result.current.phase).toEqual({ kind: 'ready' });
+  });
+
+  it('asks for a name before an add, and Cancel drops it and sends nothing', async () => {
+    const result = await ready();
+
+    act(() => result.current.askAdd());
+    expect(result.current.phase).toEqual({ kind: 'naming', name: '' });
+    act(() => result.current.back());
+
+    expect(result.current.phase).toEqual({ kind: 'ready' });
+    expect(bankLock.addKey).not.toHaveBeenCalled();
+  });
+
+  it('keeps the name as typed and the reason when the browser closes the key prompt', async () => {
+    const result = await ready();
+    bankLock.addKey.mockRejectedValueOnce(Object.assign(new Error('Closed'), { name: 'NotAllowedError' }));
+
+    await act(() => result.current.add(' Travel key '));
+
+    expect(result.current.phase).toEqual({ kind: 'naming', name: ' Travel key ', failure: { kind: 'ceremony' } });
+    expect(result.current.keys).toEqual([desk]);
   });
 
   it('REQ-8 REQ-9 Back does not remove; confirmed removal deletes one key without another list read', async () => {
@@ -104,7 +128,7 @@ describe('useBankLockKeys', () => {
       await deleting;
     });
 
-    expect(result.current.phase).toMatchObject({ kind: 'ready', done: 'removed' });
+    expect(result.current.phase).toEqual({ kind: 'ready' });
     expect(result.current.keys).toEqual([]);
     expect(bankLock.deleteKey.mock.calls).toEqual([[desk.id]]);
     expect(bankLock.listKeys).toHaveBeenCalledTimes(1);
@@ -127,21 +151,39 @@ describe('useBankLockKeys', () => {
       expect(result.current.phase.kind).toBe('ready');
     } else {
       expect(result.current.phase).toMatchObject({ failure: { kind } });
-      if (kind === 'error') expect(result.current.phase.kind).toBe('ready');
+      if (kind === 'error') expect(result.current.phase.kind).toBe('naming');
     }
     expect(bankLock.addKey).toHaveBeenCalledTimes(1);
   });
 
-  it('REQ-12 keeps the list when a confirmed removal fails', async () => {
+  it('REQ-12 keeps the question and the keys when a confirmed removal fails, and a new try drops the reason', async () => {
     const result = await ready();
     bankLock.deleteKey.mockRejectedValueOnce(refusal('error.banklock.key.missing', 404));
     act(() => result.current.askRemove(desk.id));
 
     await act(() => result.current.confirmRemove());
 
-    expect(result.current.phase).toMatchObject({ kind: 'ready', failure: { kind: 'error', status: 404 } });
+    expect(result.current.phase).toMatchObject({
+      kind: 'confirm_remove',
+      keyId: desk.id,
+      busy: false,
+      failure: { kind: 'error', status: 404 },
+    });
     expect(result.current.keys).toEqual([desk]);
     expect(bankLock.listKeys).toHaveBeenCalledTimes(1);
+
+    const pending = deferred<void>();
+    bankLock.deleteKey.mockReturnValueOnce(pending.promise);
+    let deleting!: Promise<void>;
+    act(() => {
+      deleting = result.current.confirmRemove();
+    });
+    expect(result.current.phase).toEqual({ kind: 'confirm_remove', keyId: desk.id, busy: true });
+    await act(async () => {
+      pending.resolve(undefined);
+      await deleting;
+    });
+    expect(result.current.phase).toEqual({ kind: 'ready' });
   });
 
   // What `elevate` answered decides the fallback: an `unavailable` error or the inert `idle` answer means no step-up
@@ -170,16 +212,16 @@ describe('useBankLockKeys', () => {
       expect(bankLock.addKey.mock.calls).toEqual(outcome === 'success' ? [['Travel key'], ['Travel key']] : [['Travel key']]);
       expect(bankLock.listKeys).toHaveBeenCalledTimes(1);
       const { phase, keys } = result.current;
-      expect(phase.kind).toBe('ready');
-      if (phase.kind !== 'ready') throw new Error('Expected the keys list after step-up');
       if (outcome === 'success') {
         expect(keys.map(({ id }) => id).sort()).toEqual([desk.id, travel.id].sort());
-        expect(phase.done).toBe('added');
-        expect(phase.failure).toBeUndefined();
+        expect(phase).toEqual({ kind: 'added', name: 'Travel key' });
       } else {
         expect(keys).toEqual([desk]);
-        expect(phase.done).toBeUndefined();
-        expect(phase.failure).toEqual(elsewhere.has(outcome) ? { kind: 'step_up_elsewhere' } : undefined);
+        expect(phase).toEqual({
+          kind: 'naming',
+          name: '  Travel key  ',
+          failure: elsewhere.has(outcome) ? { kind: 'step_up_elsewhere' } : undefined,
+        });
       }
     },
   );

@@ -45,7 +45,7 @@ import { stubPasskey } from './two-factor-passkey.helpers';
 import { stubRegisteredMethods } from './upgrade-held-factors.helpers';
 
 const actions = {
-  add: { label: 'Add a key', path: keysPath + '/add/start' },
+  add: { label: 'Continue', path: keysPath + '/add/start' },
   remove: { label: 'Remove Desk key', path: keysPath + '/desk-key' },
   sign: { label: 'Sign with security key', path: requestPath + '/sign/start' },
   veto: { label: 'Veto', path: requestPath + '/veto' },
@@ -65,7 +65,7 @@ const finished: Record<Action, Answer> = {
 };
 const outcome = {
   add: 'Add the key on the Passflow page.',
-  remove: 'Key removed.',
+  remove: 'No bank-lock keys yet.',
   sign: 'Use security key',
   veto: 'Vetoed.',
   withdraw: 'Cancelled',
@@ -109,6 +109,11 @@ function bankPage(page: Page, action: Action) {
     await expect(button(region, label)).toBeEnabled();
     await waitForRequestsSoFar(page);
   };
+  // A key add writes from its name step.
+  async function open() {
+    if (action === 'add') await button(region, 'Add a key').click();
+    await ready();
+  }
   // Change the session only after any confirmation question is on screen.
   async function prepare() {
     await ready();
@@ -130,7 +135,7 @@ function bankPage(page: Page, action: Action) {
     await expect(region.getByTestId('bank-lock-change')).toHaveCount(0);
     await expect(region.getByText('Desk key', { exact: true })).toHaveCount(0);
   }
-  return { keys, region, path, read, method, data, events, writes, write, ready, prepare, result, blocked };
+  return { keys, region, path, read, method, data, events, writes, write, ready, open, prepare, result, blocked };
 }
 
 async function hosted(page: Page, action: Action, first = finished[action]) {
@@ -141,7 +146,7 @@ async function hosted(page: Page, action: Action, first = finished[action]) {
   await mockRoute(page, bank.path, bank.method, (_, i) => (i === 0 ? first : finished[action]));
   const url = bank.keys ? address('bank-lock/keys') : address('bank-lock', { tenant_id: tenantId, request_id: requestId });
   await page.goto(url);
-  await bank.ready();
+  await bank.open();
   return { ...bank, api, url };
 }
 
@@ -180,6 +185,7 @@ for (const action of Object.keys(actions) as Action[]) {
     });
     await mockRoute(page, infoPath, 'POST', () => signedOut);
     await page.goto(bank.keys ? keysUrl : requestUrl);
+    await bank.open();
     await (await bank.prepare()).click();
     await bank.result();
     expect(bank.writes()).toEqual([bank.write]);
@@ -320,7 +326,7 @@ for (const action of ['add', 'veto'] as const) {
         expect(bank.writes()).toEqual([bank.write]);
       } else {
         if (action === 'add') {
-          // The retry gets an origin refusal, so the prompt stays open instead of returning to the keys list.
+          // The retry gets an origin refusal, so the prompt stays open instead of returning to the name step.
           await expect.poll(bank.writes).toEqual([bank.write, bank.write]);
           await waitForRequestsSoFar(page);
           await expect(page).toHaveURL(bank.url);

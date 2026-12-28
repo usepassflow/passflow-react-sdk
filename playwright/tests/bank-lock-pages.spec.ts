@@ -39,6 +39,21 @@ const veto = `POST ${requestPath}/veto`;
 const add = `POST ${keysPath}/add/start`;
 const remove = `DELETE ${keysPath}/desk-key`;
 const keyName = (region: Locator) => region.getByRole('textbox', { name: 'Key name (optional)', exact: true });
+/** Opens the step that asks for the key's name, and types it. */
+const nameKey = async (region: Locator, name = '') => {
+  await button(region, 'Add a key').click();
+  await expect(keyName(region)).toBeFocused();
+  await keyName(region).fill(name);
+};
+/** The screen of an added key: its name and one way on, and neither the list nor the form. */
+const expectAdded = async (region: Locator, name: string) => {
+  await expect(region).toHaveAttribute('data-state', 'added');
+  await expect(region.getByRole('status')).toHaveText(`${name} was added.`);
+  await expect(region.getByRole('button')).toHaveCount(1);
+  await expect(button(region, 'Done')).toBeFocused();
+  await expect(region.getByRole('list')).toHaveCount(0);
+  await expect(region.getByRole('textbox')).toHaveCount(0);
+};
 /** What the server sends to start adding a key. */
 const keyOptions = {
   public_key: {
@@ -321,6 +336,7 @@ for (const [kind, answer] of [
       await expect(region.getByRole('button')).toHaveCount(0);
     } else {
       await expect(button(region, 'Add a key')).toBeEnabled();
+      await expect(region.getByRole('textbox')).toHaveCount(0);
       if (kind === 'listed') await expect(region.getByRole('list', { name: 'Bank-lock keys' }).getByRole('listitem')).toContainText('Desk key');
       else {
         await expect(region.getByRole('status')).toHaveText('No bank-lock keys yet.');
@@ -347,9 +363,30 @@ test('REQ-8 REQ-9 removing a key requires confirmation and updates the list', as
 
   await removeDesk.click();
   await button(group, 'Remove').click();
-  await expect(region.getByText('Key removed.', { exact: true })).toBeVisible();
+  await expect(region.getByRole('status')).toHaveText('No bank-lock keys yet.');
   await expect(region.getByTestId('bank-lock-key-desk-key')).toHaveCount(0);
   expect(api.routes()).toEqual([...keysMountTraffic, remove]);
+});
+
+test('REQ-12 a failed removal keeps its question, with the reason, and can be tried again', async ({ page }) => {
+  const api = await bankLockApi(page, {
+    [listKeys]: mountReplies(deskList),
+    [remove]: [err(500, 'error.server'), { status: 204 }],
+  });
+  await page.goto(keysUrl);
+  const region = keysRegion(page);
+  await button(region, 'Remove Desk key').click();
+  const group = region.getByRole('group', { name: 'Remove Desk key? It can no longer sign.' });
+  await button(group, 'Remove').click();
+
+  await expect(group.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+  await expect(button(group, 'Remove')).toBeFocused();
+  await expect(region.getByRole('list')).toHaveCount(0);
+
+  await button(group, 'Remove').click();
+  await expect(region.getByRole('status')).toHaveText('No bank-lock keys yet.');
+  await expect(region.getByRole('alert')).toHaveCount(0);
+  expect(api.routes()).toEqual([...keysMountTraffic, remove, remove]);
 });
 
 for (const outcome of ['cancel-step-up', 'wrong-origin', 'not-configured'] as const) {
@@ -361,14 +398,18 @@ for (const outcome of ['cancel-step-up', 'wrong-origin', 'not-configured'] as co
     if (outcome === 'cancel-step-up') await stubRegisteredMethods(page);
     await page.goto(keysUrl);
     const region = keysRegion(page);
-    await region.getByRole('textbox', { name: 'Key name (optional)' }).fill('  Travel key  ');
-    await button(region, 'Add a key').click();
+    await nameKey(region, '  Travel key  ');
+    await button(region, 'Continue').click();
 
     if (outcome === 'cancel-step-up') {
       await expect(dialog(page)).toBeVisible();
       await expect(region).toHaveAttribute('data-state', 'loading');
       await expect(region.getByRole('status', { includeHidden: true })).toHaveText('Loading…');
       await cancelUpgrade(page);
+      await expect(region).toHaveAttribute('data-state', 'name');
+      await expect(keyName(region)).toHaveValue('  Travel key  ');
+      await expect(region.getByRole('alert')).toHaveCount(0);
+      await button(region, 'Cancel').click();
     } else if (outcome === 'wrong-origin') {
       await expect(region).toHaveAttribute('data-state', 'origin');
       await expect(region.getByText('Add the key on the Passflow page.', { exact: true })).toBeVisible();
@@ -390,18 +431,18 @@ for (const outcome of ['cancel-step-up', 'wrong-origin', 'not-configured'] as co
   });
 }
 
-test('REQ-12 a refused key answer leaves the list with one alert', async ({ page }) => {
+test('REQ-12 a refused key answer comes back to the name step with one alert', async ({ page }) => {
   const api = await bankLockApi(page, {
     [listKeys]: mountReplies(deskList),
     [add]: [err(400, 'error.banklock.key.invalid')],
   });
   await page.goto(keysUrl);
   const region = keysRegion(page);
-  await region.getByRole('textbox', { name: 'Key name (optional)' }).fill('   ');
-  await button(region, 'Add a key').click();
+  await nameKey(region, '   ');
+  await button(region, 'Continue').click();
 
-  await expect(region).toHaveAttribute('data-state', 'keys');
-  await expect(region.getByRole('listitem')).toContainText('Desk key');
+  await expect(region).toHaveAttribute('data-state', 'name');
+  await expect(region.getByRole('list')).toHaveCount(0);
   await expect(region.getByRole('alert')).toHaveText("The key's answer was refused. Try again.");
   expect(api.routes()).toEqual([...keysMountTraffic, add]);
   expect(api.traffic.find((entry) => entry.route === add)?.body).toEqual({});
@@ -416,13 +457,14 @@ test('a key add refused after a passed step-up closes the dialog and shows the p
   await stubRegisteredMethods(page);
   await page.goto(keysUrl);
   const region = keysRegion(page);
-  await button(region, 'Add a key').click();
+  await nameKey(region);
+  await button(region, 'Continue').click();
   await expect(dialog(page)).toBeVisible();
   await submitTotp(page);
 
   await expect(region.getByRole('alert')).toHaveText("The key's answer was refused. Try again.");
   await expect(dialog(page)).toHaveCount(0);
-  await expect(button(region, 'Add a key')).toBeEnabled();
+  await expect(button(region, 'Continue')).toBeEnabled();
   expect(commits).toHaveLength(1);
   expect(api.routes()).toEqual([...keysMountTraffic, add, add]);
 });
@@ -432,40 +474,54 @@ test('the typed key name stays when the browser\'s key prompt is closed', async 
   await bankLockApi(page, { [listKeys]: mountReplies(deskList), [add]: [{ json: keyOptions }] });
   await page.goto(keysUrl);
   const region = keysRegion(page);
-  await keyName(region).fill('Travel key');
-  await button(region, 'Add a key').click();
+  await nameKey(region, 'Travel key');
+  await button(region, 'Continue').click();
 
   await expect.poll(() => passkeyPrompts(page)).toBe(1);
+  await expect(region.getByRole('alert')).toHaveText('The key prompt closed. Try again.');
   await expect(keyName(region)).toHaveValue('Travel key');
+  await expect(keyName(region)).toBeFocused();
 });
 
-test('the typed key name stays until a key was added', async ({ page }) => {
+test('adding a key shows one step per screen: the name, the touch, the added key, the list', async ({ page }) => {
   await stubKeyBrowser(page, 'signup');
-  const spare = keyFixture({ id: 'spare-key', name: 'Spare key' });
+  const started = deferred<Answer>();
   const api = await bankLockApi(page, {
-    [listKeys]: mountReplies({ json: { keys: [keyFixture(), spare] } }),
-    [add]: [err(400, 'error.banklock.key.invalid'), { json: keyOptions }],
-    [`POST ${keysPath}/add/complete`]: [{ status: 201, json: keyFixture({ id: 'travel-key', name: 'Travel key' }) }],
-    [remove]: [{ status: 204 }],
+    [listKeys]: mountReplies(deskList),
+    [add]: [err(400, 'error.banklock.key.invalid'), () => started.promise],
+    // The server's name for the key is the one shown.
+    [`POST ${keysPath}/add/complete`]: [{ status: 201, json: keyFixture({ id: 'travel-key', name: 'Travel key 2' }) }],
   });
-  await page.goto(keysUrl);
+  await page.goto(`${keysUrl}?tenant_id=tenant-1&request_id=request-1`);
   const region = keysRegion(page);
+  const backToRequest = region.getByRole('link', { name: 'Back to the request', exact: true });
+  await expect(backToRequest).toBeVisible();
+
+  await nameKey(region, 'Forgotten');
+  await expect(region.getByRole('list')).toHaveCount(0);
+  await button(region, 'Cancel').click();
+  await expect(region.getByRole('listitem')).toHaveCount(1);
+  expect(api.routes()).toEqual(keysMountTraffic);
+
+  await button(region, 'Add a key').click();
+  await expect(keyName(region)).toHaveValue('');
   await keyName(region).fill('Travel key');
+  await keyName(region).press('Enter');
+  await expect(region.getByRole('alert')).toHaveText("The key's answer was refused. Try again.");
+  await expect(keyName(region)).toHaveValue('Travel key');
+
+  await button(region, 'Continue').click();
+  await expect(region.getByRole('status')).toHaveText('Touch your security key.');
+  await expect(region.getByRole('button')).toHaveCount(0);
+  started.resolve({ json: keyOptions });
+
+  await expectAdded(region, 'Travel key 2');
+  await expect(backToRequest).toBeVisible();
+  await button(region, 'Done').click();
+  await expect(region.getByRole('listitem')).toHaveCount(2);
+  await expect(region.getByRole('status')).toHaveCount(0);
+
   await button(region, 'Add a key').click();
-  await expect(region.getByRole('alert')).toBeVisible();
-  await expect(keyName(region)).toHaveValue('Travel key');
-
-  await button(region, 'Remove Spare key').click();
-  await button(region, 'Back').click();
-  await expect(keyName(region)).toHaveValue('Travel key');
-
-  await button(region, 'Remove Desk key').click();
-  await button(region, 'Remove').click();
-  await expect(region.getByRole('status')).toHaveText('Key removed.');
-  await expect(keyName(region)).toHaveValue('Travel key');
-
-  await button(region, 'Add a key').click();
-  await expect(region.getByRole('status')).toHaveText('Key added.');
   await expect(keyName(region)).toHaveValue('');
   expect(api.traffic.filter(({ route }) => route === add)).toMatchObject([
     { body: { name: 'Travel key' } },
@@ -495,7 +551,7 @@ test.describe("the README's examples inside a page of the app", () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
   }
 
-  test('the keys example lists a key, and "Add a key" asks for the key', async ({ page }) => {
+  test('the keys example lists a key, and adding one asks for its name and then for the key', async ({ page }) => {
     await stubKeyBrowser(page, 'signup');
     const started = deferred<Answer>();
     const added = `POST ${keysPath}/add/complete`;
@@ -509,7 +565,8 @@ test.describe("the README's examples inside a page of the app", () => {
     await expect(region.getByRole('listitem')).toContainText('Desk key');
     await expectCardInPage(page, 'Bank-lock keys');
 
-    await button(region, 'Add a key').click();
+    await nameKey(region);
+    await button(region, 'Continue').click();
     await expect(region.getByRole('status')).toHaveText('Touch your security key.');
     started.resolve({
       json: {
@@ -522,25 +579,27 @@ test.describe("the README's examples inside a page of the app", () => {
       },
     });
 
-    await expect(region.getByRole('status')).toHaveText('Key added.');
+    await expectAdded(region, 'Travel key');
     expect(await passkeyPrompts(page)).toBe(1);
+    await button(region, 'Done').click();
     await expect(region.getByRole('listitem')).toHaveCount(2);
   });
 
-  test('the keys example shows loading while the step-up dialog is open, and the list after it', async ({ page }) => {
+  test('the keys example shows loading while the step-up dialog is open, and the name step after it', async ({ page }) => {
     const api = await bankLockApi(page, { [listKeys]: mountReplies(deskList), [add]: [stepUpReply(403, keyBlocked)] });
     await stubRegisteredMethods(page);
     await page.goto(ownKeysUrl);
     const region = keysRegion(page);
-    await button(region, 'Add a key').click();
+    await nameKey(region);
+    await button(region, 'Continue').click();
 
     await expect(dialog(page)).toBeVisible();
     // The open dialog hides the page behind it from assistive technology.
     await expect(region.getByRole('status', { includeHidden: true })).toHaveText('Loading…');
     await cancelUpgrade(page);
 
-    await expect(region.getByRole('listitem')).toContainText('Desk key');
-    await expect(button(region, 'Add a key')).toBeEnabled();
+    await expect(keyName(region)).toBeVisible();
+    await expect(button(region, 'Continue')).toBeEnabled();
     await expect(region.getByRole('status')).toHaveCount(0);
     expect(api.routes()).toEqual([...keysMountTraffic, add]);
   });

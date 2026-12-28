@@ -101,6 +101,7 @@ test('a hosted-only bank key directs the person to the Passflow page', async ({ 
   await page.goto(keysUrl);
   const keys = keysRegion(page);
   await keys.getByRole('button', { name: 'Add a key', exact: true }).click();
+  await keys.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(keys.getByText('Add the key on the Passflow page.', { exact: true })).toBeVisible();
   expect(server.routes()).toContain(add);
 });

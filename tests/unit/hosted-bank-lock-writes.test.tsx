@@ -50,6 +50,7 @@ function useKeys() {
     ...page,
     formatTime,
     onReload: page.reload,
+    onAskAdd: page.askAdd,
     onAdd: page.add,
     onAskRemove: page.askRemove,
     onConfirmRemove: page.confirmRemove,
@@ -216,7 +217,13 @@ for (const action of actions) {
       expect(page.traffic()).toEqual(reason === 'same' ? [check, page.write] : [check]);
       if (reason !== 'same') await page.expectRefusal(reason);
       else expect(page.events).toEqual([]);
-      if (reason === 'ended') expect(page.result.current.phase).toEqual({ kind: 'ready' });
+      if (reason === 'ended') {
+        const stays: Partial<Record<Action, object>> = {
+          add: { kind: 'naming', name: 'Travel' },
+          remove: { kind: 'confirm_remove', keyId: 'desk-key', busy: false },
+        };
+        expect(page.result.current.phase).toEqual(stays[action] ?? { kind: 'ready' });
+      }
     });
 
     it('writes without a session check when the app holds the tokens', async () => {
@@ -388,7 +395,7 @@ for (const action of ['add', 'veto'] as const) {
       act(() => page.result.current.upgrade.cancel());
       await act(() => page.done);
       const screen = page.result.current.screen;
-      expect(screen.kind).toBe(action === 'add' ? 'keys' : 'request');
+      expect(screen.kind).toBe(action === 'add' ? 'name' : 'request');
       expect(screen).not.toHaveProperty('error', expect.any(String));
       expect(calls(page.net, paths[action])).toHaveLength(1);
       expect(calls(page.net, commit)).toEqual([]);

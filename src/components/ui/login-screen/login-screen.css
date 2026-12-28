@@ -366,7 +366,9 @@
   margin-inline-end: var(--passflow-spacing-1);
 }
 
+/* The message can carry a name, which can be one long word. */
 .passflow-login-screen-success-text {
+  overflow-wrap: anywhere;
   color: var(--passflow-success);
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-medium);

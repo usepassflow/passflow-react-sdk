@@ -4,11 +4,14 @@ import { LoginScreenShell } from '../login-screen/shell';
 import { BankLockKeysView } from './bank-lock-keys';
 import type { BankLockKeyRow, BankLockKeysViewProps, BankLockKeysViewState } from './types';
 
-type KeysState = Extract<BankLockKeysViewState, { kind: 'keys' }>;
+type StateOf<Kind extends BankLockKeysViewState['kind']> = Extract<BankLockKeysViewState, { kind: Kind }>;
 
 const onRetry = fn();
 const onAdd = fn();
 const onRemove = fn();
+const onContinue = fn();
+const onCancelName = fn();
+const onDone = fn();
 const onConfirm = fn();
 const onCancel = fn();
 const onBack = fn();
@@ -23,7 +26,7 @@ const keyRows: readonly BankLockKeyRow[] = [
   { id: 'k2', name: 'Spare key', detail: 'Added Nov 28, 2026, 8:00 AM' },
 ];
 
-const keys = (overrides: Partial<KeysState> = {}): BankLockKeysViewProps => ({
+const keys = (overrides: Partial<StateOf<'keys'>> = {}): BankLockKeysViewProps => ({
   title,
   state: {
     kind: 'keys',
@@ -31,7 +34,6 @@ const keys = (overrides: Partial<KeysState> = {}): BankLockKeysViewProps => ({
     emptyMessage: 'No bank-lock keys yet.',
     keys: keyRows,
     removeLabel: 'Remove',
-    nameLabel: NAME_LABEL,
     addLabel: ADD_LABEL,
     onAdd,
     onRemove,
@@ -39,16 +41,35 @@ const keys = (overrides: Partial<KeysState> = {}): BankLockKeysViewProps => ({
   },
 });
 
-const confirm = (busy = false): BankLockKeysViewProps => ({
+const name = (overrides: Partial<StateOf<'name'>> = {}): BankLockKeysViewProps => ({
+  title,
+  state: {
+    kind: 'name',
+    nameLabel: NAME_LABEL,
+    name: '',
+    continueLabel: 'Continue',
+    cancelLabel: 'Cancel',
+    onContinue,
+    onCancel: onCancelName,
+    ...overrides,
+  },
+});
+
+const added = (overrides: Partial<StateOf<'added'>> = {}): BankLockKeysViewProps => ({
+  title,
+  state: { kind: 'added', message: 'Travel key was added.', doneLabel: 'Done', onDone, ...overrides },
+});
+
+const confirm = (overrides: Partial<StateOf<'confirm'>> = {}): BankLockKeysViewProps => ({
   title,
   state: {
     kind: 'confirm',
     message: REMOVE_QUESTION,
     confirmLabel: 'Remove',
     cancelLabel: 'Back',
-    busy,
     onConfirm,
     onCancel,
+    ...overrides,
   },
 });
 
@@ -68,7 +89,8 @@ const meta = {
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
   beforeEach: () => {
-    for (const mock of [onRetry, onAdd, onRemove, onConfirm, onCancel, onBack]) mock.mockClear();
+    for (const mock of [onRetry, onAdd, onRemove, onContinue, onCancelName, onDone, onConfirm, onCancel, onBack])
+      mock.mockClear();
   },
 } satisfies Meta<typeof BankLockKeysView>;
 
@@ -131,22 +153,21 @@ export const NotConfigured: Story = {
   },
 };
 
-/** No key yet: a line in place of the list, over the field that adds the first one. */
+/** No key yet: a line in place of the list, over the button that adds the first one. */
 export const Empty: Story = {
   args: keys({ keys: [] }),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'keys');
     await expect(canvas.getByRole('status')).toHaveTextContent('No bank-lock keys yet.');
     await expect(canvas.queryByRole('list')).toBeNull();
-    await expect(canvas.getByRole('textbox', { name: NAME_LABEL })).toHaveValue('');
+    await expect(canvas.queryByRole('textbox')).toBeNull();
 
     await userEvent.click(canvas.getByRole('button', { name: ADD_LABEL }));
     await expect(onAdd).toHaveBeenCalledTimes(1);
-    await expect(onAdd).toHaveBeenLastCalledWith('');
   },
 };
 
-/** Two keys, each with a named remove action. The typed name reaches the add handler as typed. */
+/** Two keys, each with a named remove action, over the button that adds one. */
 export const List: Story = {
   args: keys(),
   play: async ({ canvasElement }) => {
@@ -163,10 +184,8 @@ export const List: Story = {
     await expect(onRemove).toHaveBeenCalledTimes(1);
     await expect(onRemove).toHaveBeenLastCalledWith('k2');
 
-    await userEvent.type(canvas.getByRole('textbox', { name: NAME_LABEL }), 'Travel key');
     await userEvent.click(canvas.getByRole('button', { name: ADD_LABEL }));
     await expect(onAdd).toHaveBeenCalledTimes(1);
-    await expect(onAdd).toHaveBeenLastCalledWith('Travel key');
   },
 };
 
@@ -192,28 +211,71 @@ export const Adding: Story = {
   },
 };
 
-/** A key was added: it is in the list, under a note. */
-export const Added: Story = {
-  args: keys({
-    keys: [...keyRows, { id: 'k4', name: 'Travel key', detail: 'Added Dec 6, 2026, 10:00 AM' }],
-    note: 'Key added.',
-    added: true,
-  }),
+/** The name of a new key: focus is in the field, and Enter continues as the button does. */
+export const Name: Story = {
+  args: name(),
   play: async ({ canvasElement }) => {
-    const canvas = await expectFrame(canvasElement, 'keys');
-    await expect(canvas.getByRole('status')).toHaveTextContent('Key added.');
-    await expect(canvas.getAllByRole('listitem')).toHaveLength(3);
+    const canvas = await expectFrame(canvasElement, 'name');
+    const field = canvas.getByRole('textbox', { name: NAME_LABEL });
+    await expect(field).toHaveFocus();
+    await expect(field).toHaveValue('');
+    await expect(canvas.queryByRole('list')).toBeNull();
+
+    await userEvent.type(field, ' Travel key {Enter}');
+    await expect(onContinue).toHaveBeenCalledTimes(1);
+    await expect(onContinue).toHaveBeenLastCalledWith(' Travel key ');
+    await userEvent.click(canvas.getByRole('button', { name: 'Continue' }));
+    await expect(onContinue).toHaveBeenCalledTimes(2);
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
+    await expect(onCancelName).toHaveBeenCalledTimes(1);
+
+    await userEvent.clear(field);
   },
 };
 
-/** The add was refused: the list stays and the reason sits under the add button. */
-export const AddError: Story = {
-  args: keys({ error: 'This key model is not accepted.' }),
+/** The add failed: the typed name is still there, over the reason. */
+export const NameError: Story = {
+  args: name({ name: 'Travel key', error: 'This key model is not accepted.' }),
   play: async ({ canvasElement }) => {
-    const canvas = await expectFrame(canvasElement, 'keys');
+    const canvas = await expectFrame(canvasElement, 'name');
     await expect(canvas.getByRole('alert')).toHaveTextContent('This key model is not accepted.');
-    await expect(canvas.getAllByRole('listitem')).toHaveLength(2);
-    await expect(canvas.getByRole('button', { name: ADD_LABEL })).toBeEnabled();
+    await expect(canvas.getByRole('textbox', { name: NAME_LABEL })).toHaveValue('Travel key');
+    await expect(canvas.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  },
+};
+
+/** A key was added: its name and one way on. Focus is on the button. */
+export const Added: Story = {
+  args: added(),
+  play: async ({ canvasElement }) => {
+    const canvas = await expectFrame(canvasElement, 'added');
+    await expect(canvas.getByRole('status')).toHaveTextContent('Travel key was added.');
+    await expect(canvas.queryByRole('list')).toBeNull();
+    await expect(canvas.queryByRole('textbox')).toBeNull();
+
+    const done = canvas.getByRole('button', { name: 'Done' });
+    await expect(done).toHaveFocus();
+    await userEvent.click(done);
+    await expect(onDone).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** A long name with no space wraps inside the card. */
+export const AddedLongName: Story = {
+  args: added({ message: `${'k'.repeat(90)} was added.` }),
+  play: async ({ canvasElement }) => {
+    const canvas = await expectFrame(canvasElement, 'added');
+    const region = canvas.getByRole('region', { name: title });
+    await expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth);
+  },
+};
+
+/** Opened from a held change, and a key was added: a link leads back to the change. */
+export const AddedBackToRequest: Story = {
+  args: added({ link: { label: 'Back to the request', href: '#request' } }),
+  play: async ({ canvasElement }) => {
+    const canvas = await expectFrame(canvasElement, 'added');
+    await expect(canvas.getByRole('link', { name: 'Back to the request' })).toHaveAttribute('href', '#request');
   },
 };
 
@@ -235,7 +297,7 @@ export const RemoveConfirm: Story = {
 
 /** The key is being removed: the confirm button spins and back is locked. */
 export const Removing: Story = {
-  args: confirm(true),
+  args: confirm({ busy: true }),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'confirm');
     const group = canvas.getByRole('group', { name: REMOVE_QUESTION });
@@ -248,13 +310,14 @@ export const Removing: Story = {
   },
 };
 
-/** A key was removed: its row is gone, and a note says so. */
-export const Removed: Story = {
-  args: keys({ keys: keyRows.slice(1), note: 'Key removed.' }),
+/** The removal failed: the question stays, with the reason. */
+export const RemoveError: Story = {
+  args: confirm({ error: 'Something went wrong. Try again.' }),
   play: async ({ canvasElement }) => {
-    const canvas = await expectFrame(canvasElement, 'keys');
-    await expect(canvas.getByRole('status')).toHaveTextContent('Key removed.');
-    await expect(canvas.getAllByRole('listitem')).toHaveLength(1);
+    const canvas = await expectFrame(canvasElement, 'confirm');
+    const group = canvas.getByRole('group', { name: REMOVE_QUESTION });
+    await expect(within(group).getByRole('alert')).toHaveTextContent('Something went wrong. Try again.');
+    await expect(within(group).getByRole('button', { name: 'Remove' })).toHaveFocus();
   },
 };
 

@@ -6,6 +6,7 @@ import {
   bankLockKeyAddedLabel,
   bankLockKeyLastUsedLabel,
   bankLockKeysLoadFailure,
+  bankLockKeyWasAddedMessage,
   bankLockLoadingMessage,
   bankLockRemoveKeyQuestion,
   bankLockTouchKeyMessage,
@@ -23,6 +24,7 @@ export type BankLockKeysScreenInput = {
   /** Formats one of a key's RFC 3339 times for reading. */
   formatTime: (time: string) => string;
   onReload: () => void;
+  onAskAdd: () => void;
   /** Receives the name field's text as typed. */
   onAdd: (name: string) => void;
   onAskRemove: (keyId: string) => void;
@@ -36,8 +38,6 @@ const keyDetail = (key: BankLockKey, formatTime: (time: string) => string): stri
     ? bankLockKeyLastUsedLabel(formatTime(key.last_used_at))
     : bankLockKeyAddedLabel(formatTime(key.created_at));
 };
-
-const NOTES = { added: words.added, removed: words.removed } as const;
 
 /** What the keys page draws for a phase. */
 export const bankLockKeysScreen = (input: BankLockKeysScreenInput): BankLockKeysViewState => {
@@ -63,22 +63,38 @@ export const bankLockKeysScreen = (input: BankLockKeysScreenInput): BankLockKeys
         emptyMessage: words.empty,
         keys: keys.map((key) => ({ id: key.id, name: key.name, detail: keyDetail(key, formatTime) })),
         removeLabel: words.removeLabel,
-        nameLabel: words.nameLabel,
         addLabel: words.addLabel,
-        note: phase.done ? NOTES[phase.done] : null,
-        added: phase.done === 'added',
-        error: phase.failure ? bankLockFailureMessage(phase.failure) : null,
         link,
-        onAdd: input.onAdd,
+        onAdd: input.onAskAdd,
         onRemove: input.onAskRemove,
+      };
+    case 'naming':
+      return {
+        kind: 'name',
+        nameLabel: words.nameLabel,
+        name: phase.name,
+        continueLabel: words.continueLabel,
+        cancelLabel: words.cancelLabel,
+        error: phase.failure ? bankLockFailureMessage(phase.failure) : null,
+        onContinue: input.onAdd,
+        onCancel: input.onBack,
       };
     case 'adding':
       return { kind: 'loading', message: bankLockTouchKeyMessage };
+    case 'added':
+      return {
+        kind: 'added',
+        message: bankLockKeyWasAddedMessage(phase.name),
+        doneLabel: words.doneLabel,
+        link,
+        onDone: input.onBack,
+      };
     case 'confirm_remove':
       return {
         kind: 'confirm',
         message: bankLockRemoveKeyQuestion(keys.find((key) => key.id === phase.keyId)?.name ?? ''),
         ...words.remove,
+        error: phase.failure ? bankLockFailureMessage(phase.failure) : null,
         busy: phase.busy,
         onConfirm: input.onConfirmRemove,
         onCancel: input.onBack,

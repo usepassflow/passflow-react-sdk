@@ -126,7 +126,7 @@ const manageMembers: Record<string, Step[]> = {
 const signedIn = {
   BankLockKeysPage: component(<pkg.BankLockKeysPage />, {
     mount: [],
-    add: [click('Add a key')],
+    add: [click('Add a key'), click('Continue')],
     remove: [click(/^Remove/), click('Remove')],
   }),
   BankLockRequestPage: component(

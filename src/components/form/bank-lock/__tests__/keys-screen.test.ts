@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type BankLockKeysScreenInput, bankLockKeysScreen } from '@/components/form/bank-lock/keys-screen';
 import { keyFixture } from '@/test/bank-lock-fixtures';
 
@@ -12,6 +12,7 @@ const screen = (overrides: Partial<BankLockKeysScreenInput> = {}) =>
     phase: { kind: 'ready' },
     formatTime: (value) => `Time: ${value}`,
     onReload: noop,
+    onAskAdd: noop,
     onAdd: noop,
     onAskRemove: noop,
     onConfirmRemove: noop,
@@ -24,7 +25,6 @@ describe('bank-lock keys screen mapping', () => {
     expect(screen()).toMatchObject({
       kind: 'keys',
       label: 'Bank-lock keys',
-      nameLabel: 'Key name (optional)',
       addLabel: 'Add a key',
       keys: expect.arrayContaining([
         { id: desk.id, name: 'Desk key', detail: 'Last used Time: 2026-12-03T10:00:00Z' },
@@ -55,11 +55,45 @@ describe('bank-lock keys screen mapping', () => {
     expect(screen({ phase: { kind } })).toEqual({ kind: 'loading', message });
   });
 
-  it.each([
-    ['added', 'Key added.'],
-    ['removed', 'Key removed.'],
-  ] as const)('REQ-9 maps %s to the success note under the list', (done, note) => {
-    expect(screen({ phase: { kind: 'ready', done } })).toMatchObject({ kind: 'keys', note, added: done === 'added' });
+  it('REQ-9 asks for the name of a key, with the typed name and the reason of a failed add', () => {
+    const [onAdd, onBack] = [vi.fn(), vi.fn()];
+    const view = screen({ phase: { kind: 'naming', name: '' }, onAdd, onBack, backHref: '/request' });
+    expect(view).toEqual({
+      kind: 'name',
+      nameLabel: 'Key name (optional)',
+      name: '',
+      continueLabel: 'Continue',
+      cancelLabel: 'Cancel',
+      error: null,
+      onContinue: onAdd,
+      onCancel: onBack,
+    });
+    expect(screen({ phase: { kind: 'naming', name: 'Travel key', failure: { kind: 'ceremony' } } })).toMatchObject({
+      kind: 'name',
+      name: 'Travel key',
+      error: 'The key prompt closed. Try again.',
+    });
+  });
+
+  it('REQ-9 says which key was added, with one way on', () => {
+    const onBack = vi.fn();
+    expect(screen({ phase: { kind: 'added', name: 'Travel key' }, onBack, backHref: '/request' })).toEqual({
+      kind: 'added',
+      message: 'Travel key was added.',
+      doneLabel: 'Done',
+      onDone: onBack,
+      link: { label: 'Back to the request', href: '/request' },
+    });
+    expect(screen({ phase: { kind: 'added', name: 'Travel key' } })).toMatchObject({ link: undefined });
+  });
+
+  it('REQ-12 shows why a removal failed under its question', () => {
+    const failure = { kind: 'error', id: 'error.banklock.key.not_found', status: 404 } as const;
+    expect(screen({ phase: { kind: 'confirm_remove', keyId: spare.id, busy: false, failure } })).toMatchObject({
+      kind: 'confirm',
+      message: 'Remove Spare key? It can no longer sign.',
+      error: 'This key is no longer in the list.',
+    });
   });
 
   it('links back to the held change only when the address is given', () => {
@@ -83,15 +117,11 @@ describe('bank-lock keys screen mapping', () => {
     expect(view.link).toBeUndefined();
   });
 
-  it('REQ-18 REQ-19 when no dialog can run, keeps the list with one error and no note', () => {
-    const view = screen({ phase: { kind: 'ready', failure: { kind: 'step_up' } } });
-    expect(view).toMatchObject({
-      kind: 'keys',
+  it('REQ-18 REQ-19 when no dialog can run, says so where the key is named', () => {
+    expect(screen({ phase: { kind: 'naming', name: '', failure: { kind: 'step_up_elsewhere' } } })).toMatchObject({
+      kind: 'name',
       error: "This service can't confirm it's you. (error.banklock.key.step_up_required)",
     });
-    if (view.kind !== 'keys') throw new Error(`Expected keys view, got ${view.kind}`);
-    expect(view.keys).toHaveLength(3);
-    expect(view.note ?? null).toBeNull();
   });
 
   it('REQ-10 an unconfigured server takes the page out of the keys view', () => {
