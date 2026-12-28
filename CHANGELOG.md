@@ -8,7 +8,7 @@ Needs `@passflow/core` 0.59.6 or later, which this package installs, and the sam
 
 ### Breaking
 
-- **`PassflowProvider` with only `url` and `appId` now signs users in on Passflow's hosted page.** Until 0.67 it showed our screens in the app. To keep them, add one prop:
+- **`PassflowProvider` with only `url` and `appId` now signs users in on Passflow's hosted page.** Until 0.68 it showed our screens in the app. To keep them, add one prop:
 
   ```tsx
   import { PassflowProvider, passflowScreens } from '@passflow/react';
@@ -50,6 +50,10 @@ Needs `@passflow/core` 0.59.6 or later, which this package installs, and the sam
 ### A note on the hosted forgot password
 
 With a Passflow server before v0.196.0, your own link to `/forgot-password` needs `?default_method=email_or_username` when that flow is on the hosted page. The link of our sign-in form already has it.
+
+### Fixed
+
+- **"Forgot password?": a screen reader announces the error of a refused request.** Before, the error was only drawn.
 
 ### A note on open invitations
 

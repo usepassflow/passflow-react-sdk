@@ -19,7 +19,7 @@ This is a SDK for react application.
     - [Sign-in required](#sign-in-required)
     - [Screens](#screens)
     - [Theme](#theme)
-    - [Upgrade from 0.67](#upgrade-from-067)
+    - [Upgrade from 0.68](#upgrade-from-068)
     - [PassflowFlow](#passflowflow)
     - [Hosted login page](#hosted-login-page)
     - [Login button](#login-button)
@@ -407,9 +407,9 @@ const theme: PassflowTheme = { components: { Button, TextField } };
 - Show `loading`. A press does nothing until it ends.
 - These stay ours: quiet buttons such as **Cancel**, **Back** and **Resend**, provider and icon buttons, `LoginButton`, the `TwoFactorChallenge` form, and password, phone, code and select fields.
 
-### Upgrade from 0.67
+### Upgrade from 0.68
 
-**1. The sign-in moves to the hosted page unless you list the screens.** Until 0.67, a provider with only `url` and `appId` showed our screens in the app. To keep them, add one prop:
+**1. The sign-in moves to the hosted page unless you list the screens.** Until 0.68, a provider with only `url` and `appId` showed our screens in the app. To keep them, add one prop:
 
 ```tsx
 import { PassflowProvider, passflowScreens } from '@passflow/react';
