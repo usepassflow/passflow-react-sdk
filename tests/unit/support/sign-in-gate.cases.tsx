@@ -337,6 +337,14 @@ export function signInGateCases(engine: string) {
       expect(address()).toBe('/');
     });
 
+    it.each([undefined, '/notes'])('a sign-in at the home address ends in the app, with %s asked for', async (remembered) => {
+      const signInHere = { ...passflowScreens, signIn: { ...passflowScreens.signIn, route: '/' as const } };
+      open('/', { remembered, provider: { screens: signInHere } });
+      await signIn();
+      await app();
+      expect(address()).toBe(remembered ?? '/');
+    });
+
     it('a reload at the form keeps the remembered page', async () => {
       open('/signin', { remembered: '/notes' });
       await signIn();

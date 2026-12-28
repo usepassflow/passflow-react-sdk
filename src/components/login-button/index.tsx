@@ -112,7 +112,8 @@ export const LoginButton: FC<LoginButtonProps> = ({
     }
     if (!isSignedIn) {
       // Any failure but a setup error is reported only by core's Error event.
-      startHostedSignIn(passflow, authRedirectOptions).catch((e) => setError(setupErrorMessageFrom(e) ?? undefined));
+      const start = authRedirectOptions ? undefined : gate?.startHosted?.();
+      (start ?? startHostedSignIn(passflow, authRedirectOptions)).catch((e) => setError(setupErrorMessageFrom(e) ?? undefined));
       return;
     }
     setSigningOut(true);

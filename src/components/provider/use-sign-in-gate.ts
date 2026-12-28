@@ -33,6 +33,8 @@ export type SignInGateState = {
   isRequired: boolean;
   /** Goes to the hosted page of a flow. */
   start: (flow: HostedPageFlow) => Promise<void>;
+  /** Goes to the sign-in, in the app or hosted, in place of this page. The remembered page stays. */
+  signIn: () => Promise<void>;
   /** The start that needs no click has run on this page load. It is never cleared. */
   hasStarted: { current: boolean };
   /** This page loaded while an earlier start had no answer: a server may drop it, and starting again would loop. */
@@ -67,8 +69,39 @@ type SignInGateOptions = {
   relyingPartyId?: string;
 };
 
-export const readArrival = (): SignInGateOptions['arrival'] => {
+/** What a refused return says, for the sign-in form to show. */
+export const errorsOf = (location: FlowLocation): string => {
+  const from = new URLSearchParams(location.search);
+  const to = new URLSearchParams();
+  for (const name of ['error', 'message']) {
+    const value = from.get(name);
+    if (value) to.set(name, value);
+  }
+  return to.toString();
+};
+
+/**
+ * Hears also a link of the app's own router, which moves the address with no `popstate`, where the browser has the
+ * Navigation API. One task later: a router may move inside a React effect that must not render.
+ */
+const createGateHistory = (): FlowHistory => {
   const history = createBrowserHistory();
+  return {
+    ...history,
+    subscribe: (listener) => {
+      const stop = history.subscribe(listener);
+      const later = () => queueMicrotask(listener);
+      window.navigation?.addEventListener('currententrychange', later);
+      return () => {
+        stop();
+        window.navigation?.removeEventListener('currententrychange', later);
+      };
+    },
+  };
+};
+
+export const readArrival = (): SignInGateOptions['arrival'] => {
+  const history = createGateHistory();
   return { history, address: typeof window === 'undefined' ? null : history.read() };
 };
 
@@ -156,20 +189,23 @@ export const useSignInGate = ({
         ...(memory.current.asksAgain && { maxAge: 0 }),
       });
     };
+    // An error on any other page is the app's own.
+    const cameBack = landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, ''));
+    /** What the refused return this page still stands on says. */
+    const refusal = () => (cameBack && address && history.read() === address ? errorsOf(address) : '');
     const rememberPage = () => {
-      if (!matchAddress(history.read().pathname, screens)) rememberReturnPath();
+      if (!matchAddress(history.read().pathname, screens) && !refusal()) rememberReturnPath();
     };
     const goToSignIn = () => {
       rememberPage();
-      navigate({ to: signInPath });
+      navigate({ to: signInPath, search: refusal() });
     };
-    // An error on any other page is the app's own.
-    const cameBack = landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, ''));
     return {
       history,
       navigate,
       isRequired,
       start,
+      signIn: async () => (isSignInHosted ? start('signIn') : navigate({ to: signInPath, replace: true })),
       hasStarted,
       isUnanswered: hadStart && !cameBack,
       firstAddress: address,

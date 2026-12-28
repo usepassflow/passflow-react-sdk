@@ -2,7 +2,10 @@ import type { FC } from 'react';
 import { PushApprovalFlow } from '@/components/flow/push-approval';
 import { ForgotPassword, InvitationJoin, ResetPassword, SignIn, SignUp } from '@/components/form';
 
-/** What every screen component gets. A null path: that flow is disabled, show no link. */
+/**
+ * What every screen component gets. A null path: that flow is disabled, show no link. A router's own `<Link>` to a path
+ * works in browsers with the Navigation API; a plain `<a href>` works in all.
+ */
 export type PassflowScreenProps = {
   /** Where a sign-in ends when no page was asked for: a full address. */
   redirectUrl: string;
@@ -20,7 +23,11 @@ export type PassflowScreenProps = {
 // Not `ComponentType`: with the React 18 types, its `propTypes` refuse a component whose props are optional.
 type ScreenComponent = (props: PassflowScreenProps) => ReturnType<FC>;
 
-/** A screen the app shows itself. `route` is its whole address, without `pathPrefix`. Default: the flow's own address. */
+/**
+ * A screen the app shows itself. Define `component` outside a render: one written inline is a new form on each render of
+ * the app, and what was typed is lost. `route` is its whole address, without `pathPrefix`. Default: the flow's own
+ * address.
+ */
 export type PassflowScreen = { component: ScreenComponent; route?: `/${string}` };
 
 /**

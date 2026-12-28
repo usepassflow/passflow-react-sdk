@@ -182,20 +182,24 @@ const SignInFormScreen: FC<TSignIn> = ({
   const invitationChrome = getInvitationAuthChrome(inviteToken, 'sign-in');
   // The identifier of the password sign-in in flight, carried to forgot-password if the password must change.
   const passwordIdentityRef = useRef<Pick<PassflowSignInPayload, 'email' | 'username' | 'phone'>>({});
-  const goToPasswordReset = () => {
-    const identity = passwordIdentityRef.current;
-    const params = new URLSearchParams(withoutRedirectErrors(searchSource.read()));
-    for (const name of ['email', 'username', 'phone']) params.delete(name);
-    navigate({
-      to: forgotPasswordPath ?? routes.forgot_password.path,
-      search: queryString.stringify({
-        ...Object.fromEntries(params.entries()),
-        ...identity,
-        default_method: identity.phone ? 'phone' : 'email_or_username',
-        reason: passwordChangeRequiredReason,
-      }),
-    });
-  };
+  // With no way to a new password, the server's message shows on the form.
+  const goToPasswordReset =
+    forgotPasswordPath === null
+      ? undefined
+      : () => {
+          const identity = passwordIdentityRef.current;
+          const params = new URLSearchParams(withoutRedirectErrors(searchSource.read()));
+          for (const name of ['email', 'username', 'phone']) params.delete(name);
+          navigate({
+            to: forgotPasswordPath,
+            search: queryString.stringify({
+              ...Object.fromEntries(params.entries()),
+              ...identity,
+              default_method: identity.phone ? 'phone' : 'email_or_username',
+              reason: passwordChangeRequiredReason,
+            }),
+          });
+        };
   // The email link confirms the email, and so does a password reset: the ways into an account whose email is shared and
   // unconfirmed.
   const confirmSharedEmail = (options?: PassflowAuthOptions) => {
@@ -206,8 +210,7 @@ const SignInFormScreen: FC<TSignIn> = ({
     return true;
   };
   const { fetch, isError, error, readError, reset, cancelPasskey, isLoading, pendingOperation, emailCode } = useSignIn({
-    // With no way to a new password, the server's message shows on the form.
-    onPasswordChangeRequired: forgotPasswordPath === null ? undefined : goToPasswordReset,
+    onPasswordChangeRequired: goToPasswordReset,
     onEmailSharedUnverified: confirmSharedEmail,
   });
   // A redirect that landed here and owes an emailed code: the step opens before the first paint.

@@ -1,11 +1,21 @@
 import { Passflow } from '@passflow/core';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ComponentProps, StrictMode, useState } from 'react';
+import { type ComponentProps, type ReactNode, StrictMode, useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LoginButton } from '@/components/login-button';
+import { useAuth } from '@/hooks/use-auth';
 import { PassflowProvider } from '../passflow-provider';
 import { type PassflowScreenProps, passflowScreens } from '../screens';
-import { appId, authTokens, installLandingEnvironment, jwt, type Network, writeOidcSlot } from './support/federated-harness';
+import {
+  appId,
+  authTokens,
+  installLandingEnvironment,
+  jwt,
+  type Network,
+  writeOidcSlot,
+  writeSlot,
+} from './support/federated-harness';
 
 // Who answers the address of a flow: a screen of the list, the hosted page, or the app.
 
@@ -16,20 +26,21 @@ const address = () => location.pathname + location.search + location.hash;
 let network: Network;
 let start: { mock: { calls: unknown[][] } };
 
-const open = (path: string, props: Partial<ComponentProps<typeof PassflowProvider>> = {}) => {
+const theApp = <p>The app</p>;
+const open = (path: string, props: Partial<ComponentProps<typeof PassflowProvider>> = {}, children: ReactNode = theApp) => {
   const { pathname, search } = new URL(path, 'http://localhost');
   network = installLandingEnvironment({ pathname, search });
   return () =>
     render(
       <StrictMode>
         <PassflowProvider appId={appId} url='https://auth.example.com' {...props}>
-          <p>The app</p>
+          {children}
         </PassflowProvider>
       </StrictMode>,
     );
 };
-const show = async (path: string, props?: Partial<ComponentProps<typeof PassflowProvider>>) => {
-  open(path, props)();
+const show = async (path: string, props?: Partial<ComponentProps<typeof PassflowProvider>>, children?: ReactNode) => {
+  open(path, props, children)();
   await network.releaseSettings();
 };
 const storeSession = () => {
@@ -178,11 +189,14 @@ it('an invitation that opens in the app is accepted after a hosted sign-in', asy
 });
 
 describe('back from the hosted sign-up', () => {
-  it('the sign-in of the app shows, and its link opens the sign-up again', async () => {
+  const signInButton = () => screen.findByRole('button', { name: 'Sign in' });
+
+  it('the button opens the sign-in of the app, and its link opens the sign-up again', async () => {
     const mount = open('/signup', { screens: { signIn, forgotPassword } });
     writeOidcSlot({ state: 'landing-state' });
     mount();
     await network.releaseSettings();
+    await userEvent.click(await signInButton());
     await form();
     expect(address()).toBe('/signin');
     expect(start.mock.calls).toEqual([]);
@@ -190,23 +204,80 @@ describe('back from the hosted sign-up', () => {
     await waitFor(() => expect(start.mock.calls).toHaveLength(1));
   });
 
-  it('a page the browser restores shows the sign-in of the app too', async () => {
-    await show('/signup', { screens: { signIn } });
-    await waitFor(() => expect(start.mock.calls).toHaveLength(1));
+  it('the button opens the hosted sign-in, not the sign-up, also on a page the browser restores', async () => {
+    await show('/signup');
+    await waitFor(() => expect(start.mock.calls).toEqual([[expect.objectContaining({ prompt: 'create' })]]));
     await act(async () => {
       window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
     });
-    await form();
-    expect(address()).toBe('/signin');
+    await userEvent.click(await signInButton());
+    expect(start.mock.calls.slice(1)).toEqual([[{ redirectUrl: `${location.origin}/` }]]);
   });
+});
 
-  it('the button shows when the sign-in is hosted too', async () => {
-    const mount = open('/signup');
+describe('an app with public pages', () => {
+  /** A usual guard: it sends a signed-out user to the sign-in. */
+  const Guarded = () => {
+    const { isSignedIn } = useAuth();
+    useEffect(() => {
+      if (isSignedIn) return;
+      history.pushState(null, '', '/signin');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, [isSignedIn]);
+    return isSignedIn ? theApp : null;
+  };
+  const publicApp = { signInRequired: false };
+
+  it('a guard does not lose the answer of a hosted sign-in', async () => {
+    const mount = open('/?code=landing-code&state=landing-state', { ...publicApp, screens: {} }, <Guarded />);
     writeOidcSlot({ state: 'landing-state' });
+    network.endpoints.set('/oidc/token', { data: authTokens() });
     mount();
     await network.releaseSettings();
-    expect(await screen.findByTestId('hosted-sign-in-signed-out')).toBeInTheDocument();
+    expect(await screen.findByText('The app')).toBeInTheDocument();
+    expect(address()).toBe('/');
     expect(start.mock.calls).toEqual([]);
+  });
+
+  it('a guard does not lose the answer of a social sign-in', async () => {
+    const mount = open('/?code=landing-code&user_state=state', { ...publicApp, screens: { signIn } }, <Guarded />);
+    writeSlot();
+    mount();
+    await network.releaseSettings();
+    await network.releaseExchange();
+    expect(await screen.findByText('The app')).toBeInTheDocument();
+    expect(address()).toBe('/');
+  });
+
+  it('a guard does not start the hosted sign-in again on the page a refused one came back to', async () => {
+    await show('/?error=access_denied', { ...publicApp, screens: {} }, <Guarded />);
+    expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeEnabled();
+    expect(address()).toBe('/signin');
+    expect(start.mock.calls).toEqual([]);
+  });
+
+  it('a refused social sign-in says why once the sign-in button opens the form', async () => {
+    await show('/?error=access_denied&message=No', { ...publicApp, screens: { signIn } }, <LoginButton />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText(/couldn't continue this authentication request/)).toBeInTheDocument();
+    expect(address()).toBe('/signin?error=access_denied&message=No');
+    expect(sessionStorage.getItem(askedPage)).toBeNull();
+  });
+
+  it('a page left without a sign-in is not opened by a later one', async () => {
+    await show('/notes', { ...publicApp, screens: { signIn } }, <LoginButton />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+    await form();
+    expect(sessionStorage.getItem(askedPage)).toBe('/notes');
+    await moveTo('/');
+    expect(sessionStorage.getItem(askedPage)).toBeNull();
+  });
+
+  it('the sign-in button starts the hosted sign-in with the return address of the provider', async () => {
+    await show('/app/notes', { ...publicApp, screens: { invitation }, redirectUrl: '/app/' }, <LoginButton />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+    expect(start.mock.calls).toEqual([[{ redirectUrl: `${location.origin}/app/` }]]);
+    expect(sessionStorage.getItem(askedPage)).toBe('/app/notes');
   });
 });
 

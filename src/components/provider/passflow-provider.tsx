@@ -182,9 +182,9 @@ type PassflowProviderProps = PassflowConfig & {
   children: ReactNode;
   /**
    * Asks for a sign-in in place of the children while nobody is signed in, and brings the user back to the page they
-   * asked for. `screens` says where that sign-in is: without it, on Passflow's hosted page. `false` shows the children to everybody: for an app with public or server-rendered pages, one that keeps
-   * its session on its own server, or one with its own sign-in pages. Only one provider on a page can have it on. Always
-   * off with `hostedSession`. Default true.
+   * asked for. `screens` says where that sign-in is: without it, on Passflow's hosted page. `false` shows the children to
+   * everybody: for an app with public or server-rendered pages, one that keeps its session on its own server, or one with
+   * its own sign-in pages. Only one provider on a page can have it on. Always off with `hostedSession`. Default true.
    */
   signInRequired?: boolean;
   /**
@@ -192,11 +192,15 @@ type PassflowProviderProps = PassflowConfig & {
    * hosted page, which needs an app that delivers its tokens in the page and has no client secret. `passflowScreens`
    * is all of our screens. The provider serves the addresses of the flows also with `signInRequired={false}`, but only
    * when a list is given. The next steps of a sign-in, such as a second factor, stay where it started.
+   *
+   * Not for the Next.js App Router, which does not follow the provider's moves between pages: give `PassflowFlow` a route
+   * there.
    */
   screens?: PassflowScreens;
   /**
    * Colours, corners and parts of our screens and components, over the look set in the admin panel. Passflow's hosted
-   * pages keep the look of the admin panel, and custom CSS set there can still change what this sets.
+   * pages keep the look of the admin panel, and custom CSS set there can still change what this sets. It is for the whole
+   * page: give every provider on a page the same one.
    */
   theme?: PassflowTheme;
   /**
@@ -1346,7 +1350,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // `backend` and `upgrade` are destructured out on purpose: they are
   // interception policy, not client-wide configuration, and §13.5 keeps them
   // off `PassflowConfig` — which is what `config` is spread into below.
-  // `googleNative` is too: core knows only `federatedSignInMode`. `signInRequired` and the five after it are the provider's own.
+  // `googleNative` is too: core knows only `federatedSignInMode`. The props of the screens and the look are the provider's own.
   ...config
 }) => {
   // Read before core is constructed: core adopts `#tfa_token=` and strips it.
@@ -1721,14 +1725,13 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const exchangeAntiBot = useAntiBotFor(passflow, null);
   const continuingAntiBot =
     parentMeta?.oidc_prompt_none && exchangeAntiBot?.provider !== 'builtin' ? undefined : exchangeAntiBot;
-  // While the provider asks for the sign-in, its own screens are pages over the whole window.
   // After a refused return from the hosted page. The page the user asked for stays remembered.
   const signInAfterReturn = async () => {
     if (!gate) return startHostedSignIn(passflow);
-    if (resolvedScreens.flows.signIn.kind === 'redirect') return gate.start('signIn');
-    clearSignInReturn();
-    gate.navigate({ to: gate.signInPath, replace: true });
+    if (resolvedScreens.flows.signIn.kind === 'screen') clearSignInReturn();
+    return gate.signIn();
   };
+  // While the provider asks for the sign-in, its own screens are pages over the whole window.
   const page = (screen: ReactNode) => (gate ? <WindowCover>{screen}</WindowCover> : screen);
   return (
     <ThemeContext.Provider value={theme}>

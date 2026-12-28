@@ -54,6 +54,19 @@ const links = [
   '/verify-challenge-otp?type=passwordless&flow=approval&challenge_id=c',
 ];
 
+describe('a sign-in at the address of the home page', () => {
+  const screens = { ...all, signIn: { ...ours, route: '/' as const } };
+
+  it('shows the app to a signed-in user, and keeps the other answers', () => {
+    expect(decide('/', { screens, isSignedIn: true })).toBe('app');
+    expect(decide('/?tab=1', { screens, isSignedIn: true, isRequired: false })).toBe('app');
+    expect(decide('/', { screens })).toBe('flow');
+    expect(decide('/', { screens, isSignedIn: true, asksAgain: true })).toBe('flow');
+    expect(decide('/?invite_token=t', { screens, isSignedIn: true, isFirstAddress: true })).toBe('invitation');
+    expect(decide('/signup', { screens, isSignedIn: true })).toBe('asked-page');
+  });
+});
+
 describe('signed out', () => {
   it.each([...steps, ...links])('%s shows the flow', (path) => {
     expect(decide(path)).toBe('flow');

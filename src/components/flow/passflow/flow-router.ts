@@ -160,7 +160,7 @@ const listenTo = (events: string[]) => (listener: () => void) => {
 };
 
 /** Tells every browser-history router on the page (the flow included) that the URL moved. */
-const announceUrlChange = () => window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+export const announceUrlChange = () => window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
 
 /** Adds a history entry, marked when a form opened it. The rest of the state is kept, as in `navigate`. */
 const pushEntry = (url: string, fromForm?: boolean) =>

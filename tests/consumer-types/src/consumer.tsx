@@ -191,6 +191,9 @@ const OwnSignUp = ({ signInPath, forgotPasswordPath }: PassflowScreenProps) => (
   <a href={signInPath}>{forgotPasswordPath === null ? 'Sign in' : 'Sign in or reset'}</a>
 );
 
+const WrappedSignUp = (props: PassflowScreenProps) => <SignUp {...props} />;
+export const wrappedScreens = { ...passflowScreens, signUp: { component: WrappedSignUp } } satisfies PassflowScreens;
+
 const OwnButton = ({ variant, loading, disabled, ...props }: PassflowButtonProps) => (
   <button data-variant={variant} disabled={disabled || loading} {...props} />
 );

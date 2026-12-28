@@ -7,39 +7,34 @@ import { passwordlessSignInFailedMessage, setupErrorMessage, setupErrorMessageFr
 type HostedSignInView = 'starting' | 'failed' | 'setup' | 'signed-out';
 
 type HostedSignInProps = {
-  /** Goes to the hosted sign-in page. Rejects when it cannot. */
-  start: () => Promise<void>;
+  /** Goes to the hosted page, by itself or for the button. Rejects when it cannot. */
+  start: (isAutomatic: boolean) => Promise<void>;
   /** `starting` starts it at once, the others wait for the button. Read once, when the screen mounts. */
   initial: Exclude<HostedSignInView, 'setup'>;
-  /** What to do when the browser's Back restores this page, in place of showing the button. */
-  onRestored?: () => void;
 };
 
 /** The way to the hosted sign-in page, for a page of the app that nobody is signed in on. */
-export const HostedSignIn: FC<HostedSignInProps> = ({ start, initial, onRestored }) => {
+export const HostedSignIn: FC<HostedSignInProps> = ({ start, initial }) => {
   const chrome = useLoginChrome();
   const [view, setView] = useState<HostedSignInView>(initial);
   // StrictMode runs the effect twice, and a second start would overwrite the proof key of the first.
   const hasStarted = useRef(false);
 
-  const go = () => {
+  const go = (isAutomatic: boolean) => {
     setView('starting');
     // Any failure but a setup error is reported only by core's Error event.
-    start().catch((error) => setView(setupErrorMessageFrom(error) === null ? 'failed' : 'setup'));
+    start(isAutomatic).catch((error) => setView(setupErrorMessageFrom(error) === null ? 'failed' : 'setup'));
   };
 
-  const restoredRef = useRef(onRestored);
-  restoredRef.current = onRestored;
+  const press = () => go(false);
   useEffect(() => {
     if (initial === 'starting' && !hasStarted.current) {
       hasStarted.current = true;
-      go();
+      go(true);
     }
     // The browser's Back can restore this page as it was left: the button must work again.
     const onPageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      if (restoredRef.current) restoredRef.current();
-      else setView(initial === 'starting' ? 'signed-out' : initial);
+      if (event.persisted) setView(initial === 'starting' ? 'signed-out' : initial);
     };
     window.addEventListener('pageshow', onPageShow);
     return () => window.removeEventListener('pageshow', onPageShow);
@@ -53,7 +48,7 @@ export const HostedSignIn: FC<HostedSignInProps> = ({ start, initial, onRestored
         tone: 'working',
         message: 'One moment.',
         testId: 'hosted-sign-in-starting',
-        primaryAction: { label: 'Sign in', busy: true, onClick: go },
+        primaryAction: { label: 'Sign in', busy: true, onClick: press },
       },
     },
     failed: {
@@ -63,7 +58,7 @@ export const HostedSignIn: FC<HostedSignInProps> = ({ start, initial, onRestored
         tone: 'error',
         message: passwordlessSignInFailedMessage,
         testId: 'sign-in-return-failed',
-        primaryAction: { label: 'Sign in again', onClick: go },
+        primaryAction: { label: 'Sign in again', onClick: press },
       },
     },
     setup: {
@@ -78,7 +73,7 @@ export const HostedSignIn: FC<HostedSignInProps> = ({ start, initial, onRestored
         infoIcon: 'info',
         message: 'Sign in to continue.',
         testId: 'hosted-sign-in-signed-out',
-        primaryAction: { label: 'Sign in', onClick: go },
+        primaryAction: { label: 'Sign in', onClick: press },
       },
     },
   };

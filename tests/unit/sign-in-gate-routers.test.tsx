@@ -12,7 +12,7 @@ import {
   Routes as RrRoutes,
   useLoaderData,
 } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Link as WouterLink, Route as WouterRoute, Switch as WouterSwitch } from 'wouter';
 import { credentials, json, page } from './support/cookie-page';
 import { providerConfig } from './support/passflow-fixtures';
@@ -26,7 +26,15 @@ const Notes: FC<{ text?: string }> = ({ text = 'notes loaded' }) => <p>{text}</p
 const ReactRouterApp: FC = () => (
   <BrowserRouter>
     <RrRoutes>
-      <RrRoute path='/' element={<RrLink to='/notes'>To notes</RrLink>} />
+      <RrRoute
+        path='/'
+        element={
+          <>
+            <RrLink to='/notes'>To notes</RrLink>
+            <RrLink to='/signin'>To sign-in</RrLink>
+          </>
+        }
+      />
       <RrRoute path='/notes' element={<Notes />} />
     </RrRoutes>
   </BrowserRouter>
@@ -37,6 +45,7 @@ const WouterApp: FC = () => (
   <WouterSwitch>
     <WouterRoute path='/'>
       <WouterLink href='/notes'>To notes</WouterLink>
+      <WouterLink href='/signin'>To sign-in</WouterLink>
     </WouterRoute>
     <WouterRoute path='/notes'>
       <Notes />
@@ -46,7 +55,16 @@ const WouterApp: FC = () => (
 
 const makeTanStackApp = (): FC => {
   const root = createRootRoute({ component: Outlet });
-  const home = createRoute({ getParentRoute: () => root, path: '/', component: () => <Link to='/notes'>To notes</Link> });
+  const home = createRoute({
+    getParentRoute: () => root,
+    path: '/',
+    component: () => (
+      <>
+        <Link to='/notes'>To notes</Link>
+        <Link to='/signin'>To sign-in</Link>
+      </>
+    ),
+  });
   const notes = createRoute({
     getParentRoute: () => root,
     path: '/notes',
@@ -58,11 +76,36 @@ const makeTanStackApp = (): FC => {
 };
 const makeDataRouterApp = (): FC => {
   const router = createBrowserRouter([
-    { path: '/', element: <RrLink to='/notes'>To notes</RrLink> },
+    {
+      path: '/',
+      element: (
+        <>
+          <RrLink to='/notes'>To notes</RrLink>
+          <RrLink to='/signin'>To sign-in</RrLink>
+        </>
+      ),
+    },
     { path: '/notes', loader: loadNotes, element: <LoadedNotes /> },
   ]);
   return () => <RrRouterProvider router={router} />;
 };
+
+/** The Navigation API, which this test browser has not: it tells of every move of the address. */
+const announceMoves = () => {
+  const navigation = new EventTarget();
+  vi.stubGlobal('navigation', navigation);
+  for (const method of ['pushState', 'replaceState'] as const) {
+    const move = history[method].bind(history);
+    vi.spyOn(history, method).mockImplementation((...given) => {
+      move(...given);
+      navigation.dispatchEvent(new Event('currententrychange'));
+    });
+  }
+};
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const signIn = async () => {
   await userEvent.type(await screen.findByLabelText('Email'), credentials.email);
@@ -76,17 +119,17 @@ describe.each([
   { name: 'TanStack Router', make: makeTanStackApp, hasLoader: true },
   { name: 'Wouter', make: () => WouterApp, hasLoader: false },
 ])('$name', ({ make, hasLoader }) => {
-  const open = async (path: string) => {
+  const open = async (path: string, signInRequired = true) => {
     loadNotes.mockClear();
     const server = page({ path, recordLocation: false, settings: { token_delivery: 'json_body' } });
     server.routes.set('/auth/login', { data: json() });
     const App = make();
     render(
-      <PassflowProvider {...providerConfig} signInRequired screens={passflowScreens}>
+      <PassflowProvider {...providerConfig} signInRequired={signInRequired} screens={passflowScreens}>
         <App />
       </PassflowProvider>,
     );
-    await screen.findByRole('button', { name: 'Sign In' });
+    if (signInRequired) await screen.findByRole('button', { name: 'Sign In' });
   };
 
   it('opens the asked page after the sign-in', async () => {
@@ -96,6 +139,19 @@ describe.each([
     expect(await screen.findByText('notes loaded')).toBeInTheDocument();
     expect(location.pathname).toBe('/notes');
     if (hasLoader) await waitFor(() => expect(loadNotes.mock.results.length).toBeGreaterThan(0));
+  });
+
+  it('its link on a public page opens the sign-in, and Back returns to the page', async () => {
+    announceMoves();
+    await open('/', false);
+    await userEvent.click(await screen.findByRole('link', { name: 'To sign-in' }));
+    expect(await screen.findByRole('button', { name: 'Sign In' })).toBeInTheDocument();
+    expect(location.pathname).toBe('/signin');
+    await act(async () => history.back());
+    await userEvent.click(await screen.findByRole('link', { name: 'To sign-in' }));
+    await signIn();
+    expect(await screen.findByRole('link', { name: 'To notes' })).toBeInTheDocument();
+    expect(location.pathname).toBe('/');
   });
 
   it('moves in the app and goes back', async () => {

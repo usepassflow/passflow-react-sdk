@@ -15,6 +15,7 @@ import {
   oweSecondFactor,
   signedIn,
   signInWithPassword,
+  useAppRouter,
   useGateApp,
 } from './sign-in-gate.helpers';
 
@@ -203,6 +204,21 @@ test('a password and its second factor stay in an app where every other flow is 
   await expectAppAt(page, '/notes');
   expect(starts).toHaveLength(0);
 });
+
+for (const router of ['react-router', 'tanstack'] as const) {
+  test(`a ${router} link to the sign-in starts the hosted one once`, async ({ page }) => {
+    const starts = await install(page, {}, { signInRequired: false, screens: {} });
+    await useAppRouter(page, router);
+    await page.goto('/notes');
+    await page.getByRole('link', { name: 'Sign-in page' }).click();
+    await expect(hostedPage(page)).toBeVisible();
+    await waitForRequestsSoFar(page, api);
+    expect(starts).toHaveLength(1);
+    await page.goto(answerOf(starts, { code: 'hosted-code' }));
+    await expectAppAt(page, '/');
+    expect(starts).toHaveLength(1);
+  });
+}
 
 test('the links of the sign-in screen open the hosted sign-up and password reset', async ({ page }) => {
   const starts = await install(page, {}, { screens: { signIn: 'ours' } });

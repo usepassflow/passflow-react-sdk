@@ -20,6 +20,7 @@ import {
   signInForm,
   signInWithPassword,
   tokens,
+  useAppRouter,
   useGateApp,
 } from './sign-in-gate.helpers';
 
@@ -420,6 +421,33 @@ test("the app's own sign-in button opens the listed screen and returns to the pa
   await expect(loginButton(page)).toBeVisible();
 });
 
+for (const router of ['react-router', 'tanstack'] as const) {
+  test(`a ${router} link on a public page opens the sign-in, and the app goes on after it`, async ({ page }) => {
+    await mockGateServer(page);
+    await useGateApp(page, { signInRequired: false });
+    await useAppRouter(page, router);
+    const loads = countLoads(page);
+    await page.goto('/');
+    await expectAppAt(page, '/');
+    await page.getByRole('link', { name: 'Sign-in page' }).click();
+    await expect(signInForm(page)).toBeVisible();
+    await expect(page).toHaveURL(`${appOrigin}/signin`);
+
+    await page.goBack();
+    await expectAppAt(page, '/');
+    await page.getByRole('link', { name: 'Notes' }).click();
+    await expectAppAt(page, '/notes');
+
+    await page.getByRole('link', { name: 'Sign-in page' }).click();
+    await signInWithPassword(page);
+    await expectAppAt(page, '/');
+    await expect(loginButton(page)).toBeVisible();
+    await page.getByRole('link', { name: 'Notes' }).click();
+    await expectAppAt(page, '/notes');
+    expect(loads()).toBe(1);
+  });
+}
+
 test('a disabled flow has no link and no screen', async ({ page }) => {
   await mockGateServer(page);
   await useGateApp(page, { screens: { signIn: 'ours', signUp: 'disabled', forgotPassword: 'disabled' } });
@@ -449,6 +477,7 @@ test('the step-up dialog opens over the app and keeps the page', async ({ page }
 
 test("the theme of the provider wins over the admin panel's, in the sign-in and in the app", async ({ page }) => {
   await mockGateServer(page);
+  await oweSecondFactor(page);
   await useGateApp(page, { theme: { colors: { primary: '#5b21b6' }, radius: '12px' } });
   await page.goto('/notes');
   await expect(signInForm(page)).toBeVisible();
@@ -458,6 +487,8 @@ test("the theme of the provider wins over the admin panel's, in the sign-in and 
   await expect(page.getByLabel('Email', { exact: true })).toHaveCSS('border-radius', '12px');
 
   await signInForm(page).click();
+  await expect(page.locator('.passflow-form-container')).toHaveCSS('border-radius', '12px');
+  await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially('123456');
   await expect(app(page)).toHaveCSS('border-top-color', 'rgb(91, 33, 182)');
   await expect(app(page)).toHaveCSS('border-radius', '12px');
 });

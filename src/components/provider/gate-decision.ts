@@ -93,8 +93,11 @@ export const decideGate = (input: GateInput): GateDecision => {
   if (!match) return 'app';
   const answer = answerOf(match, hasInvitation, screens);
   if (!isStep(match, query) || input.asksAgain) return answer;
-  if (input.signedInHere && answer === 'flow') return 'flow';
+  // The app may show a form on its home page: there is no other page to move to.
+  const isHome = pathname === pathOf(home);
+  if (input.signedInHere && answer === 'flow' && !isHome) return 'flow';
   if (match.screen === 'two_factor_verify' && input.owesSecondFactor) return 'flow';
   const canAccept = hasInvitation && screens.flows.invitation.kind !== 'disabled';
-  return isForm && canAccept && input.isFirstAddress ? 'invitation' : 'asked-page';
+  if (isForm && canAccept && input.isFirstAddress) return 'invitation';
+  return isHome ? 'app' : 'asked-page';
 };

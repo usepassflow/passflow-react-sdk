@@ -138,10 +138,13 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     gate?.signInAgain();
     leaveStep(withoutRedirectErrors(searchSource.read()));
   };
-  const navigateToSignUp = () => {
-    gate?.signInAgain();
-    navigate({ to: signUpPath ?? routes.signup.path, search: withoutRedirectErrors(searchSource.read()) });
-  };
+  const navigateToSignUp =
+    signUpPath === null
+      ? undefined
+      : () => {
+          gate?.signInAgain();
+          navigate({ to: signUpPath, search: withoutRedirectErrors(searchSource.read()) });
+        };
 
   if (ending !== 'none') {
     const signInAgain = () => leaveStep(undefined, { dropInvitation: true });
@@ -204,7 +207,7 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
         acceptTestId: 'invitation-accept',
         onAccept: () => void acceptInvitation(),
         onSwitchAccount: navigateToSignIn,
-        onCreateAccount: signUpPath === null ? undefined : navigateToSignUp,
+        onCreateAccount: navigateToSignUp,
       }}
     />
   );
