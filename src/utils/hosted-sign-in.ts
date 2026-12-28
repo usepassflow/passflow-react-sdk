@@ -1,5 +1,6 @@
 import type { AuthRedirectOptions, Passflow } from '@passflow/core';
 import { setupErrorMessageFrom } from './auth-error';
+import { unescapeAmpersands } from './url-params';
 
 const returnPathKey = 'passflow_return_to';
 
@@ -17,11 +18,34 @@ export const goToHostedSignIn = (passflow: Passflow, options?: AuthRedirectOptio
     throw error;
   });
 
-/** Remembers this page, with its query and fragment, as the one to open after a sign-in in this tab. */
-export const rememberReturnPath = (): void => {
-  const { pathname, search, hash } = window.location;
+/** The hosted pages that are opened by their address, not by a sign-in request. */
+const HOSTED_PAGES = {
+  forgotPassword: { path: '/web/forgot-password' },
+  resetPassword: { path: '/web/password/reset', token: 'token' },
+  invitation: { path: '/web/invitation', token: 'invite_token' },
+} as const;
+
+/**
+ * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the page's own
+ * token goes along, never the rest of the query.
+ */
+export const openHostedPage = (passflow: Passflow, page: keyof typeof HOSTED_PAGES, redirectUrl: string): void => {
+  const url = new URL(`${passflow.url.replace(/\/+$/, '')}${HOSTED_PAGES[page].path}`);
+  const appId = passflow.appId ?? '';
+  if (page === 'forgotPassword') {
+    url.search = new URLSearchParams({ appid: appId, redirectto: redirectUrl }).toString();
+  } else {
+    const { token } = HOSTED_PAGES[page];
+    const value = new URLSearchParams(unescapeAmpersands(window.location.search)).get(token) ?? '';
+    url.search = new URLSearchParams({ [token]: value, appId }).toString();
+  }
+  window.location.replace(url.href);
+};
+
+/** Remembers a page of this app, by default this one with its query and fragment, to open after a sign-in in this tab. */
+export const rememberReturnPath = (page = window.location.pathname + window.location.search + window.location.hash): void => {
   try {
-    sessionStorage.setItem(returnPathKey, pathname + search + hash);
+    sessionStorage.setItem(returnPathKey, page);
   } catch {}
 };
 

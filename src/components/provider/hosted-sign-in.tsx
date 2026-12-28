@@ -11,10 +11,12 @@ type HostedSignInProps = {
   start: () => Promise<void>;
   /** `starting` starts it at once, the others wait for the button. Read once, when the screen mounts. */
   initial: Exclude<HostedSignInView, 'setup'>;
+  /** What to do when the browser's Back restores this page, in place of showing the button. */
+  onRestored?: () => void;
 };
 
 /** The way to the hosted sign-in page, for a page of the app that nobody is signed in on. */
-export const HostedSignIn: FC<HostedSignInProps> = ({ start, initial }) => {
+export const HostedSignIn: FC<HostedSignInProps> = ({ start, initial, onRestored }) => {
   const chrome = useLoginChrome();
   const [view, setView] = useState<HostedSignInView>(initial);
   // StrictMode runs the effect twice, and a second start would overwrite the proof key of the first.
@@ -26,6 +28,8 @@ export const HostedSignIn: FC<HostedSignInProps> = ({ start, initial }) => {
     start().catch((error) => setView(setupErrorMessageFrom(error) === null ? 'failed' : 'setup'));
   };
 
+  const restoredRef = useRef(onRestored);
+  restoredRef.current = onRestored;
   useEffect(() => {
     if (initial === 'starting' && !hasStarted.current) {
       hasStarted.current = true;
@@ -33,7 +37,9 @@ export const HostedSignIn: FC<HostedSignInProps> = ({ start, initial }) => {
     }
     // The browser's Back can restore this page as it was left: the button must work again.
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setView(initial === 'starting' ? 'signed-out' : initial);
+      if (!event.persisted) return;
+      if (restoredRef.current) restoredRef.current();
+      else setView(initial === 'starting' ? 'signed-out' : initial);
     };
     window.addEventListener('pageshow', onPageShow);
     return () => window.removeEventListener('pageshow', onPageShow);

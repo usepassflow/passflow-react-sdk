@@ -1,6 +1,7 @@
 // Dev only (not in the package): an app inside a provider that asks for the sign-in by itself, for the Playwright checks.
 // It is at /gate, and its screens are at /signin and the other plain addresses. A test that wants it at every address sets
-// `demoPath` to `/gate`, and `demoGate` to the provider props it needs. Every page of the app is the SDK's signed-in
+// `demoPath` to `/gate`, and `demoGate` to the provider props it needs. The app lists all of our screens, unless the
+// test names its own list: for each flow `ours`, an address for our screen, `redirect` or `disabled`, or null for no list. Every page of the app is the SDK's signed-in
 // screen with the LoginButton and a call its API can answer with a step-up challenge. An address
 // that ends in /members is the page with a tenant's members. `gateApp` on window is for the tests.
 import type { ComponentProps } from 'react';
@@ -8,13 +9,17 @@ import { useEffect } from 'react';
 import { TenantMembersPage } from '@/components/form';
 import { LoginButton } from '@/components/login-button';
 import { PassflowProvider } from '@/components/provider';
+import { type PassflowScreens, passflowScreens } from '@/components/provider/screens';
 import { Button } from '@/components/ui';
 import { usePassflow } from '@/hooks';
 import { SignedInScreen } from './dev-signed-in';
 
+type Flow = keyof PassflowScreens;
+type DemoScreens = { [F in Flow]?: 'ours' | 'redirect' | 'disabled' | `/${string}` };
+
 declare global {
   interface Window {
-    demoGate?: Partial<ComponentProps<typeof PassflowProvider>>;
+    demoGate?: Omit<Partial<ComponentProps<typeof PassflowProvider>>, 'screens'> & { screens?: DemoScreens | null };
     gateApp?: {
       /** The address the app mounted on, one for each mount. */
       mounts: string[];
@@ -50,6 +55,17 @@ const GateAppPage = () => {
   );
 };
 
+const screensOf = (demo: DemoScreens | null | undefined): PassflowScreens | undefined => {
+  if (demo === undefined) return passflowScreens;
+  if (demo === null) return undefined;
+  return Object.fromEntries(
+    (Object.entries(demo) as [Flow, string][]).map(([flow, value]) => {
+      if (value === 'ours') return [flow, passflowScreens[flow]];
+      return [flow, value.startsWith('/') ? { ...passflowScreens[flow], route: value } : value];
+    }),
+  );
+};
+
 export const GateApp = () => (
   <PassflowProvider
     url={process.env.PASSFLOW_URL ?? 'http://localhost:5432'}
@@ -57,6 +73,7 @@ export const GateApp = () => (
     backend='/api'
     upgrade={{ interceptFetch: true }}
     {...window.demoGate}
+    screens={screensOf(window.demoGate?.screens)}
   >
     {window.location.pathname.endsWith('/members') ? <TenantMembersPage tenantId='tenant-1' /> : <GateAppPage />}
   </PassflowProvider>

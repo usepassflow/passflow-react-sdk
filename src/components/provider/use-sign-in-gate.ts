@@ -4,15 +4,13 @@ import {
   createBrowserHistory,
   type FlowHistory,
   type FlowLocation,
-  matchScreen,
   navigateThrough,
-  normalizePrefix,
-  screenPath,
 } from '@/components/flow/passflow/flow-router';
-import type { NavigateFunction, NavigationContextType } from '@/context';
-import { forgetReturnPath, goToHostedSignIn, rememberReturnPath, takeReturnPath } from '@/utils/hosted-sign-in';
+import { type NavigateFunction, type NavigationContextType, routes } from '@/context';
+import { forgetReturnPath, goToHostedSignIn, openHostedPage, rememberReturnPath, takeReturnPath } from '@/utils/hosted-sign-in';
 import { hasStoredHostedStart } from '@/utils/second-factor';
 import { isStep } from './gate-decision';
+import { type HostedPageFlow, matchAddress, type ResolvedScreens } from './resolve-screens';
 
 /** What happened to the session on this page load, as far as the address alone does not tell. */
 type GateMemory = {
@@ -31,25 +29,26 @@ export type SignInGateState = {
   /** Moves the address in the app, with no page load, also while no flow is mounted. */
   navigate: NavigateFunction;
   firstAddress: FlowLocation | null;
-  /** Set when a signed-out user goes to the hosted sign-in page, not to the forms here. */
-  hosted?: {
-    start: () => Promise<void>;
-    /** The start that needs no click has run on this page load. It is never cleared. */
-    hasStarted: { current: boolean };
-    /** This page loaded while an earlier start had no answer: a server may drop it, and starting again would loop. */
-    isUnanswered: boolean;
-  };
+  /** A signed-out user sees nothing of the app. */
+  isRequired: boolean;
+  /** Goes to the hosted page of a flow. */
+  start: (flow: HostedPageFlow) => Promise<void>;
+  /** The start that needs no click has run on this page load. It is never cleared. */
+  hasStarted: { current: boolean };
+  /** This page loaded while an earlier start had no answer: a server may drop it, and starting again would loop. */
+  isUnanswered: boolean;
   /** This page loaded as the return of a sign-in. */
   cameBack: boolean;
   /** The path, query and fragment of `redirectUrl`. */
   home: string;
   relyingPartyId?: string;
   signInPath: string;
-  invitationPath: string;
+  /** Undefined when the app takes no invitations. */
+  invitationPath?: string;
   twoFactorVerifyPath: string;
   /** A ref: a move of the address renders before a state set in the same call would. */
   memory: { current: GateMemory };
-  /** The user must sign in again and then come back to this page. Not set with `hosted`: a step-up starts that sign-in through `context`. */
+  /** The user must sign in again and then come back to this page. Not set for a hosted sign-in: a step-up starts that sign-in through `context`. */
   signInAndReturn?: () => void;
   /** For the screens. */
   context: NonNullable<NavigationContextType['gate']>;
@@ -57,13 +56,13 @@ export type SignInGateState = {
 
 type SignInGateOptions = {
   isOn: boolean;
-  isHostedPage: boolean;
+  isRequired: boolean;
+  screens: ResolvedScreens;
   passflow: Passflow;
   /** The address this page loaded with, read before core cleans it. */
   arrival: { history: FlowHistory; address: FlowLocation | null };
   /** This page loaded as the return of a sign-in this tab started, or with tokens. */
   landed: boolean;
-  pathPrefix?: string;
   redirectUrl?: string;
   relyingPartyId?: string;
 };
@@ -73,14 +72,14 @@ export const readArrival = (): SignInGateOptions['arrival'] => {
   return { history, address: typeof window === 'undefined' ? null : history.read() };
 };
 
-/** What the provider needs to ask for a sign-in by itself. Undefined when it does not. */
+/** What the provider needs to answer the screens' addresses. Undefined when it answers none. */
 export const useSignInGate = ({
   isOn,
-  isHostedPage,
+  isRequired,
+  screens,
   passflow,
   arrival,
   landed,
-  pathPrefix,
   redirectUrl = '/',
   relyingPartyId,
 }: SignInGateOptions): SignInGateState | undefined => {
@@ -128,11 +127,13 @@ export const useSignInGate = ({
 
   const [hadStart] = useState(hasStoredHostedStart);
   const [searched] = useState(() => new URLSearchParams(address?.search));
+  const { pathPrefix, flows } = screens;
+  // An app may write its list inline: only a change of an address or of who answers it makes another gate.
+  const screensKey = JSON.stringify([pathPrefix, screens.routes, Object.values(flows).map(({ kind }) => kind)]);
   return useMemo(() => {
     if (!isOn) return undefined;
-    // Encoded as in the address of the page.
-    const prefix = normalizePrefix(new URL(normalizePrefix(pathPrefix), 'http://localhost').pathname);
-    const signInPath = screenPath('signin', prefix);
+    const isSignInHosted = flows.signIn.kind === 'redirect';
+    const signInPath = flows.signIn.path;
     const navigate = navigateThrough(history);
     const signInAgain = () => {
       memory.current = { ...memory.current, asksAgain: true };
@@ -141,30 +142,41 @@ export const useSignInGate = ({
     const isServer = typeof window === 'undefined';
     const origin = isServer ? 'http://localhost' : window.location.origin;
     const target = new URL(redirectUrl, origin);
-    const screen = matchScreen(target.pathname, prefix);
+    const screen = matchAddress(target.pathname, screens);
     // A signed-in user cannot end on a step of the sign-in.
     const isInApp = target.origin === origin && !(screen && isStep(screen, target.searchParams));
     const home = isInApp ? target.pathname + target.search + target.hash : '/';
     const homeAddress = target.href;
-    const start = () => goToHostedSignIn(passflow, { redirectUrl: homeAddress });
+    const start = async (flow: HostedPageFlow) => {
+      if (flow !== 'signIn' && flow !== 'signUp') return openHostedPage(passflow, flow, homeAddress);
+      return goToHostedSignIn(passflow, {
+        redirectUrl: homeAddress,
+        ...(flow === 'signUp' && { prompt: 'create' as const }),
+        // Without it the hosted page would finish with the session the user wants to leave.
+        ...(memory.current.asksAgain && { maxAge: 0 }),
+      });
+    };
     const rememberPage = () => {
-      if (!matchScreen(history.read().pathname, prefix)) rememberReturnPath();
+      if (!matchAddress(history.read().pathname, screens)) rememberReturnPath();
     };
     // An error on any other page is the app's own.
     const cameBack = landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, ''));
     return {
       history,
       navigate,
-      hosted: isHostedPage ? { start, hasStarted, isUnanswered: hadStart && !cameBack } : undefined,
+      isRequired,
+      start,
+      hasStarted,
+      isUnanswered: hadStart && !cameBack,
       firstAddress: address,
       cameBack,
       home,
       relyingPartyId,
       signInPath,
-      invitationPath: screenPath('invitation', prefix),
-      twoFactorVerifyPath: screenPath('two_factor_verify', prefix),
+      invitationPath: screens.routes.invitation,
+      twoFactorVerifyPath: `${pathPrefix}${routes.two_factor_verify.path}`,
       memory,
-      signInAndReturn: isHostedPage
+      signInAndReturn: isSignInHosted
         ? undefined
         : () => {
             signInAgain();
@@ -172,17 +184,17 @@ export const useSignInGate = ({
             navigate({ to: signInPath });
           },
       context: {
-        pathPrefix: prefix,
+        pathPrefix,
         redirectUrl: homeAddress,
         takeAskedPage: takeReturnPath,
         signInAgain,
-        startHosted: isHostedPage
+        startHosted: isSignInHosted
           ? () => {
               rememberPage();
-              return start();
+              return start('signIn');
             }
           : undefined,
       },
     };
-  }, [isOn, isHostedPage, passflow, history, address, landed, hadStart, searched, pathPrefix, redirectUrl, relyingPartyId]);
+  }, [isOn, isRequired, screensKey, passflow, history, address, landed, hadStart, searched, redirectUrl, relyingPartyId]);
 };

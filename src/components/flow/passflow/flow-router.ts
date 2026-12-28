@@ -63,8 +63,14 @@ const paramNames = (path: string) =>
     .filter((segment) => segment.startsWith(':'))
     .map((segment) => segment.slice(1));
 
-// Longest first, so `/forgot-password/success` wins over `/forgot-password`.
-const SCREENS_BY_LENGTH = [...FLOW_SCREENS].sort((a, b) => routes[b].path.length - routes[a].path.length);
+/** The address of each screen. One that is not there is not served. */
+export type RouteTable = Partial<Record<FlowScreen, string>>;
+
+const DEFAULT_ROUTES: RouteTable = Object.fromEntries(FLOW_SCREENS.map((screen) => [screen, routes[screen].path]));
+
+/** Longest first, so `/forgot-password/success` wins over `/forgot-password`. */
+const byLength = (table: RouteTable) =>
+  (Object.entries(table) as [FlowScreen, string][]).sort(([, a], [, b]) => b.length - a.length);
 
 const decode = (value: string) => {
   try {
@@ -83,10 +89,10 @@ export const normalizePrefix = (prefix: string | undefined): string => {
 const trimTrailingSlash = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname);
 
 /** The screen at `pathname` under `prefix`, or null when the path is not one of the flow's screens. */
-export const matchScreen = (pathname: string, prefix: string): FlowMatch | null => {
+export const matchScreen = (pathname: string, prefix: string, table: RouteTable = DEFAULT_ROUTES): FlowMatch | null => {
   const path = trimTrailingSlash(pathname);
-  for (const screen of SCREENS_BY_LENGTH) {
-    const route = routes[screen].path;
+  for (const [screen, address] of byLength(table)) {
+    const route = trimTrailingSlash(address);
     const match = new RegExp(`^${escapeRegExp(prefix)}${patternSource(route)}$`).exec(path);
     if (match) {
       const names = paramNames(route);
@@ -103,8 +109,8 @@ export const matchScreen = (pathname: string, prefix: string): FlowMatch | null 
  */
 export const detectPrefix = (pathname: string): string => {
   const path = trimTrailingSlash(pathname);
-  for (const screen of SCREENS_BY_LENGTH) {
-    const match = new RegExp(`^(.*?)${patternSource(routes[screen].path)}$`).exec(path);
+  for (const [, address] of byLength(DEFAULT_ROUTES)) {
+    const match = new RegExp(`^(.*?)${patternSource(address)}$`).exec(path);
     if (match) return normalizePrefix(match[1]);
   }
   return normalizePrefix(path);

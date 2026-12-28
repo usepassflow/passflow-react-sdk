@@ -57,9 +57,11 @@ export const LoginInvitation: FC<LoginInvitationState> = ({
       <Button size='big' variant='outlined' type='button' disabled={busy} onClick={onSwitchAccount}>
         {switchAccountLabel}
       </Button>
-      <Button size='big' variant='clean' type='button' disabled={busy} onClick={onCreateAccount}>
-        {createAccountLabel}
-      </Button>
+      {onCreateAccount ? (
+        <Button size='big' variant='clean' type='button' disabled={busy} onClick={onCreateAccount}>
+          {createAccountLabel}
+        </Button>
+      ) : null}
     </LoginActionStack>
   </div>
 );

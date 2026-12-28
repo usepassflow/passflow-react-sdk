@@ -13,11 +13,10 @@ import {
   loginButton,
   mockGateServer,
   signedIn,
-  signInForm,
   useGateApp,
 } from './sign-in-gate.helpers';
 
-// The app of src/dev-gate.tsx with `signInPage='hosted'`: a signed-out user goes to the hosted sign-in page and back.
+// The app of src/dev-gate.tsx with no list of screens: a signed-out user goes to the hosted sign-in page and back.
 
 const hostedPage = (page: Page) => page.getByRole('heading', { name: 'Hosted sign-in' });
 const failed = (page: Page) => page.getByTestId('sign-in-return-failed');
@@ -28,7 +27,7 @@ const setupText = 'This service is not set up correctly. Contact its administrat
 /** The hosted login: its sign-in page, its token endpoint and its sign-out. Returns the sign-ins it was asked for. */
 const install = async (page: Page, settings: Record<string, unknown> = {}, props: Record<string, unknown> = {}) => {
   await mockGateServer(page, settings);
-  await useGateApp(page, { signInPage: 'hosted', ...props });
+  await useGateApp(page, { screens: null, ...props });
   const starts: URL[] = [];
   await page.route(`${api}/oidc/authorize**`, (route) => {
     starts.push(new URL(route.request().url()));
@@ -192,12 +191,20 @@ test('the button works again on a page the browser restores', async ({ page }) =
   await expect(button).toBeEnabled();
 });
 
-test('an invitation opens in the app', async ({ page }) => {
-  const starts = await install(page);
-  await page.goto(`/signin?invite_token=${invitation}`);
-  await expect(signInForm(page)).toBeVisible();
-  await page.goto(`/invitation?invite_token=${invitation}`);
-  await expect(page).toHaveURL((url) => url.pathname === '/signin');
-  await expect(signInForm(page)).toBeVisible();
-  expect(starts).toHaveLength(0);
-});
+for (const [name, link, forwarded] of [
+  ['an invitation', `/invitation?invite_token=${invitation}&utm=1`, `/web/invitation?invite_token=${invitation}&appId=${gateAppId}`],
+  ['a password reset', '/password/reset?token=reset-token&utm=1', `/web/password/reset?token=reset-token&appId=${gateAppId}`],
+] as const) {
+  test(`${name} link is forwarded to its hosted page, and Back returns to the page before`, async ({ page }) => {
+    const starts = await install(page, {}, { signInRequired: false, screens: {} });
+    await page.route(`${api}/web/**`, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Hosted page</h1>' }));
+    await page.goto('/notes');
+    await expect(app(page)).toBeVisible();
+    await page.goto(link);
+    await expect(page.getByRole('heading', { name: 'Hosted page' })).toBeVisible();
+    expect(page.url()).toBe(api + forwarded);
+    expect(starts).toHaveLength(0);
+    await page.goBack();
+    await expect(page).toHaveURL(`${appOrigin}/notes`);
+  });
+}

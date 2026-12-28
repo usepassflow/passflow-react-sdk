@@ -1,4 +1,4 @@
-import { PassflowProvider } from '@passflow/react';
+import { PassflowProvider, passflowScreens } from '@passflow/react';
 import { createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider } from '@tanstack/react-router';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -82,7 +82,7 @@ describe.each([
     server.routes.set('/auth/login', { data: json() });
     const App = make();
     render(
-      <PassflowProvider {...providerConfig} signInRequired>
+      <PassflowProvider {...providerConfig} signInRequired screens={passflowScreens}>
         <App />
       </PassflowProvider>,
     );

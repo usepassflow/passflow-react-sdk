@@ -28,13 +28,17 @@ import '@/styles/index.css';
 import queryString from 'query-string';
 
 type TForgotPassword = {
+  /** Where the new password's sign-in ends. A full address must be one of the app's redirect URLs. */
+  redirectUrl?: string;
+  /** The old name of `redirectUrl`, and wins over it. */
   successResetRedirect?: string;
   signInPath?: string;
   forgotPasswordSuccessPath?: string;
 };
 
 const ForgotPasswordScreen: FC<TForgotPassword> = ({
-  successResetRedirect,
+  redirectUrl,
+  successResetRedirect = redirectUrl,
   signInPath = routes.signin.path,
   forgotPasswordSuccessPath = routes.forgot_password_success.path,
 }) => {

@@ -43,7 +43,7 @@ export type NavigationContextType = {
   federatedLandingError?: string;
   /** Forgets that outcome, so a flow left after a failed landing can start again. */
   clearLandingOutcome?: () => void;
-  /** Set only while the provider shows the sign-in screens itself. */
+  /** Set only while the provider answers the addresses of the flows itself. */
   gate?: {
     /** The path its screens are under. */
     pathPrefix: string;

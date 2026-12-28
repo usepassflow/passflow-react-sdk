@@ -1,5 +1,5 @@
 import { Passflow as PassflowClient, type PassflowEvent, type PassflowSubscriber } from '@passflow/core';
-import { PassflowFlow, PassflowProvider, TwoFactorVerifyForm, useMembership } from '@passflow/react';
+import { PassflowFlow, PassflowProvider, passflowScreens, TwoFactorVerifyForm, useMembership } from '@passflow/react';
 import { waitFor } from '@testing-library/react';
 import { act, type ReactNode, useLayoutEffect } from 'react';
 import * as ReactDOMClient from 'react-dom/client';
@@ -318,7 +318,7 @@ export function ssrHydrationCases(engine: 'default' | '18.3.1') {
 
     it('hydrates without a mismatch and shows the sign-in', async () => {
       const page = () => (
-        <PassflowProvider {...providerConfig} signInRequired>
+        <PassflowProvider {...providerConfig} signInRequired screens={passflowScreens}>
           <p>The app</p>
         </PassflowProvider>
       );

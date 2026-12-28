@@ -23,7 +23,7 @@ usecase({
       registration_allowed: true,
       invite_only_registration: true,
     },
-    props: { PassflowProvider: { signInRequired: true } },
+    props: { PassflowProvider: { signInRequired: true, screens: '<passflowScreens>' } },
     url: '<app>/invitation?invite_token=<invite-token>',
     account:
       'has no account yet, and holds an unexpired invitation for the email they sign up with (server src/web/api/registration.go, previewRegistrationInvite)',

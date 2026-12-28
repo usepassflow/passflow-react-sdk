@@ -693,6 +693,11 @@ export const InvitationSignedIn: Story = {
   args: story(invitationState, invitationChrome),
 };
 
+/** The app offers no sign-up. */
+export const InvitationNoSignUp: Story = {
+  args: story({ ...invitationState, onCreateAccount: undefined }, invitationChrome),
+};
+
 /** The session does not name its person: the line about who is signed in is left out. */
 export const InvitationWithoutIdentity: Story = {
   args: story({ ...invitationState, identity: undefined, withoutIdentity: true }, invitationChrome),

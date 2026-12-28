@@ -49,6 +49,8 @@ import {
 import { cleanPageAddress, flowAddress, signInAddress } from '@/utils/flow-exit';
 import { plainReturnEnd } from '@/utils/invitation-return';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
+import { flowOf, matchAddress, type ResolvedScreens } from '../../provider/resolve-screens';
+import type { PassflowScreenProps } from '../../provider/screens';
 import {
   createBrowserHistory,
   createHashHistory,
@@ -113,6 +115,9 @@ export type PassflowProps = PassflowBaseProps &
         navigate: FlowNavigate;
       }
   );
+
+/** `screens`: the provider's list. Without it the flow serves all of our screens at their default addresses. */
+type ScreensFlowProps = PassflowProps & { screens?: ResolvedScreens };
 
 type RouterKind = NonNullable<PassflowBaseProps['routerType']>;
 
@@ -241,6 +246,7 @@ const NEEDED_PARAMS: Partial<Record<FlowScreen, RegExp>> = {
 
 type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMode' | 'federatedLanding' | 'relyingPartyId'>> &
   Pick<PassflowBaseProps, 'redirectUrl' | 'pathPrefix'> & {
+    screens?: ResolvedScreens;
     location: FlowLocation;
     navigate: FlowNavigate;
     backToForm?: FlowHistory['backToForm'];
@@ -248,7 +254,12 @@ type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMod
     keepsOwnHistory: boolean;
   };
 
+/** Null: that flow is disabled, and no screen links to it. */
+type FlowPaths = Record<Exclude<FlowScreen, 'signup' | 'forgot_password'>, string> &
+  Record<'signup' | 'forgot_password', string | null>;
+
 const PassflowRoutes: FC<PassflowRoutesProps> = ({
+  screens,
   redirectUrl,
   federatedDisplayMode,
   federatedLanding,
@@ -263,10 +274,18 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   const [detectedPrefix] = useState(() => detectPrefix(location.pathname));
   const prefix = pathPrefix === undefined ? detectedPrefix : normalizePrefix(pathPrefix);
 
-  const paths = useMemo(
+  const defaultPaths = useMemo(
     () => Object.fromEntries(FLOW_SCREENS.map((screen) => [screen, screenPath(screen, prefix)])) as Record<FlowScreen, string>,
     [prefix],
   );
+  const paths: FlowPaths = screens
+    ? {
+        ...defaultPaths,
+        ...screens.routes,
+        signup: screens.routes.signup ?? null,
+        forgot_password: screens.routes.forgot_password ?? null,
+      }
+    : defaultPaths;
 
   // The forms navigate through the provider. Registered once, reading the latest
   // `navigate` through a ref: an app's inline `navigate` prop changes every render.
@@ -317,14 +336,14 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
     return { target: judgeTarget(target, place), place };
   });
 
-  const match = matchScreen(location.pathname, prefix);
+  const match = screens ? matchAddress(location.pathname, screens) : matchScreen(location.pathname, prefix);
   const entry = entryOf(match?.screen, location.search, hosted, hostedFlow);
   // A path inside the flow that names no screen goes to sign-in, keeping its search
   // params. A path outside the flow belongs to the app: the flow renders nothing.
   // So does a screen opened without what its link or form puts in the search: it has nothing to show.
   const isStray = match
     ? NEEDED_PARAMS[match.screen]?.test(location.search) === false
-    : isUnderPrefix(location.pathname, prefix);
+    : !screens && isUnderPrefix(location.pathname, prefix);
   // Once per location: StrictMode's replay would put back a `?code=` the provider has taken from the address since.
   const leftRef = useRef<FlowLocation | null>(null);
   useEffect(() => {
@@ -359,6 +378,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
       <SearchContext.Provider value={searchSource}>
         {entry === 'form' ? (
           <FlowScreenView
+            screens={screens}
             match={match}
             paths={paths}
             redirectUrl={redirectUrl}
@@ -378,12 +398,14 @@ type FlowScreenViewProps = Pick<
   PassflowRoutesProps,
   'redirectUrl' | 'federatedDisplayMode' | 'federatedLanding' | 'relyingPartyId'
 > & {
+  screens?: ResolvedScreens;
   match: FlowMatch;
-  paths: Record<FlowScreen, string>;
+  paths: FlowPaths;
 };
 
 /** The screen a matched path names, wired to the flow's other screens. */
 const FlowScreenView: FC<FlowScreenViewProps> = ({
+  screens,
   match,
   paths,
   redirectUrl,
@@ -391,6 +413,22 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
   federatedLanding,
   relyingPartyId,
 }) => {
+  const flow = flowOf(match.screen);
+  const listed = screens && flow && screens.flows[flow];
+  if (listed?.kind === 'screen') {
+    const screenProps: PassflowScreenProps = {
+      redirectUrl: redirectUrl ?? '/',
+      relyingPartyId,
+      signInPath: paths.signin,
+      signUpPath: paths.signup,
+      forgotPasswordPath: paths.forgot_password,
+      forgotPasswordSuccessPath: paths.forgot_password_success,
+      verifyOTPPath: paths.verify_otp,
+      verifyMagicLinkPath: paths.verify_magic_link,
+      twoFactorVerifyPath: paths.two_factor_verify,
+    };
+    return <listed.component {...screenProps} />;
+  }
   switch (match.screen) {
     case 'signin':
       return (
@@ -461,7 +499,8 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
   }
 };
 
-const PassflowWrapper: FC<PassflowProps> = ({
+const PassflowWrapper: FC<ScreensFlowProps> = ({
+  screens,
   federatedDisplayMode = 'redirect',
   federatedLanding = 'app',
   error = undefined,
@@ -531,6 +570,7 @@ const PassflowWrapper: FC<PassflowProps> = ({
   return (
     <InAppAddressContext.Provider value={inAppAddress}>
       <PassflowRoutes
+        screens={screens}
         redirectUrl={redirectUrl}
         federatedDisplayMode={federatedDisplayMode}
         federatedLanding={federatedLanding}
@@ -547,8 +587,9 @@ const PassflowWrapper: FC<PassflowProps> = ({
 
 const GuardedFlow = withError(PassflowWrapper, ErrorComponent);
 
-export const PassflowFlow = (props: PassflowProps) => {
-  const { pathPrefix, routerType = 'browser', location: appLocation, navigate: appNavigate } = props;
+/** The flow at the addresses of the provider's list, with its screens. */
+export const ScreensFlow = (props: ScreensFlowProps) => {
+  const { screens, pathPrefix, routerType = 'browser', location: appLocation, navigate: appNavigate } = props;
   const [attempt, setAttempt] = useState(0);
   // Read without a hook that throws: a missing provider is the guarded flow's own error.
   const context = useContext(PassflowContext);
@@ -560,7 +601,7 @@ export const PassflowFlow = (props: PassflowProps) => {
     context?.passflow.twoFactor.clearPartialAuthState();
 
     const from = flowAddress(routerType, appLocation);
-    const signIn = from && signInAddress(from, pathPrefix, judgesSession);
+    const signIn = from && signInAddress(from, pathPrefix, judgesSession, screens?.flows.signIn.path);
 
     if (signIn && !appNavigate) {
       const address = `${signIn.pathname}${signIn.search}`;
@@ -590,3 +631,5 @@ export const PassflowFlow = (props: PassflowProps) => {
     </FlowExitContext.Provider>
   );
 };
+
+export const PassflowFlow = (props: PassflowProps) => <ScreensFlow {...props} />;

@@ -8,21 +8,21 @@ let starts: URL[] = [];
 
 usecase({
   id: 'signin-required-hosted',
-  title: 'Open a page of an app that signs in on the hosted page',
+  title: 'Open a page of an app that needs a sign-in',
   surface: 'sdk',
   family: 'sign-in',
   description:
-    'A signed-out user opens a page deep in the app and is sent to the hosted sign-in page. It sends the user back to the app, which then shows the page they asked for. When the sign-in was refused, the user stays and can try again.',
+    'The app lists no screens of its own. A signed-out user opens a page deep in it and is sent to the hosted sign-in page. It sends the user back to the app, which then shows the page they asked for. When the sign-in was refused, the user stays and can try again.',
   docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works',
   config: {
     app: { pkce_enabled: true, public_client: true, redirect_urls: ['<app>/'] },
-    props: { PassflowProvider: { signInRequired: true, signInPage: 'hosted' } },
+    props: { PassflowProvider: { signInRequired: true } },
     url: '<app>/notes?id=7#comments',
   },
   mocksFrom: ['sign-in-gate-hosted.spec.ts', 'sign-in-gate.helpers.ts'],
   mocks: async (page, config) => {
     starts = [];
-    await useGateApp(page, { signInPage: 'hosted' });
+    await useGateApp(page, { screens: null });
     await page.route(`${api}/oidc/authorize**`, (route) => {
       starts.push(new URL(route.request().url()));
       return route.fulfill({ contentType: 'text/html', body: standInPage('<h1>Hosted sign-in (simulated)</h1>') });

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppSettings, usePassflow } from '@/hooks';
 import { urlCarriesOwnReturn } from '@/utils/second-factor';
 import { PassflowProvider } from '../passflow-provider';
+import { passflowScreens } from '../screens';
 import {
   appId,
   authTokens,
@@ -41,7 +42,7 @@ const open = (search: string, props: Partial<ComponentProps<typeof PassflowProvi
   return (Mode: typeof StrictMode = StrictMode) =>
     render(
       <Mode>
-        <PassflowProvider appId={appId} url='https://auth.example.com' {...props}>
+        <PassflowProvider appId={appId} url='https://auth.example.com' screens={passflowScreens} {...props}>
           <App />
         </PassflowProvider>
       </Mode>,
@@ -238,7 +239,7 @@ describe('a hosted sign-in that ends on the home page', () => {
     const router = createBrowserRouter([{ path: '/', loader, element: <Page /> }]);
     await waitFor(() => expect(router.state.initialized).toBe(true));
     render(
-      <PassflowProvider appId={appId} url='https://auth.example.com' signInPage='hosted'>
+      <PassflowProvider appId={appId} url='https://auth.example.com'>
         <RouterProvider router={router} />
       </PassflowProvider>,
     );
@@ -275,7 +276,13 @@ it('of two providers that ask for a sign-in on one page, only the first moves th
   network = installLandingEnvironment({ pathname: '/notes' });
   const moves = vi.spyOn(history, 'replaceState');
   const providers = ['/one', '/two'].map((pathPrefix) => (
-    <PassflowProvider key={pathPrefix} appId={appId} url='https://auth.example.com' pathPrefix={pathPrefix}>
+    <PassflowProvider
+      key={pathPrefix}
+      appId={appId}
+      url='https://auth.example.com'
+      screens={passflowScreens}
+      pathPrefix={pathPrefix}
+    >
       <App />
     </PassflowProvider>
   ));
@@ -288,7 +295,7 @@ it('of two providers that ask for a sign-in on one page, only the first moves th
   vi.mocked(console.error).mockClear();
   view.rerender(
     <StrictMode>
-      <PassflowProvider key='next' appId={appId} url='https://auth.example.com' pathPrefix='/next'>
+      <PassflowProvider key='next' appId={appId} url='https://auth.example.com' screens={passflowScreens} pathPrefix='/next'>
         <App />
       </PassflowProvider>
     </StrictMode>,
@@ -333,7 +340,7 @@ describe("an app's own code in the address", () => {
 
   it.each(['/integrations', '/'])('at %s sends a signed-out visitor to the hosted page and is remembered', async (path) => {
     const start = vi.spyOn(Passflow.prototype, 'authRedirect').mockReturnValue(new Promise(() => undefined));
-    open('?code=X&state=Y', { signInPage: 'hosted' }, path)();
+    open('?code=X&state=Y', { screens: undefined }, path)();
     await network.releaseSettings();
     expect(await screen.findByTestId('hosted-sign-in-starting')).toBeInTheDocument();
     expect(start).toHaveBeenCalledTimes(1);
@@ -346,7 +353,7 @@ it('a step-up that needs a new sign-in goes to the hosted page and names the red
   const mount = open(
     '?tab=1',
     {
-      signInPage: 'hosted',
+      screens: undefined,
       pathPrefix: '/app',
       redirectUrl: '/app/',
       backend: 'https://api.example.test',
@@ -372,7 +379,7 @@ describe('a hosted sign-in that this tab started and never got an answer to', ()
   // Such as a server that redirects the return address and drops its query, or a user who came back with Back.
   it('waits for the button, and one click starts the next', async () => {
     const start = vi.spyOn(Passflow.prototype, 'authRedirect').mockReturnValue(new Promise(() => undefined));
-    const mount = open('', { signInPage: 'hosted', redirectUrl: '/app' }, '/app/');
+    const mount = open('', { screens: undefined, redirectUrl: '/app' }, '/app/');
     writeOidcSlot({ state: 'landing-state' });
     mount();
     await network.releaseSettings();
@@ -385,7 +392,7 @@ describe('a hosted sign-in that this tab started and never got an answer to', ()
 
 it('a failed return that the browser restores after the next start still says so', async () => {
   vi.spyOn(Passflow.prototype, 'authRedirect').mockReturnValue(new Promise(() => undefined));
-  const mount = open('?error=access_denied&state=landing-state', { signInPage: 'hosted' });
+  const mount = open('?error=access_denied&state=landing-state', { screens: undefined });
   writeOidcSlot({ state: 'landing-state' });
   mount();
   await network.releaseSettings();

@@ -399,9 +399,9 @@ test('with a prefix the app keeps /signin for itself', async ({ page }) => {
   await expectAppAt(page, '/signin?mine');
 });
 
-test('signInRequired={false} shows the app to everybody and leaves the address alone', async ({ page }) => {
+test('signInRequired={false} with no screens shows the app to everybody and leaves the address alone', async ({ page }) => {
   await mockGateServer(page);
-  await useGateApp(page, { signInRequired: false });
+  await useGateApp(page, { signInRequired: false, screens: null });
   await page.goto('/signin?mine#a');
   await expectAppAt(page, '/signin?mine#a');
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();

@@ -124,10 +124,12 @@ export type TSignIn = RedirectUrlProps & {
   relyingPartyId?: string;
   federatedDisplayMode?: 'modal' | 'redirect';
   federatedLanding?: FederatedLanding;
-  signUpPath?: string;
+  /** Null: no link to it. */
+  signUpPath?: string | null;
   verifyOTPPath?: string;
   verifyMagicLinkPath?: string;
-  forgotPasswordPath?: string;
+  /** Null: no link to it. */
+  forgotPasswordPath?: string | null;
   twoFactorVerifyPath?: string;
 };
 
@@ -201,7 +203,8 @@ const SignInFormScreen: FC<TSignIn> = ({
     return true;
   };
   const { fetch, isError, error, readError, reset, cancelPasskey, isLoading, pendingOperation, emailCode } = useSignIn({
-    onPasswordChangeRequired: goToPasswordReset,
+    // With no way to a new password, the server's message shows on the form.
+    onPasswordChangeRequired: forgotPasswordPath === null ? undefined : goToPasswordReset,
     onEmailSharedUnverified: authMethods.internal.email.magicLink ? sendEmailLink : undefined,
   });
   // A redirect that landed here and owes an emailed code: the step opens before the first paint.
@@ -605,21 +608,24 @@ const SignInFormScreen: FC<TSignIn> = ({
         onCancel: isLoading && pendingOperation === 'passkey' ? cancelPasskey : undefined,
         primaryLabel: isLoading && pendingOperation === 'password' ? 'Signing in…' : 'Sign In',
         error: shownError,
-        forgotPassword: {
-          to: forgotPasswordPath ?? routes.forgot_password.path,
-          getSearch: (method) =>
-            queryString.stringify({
-              ...queryString.parse(withoutRedirectErrors(searchSource.read())),
-              default_method: method,
-            }),
-        },
+        ...(forgotPasswordPath !== null && {
+          forgotPassword: {
+            to: forgotPasswordPath,
+            getSearch: (method: LoginCredentialsValues['method'] | null) =>
+              queryString.stringify({
+                ...queryString.parse(withoutRedirectErrors(searchSource.read())),
+                default_method: method,
+              }),
+          },
+        }),
         // Settings may still be loading: the link shows once they say sign-up is open.
         ...(appSettings &&
+          signUpPath !== null &&
           !isSignUpClosed(appSettings) && {
             footer: {
               prompt: "Don't have an account?",
               label: 'Sign Up',
-              to: signUpPath ?? routes.signup.path,
+              to: signUpPath,
               search: withoutRedirectErrors(searchSource.read()),
             },
           }),

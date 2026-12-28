@@ -1,13 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { decideGate, type GateInput } from '../gate-decision';
+import { resolveScreens } from '../resolve-screens';
+import type { PassflowScreens } from '../screens';
 
-const decide = (path: string, input: Partial<GateInput> = {}) => {
+const ours = { component: () => null };
+const all = {
+  signIn: ours,
+  signUp: ours,
+  forgotPassword: ours,
+  resetPassword: ours,
+  invitation: ours,
+  pushApproval: ours,
+} satisfies PassflowScreens;
+
+type Input = Partial<Omit<GateInput, 'screens'>> & { screens?: PassflowScreens; prefix?: string };
+const decide = (path: string, { screens = all, prefix, ...input }: Input = {}) => {
   const url = new URL(path, 'https://app.example.com');
   return decideGate({
     isSignedIn: false,
     location: { pathname: url.pathname, search: url.search },
     hash: url.hash,
-    prefix: '',
+    screens: resolveScreens(screens, prefix),
+    isRequired: true,
     home: '/',
     cameBack: false,
     isFirstAddress: false,
@@ -15,7 +29,6 @@ const decide = (path: string, input: Partial<GateInput> = {}) => {
     signedInHere: false,
     asksAgain: false,
     owesSecondFactor: false,
-    isHostedPage: false,
     ...input,
   });
 };
@@ -68,15 +81,31 @@ describe('signed out', () => {
     expect(decide('/billing?error=card_declined', { cameBack: true })).toBe('sign-in-and-remember');
   });
 
-  it('with the hosted page only the forms without an invitation leave for it', () => {
-    const isHostedPage = true;
-    expect(decide('/signin', { isHostedPage })).toBe('sign-in');
-    expect(decide('/signup', { isHostedPage })).toBe('sign-in');
-    expect(decide('/signin?invite_token=t', { isHostedPage })).toBe('flow');
-    expect(decide('/signup?invite_token=t', { isHostedPage })).toBe('flow');
-    expect(decide('/invitation?invite_token=t', { isHostedPage })).toBe('flow');
-    expect(decide('/forgot-password', { isHostedPage })).toBe('flow');
-    expect(decide('/notes', { isHostedPage })).toBe('sign-in-and-remember');
+  it('with no list every address of a hosted flow leaves for its page', () => {
+    const screens = {};
+    expect(decide('/signin', { screens })).toEqual({ hosted: 'signIn' });
+    expect(decide('/signup', { screens })).toEqual({ hosted: 'signUp' });
+    expect(decide('/forgot-password', { screens })).toEqual({ hosted: 'forgotPassword' });
+    expect(decide('/password/reset?token=t', { screens })).toEqual({ hosted: 'resetPassword' });
+    expect(decide('/invitation?invite_token=t', { screens })).toEqual({ hosted: 'invitation' });
+    expect(decide('/signin?invite_token=t', { screens })).toEqual({ hosted: 'invitation' });
+    expect(decide('/two-factor-verify', { screens })).toBe('sign-in-and-remember');
+    expect(decide('/push-approval?challenge_id=c', { screens })).toBe('sign-in-and-remember');
+    expect(decide('/notes', { screens })).toBe('sign-in-and-remember');
+  });
+
+  it('an invitation that opens in the app does not stop its hosted sign-in', () => {
+    const screens = { invitation: ours };
+    expect(decide('/invitation?invite_token=t', { screens })).toBe('flow');
+    expect(decide('/signin?invite_token=t', { screens })).toEqual({ hosted: 'signIn' });
+    expect(decide('/signup?invite_token=t', { screens })).toEqual({ hosted: 'signUp' });
+  });
+
+  it('the address of a disabled flow is a page of the app', () => {
+    const screens = { ...all, signUp: 'disabled', forgotPassword: 'disabled' } as const;
+    expect(decide('/signup', { screens })).toBe('sign-in-and-remember');
+    expect(decide('/forgot-password', { screens })).toBe('sign-in-and-remember');
+    expect(decide('/signup', { screens, isRequired: false })).toBe('app');
   });
 });
 
@@ -114,6 +143,35 @@ describe('signed in', () => {
 
   it.each(['/', '/notes', '/notes?id=7#a', '/signin/help'])('%s is the app', (path) => {
     expect(decide(path, { isSignedIn })).toBe('app');
+  });
+});
+
+describe('signed in, with a hosted sign-in', () => {
+  const input = { isSignedIn: true, screens: {} };
+
+  it('the forms leave for the asked page, or for the hosted page when the user asked to sign in again', () => {
+    expect(decide('/signin', input)).toBe('asked-page');
+    expect(decide('/signin', { ...input, signedInHere: true })).toBe('asked-page');
+    expect(decide('/signin', { ...input, asksAgain: true })).toEqual({ hosted: 'signIn' });
+  });
+
+  it('an emailed link is still forwarded', () => {
+    expect(decide('/invitation?invite_token=t', input)).toEqual({ hosted: 'invitation' });
+    expect(decide('/password/reset?token=t', input)).toEqual({ hosted: 'resetPassword' });
+  });
+});
+
+describe('when no sign-in is required', () => {
+  it.each(['/', '/notes', '/?error=access_denied'])('%s is the app for everybody', (path) => {
+    expect(decide(path, { isRequired: false })).toBe('app');
+    expect(decide(path, { isRequired: false, hasSignedOut: true, cameBack: true })).toBe('app');
+    expect(decide(path, { isRequired: false, isSignedIn: true })).toBe('app');
+  });
+
+  it('the listed addresses are still answered', () => {
+    expect(decide('/signin', { isRequired: false })).toBe('flow');
+    expect(decide('/signin', { isRequired: false, isSignedIn: true })).toBe('asked-page');
+    expect(decide('/signup', { isRequired: false, screens: { signIn: ours } })).toEqual({ hosted: 'signUp' });
   });
 });
 

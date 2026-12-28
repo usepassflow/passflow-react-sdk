@@ -24,7 +24,8 @@ import { accountOfIdToken, checkPerson, personChangedMessage, personSwitchedMess
 
 export type TInvitationJoinFlow = RedirectUrlProps & {
   signInPath?: string;
-  signUpPath?: string;
+  /** Null: no link to it. */
+  signUpPath?: string | null;
 };
 
 const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
@@ -139,7 +140,7 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
   };
   const navigateToSignUp = () => {
     gate?.signInAgain();
-    navigate({ to: signUpPath, search: withoutRedirectErrors(searchSource.read()) });
+    navigate({ to: signUpPath ?? routes.signup.path, search: withoutRedirectErrors(searchSource.read()) });
   };
 
   if (ending !== 'none') {
@@ -203,7 +204,7 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
         acceptTestId: 'invitation-accept',
         onAccept: () => void acceptInvitation(),
         onSwitchAccount: navigateToSignIn,
-        onCreateAccount: navigateToSignUp,
+        onCreateAccount: signUpPath === null ? undefined : navigateToSignUp,
       }}
     />
   );

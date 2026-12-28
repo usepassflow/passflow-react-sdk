@@ -29,7 +29,7 @@ type VerifyChallengeOTPManualProps = {
   type: 'passwordless' | 'passkey' | null;
   numInputs: number;
   shouldAutoFocus: boolean;
-  signUpPath: string;
+  signUpPath: string | null;
   signInPath?: string;
   redirectUrl?: string;
   twoFactorVerifyPath?: string;
@@ -123,7 +123,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
     context?.hosted?.pageSession
       ? leaveStep()
       : navigate({
-          to: signInPath ?? signUpPath,
+          to: signInPath ?? signUpPath ?? routes.signin.path,
           search: freshSignInSearch(searchSource.read()) || undefined,
           backToForm: true,
         });

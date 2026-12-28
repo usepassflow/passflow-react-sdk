@@ -6,6 +6,7 @@ import { useAppSettings } from '@/hooks/use-app-settings';
 import { useAuth } from '@/hooks/use-auth';
 import { useUser } from '@/hooks/use-user';
 import { PassflowProvider } from '../passflow-provider';
+import { passflowScreens } from '../screens';
 import { jwt } from './support/federated-harness';
 
 const url = 'https://auth.example.com';
@@ -69,7 +70,7 @@ it('with the sign-in required, nothing of the app mounts for an app with no sess
     return <p>The app</p>;
   };
   const gated = (appId: string) => (
-    <PassflowProvider url={url} appId={appId} parseQueryParams={false}>
+    <PassflowProvider url={url} appId={appId} parseQueryParams={false} screens={passflowScreens}>
       <Page appId={appId} />
     </PassflowProvider>
   );

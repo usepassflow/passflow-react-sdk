@@ -26,7 +26,7 @@ it('none of the sign-in props reaches the client configuration', () => {
       appId='app'
       parseQueryParams={false}
       signInRequired={false}
-      signInPage='hosted'
+      screens={{ signIn: 'redirect' }}
       pathPrefix='/auth'
       redirectUrl='/home'
       relyingPartyId='example.com'
@@ -35,7 +35,7 @@ it('none of the sign-in props reaches the client configuration', () => {
     </PassflowProvider>,
   );
   expect(screen.getByText('The app')).toBeInTheDocument();
-  for (const prop of ['signInPage', 'pathPrefix', 'redirectUrl', 'relyingPartyId']) expect(state).not.toHaveProperty(prop);
+  for (const prop of ['screens', 'pathPrefix', 'redirectUrl', 'relyingPartyId']) expect(state).not.toHaveProperty(prop);
 });
 
 it('signInRequired={false} shows the app and stays out of the client configuration', () => {

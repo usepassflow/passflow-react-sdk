@@ -31,6 +31,9 @@ import {
   type PassflowFlowNavigate,
   type PassflowProps,
   PassflowProvider,
+  type PassflowScreenProps,
+  type PassflowScreens,
+  passflowScreens,
   type PassflowUser,
   ResetPassword,
   SignIn,
@@ -179,12 +182,16 @@ export function App(): ReactElement {
   );
 }
 
+const OwnSignUp = ({ signInPath, forgotPasswordPath }: PassflowScreenProps) => (
+  <a href={signInPath}>{forgotPasswordPath === null ? 'Sign in' : 'Sign in or reset'}</a>
+);
+
 // The provider that asks for the sign-in, with every prop of it.
 export const gatedApp = (
   <PassflowProvider
     url='https://auth.example.com'
     appId='app'
-    signInPage='hosted'
+    screens={{ ...passflowScreens, signUp: { component: OwnSignUp, route: '/join' }, forgotPassword: 'redirect', invitation: 'disabled' }}
     pathPrefix='/app'
     redirectUrl='/app/'
     relyingPartyId='example.com'
@@ -193,8 +200,18 @@ export const gatedApp = (
   </PassflowProvider>
 );
 
-// @ts-expect-error signInPage is a closed union
-export const badSignInPage = <PassflowProvider url='https://auth.example.com' appId='app' signInPage='popup' children={null} />;
+// @ts-expect-error signInPage is gone: `screens` says where the sign-in is
+export const badSignInPage = <PassflowProvider url='https://auth.example.com' appId='app' signInPage='hosted' children={null} />;
+
+const noSignIn: PassflowScreens = {
+  // @ts-expect-error a signed-out user must have a sign-in
+  signIn: 'disabled',
+};
+const hostedApproval: PassflowScreens = {
+  // @ts-expect-error push approvals have no hosted page
+  pushApproval: 'redirect',
+};
+export const badScreens = [noSignIn, hostedApproval];
 
 // @ts-expect-error signInRequired is a boolean
 export const badProvider = <PassflowProvider url='https://auth.example.com' appId='app' signInRequired='no' children={null} />;
