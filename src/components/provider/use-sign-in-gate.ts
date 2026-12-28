@@ -62,7 +62,7 @@ type SignInGateOptions = {
   screens: ResolvedScreens;
   passflow: Passflow;
   /** The address this page loaded with, read before core cleans it. */
-  arrival: { history: FlowHistory; address: FlowLocation | null };
+  arrival: { history: FlowHistory; address: FlowLocation | null; href: string };
   /** This page loaded as the return of a sign-in this tab started, or with tokens. */
   landed: boolean;
   redirectUrl?: string;
@@ -102,7 +102,8 @@ const createGateHistory = (): FlowHistory => {
 
 export const readArrival = (): SignInGateOptions['arrival'] => {
   const history = createGateHistory();
-  return { history, address: typeof window === 'undefined' ? null : history.read() };
+  const isServer = typeof window === 'undefined';
+  return { history, address: isServer ? null : history.read(), href: isServer ? '' : window.location.href };
 };
 
 /** What the provider needs to answer the screens' addresses. Undefined when it answers none. */
@@ -119,7 +120,7 @@ export const useSignInGate = ({
   const memory = useRef<GateMemory>({ signedInAt: null, asksAgain: false, hasSignedOut: false, hasEnded: false });
   const hasStarted = useRef(false);
   const [, render] = useReducer((count: number) => count + 1, 0);
-  const { history, address } = arrival;
+  const { history, address, href } = arrival;
 
   useEffect(() => {
     if (!isOn) return;
@@ -157,6 +158,19 @@ export const useSignInGate = ({
     ]);
     return () => passflow.unsubscribe(subscriber);
   }, [isOn, passflow, history]);
+
+  /** Remembers the page the app left for the sign-in. Set below: it needs the current screens. */
+  const rememberLeft = useRef<(from: string) => void>(() => undefined);
+  useEffect(() => {
+    if (!isOn || isRequired) return;
+    // A guard of the app may have moved the first page already: a child's effects run before these.
+    if (address && history.read() !== address) rememberLeft.current(href);
+    const onMove = ({ navigationType, from }: NavigationCurrentEntryChangeEvent) => {
+      if ((navigationType === 'push' || navigationType === 'replace') && from?.url) rememberLeft.current(from.url);
+    };
+    window.navigation?.addEventListener('currententrychange', onMove);
+    return () => window.navigation?.removeEventListener('currententrychange', onMove);
+  }, [isOn, isRequired, history, address, href]);
 
   const [hadStart] = useState(hasStoredHostedStart);
   const [searched] = useState(() => new URLSearchParams(address?.search));
@@ -196,6 +210,17 @@ export const useSignInGate = ({
     const rememberPage = () => {
       if (!matchAddress(history.read().pathname, screens) && !refusal()) rememberReturnPath();
     };
+    let isOwnMove = false;
+    // The same for a move the app makes itself: a link of its router, or a guard's.
+    rememberLeft.current = (from) => {
+      const page = new URL(from);
+      const to = matchAddress(history.read().pathname, screens)?.screen;
+      if ((to !== 'signin' && to !== 'signup') || matchAddress(page.pathname, screens)) return;
+      // Not after a sign-out: the page is not the next person's.
+      if (isOwnMove || memory.current.hasSignedOut || passflow.isAuthenticated()) return;
+      if (cameBack && page.searchParams.has('error')) return;
+      rememberReturnPath(page.pathname + page.search + page.hash);
+    };
     const goToSignIn = () => {
       rememberPage();
       navigate({ to: signInPath, search: refusal() });
@@ -205,7 +230,12 @@ export const useSignInGate = ({
       navigate,
       isRequired,
       start,
-      signIn: async () => (isSignInHosted ? start('signIn') : navigate({ to: signInPath, replace: true })),
+      signIn: async () => {
+        if (isSignInHosted) return start('signIn');
+        isOwnMove = true;
+        navigate({ to: signInPath, replace: true });
+        isOwnMove = false;
+      },
       hasStarted,
       isUnanswered: hadStart && !cameBack,
       firstAddress: address,

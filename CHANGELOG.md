@@ -37,6 +37,7 @@ Needs `@passflow/core` 0.59.6 or later, which this package installs, and the sam
 - **`tenantId` of `TenantMembers` and `TenantMembersPage` is optional.** Without it they show the user's only tenant. A user of several still needs it.
 - **`onEmailSharedUnverified` of `useSignIn` can return a text,** which shows as the form error.
 - **A router's `<Link>` to a sign-in screen opens it** in a browser with the Navigation API. In an older browser use `LoginButton` or a plain `<a href>`.
+- **After the sign-in, the page opens that a `<Link>` or a guard of your app left for it,** in a browser with the Navigation API. See "Guards" in the README.
 
 ### Changed
 

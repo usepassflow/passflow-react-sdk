@@ -3,18 +3,25 @@
 // `demoPath` to `/gate`, and `demoGate` to the provider props it needs. The app lists all of our screens, unless the
 // test names its own list: for each flow `ours`, an address for our screen, `redirect` or `disabled`, or null for no list. Every page of the app is the SDK's signed-in
 // screen with the LoginButton and a call its API can answer with a step-up challenge. An address
-// that ends in /members is the page with a tenant's members. With `demoRouter` its pages are `/` and `/notes` of that
-// router, with its links. `gateApp` on window is for the tests.
-import { createRootRoute, createRoute, createRouter, RouterProvider, Link as TanStackLink } from '@tanstack/react-router';
-import type { ComponentProps } from 'react';
+// that ends in /members is the page with a tenant's members. With `demoRouter` its pages are `/`, `/notes` and
+// `/private` of that router, with its links; the last one sends a signed-out user to the sign-in. `gateApp` on window is for the tests.
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+  Link as TanStackLink,
+  Navigate as TanStackNavigate,
+} from '@tanstack/react-router';
+import type { ComponentProps, ReactNode } from 'react';
 import { useEffect } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 import { TenantMembersPage } from '@/components/form';
 import { LoginButton } from '@/components/login-button';
 import { PassflowProvider } from '@/components/provider';
 import { type PassflowScreens, passflowScreens } from '@/components/provider/screens';
 import { Button } from '@/components/ui';
-import { usePassflow } from '@/hooks';
+import { useAuth, usePassflow } from '@/hooks';
 import { SignedInScreen } from './dev-signed-in';
 
 type Flow = keyof PassflowScreens;
@@ -59,10 +66,12 @@ const GateAppPage = () => {
   );
 };
 
+const Guarded = ({ page, to }: { page: ReactNode; to: ReactNode }) => (useAuth().isSignedIn ? page : to);
+
 const ReactRouterApp = () => {
   const page = (
     <>
-      <Link to='/notes'>Notes</Link> <Link to='/signin'>Sign-in page</Link>
+      <Link to='/notes'>Notes</Link> <Link to='/signin'>Sign-in page</Link> <Link to='/private?id=7#a'>Private</Link>
       <GateAppPage />
     </>
   );
@@ -71,6 +80,7 @@ const ReactRouterApp = () => {
       <Routes>
         <Route path='/' element={page} />
         <Route path='/notes' element={page} />
+        <Route path='/private' element={<Guarded page={page} to={<Navigate to='/signin' replace />} />} />
       </Routes>
     </BrowserRouter>
   );
@@ -78,16 +88,21 @@ const ReactRouterApp = () => {
 
 const TanStackPage = () => (
   <>
-    <TanStackLink to='/notes'>Notes</TanStackLink> <TanStackLink to='/signin'>Sign-in page</TanStackLink>
+    <TanStackLink to='/notes'>Notes</TanStackLink> <TanStackLink to='/signin'>Sign-in page</TanStackLink>{' '}
+    <TanStackLink to='/private' search={{ id: 7 }} hash='a'>
+      Private
+    </TanStackLink>
     <GateAppPage />
   </>
 );
+const TanStackPrivate = () => <Guarded page={<TanStackPage />} to={<TanStackNavigate to='/signin' replace />} />;
 const root = createRootRoute();
 const makeTanStackRouter = () =>
   createRouter({
-    routeTree: root.addChildren(
-      (['/', '/notes'] as const).map((path) => createRoute({ getParentRoute: () => root, path, component: TanStackPage })),
-    ),
+    routeTree: root.addChildren([
+      ...(['/', '/notes'] as const).map((path) => createRoute({ getParentRoute: () => root, path, component: TanStackPage })),
+      createRoute({ getParentRoute: () => root, path: '/private', component: TanStackPrivate }),
+    ]),
   });
 const tanStackRouter = window.demoRouter === 'tanstack' ? makeTanStackRouter() : undefined;
 

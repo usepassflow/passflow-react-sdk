@@ -215,8 +215,17 @@ for (const router of ['react-router', 'tanstack'] as const) {
     await waitForRequestsSoFar(page, api);
     expect(starts).toHaveLength(1);
     await page.goto(answerOf(starts, { code: 'hosted-code' }));
-    await expectAppAt(page, '/');
+    await expectAppAt(page, '/notes');
     expect(starts).toHaveLength(1);
+  });
+
+  test(`a page behind a ${router} guard opens after the hosted sign-in`, async ({ page }) => {
+    const starts = await install(page, {}, { signInRequired: false, screens: {} });
+    await useAppRouter(page, router);
+    await page.goto('/private?id=7#a');
+    await expect(hostedPage(page)).toBeVisible();
+    await page.goto(answerOf(starts, { code: 'hosted-code' }));
+    await expectAppAt(page, '/private?id=7#a');
   });
 }
 

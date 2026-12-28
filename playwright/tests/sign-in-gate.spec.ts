@@ -440,12 +440,35 @@ for (const router of ['react-router', 'tanstack'] as const) {
 
     await page.getByRole('link', { name: 'Sign-in page' }).click();
     await signInWithPassword(page);
-    await expectAppAt(page, '/');
-    await expect(loginButton(page)).toBeVisible();
-    await page.getByRole('link', { name: 'Notes' }).click();
     await expectAppAt(page, '/notes');
+    await expect(loginButton(page)).toBeVisible();
+    await page.getByRole('link', { name: 'Private' }).click();
+    await expectAppAt(page, '/private?id=7#a');
     expect(loads()).toBe(1);
   });
+
+  for (const [name, open] of [
+    ['a link', (page: Page) => page.goto('/').then(() => page.getByRole('link', { name: 'Private' }).click())],
+    ['its address', (page: Page) => page.goto('/private?id=7#a')],
+  ] as const) {
+    test(`a page behind a ${router} guard, opened by ${name}, shows after the sign-in, and not after a sign-out`, async ({
+      page,
+    }) => {
+      await mockGateServer(page);
+      await useGateApp(page, { signInRequired: false });
+      await useAppRouter(page, router);
+      await open(page);
+      await expect(page).toHaveURL(`${appOrigin}/signin`);
+      await signInWithPassword(page);
+      await expectAppAt(page, '/private?id=7#a');
+
+      await loginButton(page).click();
+      await expect(page).toHaveURL(`${appOrigin}/signin`);
+      expect(await askedPage(page)).toBeNull();
+      await signInWithPassword(page);
+      await expectAppAt(page, '/');
+    });
+  }
 }
 
 test('a disabled flow has no link and no screen', async ({ page }) => {

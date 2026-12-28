@@ -348,6 +348,8 @@ Define it outside a render. A component written inside one is a new form each ti
 
 **Links to the screens.** A plain `<a href="/signup">` works everywhere. So does the `<Link>` of a router in a browser with the [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API). An older browser does not tell the provider that a router moved, so the screen shows only at the next move: use `LoginButton` or a plain `<a href>` for people who have one.
 
+**Guards.** With `signInRequired={false}`, a guard of your app can send a signed-out user to the sign-in, such as `<Navigate to="/signin" replace />`. After the sign-in the page the user asked for opens. A `<Link>` to the sign-in returns to its own page in the same way. In a browser without the Navigation API the user can end on `redirectUrl` instead. After a sign-out the page is forgotten, because the next user may be another person.
+
 **Links in emails** open the addresses set for the app in the admin panel, by default the hosted ones. To open a screen of your app, set its full address there.
 
 **What the hosted page needs.** It needs `https` or localhost. It does not work for an app with a client secret or for a [cookie app](#cookie-apps): those see "This service is not set up correctly. Contact its administrator." and use `screens={passflowScreens}`.
