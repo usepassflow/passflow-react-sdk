@@ -430,6 +430,8 @@ const theme: PassflowTheme = { components: { Button, TextField } };
 
 ### Upgrade from 0.68
 
+These steps are also in the [docs](https://docs.usepassflow.com/reference/sdks/react#update-from-068).
+
 **1. The sign-in moves to the hosted page unless you list the screens.** Until 0.68, a provider with only `url` and `appId` showed our screens in the app. To keep them, add one prop:
 
 ```tsx
@@ -453,7 +455,7 @@ To use the hosted page instead, check first:
 
 **2. `signInPage` is gone.** Replace `"in-app"` with `screens={passflowScreens}`, and delete `"hosted"`. An invitation then opens on the hosted page too. To keep it in the app, use `screens={{ invitation: { component: InvitationJoin } }}`. An app that serves `/push-approval` lists `pushApproval: { component: PushApprovalFlow }`: with `"hosted"` the provider served it by itself, and now it does not.
 
-With `signIn` in your app, list `forgotPassword`, `resetPassword` and `invitation` there too, and set the [addresses for their emails](#links-in-emails). Otherwise your app asks for the password again after a new password or an accepted invitation on the hosted page. See [Screens](#screens).
+With `signIn` in your app, list `signUp`, `forgotPassword`, `resetPassword` and `invitation` there too, and set the [addresses for their emails](#links-in-emails). Otherwise your app asks for the password again after a new password or an accepted invitation on the hosted page. See [Screens](#screens).
 
 **3. `LoginButton` opens the sign-in of your app** when `screens` lists `signIn`. For the hosted page, pass `authRedirectOptions`, such as `authRedirectOptions={{}}`.
 
