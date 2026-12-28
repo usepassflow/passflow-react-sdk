@@ -203,6 +203,22 @@ export function signInGateCases(engine: string) {
       expect(stored()).toBeNull();
     });
 
+    it('a sign-out while the signed-in user is at the form forgets the page left for it', async () => {
+      open('/notes', { signedIn: true });
+      await app();
+      await act(async () => {
+        gate?.signInAgain();
+        gate?.goToSignIn?.();
+      });
+      await form();
+      expect(stored()).toBe('/notes');
+      await act(async () => {
+        await core.logOut();
+      });
+      await form();
+      expect(stored()).toBeNull();
+    });
+
     it('a session that ends for another reason keeps the page', async () => {
       const { routes } = open('/settings', { signedIn: true });
       await app();

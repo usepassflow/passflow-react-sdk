@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PropsWithChildren } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NavigationContext, type NavigationContextType } from '@/context';
 import { useMembership } from '@/hooks/use-membership';
 import { usePassflow } from '@/hooks/use-passflow';
 import { useUser } from '@/hooks/use-user';
@@ -20,7 +21,12 @@ vi.mock('../../page-frame', () => ({
 
 const getTenantDetails = vi.fn();
 const getUserTenantMembership = vi.fn();
-const client = { tenant: { getTenantDetails, getUserTenantMembership }, getInvitations: async () => ({ invites: [] }) };
+const requestInviteLink = vi.fn();
+const client = {
+  tenant: { getTenantDetails, getUserTenantMembership },
+  getInvitations: async () => ({ invites: [] }),
+  requestInviteLink,
+};
 const memberOf = (...ids: string[]) =>
   vi
     .mocked(useMembership)
@@ -92,6 +98,7 @@ describe('without a tenantId', () => {
     vi.mocked(useUser).mockReturnValue({ id: 'user-b' });
     rerender(<TenantMembers title='Members' />);
     nothing();
+    expect(getTenantDetails).toHaveBeenCalledTimes(1);
   });
 
   it('a user of several tenants sees nothing, or the one line on the page, and the console names the prop', () => {
@@ -143,6 +150,24 @@ describe('a member who may not manage', () => {
     render(<TenantMembersPage tenantId={tenantId} />);
     expect(await screen.findByText(line)).toBeInTheDocument();
   });
+});
+
+it.each([
+  ['the return address of the provider', undefined, 'https://app.example.com/'],
+  ['no return address when invitationUrl is set', '/join', undefined],
+])('sends %s with an invitation', async (_, invitationUrl, callback) => {
+  getTenantDetails.mockResolvedValue(tenantFixture());
+  requestInviteLink.mockResolvedValue({ link: 'https://auth.example.com/invite' });
+  const gate = { invitationCallback: 'https://app.example.com/' };
+  render(
+    <NavigationContext.Provider value={{ gate } as unknown as NavigationContextType}>
+      <TenantMembers tenantId={tenantId} invitationUrl={invitationUrl} />
+    </NavigationContext.Provider>,
+  );
+  await userEvent.type(await screen.findByLabelText('Email (optional)'), 'new@example.com');
+  await userEvent.click(screen.getByRole('button', { name: 'Invite' }));
+  await vi.waitFor(() => expect(requestInviteLink).toHaveBeenCalledTimes(1));
+  expect(requestInviteLink.mock.calls[0]?.[0].callback).toBe(callback);
 });
 
 it('a failed first read shows its error, and the card stays while it is read again', async () => {
