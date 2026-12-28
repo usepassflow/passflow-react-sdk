@@ -9,6 +9,7 @@ Needs `@passflow/core` 0.60.0 or later. One code at the setup needs a server tha
 ### Changed
 
 - **A user who sets up an authenticator app at sign-in types one code.** It confirms the setup and finishes the sign-in, and the recovery codes show in between. Before, the user typed a second code after them. In your app nobody is signed in before **Continue**: a user who leaves the recovery codes has saved the setup and signs in again. On the hosted page the session exists already while the codes show. A sign-in that another app started returns to that app after the codes, which the user has two minutes to save on a project's own login page.
+- **README: the addresses of the invitation and password reset emails are set with the admin API,** not in the admin panel, as 0.69.0 said. See "Links in emails".
 
 ## [0.69.0] - 2026-12-29
 
@@ -30,13 +31,13 @@ Needs `@passflow/core` 0.59.6 or later, which this package installs, and the sam
   - **Cookie apps and apps with a client secret** cannot use it. Keep `passflowScreens`.
   - **Origins.** The app's origin is allowed on the server, because the browser finishes the sign-in itself.
   - **Passkeys.** One made for your app's domain does not work on the hosted page, unless both share the passkey domain. Keep the screens, or your users make a new passkey.
-  - **Emailed links.** The addresses of the invitation and the password reset in the admin panel can stay. Links that open the app are sent on to the hosted page. The email sign-in link (`/verify-challenge-magic-link`) and the two-factor setup link (`/two-factor-setup-magic-link/...`) are not sent on: with no sign-in screen in your app, the app does not open them. Let those emails open the hosted page.
+  - **Emailed links.** The addresses you set for the invitation and the password reset can stay. Links that open the app are sent on to the hosted page. The email sign-in link (`/verify-challenge-magic-link`) and the two-factor setup link (`/two-factor-setup-magic-link/...`) are not sent on: with no sign-in screen in your app, the app does not open them. Let those emails open the hosted page.
   - **Scopes.** The hosted sign-in asks for the `scopes` of the provider, else for the defaults of `@passflow/core`. It does not read the app's default scopes on the server. An app that relies on them passes them as `scopes`.
   - **Sign-in approvals.** An app that serves `/push-approval` lists `pushApproval: { component: PushApprovalFlow }`.
   - **Look.** The hosted page has the look of the admin panel, not the CSS of your app.
   - **Tests and browser extensions** without a session now leave for another page. Set `signInRequired={false}` there.
 - **`signInPage` is gone.** Replace `"in-app"` with `screens={passflowScreens}`, and delete `"hosted"`. An invitation then opens on the hosted page too. To keep it in the app, use `screens={{ invitation: { component: InvitationJoin } }}`. An app that serves `/push-approval` lists `pushApproval: { component: PushApprovalFlow }`: with `"hosted"` the provider served it by itself, and now it does not.
-- **A mix of both sides.** With `signIn` in your app, list `forgotPassword`, `resetPassword` and `invitation` there too, and set the addresses for their emails in the admin panel. Otherwise your app asks for the password again after a new password or an accepted invitation on the hosted page.
+- **A mix of both sides.** With `signIn` in your app, list `forgotPassword`, `resetPassword` and `invitation` there too, and set the addresses for their emails with the admin API (`login_app_settings`, see [Hosted login](https://docs.usepassflow.com/guides/apps/hosted-login)). Otherwise your app asks for the password again after a new password or an accepted invitation on the hosted page.
 - **`LoginButton` opens the sign-in of your app** when `screens` lists `signIn`. For the hosted page, pass `authRedirectOptions`, such as `authRedirectOptions={{}}`.
 - **`TenantMembers` shows nothing to a member who may not manage the tenant,** and nothing until the server has answered. Before, it showed a line of text. `TenantMembersPage` still shows that line.
 

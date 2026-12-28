@@ -322,7 +322,7 @@ This hides the way there. To refuse new accounts, close the registration in the 
 
 **A sign-in ends where it started.** A code, an emailed link or a second factor that follows a form in your app is asked for in your app.
 
-**When `signIn` is in your app, list `signUp`, `forgotPassword`, `resetPassword` and `invitation` there too.** Set the addresses for the password reset and invitation emails in the admin panel as well: by default they open the hosted pages. The hosted page signs the user in there, not in your app. So after a new password or an accepted invitation on the hosted page, your app asks for the password again. An invited person also moves between the sign-in, the sign-up and the invitation, and would change sites on the way.
+**When `signIn` is in your app, list `signUp`, `forgotPassword`, `resetPassword` and `invitation` there too.** Set the addresses for the password reset and invitation emails too ([Links in emails](#links-in-emails)): by default they open the hosted pages. The hosted page signs the user in there, not in your app. So after a new password or an accepted invitation on the hosted page, your app asks for the password again. An invited person also moves between the sign-in, the sign-up and the invitation, and would change sites on the way.
 
 **A screen of your own** gets the addresses of the other flows. A path is `null` when that flow is disabled, so show no link then:
 
@@ -351,8 +351,6 @@ A redirect in a React Router loader does not bring the user back to the page the
 
 In a browser without the Navigation API, the provider does not hear a guard that moves after the first page load. No sign-in shows then, and your router draws its own page for `/signin`, often an empty one. A guard on the first page load works there, but the sign-in ends on `redirectUrl`. For people with such a browser, let the guard show a `LoginButton` or call `window.location.assign('/signin')`.
 
-**Links in emails** open the addresses set for the app in the admin panel, by default the hosted ones. To open a screen of your app, set its full address there.
-
 **An older server and a forgotten password.** The hosted page of a Passflow server before v0.196.0 opens only when the address names the sign-in method, else it says "Invalid default method param". The link of our sign-in form names it, and the provider passes it on. A link of your own to `/forgot-password` works with those servers as `/forgot-password?default_method=email_or_username`. The hosted page for a new password works with them too. From v0.196.0 the page opens without the method.
 
 **What the hosted page needs.** It needs `https` or localhost. It does not work for an app with a client secret or for a [cookie app](#cookie-apps): those see "This service is not set up correctly. Contact its administrator." and use `screens={passflowScreens}`.
@@ -365,6 +363,24 @@ In a browser without the Navigation API, the provider does not hear a guard that
 - With `signInRequired={false}`, a social sign-in that is refused comes back to your public page. The reason shows when `LoginButton` opens the sign-in in your app. To show it at once, read `error` in the page's query.
 
 **Next.js App Router** does not follow the provider's moves between pages. Give `PassflowFlow` a route there, as in [Next.js](#nextjs-app-router).
+
+#### Links in emails
+
+The invitation and password reset emails open the hosted pages by default. To open a screen of your app, set its full address with the admin API. The admin panel has no field for it. The request needs an admin token, which a project hosted by Passflow cannot create yet:
+
+```sh
+curl -X PATCH "https://auth.example.com/admin/apps/your-app-id" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "login_app_settings": {
+      "invitation_url": "https://app.example.com/invitation",
+      "reset_password_url": "https://app.example.com/password/reset"
+    }
+  }'
+```
+
+**The request replaces the whole `login_app_settings`.** A key you leave out, such as `otp_confirmation_url`, is lost and goes back to its default. Read the app first with `GET /admin/apps/your-app-id`, and send the keys you want to keep too. The other settings of the app stay. More in [Hosted login](https://docs.usepassflow.com/guides/apps/hosted-login).
 
 ### Theme
 
@@ -429,7 +445,7 @@ To use the hosted page instead, check first:
 - **Cookie apps and apps with a client secret** cannot use it. Keep `passflowScreens`.
 - **Origins.** The app's origin is allowed on the server, because the browser finishes the sign-in itself.
 - **Passkeys.** One made for your app's domain does not work on the hosted page, unless both share the passkey domain. Keep the screens, or your users make a new passkey.
-- **Emailed links.** The addresses of the invitation and the password reset in the admin panel can stay. Links that open the app are sent on to the hosted page. The email sign-in link (`/verify-challenge-magic-link`) and the two-factor setup link (`/two-factor-setup-magic-link/...`) are not sent on: with no sign-in screen in your app, the app does not open them. Let those emails open the hosted page.
+- **Emailed links.** The [addresses](#links-in-emails) you set for the invitation and the password reset can stay. Links that open the app are sent on to the hosted page. The email sign-in link (`/verify-challenge-magic-link`) and the two-factor setup link (`/two-factor-setup-magic-link/...`) are not sent on: with no sign-in screen in your app, the app does not open them. Let those emails open the hosted page.
 - **Scopes.** The hosted sign-in asks for the `scopes` of the provider, else for the defaults of `@passflow/core`. It does not read the app's default scopes on the server. An app that relies on them passes them as `scopes`.
 - **Sign-in approvals.** An app that serves `/push-approval` lists `pushApproval: { component: PushApprovalFlow }`.
 - **Look.** The hosted page has the look of the admin panel, not the CSS of your app.
@@ -437,7 +453,7 @@ To use the hosted page instead, check first:
 
 **2. `signInPage` is gone.** Replace `"in-app"` with `screens={passflowScreens}`, and delete `"hosted"`. An invitation then opens on the hosted page too. To keep it in the app, use `screens={{ invitation: { component: InvitationJoin } }}`. An app that serves `/push-approval` lists `pushApproval: { component: PushApprovalFlow }`: with `"hosted"` the provider served it by itself, and now it does not.
 
-With `signIn` in your app, list `forgotPassword`, `resetPassword` and `invitation` there too, and set the addresses for their emails in the admin panel. Otherwise your app asks for the password again after a new password or an accepted invitation on the hosted page. See [Screens](#screens).
+With `signIn` in your app, list `forgotPassword`, `resetPassword` and `invitation` there too, and set the [addresses for their emails](#links-in-emails). Otherwise your app asks for the password again after a new password or an accepted invitation on the hosted page. See [Screens](#screens).
 
 **3. `LoginButton` opens the sign-in of your app** when `screens` lists `signIn`. For the hosted page, pass `authRedirectOptions`, such as `authRedirectOptions={{}}`.
 
@@ -1034,7 +1050,7 @@ Both take the same props:
 
 **The copied link.** Without `invitationUrl`, a copied link opens the invitation screen of your app when the provider's [`screens`](#screens) lists `invitation`. Otherwise it is the link the server gives.
 
-**The emailed link.** An emailed invitation opens the address the server is set to: the hosted login page, or the app's **Invitation URL** in the admin panel. Neither prop changes it. When both `signIn` and `invitation` are on the hosted page, the invited person ends in your app, at `redirectUrl`. That address must be registered for the app, or the server refuses the invitation. For that the provider needs a sign-in of its own to come back to: with `signInRequired={false}` and no `screens`, no return address is sent, and the person ends on the hosted page. When only the invitation is there, the person ends on the hosted page: "You're signed in". With `invitationUrl` set, no return address is sent either.
+**The emailed link.** An emailed invitation opens the address the server is set to: the hosted login page, or the address you set for the app ([Links in emails](#links-in-emails)). Neither prop changes it. When both `signIn` and `invitation` are on the hosted page, the invited person ends in your app, at `redirectUrl`. That address must be registered for the app, or the server refuses the invitation. For that the provider needs a sign-in of its own to come back to: with `signInRequired={false}` and no `screens`, no return address is sent, and the person ends on the hosted page. When only the invitation is there, the person ends on the hosted page: "You're signed in". With `invitationUrl` set, no return address is sent either.
 
 **Roles.** A new role replaces all roles the member has in the tenant's root group, and the member has to sign in again. A page they have open can stay until its access token expires. Only an owner can act on an owner or give that role. The invite form starts with the role `user`, else `guest`. In a tenant with neither, a role has to be picked first.
 
