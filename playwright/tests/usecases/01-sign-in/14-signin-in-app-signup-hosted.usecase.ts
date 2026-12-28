@@ -12,7 +12,7 @@ usecase({
   surface: 'sdk',
   family: 'sign-in',
   description:
-    'The app lists only the sign-in screen, so every other flow is on the hosted page. A signed-out user gets the sign-in in the app, chooses Sign Up, creates the account on the hosted page and comes back signed in.',
+    'The app shows every flow but the sign-up, which is on the hosted page. A signed-out user gets the sign-in in the app, chooses Sign Up, creates the account on the hosted page and comes back signed in.',
   docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works',
   config: {
     app: {
@@ -22,13 +22,15 @@ usecase({
       public_client: true,
       redirect_urls: ['<app>/'],
     },
-    props: { PassflowProvider: { signInRequired: true, screens: { signIn: { component: '<SignIn>' } } } },
+    props: { PassflowProvider: { signInRequired: true, screens: { '...': '<passflowScreens>', signUp: 'redirect' } } },
     url: '<app>/notes',
   },
   mocksFrom: ['sign-in-gate-hosted.spec.ts', 'sign-in-gate.helpers.ts'],
   mocks: async (page, config) => {
     starts = [];
-    await useGateApp(page, { screens: { signIn: 'ours' } });
+    await useGateApp(page, {
+      screens: { signIn: 'ours', signUp: 'redirect', forgotPassword: 'ours', resetPassword: 'ours', invitation: 'ours' },
+    });
     await page.route(`${api}/oidc/authorize**`, (route) => {
       starts.push(new URL(route.request().url()));
       return route.fulfill({ contentType: 'text/html', body: standInPage('<h1>Hosted sign-up (simulated)</h1>') });

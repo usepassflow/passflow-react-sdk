@@ -292,15 +292,10 @@ import { PassflowProvider, passflowScreens } from '@passflow/react';
 <PassflowProvider url={url} appId={appId} screens={passflowScreens}>
 ```
 
-**Only some.** Here the sign-in and the forgotten password are in the app, and the rest is on the hosted page:
+**All, with one of your own.** Here the sign-up is a screen of your own, shown below, and the others are ours:
 
 ```tsx
-import { ForgotPassword, SignIn } from '@passflow/react';
-
-const screens = {
-  signIn: { component: SignIn },
-  forgotPassword: { component: ForgotPassword },
-};
+const screens = { ...passflowScreens, signUp: { component: OwnSignUp } };
 ```
 
 **All but one.** Nobody can sign up here, and no screen of ours has a link to it:
@@ -327,7 +322,7 @@ This hides the way there. To refuse new accounts, close the registration in the 
 
 **A sign-in ends where it started.** A code, an emailed link or a second factor that follows a form in your app is asked for in your app.
 
-**Keep `signIn`, `signUp` and `invitation` on the same side** when you can. An invited person moves between these three, and would change sites on the way.
+**When `signIn` is in your app, list `signUp`, `forgotPassword`, `resetPassword` and `invitation` there too.** Set the addresses for the password reset and invitation emails in the admin panel as well: by default they open the hosted pages. The hosted page signs the user in there, not in your app. So after a new password or an accepted invitation on the hosted page, your app asks for the password again. An invited person also moves between the sign-in, the sign-up and the invitation, and would change sites on the way.
 
 **A screen of your own** gets the addresses of the other flows. A path is `null` when that flow is disabled, so show no link then:
 
@@ -354,7 +349,7 @@ In a browser without the Navigation API, the provider does not hear a guard that
 
 **Links in emails** open the addresses set for the app in the admin panel, by default the hosted ones. To open a screen of your app, set its full address there.
 
-**An older server and a forgotten password.** The hosted page of a Passflow server up to v0.195.5 opens only when the address names the sign-in method, else it says "Invalid default method param". The link of our sign-in form names it, and the provider passes it on. A link of your own to `/forgot-password` works with those servers as `/forgot-password?default_method=email_or_username`. The hosted page for a new password works with them too.
+**An older server and a forgotten password.** The hosted page of a Passflow server before v0.196.0 opens only when the address names the sign-in method, else it says "Invalid default method param". The link of our sign-in form names it, and the provider passes it on. A link of your own to `/forgot-password` works with those servers as `/forgot-password?default_method=email_or_username`. The hosted page for a new password works with them too. From v0.196.0 the page opens without the method.
 
 **What the hosted page needs.** It needs `https` or localhost. It does not work for an app with a client secret or for a [cookie app](#cookie-apps): those see "This service is not set up correctly. Contact its administrator." and use `screens={passflowScreens}`.
 
@@ -435,6 +430,8 @@ To use the hosted page instead, check first:
 - **Tests and browser extensions** without a session now leave for another page. Set `signInRequired={false}` there.
 
 **2. `signInPage` is gone.** Replace `"in-app"` with `screens={passflowScreens}`, and delete `"hosted"`. An invitation then opens on the hosted page too. To keep it in the app, use `screens={{ invitation: { component: InvitationJoin } }}`.
+
+With `signIn` in your app, list `forgotPassword`, `resetPassword` and `invitation` there too, and set the addresses for their emails in the admin panel. Otherwise your app asks for the password again after a new password or an accepted invitation on the hosted page. See [Screens](#screens).
 
 **3. `LoginButton` opens the sign-in of your app** when `screens` lists `signIn`. For the hosted page, pass `authRedirectOptions`, such as `authRedirectOptions={{}}`.
 

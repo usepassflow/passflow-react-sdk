@@ -27,6 +27,7 @@ Needs `@passflow/core` 0.59.6 or later, which this package installs, and the sam
   - **Look.** The hosted page has the look of the admin panel, not the CSS of your app.
   - **Tests and browser extensions** without a session now leave for another page. Set `signInRequired={false}` there.
 - **`signInPage` is gone.** Replace `"in-app"` with `screens={passflowScreens}`, and delete `"hosted"`. An invitation then opens on the hosted page too. To keep it in the app, use `screens={{ invitation: { component: InvitationJoin } }}`.
+- **A mix of both sides.** With `signIn` in your app, list `forgotPassword`, `resetPassword` and `invitation` there too, and set the addresses for their emails in the admin panel. Otherwise your app asks for the password again after a new password or an accepted invitation on the hosted page.
 - **`LoginButton` opens the sign-in of your app** when `screens` lists `signIn`. For the hosted page, pass `authRedirectOptions`, such as `authRedirectOptions={{}}`.
 - **`TenantMembers` shows nothing to a member who may not manage the tenant,** and nothing until the server has answered. Before, it showed a line of text. `TenantMembersPage` still shows that line.
 
@@ -48,7 +49,7 @@ Needs `@passflow/core` 0.59.6 or later, which this package installs, and the sam
 
 ### A note on the hosted forgot password
 
-With a Passflow server up to v0.195.5, your own link to `/forgot-password` needs `?default_method=email_or_username` when that flow is on the hosted page. The link of our sign-in form already has it.
+With a Passflow server before v0.196.0, your own link to `/forgot-password` needs `?default_method=email_or_username` when that flow is on the hosted page. The link of our sign-in form already has it.
 
 ### A note on open invitations
 
