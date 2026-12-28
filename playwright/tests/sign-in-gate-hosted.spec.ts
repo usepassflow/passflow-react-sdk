@@ -239,6 +239,19 @@ for (const router of ['react-router', 'tanstack'] as const) {
     await page.goto(answerOf(starts, { code: 'hosted-code' }));
     await expectAppAt(page, '/private?id=7#a');
   });
+
+  test(`a sign-out on a page behind a ${router} guard starts no hosted sign-in by itself`, async ({ page }) => {
+    const starts = await install(page, {}, { signInRequired: false, screens: {} });
+    await useAppRouter(page, router);
+    await signedIn(page);
+    await page.goto('/private?id=7#a');
+    await expectAppAt(page, '/private?id=7#a');
+    await loginButton(page).click();
+    await expect(page.getByRole('heading', { name: 'You are signed out' })).toBeVisible();
+    await waitForRequestsSoFar(page, api);
+    expect(starts).toHaveLength(0);
+    expect(await askedPage(page)).toBeNull();
+  });
 }
 
 test('the links of the sign-in screen open the hosted sign-up and password reset', async ({ page }) => {

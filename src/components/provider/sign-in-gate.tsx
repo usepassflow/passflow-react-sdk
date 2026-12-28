@@ -78,12 +78,9 @@ export const SignInGate: FC<SignInGateProps> = ({ gate, screens, isDiscoveringAp
   const isAskedFor = typeof decision === 'object' && location !== gate.firstAddress;
   // A sign-in starts by itself once for each page load, and never on the one a start came back to, with its answer or
   // without, so it cannot loop. Nor after a session ended in the open page: the browser may be on its way to the hosted
-  // sign-out. A move in the app is a new start, but a guard of the app may make it on the page a sign-in came back to.
+  // sign-out. That holds for a move in the app too: a guard of the app may make it.
   // A sign-up the user asks for in the app always starts.
-  const canStart =
-    isLink ||
-    (isAskedFor && (hostedFlow === 'signUp' || (!gate.cameBack && !gate.isUnanswered))) ||
-    (!gate.cameBack && !gate.isUnanswered && !hasEnded);
+  const canStart = isLink || (isAskedFor && hostedFlow === 'signUp') || (!gate.cameBack && !gate.isUnanswered && !hasEnded);
 
   useIsomorphicLayoutEffect(() => {
     if (mover) {
