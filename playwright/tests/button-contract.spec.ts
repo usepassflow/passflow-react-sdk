@@ -344,10 +344,11 @@ test("an app's own button draws the actions, and a provider's, a list's and a qu
   await page.goto('http://localhost:6107/iframe.html?id=components-button--replaced&viewMode=story');
   await waitForStoryRendered(page);
   const buttonIn = (name: string) => page.getByRole('region', { name, exact: true }).getByRole('button');
-  for (const name of ['Primary', 'PrimaryLoading', 'Outlined', 'Link']) {
+  for (const name of ['Primary', 'PrimaryLoading', 'Outlined', 'Warning', 'Link']) {
     await expect.soft(buttonIn(name)).toHaveClass(/^storybook-own-button /);
   }
   await expect(buttonIn('PrimaryLoading')).toBeDisabled();
+  await expect(buttonIn('Warning')).toHaveCSS('background-color', 'rgb(180, 35, 24)');
   for (const name of ['Provider', 'Option', 'Clean']) await expect.soft(buttonIn(name)).toHaveClass(/^passflow-button /);
 });
 

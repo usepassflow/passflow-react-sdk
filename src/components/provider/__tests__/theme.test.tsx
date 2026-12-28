@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, forwardRef, StrictMode } from 'react';
 import { afterEach, expect, it } from 'vitest';
+import { FieldText } from '@/components/ui';
 import type { PassflowButtonProps, PassflowTextFieldProps } from '@/context/theme-context';
 import { PassflowProvider } from '../passflow-provider';
 import { passflowScreens } from '../screens';
@@ -58,6 +59,37 @@ it('applies to a page of the app with no screen', () => {
   show({ theme: { radius: '12px' }, signInRequired: false, screens: undefined }, '/notes');
   expect(screen.getByText('The app')).toBeInTheDocument();
   expect(variable('radius')).toBe('12px');
+});
+
+it('takes back what it wrote when the provider goes', () => {
+  show({ theme: { colors: { primary: '#5b21b6' }, radius: '12px' }, signInRequired: false, screens: undefined }, '/notes');
+  cleanup();
+  expect(variable('primary-color')).toBe('');
+  expect(variable('radius')).toBe('');
+});
+
+it('with only components leaves the variables the app set itself', async () => {
+  document.documentElement.style.setProperty('--passflow-radius', '10px');
+  document.documentElement.style.setProperty('--passflow-primary-color', 'teal');
+  show({ theme: { components: { Button: OwnButton } }, signInRequired: false, screens: undefined }, '/notes');
+  expect(variable('primary-color')).toBe('teal');
+  expect(variable('radius')).toBe('10px');
+  cleanup();
+  show({ theme: { components: { Button: OwnButton } } });
+  await network.releaseSettings();
+  await screen.findByRole('button', { name: 'Sign In' });
+  expect(variable('radius')).toBe('10px');
+});
+
+it('takes a text field built from ours', async () => {
+  const Wrapped = forwardRef<HTMLInputElement, Omit<PassflowTextFieldProps, 'ref'>>(({ invalid, ...props }, ref) => (
+    <FieldText ref={ref} isError={invalid} data-own='wrapped' {...props} />
+  ));
+  show({ theme: { components: { TextField: Wrapped } } });
+  await network.releaseSettings();
+  const email = await screen.findByRole('textbox', { name: 'Email' });
+  expect(email).toHaveAttribute('data-own', 'wrapped');
+  expect(email).toHaveClass('passflow-field-input');
 });
 
 it('leaves the page alone without the prop', () => {

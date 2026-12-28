@@ -1219,7 +1219,7 @@ body {
 
 .passflow-form-container {
   padding: 24px;
-  border-radius: 6px;
+  border-radius: max(6px, var(--passflow-radius));
   max-width: 384px;
   width: 100%;
   display: flex;

@@ -313,7 +313,7 @@ describe('a Button replaced through the theme', () => {
     ['secondary', 'secondary'],
     ['outlined', 'secondary'],
     ['dark', 'secondary'],
-    ['warning', 'secondary'],
+    ['warning', 'danger'],
     ['link', 'link'],
   ] as const)('draws %s as %s', (variant, own) => {
     show({ variant });
@@ -327,6 +327,18 @@ describe('a Button replaced through the theme', () => {
       expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('passflow-button');
     },
   );
+
+  it('can be built from our own button', () => {
+    const Wrapped = ({ loading, ...props }: PassflowButtonProps) => <Button size='medium' loading={loading} {...props} />;
+    render(
+      <ThemeContext.Provider value={{ components: { Button: Wrapped } }}>
+        <Button size='big' variant='warning' type='button'>
+          Remove
+        </Button>
+      </ThemeContext.Provider>,
+    );
+    expect(screen.getByRole('button', { name: 'Remove' })).toHaveClass('passflow-button--medium passflow-button--warning');
+  });
 
   it('gets its state as props, and none of our classes', () => {
     show({ loading: true, className: 'passflow-button-signin', 'aria-describedby': 'note' });

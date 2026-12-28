@@ -32,7 +32,7 @@ const getBackgroundImage = (value: unknown): string | null => {
 /** The admin panel's style with the `theme` prop over it, colour by colour. */
 export const withTheme = (style: CompatibleLoginWebAppStyle, theme?: PassflowTheme): CompatibleLoginWebAppStyle => {
   if (!theme) return style;
-  const themed: CompatibleLoginWebAppStyle = { ...style, radius: theme.radius };
+  const themed: CompatibleLoginWebAppStyle = { ...style, ...('radius' in theme && { radius: theme.radius }) };
   for (const [name, field] of Object.entries(COLOR_FIELDS)) {
     const color = nonEmpty(theme.colors?.[name as keyof typeof COLOR_FIELDS]);
     if (color) themed[field] = color;

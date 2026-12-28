@@ -347,13 +347,13 @@ const variants = {
   OptionDescribed,
 };
 
-/** With a button of the app in the `theme`: it draws the first four. A provider's, a list's and a quiet button stay ours. */
+/** With a button of the app in the `theme`: it draws the first five. A provider's, a list's and a quiet button stay ours. */
 export const Replaced: Story = {
   render: ({ size, type }) => (
     <ThemeContext.Provider value={ownParts}>
       <Variants
         items={Object.fromEntries(
-          Object.entries({ Primary, PrimaryLoading, Outlined, Link, Provider, Option, Clean }).map(([name, story]) => [
+          Object.entries({ Primary, PrimaryLoading, Outlined, Warning, Link, Provider, Option, Clean }).map(([name, story]) => [
             name,
             <Button key={name} size={size} type={type} {...story.args} />,
           ]),

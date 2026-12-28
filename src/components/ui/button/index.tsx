@@ -36,9 +36,10 @@ type TButton = PropsWithChildren &
   ButtonHTMLAttributes<HTMLButtonElement> & {
     size: 'small' | 'medium' | 'big';
     /**
-     * `link` is an action set in running text: no box, link colour, no ripple.
+     * `link` is an action set in running text: no box, link colour, no ripple. `danger` is `warning` under the name an
+     * app's own button gets, so that one can pass it on to this button.
      */
-    variant: 'primary' | 'secondary' | 'outlined' | 'warning' | 'clean' | 'provider' | 'dark' | 'option' | 'link';
+    variant: 'primary' | 'secondary' | 'outlined' | 'warning' | 'danger' | 'clean' | 'provider' | 'dark' | 'option' | 'link';
     type: 'button' | 'submit' | 'reset';
     withIcon?: boolean;
     asIcon?: boolean;
@@ -70,8 +71,8 @@ const REPLACED_BY: Partial<Record<TButton['variant'], PassflowButtonProps['varia
   secondary: 'secondary',
   outlined: 'secondary',
   dark: 'secondary',
-  // Beside a primary one, as in approve and deny, it must not look the same.
-  warning: 'secondary',
+  warning: 'danger',
+  danger: 'danger',
   link: 'link',
 };
 
@@ -101,7 +102,7 @@ export const Button: FC<TButton> = ({
     'passflow-button--primary': variant === 'primary',
     'passflow-button--secondary': variant === 'secondary',
     'passflow-button--outlined': variant === 'outlined',
-    'passflow-button--warning': variant === 'warning',
+    'passflow-button--warning': variant === 'warning' || variant === 'danger',
     'passflow-button--clean': variant === 'clean',
     'passflow-button--provider': variant === 'provider',
     'passflow-button--dark': variant === 'dark',
@@ -150,9 +151,19 @@ export const Button: FC<TButton> = ({
       else onClick?.(e);
     };
     return (
-      <OwnButton {...rest} type={type} variant={ownVariant} disabled={rest.disabled ?? false} loading={loading} onClick={press}>
-        {children}
-      </OwnButton>
+      // No theme inside: the app's button may be built from this one.
+      <ThemeContext.Provider value={undefined}>
+        <OwnButton
+          {...rest}
+          type={type}
+          variant={ownVariant}
+          disabled={rest.disabled ?? false}
+          loading={loading}
+          onClick={press}
+        >
+          {children}
+        </OwnButton>
+      </ThemeContext.Provider>
     );
   }
 

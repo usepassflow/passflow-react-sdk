@@ -14,7 +14,14 @@ type TFieldText = InputHTMLAttributes<HTMLInputElement> & {
 export const FieldText = forwardRef<HTMLInputElement, TFieldText>(
   ({ id, isError = false, className = '', disabled = false, ...rest }, ref) => {
     const OwnField = useContext(ThemeContext)?.components?.TextField;
-    if (OwnField) return <OwnField type='text' {...rest} ref={ref} id={id} disabled={disabled} invalid={isError} />;
+    if (OwnField) {
+      return (
+        // No theme inside: the app's field may be built from this one.
+        <ThemeContext.Provider value={undefined}>
+          <OwnField type='text' {...rest} ref={ref} id={id} disabled={disabled} invalid={isError} />
+        </ThemeContext.Provider>
+      );
+    }
 
     const styles = {
       'passflow-field--error': isError,
