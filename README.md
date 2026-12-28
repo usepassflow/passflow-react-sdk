@@ -183,7 +183,7 @@ pnpm test:container second-factor-screens -u
    - `passwordless-waiting.spec.ts` (light)
    - `button-contract.spec.ts`: all buttons on one page. The dark options are the **… Dark** stories of `Components/Button` in `pnpm storybook`
    - `bank-lock-request.spec.ts`: a locked change in every state, the hash before signing, the veto, withdraw and reject questions (light and dark)
-   - `bank-lock-keys.spec.ts`: the bank-lock keys list, adding and removing a key (light and dark)
+   - `bank-lock-keys.spec.ts`: the bank-lock keys list, and each step of adding and removing a key (light and dark)
    - `consent-url-client.spec.ts` (light). Looks wrong on purpose: a client names itself with HTML, and the screen shows it as plain text
    - Also wrong on purpose: states with an error, a locked or limited code, and very long names. Look only at whether the message and layout hold
    - For a screen without a dark test, switch the theme in `pnpm storybook`.
@@ -723,13 +723,15 @@ export const App = ({ children }: { children: ReactNode }) => (
 
 A request without `viewer` shows no button. The pages read from the server when they open, never on a timer: reload to see a change someone else made.
 
+**What the keys page shows.** One thing at a time: the list of keys with **Remove** and **Add a key**; the name of a new key, with **Continue** and **Cancel**; "Touch your security key."; "Desk key was added." with **Done**, which leads back to the list. When an add fails, the page returns to the name, with the reason and the typed name. **Remove** asks first, and a removal that fails says so under its question.
+
 **Requirements.** `@passflow/core` 0.50.0 and a Passflow server v0.159.1 or later with the bank lock configured. On any other server both pages say "Bank lock is not available on this server."
 
-**Step-up.** A veto and a key add need a recent sign-in with two-factor. When the server asks for one, the provider's [step-up dialog](#step-up) opens, and the action is sent once more after it succeeds. When the user closes the dialog, or the step-up fails, the page returns to the request or the key list and adds no message: the dialog already said why. On the [hosted login page](#hosted-login-page), a person who changed while the dialog was open gets the page's own message: "Your sign-in changed or could not be checked. Reopen this page."
+**Step-up.** A veto and a key add need a recent sign-in with two-factor. When the server asks for one, the provider's [step-up dialog](#step-up) opens, and the action is sent once more after it succeeds. When the user closes the dialog, or the step-up fails, the page returns to the request, or to the key's name as the user typed it, and adds no message: the dialog already said why. On the [hosted login page](#hosted-login-page), a person who changed while the dialog was open gets the page's own message: "Your sign-in changed or could not be checked. Reopen this page."
 
 On the [hosted login page](#hosted-login-page), both pages read the session again before they add or remove a key, start a signature, veto or withdraw; if the person changed or the read failed, nothing is sent.
 
-When no step-up can run in the app (outside a `PassflowProvider`, or in token-exchange mode when the hosted sign-in cannot start), the request page says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert: "This service can't confirm it's you. (error.banklock.key.step_up_required)".
+When no step-up can run in the app (outside a `PassflowProvider`, or in token-exchange mode when the hosted sign-in cannot start), the request page says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert under the key's name: "This service can't confirm it's you. (error.banklock.key.step_up_required)".
 
 **Allowed origins.** The server accepts security-key ceremonies (signing, adding a key) only from the origins it allows. On any other origin the request page says "Approve on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`. The keys page says "Add the key on the Passflow page." and has no link, because the server gives no address for that page. It says the same when the server takes new keys only on the Passflow page (`error.banklock.key.hosted_only`).
 
@@ -749,7 +751,7 @@ import {
 } from '@passflow/react';
 
 const KeysCard = ({ backHref }: { backHref?: string }) => {
-  const { keys, phase, reload, add, askRemove, confirmRemove, back } = useBankLockKeys();
+  const { keys, phase, reload, askAdd, add, askRemove, confirmRemove, back } = useBankLockKeys();
   const { status } = useUpgrade();
   // While the step-up dialog is open the browser asks for no key, so the card shows "Loading…".
   const steppingUp = status === 'challenged' || status === 'submitting';
@@ -763,6 +765,7 @@ const KeysCard = ({ backHref }: { backHref?: string }) => {
         backHref, // optional: the address of the held change
         formatTime: formatBankLockTime,
         onReload: reload,
+        onAskAdd: askAdd,
         onAdd: (name) => void add(name),
         onAskRemove: askRemove,
         onConfirmRemove: () => void confirmRemove(),

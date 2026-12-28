@@ -94,10 +94,11 @@ export const bankLockKeysWords = {
   nameLabel: 'Key name (optional)',
   addLabel: 'Add a key',
   removeLabel: 'Remove',
+  continueLabel: 'Continue',
+  cancelLabel: 'Cancel',
+  doneLabel: 'Done',
   backToRequest: 'Back to the request',
   unusable: "Can't sign on this server",
-  added: 'Key added.',
-  removed: 'Key removed.',
   remove: {
     confirmLabel: 'Remove',
     cancelLabel: bankLockBackLabel,
@@ -229,6 +230,9 @@ export const bankLockWaitLabel = (seconds: number): string => {
 export const bankLockKeyLastUsedLabel = (time: string): string => `Last used ${time}`;
 export const bankLockKeyAddedLabel = (time: string): string => `Added ${time}`;
 
+/** The screen of an added key. */
+export const bankLockKeyWasAddedMessage = (name: string): string => `${name} was added.`;
+
 /** The question of a key's removal. */
 export const bankLockRemoveKeyQuestion = (name: string): string => `Remove ${name}? It can no longer sign.`;
 
@@ -257,10 +261,10 @@ const ERRORS: Readonly<Record<string, string>> = {
 
 export const bankLockKeyPromptClosedMessage = 'The key prompt closed. Try again.';
 export const bankLockUnsupportedMessage = 'Security keys are not supported in this browser.';
-/** Shown under the key list where a key add needs a stronger sign-in and no step-up can run in this app. */
+/** Shown where the key is named, when a key add needs a stronger sign-in and no step-up can run in this app. */
 export const bankLockKeyStepUpMessage = `This service can't confirm it's you. (${BANK_LOCK_KEY_STEP_UP_REQUIRED_ERROR_ID})`;
 
-/** The one sentence shown under the request or the key list after a failed action. */
+/** The one sentence a failed action shows. */
 export const bankLockFailureMessage = (failure: BankLockFailure): string => {
   switch (failure.kind) {
     case 'not_configured':

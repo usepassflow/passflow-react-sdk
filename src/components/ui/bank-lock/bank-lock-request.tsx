@@ -56,6 +56,7 @@ const Confirm: FC<{ state: BankLockConfirmState }> = ({ state }) => {
       <p id={messageId} className='passflow-bank-lock__text'>
         {state.message}
       </p>
+      <LoginAlert message={state.error} />
       <LoginActionStack>
         <Button size='big' variant='warning' type='button' loading={state.busy} onClick={state.onConfirm}>
           {state.confirmLabel}

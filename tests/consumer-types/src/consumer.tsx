@@ -305,6 +305,18 @@ export const useMembersPhase = (tenantId: string): UseTenantMembersResult['phase
 
 // The SDK's own mapping from a hook to its view, for a view inside an app's own page.
 export const bankLockKeysState = (input: BankLockKeysScreenInput): BankLockKeysViewState => bankLockKeysScreen(input);
+// Each step of adding a key is a state of its own; the list carries no form and no result.
+export const bankLockKeysText = (state: BankLockKeysViewState): string | null => {
+  if (state.kind === 'name') return state.error ?? state.name;
+  if (state.kind === 'added') return state.message;
+  if (state.kind === 'keys') {
+    // @ts-expect-error the list has no note
+    void state.note;
+    // @ts-expect-error the name comes from the `name` state
+    state.onAdd('Desk key');
+  }
+  return null;
+};
 export const bankLockRequestState = (input: BankLockRequestScreenInput): BankLockRequestViewState =>
   bankLockRequestScreen(input);
 export const bankLockTexts: string[] = [

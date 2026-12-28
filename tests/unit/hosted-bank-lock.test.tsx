@@ -192,7 +192,7 @@ describe(scenario('Bank-lock identity change') + ' during the step-up', () => {
     const page = await challenged(name, path, refusal);
     act(() => page.result.current.upgrade.cancel());
     await page.settled();
-    expect(page.result.current[hook].phase).toEqual({ kind: 'ready' });
+    expect(page.result.current[hook].phase).toEqual({ kind: 'naming', name: '' });
   });
 
   // Without the header core leaves the second try to the hook.

@@ -26,6 +26,8 @@ export type BankLockConfirmState = {
   message: string;
   confirmLabel: string;
   cancelLabel: string;
+  /** Why the last try failed. */
+  error?: string | null;
   /** The confirmed action is in flight: the confirm button spins, cancel is disabled. */
   busy?: boolean;
   onConfirm: () => void;
@@ -111,20 +113,37 @@ export type BankLockKeysViewState =
       emptyMessage: string;
       keys: readonly BankLockKeyRow[];
       removeLabel: string;
-      /** The label of the optional name field. */
-      nameLabel: string;
       addLabel: string;
-      /** The result of the last action, e.g. `Key added.` */
-      note?: string | null;
-      /** The last action added a key: the name field is emptied. Until then it keeps its text. */
-      added?: boolean;
-      error?: string | null;
       /** Shown last, e.g. back to the held change. */
       link?: BankLockViewLink;
-      /** Receives the name field's text as typed, untrimmed. */
-      onAdd: (name: string) => void;
+      /** The caller shows the `name` state. */
+      onAdd: () => void;
       /** Asks for confirmation: the caller shows the `confirm` state. */
       onRemove: (id: string) => void;
+    }
+  | {
+      /** Asks for the name of a new key. Keyboard focus starts in the field. */
+      kind: 'name';
+      nameLabel: string;
+      /** The text the field starts with: after a failed add, the name typed before it. */
+      name: string;
+      continueLabel: string;
+      cancelLabel: string;
+      /** Why the last add failed. */
+      error?: string | null;
+      /** Receives the field's text as typed, untrimmed. */
+      onContinue: (name: string) => void;
+      onCancel: () => void;
+    }
+  | {
+      /** A key was added. Keyboard focus starts on the button. */
+      kind: 'added';
+      /** Names the key, e.g. `Desk key was added.` */
+      message: string;
+      doneLabel: string;
+      /** Shown last, e.g. back to the held change. */
+      link?: BankLockViewLink;
+      onDone: () => void;
     }
   | BankLockConfirmState
   | BankLockOriginState;
