@@ -182,6 +182,21 @@ describe('#tfa_token=', () => {
     expect(sessionStorage.getItem(askedPage)).toBe('/notes');
   });
 
+  it.each<[string, Partial<ComponentProps<typeof PassflowProvider>>, string]>([
+    ['twoFactorVerifyPath, with no screens in the list', { screens: {}, twoFactorVerifyPath: '/auth/verify' }, '/auth/verify'],
+    [
+      'twoFactorVerifyPath, with only the sign-in approvals in the list',
+      { screens: { pushApproval: passflowScreens.pushApproval }, twoFactorVerifyPath: '/auth/verify' },
+      '/auth/verify',
+    ],
+    ['the screen under the prefix', { pathPrefix: '/auth' }, '/auth/two-factor-verify'],
+  ])('of an app with public pages goes to %s', async (_, props, page) => {
+    const mount = open(factor, { signInRequired: false, ...props });
+    mount(Fragment);
+    await network.releaseSettings();
+    await waitFor(() => expect(location.pathname).toBe(page));
+  });
+
   it('of somebody else leaves the signed-in user in the app', async () => {
     const mount = open(factor);
     storeSession();

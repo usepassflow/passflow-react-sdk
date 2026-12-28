@@ -1607,7 +1607,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
 
   const [flowTwoFactorVerifyPath, setFlowTwoFactorVerifyPath] = useState<string | null>(null);
   const resolvedTwoFactorVerifyPath =
-    flowTwoFactorVerifyPath ?? gate?.twoFactorVerifyPath ?? twoFactorVerifyPath ?? routes.two_factor_verify.path;
+    flowTwoFactorVerifyPath ?? twoFactorVerifyPath ?? gate?.twoFactorVerifyPath ?? routes.two_factor_verify.path;
   const [flowSignInPath, setFlowSignInPath] = useState<string | null>(null);
   const signInPath = flowSignInPath ?? gate?.signInPath ?? routes.signin.path;
   useLastSignInRecorder(passflow, appIdRef);

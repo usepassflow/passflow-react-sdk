@@ -6,7 +6,7 @@ import {
   type FlowLocation,
   navigateThrough,
 } from '@/components/flow/passflow/flow-router';
-import { type NavigateFunction, type NavigationContextType, routes } from '@/context';
+import type { NavigateFunction, NavigationContextType } from '@/context';
 import { forgetReturnPath, goToHostedSignIn, openHostedPage, rememberReturnPath, takeReturnPath } from '@/utils/hosted-sign-in';
 import { hasStoredHostedStart } from '@/utils/second-factor';
 import { isStep } from './gate-decision';
@@ -49,7 +49,8 @@ export type SignInGateState = {
   signInPath: string;
   /** Undefined when the app takes no invitations. */
   invitationPath?: string;
-  twoFactorVerifyPath: string;
+  /** Undefined when the app shows no step of a sign-in. */
+  twoFactorVerifyPath?: string;
   /** A ref: a move of the address renders before a state set in the same call would. */
   memory: { current: GateMemory };
   /** The user must sign in again and then come back to this page. Not set for a hosted sign-in: a step-up starts that sign-in through `context`. */
@@ -263,7 +264,7 @@ export const useSignInGate = ({
       relyingPartyId,
       signInPath,
       invitationPath: screens.routes.invitation,
-      twoFactorVerifyPath: `${pathPrefix}${routes.two_factor_verify.path}`,
+      twoFactorVerifyPath: screens.routes.two_factor_verify,
       memory,
       signInAndReturn: isSignInHosted
         ? undefined
