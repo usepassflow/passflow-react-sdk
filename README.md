@@ -17,6 +17,9 @@ This is a SDK for react application.
   - [Integration](#integration)
     - [Passflow Cloud](#passflow-cloud)
     - [Sign-in required](#sign-in-required)
+    - [Screens](#screens)
+    - [Theme](#theme)
+    - [Upgrade from 0.67](#upgrade-from-067)
     - [PassflowFlow](#passflowflow)
     - [Hosted login page](#hosted-login-page)
     - [Login button](#login-button)
@@ -221,26 +224,29 @@ createRoot(document.getElementById('root')!).render(
 );
 ```
 
-That is all: a signed-out user gets the sign-in, and a signed-in user gets `App`. In the admin panel, add the app's address, such as `https://app.example.com/`, to its redirect URLs.
+That is all. A signed-in user gets `App`. A signed-out user goes to Passflow's own sign-in page, the *hosted page*, and comes back signed in. In the admin panel, add the app's address with its slash, such as `https://app.example.com/`, to its redirect URLs.
+
+To show the sign-in inside your app instead, add `screens={passflowScreens}`. See [Screens](#screens).
 
 ### Sign-in required
 
-`PassflowProvider` shows its children only to a signed-in user. Everybody else gets the sign-in, over the whole window, and then the page they asked for, with its query and fragment. There is no route to add and no guard to write, and no router is needed.
+`PassflowProvider` shows its children only to a signed-in user. Everybody else signs in first, and then gets the page they asked for, with its query and fragment. There is no route to add and no guard to write, and no router is needed.
 
-- **The sign-in screens** are at `/signin`, `/signup`, `/forgot-password` and the other [paths of `PassflowFlow`](#passflowflow). A signed-in user who opens `/signin` goes on to the app.
+- **Where the sign-in is** depends on [`screens`](#screens): on Passflow's hosted page, or in your app over the whole window.
 - **After a sign-out** the sign-in shows by itself. Code of yours that navigates to a login page after `logout()` can go. The next person does not get the last one's page.
 - **When a session runs out**, the user signs in again and is back on the same page.
 - **Code of your own that checks for a session** in a route can go too: nothing of the app mounts before the sign-in. A router you create outside React runs its loaders for the first address before the sign-in, where a request fails, and again after it.
 
 | Prop | What it is for |
 |------|----------------|
-| `signInPage="hosted"` | Signed-out users go to Passflow's own sign-in page and come back, in place of the screens in the app |
+| `screens` | Which sign-in screens your app shows itself. The rest is on the hosted page. See [Screens](#screens) |
+| `theme` | Colours, corners, and your own button and text field. See [Theme](#theme) |
 | `redirectUrl` | The page of your app where a social, SSO, emailed or hosted sign-in comes back, and where a user who asked for no page ends. Default `/` |
-| `pathPrefix` | Moves the sign-in screens, such as `/auth` for `/auth/signin`, when your app uses `/signin` or another of their paths itself |
+| `pathPrefix` | Moves the addresses of the sign-in, such as `/auth` for `/auth/signin`, when your app uses `/signin` or another of their paths itself |
 | `relyingPartyId` | The domain passkeys belong to, when they were registered for a parent domain |
-| `signInRequired={false}` | Turns all of this off |
+| `signInRequired={false}` | Shows the children to everybody |
 
-**Register the redirect URL.** The full address of `redirectUrl`, by default `${origin}/` with its slash, must be one of the app's redirect URLs. Emailed codes and links, password reset, and social and hosted sign-in need it. On React 18 in development with `StrictMode`, a social sign-in that owes a second factor can come back to the sign-in form; production builds are not affected.
+**Register the redirect URL.** The full address of `redirectUrl`, by default `${origin}/` with its slash, must be one of the app's redirect URLs. Hosted and social sign-in, emailed codes and links, and password reset need it. On React 18 in development with `StrictMode`, a social sign-in that owes a second factor can come back to the sign-in form; production builds are not affected.
 
 **An app under a path.** Give both props the path the app is served under. Otherwise a reload on a sign-in screen asks your server for a page outside the app:
 
@@ -248,28 +254,185 @@ That is all: a signed-out user gets the sign-in, and a signed-in user gets `App`
 <PassflowProvider url={url} appId={appId} pathPrefix="/app" redirectUrl="/app/">
 ```
 
-The server must answer the paths of the screens with the app's page, as it does for the app's own routes. The app must use paths, not a hash router.
+The server must answer the addresses of the sign-in with the app's page, as it does for the app's own routes. The app must use paths, not a hash router.
 
-**The hosted page.** With `signInPage="hosted"` the user leaves for the hosted page at once, once for each page load. A sign-out ends there too when the user signed in on the hosted page: `logout()` leaves for the hosted sign-out, the browser comes back to the app, and the app sends them on to the sign-in form. Where the page does not start by itself, the user gets a button: after a refused sign-in, after leaving the hosted page without signing in, and when the session ends in the open page without a page load. A visit to the hosted page that got no answer counts for the whole tab, so there the button can also show after a later sign-out. An invitation is still accepted in the app. It needs `https` or localhost, and does not work for an app with a client secret or for a [cookie app](#cookie-apps): those say "This service is not set up correctly. Contact its administrator."
+**When a step-up needs a new sign-in**, the user signs in where the app's sign-in is, and gets the same page back. `upgrade.onSignInRequired` still wins.
 
-**Links to the screens.** Link to a sign-in screen, such as an invitation, with a plain `<a href>`. A router's own link changes the address without telling anybody, so the screen shows only at the next move. Links in emails open the pages set for the app on the server, by default the hosted login's. To open them in your app, set the full addresses there, with the prefix.
+**An app with pages for everybody** sets `signInRequired={false}` and keeps one provider around everything. Put a [`LoginButton`](#login-button) on the public pages. To have the sign-in in the app, add `screens`:
 
-**When a step-up needs a new sign-in**, the form shows and then the same page. `upgrade.onSignInRequired` still wins, and with the hosted page the user goes there.
+```tsx
+<PassflowProvider url={url} appId={appId} signInRequired={false} screens={passflowScreens}>
+```
 
-**Set `signInRequired={false}`** and show the sign-in where you want it, with [`PassflowFlow`](#passflowflow) or [`LoginButton`](#login-button), for:
+With no `screens`, such a provider leaves every address to your app. You can also put the provider only around the part that needs a sign-in, and leave `signInRequired` on.
 
-- an app with pages for everybody. For a mixed app, put the provider only around the part that needs a sign-in
+These need `signInRequired={false}` too:
+
 - an app whose pages the server renders: whether somebody is signed in is known only in the browser, so the server sends no HTML of the app
 - an app in token-exchange mode, which keeps its session on its own server
-- an app that mounts the device, consent or sign-out pages, or a sign-in page of its own
-- your app's own tests that render the provider without a session: with the default they find the sign-in in place of your app
-- the pages of a browser extension: a sign-in outside the page cannot come back to them, and they have no server to answer the addresses of the sign-in screens
+- an app that mounts [`PassflowFlow`](#passflowflow), the device, consent or sign-out pages, or a sign-in page of its own
+- your app's own tests that render the provider without a session: with the default they meet the sign-in in place of your app
+- the pages of a browser extension: a sign-in outside the page cannot come back to them, and they have no server to answer the addresses of the sign-in
 
 With `hostedSession` it is always off.
 
 **Only one provider on a page asks for the sign-in.** If your page has more than one `PassflowProvider` at the same time, set `signInRequired={false}` on all but one. Otherwise only the first one shows its sign-in, and the console says so.
 
 **Known limits.** A [cookie app](#cookie-apps) whose cookies have expired shows the app for a moment before the sign-in, since only the server knows that they have. Something your app draws outside the provider, with a `z-index` of its own, stays above the sign-in.
+
+### Screens
+
+A sign-in has six flows. `screens` says for each one who shows it. A flow that is not in the list is on the hosted page.
+
+**All of them in your app:**
+
+```tsx
+import { PassflowProvider, passflowScreens } from '@passflow/react';
+
+<PassflowProvider url={url} appId={appId} screens={passflowScreens}>
+```
+
+**Only some.** Here the sign-in and the forgotten password are in the app, and the rest is on the hosted page:
+
+```tsx
+import { ForgotPassword, SignIn } from '@passflow/react';
+
+const screens = {
+  signIn: { component: SignIn },
+  forgotPassword: { component: ForgotPassword },
+};
+```
+
+**All but one.** Nobody can sign up here, and no screen of ours has a link to it:
+
+```tsx
+const screens = { ...passflowScreens, signUp: 'disabled' } as const;
+```
+
+This hides the way there. To refuse new accounts, close the registration in the admin panel too.
+
+| Flow | Our component | Address in the app | `'redirect'` | `'disabled'` |
+|------|---------------|--------------------|--------------|--------------|
+| `signIn` | `SignIn` | `/signin` | yes | no |
+| `signUp` | `SignUp` | `/signup` | yes | yes |
+| `forgotPassword` | `ForgotPassword` | `/forgot-password` | yes | yes |
+| `resetPassword` | `ResetPassword` | `/password/reset` | yes | yes |
+| `invitation` | `InvitationJoin` | `/invitation` | yes | yes |
+| `pushApproval` | `PushApprovalFlow` | `/push-approval` | no | yes |
+
+- **`{ component, route }`**: the app shows it. `route` is its whole address, such as `/join`; `pathPrefix` is not added to it.
+- **`'redirect'`**: the hosted page shows it. This is the same as leaving the flow out. Its address in the app still works and sends the user on, also from a link in an old email.
+- **`'disabled'`**: nobody shows it. The address belongs to your app.
+- **`pushApproval`** has no hosted page. Not listed, it is off. List it when you use [sign-in approvals](#sign-in-approvals-push).
+
+**A sign-in ends where it started.** A code, an emailed link or a second factor that follows a form in your app is asked for in your app.
+
+**Keep `signIn`, `signUp` and `invitation` on the same side** when you can. An invited person moves between these three, and would change sites on the way.
+
+**A screen of your own** gets the addresses of the other flows. A path is `null` when that flow is disabled, so show no link then:
+
+```tsx
+import { type PassflowScreenProps, SignUp } from '@passflow/react';
+
+const OwnSignUp = (props: PassflowScreenProps) => (
+  <>
+    <SignUp {...props} />
+    <a href="/terms">Terms</a>
+  </>
+);
+
+const screens = { ...passflowScreens, signUp: { component: OwnSignUp } };
+```
+
+Define it outside a render. A component written inside one is a new form each time your app renders, and what the user typed is lost.
+
+**Links to the screens.** A plain `<a href="/signup">` works everywhere. So does the `<Link>` of a router in a browser with the [Navigation API](https://developer.mozilla.org/docs/Web/API/Navigation_API). An older browser does not tell the provider that a router moved, so the screen shows only at the next move: use `LoginButton` or a plain `<a href>` for people who have one.
+
+**Links in emails** open the addresses set for the app in the admin panel, by default the hosted ones. To open a screen of your app, set its full address there.
+
+**What the hosted page needs.** It needs `https` or localhost. It does not work for an app with a client secret or for a [cookie app](#cookie-apps): those see "This service is not set up correctly. Contact its administrator." and use `screens={passflowScreens}`.
+
+**When the user gets a button.** The app goes to the hosted page by itself once for each page load. The user presses a button after a refused sign-in, after coming back without signing in, and after a session that ended in the open page. A visit to the hosted page that got no answer counts for the whole tab.
+
+**Known limits of a mix.**
+
+- When the server asks for a new password and `forgotPassword` is on the hosted page, the hosted form opens empty and does not say why. List `forgotPassword` where `signIn` is in the app.
+- With `signInRequired={false}`, a social sign-in that is refused comes back to your public page. The reason shows when `LoginButton` opens the sign-in in your app. To show it at once, read `error` in the page's query.
+
+**Next.js App Router** does not follow the provider's moves between pages. Give `PassflowFlow` a route there, as in [Next.js](#nextjs-app-router).
+
+### Theme
+
+Our screens and components look the way the admin panel sets them. `theme` sets the look from your code. What you leave out still comes from the admin panel:
+
+```tsx
+import { PassflowProvider, type PassflowTheme } from '@passflow/react';
+
+const theme: PassflowTheme = {
+  colors: { primary: '#5b21b6', card: '#ffffff' },
+  radius: '12px',
+};
+
+<PassflowProvider url={url} appId={appId} theme={theme}>
+```
+
+- **`colors`**: `primary`, `text`, `secondaryText`, `background`, `card`, `inputBackground`, `inputBorder`, `buttonText` and `divider`. Each is one CSS colour for the light and the dark mode. Write `card` as `#rgb` or `#rrggbb`: on a dark card, errors then get a lighter red.
+- **`radius`**: the corners of buttons, fields and panels. The card of a sign-in screen follows a radius above its own 6px.
+- A background image set in the admin panel covers `background`.
+- The hosted page keeps the look of the admin panel.
+- The theme is for the whole page. When a page has several providers, give each the same one.
+
+**Your own button and text field.** Our screens then use them:
+
+```tsx
+import type { PassflowButtonProps, PassflowTextFieldProps, PassflowTheme } from '@passflow/react';
+import { forwardRef } from 'react';
+
+const Button = ({ variant, loading, disabled, ...props }: PassflowButtonProps) => (
+  <button className={`my-button my-button-${variant}`} disabled={disabled || loading} {...props} />
+);
+
+const TextField = forwardRef<HTMLInputElement, Omit<PassflowTextFieldProps, 'ref'>>(({ invalid, ...props }, ref) => (
+  <input ref={ref} className={invalid ? 'my-field my-field-invalid' : 'my-field'} {...props} />
+));
+
+const theme: PassflowTheme = { components: { Button, TextField } };
+```
+
+- Define them outside a render, or a field loses what the user typed.
+- Pass `ref` to the `<input>`. The forms focus it and read it.
+- Give the button its own width. Ours fill the form.
+- `variant` is `primary`, `secondary`, `danger` (removes or denies something) or `link` (inside running text).
+- Show `loading`. A press does nothing until it ends.
+- These stay ours: quiet buttons such as **Cancel**, **Back** and **Resend**, provider and icon buttons, `LoginButton`, the `TwoFactorChallenge` form, and password, phone, code and select fields.
+
+### Upgrade from 0.67
+
+**1. The sign-in moves to the hosted page unless you list the screens.** Until 0.67, a provider with only `url` and `appId` showed our screens in the app. To keep them, add one prop:
+
+```tsx
+import { PassflowProvider, passflowScreens } from '@passflow/react';
+
+<PassflowProvider url={url} appId={appId} screens={passflowScreens}>
+```
+
+To use the hosted page instead, check first:
+
+- **Redirect URL.** `${origin}/`, or the full address of your `redirectUrl`, is registered for the app in every environment. An app with passwords only may never have needed it.
+- **`https` or localhost.** Plain `http` cannot start the hosted sign-in.
+- **Cookie apps and apps with a client secret** cannot use it. Keep `passflowScreens`.
+- **Origins.** The app's origin is allowed on the server, because the browser finishes the sign-in itself.
+- **Passkeys.** One made for your app's domain does not work on the hosted page, unless both share the passkey domain. Keep the screens, or your users make a new passkey.
+- **Emailed links.** The addresses of the invitation and the password reset in the admin panel can stay. Links that open the app are sent on to the hosted page.
+- **Sign-in approvals.** An app that serves `/push-approval` lists `pushApproval: { component: PushApprovalFlow }`.
+- **Look.** The hosted page has the look of the admin panel, not the CSS of your app.
+- **Tests and browser extensions** without a session now leave for another page. Set `signInRequired={false}` there.
+
+**2. `signInPage` is gone.** Replace `"in-app"` with `screens={passflowScreens}`, and delete `"hosted"`. An invitation then opens on the hosted page too. To keep it in the app, use `screens={{ invitation: { component: InvitationJoin } }}`.
+
+**3. `LoginButton` opens the sign-in of your app** when `screens` lists `signIn`. For the hosted page, pass `authRedirectOptions`, such as `authRedirectOptions={{}}`.
+
+**4. `TenantMembers` shows nothing to a member who may not manage the tenant.** Before, it showed one line of text. `TenantMembersPage` still shows that line.
 
 ### Scopes
 
@@ -337,7 +500,7 @@ authentication-context claims those tokens carry.
 
 ### PassflowFlow
 
-The whole sign-in experience on its own pages: sign-in, sign-up, one-time codes, magic links, password reset, invitations and two-factor. The provider shows it by itself ([Sign-in required](#sign-in-required)). Mount it yourself only with `signInRequired={false}`, where your app decides when to show it. It needs no router and no setup:
+The whole sign-in experience on its own pages: sign-in, sign-up, one-time codes, magic links, password reset, invitations and two-factor. The provider shows the same screens by itself when you list them ([Screens](#screens)). Mount the flow yourself only with `signInRequired={false}`, where your app decides when to show it. It shows every screen in the app: `screens` does not change it. It needs no router and no setup:
 
 ```tsx
 <PassflowProvider url="https://auth.example.com" appId="your-app-id" signInRequired={false}>
@@ -504,7 +667,7 @@ import { LoginButton } from '@passflow/react';
 <LoginButton />;
 ```
 
-Signed out, it shows **Sign in** (`signInLabel`) and a click starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events. When a sign-out fails, the user stays signed in and an alert beside the button says "We couldn't sign you out. Try again." When the app is not set up for this page, the alert says "This service is not set up correctly. Contact its administrator.", for a sign-in too. For example, the app is confidential, the page is on plain `http` and not on localhost, or the app has no app id. The browser console then has the reason, in one line that starts with `[passflow]`. Any other sign-in that fails to start shows nothing and is reported as core's `Error` event. The alert stays until the next click, or until the user signs in or out.
+Signed out, it shows **Sign in** (`signInLabel`), and a click opens the sign-in where your app has it: the screen in your app when the provider's [`screens`](#screens) lists `signIn`, else the hosted page. The user then comes back to the page with the button. With `authRedirectOptions` a click always starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events. When a sign-out fails, the user stays signed in and an alert beside the button says "We couldn't sign you out. Try again." When the app is not set up for this page, the alert says "This service is not set up correctly. Contact its administrator.", for a sign-in too. For example, the app is confidential, the page is on plain `http` and not on localhost, or the app has no app id. The browser console then has the reason, in one line that starts with `[passflow]`. Any other sign-in that fails to start shows nothing and is reported as core's `Error` event. The alert stays until the next click, or until the user signs in or out.
 
 To use your own button, wrap it. Your element becomes the button: it keeps its props, content and look, and gets a click handler that calls its own `onClick` first, then signs in or out unless that called `event.preventDefault()` (a component that calls `onClick()` with no event still signs in or out). No label is injected, so its text stays as you wrote it. While the sign-out is in flight it gets `disabled` and `aria-busy`; otherwise those stay as you passed them. For text that switches, pass a function, which also receives `busy` and `error`, the alert's text. The button shows the alert itself, after your element:
 
@@ -538,9 +701,9 @@ For a sign-up link, open the hosted login on its sign-up page:
 
 When the app's registration is closed or by invitation only, the user comes back to "Sign-in failed. Start again." and can sign in from there.
 
-With [`signInPage="hosted"`](#sign-in-required) the sign-in comes back to the provider's `redirectUrl` instead, by default the same address.
+When the provider starts the hosted sign-in ([Sign-in required](#sign-in-required)), it comes back to the provider's `redirectUrl`, by default the same address.
 
-Every hosted sign-in the SDK starts works this way: `LoginButton`, `useAuthCloudRedirect`, and the step-up and "sign in again" fallbacks. None of them works in a [cookie app](#cookie-apps) yet. For a button of your own, call the same function. It rejects when the sign-in cannot start, so catch that and tell the user:
+Every hosted sign-in the SDK starts works this way: `LoginButton` without a sign-in screen in the app, `useAuthCloudRedirect`, and the step-up and "sign in again" fallbacks. None of them works in a [cookie app](#cookie-apps) yet. For a button of your own, call the same function. It rejects when the sign-in cannot start, so catch that and tell the user:
 
 ```tsx
 import { startHostedSignIn, usePassflow } from '@passflow/react';
@@ -578,7 +741,7 @@ In a cookie app the server keeps the access and refresh tokens in HttpOnly cooki
 
 When the server refuses a request because of PKCE or the origin, the sign-in screens say "This service is not set up correctly. Contact its administrator." The device, two-factor and bank-lock cards keep their own error texts. An origin the server does not trust at all gives only a network error, because the browser hides the answer. With PKCE off, a federated sign-in ends on the server's own error page.
 
-**Hosted sign-in does not work yet.** `LoginButton`, `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. Use the provider's own [sign-in screens](#sign-in-required), `PassflowFlow` or the `SignIn` form. `LoginButton` shows the text above, and still signs out. `useAuthCloudRedirect` shows nothing: it reports the refusal only as core's `Error` event, with operation `auth-redirect`, and in the console. With a server older than v0.182.0, which does not send `token_delivery` in the app settings, it is not refused: the hosted sign-in then runs and stores its tokens in the page. Do not start one there.
+**Show the sign-in in your app.** Hosted sign-in does not work for a cookie app yet, and it is the provider's default. So give the provider `screens={passflowScreens}`, or use `PassflowFlow` or the `SignIn` form. `LoginButton` then opens the screen of your app. With no `signIn` screen it shows the text above, and still signs out. `startHostedSignIn` and `useAuthCloudRedirect` cannot sign a user in. `useAuthCloudRedirect` shows nothing: it reports the refusal only as core's `Error` event, with operation `auth-redirect`, and in the console. With a server older than v0.182.0, which does not send `token_delivery` in the app settings, it is not refused: the hosted sign-in then runs and stores its tokens in the page. Do not start one there.
 
 **No access token in the page.** Ask `useAuth().isSignedIn` who is signed in, and call your own API through `withAuth`, `attachAuth` or the client's `createClient`:
 
@@ -620,7 +783,7 @@ const Orders = () => {
 
 **Do not sign the user out on a setup error.** An `Error` event with `refresh.classification === 'setup'` means that the app's `origins` are wrong. The session has not ended.
 
-**Step-up** runs in the [dialog](#step-up). Hosted sign-in is not in this release, so when only a new sign-in can meet the step-up, or the user clicks **Sign in again**, and the app has `signInRequired={false}` and no `PassflowFlow` mounted, the dialog says "This service is not set up correctly. Contact its administrator." Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.
+**Step-up** runs in the [dialog](#step-up). Hosted sign-in is not in this release, so when only a new sign-in can meet the step-up, or the user clicks **Sign in again**, and the app has no `signIn` in `screens` and no `PassflowFlow` mounted, the dialog says "This service is not set up correctly. Contact its administrator." Pass `upgrade.onSignInRequired` to send the user to your own sign-in page.
 
 ### Two-factor setup for a signed-in user
 
@@ -829,17 +992,17 @@ For a card of your own design, read the hook's `phase` yourself. Its `failure` h
 
 ### Tenant members
 
-`TenantMembersPage` lets a signed-in owner or admin manage the people in one tenant: see the members and their roles, invite someone by email or with a link, change a role, remove a member, and resend, copy or cancel an open invitation. The server decides who may do this. Anyone else sees "You can't manage the members here."
+`TenantMembersPage` lets a signed-in owner or admin manage the people in one tenant: see the members and their roles, invite someone by email or with a link, change a role, remove a member, and resend, copy or cancel an open invitation. The server decides who may do this. Anyone else sees "You can't manage the members here." on the page, and nothing at all where you use `TenantMembers`.
 
 It draws the whole page: the app's logo, the title, a centred card and "Powered by Passflow". Give it a route of its own, inside `PassflowProvider`, and put no layout around it:
 
 ```tsx
 import { TenantMembersPage } from '@passflow/react';
 
-export const MembersRoute = ({ tenantId }: { tenantId: string }) => <TenantMembersPage tenantId={tenantId} />;
+export const MembersRoute = () => <TenantMembersPage />;
 ```
 
-`TenantMembers` is the same content without the frame, for a page of your own. Several can stand on one page:
+`TenantMembers` is the same content without the frame, for a page of your own. It draws nothing until the server has answered, and nothing for a member who may not manage. So you can put it on a page for everybody, without a check of your own. Several can stand on one page:
 
 ```tsx
 import { TenantMembers } from '@passflow/react';
@@ -851,17 +1014,19 @@ Both take the same props:
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `tenantId` | `string` | required | The tenant whose members are shown. |
+| `tenantId` | `string?` | the user's only tenant | The tenant whose members are shown. |
 | `title` | `string?` | `"Members"` | The heading. With several on one page, give each its own. |
 | `invitationUrl` | `string?` | see below | The address of your app's invitation page: in full with its `https://`, or a path such as `/invitation`. A copied link opens it with `invite_token` added to the query. An address with a hash route (`#/invitation`) gets it inside the hash. |
 
-**The copied link.** Without `invitationUrl`, a copied link opens the provider's own `<pathPrefix>/invitation` screen when the provider shows the sign-in screens (`signInRequired`). Otherwise it is the link the server gives.
+**Which tenant.** A user of one tenant needs no `tenantId`. A user of several does, because nothing in the sign-in says which one your app is showing: without it, `TenantMembers` stays empty and the console says why. The same happens when an owner joins a second tenant, so pass `tenantId` in an app where people can. A sign-in without the tenant scopes, or a [hosted session](#hosted-login-page), names no tenant either.
+
+**The copied link.** Without `invitationUrl`, a copied link opens the invitation screen of your app when the provider's [`screens`](#screens) lists `invitation`. Otherwise it is the link the server gives.
 
 **The emailed link.** An emailed invitation opens the address the server is set to: the hosted login page, or the app's **Invitation URL** in the admin panel. Neither prop changes it.
 
 **Roles.** A new role replaces all roles the member has in the tenant's root group, and the member has to sign in again. A page they have open can stay until its access token expires. Only an owner can act on an owner or give that role. The invite form starts with the role `user`, else `guest`. In a tenant with neither, a role has to be picked first.
 
-**Limits.** Groups are not managed here: a member who is only in other groups is listed and can be removed. Of the open invitations only the newest for each email and the newest link are shown, 100 at most. Older ones work until they expire. When the newest is cancelled, the next older one shows in its place and can be cancelled too. When the tenant has a [bank lock](#bank-lock), a change can wait for approval, and the page says so.
+**Limits.** Groups are not managed here: a member who is only in other groups is listed and can be removed. At most 100 open invitations are shown. A Passflow server v0.195.5 or later lists every open one. An older server can leave some out: it lists only the newest for each email and the newest link, and the ones it leaves out still work until they expire. When you cancel the newest there, the next older one shows in its place and can be cancelled too. When the tenant has a [bank lock](#bank-lock), a change can wait for approval, and the page says so.
 
 For your own UI, `useTenantMembers(tenantId)` returns `tenant`, `invitations`, `hasMoreInvitations`, `phase` and the actions `reload`, `invite`, `resend`, `getLink`, `askChangeRole`, `changeRole`, `askRemove`, `askCancel`, `confirm` and `back`. An action's result is in `phase`: `done` when it worked, `failure` when it did not, with the server's text if the server refused it and `message: null` after any other failure and after a 401. The hook does not follow a change of the signed-in user, so mount its component again then, for example with `key={useUser().id}`. `TenantMembersView` draws the card from a typed `state`.
 
@@ -947,7 +1112,7 @@ When the step-up cannot go ahead, it ends in one of four ways:
 
 When the user verifies and the repeated call then fails for another reason, such as a 409 or a lost connection, the dialog reports no failure: the call gets its own response or error.
 
-`upgrade.onSignInRequired` is where those sign-ins go. By default the provider shows its [sign-in screen](#sign-in-required) and then the same page. With `signInPage="hosted"` it goes to the hosted sign-in page, which sends the user back to the provider's `redirectUrl`, and then the same page opens. With `signInRequired={false}` it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow)`. If that is refused because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This service is not set up correctly. Contact its administrator." Pass your own to send the user somewhere else:
+`upgrade.onSignInRequired` is where those sign-ins go. By default the user signs in where the app's sign-in is, a [screen in the app](#screens) or the hosted page, and then the same page opens. With `signInRequired={false}` and no `signIn` in `screens` it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow)`. If that is refused because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This service is not set up correctly. Contact its administrator." Pass your own to send the user somewhere else:
 
 ```tsx
 <PassflowProvider {...config} upgrade={{ interceptFetch: true, onSignInRequired: () => router.navigate('/login') }}>
@@ -1460,10 +1625,11 @@ The URL and the session exist only in the browser. So the server renders the flo
 | url | string | Passflow server URL |
 | appId | string | Application ID |
 | createTenantForNewUser | boolean | Whether to create a tenant for new users |
-| signInRequired | boolean | Shows the sign-in in place of the children while nobody is signed in (optional, default true). See [Sign-in required](#sign-in-required) for this and the next four |
-| signInPage | "in-app" \| "hosted" | Which sign-in that is: the screens in the app, or Passflow's hosted page (optional, default "in-app") |
+| signInRequired | boolean | Asks for the sign-in in place of the children while nobody is signed in (optional, default true). See [Sign-in required](#sign-in-required) |
+| screens | PassflowScreens | Which sign-in screens the app shows itself (optional, default none: all on Passflow's hosted page). See [Screens](#screens) |
+| theme | PassflowTheme | Colours, corners, and your own button and text field (optional). See [Theme](#theme) |
 | redirectUrl | string | The page of the app where a sign-in outside it comes back, and where a user who asked for no page ends (optional, default `/`). Its full address must be one of the app's redirect URLs |
-| pathPrefix | string | Where the sign-in screens are, such as `/auth` for `/auth/signin` (optional, default none) |
+| pathPrefix | string | What the addresses of the sign-in start with, such as `/auth` for `/auth/signin` (optional, default none) |
 | relyingPartyId | string | The domain passkeys belong to (optional, default the page's host name) |
 | scopes | string[] | The scopes to ask for (optional). Unset, the server's scopes, else core's `DEFAULT_SCOPES`. See [Scopes](#scopes) |
 | router | "default" \| "react-router" \| "wouter" \| "tanstack-router" | Router being used (optional) (default is native window navigation) |
@@ -1482,12 +1648,12 @@ Component for user authentication.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
-| redirectUrl | string | URL to redirect after successful sign in | Required |
+| redirectUrl | string | URL to redirect after successful sign in (optional) | The app's default on the server |
 | signUpPath | string | Path to sign up page (optional) | /signup |
 | forgotPasswordPath | string | Path to forgot password page (optional) | /forgot-password |
 | verifyMagicLinkPath | string | Path to verify magic link page (optional) | /verify-challenge-magic-link |
 | verifyOTPPath | string | Path to verify OTP page (optional) | /verify-challenge-otp |
-| federatedDisplayMode | "popup" \| "redirect" | Display mode for federated authentication (optional) | "popup" |
+| federatedDisplayMode | "modal" \| "redirect" | Display mode for federated authentication (optional) | "modal" |
 
 ### SignUp
 
@@ -1495,11 +1661,11 @@ Component for user registration.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
-| redirectUrl | string | URL to redirect after successful sign up | Required |
+| redirectUrl | string | URL to redirect after successful sign up (optional) | The app's default on the server |
 | signInPath | string | Path to sign in page (optional) | /signin |
 | verifyMagicLinkPath | string | Path to verify magic link page (optional) | /verify-challenge-magic-link |
 | verifyOTPPath | string | Path to verify OTP page (optional) | /verify-challenge-otp |
-| federatedDisplayMode | "popup" \| "redirect" | Display mode for federated authentication (optional) | "popup" |
+| federatedDisplayMode | "modal" \| "redirect" | Display mode for federated authentication (optional) | "modal" |
 
 ### ForgotPassword
 
@@ -1507,7 +1673,7 @@ Component for password recovery initiation.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
-| successResetRedirect | string | URL to redirect after successful password reset | Required |
+| successResetRedirect | string | URL to redirect after successful password reset (optional) | `redirectUrl`, else the app's default on the server |
 | signInPath | string | Path to sign in page (optional) | /signin |
 | forgotPasswordSuccessPath | string | Path to success page after initiating password reset (optional) | /forgot-password/success |
 
@@ -1523,7 +1689,7 @@ Component for setting a new password.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
-| redirectUrl | string | URL to redirect after successful password reset | Required |
+| redirectUrl | string | URL to redirect after successful password reset (optional) | The app's default on the server |
 
 ### VerifyChallengeMagicLink
 
@@ -1537,7 +1703,7 @@ Component for OTP verification.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
-| redirectUrl | string | URL to redirect after successful verification | Required |
+| redirectUrl | string | URL to redirect after successful verification (optional) | The app's default on the server |
 | numInputs | number | Number of OTP input fields (optional) | 6 |
 | shouldAutoFocus | boolean | Whether to autofocus the first input (optional) | true |
 | signInPath | string | Where the button with the email or phone leads when no form of the flow opened this screen (optional). Otherwise it goes back to that form | signUpPath |
@@ -1549,7 +1715,7 @@ Component for accepting invitations and joining organizations.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
-| redirectUrl | string | URL to redirect after successful join | Required |
+| redirectUrl | string | URL to redirect after successful join (optional) | The app's default on the server |
 | signInPath | string | Path to sign in page (optional) | /signin |
 
 ## Hooks
@@ -1687,6 +1853,7 @@ else if (outcome === 'signed-in') navigate('/');
 | Option | Type | Description |
 |--------|------|-------------|
 | onPasswordChangeRequired | `(notice: string) => void` (optional) | Called when the server refuses the sign-in until the user changes their password. `fetch` resolves `false` and `error` stays empty; send the user to your password reset. `notice` is the server's message for the user. Without this option, that message becomes the form `error`. |
+| onEmailSharedUnverified | `(options?: PassflowAuthOptions) => boolean \| string` (optional) | Called when several accounts share the email and none has confirmed it. Return `true` when you sent the email link, which confirms it, or a text to show as the form `error`. Without this option, or on `false`, the server's message shows. |
 
 ```typescript
 const { fetch } = useSignIn({

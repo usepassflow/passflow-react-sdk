@@ -11,7 +11,7 @@ usecase({
   surface: 'sdk',
   family: 'password',
   description:
-    'The user chooses Forgot Password? on the sign-in form and types an email. The next screen says a link was sent and offers to send it again.',
+    'The user chooses Forgot Password? on the sign-in form and types an email. The next screen says a link was sent and offers to send it again. An app that does not list this flow opens the hosted page with the same steps.',
   docs: 'https://docs.usepassflow.com/guides/authentication/reset-password#what-the-user-sees',
   config: {
     app: {
