@@ -102,9 +102,21 @@ describe('signed out', () => {
     expect(decide('/password/reset?token=t', { screens })).toEqual({ hosted: 'resetPassword' });
     expect(decide('/invitation?invite_token=t', { screens })).toEqual({ hosted: 'invitation' });
     expect(decide('/signin?invite_token=t', { screens })).toEqual({ hosted: 'invitation' });
-    expect(decide('/two-factor-verify', { screens })).toBe('sign-in-and-remember');
     expect(decide('/push-approval?challenge_id=c', { screens })).toBe('sign-in-and-remember');
     expect(decide('/notes', { screens })).toBe('sign-in-and-remember');
+  });
+
+  it.each([
+    '/verify-challenge-otp?challenge_id=c',
+    '/verify-challenge-magic-link?challenge_id=c',
+    '/two-factor-verify',
+    '/two-factor-setup',
+    '/two-factor-setup-magic-link/abc',
+    '/forgot-password/success',
+  ])('with no list %s is not remembered', (path) => {
+    expect(decide(path, { screens: {} })).toBe('sign-in');
+    expect(decide(`/auth${path}`, { screens: {}, prefix: '/auth' })).toBe('sign-in');
+    expect(decide(path, { screens: {}, prefix: '/auth' })).toBe('sign-in-and-remember');
   });
 
   it('an invitation that opens in the app does not stop its hosted sign-in', () => {

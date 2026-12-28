@@ -1,5 +1,5 @@
 import type { FlowLocation, FlowMatch } from '@/components/flow/passflow/flow-router';
-import { flowOf, type HostedPageFlow, matchAddress, type ResolvedScreens } from './resolve-screens';
+import { flowOf, type HostedPageFlow, isAppPage, matchAddress, type ResolvedScreens } from './resolve-screens';
 
 export type GateInput = {
   isSignedIn: boolean;
@@ -85,7 +85,7 @@ export const decideGate = (input: GateInput): GateDecision => {
 
   if (!input.isSignedIn) {
     if (match) return answerOf(match, hasInvitation, screens);
-    if (input.hasSignedOut) return 'sign-in';
+    if (input.hasSignedOut || !isAppPage(pathname, screens)) return 'sign-in';
     const isHome = pathname + search + input.hash === home || (input.cameBack && pathname === pathOf(home));
     return isHome ? 'sign-in' : 'sign-in-and-remember';
   }

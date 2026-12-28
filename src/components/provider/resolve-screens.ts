@@ -77,3 +77,10 @@ export const resolveScreens = (screens: PassflowScreens = {}, pathPrefix?: strin
 
 /** The screen or hosted page at an address, or null when the address is the app's. */
 export const matchAddress = (pathname: string, { routes: table }: ResolvedScreens) => matchScreen(pathname, '', table);
+
+/** Whether a sign-in may return to this address. A step of a sign-in is no page of the app, also when nobody serves it. */
+export const isAppPage = (pathname: string, screens: ResolvedScreens): boolean => {
+  if (matchAddress(pathname, screens)) return false;
+  const unlisted = matchScreen(pathname, screens.pathPrefix);
+  return !unlisted || flowOf(unlisted.screen) !== undefined;
+};

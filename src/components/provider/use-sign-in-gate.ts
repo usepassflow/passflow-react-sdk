@@ -10,7 +10,7 @@ import type { NavigateFunction, NavigationContextType } from '@/context';
 import { forgetReturnPath, goToHostedSignIn, openHostedPage, rememberReturnPath, takeReturnPath } from '@/utils/hosted-sign-in';
 import { hasStoredHostedStart } from '@/utils/second-factor';
 import { isStep } from './gate-decision';
-import { type HostedPageFlow, matchAddress, type ResolvedScreens } from './resolve-screens';
+import { type HostedPageFlow, isAppPage, matchAddress, type ResolvedScreens } from './resolve-screens';
 
 /** What happened to the session on this page load, as far as the address alone does not tell. */
 type GateMemory = {
@@ -229,13 +229,13 @@ export const useSignInGate = ({
     /** What the refused return this page still stands on says. */
     const refusal = () => (cameBack && address && history.read() === address ? errorsOf(address) : '');
     const rememberPage = () => {
-      if (!matchAddress(history.read().pathname, screens) && !refusal()) rememberReturnPath();
+      if (isAppPage(history.read().pathname, screens) && !refusal()) rememberReturnPath();
     };
     // The same for a move the app makes itself: a link of its router, or a guard's.
     rememberLeft.current = (from) => {
       const page = new URL(from);
       const to = matchAddress(history.read().pathname, screens)?.screen;
-      if ((to !== 'signin' && to !== 'signup') || matchAddress(page.pathname, screens)) return;
+      if ((to !== 'signin' && to !== 'signup') || !isAppPage(page.pathname, screens)) return;
       // Not after a sign-out: the page is not the next person's.
       if (isOwnMove.current || memory.current.hasSignedOut || passflow.isAuthenticated()) return;
       if (cameBack && page.searchParams.has('error')) return;
