@@ -2,15 +2,28 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.70.1] - 2026-12-29
+## [0.70.2] - 2026-12-29
 
-Needs the same `@passflow/core` and server as 0.70.0.
+Needs the same `@passflow/core` and server as 0.70.1.
 
 ### Fixed
 
 - **A code pasted with spaces or a dash fills the code boxes.** Codes copied from a mail often carry a space before them, a space or dash in the middle, or a non-breaking space; until now such a paste left the boxes empty with no message. White space and dashes are removed when what is left fits the code, on every screen with code boxes: emailed and texted codes, the authenticator app at sign-in, its setup, sign-in approval and step-up. Any other text is handled as before.
 - **Pasting the same code again does not send it twice.** Screens that send a full code by themselves sent it again when the same code was pasted over it.
 - **The device code screen puts the cursor in its field when it opens,** like the other code screens.
+
+## [0.70.1] - 2026-12-29
+
+### Changed
+
+- **Since 0.70.0, a password reset or an invitation that ends on the path in `redirectUrl` moves there in the app** also with `routerType="hash"` or `"memory"`, and with a `location` your app passes to `PassflowFlow`. A sign-in with a password always ended this way. Before, the page was loaded in full. The notes of 0.70.0 did not say so. With a full address in `redirectUrl` these flows still load the page.
+- **README: a guarded page opened from the recovery codes in a cookie app.** By Back or a link, the user can end on your home page, signed in, and not on the guarded page. After **Continue** the asked page opens.
+
+### Fixed
+
+- **The recovery codes show also when the sign-in fails after the setup is saved,** such as on a lost connection. **Continue** then says "Your setup is saved. Sign in again." Before, the user saw an error at the code field and never got the codes.
+- **When the server fails (a 5xx) at a sign-in or sign-up, the form says "Something went wrong. Try again later."** Before, it asked the user to check the details. The same text shows in the bank-lock components when the server fails.
+- **`VerifyChallengeOTP` takes `shouldAutoFocus` as an optional prop, default `true`,** as the README says.
 
 ## [0.70.0] - 2026-12-29
 

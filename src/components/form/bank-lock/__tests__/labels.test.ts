@@ -84,9 +84,17 @@ describe('bank-lock labels', () => {
       message: "We couldn't load this request.",
       canRetry: true,
     });
-    const failure = { kind: 'error', id: null, status: 500 } as const;
-    expect(bankLockRequestLoadFailure(failure)).toEqual({ message: "We couldn't load this request.", canRetry: true });
-    expect(bankLockKeysLoadFailure(failure)).toEqual({ message: "We couldn't load your keys.", canRetry: true });
+    const offline = { kind: 'error', id: null, status: null } as const;
+    expect(bankLockRequestLoadFailure(offline)).toEqual({ message: "We couldn't load this request.", canRetry: true });
+    expect(bankLockKeysLoadFailure(offline)).toEqual({ message: "We couldn't load your keys.", canRetry: true });
+  });
+
+  it('a server failure says to try again later, for a load and for an action', () => {
+    const failure = { kind: 'error', id: 'error.server', status: 500 } as const;
+    const message = 'Something went wrong. Try again later.';
+    expect(bankLockRequestLoadFailure(failure)).toEqual({ message, canRetry: true });
+    expect(bankLockKeysLoadFailure(failure)).toEqual({ message, canRetry: true });
+    expect(bankLockFailureMessage(failure)).toBe(message);
   });
 
   it.each<[BankLockFailure, string]>([

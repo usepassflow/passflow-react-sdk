@@ -6,7 +6,7 @@ import {
   type BankLockResult,
   type BankLockState,
 } from '@passflow/core';
-import { twoFactorTryAgainMessage } from '@/utils/auth-error';
+import { serverFailureMessageFrom, twoFactorTryAgainMessage } from '@/utils/auth-error';
 import type { BankLockFailure } from '@/utils/bank-lock';
 import { isText } from '@/utils/is-text';
 import { personChangedMessage } from '@/utils/same-person';
@@ -277,7 +277,9 @@ export const bankLockFailureMessage = (failure: BankLockFailure): string => {
     case 'step_up_elsewhere':
       return bankLockKeyStepUpMessage;
     case 'error':
-      return (failure.id !== null ? ERRORS[failure.id] : undefined) ?? twoFactorTryAgainMessage;
+      return (
+        (failure.id !== null ? ERRORS[failure.id] : undefined) ?? serverFailureMessageFrom(failure) ?? twoFactorTryAgainMessage
+      );
     default:
       return twoFactorTryAgainMessage;
   }
@@ -296,11 +298,11 @@ export const bankLockRequestLoadFailure = (failure: BankLockFailure): BankLockLo
   if (failure.kind === 'error' && failure.id === REQUEST_NOT_FOUND_ERROR_ID)
     return { message: bankLockRequestWords.notFound, canRetry: false };
   if (failure.kind === 'person_changed') return personChangedWords;
-  return { message: bankLockRequestWords.loadFailed, canRetry: true };
+  return { message: serverFailureMessageFrom(failure) ?? bankLockRequestWords.loadFailed, canRetry: true };
 };
 
 export const bankLockKeysLoadFailure = (failure: BankLockFailure): BankLockLoadFailureWords => {
   if (failure.kind === 'not_configured') return { message: bankLockNotConfiguredMessage, canRetry: false };
   if (failure.kind === 'person_changed') return personChangedWords;
-  return { message: bankLockKeysWords.loadFailed, canRetry: true };
+  return { message: serverFailureMessageFrom(failure) ?? bankLockKeysWords.loadFailed, canRetry: true };
 };

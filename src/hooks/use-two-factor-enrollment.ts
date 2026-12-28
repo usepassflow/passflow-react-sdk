@@ -1,5 +1,6 @@
 import {
   PassflowEvent,
+  type PassflowSubscriber,
   TokenDeliveryMode,
   type TwoFactorEnrollmentConfirmResponse,
   type TwoFactorEnrollmentResponse,
@@ -116,7 +117,8 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
   // The code that confirmed. An older server leaves the sign-in pending: the same code then goes to verify.
   const heldCode = useRef<string | null>(null);
   // Ends core's wait on the codes, and the sign-in finishes. In a cookie app the browser is signed in already, so leaving
-  // the codes ends it too. Everywhere else, and after a sign-out, it is dropped: nobody is signed in then.
+  // the codes ends it too. Everywhere else, and after a sign-out, it is dropped: nobody is signed in then. For a sign-in
+  // that failed already, it says that the setup is saved.
   const endWait = useRef<(() => void) | null>(null);
   const takeWait = () => {
     const end = endWait.current;
@@ -242,6 +244,14 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
       heldCode.current = code;
       updateDirect({ step: 'codes', codes, busy: false });
     };
+    // Core tells of the saved setup before it finishes the sign-in, which can fail before `beforeSignIn`.
+    let saved: string[] | undefined;
+    const subscriber: PassflowSubscriber = {
+      onAuthChange: (_event, payload) => {
+        saved = [...(payload as { recoveryCodes: string[] }).recoveryCodes];
+      },
+    };
+    passflow.subscribe(subscriber, [PassflowEvent.TwoFactorEnabled]);
     let answer: TwoFactorEnrollmentConfirmResponse;
     try {
       answer = await passflow.confirmTwoFactorEnrollment(code, {
@@ -265,6 +275,12 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
         endSignIn();
         return;
       }
+      if (saved) {
+        showCodes(saved);
+        if (saved.length > 0) endWait.current = endSignIn;
+        else endSignIn();
+        return;
+      }
       const failure = enrollmentFailureFrom(error);
       if (failure === 'wrong_code') {
         updateDirect({ busy: false, error: twoFactorWrongCodeMessage });
@@ -275,6 +291,8 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
         handleFailure(error, (message) => updateDirect({ busy: false, error: message }));
       }
       return;
+    } finally {
+      passflow.unsubscribe(subscriber);
     }
     // The user went elsewhere from the codes and stays there.
     if (hasLeft.current) return;
