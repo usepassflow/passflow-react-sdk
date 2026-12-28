@@ -34,7 +34,7 @@ Needs `@passflow/core` 0.59.6 or later, which this package installs, and the sam
 
 - **`screens` on `PassflowProvider`:** for each sign-in flow, a screen in your app, the hosted page or nobody. Each screen can have an address of its own. It works with `signInRequired={false}` too, for an app with public pages. See "Screens" in the README.
 - **`theme` on `PassflowProvider`:** colours and corners from your code, over those of the admin panel, and your own button and text field in our screens. See "Theme" in the README.
-- **`tenantId` of `TenantMembers` and `TenantMembersPage` is optional.** Without it they show the user's only tenant. A user of several still needs it.
+- **`tenantId` of `TenantMembers` and `TenantMembersPage` is optional.** Without it they show the user's only tenant, also when the sign-in asked for no tenant scopes. A user of several still needs it.
 - **`onEmailSharedUnverified` of `useSignIn` can return a text,** which shows as the form error.
 - **A router's `<Link>` to a sign-in screen opens it** in a browser with the Navigation API. In an older browser use `LoginButton` or a plain `<a href>`.
 - **After the sign-in, the page opens that a `<Link>` or a guard of your app left for it,** in a browser with the Navigation API. See "Guards" in the README.

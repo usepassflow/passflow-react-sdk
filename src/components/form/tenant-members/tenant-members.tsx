@@ -3,6 +3,7 @@ import { TenantMembersView } from '@/components/ui';
 import { NavigationContext } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useMembership } from '@/hooks/use-membership';
+import { usePassflow } from '@/hooks/use-passflow';
 import { useTenantMembers } from '@/hooks/use-tenant-members';
 import { useUser } from '@/hooks/use-user';
 import { copyToClipboard } from '@/utils/copy-to-clipboard';
@@ -63,29 +64,57 @@ const Members: FC<CardProps & { tenantId: string; userId: string | undefined }> 
   );
 };
 
+/**
+ * The only tenant of the user, asked of the server: a sign-in without the tenant scopes names none. Undefined until the
+ * answer, null when there is not exactly one.
+ */
+const useAskedTenant = (userId: string | undefined, isNeeded: boolean): string | null | undefined => {
+  const passflow = usePassflow();
+  const [answer, setAnswer] = useState<{ userId: string; tenantId: string | null }>();
+  useEffect(() => {
+    if (!userId || !isNeeded) return;
+    let isLeft = false;
+    const settle = (tenantId: string | null, problem: string) => {
+      if (isLeft) return;
+      if (!tenantId) console.error(`TenantMembers: ${problem} Pass the one to show as tenantId.`);
+      setAnswer({ userId, tenantId });
+    };
+    passflow.tenant.getUserTenantMembership().then(
+      (tenants) => {
+        const ids = Object.keys(tenants ?? {});
+        settle(ids.length === 1 ? (ids[0] ?? null) : null, 'the user has no tenant, or several.');
+      },
+      () => settle(null, "the user's tenants could not be read."),
+    );
+    return () => {
+      isLeft = true;
+    };
+  }, [passflow, userId, isNeeded]);
+  return isNeeded && answer?.userId === userId ? answer?.tenantId : undefined;
+};
+
 const Card: FC<CardProps> = ({ tenantId: given, title = tenantMembersTitle, invitationUrl, framed }) => {
   const { id: userId } = useUser();
   const tenants = useMembership()?.tenants;
-  const tenantId = given ?? (tenants?.length === 1 ? tenants[0]?.tenant.id : undefined);
   const isSettled = useSettingsSettled();
+  const isNeeded = !given && !tenants?.length && isSettled;
+  const asked = useAskedTenant(userId, isNeeded);
+  const tenantId = given ?? (tenants?.length === 1 ? tenants[0]?.tenant.id : asked);
   const [hadUser, setHadUser] = useState(false);
   if (userId && !hadUser) setHadUser(true);
-  const isUnknownTenant = Boolean(userId) && !tenantId;
+  const hasSeveral = Boolean(userId) && !given && (tenants?.length ?? 0) > 1;
   useEffect(() => {
-    if (isUnknownTenant) {
-      console.error(
-        'TenantMembers: the sign-in names no tenant, or several. Pass the one to show as tenantId. A sign-in without the tenant scopes, or a hosted session, names none.',
-      );
-    }
-  }, [isUnknownTenant]);
+    if (hasSeveral) console.error('TenantMembers: the user has several tenants. Pass the one to show as tenantId.');
+  }, [hasSeveral]);
+  const isAsking = Boolean(userId) && !given && !tenants?.length && asked === undefined;
 
   // Signed out: nothing of that user stays, and the server is not asked for nobody.
-  if (!tenantId || (!userId && hadUser)) {
+  if ((!tenantId && !isAsking) || (!userId && hadUser)) {
     return framed ? (
       <TenantMembersView framed title={title} state={{ kind: 'failed', message: tenantMembersWords.refused }} />
     ) : null;
   }
-  if (!isSettled) {
+  if (!isSettled || !tenantId) {
     return framed ? (
       <TenantMembersView framed title={title} state={{ kind: 'loading', message: tenantMembersLoadingMessage }} />
     ) : null;

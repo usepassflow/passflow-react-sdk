@@ -19,7 +19,8 @@ vi.mock('../../page-frame', () => ({
 }));
 
 const getTenantDetails = vi.fn();
-const client = { tenant: { getTenantDetails }, getInvitations: async () => ({ invites: [] }) };
+const getUserTenantMembership = vi.fn();
+const client = { tenant: { getTenantDetails, getUserTenantMembership }, getInvitations: async () => ({ invites: [] }) };
 const memberOf = (...ids: string[]) =>
   vi
     .mocked(useMembership)
@@ -46,11 +47,44 @@ describe('without a tenantId', () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
+  it('asks the server once for the only tenant when the sign-in names none', async () => {
+    getUserTenantMembership.mockResolvedValue({ [tenantId]: { tenant_id: tenantId } });
+    const { rerender } = render(<TenantMembers />);
+    expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
+    rerender(<TenantMembers title='Members' />);
+    expect(getTenantDetails).toHaveBeenCalledWith(tenantId);
+    expect(getUserTenantMembership).toHaveBeenCalledTimes(1);
+    expect(logged).not.toHaveBeenCalled();
+  });
+
   it.each([
-    ['several tenants', ['tenant-1', 'tenant-2']],
-    ['no tenant', []],
-  ])('a user of %s sees nothing, or the one line on the page, and the console names the prop', (_, ids) => {
-    memberOf(...ids);
+    ['no tenant', () => Promise.resolve({})],
+    ['several tenants', () => Promise.resolve({ 'tenant-1': {}, 'tenant-2': {} })],
+    ['tenants that cannot be read', () => Promise.reject(refusal(500, 'error.storage'))],
+  ])('a user of %s by the answer of the server sees nothing, or the one line on the page', async (_, answer) => {
+    getUserTenantMembership.mockImplementation(answer);
+    const { unmount } = render(<TenantMembers />);
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledWith(expect.stringContaining('tenantId')));
+    nothing();
+    expect(getUserTenantMembership).toHaveBeenCalledTimes(1);
+    unmount();
+    render(<TenantMembersPage />);
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(line);
+    expect(getTenantDetails).not.toHaveBeenCalled();
+  });
+
+  it('does not show the tenant of the user before', async () => {
+    getUserTenantMembership.mockResolvedValueOnce({ [tenantId]: {} }).mockReturnValueOnce(deferred().promise);
+    const { rerender } = render(<TenantMembers />);
+    await screen.findByText('Grace Hopper');
+    vi.mocked(useUser).mockReturnValue({ id: 'user-b' });
+    rerender(<TenantMembers title='Members' />);
+    nothing();
+  });
+
+  it('a user of several tenants sees nothing, or the one line on the page, and the console names the prop', () => {
+    memberOf('tenant-1', 'tenant-2');
     const { unmount } = render(<TenantMembers />);
     nothing();
     expect(logged).toHaveBeenCalledWith(expect.stringContaining('tenantId'));
@@ -58,6 +92,7 @@ describe('without a tenantId', () => {
     render(<TenantMembersPage />);
     expect(screen.getByRole('alert')).toHaveTextContent(line);
     expect(getTenantDetails).not.toHaveBeenCalled();
+    expect(getUserTenantMembership).not.toHaveBeenCalled();
   });
 });
 
