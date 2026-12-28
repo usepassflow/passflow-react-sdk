@@ -218,10 +218,7 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
         { label: words.cancel, onClick: () => members.askCancel(id) },
       ],
     })),
-    invitationsNote:
-      invitations.length > 0
-        ? [words.newestInvitations, ...(members.hasMoreInvitations ? [words.moreInvitations] : [])].join(' ')
-        : null,
+    invitationsNote: invitations.length > 0 && members.hasMoreInvitations ? words.moreInvitations : null,
     invite: {
       ...words.invite,
       roleLabel: words.roleLabel,

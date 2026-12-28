@@ -124,14 +124,12 @@ describe('the members screen', () => {
     expect(actions(screen({ invitations }), 'new@example.test')).toEqual(['Resend', 'Get link', 'Cancel']);
   });
 
-  it('says which invitations the list leaves out', () => {
+  it('says when there are more open invitations than it shows', () => {
     expect(list(screen({ invitations: [] }))).toMatchObject({ invitationsTitle: 'No open invitations', invitationsNote: null });
-    const newest =
-      'Only the newest invitation for each email and the newest link are shown. Older ones work until they expire.';
-    expect(list(screen()).invitationsNote).toBe(newest);
+    expect(list(screen()).invitationsNote).toBeNull();
     const hundred = Array.from({ length: 100 }, (_, index) => invitationFixture({ id: `invite-${index}` }));
-    expect(list(screen({ invitations: hundred })).invitationsNote).toBe(newest);
-    expect(list(screen({ hasMoreInvitations: true })).invitationsNote).toBe(`${newest} There are more than this list shows.`);
+    expect(list(screen({ invitations: hundred })).invitationsNote).toBeNull();
+    expect(list(screen({ hasMoreInvitations: true })).invitationsNote).toBe('There are more than this list shows.');
   });
 
   it.each<[TenantMembersPhase, object]>([

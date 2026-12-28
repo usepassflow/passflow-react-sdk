@@ -43,6 +43,7 @@ Needs `@passflow/core` 0.59.6 or later, which this package installs, and the sam
 
 - **The link copied from the members screen opens your app** when `screens` lists `invitation`, else the hosted page.
 - **A person invited from the members screen ends in your app,** at `redirectUrl`, when `signIn` and `invitation` are both on the hosted page. Before, they ended on the hosted page. `invite` of `useTenantMembers` takes the address as an optional third argument, `callback`.
+- **The members screen no longer says that older invitations are hidden.** That was true only with a Passflow server before v0.195.5.
 - **Buttons and fields follow `--passflow-radius`,** and so does the card of a sign-in screen above its own 6px. The default look is the same.
 
 ### A note on the hosted forgot password

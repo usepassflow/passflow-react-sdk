@@ -50,9 +50,6 @@ const invitations = (busy: 'resend' | 'link' | null = null): readonly TenantMemb
   },
 ];
 
-const NEWEST_ONLY =
-  'Only the newest invitation for each email and the newest link are shown. Older ones work until they expire.';
-
 const invite: MembersState['invite'] = {
   title: 'Invite someone',
   emailLabel: 'Email (optional)',
@@ -75,7 +72,7 @@ const lists = (overrides: Partial<MembersState> = {}): TenantMembersViewProps =>
     members,
     invitationsTitle: 'Open invitations',
     invitations: invitations(),
-    invitationsNote: NEWEST_ONLY,
+    invitationsNote: null,
     invite,
     note: null,
     error: null,
@@ -226,7 +223,7 @@ export const NoInvitations: Story = {
 
 /** More invitations are open than the list shows. */
 export const MoreInvitations: Story = {
-  args: lists({ invitationsNote: `${NEWEST_ONLY} There are more than this list shows.` }),
+  args: lists({ invitationsNote: 'There are more than this list shows.' }),
   play: async ({ canvasElement }) => {
     const canvas = await expectFrame(canvasElement, 'members');
     await expect(canvas.getByText(/There are more than this list shows\.$/)).toBeVisible();

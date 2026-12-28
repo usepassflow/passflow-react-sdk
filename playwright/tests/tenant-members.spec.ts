@@ -313,16 +313,6 @@ test('an invitation that was saved although its email failed is in the list', as
   await expect(openList(page)).toContainText('ada@example.test');
 });
 
-test('the list of invitations says that older ones are not in it', async ({ page }) => {
-  await tenantServer(page);
-  await page.goto(membersUrl);
-  await expect(
-    region(page).getByText(
-      'Only the newest invitation for each email and the newest link are shown. Older ones work until they expire.',
-    ),
-  ).toBeVisible();
-});
-
 test('without the roles user and guest nobody is invited before a role is picked', async ({ page }) => {
   const roles = ['owner', 'admin', 'editor'].map((name) => ({ id: `role-${name}`, tenant_id: tenantId, name }));
   const server = await tenantServer(page, { tenants: [tenantFixture({ roles })] });
