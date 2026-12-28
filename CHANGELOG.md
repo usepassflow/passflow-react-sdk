@@ -53,6 +53,23 @@ With a Passflow server up to v0.195.5, your own link to `/forgot-password` needs
 
 The members screen lists every open invitation with a Passflow server v0.195.5 or later. An older server can leave some out: it lists only the newest for each email and the newest link.
 
+## [0.68.0] - 2026-12-29
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Breaking
+
+Only for an app that uses `useBankLockKeys`, `bankLockKeysScreen` or `BankLockKeysView` itself. `BankLockKeysPage` needs no change.
+
+- **`bankLockKeysScreen` needs `onAskAdd`.** Pass the hook's new `askAdd`: `onAskAdd: askAdd`.
+- **`useBankLockKeys`:** `phase` has the new kinds `naming` (`name`, `failure`) and `added` (`name`). `ready` has no `done` and no `failure`. After a failed add the phase is `naming`, and after a failed removal it is `confirm_remove` with `failure`.
+- **`BankLockKeysViewState`:** the new states `name` and `added`. The `keys` state has no `nameLabel`, `note`, `added` and `error`, and its `onAdd` gets no name: it asks for the `name` state, whose `onContinue` gets the name.
+- **`BankLockConfirmState` has an optional `error`,** shown under the question.
+
+### Changed
+
+- **The bank-lock keys show one thing per screen.** Before, the list, the note "Key added." and the field for the next key shared one card. Now "Add a key" opens a screen that asks for the name, then the key is touched, and then "Desk key was added." shows with "Done", which leads back to the list. A failed add returns to the name, with the reason and the typed name. A failed removal stays on its question, with the reason. A removed key only leaves the list: there is no note.
+
 ## [0.67.4] - 2026-12-28
 
 Needs the same `@passflow/core` and server as 0.65.0.

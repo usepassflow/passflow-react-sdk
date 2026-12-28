@@ -10,11 +10,16 @@ import { useUpgrade } from './use-upgrade';
 export type BankLockKeysPhase =
   | { kind: 'loading' }
   | { kind: 'load_failed'; failure: BankLockFailure }
-  /** The list is shown. `done` names the action that just succeeded, `failure` why the last one did not. */
-  | { kind: 'ready'; done?: 'added' | 'removed'; failure?: BankLockFailure }
+  /** The list is shown. */
+  | { kind: 'ready' }
+  /** The name of a new key is asked for. After a failed add, `name` is the one given to it and `failure` says why. */
+  | { kind: 'naming'; name: string; failure?: BankLockFailure }
   /** A key is being registered: the browser's key prompt is open, or about to be. */
   | { kind: 'adding' }
-  | { kind: 'confirm_remove'; keyId: string; busy: boolean }
+  /** A key was added, under the name the server gave back. */
+  | { kind: 'added'; name: string }
+  /** `failure` says why the last try to remove the key failed. */
+  | { kind: 'confirm_remove'; keyId: string; busy: boolean; failure?: BankLockFailure }
   /** This page's origin may not register a key. */
   | { kind: 'origin' };
 
@@ -24,21 +29,26 @@ export type UseBankLockKeysResult = {
   phase: BankLockKeysPhase;
   /** Reads the list again, for the person signed in now. */
   reload: () => void;
+  /** Opens the step that asks for a new key's name. */
+  askAdd: () => void;
   /** Registers a security key under `name`; a name of only spaces counts as none. On success the key joins `keys`. */
   add: (name?: string) => Promise<void>;
   /** Opens the confirmation of a key's removal. */
   askRemove: (keyId: string) => void;
   /** Removes the confirmed key. On success it leaves `keys` without a new read. */
   confirmRemove: () => Promise<void>;
-  /** Back to the list, dropping `done` and `failure`. */
+  /** Back to the list. */
   back: () => void;
 };
 
+/** The step a failed action goes back to. */
+type FailedStep = Extract<BankLockKeysPhase, { kind: 'naming' | 'confirm_remove' }>;
+
 /**
- * Where a failed action leaves the page. A step-up that did not succeed shows nothing here: the prompt already told the
- * user why. Where no step-up can run in this app, the list says so. A changed person leaves the list, which is not theirs.
+ * Where a failed action leaves the page: on the `step` it came from, with the reason. A step-up that did not succeed
+ * shows nothing here: the prompt already told the user why. A changed person leaves the page, whose keys are not theirs.
  */
-const phaseAfter = (failure: BankLockFailure): BankLockKeysPhase => {
+const phaseAfter = (failure: BankLockFailure, step: FailedStep): BankLockKeysPhase => {
   switch (failure.kind) {
     case 'not_configured':
     case 'person_changed':
@@ -46,9 +56,9 @@ const phaseAfter = (failure: BankLockFailure): BankLockKeysPhase => {
     case 'origin':
       return { kind: 'origin' };
     case 'step_up':
-      return { kind: 'ready' };
+      return step;
     default:
-      return { kind: 'ready', failure };
+      return { ...step, failure };
   }
 };
 
@@ -110,13 +120,15 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
   }, [passflow, shownTo, load]);
 
   const failed = useCallback(
-    (error: unknown) => {
+    (error: unknown, step: FailedStep) => {
       const failure = bankLockFailureOn(passflow, shownTo.current, error);
       if (failure.kind === 'person_changed') setKeys([]);
-      setPhase(phaseAfter(failure));
+      setPhase(phaseAfter(failure, step));
     },
     [passflow, shownTo],
   );
+
+  const askAdd = useCallback(() => setPhase({ kind: 'naming', name: '' }), []);
 
   const add = useCallback(
     async (name?: string) => {
@@ -128,9 +140,9 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
           return passflow.bankLock.addKey(given);
         }, elevate);
         setKeys((current) => [...current, key]);
-        setPhase({ kind: 'ready', done: 'added' });
+        setPhase({ kind: 'added', name: key.name });
       } catch (error) {
-        failed(error);
+        failed(error, { kind: 'naming', name: name ?? '' });
       }
     },
     [passflow, elevate, shownTo, failed],
@@ -146,13 +158,13 @@ export const useBankLockKeys = (): UseBankLockKeysResult => {
       await requirePerson(passflow, shownTo.current);
       await passflow.bankLock.deleteKey(keyId);
       setKeys((current) => current.filter((key) => key.id !== keyId));
-      setPhase({ kind: 'ready', done: 'removed' });
+      setPhase({ kind: 'ready' });
     } catch (error) {
-      failed(error);
+      failed(error, { kind: 'confirm_remove', keyId, busy: false });
     }
   }, [passflow, phase, shownTo, failed]);
 
   const back = useCallback(() => setPhase({ kind: 'ready' }), []);
 
-  return { keys, phase, reload, add, askRemove, confirmRemove, back };
+  return { keys, phase, reload, askAdd, add, askRemove, confirmRemove, back };
 };

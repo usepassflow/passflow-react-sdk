@@ -9,7 +9,6 @@ const title = 'Bank-lock keys';
 const question = 'Remove Desk key? It can no longer sign.';
 const desk = ['k1', 'Desk key', 'Last used Dec 3, 2026, 10:00 AM'] as const;
 const spare = ['k2', 'Spare key', 'Added Nov 28, 2026, 8:00 AM'] as const;
-const travel = ['k4', 'Travel key', 'Added Dec 6, 2026, 10:00 AM'] as const;
 const old = ['k3', 'Old key', "Can't sign on this server"] as const;
 
 type Story = {
@@ -18,6 +17,7 @@ type Story = {
   status?: string;
   alert?: string;
   keys?: ReadonlyArray<readonly [string, string, string]>;
+  /** What the name field holds, in the step that asks for it. */
   typedName?: string;
   link?: readonly [string, string];
   /** The heading's level: 1 is the title of the page around the card. */
@@ -29,14 +29,17 @@ const stories: Story[] = [
   { id: 'load-failed', kind: 'failed', alert: "We couldn't load your keys." },
   { id: 'not-configured', kind: 'failed', alert: 'Bank lock is not available on this server.' },
   { id: 'empty', kind: 'keys', status: 'No bank-lock keys yet.', keys: [] },
-  { id: 'list', kind: 'keys', keys: [desk, spare], typedName: 'Travel key' },
+  { id: 'list', kind: 'keys', keys: [desk, spare] },
   { id: 'unusable-key', kind: 'keys', keys: [desk, old] },
   { id: 'adding', kind: 'loading', status: 'Touch your security key.' },
-  { id: 'added', kind: 'keys', status: 'Key added.', keys: [desk, spare, travel] },
-  { id: 'add-error', kind: 'keys', alert: 'This key model is not accepted.', keys: [desk, spare] },
+  { id: 'name', kind: 'name', typedName: '' },
+  { id: 'name-error', kind: 'name', alert: 'This key model is not accepted.', typedName: 'Travel key' },
+  { id: 'added', kind: 'added', status: 'Travel key was added.' },
+  { id: 'added-long-name', kind: 'added', status: `${'k'.repeat(90)} was added.` },
+  { id: 'added-back-to-request', kind: 'added', status: 'Travel key was added.', link: ['Back to the request', '#request'] },
   { id: 'remove-confirm', kind: 'confirm' },
+  { id: 'remove-error', kind: 'confirm', alert: 'Something went wrong. Try again.' },
   { id: 'removing', kind: 'confirm' },
-  { id: 'removed', kind: 'keys', status: 'Key removed.', keys: [spare] },
   { id: 'origin-not-allowed', kind: 'origin' },
   { id: 'back-to-request', kind: 'keys', keys: [desk, spare], link: ['Back to the request', '#request'] },
   { id: 'load-failed-back-to-request', kind: 'failed', alert: "We couldn't load your keys.", link: ['Back to the request', '#request'] },
@@ -58,11 +61,15 @@ for (const theme of themes) {
       await expect(region.getByRole('link')).toHaveCount(story.link ? 1 : 0);
       if (story.link) await expect(region.getByRole('link', { name: story.link[0] })).toHaveAttribute('href', story.link[1]);
       if (story.status) await expect(region.getByRole('status')).toHaveText(story.status);
+      await expect(region.getByRole('alert')).toHaveCount(story.alert ? 1 : 0);
       if (story.alert) await expect(region.getByRole('alert')).toHaveText(story.alert);
+      expect(await region.evaluate((card) => card.scrollWidth <= card.clientWidth)).toBe(true);
+      // Each screen has its own things only.
+      await expect(region.getByRole('textbox')).toHaveCount(story.kind === 'name' ? 1 : 0);
+      await expect(region.getByRole('list')).toHaveCount(story.keys?.length ? 1 : 0);
       if (story.keys) {
         const list = region.getByRole('list', { name: title });
-        if (!story.keys.length) await expect(region.getByRole('list')).toHaveCount(0);
-        else {
+        if (story.keys.length) {
           await expect(list.getByRole('listitem')).toHaveCount(story.keys.length);
           for (const [id, name, detail] of story.keys) {
             const row = list.getByTestId(`bank-lock-key-${id}`);
@@ -73,10 +80,16 @@ for (const theme of themes) {
             await expect(button(row, `Remove ${name}`)).toBeEnabled();
           }
         }
-        const name = region.getByRole('textbox', { name: 'Key name (optional)', exact: true });
-        await expect(name).toBeVisible();
-        if (story.typedName !== undefined) await expect(name).toHaveValue(story.typedName);
         await expect(button(region, 'Add a key')).toBeEnabled();
+      } else if (story.kind === 'name') {
+        const name = region.getByRole('textbox', { name: 'Key name (optional)', exact: true });
+        await expect(name).toBeFocused();
+        await expect(name).toHaveValue(story.typedName ?? '');
+        await expect(button(region, 'Continue')).toBeEnabled();
+        await expect(button(region, 'Cancel')).toBeEnabled();
+      } else if (story.kind === 'added') {
+        await expect(button(region, 'Done')).toBeFocused();
+        await expect(region.getByRole('button')).toHaveCount(1);
       } else if (story.kind === 'confirm') {
         const group = region.getByRole('group', { name: question, exact: true });
         const remove = button(group, 'Remove');

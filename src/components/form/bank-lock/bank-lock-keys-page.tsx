@@ -13,7 +13,7 @@ export type BankLockKeysPageProps = {
 };
 
 const BankLockKeys: FC<BankLockKeysPageProps> = ({ backHref }) => {
-  const { keys, phase, reload, add, askRemove, confirmRemove, back } = useBankLockKeys();
+  const { keys, phase, reload, askAdd, add, askRemove, confirmRemove, back } = useBankLockKeys();
   const { status } = useUpgrade();
   // While the step-up prompt is open no key prompt is: the page only waits.
   const steppingUp = status === 'challenged' || status === 'submitting';
@@ -29,6 +29,7 @@ const BankLockKeys: FC<BankLockKeysPageProps> = ({ backHref }) => {
           backHref,
           formatTime: formatBankLockTime,
           onReload: reload,
+          onAskAdd: askAdd,
           onAdd: (name) => void add(name),
           onAskRemove: askRemove,
           onConfirmRemove: () => void confirmRemove(),

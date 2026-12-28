@@ -9,7 +9,7 @@ import {
 } from '@passflow/react';
 
 const KeysCard = ({ backHref }: { backHref?: string }) => {
-  const { keys, phase, reload, add, askRemove, confirmRemove, back } = useBankLockKeys();
+  const { keys, phase, reload, askAdd, add, askRemove, confirmRemove, back } = useBankLockKeys();
   const { status } = useUpgrade();
   // While the step-up dialog is open the browser asks for no key, so the card shows "Loading…".
   const steppingUp = status === 'challenged' || status === 'submitting';
@@ -23,6 +23,7 @@ const KeysCard = ({ backHref }: { backHref?: string }) => {
         backHref, // optional: the address of the held change
         formatTime: formatBankLockTime,
         onReload: reload,
+        onAskAdd: askAdd,
         onAdd: (name) => void add(name),
         onAskRemove: askRemove,
         onConfirmRemove: () => void confirmRemove(),

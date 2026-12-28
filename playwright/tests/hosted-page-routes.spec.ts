@@ -110,6 +110,7 @@ test('a changed account during Add a key hides the old keys and stops the reques
   await waitForRequestsSoFar(page);
   const beforeAdd = server.traffic.length;
   await add.click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(dialog(page)).toBeVisible();
   const refreshed = page.waitForResponse('**' + infoPath);
   await submitTotp(page);
