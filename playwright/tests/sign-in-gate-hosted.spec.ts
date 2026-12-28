@@ -229,6 +229,10 @@ for (const router of ['react-router', 'tanstack'] as const) {
     await expectAppAt(page, '/notes');
     await waitForRequestsSoFar(page, api);
     expect(starts).toHaveLength(1);
+
+    await page.getByRole('link', { name: 'Sign-in page' }).click();
+    await expect(hostedPage(page)).toBeVisible();
+    expect(starts).toHaveLength(2);
   });
 
   test(`a page behind a ${router} guard opens after the hosted sign-in`, async ({ page }) => {
@@ -267,6 +271,17 @@ for (const router of ['react-router', 'tanstack'] as const) {
     });
   }
 }
+
+test('Switch account on an invitation goes to the hosted sign-in, also on the page a sign-in came back to', async ({ page }) => {
+  const starts = await install(page, {}, { screens: { invitation: 'ours' } });
+  await page.goto(`/signin?invite_token=${invitation}`);
+  await expect(hostedPage(page)).toBeVisible();
+  await page.goto(answerOf(starts, { code: 'hosted-code' }));
+  await page.getByRole('button', { name: 'Switch account' }).click();
+  await expect(hostedPage(page)).toBeVisible();
+  expect(starts).toHaveLength(2);
+  expect(starts[1]?.searchParams.get('max_age')).toBe('0');
+});
 
 test('the links of the sign-in screen open the hosted sign-up and password reset', async ({ page }) => {
   const starts = await install(page, {}, { screens: { signIn: 'ours' } });

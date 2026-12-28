@@ -353,7 +353,7 @@ In a browser without the Navigation API, the provider does not hear a guard that
 
 **What the hosted page needs.** It needs `https` or localhost. It does not work for an app with a client secret or for a [cookie app](#cookie-apps): those see "This service is not set up correctly. Contact its administrator." and use `screens={passflowScreens}`.
 
-**When the user gets a button.** The app goes to the hosted page by itself once for each page load. The user presses a button after a refused sign-in, after coming back without signing in, and after a session that ended in the open page. With `signInRequired={false}`, a click on a link to the sign-in after a sign-out goes there at once. A visit to the hosted page that got no answer counts for the whole tab. An address such as `/signin` that only sends on to the hosted page is not kept in the history, so Back returns to the page before it. With a `platform` of your own, its `navigateTo` decides this for the sign-in and the sign-up.
+**When the user gets a button.** The app goes to the hosted page by itself once for each page load. The user presses a button after a refused sign-in, after coming back without signing in, and after a session that ended in the open page. A click in the open app that leads to the sign-in goes there at once. A visit to the hosted page that got no answer counts for the whole tab. An address such as `/signin` that only sends on to the hosted page is not kept in the history, so Back returns to the page before it. With a `platform` of your own, its `navigateTo` decides this for the sign-in and the sign-up.
 
 **Known limits of a mix.**
 

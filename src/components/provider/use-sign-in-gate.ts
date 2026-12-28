@@ -22,8 +22,8 @@ type GateMemory = {
   hasSignedOut: boolean;
   /** A session ended, for any reason, and nobody signed in since. */
   hasEnded: boolean;
-  /** The user has clicked something since, so a move is theirs and not a part of the sign-out. */
-  hasClickedSince: boolean;
+  /** The user has clicked something since the page loaded or the session changed, so a move is theirs. */
+  hasClicked: boolean;
 };
 
 export type SignInGateState = {
@@ -125,7 +125,7 @@ export const useSignInGate = ({
     asksAgain: false,
     hasSignedOut: false,
     hasEnded: false,
-    hasClickedSince: false,
+    hasClicked: false,
   });
   const hasStarted = useRef(false);
   const [, render] = useReducer((count: number) => count + 1, 0);
@@ -142,7 +142,7 @@ export const useSignInGate = ({
             asksAgain: false,
             hasSignedOut: false,
             hasEnded: false,
-            hasClickedSince: false,
+            hasClicked: false,
           };
         } else if (eventType !== PassflowEvent.TokenCacheExpired || !passflow.isAuthenticated()) {
           // An access token that ran out ends only a session that cannot refresh.
@@ -155,7 +155,7 @@ export const useSignInGate = ({
             asksAgain: false,
             hasSignedOut: isOver || memory.current.hasSignedOut,
             hasEnded: true,
-            hasClickedSince: false,
+            hasClicked: false,
           };
         }
         render();
@@ -168,7 +168,7 @@ export const useSignInGate = ({
       PassflowEvent.TokenCacheExpired,
     ]);
     const onClick = () => {
-      memory.current.hasClickedSince = memory.current.hasEnded;
+      memory.current.hasClicked = true;
     };
     window.addEventListener('click', onClick, true);
     return () => {
