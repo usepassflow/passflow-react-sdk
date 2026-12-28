@@ -63,7 +63,7 @@ const useResendPayload = () => {
 const MagicLinkSent: FC = () => {
   const { appSettings } = useAppSettings();
   const chrome = useLoginChrome();
-  const { fetch: refetch } = useSignIn();
+  const { fetch: refetch, isLoading, error } = useSignIn();
   // The resend is a passwordless start, which the server can ask a human check for.
   const antiBot = useAntiBot(appSettings);
   const { identityValue, type, resendPayload } = useResendPayload();
@@ -81,8 +81,15 @@ const MagicLinkSent: FC = () => {
         message: identityValue
           ? `We sent a link to ${identityValue}. Open it to continue.`
           : 'Open the link we sent you to continue.',
+        error: error?.message,
         primaryAction:
-          type === 'passwordless' ? { label: 'Resend email', onClick: () => void onClickResendHandler() } : undefined,
+          type === 'passwordless'
+            ? {
+                label: isLoading ? 'Sending…' : 'Resend email',
+                busy: isLoading,
+                onClick: () => void onClickResendHandler(),
+              }
+            : undefined,
       }}
       antiBot={antiBot}
     />

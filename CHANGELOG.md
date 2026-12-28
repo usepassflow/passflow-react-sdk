@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.68.0] - 2026-12-29
 
 Needs the same `@passflow/core` and server as 0.65.0.
 
@@ -18,6 +18,20 @@ Only for an app that uses `useBankLockKeys`, `bankLockKeysScreen` or `BankLockKe
 ### Changed
 
 - **The bank-lock keys show one thing per screen.** Before, the list, the note "Key added." and the field for the next key shared one card. Now "Add a key" opens a screen that asks for the name, then the key is touched, and then "Desk key was added." shows with "Done", which leads back to the list. A failed add returns to the name, with the reason and the typed name. A failed removal stays on its question, with the reason. A removed key only leaves the list: there is no note.
+
+## [0.67.4] - 2026-12-28
+
+Needs the same `@passflow/core` and server as 0.65.0.
+
+### Fixed
+
+- **"Check your email": the resend button is locked while the email is being sent, and a refusal shows on the card.** Before, a second press sent another email, and a refused one showed nothing.
+- **A sign-in or sign-up with provider buttons only has its last line, such as "Don't have an account? Sign Up", under the buttons.** Before, it was above them.
+- **When the server fails, a page that reads its session and the password reset say "Something went wrong. Try again later."** Before, they showed the server's own "Internal server error."
+
+### Added
+
+- **`LoginScreen` with the state `general-error` can leave out `onAction`.** The screen then has no button, for an error the user cannot leave.
 
 ## [0.67.3] - 2026-12-28
 
