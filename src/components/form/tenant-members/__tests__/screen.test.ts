@@ -124,14 +124,12 @@ describe('the members screen', () => {
     expect(actions(screen({ invitations }), 'new@example.test')).toEqual(['Resend', 'Get link', 'Cancel']);
   });
 
-  it('says which invitations the list leaves out', () => {
+  it('says when there are more open invitations than it shows', () => {
     expect(list(screen({ invitations: [] }))).toMatchObject({ invitationsTitle: 'No open invitations', invitationsNote: null });
-    const newest =
-      'Only the newest invitation for each email and the newest link are shown. Older ones work until they expire.';
-    expect(list(screen()).invitationsNote).toBe(newest);
+    expect(list(screen()).invitationsNote).toBeNull();
     const hundred = Array.from({ length: 100 }, (_, index) => invitationFixture({ id: `invite-${index}` }));
-    expect(list(screen({ invitations: hundred })).invitationsNote).toBe(newest);
-    expect(list(screen({ hasMoreInvitations: true })).invitationsNote).toBe(`${newest} There are more than this list shows.`);
+    expect(list(screen({ invitations: hundred })).invitationsNote).toBeNull();
+    expect(list(screen({ hasMoreInvitations: true })).invitationsNote).toBe('There are more than this list shows.');
   });
 
   it.each<[TenantMembersPhase, object]>([
@@ -260,7 +258,7 @@ describe('the invitation link', () => {
     ],
     [
       'the prefix of the provider',
-      defaultInvitationUrl({ pathPrefix: '/app' }, 'https://app.test') ?? '',
+      defaultInvitationUrl({ invitationPath: '/app/invitation' }, 'https://app.test') ?? '',
       'https://app.test/app/invitation?invite_token=a%2Bb',
     ],
   ])('keeps an address with %s working', (_, address, expected) => {
@@ -284,9 +282,9 @@ describe('the invitation link', () => {
     expect(invitationLinkOf({ link: 'https://auth.test/x' }, 'https://app.test/invitation')).toBe('https://auth.test/x');
   });
 
-  it("opens the provider's own invitation screen where the provider shows the sign-in screens", () => {
-    expect(defaultInvitationUrl({ pathPrefix: '/app' }, 'https://app.test')).toBe('https://app.test/app/invitation');
-    expect(defaultInvitationUrl({ pathPrefix: '' }, 'https://app.test')).toBe('https://app.test/invitation');
+  it("opens the app's invitation screen where the provider shows one, else it is the server's own", () => {
+    expect(defaultInvitationUrl({ invitationPath: '/join-us' }, 'https://app.test')).toBe('https://app.test/join-us');
+    expect(defaultInvitationUrl({}, 'https://app.test')).toBeUndefined();
     expect(defaultInvitationUrl(undefined, 'https://app.test')).toBeUndefined();
   });
 });

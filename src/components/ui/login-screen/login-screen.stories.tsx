@@ -240,6 +240,11 @@ export const EmailAndPassword: Story = {
   args: story(credentials(methods({ emailPassword: true }))),
 };
 
+/** The app offers no password reset and no sign-up. */
+export const SignInNoLinks: Story = {
+  args: story(credentials(methods({ emailPassword: true }), { forgotPassword: undefined, footer: undefined })),
+};
+
 export const UsernameAndPassword: Story = {
   args: story(credentials(methods({ usernamePassword: true }))),
 };
@@ -696,6 +701,11 @@ const invitationState = {
 
 export const InvitationSignedIn: Story = {
   args: story(invitationState, invitationChrome),
+};
+
+/** The app offers no sign-up. */
+export const InvitationNoSignUp: Story = {
+  args: story({ ...invitationState, onCreateAccount: undefined }, invitationChrome),
 };
 
 /** The session does not name its person: the line about who is signed in is left out. */

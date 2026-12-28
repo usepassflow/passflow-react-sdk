@@ -1,4 +1,4 @@
-import { Passflow, useAuth, useNavigation, usePassflow } from '@passflow/react';
+import { Passflow, passflowScreens, useAuth, useNavigation, usePassflow } from '@passflow/react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, StrictMode, useContext, useEffect } from 'react';
@@ -67,7 +67,7 @@ const open = (path: string, { signedIn, remembered, provider }: Options = {}) =>
     path,
     recordLocation: false,
     settings: { token_delivery: 'json_body', defaults: { redirect: '/from-settings' } },
-    provider: { signInRequired: undefined, parseQueryParams: true, navigate: undefined, ...provider },
+    provider: { signInRequired: undefined, parseQueryParams: true, navigate: undefined, screens: passflowScreens, ...provider },
   });
   server.routes.set('/auth/login', { data: json() });
   server.routes.set('/auth/logout', { data: { status: 'ok' } });
@@ -199,6 +199,22 @@ export function signInGateCases(engine: string) {
         history.pushState(null, '', '/login');
       });
       await waitFor(() => expect(address()).toBe('/signin'));
+      await form();
+      expect(stored()).toBeNull();
+    });
+
+    it('a sign-out while the signed-in user is at the form forgets the page left for it', async () => {
+      open('/notes', { signedIn: true });
+      await app();
+      await act(async () => {
+        gate?.signInAgain();
+        gate?.goToSignIn?.();
+      });
+      await form();
+      expect(stored()).toBe('/notes');
+      await act(async () => {
+        await core.logOut();
+      });
       await form();
       expect(stored()).toBeNull();
     });
@@ -337,6 +353,14 @@ export function signInGateCases(engine: string) {
       expect(address()).toBe('/');
     });
 
+    it.each([undefined, '/notes'])('a sign-in at the home address ends in the app, with %s asked for', async (remembered) => {
+      const signInHere = { ...passflowScreens, signIn: { ...passflowScreens.signIn, route: '/' as const } };
+      open('/', { remembered, provider: { screens: signInHere } });
+      await signIn();
+      await app();
+      expect(address()).toBe(remembered ?? '/');
+    });
+
     it('a reload at the form keeps the remembered page', async () => {
       open('/signin', { remembered: '/notes' });
       await signIn();
@@ -380,7 +404,7 @@ export function signInGateCases(engine: string) {
     afterEach(() => {
       vi.useRealTimers();
     });
-    const hosted = { signInPage: 'hosted' } as const;
+    const hosted = { screens: undefined };
     const stubStart = () => vi.spyOn(Passflow.prototype, 'authRedirect').mockReturnValue(new Promise(() => undefined));
 
     it('a sign-out waits for the button', async () => {
@@ -429,7 +453,7 @@ export function signInGateCases(engine: string) {
   });
 
   describe(`the gate is off, React ${engine}`, () => {
-    it.each([{ signInRequired: false }, { hostedSession: true }])('%o shows the children signed out', async (provider) => {
+    it.each([{ signInRequired: false, screens: undefined }, { hostedSession: true }])('%o shows the children signed out', async (provider) => {
       open('/notes?id=7', { provider });
       expect(await app()).toBeInTheDocument();
       expect(address()).toBe('/notes?id=7');

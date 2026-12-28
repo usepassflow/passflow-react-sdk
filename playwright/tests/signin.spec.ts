@@ -569,12 +569,15 @@ test.describe('password sign-in by an email that several accounts share unconfir
     });
   }
 
-  test("shows the server's message and sends no link when the app does not offer email link", async ({ page }) => {
+  test('names Forgot password and sends no link when the app does not offer email link', async ({ page }) => {
     const starts = await openSignIn(page, [emailPassword]);
 
     await signInWithPassword(page);
 
-    await expect(page.getByRole('alert').filter({ hasText: serverMessage })).toBeVisible();
+    const message = 'More than one account uses this email address. Choose Forgot password to confirm it is yours.';
+    await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Forgot Password?' })).toBeVisible();
+    await expect(page.getByText(serverMessage)).toHaveCount(0);
     await expect(page.getByText(fixedCopy)).toHaveCount(0);
     expect(starts).toHaveLength(0);
     await expect(page).toHaveURL((url) => url.pathname === '/web/signin');

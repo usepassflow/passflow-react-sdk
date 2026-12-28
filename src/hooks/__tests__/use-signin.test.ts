@@ -636,6 +636,18 @@ describe('useSignIn', () => {
       expect(result.current.error?.message).toBe(serverMessage);
     });
 
+    it('shows the text the handler returns', async () => {
+      mockPassflow.signIn.mockRejectedValue(emailSharedUnverified());
+      const { result } = renderHook(() => useSignIn({ onEmailSharedUnverified: () => 'Choose another way.' }));
+
+      await act(async () => {
+        await result.current.fetch(payload, 'password');
+      });
+
+      expect(result.current.isError).toBe(true);
+      expect(result.current.error?.message).toBe('Choose another way.');
+    });
+
     it('does not call the handler when a passwordless or passkey request gets this id', async () => {
       mockPassflow.passwordlessSignIn.mockRejectedValue(emailSharedUnverified());
       mockPassflow.passkeyAuthenticate.mockRejectedValue(emailSharedUnverified());

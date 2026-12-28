@@ -339,3 +339,34 @@ for (const [id, name] of [
     await reads();
   });
 }
+
+test("an app's own button draws the actions, and a provider's, a list's and a quiet button stay ours", async ({ page }) => {
+  await page.goto('http://localhost:6107/iframe.html?id=components-button--replaced&viewMode=story');
+  await waitForStoryRendered(page);
+  const buttonIn = (name: string) => page.getByRole('region', { name, exact: true }).getByRole('button');
+  for (const name of ['Primary', 'PrimaryLoading', 'Outlined', 'Warning', 'Link']) {
+    await expect.soft(buttonIn(name)).toHaveClass(/^storybook-own-button /);
+  }
+  await expect(buttonIn('PrimaryLoading')).toBeDisabled();
+  await expect(buttonIn('Warning')).toHaveCSS('background-color', 'rgb(180, 35, 24)');
+  for (const name of ['Provider', 'Option', 'Clean']) await expect.soft(buttonIn(name)).toHaveClass(/^passflow-button /);
+});
+
+test("a form with an app's own button and text field sends, shows the error and takes the focus back", async ({ page }) => {
+  await page.goto('http://localhost:6107/iframe.html?id=components-fieldtext--replaced-in-form&viewMode=story');
+  await waitForStoryRendered(page);
+  const field = page.getByRole('textbox', { name: 'Work email' });
+  const send = page.getByRole('button', { name: 'Continue' });
+  await expect(field).toHaveClass('storybook-own-field');
+  await expect(field).toBeFocused();
+  await expect(send).toBeDisabled();
+
+  await field.fill('ada@example.test');
+  await send.click();
+  await expect(send).toBeDisabled();
+  await expect(page.getByRole('alert')).toHaveText('No company sign-in for this address.');
+  await expect(field).toHaveAttribute('data-invalid', 'true');
+  await expect(field).toHaveAccessibleDescription('No company sign-in for this address.');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('ada@example.test');
+});

@@ -58,7 +58,7 @@
   margin: 0 24px 24px;
   padding: 7px 12px;
   background-color: var(--passflow-branding-background-color);
-  border-radius: 4px;
+  border-radius: var(--passflow-radius);
 }
 
 .passflow-branding-text {
@@ -328,7 +328,7 @@
   width: 100%;
   max-width: var(--passflow-surface-width);
   padding: var(--passflow-spacing-6);
-  border-radius: 6px;
+  border-radius: max(6px, var(--passflow-radius));
   background-color: var(--passflow-card-color);
   box-shadow: 0 4px 15px 0 rgba(0, 0, 0, 0.09);
 }

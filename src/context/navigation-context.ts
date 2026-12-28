@@ -28,6 +28,7 @@ export type NavigationContextType = {
    * page outside the forms (a federated redirect carrying `#tfa_token=`).
    * `PassflowProvider` resolves it: a mounted `PassflowFlow` registers its own
    * (prefixed) route, else the provider's `twoFactorVerifyPath` prop, else
+   * the step in the provider's `screens`, else
    * `routes.two_factor_verify.path`.
    */
   twoFactorVerifyPath?: string;
@@ -43,16 +44,22 @@ export type NavigationContextType = {
   federatedLandingError?: string;
   /** Forgets that outcome, so a flow left after a failed landing can start again. */
   clearLandingOutcome?: () => void;
-  /** Set only while the provider shows the sign-in screens itself. */
+  /** Set only while the provider answers the addresses of the flows itself. */
   gate?: {
     /** The path its screens are under. */
     pathPrefix: string;
+    /** The invitation screen of the app. Set only when the app shows one. */
+    invitationPath?: string;
+    /** Where a person invited to the app ends. Set only when both the invitation and the sign-in are hosted. */
+    invitationCallback?: string;
     /** Where a sign-in ends when no page was asked for: a full address. */
     redirectUrl: string;
     /** The page the signed-out visitor asked for. It is forgotten once read. */
     takeAskedPage: () => string | undefined;
     /** Shows the sign-in form although somebody is signed in. */
     signInAgain: () => void;
+    /** Remembers this page and opens the app's own sign-in screen. Set only when the app has one. */
+    goToSignIn?: () => void;
     /** Remembers this page and goes to the hosted sign-in page. Set only when signed-out users go there. */
     startHosted?: () => Promise<void>;
   };

@@ -1,9 +1,24 @@
 import type { LoginWebAppStyle, LoginWebAppTheme } from '@passflow/core';
+import type { PassflowTheme } from '@/context/theme-context';
 
 export type CompatibleLoginWebAppStyle = Partial<LoginWebAppStyle> & {
   /** Legacy field used by themes created before text_color was introduced. */
   content_color?: string;
+  /** Not in the admin panel: only the `theme` prop sets it. */
+  radius?: string;
 };
+
+const COLOR_FIELDS = {
+  primary: 'primary_color',
+  text: 'text_color',
+  secondaryText: 'secondary_text_color',
+  background: 'background_color',
+  card: 'card_color',
+  inputBackground: 'input_background_color',
+  inputBorder: 'input_border_color',
+  buttonText: 'button_text_color',
+  divider: 'divider_color',
+} as const satisfies Record<keyof NonNullable<PassflowTheme['colors']>, keyof LoginWebAppStyle>;
 
 const nonEmpty = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
@@ -12,6 +27,17 @@ const getBackgroundImage = (value: unknown): string | null => {
 
   const image = nonEmpty(value);
   return image ? `url(${image})` : 'none';
+};
+
+/** The admin panel's style with the `theme` prop over it, colour by colour. */
+export const withTheme = (style: CompatibleLoginWebAppStyle, theme?: PassflowTheme): CompatibleLoginWebAppStyle => {
+  if (!theme) return style;
+  const themed: CompatibleLoginWebAppStyle = { ...style, ...('radius' in theme && { radius: theme.radius }) };
+  for (const [name, field] of Object.entries(COLOR_FIELDS)) {
+    const color = nonEmpty(theme.colors?.[name as keyof typeof COLOR_FIELDS]);
+    if (color) themed[field] = color;
+  }
+  return themed;
 };
 
 export const getLoginThemeCssVariables = (style: CompatibleLoginWebAppStyle): Record<string, string | null> => ({
@@ -30,6 +56,8 @@ export const getLoginThemeCssVariables = (style: CompatibleLoginWebAppStyle): Re
   '--passflow-divider-color': nonEmpty(style.divider_color),
   '--passflow-federated_button_background_color': nonEmpty(style.federated_button_background_color),
   '--passflow-federated_button_text_color': nonEmpty(style.federated_button_text_color),
+  // Without the `theme` prop a radius the page itself set stays.
+  ...('radius' in style && { '--passflow-radius': nonEmpty(style.radius) }),
 });
 
 /** Whether the light red reads better than the default red on `card`. A colour that is not #rgb or #rrggbb counts as light. */
@@ -69,4 +97,11 @@ export const applyLoginThemeStyles = (
     if (value === null) root.style.removeProperty(property);
     else root.style.setProperty(property, value);
   }
+};
+
+/** Writes the side of the login theme that shows now, with the `theme` prop over it. */
+export const applyLoginTheme = (root: HTMLElement, loginTheme: LoginWebAppTheme | undefined, theme?: PassflowTheme): void => {
+  const scheme = loginTheme && (isDarkTheme(loginTheme) ? 'dark' : 'light');
+  const style = scheme === 'dark' ? loginTheme?.dark_style : loginTheme?.light_style;
+  applyLoginThemeStyles(root, withTheme(style ?? {}, theme), scheme || undefined);
 };

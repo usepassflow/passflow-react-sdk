@@ -89,8 +89,9 @@ for (const { name, scheme, card, fill } of [
     await expect(notMe(page)).toBeEnabled();
     await expect(page.locator('html')).toHaveCSS('--passflow-card-color', card);
 
+    // The colour moves to the theme's in a short transition.
+    await expect(notMe(page)).toHaveCSS('background-color', fill);
     const { surface, label } = await drawn(notMe(page));
-    expect(surface).toBe(fill);
     expect(contrast(label, surface)).toBeGreaterThanOrEqual(4.5);
   });
 }

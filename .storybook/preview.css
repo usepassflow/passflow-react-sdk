@@ -69,3 +69,41 @@
   gap: 24px;
   justify-items: start;
 }
+
+.storybook-own-button {
+  padding: 10px 20px;
+  border: 2px solid #1d1530;
+  border-radius: 999px;
+  background-color: #ffffff;
+  color: #1d1530;
+}
+
+.storybook-own-button--primary {
+  background-color: #1d1530;
+  color: #ffffff;
+}
+
+.storybook-own-button--danger {
+  border-color: #b42318;
+  background-color: #b42318;
+  color: #ffffff;
+}
+
+.storybook-own-button--link {
+  padding: 0;
+  border: 0;
+  text-decoration: underline;
+}
+
+.storybook-own-field {
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 2px solid #1d1530;
+  background-color: transparent;
+  color: #1d1530;
+}
+
+.storybook-own-field[data-invalid="true"] {
+  border-color: #b42318;
+}

@@ -12,12 +12,14 @@ import {
   gateAppId,
   loginButton,
   mockGateServer,
+  oweSecondFactor,
   signedIn,
-  signInForm,
+  signInWithPassword,
+  useAppRouter,
   useGateApp,
 } from './sign-in-gate.helpers';
 
-// The app of src/dev-gate.tsx with `signInPage='hosted'`: a signed-out user goes to the hosted sign-in page and back.
+// The app of src/dev-gate.tsx with no list of screens: a signed-out user goes to the hosted sign-in page and back.
 
 const hostedPage = (page: Page) => page.getByRole('heading', { name: 'Hosted sign-in' });
 const failed = (page: Page) => page.getByTestId('sign-in-return-failed');
@@ -28,7 +30,7 @@ const setupText = 'This service is not set up correctly. Contact its administrat
 /** The hosted login: its sign-in page, its token endpoint and its sign-out. Returns the sign-ins it was asked for. */
 const install = async (page: Page, settings: Record<string, unknown> = {}, props: Record<string, unknown> = {}) => {
   await mockGateServer(page, settings);
-  await useGateApp(page, { signInPage: 'hosted', ...props });
+  await useGateApp(page, { screens: null, ...props });
   const starts: URL[] = [];
   await page.route(`${api}/oidc/authorize**`, (route) => {
     starts.push(new URL(route.request().url()));
@@ -192,12 +194,125 @@ test('the button works again on a page the browser restores', async ({ page }) =
   await expect(button).toBeEnabled();
 });
 
-test('an invitation opens in the app', async ({ page }) => {
-  const starts = await install(page);
-  await page.goto(`/signin?invite_token=${invitation}`);
-  await expect(signInForm(page)).toBeVisible();
-  await page.goto(`/invitation?invite_token=${invitation}`);
-  await expect(page).toHaveURL((url) => url.pathname === '/signin');
-  await expect(signInForm(page)).toBeVisible();
+test('a password and its second factor stay in an app where every other flow is hosted', async ({ page }) => {
+  const starts = await install(page, {}, { screens: { signIn: 'ours' } });
+  await oweSecondFactor(page);
+  await page.goto('/notes');
+  await signInWithPassword(page);
+  await expect(page).toHaveURL(`${appOrigin}/two-factor-verify`);
+  await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially('123456');
+  await expectAppAt(page, '/notes');
   expect(starts).toHaveLength(0);
 });
+
+for (const router of ['react-router', 'tanstack'] as const) {
+  test(`a ${router} link to the sign-in starts the hosted one once`, async ({ page }) => {
+    const starts = await install(page, {}, { signInRequired: false, screens: {} });
+    await useAppRouter(page, router);
+    await page.goto('/notes');
+    await page.getByRole('link', { name: 'Sign-in page' }).click();
+    await expect(hostedPage(page)).toBeVisible();
+    await waitForRequestsSoFar(page, api);
+    expect(starts).toHaveLength(1);
+    await page.goto(answerOf(starts, { code: 'hosted-code' }));
+    await expectAppAt(page, '/notes');
+    expect(starts).toHaveLength(1);
+  });
+
+  test(`Back from the hosted sign-in after a ${router} link returns to the page before`, async ({ page }) => {
+    const starts = await install(page, {}, { signInRequired: false, screens: {} });
+    await useAppRouter(page, router);
+    await page.goto('/notes');
+    await page.getByRole('link', { name: 'Sign-in page' }).click();
+    await expect(hostedPage(page)).toBeVisible();
+    await page.goBack();
+    await expectAppAt(page, '/notes');
+    await waitForRequestsSoFar(page, api);
+    expect(starts).toHaveLength(1);
+
+    await page.getByRole('link', { name: 'Sign-in page' }).click();
+    await expect(hostedPage(page)).toBeVisible();
+    expect(starts).toHaveLength(2);
+  });
+
+  test(`a page behind a ${router} guard opens after the hosted sign-in`, async ({ page }) => {
+    const starts = await install(page, {}, { signInRequired: false, screens: {} });
+    await useAppRouter(page, router);
+    await page.goto('/private?id=7#a');
+    await expect(hostedPage(page)).toBeVisible();
+    await page.goto(answerOf(starts, { code: 'hosted-code' }));
+    await expectAppAt(page, '/private?id=7#a');
+  });
+
+  test(`a sign-out on a page behind a ${router} guard starts no hosted sign-in by itself`, async ({ page }) => {
+    const starts = await install(page, {}, { signInRequired: false, screens: {} });
+    await useAppRouter(page, router);
+    await signedIn(page);
+    await page.goto('/private?id=7#a');
+    await expectAppAt(page, '/private?id=7#a');
+    await loginButton(page).click();
+    await expect(page.getByRole('heading', { name: 'You are signed out' })).toBeVisible();
+    await waitForRequestsSoFar(page, api);
+    expect(starts).toHaveLength(0);
+    expect(await askedPage(page)).toBeNull();
+  });
+
+  for (const link of ['Sign-in page', 'Private']) {
+    test(`after a sign-out, the ${router} link "${link}" starts the hosted sign-in at once`, async ({ page }) => {
+      const starts = await install(page, {}, { signInRequired: false, screens: {} });
+      await useAppRouter(page, router);
+      await signedIn(page);
+      await page.goto('/notes');
+      await loginButton(page).click();
+      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+      await page.getByRole('link', { name: link }).click();
+      await expect(hostedPage(page)).toBeVisible();
+      expect(starts).toHaveLength(1);
+    });
+  }
+}
+
+test('Switch account on an invitation goes to the hosted sign-in, also on the page a sign-in came back to', async ({ page }) => {
+  const starts = await install(page, {}, { screens: { invitation: 'ours' } });
+  await page.goto(`/signin?invite_token=${invitation}`);
+  await expect(hostedPage(page)).toBeVisible();
+  await page.goto(answerOf(starts, { code: 'hosted-code' }));
+  await page.getByRole('button', { name: 'Switch account' }).click();
+  await expect(hostedPage(page)).toBeVisible();
+  expect(starts).toHaveLength(2);
+  expect(starts[1]?.searchParams.get('max_age')).toBe('0');
+});
+
+test('the links of the sign-in screen open the hosted sign-up and password reset', async ({ page }) => {
+  const starts = await install(page, {}, { screens: { signIn: 'ours' } });
+  await page.route(`${api}/web/**`, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Hosted page</h1>' }));
+  await page.goto('/notes');
+  await page.getByRole('link', { name: 'Forgot Password?' }).click();
+  await expect(page.getByRole('heading', { name: 'Hosted page' })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/web/forgot-password');
+  expect(new URL(page.url()).searchParams.get('default_method')).toBe('email_or_username');
+
+  await page.goto('/notes');
+  await page.getByRole('link', { name: 'Sign Up' }).click();
+  await expect(hostedPage(page)).toBeVisible();
+  expect(starts).toHaveLength(1);
+  expect(starts[0]?.searchParams.get('prompt')).toBe('create');
+});
+
+for (const [name, link, forwarded] of [
+  ['an invitation', `/invitation?invite_token=${invitation}&utm=1`, `/web/invitation?invite_token=${invitation}&appId=${gateAppId}`],
+  ['a password reset', '/password/reset?token=reset-token&utm=1', `/web/password/reset?token=reset-token&appId=${gateAppId}`],
+] as const) {
+  test(`${name} link is forwarded to its hosted page, and Back returns to the page before`, async ({ page }) => {
+    const starts = await install(page, {}, { signInRequired: false, screens: {} });
+    await page.route(`${api}/web/**`, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Hosted page</h1>' }));
+    await page.goto('/notes');
+    await expect(app(page)).toBeVisible();
+    await page.goto(link);
+    await expect(page.getByRole('heading', { name: 'Hosted page' })).toBeVisible();
+    expect(page.url()).toBe(api + forwarded);
+    expect(starts).toHaveLength(0);
+    await page.goBack();
+    await expect(page).toHaveURL(`${appOrigin}/notes`);
+  });
+}

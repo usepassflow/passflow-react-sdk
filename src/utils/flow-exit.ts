@@ -44,11 +44,12 @@ export const signInAddress = (
   { pathname, search }: FlowLocation,
   pathPrefix: string | undefined,
   judgesSession: boolean,
+  signInPath?: string,
 ): FlowLocation => {
   const prefix = pathPrefix === undefined ? detectPrefix(pathname) : normalizePrefix(pathPrefix);
   const fresh = judgesSession ? leaveSearch(search) : signInSearch(search);
   return {
-    pathname: screenPath('signin', prefix),
+    pathname: signInPath ?? screenPath('signin', prefix),
     search: withQuestionMark(withoutFailedTarget(withoutUnreadableInvitation(fresh))),
   };
 };

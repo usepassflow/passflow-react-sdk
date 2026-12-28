@@ -7,9 +7,11 @@ import {
   type JSX,
   type MouseEvent,
   type PropsWithChildren,
+  useContext,
   useEffect,
   useState,
 } from 'react';
+import { type PassflowButtonProps, ThemeContext } from '@/context/theme-context';
 import { cn } from '@/utils';
 import '@/styles/index.css';
 
@@ -34,9 +36,10 @@ type TButton = PropsWithChildren &
   ButtonHTMLAttributes<HTMLButtonElement> & {
     size: 'small' | 'medium' | 'big';
     /**
-     * `link` is an action set in running text: no box, link colour, no ripple.
+     * `link` is an action set in running text: no box, link colour, no ripple. `danger` is `warning` under the name an
+     * app's own button gets, so that one can pass it on to this button.
      */
-    variant: 'primary' | 'secondary' | 'outlined' | 'warning' | 'clean' | 'provider' | 'dark' | 'option' | 'link';
+    variant: 'primary' | 'secondary' | 'outlined' | 'warning' | 'danger' | 'clean' | 'provider' | 'dark' | 'option' | 'link';
     type: 'button' | 'submit' | 'reset';
     withIcon?: boolean;
     asIcon?: boolean;
@@ -62,6 +65,17 @@ type TButton = PropsWithChildren &
     loading?: boolean;
   };
 
+/** The looks an app's own button draws. The others are parts of a layout of ours. */
+const REPLACED_BY: Partial<Record<TButton['variant'], PassflowButtonProps['variant']>> = {
+  primary: 'primary',
+  secondary: 'secondary',
+  outlined: 'secondary',
+  dark: 'secondary',
+  warning: 'danger',
+  danger: 'danger',
+  link: 'link',
+};
+
 export const Button: FC<TButton> = ({
   size,
   variant,
@@ -78,6 +92,8 @@ export const Button: FC<TButton> = ({
   ...rest
 }) => {
   const [ripples, setRipples] = useState<JSX.Element[]>();
+  const OwnButton = useContext(ThemeContext)?.components?.Button;
+  const ownVariant = asIcon ? undefined : REPLACED_BY[variant];
 
   const styles = {
     'passflow-button passflow-button--big': size === 'big',
@@ -86,7 +102,7 @@ export const Button: FC<TButton> = ({
     'passflow-button--primary': variant === 'primary',
     'passflow-button--secondary': variant === 'secondary',
     'passflow-button--outlined': variant === 'outlined',
-    'passflow-button--warning': variant === 'warning',
+    'passflow-button--warning': variant === 'warning' || variant === 'danger',
     'passflow-button--clean': variant === 'clean',
     'passflow-button--provider': variant === 'provider',
     'passflow-button--dark': variant === 'dark',
@@ -128,6 +144,28 @@ export const Button: FC<TButton> = ({
     }
     return () => clearTimeout(timer);
   }, [ripples]);
+
+  if (OwnButton && ownVariant) {
+    const press = (e: MouseEvent<HTMLButtonElement>) => {
+      if (ariaDisabled || loading) e.preventDefault();
+      else onClick?.(e);
+    };
+    return (
+      // No theme inside: the app's button may be built from this one.
+      <ThemeContext.Provider value={undefined}>
+        <OwnButton
+          {...rest}
+          type={type}
+          variant={ownVariant}
+          disabled={rest.disabled ?? false}
+          loading={loading}
+          onClick={press}
+        >
+          {children}
+        </OwnButton>
+      </ThemeContext.Provider>
+    );
+  }
 
   return (
     <button

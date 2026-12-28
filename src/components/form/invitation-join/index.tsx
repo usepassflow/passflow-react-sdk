@@ -24,7 +24,8 @@ import { accountOfIdToken, checkPerson, personChangedMessage, personSwitchedMess
 
 export type TInvitationJoinFlow = RedirectUrlProps & {
   signInPath?: string;
-  signUpPath?: string;
+  /** Null: no link to it. */
+  signUpPath?: string | null;
 };
 
 const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
@@ -137,10 +138,13 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     gate?.signInAgain();
     leaveStep(withoutRedirectErrors(searchSource.read()));
   };
-  const navigateToSignUp = () => {
-    gate?.signInAgain();
-    navigate({ to: signUpPath, search: withoutRedirectErrors(searchSource.read()) });
-  };
+  const navigateToSignUp =
+    signUpPath === null
+      ? undefined
+      : () => {
+          gate?.signInAgain();
+          navigate({ to: signUpPath, search: withoutRedirectErrors(searchSource.read()) });
+        };
 
   if (ending !== 'none') {
     const signInAgain = () => leaveStep(undefined, { dropInvitation: true });

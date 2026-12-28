@@ -20,6 +20,12 @@ export const useGateApp = (page: Page, props: Record<string, unknown> = {}) =>
     window.demoGate = given;
   }, props);
 
+/** Gives that app the pages and the links of a router. */
+export const useAppRouter = (page: Page, router: 'react-router' | 'tanstack') =>
+  page.context().addInitScript((name) => {
+    window.demoRouter = name;
+  }, router);
+
 /** The server of an app with a password, email links and Google. */
 export const mockGateServer = async (page: Page, settings: Record<string, unknown> = {}) => {
   await setupPasswordless(page);

@@ -47,10 +47,10 @@ export type UseSignInOptions = {
   /**
    * Called when the server refuses a password sign-in because several accounts share the email and none confirmed
    * it. Return `true` once the email link, which confirms the email, is on its way: `fetch` then resolves `false` and
-   * sets no form error. `options` are the refused request's. Without this option, or when it returns `false`, the
-   * server's message shows as the form error.
+   * sets no form error. Return a text to show it as the form error. `options` are the refused request's. Without this
+   * option, or when it returns `false`, the server's message shows as the form error.
    */
-  onEmailSharedUnverified?: (options?: PassflowAuthOptions) => boolean;
+  onEmailSharedUnverified?: (options?: PassflowAuthOptions) => boolean | string;
 };
 
 export type UseSignInProps = (options?: UseSignInOptions) => {
@@ -177,18 +177,13 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
           handlePasswordChange(serverMessageFor(error) ?? passwordChangeRequiredMessage);
           return false;
         }
-        const handleEmailSharedUnverified = onEmailSharedUnverifiedRef.current;
-        if (
-          type === 'password' &&
-          handleEmailSharedUnverified &&
-          serverErrorIdFrom(error) === emailSharedUnverifiedErrorId &&
-          handleEmailSharedUnverified(options)
-        ) {
-          return false;
-        }
+        const isEmailShared = type === 'password' && serverErrorIdFrom(error) === emailSharedUnverifiedErrorId;
+        const handled = isEmailShared && onEmailSharedUnverifiedRef.current?.(options);
+        if (handled === true) return false;
         console.error(`[passflow] ${type} sign-in failed`, error);
+        const shown = authErrorFrom(error, 'sign-in', type, Boolean(payload.invite_token));
         setIsError(true);
-        setError(authErrorFrom(error, 'sign-in', type, Boolean(payload.invite_token)));
+        setError(handled ? { ...shown, message: handled } : shown);
         return false;
       } finally {
         if (isCurrent()) {

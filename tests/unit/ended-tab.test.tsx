@@ -345,6 +345,8 @@ const otherKinds = {
     'TwoFactorVerifyForm',
     'VerifyChallengeMagicLink',
     'VerifyChallengeOTP',
+    // The list of the screens in this table.
+    'passflowScreens',
     'startHostedSignIn',
     'useAntiBot',
     'useAuthCloudRedirect',

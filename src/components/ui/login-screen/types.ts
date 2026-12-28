@@ -488,7 +488,8 @@ export type LoginInvitationState = {
   acceptTestId?: string;
   onAccept: () => void;
   onSwitchAccount: () => void;
-  onCreateAccount: () => void;
+  /** Without it there is no such button. */
+  onCreateAccount?: () => void;
 };
 
 /** Confirming a sign-out: Sign out and Cancel. Who is signed in is the chrome's `subtitle`. */

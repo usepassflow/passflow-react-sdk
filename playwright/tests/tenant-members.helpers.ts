@@ -32,7 +32,9 @@ export async function tenantServer(
     answers?: Record<string, Answer | (() => Promise<Answer>)>;
   } = {},
 ) {
-  await bankLockApi(page);
+  // The tenants of the user, as the server writes them into a token.
+  const claim = tenants.map(({ tenant_id, tenant_name }) => ({ id: tenant_id, name: tenant_name, roles: ['owner'], groups: [] }));
+  await bankLockApi(page, {}, { tenants: claim });
   const all = copyOf(tenants);
   let open = copyOf(invitations);
   const writes: { route: string; body: unknown }[] = [];

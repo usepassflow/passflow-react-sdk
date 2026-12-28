@@ -8,7 +8,7 @@ let logins: unknown[] = [];
 
 usecase({
   id: 'signin-required',
-  title: 'Open a page of an app that needs a sign-in',
+  title: 'Open a page of an app that shows the sign-in itself',
   surface: 'sdk',
   family: 'sign-in',
   description:
@@ -21,7 +21,7 @@ usecase({
       pkce_enabled: true,
       redirect_urls: ['<app>/'],
     },
-    props: { PassflowProvider: { signInRequired: true } },
+    props: { PassflowProvider: { signInRequired: true, screens: '<passflowScreens>' } },
     url: '<app>/notes?id=7#comments',
   },
   mocksFrom: ['sign-in-gate.spec.ts', 'sign-in-gate.helpers.ts'],

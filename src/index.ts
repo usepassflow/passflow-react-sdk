@@ -8,8 +8,15 @@ export { LoginButton, type LoginButtonProps, type LoginButtonRenderProps } from 
 export { Passkey, type PasskeyProps } from './components/passkey';
 export type { PassflowUpgradeOptions, UpgradeProviderProps } from './components/provider';
 export { PassflowProvider, UpgradeProvider } from './components/provider';
+export {
+  type PassflowScreen,
+  type PassflowScreenProps,
+  type PassflowScreens,
+  passflowScreens,
+} from './components/provider/screens';
 export * from './components/ui';
 export type { HandOff } from './context/passflow-context';
+export type { PassflowButtonProps, PassflowTextFieldProps, PassflowTheme } from './context/theme-context';
 // Assurance upgrade (step-up): the context types and the free-function adapters.
 export {
   INERT_UPGRADE_CONTEXT,

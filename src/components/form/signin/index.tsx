@@ -70,6 +70,7 @@ import {
   signInAnswer,
 } from '@/utils/agent-tools';
 import {
+  emailSharedUnverifiedResetMessage,
   enterpriseContinueLabel,
   enterpriseEmailLabel,
   enterpriseEmailStepSubtitle,
@@ -124,10 +125,12 @@ export type TSignIn = RedirectUrlProps & {
   relyingPartyId?: string;
   federatedDisplayMode?: 'modal' | 'redirect';
   federatedLanding?: FederatedLanding;
-  signUpPath?: string;
+  /** Null: no link to it. */
+  signUpPath?: string | null;
   verifyOTPPath?: string;
   verifyMagicLinkPath?: string;
-  forgotPasswordPath?: string;
+  /** Null: no link to it. */
+  forgotPasswordPath?: string | null;
   twoFactorVerifyPath?: string;
 };
 
@@ -179,22 +182,28 @@ const SignInFormScreen: FC<TSignIn> = ({
   const invitationChrome = getInvitationAuthChrome(inviteToken, 'sign-in');
   // The identifier of the password sign-in in flight, carried to forgot-password if the password must change.
   const passwordIdentityRef = useRef<Pick<PassflowSignInPayload, 'email' | 'username' | 'phone'>>({});
-  const goToPasswordReset = () => {
-    const identity = passwordIdentityRef.current;
-    const params = new URLSearchParams(withoutRedirectErrors(searchSource.read()));
-    for (const name of ['email', 'username', 'phone']) params.delete(name);
-    navigate({
-      to: forgotPasswordPath ?? routes.forgot_password.path,
-      search: queryString.stringify({
-        ...Object.fromEntries(params.entries()),
-        ...identity,
-        default_method: identity.phone ? 'phone' : 'email_or_username',
-        reason: passwordChangeRequiredReason,
-      }),
-    });
-  };
-  // The email link confirms the email: the only way into an account whose email is shared and unconfirmed.
-  const sendEmailLink = (options?: PassflowAuthOptions) => {
+  // With no way to a new password, the server's message shows on the form.
+  const goToPasswordReset =
+    forgotPasswordPath === null
+      ? undefined
+      : () => {
+          const identity = passwordIdentityRef.current;
+          const params = new URLSearchParams(withoutRedirectErrors(searchSource.read()));
+          for (const name of ['email', 'username', 'phone']) params.delete(name);
+          navigate({
+            to: forgotPasswordPath,
+            search: queryString.stringify({
+              ...Object.fromEntries(params.entries()),
+              ...identity,
+              default_method: identity.phone ? 'phone' : 'email_or_username',
+              reason: passwordChangeRequiredReason,
+            }),
+          });
+        };
+  // The email link confirms the email, and so does a password reset: the ways into an account whose email is shared and
+  // unconfirmed.
+  const confirmSharedEmail = (options?: PassflowAuthOptions) => {
+    if (!authMethods.internal.email.magicLink) return forgotPasswordPath !== null && emailSharedUnverifiedResetMessage;
     const { email } = passwordIdentityRef.current;
     if (!email) return false;
     void submitPasswordless({ email, scopes }, 'email_or_username', 'magic_link', options);
@@ -202,7 +211,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   };
   const { fetch, isError, error, readError, reset, cancelPasskey, isLoading, pendingOperation, emailCode } = useSignIn({
     onPasswordChangeRequired: goToPasswordReset,
-    onEmailSharedUnverified: authMethods.internal.email.magicLink ? sendEmailLink : undefined,
+    onEmailSharedUnverified: confirmSharedEmail,
   });
   // A redirect that landed here and owes an emailed code: the step opens before the first paint.
   const landing = hosted?.landing;
@@ -605,21 +614,24 @@ const SignInFormScreen: FC<TSignIn> = ({
         onCancel: isLoading && pendingOperation === 'passkey' ? cancelPasskey : undefined,
         primaryLabel: isLoading && pendingOperation === 'password' ? 'Signing in…' : 'Sign In',
         error: shownError,
-        forgotPassword: {
-          to: forgotPasswordPath ?? routes.forgot_password.path,
-          getSearch: (method) =>
-            queryString.stringify({
-              ...queryString.parse(withoutRedirectErrors(searchSource.read())),
-              default_method: method,
-            }),
-        },
+        ...(forgotPasswordPath !== null && {
+          forgotPassword: {
+            to: forgotPasswordPath,
+            getSearch: (method: LoginCredentialsValues['method'] | null) =>
+              queryString.stringify({
+                ...queryString.parse(withoutRedirectErrors(searchSource.read())),
+                default_method: method,
+              }),
+          },
+        }),
         // Settings may still be loading: the link shows once they say sign-up is open.
         ...(appSettings &&
+          signUpPath !== null &&
           !isSignUpClosed(appSettings) && {
             footer: {
               prompt: "Don't have an account?",
               label: 'Sign Up',
-              to: signUpPath ?? routes.signup.path,
+              to: signUpPath,
               search: withoutRedirectErrors(searchSource.read()),
             },
           }),

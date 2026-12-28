@@ -1,6 +1,7 @@
 import type { AuthRedirectOptions } from '@passflow/core';
-import { type FC, type ReactElement, type ReactNode, useState } from 'react';
+import { type FC, type ReactElement, type ReactNode, useContext, useState } from 'react';
 import { type LoginButtonAppearance, LoginButtonView } from '@/components/ui/login-button';
+import { NavigationContext } from '@/context';
 import { useAuth } from '@/hooks/use-auth';
 import { usePassflow } from '@/hooks/use-passflow';
 import { type PassflowUser, useUser } from '@/hooks/use-user';
@@ -27,7 +28,8 @@ export type LoginButtonProps = {
   /** Read by assistive technology after the signed-in label, since a click signs out. Default "Sign out". */
   signOutDescription?: string;
   /**
-   * Passed to `passflow.authRedirect()` on sign-in. Without `redirectUrl`, the hosted login returns to the app
+   * Passed to `passflow.authRedirect()` on sign-in. Given, the sign-in is always the hosted one, also in an app that
+   * lists a sign-in screen of its own. Without `redirectUrl`, the hosted login returns to the app
    * root, `${origin}/` (the URL to register), and the provider then takes the user back to the page they
    * started on. A `redirectUrl` given here is used as it is. It must be on the origin of the page with the button:
    * on another origin the landing cannot finish the sign-in, and core sends neither `SignIn` nor `Error` there.
@@ -59,8 +61,10 @@ export type LoginButtonProps = {
 const defaultSignedInLabel = (user: PassflowUser): ReactNode => user.email ?? user.phone ?? 'Sign out';
 
 /**
- * One button that signs in or out. Signed out, a click starts the hosted
- * sign-in (`startHostedSignIn()`); signed in, it shows who is signed in and
+ * One button that signs in or out. Signed out, a click opens the sign-in screen
+ * that the provider's `screens` lists, and the user then comes back to this
+ * page. With no such screen, or with `authRedirectOptions`, it starts the hosted
+ * sign-in (`startHostedSignIn()`). Signed in, it shows who is signed in and
  * a click signs out (`useAuth().logout()`), at the identity provider too when the session came from a SAML connection
  * with SP-initiated logout (`followSamlLogout`). It switches on sign-in and
  * sign-out events. A refused sign-out keeps the user signed in and shows an
@@ -85,6 +89,7 @@ export const LoginButton: FC<LoginButtonProps> = ({
   children,
 }) => {
   const passflow = usePassflow();
+  const { gate } = useContext(NavigationContext);
   const { isSignedIn, logout } = useAuth();
   const user = useUser();
   const [signingOut, setSigningOut] = useState(false);
@@ -101,9 +106,14 @@ export const LoginButton: FC<LoginButtonProps> = ({
   const handleClick = () => {
     if (signingOut) return;
     setError(undefined);
+    if (!isSignedIn && gate?.goToSignIn && !authRedirectOptions) {
+      gate.goToSignIn();
+      return;
+    }
     if (!isSignedIn) {
       // Any failure but a setup error is reported only by core's Error event.
-      startHostedSignIn(passflow, authRedirectOptions).catch((e) => setError(setupErrorMessageFrom(e) ?? undefined));
+      const start = authRedirectOptions ? undefined : gate?.startHosted?.();
+      (start ?? startHostedSignIn(passflow, authRedirectOptions)).catch((e) => setError(setupErrorMessageFrom(e) ?? undefined));
       return;
     }
     setSigningOut(true);

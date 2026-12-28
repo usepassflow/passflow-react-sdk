@@ -14,7 +14,7 @@ import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 type TVerifyChallengeOTP = RedirectUrlProps & {
   numInputs: number;
   shouldAutoFocus: boolean;
-  signUpPath: string;
+  signUpPath: string | null;
   /**
    * Where the edit button goes when no form of the flow opened this screen. Without it, `signUpPath`, or the default
    * sign-in path on a page that judges the hosted session.

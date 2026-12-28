@@ -25,12 +25,18 @@ import {
   LoginButtonView,
   type LogOutOptions,
   type LogOutResult,
+  type PassflowButtonProps,
   PassflowEvent,
   PassflowFlow,
   type PassflowFlowLocation,
   type PassflowFlowNavigate,
   type PassflowProps,
   PassflowProvider,
+  type PassflowScreenProps,
+  type PassflowScreens,
+  passflowScreens,
+  type PassflowTextFieldProps,
+  type PassflowTheme,
   type PassflowUser,
   ResetPassword,
   SignIn,
@@ -54,7 +60,7 @@ import {
   useUser,
   VerifyChallengeOTP,
 } from '@passflow/react';
-import type { ReactElement } from 'react';
+import { forwardRef, type ReactElement } from 'react';
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
 type ExpectFalse<T extends false> = T;
@@ -77,6 +83,7 @@ export type Canaries = [
   ExpectFalse<IsAny<typeof FieldOtp>>,
   ExpectFalse<IsAny<FieldOtpProps>>,
   ExpectFalse<IsAny<PassflowProps>>,
+  ExpectFalse<IsAny<PassflowTheme>>,
   ExpectFalse<IsAny<PassflowFlowLocation>>,
   ExpectFalse<IsAny<PassflowFlowNavigate>>,
   ExpectFalse<IsAny<LogOutOptions>>,
@@ -173,28 +180,61 @@ export function App(): ReactElement {
       <BankLockKeysPage backHref='/locked-changes/request-1' />
       <TenantMembersPage tenantId='tenant-1' />
       <TenantMembers tenantId='tenant-1' title='Acme' invitationUrl='https://app.example.com/invitation' />
-      {/* @ts-expect-error tenantId is required */}
       <TenantMembers />
+      {/* @ts-expect-error tenantId is a string */}
+      <TenantMembers tenantId={1} />
     </PassflowProvider>
   );
 }
+
+const OwnSignUp = ({ signInPath, forgotPasswordPath }: PassflowScreenProps) => (
+  <a href={signInPath}>{forgotPasswordPath === null ? 'Sign in' : 'Sign in or reset'}</a>
+);
+
+const WrappedSignUp = (props: PassflowScreenProps) => <SignUp {...props} />;
+export const wrappedScreens = { ...passflowScreens, signUp: { component: WrappedSignUp } } satisfies PassflowScreens;
+
+const OwnButton = ({ variant, loading, disabled, ...props }: PassflowButtonProps) => (
+  <button data-variant={variant} disabled={disabled || loading} {...props} />
+);
+const OwnTextField = forwardRef<HTMLInputElement, Omit<PassflowTextFieldProps, 'ref'>>(({ invalid, ...props }, ref) => (
+  <input ref={ref} data-invalid={invalid} {...props} />
+));
+const theme: PassflowTheme = {
+  colors: { primary: '#5b21b6' },
+  radius: '12px',
+  components: { Button: OwnButton, TextField: OwnTextField },
+};
+// @ts-expect-error the colours are a closed list
+export const badTheme: PassflowTheme = { colors: { accent: '#5b21b6' } };
 
 // The provider that asks for the sign-in, with every prop of it.
 export const gatedApp = (
   <PassflowProvider
     url='https://auth.example.com'
     appId='app'
-    signInPage='hosted'
+    screens={{ ...passflowScreens, signUp: { component: OwnSignUp, route: '/join' }, forgotPassword: 'redirect', invitation: 'disabled' }}
     pathPrefix='/app'
     redirectUrl='/app/'
     relyingPartyId='example.com'
+    theme={theme}
   >
     <p>The app</p>
   </PassflowProvider>
 );
 
-// @ts-expect-error signInPage is a closed union
-export const badSignInPage = <PassflowProvider url='https://auth.example.com' appId='app' signInPage='popup' children={null} />;
+// @ts-expect-error signInPage is gone: `screens` says where the sign-in is
+export const badSignInPage = <PassflowProvider url='https://auth.example.com' appId='app' signInPage='hosted' children={null} />;
+
+const noSignIn: PassflowScreens = {
+  // @ts-expect-error a signed-out user must have a sign-in
+  signIn: 'disabled',
+};
+const hostedApproval: PassflowScreens = {
+  // @ts-expect-error push approvals have no hosted page
+  pushApproval: 'redirect',
+};
+export const badScreens = [noSignIn, hostedApproval];
 
 // @ts-expect-error signInRequired is a boolean
 export const badProvider = <PassflowProvider url='https://auth.example.com' appId='app' signInRequired='no' children={null} />;

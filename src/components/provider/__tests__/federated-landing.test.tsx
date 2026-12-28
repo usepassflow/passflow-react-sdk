@@ -481,7 +481,7 @@ async function mountApp(tokens?: Parameters<Passflow['setTokens']>[0]) {
 }
 
 describe('a page brought to the foreground', () => {
-  it('as a guest, gets SignOut from core and neither navigates nor clears anything', async () => {
+  it('as a guest, hears nothing from core and neither navigates nor clears anything', async () => {
     const observed = await mountApp();
     const before = browserStorage();
     const instance = observed.current;
@@ -489,7 +489,7 @@ describe('a page brought to the foreground', () => {
 
     await bringToForeground();
 
-    expect(events).toEqual([PassflowEvent.SignOut]);
+    expect(events).toEqual([]);
     expect(screen.getByTestId('state').textContent).toBe('signed out');
     expect(browserStorage()).toEqual(before);
     expect(observed.navigations).toEqual([]);

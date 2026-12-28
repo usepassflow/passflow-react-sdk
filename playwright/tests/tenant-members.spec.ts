@@ -313,16 +313,6 @@ test('an invitation that was saved although its email failed is in the list', as
   await expect(openList(page)).toContainText('ada@example.test');
 });
 
-test('the list of invitations says that older ones are not in it', async ({ page }) => {
-  await tenantServer(page);
-  await page.goto(membersUrl);
-  await expect(
-    region(page).getByText(
-      'Only the newest invitation for each email and the newest link are shown. Older ones work until they expire.',
-    ),
-  ).toBeVisible();
-});
-
 test('without the roles user and guest nobody is invited before a role is picked', async ({ page }) => {
   const roles = ['owner', 'admin', 'editor'].map((name) => ({ id: `role-${name}`, tenant_id: tenantId, name }));
   const server = await tenantServer(page, { tenants: [tenantFixture({ roles })] });
@@ -372,6 +362,41 @@ test('an admin who is no owner gets no control on an owner and cannot give that 
   await expect(row(page, 'boss').getByRole('button')).toHaveCount(0);
   await expect(row(page, 'grace').getByRole('button')).toHaveCount(2);
   await expect(region(page).getByRole('combobox', { name: 'Role' }).getByRole('option')).toHaveText(['admin', 'user']);
+});
+
+test('a user of one tenant needs no tenant id', async ({ page }) => {
+  await tenantServer(page);
+  await page.goto(`${appOrigin}/tenant-members`);
+  await expect(row(page, 'grace')).toBeVisible();
+  await page.goto(`${appOrigin}/tenant-members/in-page`);
+  await expect(row(page, 'grace')).toBeVisible();
+});
+
+test('without a tenant id, a user of two tenants sees one line on the page and nothing in it', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  await tenantServer(page, { tenants: [tenantFixture(), tenantFixture({ tenant_id: 'tenant-2' })] });
+  await page.goto(`${appOrigin}/tenant-members`);
+  await expect(region(page).getByRole('alert')).toHaveText("You can't manage the members here.");
+  expect(errors.join()).toContain('tenantId');
+  await page.goto(`${appOrigin}/tenant-members/in-page`);
+  await expect(page.getByRole('heading', { name: 'Team' })).toBeVisible();
+  await expect(page.getByRole('main')).toHaveText('Team');
+});
+
+test('a plain member sees nothing of the list inside a page, not even while it is read', async ({ page }) => {
+  const answered = deferred<Answer>();
+  const refused = page.waitForResponse((response) => response.status() === 403);
+  await tenantServer(page, { answers: { [`GET /user/tenant/${tenantId}`]: () => answered.promise } });
+  const asked = page.waitForRequest((request) => request.url().endsWith(`/user/tenant/${tenantId}`));
+  await page.goto(`${appOrigin}/tenant-members/in-page?tenant_id=${tenantId}`);
+  await asked;
+  await expect(page.getByRole('main')).toHaveText('Team');
+  answered.resolve(err(403, refusedId));
+  await refused;
+  // A card would come with the next render: give it the time to.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(page.getByRole('main')).toHaveText('Team');
 });
 
 test('two tenants on one page do not touch each other', async ({ page }) => {

@@ -83,8 +83,11 @@ export const verificationRequestErrorMessage =
 /** The server refuses a sign-in until the password is changed; only the emailed reset flow can continue. */
 export const passwordChangeRequiredErrorId = 'error.api.password.change.required';
 
-/** The server refuses a password sign-in because several accounts share the email and none confirmed it; only the email link can continue. */
+/** The server refuses a password sign-in because several accounts share the email and none confirmed it; the email link or a password reset, which both confirm it, can continue. */
 export const emailSharedUnverifiedErrorId = 'error.api.login.email_shared_unverified';
+/** For an app with no email link, where the server's own message would name one. */
+export const emailSharedUnverifiedResetMessage =
+  'More than one account uses this email address. Choose Forgot password to confirm it is yours.';
 
 /** The app creates accounts for invited people only, and this request carried no invitation. */
 const invitationOnlyErrorId = 'error.app.registration.by.invitation.only';

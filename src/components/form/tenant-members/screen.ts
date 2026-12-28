@@ -1,6 +1,6 @@
 import type { InviteLinkResponse, PassflowUserWithRoles } from '@passflow/core';
 import type { TenantMembersRow, TenantMembersViewState } from '@/components/ui';
-import { type NavigationContextType, routes } from '@/context';
+import type { NavigationContextType } from '@/context';
 import type { TenantMembersDone, UseTenantMembersResult } from '@/hooks/use-tenant-members';
 import { roleNamesOf, rootMembersOf } from '@/utils/tenant-members';
 import {
@@ -23,6 +23,8 @@ export type TenantMembersScreenInput = {
   userId: string | undefined;
   /** The app's own invitation page. Without it the server's link is shown as it is. */
   invitationUrl?: string;
+  /** Where the invited person ends. */
+  invitationCallback?: string;
   /** How the last copy went, and of which answer: the same link asked for again is a new answer, not copied yet. */
   copyResult: { answer: InviteLinkResponse; ok: boolean } | null;
   onCopy: (link: string, answer: InviteLinkResponse) => void;
@@ -33,11 +35,11 @@ const OWNER = 'owner';
 /** Safe to preselect, the first on offer. The server prefers the same two for someone invited without a role. */
 const DEFAULT_ROLES = ['user', 'guest'];
 
-/** The invitation page of the sign-in screens the provider shows, or nothing when it shows none. */
+/** The app's invitation screen, or nothing when invitations open the hosted page or a page the provider does not know. */
 export const defaultInvitationUrl = (
-  gate: Pick<NonNullable<NavigationContextType['gate']>, 'pathPrefix'> | undefined,
+  gate: Pick<NonNullable<NavigationContextType['gate']>, 'invitationPath'> | undefined,
   origin: string,
-): string | undefined => gate && `${origin}${gate.pathPrefix}${routes.invitation.path}`;
+): string | undefined => (gate?.invitationPath ? origin + gate.invitationPath : undefined);
 
 const withInviteToken = (address: string, token: string): string => {
   const url = new URL(address, window.location.href);
@@ -89,7 +91,7 @@ const noteOf = (done: TenantMembersDone): string | null => {
 
 /** What the members screen draws for the hook's phase. Controls the server would refuse are left out. */
 export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMembersViewState => {
-  const { members, userId, invitationUrl, copyResult } = input;
+  const { members, userId, invitationUrl, invitationCallback, copyResult } = input;
   const { tenant, invitations, phase } = members;
 
   if (phase.kind === 'refused') return { kind: 'failed', message: words.refused };
@@ -216,10 +218,7 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
         { label: words.cancel, onClick: () => members.askCancel(id) },
       ],
     })),
-    invitationsNote:
-      invitations.length > 0
-        ? [words.newestInvitations, ...(members.hasMoreInvitations ? [words.moreInvitations] : [])].join(' ')
-        : null,
+    invitationsNote: invitations.length > 0 && members.hasMoreInvitations ? words.moreInvitations : null,
     invite: {
       ...words.invite,
       roleLabel: words.roleLabel,
@@ -227,7 +226,7 @@ export const tenantMembersScreen = (input: TenantMembersScreenInput): TenantMemb
       role: defaultRole,
       rolePlaceholder: words.chooseRole,
       busy: phase.kind === 'inviting',
-      onSubmit: (email, role) => void members.invite(email, role || undefined),
+      onSubmit: (email, role) => void members.invite(email, role || undefined, invitationCallback),
     },
     note: done ? noteOf(done) : null,
     error: failure ? (failure.message ?? words.failed) : null,

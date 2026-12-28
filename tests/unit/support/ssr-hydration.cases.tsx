@@ -1,7 +1,7 @@
 import { Passflow as PassflowClient, type PassflowEvent, type PassflowSubscriber } from '@passflow/core';
-import { PassflowFlow, PassflowProvider, TwoFactorVerifyForm, useMembership } from '@passflow/react';
+import { PassflowFlow, PassflowProvider, passflowScreens, TwoFactorVerifyForm, useMembership } from '@passflow/react';
 import { waitFor } from '@testing-library/react';
-import { act, type ReactNode, useLayoutEffect } from 'react';
+import { act, type ComponentProps, type ReactNode, useLayoutEffect } from 'react';
 import * as ReactDOMClient from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -318,7 +318,7 @@ export function ssrHydrationCases(engine: 'default' | '18.3.1') {
 
     it('hydrates without a mismatch and shows the sign-in', async () => {
       const page = () => (
-        <PassflowProvider {...providerConfig} signInRequired>
+        <PassflowProvider {...providerConfig} signInRequired screens={passflowScreens}>
           <p>The app</p>
         </PassflowProvider>
       );
@@ -337,6 +337,48 @@ export function ssrHydrationCases(engine: 'default' | '18.3.1') {
       expect(container.textContent).toBe('');
       expect(recoverable).toEqual([]);
       expect(consoleError.mock.calls).toEqual([]);
+    });
+
+    const hydrate = async (address: string, provider: Partial<ComponentProps<typeof PassflowProvider>>) => {
+      window.history.replaceState(null, '', address);
+      const page = () => (
+        <PassflowProvider {...providerConfig} {...provider}>
+          <p>The app</p>
+        </PassflowProvider>
+      );
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const html = renderToString(page());
+      container.innerHTML = html;
+      const errors: unknown[] = [];
+      vi.spyOn(console, 'error').mockImplementation((...given) => errors.push(given));
+      await act(async () => {
+        hydrateRoot(container, page(), { onRecoverableError: (error) => errors.push(error) });
+      });
+      return { container, html, errors };
+    };
+
+    it('a public page is in the server render and stays', async () => {
+      const { container, html, errors } = await hydrate('/', { signInRequired: false, screens: passflowScreens });
+      expect(html).toContain('The app');
+      expect(container.textContent).toBe('The app');
+      expect(errors).toEqual([]);
+    });
+
+    it('a screen address beside public pages shows its screen', async () => {
+      const { container, errors } = await hydrate('/signin', { signInRequired: false, screens: passflowScreens });
+      await waitFor(() => expect(document.querySelector('.passflow-window-cover form')).not.toBeNull());
+      expect(container.textContent).toBe('');
+      expect(errors).toEqual([]);
+    });
+
+    it('with no list it goes to the hosted sign-in', async () => {
+      const start = vi.spyOn(PassflowClient.prototype, 'authRedirect').mockReturnValue(new Promise(() => undefined));
+      const { html, errors } = await hydrate('/notes', { signInRequired: true });
+      await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+      expect(html).not.toContain('The app');
+      expect(errors).toEqual([]);
+      start.mockRestore();
     });
   });
 

@@ -16,7 +16,7 @@ usecase({
   family: 'federated',
   description:
     'A click on the Google button opens the account picker of the browser, and the user is signed in with no redirect. After closing the picker, the next click opens it again (`federatedSignInMode` `native`, the default). The picker is part of the browser, so no screenshot shows it.',
-  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#native-sign-in-in-an-app-built-with-the-sdks',
+  docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#let-users-pick-their-account-without-leaving-your-page',
   config: {
     app: { auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }], pkce_enabled: false },
     server: { federated: { google: { key: '<google-client-id>' } } },

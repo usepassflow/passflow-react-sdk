@@ -7,7 +7,7 @@ import { useSearchSource } from '../context/search-context';
  * Some mail clients deliver a link with its `&` separators HTML-escaped as `&amp;`. Only that escape is undone: any
  * wider entity decoding would read a key such as `&notice=` as the `&not` entity.
  */
-const unescapeAmpersands = (search: string): string => search.replaceAll('&amp;', '&');
+export const unescapeAmpersands = (search: string): string => search.replaceAll('&amp;', '&');
 
 const withQuestionMark = (params: URLSearchParams) => (params.toString() ? `?${params.toString()}` : '');
 

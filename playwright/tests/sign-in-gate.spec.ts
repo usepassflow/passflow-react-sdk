@@ -3,7 +3,7 @@ import { expect, test } from '../fixture';
 import { jwt, password } from './email-verification.helpers';
 import { linkApproval, linkSignIn } from '../usecases/mocks';
 import { installServerKeys, signedTokens } from './hosted-landing.helpers';
-import { answerTypedCodes, approvalUrl, expiresAt, OTP } from './passwordless-approval.helpers';
+import { answerTypedCodes, approvalUrl, expiresAt, fillCredentials, OTP } from './passwordless-approval.helpers';
 import { mockRoute } from './push-runtime.helpers';
 import {
   api,
@@ -20,6 +20,7 @@ import {
   signInForm,
   signInWithPassword,
   tokens,
+  useAppRouter,
   useGateApp,
 } from './sign-in-gate.helpers';
 
@@ -399,13 +400,86 @@ test('with a prefix the app keeps /signin for itself', async ({ page }) => {
   await expectAppAt(page, '/signin?mine');
 });
 
-test('signInRequired={false} shows the app to everybody and leaves the address alone', async ({ page }) => {
+test('signInRequired={false} with no screens shows the app to everybody and leaves the address alone', async ({ page }) => {
   await mockGateServer(page);
-  await useGateApp(page, { signInRequired: false });
+  await useGateApp(page, { signInRequired: false, screens: null });
   await page.goto('/signin?mine#a');
   await expectAppAt(page, '/signin?mine#a');
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   expect(await askedPage(page)).toBeNull();
+});
+
+test("the app's own sign-in button opens the listed screen and returns to the page", async ({ page }) => {
+  await mockGateServer(page);
+  await useGateApp(page, { signInRequired: false });
+  await page.goto('/notes?id=7#a');
+  await expectAppAt(page, '/notes?id=7#a');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(`${appOrigin}/signin`);
+  await signInWithPassword(page);
+  await expectAppAt(page, '/notes?id=7#a');
+  await expect(loginButton(page)).toBeVisible();
+});
+
+for (const router of ['react-router', 'tanstack'] as const) {
+  test(`a ${router} link on a public page opens the sign-in, and the app goes on after it`, async ({ page }) => {
+    await mockGateServer(page);
+    await useGateApp(page, { signInRequired: false });
+    await useAppRouter(page, router);
+    const loads = countLoads(page);
+    await page.goto('/');
+    await expectAppAt(page, '/');
+    await page.getByRole('link', { name: 'Sign-in page' }).click();
+    await expect(signInForm(page)).toBeVisible();
+    await expect(page).toHaveURL(`${appOrigin}/signin`);
+
+    await page.goBack();
+    await expectAppAt(page, '/');
+    await page.getByRole('link', { name: 'Notes' }).click();
+    await expectAppAt(page, '/notes');
+
+    await page.getByRole('link', { name: 'Sign-in page' }).click();
+    await signInWithPassword(page);
+    await expectAppAt(page, '/notes');
+    await expect(loginButton(page)).toBeVisible();
+    await page.getByRole('link', { name: 'Private' }).click();
+    await expectAppAt(page, '/private?id=7#a');
+    expect(loads()).toBe(1);
+  });
+
+  for (const [name, open] of [
+    ['a link', (page: Page) => page.goto('/').then(() => page.getByRole('link', { name: 'Private' }).click())],
+    ['its address', (page: Page) => page.goto('/private?id=7#a')],
+  ] as const) {
+    test(`a page behind a ${router} guard, opened by ${name}, shows after the sign-in, and not after a sign-out`, async ({
+      page,
+    }) => {
+      await mockGateServer(page);
+      await useGateApp(page, { signInRequired: false });
+      await useAppRouter(page, router);
+      await open(page);
+      await expect(page).toHaveURL(`${appOrigin}/signin`);
+      await signInWithPassword(page);
+      await expectAppAt(page, '/private?id=7#a');
+
+      await loginButton(page).click();
+      await expect(page).toHaveURL(`${appOrigin}/signin`);
+      expect(await askedPage(page)).toBeNull();
+      await signInWithPassword(page);
+      await expectAppAt(page, '/');
+    });
+  }
+}
+
+test('a disabled flow has no link and no screen', async ({ page }) => {
+  await mockGateServer(page);
+  await useGateApp(page, { screens: { signIn: 'ours', signUp: 'disabled', forgotPassword: 'disabled' } });
+  await page.goto('/notes');
+  await expect(signInForm(page)).toBeVisible();
+  await expect(page.getByRole('link')).toHaveCount(0);
+  await page.goto('/signup');
+  await expect(page).toHaveURL(`${appOrigin}/signin`);
+  await expect(signInForm(page)).toBeVisible();
 });
 
 test('the step-up dialog opens over the app and keeps the page', async ({ page }) => {
@@ -422,4 +496,22 @@ test('the step-up dialog opens over the app and keeps the page', async ({ page }
   await page.getByRole('button', { name: 'Load protected' }).click();
   await expect(page.getByTestId('upgrade-dialog')).toBeVisible();
   await expect(page).toHaveURL(`${appOrigin}/notes`);
+});
+
+test("the theme of the provider wins over the admin panel's, in the sign-in and in the app", async ({ page }) => {
+  await mockGateServer(page);
+  await oweSecondFactor(page);
+  await useGateApp(page, { theme: { colors: { primary: '#5b21b6' }, radius: '12px' } });
+  await page.goto('/notes');
+  await expect(signInForm(page)).toBeVisible();
+  await fillCredentials(page);
+  await expect(signInForm(page)).toHaveCSS('background-color', 'rgb(91, 33, 182)');
+  await expect(signInForm(page)).toHaveCSS('border-radius', '12px');
+  await expect(page.getByLabel('Email', { exact: true })).toHaveCSS('border-radius', '12px');
+
+  await signInForm(page).click();
+  await expect(page.locator('.passflow-form-container')).toHaveCSS('border-radius', '12px');
+  await page.getByRole('textbox', { name: 'Verification code', exact: true }).pressSequentially('123456');
+  await expect(app(page)).toHaveCSS('border-top-color', 'rgb(91, 33, 182)');
+  await expect(app(page)).toHaveCSS('border-radius', '12px');
 });

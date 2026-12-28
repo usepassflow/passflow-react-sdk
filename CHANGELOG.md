@@ -2,11 +2,63 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.69.0] - 2026-12-29
+
+Needs `@passflow/core` 0.59.6 or later, which this package installs, and the same server as 0.65.0.
+
+### Breaking
+
+- **`PassflowProvider` with only `url` and `appId` now signs users in on Passflow's hosted page.** Until 0.68 it showed our screens in the app. To keep them, add one prop:
+
+  ```tsx
+  import { PassflowProvider, passflowScreens } from '@passflow/react';
+
+  <PassflowProvider url={url} appId={appId} screens={passflowScreens}>
+  ```
+
+  To use the hosted page instead, check first:
+  - **Redirect URL.** `${origin}/`, or the full address of your `redirectUrl`, is registered for the app in every environment. An app with passwords only may never have needed it.
+  - **`https` or localhost.** Plain `http` cannot start the hosted sign-in.
+  - **Cookie apps and apps with a client secret** cannot use it. Keep `passflowScreens`.
+  - **Origins.** The app's origin is allowed on the server, because the browser finishes the sign-in itself.
+  - **Passkeys.** One made for your app's domain does not work on the hosted page, unless both share the passkey domain. Keep the screens, or your users make a new passkey.
+  - **Emailed links.** The addresses of the invitation and the password reset in the admin panel can stay. Links that open the app are sent on to the hosted page. The email sign-in link (`/verify-challenge-magic-link`) and the two-factor setup link (`/two-factor-setup-magic-link/...`) are not sent on: with no sign-in screen in your app, the app does not open them. Let those emails open the hosted page.
+  - **Scopes.** The hosted sign-in asks for the `scopes` of the provider, else for the defaults of `@passflow/core`. It does not read the app's default scopes on the server. An app that relies on them passes them as `scopes`.
+  - **Sign-in approvals.** An app that serves `/push-approval` lists `pushApproval: { component: PushApprovalFlow }`.
+  - **Look.** The hosted page has the look of the admin panel, not the CSS of your app.
+  - **Tests and browser extensions** without a session now leave for another page. Set `signInRequired={false}` there.
+- **`signInPage` is gone.** Replace `"in-app"` with `screens={passflowScreens}`, and delete `"hosted"`. An invitation then opens on the hosted page too. To keep it in the app, use `screens={{ invitation: { component: InvitationJoin } }}`. An app that serves `/push-approval` lists `pushApproval: { component: PushApprovalFlow }`: with `"hosted"` the provider served it by itself, and now it does not.
+- **A mix of both sides.** With `signIn` in your app, list `forgotPassword`, `resetPassword` and `invitation` there too, and set the addresses for their emails in the admin panel. Otherwise your app asks for the password again after a new password or an accepted invitation on the hosted page.
+- **`LoginButton` opens the sign-in of your app** when `screens` lists `signIn`. For the hosted page, pass `authRedirectOptions`, such as `authRedirectOptions={{}}`.
+- **`TenantMembers` shows nothing to a member who may not manage the tenant,** and nothing until the server has answered. Before, it showed a line of text. `TenantMembersPage` still shows that line.
+
+### Added
+
+- **`screens` on `PassflowProvider`:** for each sign-in flow, a screen in your app, the hosted page or nobody. Each screen can have an address of its own. It works with `signInRequired={false}` too, for an app with public pages. See "Screens" in the README.
+- **`theme` on `PassflowProvider`:** colours and corners from your code, over those of the admin panel, and your own button and text field in our screens. See "Theme" in the README.
+- **`tenantId` of `TenantMembers` and `TenantMembersPage` is optional.** Without it they show the user's only tenant, also when the sign-in asked for no tenant scopes. A user of several still needs it.
+- **`onEmailSharedUnverified` of `useSignIn` can return a text,** which shows as the form error.
+- **A router's `<Link>` to a sign-in screen opens it** in a browser with the Navigation API. In an older browser use `LoginButton` or a plain `<a href>`.
+- **After the sign-in, the page opens that a `<Link>` or a guard of your app left for it,** in a browser with the Navigation API. See "Guards" in the README.
+
+### Changed
+
+- **The link copied from the members screen opens your app** when `screens` lists `invitation`, else the hosted page.
+- **A person invited from the members screen ends in your app,** at `redirectUrl`, when `signIn` and `invitation` are both on the hosted page. Before, they ended on the hosted page. With `signInRequired={false}` and no `screens` they still do. `invite` of `useTenantMembers` takes the address as an optional third argument, `callback`.
+- **The members screen no longer says that older invitations are hidden.** That was true only with a Passflow server before v0.195.5.
+- **Buttons and fields follow `--passflow-radius`,** and so does the card of a sign-in screen above its own 6px. The default look is the same.
+
+### A note on the hosted forgot password
+
+With a Passflow server before v0.196.0, your own link to `/forgot-password` needs `?default_method=email_or_username` when that flow is on the hosted page. The link of our sign-in form already has it.
 
 ### Fixed
 
 - **"Forgot password?": a screen reader announces the error of a refused request.** Before, the error was only drawn.
+
+### A note on open invitations
+
+The members screen lists every open invitation with a Passflow server v0.195.5 or later. An older server can leave some out: it lists only the newest for each email and the newest link.
 
 ## [0.68.0] - 2026-12-29
 

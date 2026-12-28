@@ -15,7 +15,7 @@ usecase({
   surface: 'sdk',
   family: 'sign-up',
   description:
-    'A person with no account opens an invitation link. The page leads to sign-in, then to a sign-up form that names the tenant. The sign-up carries the invitation, so the new user joins the tenant, and the app opens.',
+    'A person with no account opens an invitation link, then the sign-up, whose form names the tenant. The sign-up carries the invitation, so the new user joins the tenant, and the app opens. An app that does not list this flow sends the link on to the hosted page.',
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations#what-the-user-sees',
   config: {
     app: {
@@ -23,7 +23,7 @@ usecase({
       registration_allowed: true,
       invite_only_registration: true,
     },
-    props: { PassflowProvider: { signInRequired: true } },
+    props: { PassflowProvider: { signInRequired: true, screens: '<passflowScreens>' } },
     url: '<app>/invitation?invite_token=<invite-token>',
     account:
       'has no account yet, and holds an unexpired invitation for the email they sign up with (server src/web/api/registration.go, previewRegistrationInvite)',
