@@ -315,6 +315,12 @@ export const AUTH_ENDPOINT_PATTERN =
  */
 export const PASSWORDLESS_STATUS_PATTERN = /\/auth\/passwordless\/status\b/;
 
+/**
+ * The answer that confirms a two-factor setup can carry the recovery codes and the parent's `redirect_url` together.
+ * It is not followed here: the setup screen follows it once the user has saved the codes.
+ */
+export const ENROLLMENT_CONFIRM_PATTERN = /\/auth\/2fa\/setup\/confirm\b/;
+
 // Captured at module evaluation — before React mounts and before any
 // consumer-side router can rewrite the URL. The provider's mount-time
 // read stays primary (a consumer could mount the SDK long after boot,
@@ -481,7 +487,11 @@ const useOIDCInterceptor = (
     };
     const followsAnswer = (url: string): boolean => {
       const pathname = passflowPathname(url);
-      return pathname !== null && (AUTH_ENDPOINT_PATTERN.test(pathname) || PASSWORDLESS_STATUS_PATTERN.test(pathname));
+      return (
+        pathname !== null &&
+        !ENROLLMENT_CONFIRM_PATTERN.test(pathname) &&
+        (AUTH_ENDPOINT_PATTERN.test(pathname) || PASSWORDLESS_STATUS_PATTERN.test(pathname))
+      );
     };
     // The final response URL, after any HTTP redirect, must pass the same test as the request: match only the Passflow
     // origin, at an endpoint whose answer is followed. Empty means unknown, and the request URL alone decides.

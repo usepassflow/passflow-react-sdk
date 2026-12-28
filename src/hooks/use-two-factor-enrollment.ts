@@ -1,8 +1,15 @@
-import type { TwoFactorEnrollmentResponse, TwoFactorSetupResponse } from '@passflow/core';
+import {
+  PassflowEvent,
+  type TwoFactorEnrollmentConfirmResponse,
+  type TwoFactorEnrollmentResponse,
+  type TwoFactorSetupResponse,
+} from '@passflow/core';
 import { useContext, useEffect, useRef, useState } from 'react';
+import { followParentAnswer } from '@/components/provider/passflow-provider';
 import { PassflowContext } from '@/context';
 import type { TwoFactorEndedType } from '@/types/two-factor-errors';
 import {
+  authRedirectErrorMessage,
   enrollmentFailureFrom,
   invitationErrorMessageFrom,
   invitationLinkErrorMessage,
@@ -62,7 +69,7 @@ export type UseTwoFactorEnrollmentReturn = {
   sendLink: () => Promise<void>;
   begin: () => Promise<void>;
   confirm: (code: string) => Promise<void>;
-  /** "I've saved these codes": finishes the sign-in with the code that confirmed. */
+  /** "I've saved these codes": lets the finished sign-in begin, or finishes it with the code that confirmed. */
   finish: () => Promise<void>;
   /** A form or a code send ended the sign-in. `message` is the text for a refused invitation. */
   end: (type: TwoFactorEndedType, message?: string) => void;
@@ -96,15 +103,19 @@ const screenFor = ({
  */
 export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentProps = {}): UseTwoFactorEnrollmentReturn => {
   const passflow = usePassflow();
-  const isDiscovering = useContext(PassflowContext)?.state.isDiscoveringAppId ?? false;
+  const state = useContext(PassflowContext)?.state;
+  const isDiscovering = state?.isDiscoveringAppId ?? false;
   const [screen, setScreen] = useState<TwoFactorEnrollmentScreen>({ kind: 'loading' });
 
   const readOnMount = useRef(false);
   const notAllowedReread = useRef(false);
   const beganAgain = useRef(false);
-  // The code that confirmed. Verify cannot run before the codes show: the OIDC interceptor follows `redirect_url`
-  // on `/auth/2fa/*` immediately, and the codes would vanish.
+  // The code that confirmed. An older server leaves the sign-in pending: the same code then goes to verify.
   const heldCode = useRef<string | null>(null);
+  // Ends core's wait on the codes: core has the finished sign-in and stores no session before it. It is dropped, not
+  // called, when the user leaves the codes or signs out: nobody is signed in then.
+  const endWait = useRef<(() => void) | null>(null);
+  const mounted = useRef(false);
   // The state read's `device_trust_available`, for the code screen that follows an enrolment here.
   const deviceTrustAvailable = useRef<boolean | undefined>(undefined);
   // The state read's `account_hint`, for the same screen.
@@ -162,6 +173,26 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
     else setScreen({ kind: 'verify' });
   }, [isDiscovering, passflow]);
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      endWait.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const subscriber = {
+      onAuthChange: () => {
+        if (!endWait.current) return;
+        endWait.current = null;
+        endSignIn();
+      },
+    };
+    passflow.subscribe(subscriber, [PassflowEvent.SignOut]);
+    return () => passflow.unsubscribe(subscriber);
+  }, [passflow]);
+
   const sendLink = async () => {
     if (screen.kind !== 'email_link' || screen.busy || screen.sends >= TWO_FACTOR_LINK_MAX_SENDS) return;
     const { sent } = screen;
@@ -190,12 +221,30 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
 
   const confirm = async (code: string) => {
     updateDirect({ busy: true, error: undefined, notice: undefined });
-    let codes: string[];
+    let codesShown = false;
+    const showCodes = (codes: string[]) => {
+      codesShown = true;
+      heldCode.current = code;
+      updateDirect({ step: 'codes', codes, busy: false });
+    };
+    let answer: TwoFactorEnrollmentConfirmResponse;
     try {
-      // The answer may carry no codes: an empty list, null or no field.
-      codes = (await passflow.confirmTwoFactorEnrollment(code)).recovery_codes ?? [];
+      answer = await passflow.confirmTwoFactorEnrollment(code, {
+        completeLogin: true,
+        beforeSignIn: ({ recovery_codes: codes }) => {
+          showCodes(codes);
+          return new Promise<void>((resolve) => {
+            if (mounted.current) endWait.current = resolve;
+          });
+        },
+      });
       heldCode.current = code;
     } catch (error) {
+      // The code is spent and the setup is saved: there is nothing to try again here.
+      if (codesShown) {
+        endSignIn();
+        return;
+      }
       const failure = enrollmentFailureFrom(error);
       if (failure === 'wrong_code') {
         updateDirect({ busy: false, error: twoFactorWrongCodeMessage });
@@ -207,8 +256,15 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
       }
       return;
     }
-    // No codes to save: the sign-in finishes with the code that confirmed.
-    if (codes.length > 0) updateDirect({ step: 'codes', codes, busy: false });
+    if (answer.login_completed) {
+      const parentAnswer = followParentAnswer(answer, state?.appId);
+      if (parentAnswer === 'refused') setScreen({ kind: 'ended', message: authRedirectErrorMessage });
+      else if (parentAnswer === 'none') complete();
+      return;
+    }
+    // An older server, or a setup that ended elsewhere: the sign-in is still pending. The answer may carry no codes.
+    const codes = answer.recovery_codes ?? [];
+    if (codes.length > 0) showCodes(codes);
     else await verifyHeldCode(code, screen.kind === 'direct' ? screen.data?.totp_digits : undefined);
   };
 
@@ -218,7 +274,13 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
   };
 
   const finish = async () => {
-    if (screen.kind !== 'direct' || heldCode.current === null) return;
+    if (screen.kind !== 'direct' || screen.busy || heldCode.current === null) return;
+    if (endWait.current) {
+      updateDirect({ busy: true, error: undefined });
+      endWait.current();
+      endWait.current = null;
+      return;
+    }
     await verifyHeldCode(heldCode.current, screen.data?.totp_digits);
   };
 
