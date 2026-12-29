@@ -12,6 +12,7 @@
 import { type NavigateFunction, type NavigateOptions, routes } from '@/context';
 import { urlCarriesAccessToken, urlCarriesEmailChallenge, urlCarriesTwoFactorToken } from '@/utils/second-factor';
 import { undefinedOnCatch } from '@/utils/undefined-on-catch';
+import { invitedEntriesBehind } from '@/utils/used-invitation';
 
 export { isUnderPrefix } from '@/utils/is-under-prefix';
 
@@ -178,9 +179,14 @@ const listenTo = (events: string[]) => (listener: () => void) => {
 /** Tells every browser-history router on the page (the flow included) that the URL moved. */
 export const announceUrlChange = () => window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
 
-/** Adds a history entry, marked when a form opened it. The rest of the state is kept, as in `navigate`. */
-const pushEntry = (url: string, fromForm?: boolean) =>
-  window.history.pushState({ ...window.history.state, passflowFromForm: fromForm }, '', url);
+/**
+ * Adds a history entry, marked when a form opened it, and with the entries before it that hold an invitation. The rest of
+ * the state is kept, as in `navigate`.
+ */
+const pushEntry = (url: string, fromForm?: boolean) => {
+  const passflowInvited = invitedEntriesBehind() || undefined;
+  window.history.pushState({ ...window.history.state, passflowFromForm: fromForm, passflowInvited }, '', url);
+};
 
 const browserBackToForm = () => {
   if (!window.history.state?.passflowFromForm) return false;

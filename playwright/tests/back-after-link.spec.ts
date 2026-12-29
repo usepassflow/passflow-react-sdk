@@ -18,7 +18,7 @@ const openLink = async (page: Page, router: string, screen: string, params: Reco
   await page.route('**/auth/redirect/check', (route) =>
     route.fulfill({ json: { redirect_url: route.request().postDataJSON().redirect_url } }),
   );
-  for (const path of ['/auth/password/change', '/auth/login']) {
+  for (const path of ['/auth/password/change', '/auth/login', '/auth/register']) {
     await page.route('**' + path, (route) => {
       sent.push(path);
       return route.fulfill({ json: tokens() });
@@ -84,6 +84,48 @@ for (const router of ['browser', 'hash']) {
       });
     }
   }
+
+  for (const reloads of [false, true]) {
+    test(`${router} router: after an invited sign-up${reloads ? ' on a reloaded form' : ''}, Back and Forward do not open the used invitation`, async ({
+      page,
+    }) => {
+      const sent = await openLink(page, router, '/invitation', { invite_token }, '/in-app/home');
+      await page.getByRole('link', { name: 'Sign Up', exact: true }).click();
+      const signUp = page.getByRole('button', { name: 'Sign Up', exact: true });
+      await expect(signUp).toBeVisible();
+      if (reloads) await page.reload();
+      await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
+      await page.getByLabel('Password', { exact: true }).fill(password);
+      await signUp.click();
+      await expect(page.getByRole('button', { name: /mailbox@example\.com/ })).toBeVisible();
+      await expect(page).not.toHaveURL(SECRET);
+
+      const seen: string[] = [];
+      for (const move of ['goBack', 'goForward'] as const) {
+        for (let from = ''; from !== page.url() && seen.length < 10; ) {
+          from = page.url();
+          await page[move]();
+          seen.push(page.url());
+          if (page.url().endsWith('/before')) break;
+        }
+      }
+      expect(seen).toContain(`${appOrigin}/before`);
+      expect(seen.filter((url) => SECRET.test(url))).toEqual([]);
+      await waitForRequestsSoFar(page);
+      expect(sent).toEqual(['/auth/register']);
+    });
+  }
+
+  test(`${router} router: Back from the sign-up form of an unused invitation opens its sign-in form`, async ({ page }) => {
+    await openLink(page, router, '/invitation', { invite_token }, '/in-app/home');
+    await page.getByRole('link', { name: 'Sign Up', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toBeVisible();
+
+    await page.goBack();
+
+    await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/signin\\?.*invite_token=${invite_token.replaceAll('.', '\\.')}`));
+  });
 
   test(`${router} router: Back from the sign-in form of an invitation leaves, and a reload keeps the invitation`, async ({
     page,

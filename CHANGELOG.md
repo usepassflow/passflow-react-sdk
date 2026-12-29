@@ -50,6 +50,29 @@ There is no alias for any of these.
 - **`conn_<connection id>` as a provider, and the `loginHint` argument**, in `federatedWithRedirect` and `federatedWithPopup`. Use `ssoWithRedirect`.
 - **In `LoginScreen`:** `onSso`, `ssoLabel` and the `sso` steps `email` and `picker`, with the types `LoginSsoEmailState` and `LoginSsoPickerState`.
 
+## [0.72.6] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.72.5.
+
+### Fixed
+
+- **The device page goes on when only one sign-in method was turned off.** When the server refuses a password or a passkey as turned off, the page asks again which methods are left and shows them. Before, it stopped, also when the other method still worked. The text is now "This sign-in method is turned off. Sign in another way."
+- **Back does not open an invitation that was used.** This is after a sign-up, a sign-in or a join with the invitation that ends at another address. Back to an invitation that is not used yet still works.
+
+## [0.72.5] - 2026-12-30
+
+Needs `@passflow/core` 0.60.2.
+
+### Changed
+
+- **`logout()` finishes the server sign-out also when the page navigates right after it**, reloads or closes, awaited or not. This holds for `useAuth().logout()`, `useLogout().fetch()`, `LoginButton` and core's `logOut()`. It needs Chrome 66, Safari 13, Firefox 133 or later; in an older browser, await it before you navigate. After a hosted sign-in, await it and do not set the address yourself: pass `postLogoutRedirectUri`.
+- **`logout()` refreshes an expired access token first.**
+- **Showing a sign-in form no longer creates the device ID.** The first sign-in call creates it.
+
+### Fixed
+
+- **A sign-in that only redirects keeps the stored scopes** of the session that is signed in.
+
 ## [0.72.4] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.72.3.
