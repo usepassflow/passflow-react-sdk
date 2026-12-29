@@ -4,7 +4,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ## [0.72.0] - 2026-12-29
 
-Needs `@passflow/core` 0.60.0 or later, as 0.71.2 does. The new screens setting needs a server that sends `screens` in `GET /app/settings`. With an older server the sign-in screens stay where they were: a flow your code lists is in your app, every other flow is on the hosted page.
+Needs `@passflow/core` 0.60.0 or later, as 0.71.4 does. The new screens setting needs a server that sends `screens` in `GET /app/settings`. With an older server the sign-in screens stay where they were: a flow your code lists is in your app, every other flow is on the hosted page.
 
 ### Added
 
@@ -26,6 +26,22 @@ Needs `@passflow/core` 0.60.0 or later, as 0.71.2 does. The new screens setting 
 
 - **An open sign-in goes along on a move from your app to a hosted page**, with an older server too. Before, the hosted page started a new sign-in and the open one was lost.
 - **The browser's Back to the form of a finished sign-in opens the app** for a signed-in user. Before, the page said "Sign-in not completed".
+
+## [0.71.4] - 2026-12-29
+
+Needs the same `@passflow/core` as 0.71.3. The text shows when the server refuses the reset for such an app.
+
+### Fixed
+
+- **Resetting a password in an app that does not use passwords says so.** This is on the forgot-password screen and on the new-password screen, which no longer asks for a new link.
+
+## [0.71.3] - 2026-12-29
+
+Needs the same `@passflow/core` as 0.71.2. Server 0.200.0 and later send the two errors below.
+
+### Fixed
+
+- **Two more refused social and SSO sign-ins say what to do.** One is an email address whose account signs in through the user's company: the page says to use the company's sign-in. The other is a company sign-in with a Google account that does not belong to an organization: the page says to sign in with the company's Google account. Before, the page showed a general error.
 
 ## [0.71.2] - 2026-12-29
 

@@ -157,8 +157,16 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
     'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
   ],
   [
+    'error.federated.connection.organization_account_required',
+    "This Google account does not belong to an organization. Sign in with your company's Google account.",
+  ],
+  [
     'error.federated.email.merge.not.allowed',
     'You already have an account with this email address. Sign in with your email instead.',
+  ],
+  [
+    'error.federated.email.belongs_to_connection',
+    "An account with this email address signs in through your company. Use your company's sign-in.",
   ],
   ['error.federated.connection.reauthentication_required', "Sign in again with your organization's account."],
   // A Google sign-in through the browser's picker that can only succeed when started again.
@@ -501,6 +509,10 @@ export const passwordlessCompleteErrorMessage = (error: unknown, isTypedCode = f
 };
 
 export const resetLinkInvalidMessage = 'This link is invalid or has expired. Request a new one.';
+/** The app has no sign-in with a password, so there is nothing to reset. The new-password screen has no way back: promise none. */
+const resetNotOfferedMessage = "This service doesn't use passwords. Sign in another way.";
+export const resetNotOfferedMessageFrom = (error: unknown): string | null =>
+  serverErrorIdFrom(error) === 'error.request.challenge.unsupported.by.app' ? resetNotOfferedMessage : null;
 export const newPasswordUnavailableMessage = "We couldn't save your password. Try again.";
 export const passwordSavedRateLimitedMessage =
   'Your password was saved, but we cannot send a verification code right now. Wait a few minutes, then sign in with your new password.';
@@ -528,14 +540,14 @@ export const isPasswordSavedError = (error: unknown): boolean => {
 
 /**
  * Error copy for the new-password screen (reset link or registration continuation): a password that was saved anyway has
- * its own copy; allow-listed ids show the server message; Passflow being unavailable shows core's message; a refused or
- * spent link (any other 4xx, an `error.token.*` id) asks for a new one; any other server or network failure asks to
- * retry. The raw message of anything else is never shown.
+ * its own copy; an app without passwords has its own too; allow-listed ids show the server message; Passflow being
+ * unavailable shows core's message; a refused or spent link (any other 4xx, an `error.token.*` id) asks for a new one;
+ * any other server or network failure asks to retry. The raw message of anything else is never shown.
  */
 export const newPasswordErrorMessage = (error: unknown): string => {
   if (serverErrorIdFrom(error) === passwordSavedSignInAgainErrorId) return passwordSavedSignInAgainMessage;
   if (isPasswordSavedError(error)) return passwordSavedRateLimitedMessage;
-  const serverMessage = serverMessageFor(error);
+  const serverMessage = resetNotOfferedMessageFrom(error) ?? serverMessageFor(error);
   if (serverMessage !== null) return serverMessage;
 
   const serverError = readServerError(error);
