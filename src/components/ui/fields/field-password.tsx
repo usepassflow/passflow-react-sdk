@@ -71,7 +71,7 @@ export const FieldPassword = forwardRef<HTMLInputElement, TFieldPassword>(
 
     const minPasswordLength = passwordPolicy?.min_password_length ?? 0;
     // A minimum of zero asks for nothing beyond the non-empty password every field requires.
-    const restrictMinPasswordLength = (passwordPolicy?.restrict_min_password_length ?? false) && minPasswordLength > 0;
+    const hasMinPasswordLength = minPasswordLength > 0;
     const requireLowerCase = passwordPolicy?.require_lowercase ?? false;
     const requireNumber = passwordPolicy?.require_number ?? false;
     const requireSymbol = passwordPolicy?.require_symbol ?? false;
@@ -125,9 +125,9 @@ export const FieldPassword = forwardRef<HTMLInputElement, TFieldPassword>(
             </Button>
           )}
         </div>
-        {withMessages && passwordPolicy && (restrictMinPasswordLength || requirementsMessage) && (
+        {withMessages && passwordPolicy && (hasMinPasswordLength || requirementsMessage) && (
           <div className='passflow-password-validation'>
-            {restrictMinPasswordLength && (
+            {hasMinPasswordLength && (
               <p className={cn('passflow-password-validation-item', errorStyles(['length']))}>
                 <Icon size='small' id={changeIcon(['length'])} type='general' className={cn(errorStyles(['length']))} />
                 At least {minPasswordLength} characters
