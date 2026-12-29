@@ -22,7 +22,7 @@ const redirects = [
   ['error.email.verification.required', 'Verify your email address first, then sign in.'],
   ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
   ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
-  ['error.api.plan.upgrade_required', "Sign-in to this service is paused. Contact its administrator."],
+  ['error.api.plan.upgrade_required', 'Sign-in to this service is paused. Contact its administrator.'],
   ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
   [
     'error.federated.connection.upstream_refused',
@@ -39,6 +39,14 @@ const redirects = [
   [
     'error.federated.connection.identity_mismatch',
     'You signed in with a different account than expected. Sign in with the right one.',
+  ],
+  [
+    'error.federated.connection.wrong_account',
+    'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
+  ],
+  [
+    'error.federated.email.merge.not.allowed',
+    'You already have an account with this email address. Sign in with your email instead.',
   ],
   ['error.federated.connection.reauthentication_required', "Sign in again with your organization's account."],
   ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],
