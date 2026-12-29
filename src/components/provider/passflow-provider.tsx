@@ -1392,12 +1392,20 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   ...ownConfig
 }) => {
   // The server can send the sign-in of another app to this app's screens. For this page load the provider then works for
-  // that app: its settings, its rules, its request. The server refuses a request that belongs to a different app. The
-  // scopes and the new tenant are what this app asks for itself. The hosted login page names the app of its address.
+  // that app: its settings, its rules, its request. The server refuses a request that belongs to a different app. What
+  // this app set up for its own sign-ins does not apply there. The hosted login page names the app of its address, and a
+  // provider without the prop does not know yet which app is its own.
   const [requestAppId] = useState(() => (ownConfig.hostedSession ? undefined : (readRequestAppId() ?? bootRequestAppId)));
-  const isForOtherApp = requestAppId !== undefined && requestAppId !== ownConfig.appId;
-  const config = isForOtherApp
-    ? { ...ownConfig, appId: requestAppId, scopes: undefined, createTenantForNewUser: undefined }
+  const isForOtherApp = Boolean(ownConfig.appId && requestAppId && requestAppId !== ownConfig.appId);
+  const config: typeof ownConfig = isForOtherApp
+    ? {
+        ...ownConfig,
+        appId: requestAppId,
+        scopes: undefined,
+        createTenantForNewUser: undefined,
+        tokenExchange: undefined,
+        deviceKey: undefined,
+      }
     : ownConfig;
 
   // Read before core is constructed: core adopts `#tfa_token=` and strips it.

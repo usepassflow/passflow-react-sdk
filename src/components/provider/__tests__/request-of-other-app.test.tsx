@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { passflowSettingsFixture } from '../../../../tests/unit/support/passflow-fixtures';
 import { appId, factorAnswer, jwt, type Network, sendAxiosThroughXhr } from './support/federated-harness';
 import {
   address,
@@ -140,6 +141,45 @@ describe('with the request of another app', () => {
     expect(sent('/auth/passwordless/complete')).toHaveLength(1);
     expect(clients()).toEqual([otherApp]);
   });
+});
+
+it("this app's own backend is never asked for the other app", async () => {
+  const bff = `${origin}/bff`;
+  await open(`/signin${request}`, {
+    props: () => ({
+      tokenExchange: {
+        enabled: true,
+        callbackUrl: `${bff}/callback`,
+        statusUrl: `${bff}/status`,
+        refreshUrl: `${bff}/refresh`,
+        logoutUrl: `${bff}/logout`,
+      },
+    }),
+    before: (network) => {
+      for (const path of ['callback', 'status', 'refresh', 'logout'])
+        network.endpoints.set(`/bff/${path}`, { data: { authenticated: true } });
+      network.endpoints.set('/auth/login', { data: { redirect_url: callback } });
+    },
+  });
+  await fill();
+  await userEvent.click(await form());
+  await waitFor(() => expect(page.network.forwards).toEqual([callback]));
+  await wait();
+  expect(page.network.requests.filter(({ path }) => path.startsWith('/bff/'))).toEqual([]);
+});
+
+it('a provider that finds its own app itself keeps what its props ask for', async () => {
+  await open(`/signup?appid=${appId}&parent_challenge_id=parent-1`, {
+    props: () => ({ appId: undefined, createTenantForNewUser: true }),
+    before: (network) => {
+      network.endpoints.set('/settings', { data: { ...passflowSettingsFixture, login_app: { app_id: appId } } });
+      network.endpoints.set('/auth/register', { data: { redirect_url: callback } });
+    },
+  });
+  await fill();
+  await userEvent.click(await screen.findByRole('button', { name: 'Sign Up' }));
+  await waitFor(() => expect(sent('/auth/register')).toHaveLength(1));
+  expect(sent('/auth/register')[0]?.body).toMatchObject({ create_tenant: true });
 });
 
 describe('without a request', () => {
