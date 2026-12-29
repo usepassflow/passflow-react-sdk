@@ -275,7 +275,12 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     ) : null;
   const connectionButtons =
     state.connections?.length && state.onConnection ? (
-      <LoginConnectionButtons connections={state.connections} disabled={controlsDisabled} onStart={state.onConnection} />
+      <LoginConnectionButtons
+        connections={state.connections}
+        nameOnly={hasCredentialActions}
+        disabled={controlsDisabled}
+        onStart={state.onConnection}
+      />
     ) : null;
   const selectedIdentityValue = defaultMethod === 'phone' ? watch('phone') : watch('email_or_username');
   const alternateIdentity = methods.identities.find((method) => method.id !== defaultMethod);

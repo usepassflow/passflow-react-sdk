@@ -180,8 +180,8 @@
   gap: var(--passflow-spacing-4);
 }
 
-/* The social-button text; a long one ends in an ellipsis. */
-.passflow-provider-text.passflow-login-screen-provider-label {
+/* The text of a connection's button; a long one ends in an ellipsis. */
+.passflow-login-screen-provider-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

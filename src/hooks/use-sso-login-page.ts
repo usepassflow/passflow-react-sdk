@@ -1,8 +1,7 @@
-import type { Passflow } from '@passflow/core';
+import { type Passflow, type PassflowSsoLoginPage, SSO_LOGIN_PAGE_NOT_FOUND_ERROR_ID } from '@passflow/core';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PassflowContext } from '@/context';
 import { serverErrorIdFrom, serverMessageFor, ssoLoginPageFailedMessage } from '@/utils/auth-error';
-import { type PassflowSsoLoginPage, SSO_LOGIN_PAGE_NOT_FOUND_ERROR_ID, withSso } from '@/utils/sso-core';
 import { usePassflow } from './use-passflow';
 
 export type SsoLoginPageState =
@@ -36,17 +35,15 @@ export const useSsoLoginPage = (connectionId: string): UseSsoLoginPage => {
     const show = (state: SsoLoginPageState) => {
       if (lastRead.current === current) setAnswer({ ...current, state });
     };
-    withSso(passflow)
-      .ssoLoginPage(connectionId)
-      .then(
-        (page) => show({ kind: 'ready', ...page }),
-        (error) =>
-          show(
-            serverErrorIdFrom(error) === SSO_LOGIN_PAGE_NOT_FOUND_ERROR_ID
-              ? { kind: 'not-found' }
-              : { kind: 'failed', message: serverMessageFor(error) ?? ssoLoginPageFailedMessage },
-          ),
-      );
+    passflow.ssoLoginPage(connectionId).then(
+      (page) => show({ kind: 'ready', ...page }),
+      (error) =>
+        show(
+          serverErrorIdFrom(error) === SSO_LOGIN_PAGE_NOT_FOUND_ERROR_ID
+            ? { kind: 'not-found' }
+            : { kind: 'failed', message: serverMessageFor(error) ?? ssoLoginPageFailedMessage },
+        ),
+    );
   }, [passflow, connectionId]);
 
   useEffect(() => {

@@ -1,7 +1,6 @@
 import { type ErrorPayload, PassflowEvent, type PassflowSubscriber } from '@passflow/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { federatedStartErrorMessage, ssoStartErrorMessage } from '@/utils/auth-error';
-import { SSO_REDIRECT_OPERATION } from '@/utils/sso-core';
 import { usePassflow } from './use-passflow';
 
 export type UseFederatedStartError = {
@@ -40,7 +39,7 @@ export const useFederatedStartError = (): UseFederatedStartError => {
         const failure = payload as ErrorPayload | undefined;
         const operation = failure?.operation;
         if (operation === 'federated.redirect') fail(federatedStartErrorMessage(failure?.originalError));
-        else if (operation === SSO_REDIRECT_OPERATION) fail(ssoStartErrorMessage(failure?.originalError));
+        else if (operation === 'sso.redirect') fail(ssoStartErrorMessage(failure?.originalError));
       },
     };
     passflow.subscribe(subscriber, ERROR_EVENTS);

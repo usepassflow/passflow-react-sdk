@@ -89,7 +89,10 @@ const isServerForm = (form: 'signIn' | 'signUp', { flows }: ResolvedScreens): bo
 /** The address brings something its form has to answer, so the form shows at once. */
 const bringsWork = (search: string): boolean => {
   const query = new URLSearchParams(unescapeAmpersands(search));
-  return parentChallengeIdOf(search) !== undefined || ['challenge_id', 'invite_token', 'error'].some((name) => query.has(name));
+  return (
+    parentChallengeIdOf(search) !== undefined ||
+    ['challenge_id', 'invite_token', 'error', 'connection'].some((name) => query.has(name))
+  );
 };
 
 /** The address, or a hash route in it, has what an emailed link or a sign-in request brings. */

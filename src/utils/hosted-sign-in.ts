@@ -126,6 +126,40 @@ export const rememberReturnPath = (page = window.location.pathname + window.loca
   } catch {}
 };
 
+const ISSUER_TIMEOUT_MS = 5000;
+
+/** The name the server gives itself. Null when it cannot be read in time. */
+export const readIssuer = async (serverUrl: string): Promise<string | null> => {
+  try {
+    const url = new URL(`${serverUrl.replace(/\/+$/, '')}/.well-known/openid-configuration`, window.location.href);
+    const answer = await Promise.race([
+      fetch(url.href, { credentials: 'omit' }).then((response) => (response.ok ? response.json() : null)),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), ISSUER_TIMEOUT_MS)),
+    ]);
+    return typeof answer?.issuer === 'string' ? answer.issuer : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The SSO connection the server opened a page of the app with. The server names itself beside it in `iss`: any other
+ * `connection` is a value of the app's own. `issuer` is what `readIssuer` gave, undefined when it was not asked.
+ */
+export const serverConnection = (query: URLSearchParams, issuer: string | null | undefined): string | null =>
+  issuer && query.get('iss') === issuer ? query.get('connection') : null;
+
+/** The page without that `connection` and its `iss`. Works on the raw query, so every other value keeps its exact encoding. */
+export const withoutConnection = (page: string, issuer: string | null | undefined): string => {
+  const [, path, query = '', hash = ''] = /^([^?#]*)\??([^#]*)(.*)$/s.exec(page) ?? [];
+  if (!serverConnection(new URLSearchParams(query), issuer)) return page;
+  const kept = query.split('&').filter((pair) => {
+    const params = new URLSearchParams(pair);
+    return !params.has('connection') && !params.has('iss');
+  });
+  return `${path}${kept.length > 0 ? `?${kept.join('&')}` : ''}${hash}`;
+};
+
 export const forgetReturnPath = (): void => {
   try {
     sessionStorage.removeItem(returnPathKey);

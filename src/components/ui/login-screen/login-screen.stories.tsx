@@ -22,6 +22,7 @@ import {
   approvalInvalidMessage,
   approvalUnavailableMessage,
   authErrorFrom,
+  authRedirectErrorFrom,
   deviceErrorOfType,
   invitationNotJoinedMessage,
   passwordlessLinkExpiredMessage,
@@ -34,6 +35,7 @@ import {
   authRedirectErrorMessage,
   invitationLinkErrorMessage,
   setupErrorMessage,
+  ssoLoginPageNotFoundMessage,
   twoFactorBackToSignInLabel,
   twoFactorRateLimitedMessage,
   twoFactorRecoverySubtitle,
@@ -2351,12 +2353,20 @@ const connections = [
 const withConnections = (methodsConfig: LoginMethodConfig, overrides: Partial<LoginCredentialsState> = {}) =>
   story(credentials(methodsConfig, { connections: [connection], onConnection: handlers.onConnection, ...overrides }));
 
-/** No social provider: the connection is the only button under the divider. */
+/** No social provider: the connection is the only button under the divider, which says "Or continue with". */
 export const SsoEntry: Story = {
   args: withConnections(methods({ emailPassword: true })),
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Continue with Acme' }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Acme' }));
     await expect(handlers.onConnection).toHaveBeenCalledWith('conn-acme');
+  },
+};
+
+/** Nothing to type and no passkey: with no divider above it, the button says "Continue with". */
+export const SsoEntryNoDivider: Story = {
+  args: withConnections(methods({ providers: [Providers.google] })),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: 'Continue with Acme' })).toBeEnabled();
   },
 };
 
@@ -2382,7 +2392,7 @@ export const SsoEntryPasskeyOnly: Story = {
 export const SsoEntryBusy: Story = {
   args: withConnections(methods({ emailPassword: true, providers: [Providers.google] }), { busy: true }),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Continue with Acme' })).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Acme' })).toBeDisabled();
   },
 };
 
@@ -2400,7 +2410,7 @@ const sso = (overrides: Partial<LoginSsoState> = {}): LoginSsoState => ({
   ...overrides,
 });
 
-/** A company's login page: its name, the app, and one button. */
+/** A company's sign-in page: its name, the app, and one button with the look of "Sign In". */
 export const Sso: Story = {
   args: story(sso(), companyChrome),
   play: async ({ canvasElement }) => {
@@ -2431,7 +2441,17 @@ export const SsoFailed: Story = {
   },
 };
 
-/** The sign-in form of an app that takes SSO only. A name too long for its button ends in an ellipsis. */
+/** A message of several lines is as wide as the button. */
+export const SsoFailedLongMessage: Story = {
+  args: story(sso({ error: authRedirectErrorFrom('error.sso.email.taken') }), companyChrome),
+};
+
+/** A name too long for the one button ends in an ellipsis. */
+export const SsoLongName: Story = {
+  args: story(sso({ connections: connections.slice(2) })),
+};
+
+/** The sign-in form of an app that takes SSO only, with several connections: none stands out. */
 export const SsoSeveral: Story = {
   args: story(sso({ connections })),
 };
@@ -2451,14 +2471,16 @@ export const SsoDarkTheme: Story = {
   globals: { theme: 'Dark' },
 };
 
-// The other states of a company's login page use `status`. While it loads it looks like SessionLoading.
+export const SsoStartingDarkTheme: Story = {
+  args: story(sso({ pendingId: 'conn-acme' }), companyChrome),
+  globals: { theme: 'Dark' },
+};
+
+// The other states of a company's sign-in page use `status`. While it loads it looks like SessionLoading.
 
 /** The address names no company. Nothing to press. */
 export const SsoNotFound: Story = {
-  args: story(
-    { kind: 'status', tone: 'error', message: 'Check the link, or ask your administrator for a new one.' },
-    { title: 'Login page not found' },
-  ),
+  args: story({ kind: 'status', tone: 'error', message: ssoLoginPageNotFoundMessage }, { title: 'Sign-in page not found' }),
 };
 
 /** The sign-in ended on the company's page, with no app to go to. */

@@ -6,7 +6,6 @@ import { hostedLandingUrl, isValidUrl, readParentChallengeIdFromURL } from '@/ut
 import { handOffScopes } from '@/utils/hand-off';
 import { clearInvitationReturn, storeInvitationReturn } from '@/utils/invitation-return';
 import { fullRedirectUrl } from '@/utils/redirect-url';
-import { withSso } from '@/utils/sso-core';
 import { useNavigation } from './use-navigation';
 import { usePassflow } from './use-passflow';
 
@@ -122,7 +121,7 @@ export const useProvider: UseProviderProps = (redirectUrl, createTenant, federat
     const computed = startPayload(start.inviteToken);
     const payload = { ...computed, connection_id: connectionId, redirect_url: start.redirectUrl ?? computed.redirect_url };
     keepInvitation(start.inviteToken, payload.redirect_url);
-    withSso(passflow).ssoWithRedirect(payload, start.options);
+    passflow.ssoWithRedirect(payload, start.options);
   };
 
   return {

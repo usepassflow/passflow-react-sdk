@@ -1,4 +1,4 @@
-import { type FC, type PropsWithChildren, useRef, useSyncExternalStore } from 'react';
+import { type FC, type PropsWithChildren, useEffect, useRef, useSyncExternalStore } from 'react';
 import { ScreensFlow } from '@/components/flow/passflow';
 import { announceUrlChange } from '@/components/flow/passflow/flow-router';
 import { SessionLoadingView } from '@/components/form/hosted-session';
@@ -77,10 +77,15 @@ export const SignInGate: FC<SignInGateProps> = ({
   // The address may be that of a screen which only the server names. The app must not move away from it before.
   const mayBeScreen = hydrated && location !== null && !areScreensKnown && bringsLink(location.search, window.location.hash);
   const isPageOfApp = isAppAddress && !mayBeScreen;
+  const mustReadIssuer =
+    isKnown && landingSettled && !hashTarget && areScreensKnown && !isSignedIn && isPageOfApp && gate.mustReadIssuer();
+  useEffect(() => {
+    if (mustReadIssuer) gate.readIssuer();
+  }, [mustReadIssuer, gate]);
   let decision: GateDecision | undefined;
   if (!gate.isRequired && isPageOfApp && !isEnding) decision = 'app';
   // Any other page of the app does not wait for the server's screens when the user is signed in.
-  else if (isKnown && landingSettled && !hashTarget && (areScreensKnown || (isSignedIn && isPageOfApp))) {
+  else if (isKnown && landingSettled && !hashTarget && !mustReadIssuer && (areScreensKnown || (isSignedIn && isPageOfApp))) {
     decision = decideGate({
       isSignedIn,
       location,
@@ -152,7 +157,7 @@ export const SignInGate: FC<SignInGateProps> = ({
     if (decision === 'app' && !isAppAddress) {
       const askedPage = gate.context.takeAskedPage();
       if (askedPage) move(askedPage);
-    } else if (decision === 'sign-in-and-remember') rememberReturnPath();
+    } else if (decision === 'sign-in-and-remember') gate.remember();
     // A plain visit to the home page: the page stored earlier was asked for on another visit.
     // The same for a public page: the user left the sign-in that would have opened it.
     else if ((decision === 'sign-in' || decision === 'app') && !cameBack) forgetReturnPath();
@@ -161,7 +166,7 @@ export const SignInGate: FC<SignInGateProps> = ({
       rememberReturnPath(flows.invitation.path + location.search);
     }
     if (isSignIn && !isSignInHosted) {
-      move(gate.signInPath, decision === 'sign-in' && gate.cameBack ? errorsOf(location) : undefined);
+      move(gate.signInPath, decision === 'sign-in' && gate.cameBack ? errorsOf(location) : gate.connectionSearch());
     } else if (decision === 'asked-page') move(gate.context.takeAskedPage() ?? gate.home);
     else if (decision === 'invitation' && gate.invitationPath) move(gate.invitationPath, location.search);
   }, [decision, location, gate, cameBack, memory, hashTarget?.pathname]);
@@ -206,7 +211,7 @@ export const SignInGate: FC<SignInGateProps> = ({
             if (asksServer) return gate.askServer(hostedFlow);
             gate.hasStarted.current = true;
             // The button says "Sign in", also after a sign-up.
-            return isAutomatic || isLink ? gate.start(hostedFlow) : gate.signIn();
+            return isAutomatic || isLink ? gate.start(hostedFlow, isAutomatic) : gate.signIn();
           }}
           initial={asksServer || startsNow ? 'starting' : hasEnded || gate.isUnanswered ? 'signed-out' : 'failed'}
         />
@@ -228,7 +233,7 @@ export const SignInGate: FC<SignInGateProps> = ({
       </WindowCover>
     );
   }
-  if (isKnown && !areScreensKnown && !decision) {
+  if (isKnown && (!areScreensKnown || mustReadIssuer) && !decision) {
     return (
       <WindowCover>
         <SessionLoadingView />

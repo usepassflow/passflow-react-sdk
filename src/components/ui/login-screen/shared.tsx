@@ -182,17 +182,20 @@ export const LoginPasskeyButton: FC<{
 );
 
 /**
- * A full-width button in the social-button styling that carries text and no icon, for an SSO connection. The text shows
- * as written, and one too long for the button ends in an ellipsis.
+ * A full-width button that carries text and no icon, for an SSO connection: in the social-button styling, or `primary`
+ * where it is the one way in. The text shows as written, and one too long for the button ends in an ellipsis.
  */
-export const LoginProviderButton: FC<{ label: string; loading?: boolean; disabled?: boolean; onClick: () => void }> = ({
-  label,
-  loading = false,
-  disabled = false,
-  onClick,
-}) => (
-  <Button size='big' variant='provider' type='button' loading={loading} disabled={disabled} onClick={onClick}>
-    <span className='passflow-provider-text passflow-login-screen-provider-label'>{label}</span>
+export const LoginProviderButton: FC<{
+  label: string;
+  variant?: 'provider' | 'primary';
+  loading?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}> = ({ label, variant = 'provider', loading = false, disabled = false, onClick }) => (
+  <Button size='big' variant={variant} type='button' loading={loading} disabled={disabled} onClick={onClick}>
+    <span className={cn('passflow-login-screen-provider-label', { 'passflow-provider-text': variant === 'provider' })}>
+      {label}
+    </span>
   </Button>
 );
 
@@ -201,17 +204,23 @@ export const LoginProviderStack: FC<PropsWithChildren> = ({ children }) => (
   <div className='passflow-login-screen-provider-stack'>{children}</div>
 );
 
-/** One button for each SSO connection, in the order given. `pendingId` is the one being started: it locks them all. */
+/**
+ * One button for each SSO connection, in the order given. `pendingId` is the one being started: it locks them all.
+ * `nameOnly` is for buttons under a line that already says "continue with".
+ */
 export const LoginConnectionButtons: FC<{
   connections: LoginSsoConnection[];
+  variant?: 'provider' | 'primary';
+  nameOnly?: boolean;
   pendingId?: string;
   disabled?: boolean;
   onStart: (id: string) => void;
-}> = ({ connections, pendingId, disabled = false, onStart }) =>
+}> = ({ connections, variant, nameOnly = false, pendingId, disabled = false, onStart }) =>
   connections.map(({ id, name }) => (
     <LoginProviderButton
       key={id}
-      label={`Continue with ${name}`}
+      label={nameOnly ? name : `Continue with ${name}`}
+      variant={variant}
       loading={id === pendingId}
       disabled={disabled || (Boolean(pendingId) && id !== pendingId)}
       onClick={() => onStart(id)}

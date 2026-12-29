@@ -7,7 +7,16 @@ import {
   navigateThrough,
 } from '@/components/flow/passflow/flow-router';
 import type { NavigateFunction, NavigationContextType } from '@/context';
-import { forgetReturnPath, goToHostedSignIn, openHostedPage, rememberReturnPath, takeReturnPath } from '@/utils/hosted-sign-in';
+import {
+  forgetReturnPath,
+  goToHostedSignIn,
+  openHostedPage,
+  readIssuer,
+  rememberReturnPath,
+  serverConnection,
+  takeReturnPath,
+  withoutConnection,
+} from '@/utils/hosted-sign-in';
 import { hasStoredHostedStart } from '@/utils/second-factor';
 import { readParentChallengeIdFromURL } from '@/utils/url-params';
 import { isStep } from './gate-decision';
@@ -34,14 +43,22 @@ export type SignInGateState = {
   firstAddress: FlowLocation | null;
   /** A signed-out user sees nothing of the app. */
   isRequired: boolean;
-  /** Goes to the hosted page of a flow. */
-  start: (flow: HostedPageFlow) => Promise<void>;
+  /** Goes to the hosted page of a flow. By itself, it takes the `connection` of this page's address along. */
+  start: (flow: HostedPageFlow, isAutomatic?: boolean) => Promise<void>;
   /** Asks the server for its shared session before the app's own form. The form shows when that cannot start. */
   askServer: (flow: HostedPageFlow) => Promise<void>;
   /** That start is made, and the browser is on its way. */
   isAskingServer: { current: boolean };
   /** Goes to the sign-in, in the app or hosted, in place of this page. The remembered page stays. */
   signIn: () => Promise<void>;
+  /** Remembers this page of the app, to open after the sign-in. */
+  remember: () => void;
+  /** Whether the server or the app itself put `connection` into this page's address is not known yet. */
+  mustReadIssuer: () => boolean;
+  /** Asks the server for its name, once. The gate is made anew with the answer. */
+  readIssuer: () => void;
+  /** The SSO connection this page loaded with, as the query of the sign-in form, which starts it. */
+  connectionSearch: () => string;
   /** The start that needs no click has run on this page load. It is never cleared. */
   hasStarted: { current: boolean };
   /** This page loaded while an earlier start had no answer: a server may drop it, and starting again would loop. */
@@ -201,6 +218,8 @@ export const useSignInGate = ({
   }, [isOn, isRequired, history, address, href, flows.signIn.path]);
 
   const [hadStart] = useState(hasStoredHostedStart);
+  const [issuer, setIssuer] = useState<string | null>();
+  const isReadingIssuer = useRef(false);
   const [searched] = useState(() => new URLSearchParams(address?.search));
   // An app may write its list inline: only a change of an address or of who answers it makes another gate.
   const screensKey = JSON.stringify([
@@ -226,7 +245,7 @@ export const useSignInGate = ({
     const isInApp = target.origin === origin && !(screen && isStep(screen, target.searchParams));
     const home = isInApp ? target.pathname + target.search + target.hash : '/';
     const homeAddress = target.href;
-    const start = async (flow: HostedPageFlow) => {
+    const start = async (flow: HostedPageFlow, isAutomatic = false) => {
       const isOnScreen = matchAddress(history.read().pathname, screens) !== null;
       // A new start would drop a request that is open already: the hosted page gets that one. An ordinary page of the app
       // has none, whatever its query says.
@@ -237,6 +256,7 @@ export const useSignInGate = ({
         ...(flow === 'signUp' && { prompt: 'create' as const }),
         // The user is asked for the credentials again.
         ...(memory.current.asksAgain && { maxAge: 0 }),
+        ...(isAutomatic && flow === 'signIn' && connectionQuery()),
       };
       return goToHostedSignIn(passflow, options, isOnScreen);
     };
@@ -244,6 +264,13 @@ export const useSignInGate = ({
     const cameBack = landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, ''));
     /** What the refused return this page still stands on says. */
     const refusal = () => (cameBack && address && history.read() === address ? errorsOf(address) : '');
+    // On the sign-in's own address `connection` alone is enough.
+    const isAtSignIn = address !== null && matchAddress(address.pathname, screens)?.screen === 'signin';
+    const connection = isAtSignIn ? searched.get('connection') : serverConnection(searched, issuer);
+    // Only while the first address stands, so it starts once. Not on a return, which would loop, not after a sign-out,
+    // which would sign the user straight back in, and not when a signed-in user has to sign in again.
+    const canCarry = () => !cameBack && !memory.current.hasSignedOut && !memory.current.asksAgain && history.read() === address;
+    const connectionQuery = () => (connection && canCarry() ? { connection } : undefined);
     const rememberPage = () => {
       if (isAppPage(history.read().pathname, screens) && !refusal()) rememberReturnPath();
     };
@@ -283,6 +310,23 @@ export const useSignInGate = ({
         navigate({ to: signInPath, replace: true });
         isOwnMove.current = false;
       },
+      remember: () => {
+        const { pathname, search, hash } = window.location;
+        rememberReturnPath(withoutConnection(pathname + search + hash, issuer));
+      },
+      mustReadIssuer: () =>
+        isRequired &&
+        issuer === undefined &&
+        Boolean(searched.get('connection') && searched.get('iss')) &&
+        address !== null &&
+        isAppPage(address.pathname, screens) &&
+        canCarry(),
+      readIssuer: () => {
+        if (isReadingIssuer.current) return;
+        isReadingIssuer.current = true;
+        void readIssuer(passflow.url).then(setIssuer);
+      },
+      connectionSearch: () => new URLSearchParams(connectionQuery()).toString(),
       hasStarted,
       isUnanswered: hadStart && !cameBack,
       firstAddress: address,
@@ -317,5 +361,18 @@ export const useSignInGate = ({
           : undefined,
       },
     };
-  }, [isOn, isRequired, screensKey, passflow, history, address, landed, hadStart, searched, redirectUrl, relyingPartyId]);
+  }, [
+    isOn,
+    isRequired,
+    screensKey,
+    passflow,
+    history,
+    address,
+    landed,
+    hadStart,
+    searched,
+    issuer,
+    redirectUrl,
+    relyingPartyId,
+  ]);
 };

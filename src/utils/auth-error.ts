@@ -10,9 +10,10 @@ import {
   SERVICE_UNAVAILABLE_ERROR_ID,
   SERVICE_UNAVAILABLE_MESSAGE,
   SIGN_IN_REFUSED_ERROR_ID,
+  SSO_CONNECTION_REQUIRED_ERROR_ID,
+  SSO_EMAIL_TAKEN_ERROR_ID,
 } from '@passflow/core';
 import type { AuthFlow, AuthOperation, AuthUiError } from '@/types';
-import { SSO_CONNECTION_REQUIRED_ERROR_ID, SSO_EMAIL_TAKEN_ERROR_ID } from './sso-core';
 
 const AUTH_ERROR_COPY: Record<AuthFlow, Record<AuthOperation, AuthUiError>> = {
   'sign-in': {
@@ -743,8 +744,8 @@ export const ssoStartErrorMessage = (error: unknown): string =>
   antiBotErrorMessageFrom(error) ?? serverMessageFor(error) ?? federatedStartFailedMessage;
 
 /** For an app that has only companies' own connections and no other way to sign in. */
-export const companyLoginAddressMessage = "Sign in at your company's login address.";
+export const companyLoginAddressMessage = "Sign in at your company's sign-in address.";
 
 export const ssoLoginPageNotFoundMessage =
-  'This sign-in page is not available. Check the link, or ask your administrator for a new one.';
+  'This sign-in page was not found. Check the link, or ask your administrator for a new one.';
 export const ssoLoginPageFailedMessage = "We couldn't load this page. Try again.";

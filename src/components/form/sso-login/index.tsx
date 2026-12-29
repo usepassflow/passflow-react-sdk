@@ -54,7 +54,7 @@ const SsoLoginScreen: FC<SsoLoginProps> = ({ connectionId, twoFactorVerifyPath }
         };
       case 'not-found':
         return {
-          chrome: { title: 'Login page not found' },
+          chrome: { title: 'Sign-in page not found' },
           state: { kind: 'status', tone: 'error', message: ssoLoginPageNotFoundMessage, testId: 'sso-login-not-found' },
         };
       case 'failed':

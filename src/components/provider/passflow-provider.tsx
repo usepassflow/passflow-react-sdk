@@ -84,7 +84,6 @@ import {
   urlCarriesOwnReturn,
   urlCarriesTwoFactorToken,
 } from '@/utils/second-factor';
-import { SSO_REDIRECT_OPERATION } from '@/utils/sso-core';
 import { readParentChallengeIdFromURL, urlWithoutParentChallenge } from '@/utils/url-params';
 import '@/styles/index.css';
 
@@ -1004,7 +1003,7 @@ const FIRST_FACTOR_OPERATIONS: ReadonlySet<ErrorPayload['operation']> = new Set<
   'federated.popup',
   'federated.redirect',
   'federated.native',
-  SSO_REDIRECT_OPERATION,
+  'sso.redirect',
   'invitation.join',
   'password-reset.complete',
 ]);

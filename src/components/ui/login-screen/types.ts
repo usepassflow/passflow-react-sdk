@@ -175,13 +175,13 @@ export type LoginEmailCodeState = {
   onSubmit: (code: string) => void;
 };
 
-/** One SSO connection. Its button reads "Continue with <name>". */
+/** One SSO connection. Its button reads "Continue with <name>", or the name alone under "Or continue with". */
 export type LoginSsoConnection = {
   id: string;
   name: string;
 };
 
-/** SSO is the only way to sign in: one button for each connection, in the order given. */
+/** SSO is the only way to sign in: one button for each connection, in the order given. A single one is a primary button. */
 export type LoginSsoState = {
   kind: 'sso';
   connections: LoginSsoConnection[];

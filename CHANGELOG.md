@@ -2,6 +2,33 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.73.0] - 2026-12-29
+
+Needs `@passflow/core` 0.61.0 or later and a server with the `/auth/sso` routes. With an older server the forms show nothing about SSO. The README has a new section, "Single sign-on (SSO)".
+
+### Added
+
+- **A company has its own sign-in page on the hosted login**, at `<prefix>/sso/<connection id>?appid=<app id>`. It shows the company's name and one button. When the sign-in is finished, the server opens the app.
+- **`connection=<connection id>` in an address of your app starts that sign-in**, once, and not after a sign-out in the open page. The sign-in form's own address needs nothing else. Any other page that needs a sign-in needs the server's `iss` beside it, which the provider compares with the server's discovery document. For an app whose sign-in is on the hosted page, it goes along with the request to the server.
+- **`useProvider` returns `ssoWithRedirect`**, which starts one connection.
+- **Texts for more refused sign-ins:** an app that takes only SSO, an email address whose account is not connected to the company's sign-in, and an SSO sign-in that was not finished.
+
+### Changed
+
+- **The sign-in form has a button with the name of each SSO connection of the app**, in place of "Sign In with SSO" and its email step. It reads them from `sso` in the app's settings.
+- **An app that takes only SSO shows only those buttons.** Its sign-up and forgot-password screens open the sign-in form.
+- **An app that has only companies' own connections shows its other ways to sign in.** With no other way, a text says to sign in at the company's own address.
+- **`LoginScreen`:** the `sso` state takes `connections`, `pendingId` and `onStart`. The credentials state takes `connections` and `onConnection`.
+
+### Removed
+
+There is no alias for any of these.
+
+- **The lookup of SSO connections by email**, and with it core's enterprise calls, such as `enterpriseResolve`, and `connections` at the top level of the app's settings.
+- **The error ids `error.federated.connection.*`.** The server sends `error.sso.*`, such as `error.sso.unavailable`.
+- **`conn_<connection id>` as a provider, and the `loginHint` argument**, in `federatedWithRedirect` and `federatedWithPopup`. Use `ssoWithRedirect`.
+- **In `LoginScreen`:** `onSso`, `ssoLabel` and the `sso` steps `email` and `picker`, with the types `LoginSsoEmailState` and `LoginSsoPickerState`.
+
 ## [0.72.0] - 2026-12-29
 
 Needs `@passflow/core` 0.60.0 or later, as 0.71.2 does. The new screens setting needs a server that sends `screens` in `GET /app/settings`. With an older server the sign-in screens stay where they were: a flow your code lists is in your app, every other flow is on the hosted page.
