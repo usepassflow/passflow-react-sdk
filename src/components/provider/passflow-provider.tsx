@@ -84,7 +84,7 @@ import {
   urlCarriesOwnReturn,
   urlCarriesTwoFactorToken,
 } from '@/utils/second-factor';
-import { readParentChallengeIdFromURL, urlWithoutParentChallenge } from '@/utils/url-params';
+import { readParentChallengeIdFromURL, requestAppIdOf, urlWithoutParentChallenge } from '@/utils/url-params';
 import '@/styles/index.css';
 
 export { readParentChallengeIdFromURL };
@@ -349,6 +349,8 @@ export const ENROLLMENT_CONFIRM_PATTERN = /\/auth\/2fa\/setup\/confirm\b/;
 // first-party login (tokens in the response, no redirect_url) because
 // the whole OIDC layer keyed off a single mount-time read.
 const bootParentChallengeId = readParentChallengeIdFromURL();
+const readRequestAppId = () => (typeof window === 'undefined' ? undefined : requestAppIdOf(window.location.search));
+const bootRequestAppId = readRequestAppId();
 
 /**
  * The RFC 8628 device verification page (`/oidc/device`, under any prefix) is the ONE auth surface
@@ -1387,8 +1389,17 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // interception policy, not client-wide configuration, and §13.5 keeps them
   // off `PassflowConfig` — which is what `config` is spread into below.
   // `googleNative` is too: core knows only `federatedSignInMode`. The props of the screens and the look are the provider's own.
-  ...config
+  ...ownConfig
 }) => {
+  // The server can send the sign-in of another app to this app's screens. For this page load the provider then works for
+  // that app: its settings, its rules, its request. The server refuses a request that belongs to a different app. The
+  // scopes and the new tenant are what this app asks for itself. The hosted login page names the app of its address.
+  const [requestAppId] = useState(() => (ownConfig.hostedSession ? undefined : (readRequestAppId() ?? bootRequestAppId)));
+  const isForOtherApp = requestAppId !== undefined && requestAppId !== ownConfig.appId;
+  const config = isForOtherApp
+    ? { ...ownConfig, appId: requestAppId, scopes: undefined, createTenantForNewUser: undefined }
+    : ownConfig;
+
   // Read before core is constructed: core adopts `#tfa_token=` and strips it.
   const [appIdFromToken] = useState(() => (config.appId ? undefined : twoFactorTokenAppId(config.url)));
 

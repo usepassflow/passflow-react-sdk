@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.72.5] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.72.4.
+
+### Fixed
+
+- **Your sign-in page can sign people in to a third-party app.** The server opens it with that app in `appid` (`app_id` in an emailed link) and the request in `parent_challenge_id`. The provider then works for that app until the next page load: its settings, look and sign-in rules, and the way back to it. Before, it sent your own app's ID and the server refused the sign-in. An `appid` without `parent_challenge_id` changes nothing. You need no new code for this.
+
 ## [0.72.4] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.72.3.

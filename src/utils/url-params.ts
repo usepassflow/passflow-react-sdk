@@ -35,6 +35,16 @@ export const parentChallengeIdOf = (search: string): string | undefined => {
   return value || undefined;
 };
 
+/**
+ * The app a sign-in request in the query belongs to: `appid`, or `app_id` in an emailed link. Undefined without a request:
+ * an address alone does not choose the app.
+ */
+export const requestAppIdOf = (search: string): string | undefined => {
+  if (!parentChallengeIdOf(search)) return undefined;
+  const lower = new URLSearchParams(Array.from(new URLSearchParams(search), ([key, value]) => [key.toLowerCase(), value]));
+  return lower.get('appid') || lower.get('app_id') || undefined;
+};
+
 const isParentChallengePair = (pair: string): boolean =>
   Array.from(new URLSearchParams(pair).keys())[0]?.toLowerCase() === 'parent_challenge_id';
 
