@@ -51,7 +51,7 @@ import { cleanPageAddress, flowAddress, signInAddress } from '@/utils/flow-exit'
 import { plainReturnEnd } from '@/utils/invitation-return';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import { hostedLink, linkAddress, serverScreensOf } from '@/utils/server-screens';
-import { isEmailedLink } from '@/utils/url-params';
+import { isEmailedLink, readParentChallengeIdFromURL } from '@/utils/url-params';
 import { isValidUrl } from '@/utils/validate-url';
 import { flowOf, matchAddress, type ResolvedScreens } from '../../provider/resolve-screens';
 import type { PassflowScreenProps } from '../../provider/screens';
@@ -340,8 +340,14 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   // On the hosted login page the page's own target is judged once: nothing inside the page brings another one.
   const context = useContext(PassflowContext);
   const hosted = context?.hosted;
-  // The links of the hosted login page open the app's own screens. Every other move there stays on the hosted page.
-  const server = hosted && serverScreensOf(context?.state.appSettings);
+  const placeNow = () => ({ href: window.location.href, mount: prefix, signInPath: paths.signin });
+  // The app's screens know nothing of a sign-in that ends on a page of the hosted login itself, with no request open.
+  const endsHere = () =>
+    !readParentChallengeIdFromURL() &&
+    judgeTarget(new URLSearchParams(location.search).get('redirectto'), placeNow()).kind === 'valid';
+  // Else the links of the hosted login page open the app's own screens. Every other move there stays on the hosted page.
+  const appScreens = hosted && serverScreensOf(context?.state.appSettings);
+  const server = appScreens && !endsHere() ? appScreens : undefined;
   const appId = context?.passflow.appId;
   const links: FlowLinks = {
     signin: hostedLink(server, 'signIn', paths.signin, appId) ?? paths.signin,
@@ -350,7 +356,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   };
   const [hostedFlow] = useState<HostedFlow | undefined>(() => {
     if (!hosted?.pageSession) return undefined;
-    const place = { href: window.location.href, mount: prefix, signInPath: paths.signin };
+    const place = placeNow();
     const target = new URLSearchParams(location.search).get('redirectto') || redirectUrl;
     return { target: judgeTarget(target, place), place };
   });

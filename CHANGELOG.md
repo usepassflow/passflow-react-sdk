@@ -9,15 +9,16 @@ Needs `@passflow/core` 0.60.0 or later, as 0.71.2 does. The new screens setting 
 ### Added
 
 - **The app's settings on the server say where its sign-in screens are.** `<PassflowProvider url appId>` is enough: each flow opens in your app at the address set on the server, or on the hosted page. The `screens` prop still overrides it, flow by flow. With `signInRequired={false}` a list in your code is the whole list. Pass `screens={{}}` to take the server's setting. A flow with neither a path nor a hosted page says that the service is not set up correctly, and the console names the flow.
-- **A sign-in in your app can share the server's session.** When the server has the sign-in on the page that opens, the provider goes through `/oidc/authorize` before it shows the form. A user who is signed in at another app of the same server gets in with no form. Cookie apps, apps with a client secret and pages without https show the form at once.
+- **A sign-in in your app can share the server's session.** When the server has the sign-in on the page that opens, the provider goes through `/oidc/authorize` before it shows the form. When the server has a session, it answers at once and no form shows. Cookie apps, apps with a client secret and pages without https show the form at once.
 - **An emailed sign-in link can open the sign-in's own address.**
-- **The hosted login page links to your app's own sign-in, sign-up and forgotten password** when the server has them in your app.
+- **The hosted login page links to your app's own sign-in, sign-up and forgotten password** when the server has them in your app, except when the sign-in ends on a page of the hosted login itself, such as `/web/push-enrolment`.
 
 ### Changed
 
 - **A signed-out user sees "Checking your session" until the app's settings are there**, with an older server too. Before, "Taking you to sign-in" or the form's heading showed at once. When the server has not answered after 10 seconds, the page says "We could not sign you in", with a button that loads it again. Before, it waited without end.
 - **For an app that already passes `passflowScreens` and leaves `signInRequired` on, once an admin sets screens on the server:** a component listed without a `route` opens at the server's address for that flow. The sign-in goes through `/oidc/authorize`, so the full address of `redirectUrl` must be one of the app's redirect URLs, also for an app with passwords only. Without `redirectUrl`, a sign-in ends on `base_url` with a slash when that is on the app's origin.
-- **After a sign-out, the next sign-in in that tab asks for the credentials again.** This holds for every app and for every sign-in the SDK starts. From the sign-out to that sign-in, the tab keeps the key `passflow_signed_out_<app id>` in `sessionStorage`.
+- **After a sign-out, the next sign-in in that tab asks for the credentials again.** This holds for a sign-in that the provider, `LoginButton` or `startHostedSignIn` starts, unless you pass `maxAge`.
+- **New `sessionStorage` key:** `passflow_signed_out_<app id>`, from a sign-out to the next sign-in in that tab.
 - **The provider sends one `GET /app/settings` for each page load**, also for a signed-in user. The pages of your app do not wait for it when the user is signed in or needs no sign-in, except at an address with `token`, `invite_token`, `challenge_id` or `parent_challenge_id`. With `signInRequired={false}` the provider itself sends none, but for two cases: `screens={{}}`, and with a list a page that opens at such an address. The request stores a device ID in the browser's local storage.
 - **`useAuth().logout()` and `useLogout().fetch()` do not settle while the page leaves for the server's sign-out.** Choose where the browser lands with `postLogoutRedirectUri`. When the page stays, they answer at once.
 
