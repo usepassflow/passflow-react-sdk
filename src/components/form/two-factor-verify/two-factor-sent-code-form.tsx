@@ -122,6 +122,8 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
   const submit = async (value: string) => {
     const result = await verify(value, trustDevice);
     if (result) onSuccess?.();
+    // A key typed over a full code would send it again, so a refused code leaves the boxes.
+    else setCode('');
   };
 
   const handleCodeChange = (value: string) => {

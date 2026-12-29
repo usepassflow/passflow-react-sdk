@@ -140,16 +140,17 @@ const typeWrongCode = async (page: Page, method = 'totp') => {
 };
 
 for (const method of ['totp', 'email_otp', 'sms_otp']) {
-  test(`after a wrong ${method} code the user types on in the field, and the first edit clears the error`, async ({ page }) => {
+  test(`after a wrong ${method} code the user types on in the empty field, and the first digit clears the error`, async ({ page }) => {
     await typeWrongCode(page, method);
     const error = page.locator(`[id="${await codeField(page).getAttribute('aria-describedby')}"]`);
     await expect(error).toBeVisible();
 
     // The keyboard, not the field: `press` on the field would focus it itself and move the caret to the start.
     await expect(codeField(page)).toBeFocused();
-    await page.keyboard.press('Backspace');
+    await expect(codeField(page)).toHaveValue('');
+    await page.keyboard.press('6');
 
-    await expect(codeField(page)).toHaveValue('12345');
+    await expect(codeField(page)).toHaveValue('6');
     await expect(codeField(page)).not.toHaveAttribute('aria-invalid');
     await expect(error).toHaveCount(0);
   });

@@ -17,7 +17,6 @@ export const passwordValidation = (passwordPolicy: PassflowPasswordPolicySetting
 
         if (passwordPolicy) {
           const {
-            restrict_min_password_length: restrictMinPasswordLength,
             min_password_length: minPasswordLength,
             require_lowercase: requireLowerCase,
             require_number: requireNumber,
@@ -25,9 +24,9 @@ export const passwordValidation = (passwordPolicy: PassflowPasswordPolicySetting
             require_uppercase: requireUpperCase,
           } = passwordPolicy;
 
-          // An unrestricted minimum leaves only the non-empty check, which `.required()` already makes.
+          // A minimum of zero leaves only the non-empty check, which `.required()` already makes.
           // Counted in characters, as the server counts them: an emoji is one, not two UTF-16 units.
-          if (restrictMinPasswordLength && [...(value ?? '')].length < minPasswordLength) errors.push('length');
+          if ([...(value ?? '')].length < minPasswordLength) errors.push('length');
           // Any script's capitals and small letters, as the server checks them.
           if (requireUpperCase && !/\p{Lu}/u.test(value)) errors.push('uppercase');
           if (requireLowerCase && !/\p{Ll}/u.test(value)) errors.push('lowercase');
