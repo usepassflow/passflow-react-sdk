@@ -85,6 +85,7 @@ describe('classifyDeviceError — server reasons', () => {
       ['denied', 'code_declined'],
       ['too_many_attempts', 'too_many_attempts'],
       ['mode_disabled', 'mode_disabled'],
+      ['error.request.challenge.unsupported.by.app', 'mode_disabled'],
       ['bad_credentials', 'bad_credentials'],
       ['blocked', 'account_blocked'],
       ['passkey_failed', 'passkey_failed'],

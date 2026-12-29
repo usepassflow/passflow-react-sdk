@@ -71,6 +71,31 @@ describe('useDeviceVerify', () => {
     expect(post(2)).toMatchObject({ url: '/oidc/device/approve', body: { approval_ticket: 'ticket' } });
   });
 
+  it.each(['consent', 'full_login'] as const)('refuses a %s code when the info lists no way to sign in', async (mode) => {
+    fetchMock.mockResolvedValueOnce(reply({ ...info(mode), methods: { password: false, passkey: false } }));
+    const { result } = renderHook(() => useDeviceVerify());
+    await waitFor(() => expect(result.current.status).not.toBe('loading'));
+
+    expect(result.current.status).toBe('refused');
+  });
+
+  it.each(['password', 'passkey'] as const)('stops when the server refuses the %s as turned off', async (method) => {
+    vi.stubGlobal('PublicKeyCredential', class {});
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = await mountReady('full_login');
+    const reason = 'error.request.challenge.unsupported.by.app';
+    fetchMock.mockResolvedValueOnce(reply({ error: 'access_denied', reason }, 401));
+
+    await act(() =>
+      method === 'passkey'
+        ? result.current.signInWithPasskey()
+        : result.current.signInWithPassword('jack@example.com', 'secret'),
+    );
+
+    expect(result.current.status).toBe('refused');
+    expect(result.current.error?.type).toBe('mode_disabled');
+  });
+
   it('stops a consent tap at the second factor, then approves with the ticket that answers', async () => {
     const { result } = await mountReady('consent');
     fetchMock.mockResolvedValueOnce(owesSecondFactor);

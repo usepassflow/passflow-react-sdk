@@ -107,7 +107,7 @@ export type DeviceVerifyStatus =
   | 'signed_in'
   /** Approved. The terminal has its tokens. */
   | 'done'
-  /** The mode is switched off. Terminal, and nothing approvable is rendered. */
+  /** The mode, or every sign-in method, is switched off. Terminal, and nothing approvable is rendered. */
   | 'refused'
   /** Terminal failure — bad/expired code, dead app. */
   | 'failed';
@@ -455,7 +455,8 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
       }
       resetFor(data);
       setInfo(data);
-      setStatus('ready');
+      // With no method listed there is no way to sign in here. Nobody is signed in yet: a new code drops the ticket.
+      setStatus(data.methods.password || data.methods.passkey ? 'ready' : 'refused');
     } catch (err) {
       const classified = classifyDeviceError(err);
       if (classified.detail) {

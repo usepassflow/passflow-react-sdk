@@ -4,7 +4,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ## [0.72.0] - 2026-12-29
 
-Needs `@passflow/core` 0.60.0 or later, as 0.71.4 does. The new screens setting needs a server that sends `screens` in `GET /app/settings`. With an older server the sign-in screens stay where they were: a flow your code lists is in your app, every other flow is on the hosted page.
+Needs `@passflow/core` 0.60.0 or later, as 0.71.5 does. The new screens setting needs a server that sends `screens` in `GET /app/settings`. With an older server the sign-in screens stay where they were: a flow your code lists is in your app, every other flow is on the hosted page.
 
 ### Added
 
@@ -26,6 +26,14 @@ Needs `@passflow/core` 0.60.0 or later, as 0.71.4 does. The new screens setting 
 
 - **An open sign-in goes along on a move from your app to a hosted page**, with an older server too. Before, the hosted page started a new sign-in and the open one was lost.
 - **The browser's Back to the form of a finished sign-in opens the app** for a signed-in user. Before, the page said "Sign-in not completed".
+
+## [0.71.5] - 2026-12-29
+
+Needs the same `@passflow/core` as 0.71.4. The first text shows when the server refuses the sign-in method.
+
+### Fixed
+
+- **The device page says when a sign-in method is turned off.** When the server refuses a password or a passkey because the app does not use it, the page says that the method is turned off. Before, it said that something went wrong. When the app uses neither, the page says so at once. Before, it showed the code with no way to go on.
 
 ## [0.71.4] - 2026-12-29
 
