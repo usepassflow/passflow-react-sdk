@@ -2,6 +2,26 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.73.0-rc.2] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.73.0-rc.1. The login by company email needs a server with `POST /auth/sso/company-login`. With an older server the forms do not offer it.
+
+### Added
+
+- **The sign-in and sign-up forms offer the login of a person's company for their email address.** This is for an app with SSO on, when a company owns the email domain on the server. "Log in through your company" shows after an email address with no password, after an error of a password, before a code or a link is sent, and with a refused sign-up. The other ways to sign in stay. An address that must use its company's login opens it at once.
+- **A social sign-in the server refuses for such an address** comes back to the sign-in form with `error.company.login_required`. The form shows the reason and the same button, and finishes no sign-in with a session the browser still has.
+- **`ssoWithRedirect` takes `loginHint`**, the email address the provider can fill in.
+- **Texts of their own for `error.sso.already_connected` and `error.sso.start_failed`** after a redirect.
+
+### Changed
+
+- **In an app with SSO on, a code or a link for a company's address needs a second press.** The first one shows the company's login.
+- **`LoginScreen`:** the credentials state takes `companyLogin` and `onEmail`.
+
+### Fixed
+
+- **An app with SSO and no login method of its own shows no sign-up link.** Its sign-up and forgot-password addresses open the sign-in form. Before, they showed forms that the server refused.
+
 ## [0.73.0-rc.1] - 2026-12-30
 
 Needs `@passflow/core` 0.61.0-rc.2 and a server with the `/auth/sso` routes. With an older server the forms show nothing about SSO. The README has a new section, "Single sign-on (SSO)".
