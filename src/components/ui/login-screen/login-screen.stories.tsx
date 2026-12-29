@@ -614,6 +614,15 @@ export const ServerError: Story = {
   ),
 };
 
+/** The server cannot read the address: the field is marked until the next edit. */
+export const RefusedAddress: Story = {
+  args: story(
+    credentials(methods({ emailPassword: true }), {
+      error: { message: 'Invalid email', scope: 'identity' },
+    }),
+  ),
+};
+
 /** A redirect came back with an error: its message stands on the form, and the form stays usable. */
 export const UrlErrorOnForm: Story = {
   args: story(

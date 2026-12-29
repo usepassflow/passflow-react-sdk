@@ -191,7 +191,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   /** The errors about the value typed before go away with it. */
   const handleIdentityEdit = () => {
     setIdentityRefused(false);
-    if (state.error?.signInInstead || state.companyLogin) state.onReset?.();
+    if (state.error?.signInInstead || errorScope === 'identity' || state.companyLogin) state.onReset?.();
   };
 
   const handleReset = () => {

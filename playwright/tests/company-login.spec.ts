@@ -434,6 +434,9 @@ for (const place of places) {
         await waitForRequestsSoFar(page, api);
         expect([server.codes, server.logins, server.starts]).toEqual([[], [], []]);
 
+        await emailField(page).fill(email);
+        await expect(emailField(page)).toHaveAttribute('aria-invalid', 'false');
+        await expect(text(page, 'Invalid email')).toHaveCount(0);
         await askForCode(page);
         await expectCodeSent(page, server);
         expect(askedFor(server)).toEqual([{ email: 'mailbox@example.co' }, { email }]);
