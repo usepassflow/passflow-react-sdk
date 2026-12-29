@@ -514,6 +514,12 @@ export const resetLinkInvalidMessage = 'This link is invalid or has expired. Req
 const resetNotOfferedMessage = "This service doesn't use passwords. Sign in another way.";
 export const resetNotOfferedMessageFrom = (error: unknown): string | null =>
   serverErrorIdFrom(error) === 'error.request.challenge.unsupported.by.app' ? resetNotOfferedMessage : null;
+/**
+ * On the new-password screen the server sends this error only for the link that continues a sign-up. The person may or
+ * may not have an invitation, and the page cannot tell.
+ */
+export const continuationInvitationMessage =
+  'You need an invitation to create an account here. If you have one, open it again in 15 minutes.';
 export const newPasswordUnavailableMessage = "We couldn't save your password. Try again.";
 export const passwordSavedRateLimitedMessage =
   'Your password was saved, but we cannot send a verification code right now. Wait a few minutes, then sign in with your new password.';
@@ -541,13 +547,15 @@ export const isPasswordSavedError = (error: unknown): boolean => {
 
 /**
  * Error copy for the new-password screen (reset link or registration continuation): a password that was saved anyway has
- * its own copy; an app without passwords has its own too; allow-listed ids show the server message; Passflow being
- * unavailable shows core's message; a refused or spent link (any other 4xx, an `error.token.*` id) asks for a new one;
- * any other server or network failure asks to retry. The raw message of anything else is never shown.
+ * its own copy; an app without passwords has its own too, and so has an app that takes invited people only; allow-listed
+ * ids show the server message; Passflow being unavailable shows core's message; a refused or spent link (any other 4xx,
+ * an `error.token.*` id) asks for a new one; any other server or network failure asks to retry. The raw message of
+ * anything else is never shown.
  */
 export const newPasswordErrorMessage = (error: unknown): string => {
   if (serverErrorIdFrom(error) === passwordSavedSignInAgainErrorId) return passwordSavedSignInAgainMessage;
   if (isPasswordSavedError(error)) return passwordSavedRateLimitedMessage;
+  if (serverErrorIdFrom(error) === invitationOnlyErrorId) return continuationInvitationMessage;
   const serverMessage = resetNotOfferedMessageFrom(error) ?? serverMessageFor(error);
   if (serverMessage !== null) return serverMessage;
 

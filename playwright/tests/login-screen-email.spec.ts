@@ -32,6 +32,7 @@ const states = [
   ['NewPasswordError', 'new-password-error'],
   ['NewPasswordSaving', 'new-password-saving'],
   ['CreateAccountPassword', 'create-account-password'],
+  ['CreateAccountPasswordInvitationOnly', 'create-account-password-invitation-only'],
 ] as const;
 
 for (const [name, id] of states) {
@@ -105,6 +106,12 @@ for (const [name, id] of states) {
         await expect(page.getByRole('button', { name: 'Save new password' })).toBeDisabled();
       } else if (id === 'new-password-error') {
         await expect(page.getByRole('alert')).toHaveText('This reset link has expired. Ask for a new one.');
+        await expect(password).toBeEnabled();
+      } else if (id === 'create-account-password-invitation-only') {
+        await expect(page.getByRole('heading', { name: 'Create your password' })).toBeVisible();
+        await expect(page.getByRole('alert')).toHaveText(
+          'You need an invitation to create an account here. If you have one, open it again in 15 minutes.',
+        );
         await expect(password).toBeEnabled();
       } else if (id === 'create-account-password') {
         await expect(page.getByRole('heading', { name: 'Create your password' })).toBeVisible();

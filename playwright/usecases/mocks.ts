@@ -27,7 +27,8 @@ export type Derived = Partial<
     | 'attack_protection'
     | 'public_client'
     | 'login_app_theme'
-    | 'token_delivery',
+    | 'token_delivery'
+    | 'registration_requires_proven_email',
     unknown
   >
 >;

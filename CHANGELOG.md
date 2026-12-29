@@ -30,6 +30,16 @@ There is no alias for any of these.
 - **`conn_<connection id>` as a provider, and the `loginHint` argument**, in `federatedWithRedirect` and `federatedWithPopup`. Use `ssoWithRedirect`.
 - **In `LoginScreen`:** `onSso`, `ssoLabel` and the `sso` steps `email` and `picker`, with the types `LoginSsoEmailState` and `LoginSsoPickerState`.
 
+## [0.72.3] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.72.2. The email field needs a server that sends `registration_requires_proven_email` in `GET /app/settings`. With an older server the sign-up form stays as it was.
+
+### Fixed
+
+- **A passkey sign-up asks for an email address when the app needs a verified one.** This is for an app that requires a verified email or allows only some email domains. Before, the form had no email field and the server refused the sign-up. With an invitation the field may stay empty.
+- **The emailed "Create your password" page says when an app takes invited people only.** The text is "You need an invitation to create an account here. If you have one, open it again in 15 minutes." Before, the page asked for a new link, which was refused too.
+- **After a wrong one-time code, the code boxes are empty.** They stayed full, so each key of the next code sent another attempt, and typing the right code could lock the person out. This holds for the authenticator code, the emailed and texted codes, the passwordless code and the code before new recovery codes.
+
 ## [0.72.2] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.72.1.

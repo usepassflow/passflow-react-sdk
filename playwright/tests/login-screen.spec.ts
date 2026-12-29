@@ -289,6 +289,46 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toBeEnabled();
   });
 
+  test('a passkey sign-up shows an email field only when the app needs one', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--passkey-only');
+    await expect(page.getByRole('button', { name: 'Sign In with a Passkey' })).toBeVisible();
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+
+    for (const [story, required] of [
+      ['passkey-only-email-required', 'true'],
+      ['passkey-only-email-optional', 'false'],
+    ] as const) {
+      await openStory(page, `components-loginscreen--${story}`);
+      const email = page.getByRole('textbox', { name: 'Email', exact: true });
+      await expect(email).toBeEnabled();
+      await expect(email).toHaveAttribute('aria-required', required);
+      await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
+      await expect(page.getByRole('alert')).toHaveCount(0);
+    }
+  });
+
+  test('Enter in the email field starts no passkey while every scope is off', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--passkey-only-email-no-scope-on');
+    await expect(page.getByRole('button', { name: 'Sign Up with a Passkey' })).toBeDisabled();
+    const email = page.getByRole('textbox', { name: 'Email', exact: true });
+    await email.press('Enter');
+    // A started passkey checks the empty field first and shows its message. Two frames give that message time to be drawn.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(email).toHaveAttribute('aria-invalid', 'false');
+    await expect(page.getByText('Email is required')).toHaveCount(0);
+  });
+
+  test('a missing email address is said next to the field, and goes with the next edit', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--passkey-only-email-required-error');
+    const email = page.getByRole('textbox', { name: 'Email', exact: true });
+
+    await expect(email).toHaveAttribute('aria-invalid', 'true');
+    await expect(email).toHaveAccessibleDescription('Email is required');
+    await email.fill('jane@example.com');
+    await expect(email).toHaveAttribute('aria-invalid', 'false');
+    await expect(page.getByText('Email is required')).toHaveCount(0);
+  });
+
   test('announces credential progress and disables the password reveal control', async ({ page }) => {
     await openStory(page, 'components-loginscreen--submitting');
 

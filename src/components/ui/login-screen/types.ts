@@ -103,7 +103,15 @@ export type LoginCredentialsState = {
   footer?: LoginScreenLink;
   onPassword?: (values: LoginCredentialsValues) => void;
   onPasswordless?: (values: LoginCredentialsValues) => void;
-  /** Gets the typed values. On sign-up a typed email address is checked first; an empty field is allowed. */
+  /**
+   * The passkey view has an Email field. `optional` lets it stay empty. A passkey press on a form for a username or a
+   * phone number opens this view, unless an email address is typed there.
+   */
+  passkeyEmail?: 'required' | 'optional';
+  /**
+   * Gets the typed values. On sign-up a typed email address is checked first; an empty field is allowed, unless
+   * `passkeyEmail` is `required`.
+   */
   onPasskey?: (values: LoginCredentialsValues) => void;
   /**
    * Present: a security-key button shows under the passkey button while an identifier field is shown. It checks the
