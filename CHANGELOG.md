@@ -2,9 +2,9 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.73.0] - 2026-12-29
+## [0.73.0-rc.1] - 2026-12-30
 
-Needs `@passflow/core` 0.61.0 or later and a server with the `/auth/sso` routes. With an older server the forms show nothing about SSO. The README has a new section, "Single sign-on (SSO)".
+Needs `@passflow/core` 0.61.0-rc.2 and a server with the `/auth/sso` routes. With an older server the forms show nothing about SSO. The README has a new section, "Single sign-on (SSO)".
 
 ### Added
 
