@@ -193,6 +193,7 @@ test.describe('an app that needs a proven email', () => {
     const { starts, completes } = await mockCeremony(page, 'signup', response, 'passkey');
     const input = await openPasskeyView(page, 'signup');
     await expect(input).toBeVisible();
+    await expect(input).not.toBeFocused();
 
     await keyButton(page, 'signup', 'passkey').click();
     await expect(page.getByText('Email is required', { exact: true })).toBeVisible();
@@ -259,6 +260,7 @@ test.describe('an app that needs a proven email', () => {
     const { starts } = await mockCeremony(page, 'signup', tokens(), 'passkey');
     await openKeyForm(page, 'signup');
     await expect(await switchToPasskeyView(page)).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Passwordless experience' })).toBeFocused();
     await keyButton(page, 'signup', 'passkey').click();
 
     await expect(page.getByText('Email is required', { exact: true })).toBeVisible();
@@ -294,7 +296,7 @@ test.describe('an app that needs a proven email', () => {
       await expect(input).toHaveCount(0);
       await keyButton(page, 'signup', 'passkey').click();
 
-      await expect(input).toBeVisible();
+      await expect(input).toBeFocused();
       await expect(input).toHaveValue('');
       await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
       expect(starts).toEqual([]);
