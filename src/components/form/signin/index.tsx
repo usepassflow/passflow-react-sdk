@@ -388,20 +388,22 @@ const SignInFormScreen: FC<TSignIn> = ({
   };
 
   // `connection=` in the address starts that connection. It leaves the address first, so Back from the identity provider
-  // and a reload show the plain form.
-  const connection = errorUrl ? null : get('connection');
+  // and a reload show the plain form. Beside an error it only leaves.
+  const connection = get('connection');
   const startedConnection = useRef<string | null>(null);
   useEffect(() => {
     // The address changes only after this effect, which StrictMode runs twice.
     if (!appSettings || startedConnection.current === connection) return;
     startedConnection.current = connection;
     if (!connection) return;
-    beginExplicit();
     set({ connection: '' }, { replace: true });
+    if (errorUrl) return;
+    beginExplicit();
     setIsAddressStart(true);
     startConnection(connection);
   }, [appSettings, connection]);
-  const isStartingFromAddress = Boolean(appSettings && connection) || (isAddressStart && providerStart.pendingId !== undefined);
+  const isStartingFromAddress =
+    Boolean(appSettings && connection && !errorUrl) || (isAddressStart && providerStart.pendingId !== undefined);
 
   const antiBot = useAntiBot(appSettings);
   const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;

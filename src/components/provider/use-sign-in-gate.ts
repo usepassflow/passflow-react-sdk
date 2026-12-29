@@ -267,9 +267,11 @@ export const useSignInGate = ({
     // On the sign-in's own address `connection` alone is enough.
     const isAtSignIn = address !== null && matchAddress(address.pathname, screens)?.screen === 'signin';
     const connection = isAtSignIn ? searched.get('connection') : serverConnection(searched, issuer);
-    // Only while the first address stands, so it starts once. Not on a return, which would loop, not after a sign-out,
-    // which would sign the user straight back in, and not when a signed-in user has to sign in again.
-    const canCarry = () => !cameBack && !memory.current.hasSignedOut && !memory.current.asksAgain && history.read() === address;
+    // Only while the first address stands, so it starts once. Not on a return or with an error, which could loop, not after
+    // a sign-out, which would sign the user straight back in, and not when a signed-in user has to sign in again.
+    const isRefused = cameBack || searched.has('error');
+    const canCarry = () =>
+      !isRefused && !memory.current.hasSignedOut && !memory.current.asksAgain && history.read() === address;
     const connectionQuery = () => (connection && canCarry() ? { connection } : undefined);
     const rememberPage = () => {
       if (isAppPage(history.read().pathname, screens) && !refusal()) rememberReturnPath();
