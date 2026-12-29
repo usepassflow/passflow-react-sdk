@@ -126,7 +126,8 @@ export const LoginButton: FC<LoginButtonProps> = ({
     <LoginButtonView
       state={signingOut ? 'signing-out' : isSignedIn ? 'signed-in' : 'signed-out'}
       label={label}
-      signOutDescription={signOutDescription}
+      // Once signed out, the button says "Sign in" while the page still leaves.
+      signOutDescription={isSignedIn ? signOutDescription : ''}
       appearance={appearance}
       error={error}
       onClick={handleClick}

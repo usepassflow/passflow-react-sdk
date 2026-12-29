@@ -1,10 +1,13 @@
 import { expect } from '../../../fixture';
-import { serveApp, standInPage } from '../../../usecases/mocks';
+import { hostedSession, serveApp } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
-import { jwt, tokens } from '../../email-verification.helpers';
-import { api, expectAppAt, gateAppId, signInForm, useGateApp } from '../../sign-in-gate.helpers';
+import { mount } from '../../hosted-page.helpers';
+import { fillCredentials } from '../../passwordless-approval.helpers';
+import { expectWithRequest, mockSignInRequests, requestQuery, serveHostedLogin } from '../../server-screens.helpers';
+import { expectAppAt, signInForm, useGateApp } from '../../sign-in-gate.helpers';
 
-let starts: URL[] = [];
+let server: Awaited<ReturnType<typeof mockSignInRequests>>;
+let hostedPages: URL[] = [];
 
 usecase({
   id: 'signin-in-app-signup-hosted',
@@ -12,7 +15,7 @@ usecase({
   surface: 'sdk',
   family: 'sign-in',
   description:
-    'The app shows every flow but the sign-up, which is on the hosted page. A signed-out user gets the sign-in in the app, chooses Sign Up, creates the account on the hosted page and comes back signed in.',
+    'The server has every flow in the app but the sign-up, which has no path and so is on the hosted page. A signed-out user gets the sign-in in the app, chooses Sign Up, creates the account on the hosted page and comes back signed in.',
   docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works',
   config: {
     app: {
@@ -21,33 +24,24 @@ usecase({
       pkce_enabled: true,
       public_client: true,
       redirect_urls: ['<app>/'],
+      screens: {
+        hosted_login: true,
+        base_url: '<app>',
+        sign_in: '/signin',
+        forgot_password: '/forgot-password',
+        reset_password: '/password/reset',
+        invitation: '/invitation',
+      },
     },
-    props: { PassflowProvider: { signInRequired: true, screens: { '...': '<passflowScreens>', signUp: 'redirect' } } },
+    props: { PassflowProvider: { signInRequired: true } },
     url: '<app>/notes',
   },
-  mocksFrom: ['sign-in-gate-hosted.spec.ts', 'sign-in-gate.helpers.ts'],
+  mocksFrom: ['server-screens.spec.ts', 'server-screens.helpers.ts', 'hosted-page.helpers.ts', 'sign-in-gate.helpers.ts'],
   mocks: async (page, config) => {
-    starts = [];
-    await useGateApp(page, {
-      screens: { signIn: 'ours', signUp: 'redirect', forgotPassword: 'ours', resetPassword: 'ours', invitation: 'ours' },
-    });
-    await page.route(`${api}/oidc/authorize**`, (route) => {
-      starts.push(new URL(route.request().url()));
-      return route.fulfill({ contentType: 'text/html', body: standInPage('<h1>Hosted sign-up (simulated)</h1>') });
-    });
-    await page.route(`${api}/oidc/token`, (route) =>
-      route.fulfill({
-        json: {
-          ...tokens(),
-          id_token: jwt({
-            type: 'id_token',
-            aud: [gateAppId],
-            email: 'mailbox@example.com',
-            nonce: starts.at(-1)?.searchParams.get('nonce'),
-          }),
-        },
-      }),
-    );
+    await hostedSession(page, config.app);
+    await useGateApp(page, { screens: null });
+    hostedPages = await serveHostedLogin(page);
+    server = await mockSignInRequests(page);
     await serveApp(page, config.app, { public_client: true });
   },
   steps: [
@@ -56,22 +50,28 @@ usecase({
       run: async (page) => {
         await page.goto('/notes');
         await expect(signInForm(page)).toBeVisible();
-        await expect(page).toHaveURL((url) => url.pathname === '/signin');
+        await expectWithRequest(page, '/signin');
       },
     },
     {
       title: 'Choose Sign Up',
       run: async (page) => {
         await page.getByRole('link', { name: 'Sign Up' }).click();
-        await expect(page.getByRole('heading', { name: 'Hosted sign-up (simulated)' })).toBeVisible();
-        expect(starts.map((start) => start.searchParams.get('prompt'))).toEqual(['create']);
+        await expectWithRequest(page, `${mount}/signup`);
+        await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toBeVisible();
+        expect(hostedPages.map((url) => url.pathname)).toEqual(['/web/signup']);
       },
     },
     {
-      title: 'Come back signed in',
+      title: 'Create the account and come back signed in',
       run: async (page) => {
-        await page.goto(`/?code=hosted-code&state=${starts[0]?.searchParams.get('state')}`);
+        await fillCredentials(page);
+        await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
         await expectAppAt(page, '/notes');
+        const { parent_challenge_id } = requestQuery();
+        const user = expect.objectContaining({ email: 'mailbox@example.com' });
+        expect(server.signIns).toEqual([expect.objectContaining({ user, parent_challenge_id })]);
+        expect(server.starts).toHaveLength(1);
       },
     },
   ],

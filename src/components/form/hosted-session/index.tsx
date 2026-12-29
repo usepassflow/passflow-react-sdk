@@ -11,13 +11,19 @@ const StatusScreen: FC<Pick<LoginScreenProps, 'state'> & { title: string }> = ({
   return <LoginScreen chrome={{ title, ...useLoginChrome() }} state={state} />;
 };
 
-/** The page waits for the first read of its session. */
-export const SessionLoadingScreen: FC = () => (
-  <StatusScreen
-    title='Checking your session'
+/** The loading screen alone. It reads no settings: that would change the scopes of a sign-in that starts next. */
+export const SessionLoadingView: FC = () => (
+  <LoginScreen
+    chrome={{ title: 'Checking your session', ...useLoginChrome() }}
     state={{ kind: 'status', tone: 'working', message: 'One moment.', testId: 'session-loading' }}
   />
 );
+
+/** The page waits for the first read of its session. */
+export const SessionLoadingScreen: FC = () => {
+  useAppSettings();
+  return <SessionLoadingView />;
+};
 
 export type SessionErrorScreenProps = {
   error?: PassflowError;

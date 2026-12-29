@@ -9,8 +9,8 @@ type HostedSignInView = 'starting' | 'failed' | 'setup' | 'signed-out';
 type HostedSignInProps = {
   /** Goes to the hosted page, by itself or for the button. Rejects when it cannot. */
   start: (isAutomatic: boolean) => Promise<void>;
-  /** `starting` starts it at once, the others wait for the button. Read once, when the screen mounts. */
-  initial: Exclude<HostedSignInView, 'setup'>;
+  /** `starting` starts it at once, `setup` never does, the others wait for the button. Read once, when the screen mounts. */
+  initial: HostedSignInView;
 };
 
 /** The way to the hosted sign-in page, for a page of the app that nobody is signed in on. */

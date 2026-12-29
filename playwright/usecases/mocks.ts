@@ -36,15 +36,22 @@ export type Derived = Partial<
 export const standInPage = (body: string) =>
   `<body style="display:grid;place-content:center;min-height:100vh;margin:0;text-align:center;font-family:sans-serif">${body}</body>`;
 
+/** `config.app.screens` as the server serves it: `<app>` is the demo's own address. */
+const servedScreens = (app: Record<string, unknown>) =>
+  app.screens ? { screens: JSON.parse(JSON.stringify(app.screens).replaceAll('<app>', appOrigin)) } : {};
+
 /**
  * The one owner of /app/settings. Call it last in mocks(): Playwright tries the newest matching route first, so a
  * helper's own /app/settings route registered before it never answers. Of config.app it serves only the fields the
- * server passes through; documentation fields (two_factor_settings, cli_settings, …) are never served.
+ * server passes through and `screens`; documentation fields (two_factor_settings, cli_settings, …) are never served.
  */
 export async function serveApp(page: Page, app: Record<string, unknown> = {}, derived: Derived = {}): Promise<void> {
   await page.route(
     (url) => url.pathname === '/app/settings',
-    (route) => route.fulfill({ json: { ...SERVED_BASE, defaults: { redirect: successUrl }, ...pickServed(app), ...derived } }),
+    (route) =>
+      route.fulfill({
+        json: { ...SERVED_BASE, defaults: { redirect: successUrl }, ...pickServed(app), ...servedScreens(app), ...derived },
+      }),
   );
   // The page after a sign-in is the demo's own (src/dev-signed-in.tsx), not the plain page of the helpers.
   await page.route(`${successUrl}**`, (route) => route.continue());

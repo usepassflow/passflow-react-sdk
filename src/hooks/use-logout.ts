@@ -1,10 +1,11 @@
 import type { LogOutOptions } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import { setupErrorMessageFrom } from '@/utils/auth-error';
+import { signOut } from '@/utils/hosted-sign-in';
 import { usePassflow } from './use-passflow';
 
 export type UseLogoutProps = () => {
-  /** After a hosted sign-in core leaves the page once signed out, so code after `await fetch()` may not run. */
+  /** When the page leaves for the server's sign-out, this does not settle: `postLogoutRedirectUri` says where the browser lands. */
   fetch: (options?: LogOutOptions) => Promise<boolean>;
   isLoading: boolean;
   isError: boolean;
@@ -23,7 +24,7 @@ export const useLogout: UseLogoutProps = () => {
       setIsError(false);
       setErrorMessage('');
       try {
-        await passflow.logOut(options);
+        await signOut(passflow, options);
         return true;
       } catch (e) {
         setIsError(true);

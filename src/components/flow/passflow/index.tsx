@@ -50,6 +50,9 @@ import {
 import { cleanPageAddress, flowAddress, signInAddress } from '@/utils/flow-exit';
 import { plainReturnEnd } from '@/utils/invitation-return';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
+import { hostedLink, linkAddress, serverScreensOf } from '@/utils/server-screens';
+import { isEmailedLink, readParentChallengeIdFromURL } from '@/utils/url-params';
+import { isValidUrl } from '@/utils/validate-url';
 import { flowOf, matchAddress, type ResolvedScreens } from '../../provider/resolve-screens';
 import type { PassflowScreenProps } from '../../provider/screens';
 import {
@@ -255,9 +258,12 @@ type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMod
     keepsOwnHistory: boolean;
   };
 
-/** Null: that flow is disabled, and no screen links to it. */
+/** Null: that flow is disabled or has no page, and no screen links to it. */
 type FlowPaths = Record<Exclude<FlowScreen, 'signup' | 'forgot_password'>, string> &
   Record<'signup' | 'forgot_password', string | null>;
+
+/** Where the visible links between the sign-in, the sign-up and the forgotten password lead. */
+type FlowLinks = Pick<FlowPaths, 'signin' | 'signup' | 'forgot_password'>;
 
 const PassflowRoutes: FC<PassflowRoutesProps> = ({
   screens,
@@ -279,13 +285,12 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
     () => Object.fromEntries(FLOW_SCREENS.map((screen) => [screen, screenPath(screen, prefix)])) as Record<FlowScreen, string>,
     [prefix],
   );
+  const linkTo = (flow: 'signUp' | 'forgotPassword') => {
+    const target = screens?.flows[flow];
+    return target && (target.kind === 'screen' || target.kind === 'redirect') ? target.path : null;
+  };
   const paths: FlowPaths = screens
-    ? {
-        ...defaultPaths,
-        ...screens.routes,
-        signup: screens.routes.signup ?? null,
-        forgot_password: screens.routes.forgot_password ?? null,
-      }
+    ? { ...defaultPaths, ...screens.routes, signup: linkTo('signUp'), forgot_password: linkTo('forgotPassword') }
     : defaultPaths;
 
   // The forms navigate through the provider. Registered once, reading the latest
@@ -301,6 +306,10 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   const { setNavigate } = useContext(NavigationContext);
   useIsomorphicLayoutEffect(() => {
     setNavigate((options) => {
+      if (isValidUrl(options.to)) {
+        window.location.assign(linkAddress(options.to, options.search));
+        return;
+      }
       if (options.isPageAddress && keepsOwnHistory) {
         defaultNavigate(options);
         return;
@@ -329,10 +338,25 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   }, [setSignInPath, paths.signin]);
 
   // On the hosted login page the page's own target is judged once: nothing inside the page brings another one.
-  const hosted = useContext(PassflowContext)?.hosted;
+  const context = useContext(PassflowContext);
+  const hosted = context?.hosted;
+  const placeNow = () => ({ href: window.location.href, mount: prefix, signInPath: paths.signin });
+  // The app's screens know nothing of a sign-in that ends on a page of the hosted login itself, with no request open.
+  const endsHere = () =>
+    !readParentChallengeIdFromURL() &&
+    judgeTarget(new URLSearchParams(location.search).get('redirectto'), placeNow()).kind === 'valid';
+  // Else the links of the hosted login page open the app's own screens. Every other move there stays on the hosted page.
+  const appScreens = hosted && serverScreensOf(context?.state.appSettings);
+  const server = appScreens && !endsHere() ? appScreens : undefined;
+  const appId = context?.passflow.appId;
+  const links: FlowLinks = {
+    signin: hostedLink(server, 'signIn', paths.signin, appId) ?? paths.signin,
+    signup: hostedLink(server, 'signUp', paths.signup, appId),
+    forgot_password: hostedLink(server, 'forgotPassword', paths.forgot_password, appId),
+  };
   const [hostedFlow] = useState<HostedFlow | undefined>(() => {
     if (!hosted?.pageSession) return undefined;
-    const place = { href: window.location.href, mount: prefix, signInPath: paths.signin };
+    const place = placeNow();
     const target = new URLSearchParams(location.search).get('redirectto') || redirectUrl;
     return { target: judgeTarget(target, place), place };
   });
@@ -345,13 +369,16 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   const isStray = match
     ? NEEDED_PARAMS[match.screen]?.test(location.search) === false
     : !screens && isUnderPrefix(location.pathname, prefix);
+  // An emailed link may open the sign-in: the code step reads its query. The links of the hosted page name that step.
+  const isLinkOnSignIn = !hosted && match?.screen === 'signin' && isEmailedLink(location.search);
+  const leavesFor = isStray ? paths.signin : isLinkOnSignIn ? paths.verify_otp : undefined;
   // Once per location: StrictMode's replay would put back a `?code=` the provider has taken from the address since.
   const leftRef = useRef<FlowLocation | null>(null);
   useEffect(() => {
-    if (!isStray || leftRef.current === location) return;
+    if (!leavesFor || leftRef.current === location) return;
     leftRef.current = location;
-    navigateRef.current({ pathname: paths.signin, search: location.search }, { replace: true });
-  }, [isStray, paths.signin, location.search]);
+    navigateRef.current({ pathname: leavesFor, search: location.search }, { replace: true });
+  }, [leavesFor, location.search]);
   // The invitation has an address of its own, to come back to.
   const goesToInvitation = entry === 'invitation';
   useEffect(() => {
@@ -372,7 +399,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
     [location.search],
   );
 
-  if (!match || isStray) return null;
+  if (!match || leavesFor) return null;
 
   return (
     <HostedFlowContext.Provider value={hostedFlow}>
@@ -382,6 +409,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
             screens={screens}
             match={match}
             paths={paths}
+            links={links}
             redirectUrl={redirectUrl}
             federatedDisplayMode={federatedDisplayMode}
             federatedLanding={federatedLanding}
@@ -402,6 +430,7 @@ type FlowScreenViewProps = Pick<
   screens?: ResolvedScreens;
   match: FlowMatch;
   paths: FlowPaths;
+  links: FlowLinks;
 };
 
 /** The screen a matched path names, wired to the flow's other screens. */
@@ -409,6 +438,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
   screens,
   match,
   paths,
+  links,
   redirectUrl,
   federatedDisplayMode,
   federatedLanding,
@@ -416,7 +446,8 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
 }) => {
   const flow = flowOf(match.screen);
   const listed = screens && flow && screens.flows[flow];
-  if (listed?.kind === 'screen') {
+  // A screen that only the server's setting names is ours, as below.
+  if (listed?.kind === 'screen' && listed.component) {
     const screenProps: PassflowScreenProps = {
       redirectUrl: redirectUrl ?? '/',
       relyingPartyId,
@@ -438,8 +469,8 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
           relyingPartyId={relyingPartyId}
           federatedDisplayMode={federatedDisplayMode}
           federatedLanding={federatedLanding}
-          signUpPath={paths.signup}
-          forgotPasswordPath={paths.forgot_password}
+          signUpPath={links.signup}
+          forgotPasswordPath={links.forgot_password}
           verifyMagicLinkPath={paths.verify_magic_link}
           verifyOTPPath={paths.verify_otp}
           twoFactorVerifyPath={paths.two_factor_verify}
@@ -452,7 +483,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
           relyingPartyId={relyingPartyId}
           federatedDisplayMode={federatedDisplayMode}
           federatedLanding={federatedLanding}
-          signInPath={paths.signin}
+          signInPath={links.signin}
           verifyMagicLinkPath={paths.verify_magic_link}
           verifyOTPPath={paths.verify_otp}
           twoFactorVerifyPath={paths.two_factor_verify}
@@ -475,7 +506,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
       return (
         <ForgotPassword
           successResetRedirect={redirectUrl}
-          signInPath={paths.signin}
+          signInPath={links.signin}
           forgotPasswordSuccessPath={paths.forgot_password_success}
         />
       );
