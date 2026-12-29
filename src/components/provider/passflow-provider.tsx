@@ -1033,7 +1033,7 @@ type SessionEventPayload = { tokens?: unknown; origin?: string; source?: string 
  * factor completed after it. A failed first-factor attempt or a sign-out forgets it, so a later unrelated sign-in
  * writes nothing. Landings are recorded by the landing handler, and answers under an OIDC parent by the interceptor.
  *
- * It also remembers a sign-out of this tab until the next finished sign-in.
+ * A finished sign-in of this tab also ends what `rememberSignOut` keeps.
  */
 const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current: string | undefined }): void => {
   // The method and the app it was noted for: a method noted for another app is not written.
@@ -1054,9 +1054,6 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current:
             return;
           case PassflowEvent.SignOut:
             methodRef.current = null;
-            // The hosted login page starts no sign-in of its own.
-            if (!passflow.hostedSession && (payload as SessionEventPayload)?.origin === 'this-tab')
-              rememberSignOut(passflow.appId);
             return;
           case PassflowEvent.Error:
             if (FIRST_FACTOR_OPERATIONS.has((payload as ErrorPayload | undefined)?.operation)) methodRef.current = null;
@@ -1066,8 +1063,9 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current:
           case PassflowEvent.TwoFactorVerified: {
             const noted = methodRef.current;
             const event = payload as SessionEventPayload;
+            if (event?.origin === 'other-tab') return;
             if (eventCarriesSession(event?.tokens)) forgetSignOut(passflow.appId);
-            if (!noted || event?.origin === 'other-tab') return;
+            if (!noted) return;
             if (event?.source === 'oidc-landing' || event?.source === 'federated-landing') return;
             if (!eventCarriesSession(event?.tokens)) return;
             methodRef.current = null;
@@ -1534,6 +1532,12 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     instance.setAntiBotTokenProvider(antiBotHostFor(instance).tokenFor);
     // core asks it only for the risk providers the app's settings list, so an app with none loads no vendor agent.
     instance.setRiskIdProvider(riskIdFor);
+    // Here and not in an effect: it comes before every subscriber of the app, which may start a sign-in on this event.
+    // The hosted login page starts no sign-in of its own.
+    const onAuthChange: PassflowSubscriber['onAuthChange'] = (_, payload) => {
+      if (!instance.hostedSession && (payload as SessionEventPayload)?.origin === 'this-tab') rememberSignOut(instance.appId);
+    };
+    instance.subscribe({ onAuthChange }, [PassflowEvent.SignOut]);
     return instance;
   }, [
     fixedConfig,

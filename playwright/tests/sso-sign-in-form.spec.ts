@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { callTool, installAgentTools, toolNames } from './agent-tools.helpers';
 import { setupText } from './cookie-app.helpers';

@@ -1,6 +1,6 @@
 import { act, cleanup, configure, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ComponentProps, type ReactNode, StrictMode } from 'react';
+import { type ComponentProps, Fragment, type ReactNode, StrictMode } from 'react';
 import { expect, vi } from 'vitest';
 import { appId, authTokens, installLandingEnvironment, installServerKeys, type Network, signedJwt } from './federated-harness';
 
@@ -41,20 +41,23 @@ type PageOptions = {
   children?: (sdk: Sdk) => ReactNode;
   before?: (network: Network, sdk: Sdk) => void;
   holdSettings?: boolean;
+  /** Without StrictMode when false. */
+  strict?: boolean;
 };
 
 let sdk: Sdk;
 
 /** Renders the page at the address of the browser, with modules that have seen no other page. */
-const mount = async ({ props, children }: PageOptions) => {
+const mount = async ({ props, children, strict = true }: PageOptions) => {
   const { PassflowProvider } = sdk;
+  const Mode = strict ? StrictMode : Fragment;
   await act(async () => {
     render(
-      <StrictMode>
+      <Mode>
         <PassflowProvider appId={appId} url={passflowUrl} {...props?.(sdk)}>
           {children?.(sdk) ?? <p>The app</p>}
         </PassflowProvider>
-      </StrictMode>,
+      </Mode>,
     );
   });
 };

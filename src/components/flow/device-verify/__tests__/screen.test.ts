@@ -174,6 +174,30 @@ describe('getDeviceLoginScreenProps', () => {
     expect(screen.state.onRetry).toBeUndefined();
   });
 
+  it('names the turned-off method when the info leaves no way to sign in', () => {
+    const screen = getDeviceLoginScreenProps(device({ status: 'refused' }));
+
+    expect(screen?.state).toMatchObject({
+      kind: 'status',
+      tone: 'disabled',
+      testId: 'device-mode-disabled',
+      message: 'This sign-in method is turned off. Go back to your device and sign in another way.',
+    });
+  });
+
+  it.each(['consent', 'full_login', 'passkey'] as const)(
+    'lets someone already signed in approve in %s mode, whatever methods the info lists',
+    (mode) => {
+      const methods = { password: false, passkey: false };
+      const info = { mode, user_code: 'WDJB-MJHT', app_name: 'Passflow CLI', csrf_token: 'csrf-token', methods };
+      const screen = getDeviceLoginScreenProps(
+        device({ status: 'signed_in', isAuthenticated: true, awaitsApproval: true, info }),
+      );
+
+      expect(screen?.state.kind).toBe('device-approval');
+    },
+  );
+
   it('asks for the second factor before any approval, in every mode', () => {
     for (const mode of ['consent', 'full_login', 'passkey'] as const) {
       const value = device({
