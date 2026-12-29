@@ -4,11 +4,12 @@ import { callTool, installAgentTools, toolNames } from './agent-tools.helpers';
 import { setupText } from './cookie-app.helpers';
 import { appOrigin, tokens } from './email-verification.helpers';
 import { start as nativeStart, setupNative } from './google-native.helpers';
-import { address, failure, hold, mockHosted, mount, watchFor } from './hosted-page.helpers';
+import { address, failure, hold, mockHosted, mount, verifyFactor, watchFor } from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 import { fillCredentials, setupPasswordless, successUrl } from './passwordless-approval.helpers';
 import appSettings from './responses/app-settings-default.json';
 import nativeSettings from './responses/app-settings-google-native.json';
+import { allInApp, mockSignInRequests } from './server-screens.helpers';
 import {
   api,
   app,
@@ -23,12 +24,15 @@ import {
 } from './sign-in-gate.helpers';
 import {
   auth0,
+  companyAddress,
   connectionBeside,
   connectionButton,
+  expectOpened,
   expectPlainReads,
   fromServer,
   identityProvider,
   linkTo,
+  mockCompany,
   mockIssuer,
   mockSsoStart,
   notFromServer,
@@ -444,36 +448,119 @@ test.describe('connection= in the address of the form', () => {
 
 test.describe('connection= in an app that shows the sign-in itself', () => {
   const back = (redirectUrl: string) => `${redirectUrl}?code=sso-code&user_state=state`;
-  const open = async (page: Page, answer?: typeof back) => {
-    await mockGateServer(page, { sso: beside });
+  const open = async (page: Page, answer?: typeof back, settings: Record<string, unknown> = {}) => {
+    await mockGateServer(page, { sso: beside, ...settings });
     await useGateApp(page);
     await page.route('**/auth/pkce_exchange', (route) => route.fulfill({ json: tokens() }));
     return mockSsoStart(page, answer);
   };
+  const withoutTheTwo = (url: URL) =>
+    url.pathname === '/signin' && !url.searchParams.has('connection') && !url.searchParams.has('iss');
 
   for (const { name, iss, issuer } of fromServer) {
-    test(`from another page, with ${name}: starts at once, and the page opens after it without the two values`, async ({
+    test(`from another page, with ${name}: the server is asked once, without the connection, and the page opens without the two values`, async ({
       page,
     }) => {
       const starts = await open(page, back);
+      const server = await mockSignInRequests(page, { hasSession: true });
       const { reads } = await mockIssuer(page, issuer);
+      const noForm = await watchFor(page, typedLogin);
       await page.goto(linkTo('/notes?id=7#a', iss));
       await expectAppAt(page, '/notes?id=7#a');
-      expect(starts.map(({ body }) => [body.connection_id, body.redirect_url])).toEqual([[okta.id, `${appOrigin}/`]]);
+      await noForm();
+      expect(server.starts.map(({ searchParams }) => [searchParams.has('connection'), searchParams.has('max_age')])).toEqual([
+        [false, false],
+      ]);
+      expect(starts).toEqual([]);
       expectPlainReads(reads, 1);
     });
   }
 
-  test('from another page, with the issuer of the server: Back from the identity provider shows the form, and a password opens the page', async ({
+  for (const [name, settings] of [
+    ['an app that keeps its tokens in cookies', { token_delivery: 'cookie' }],
+    ['an app with a client secret', { public_client: false }],
+  ] as const) {
+    for (const path of ['/notes', '/signin']) {
+      test(`${name} starts SSO with the connection of the server at ${path}`, async ({ page }) => {
+        const starts = await open(page, undefined, settings);
+        const server = await mockSignInRequests(page, { hasSession: true });
+        await mockIssuer(page, api);
+        await page.goto(linkTo(path, api));
+        await expect(identityProvider(page)).toBeVisible();
+        expect(starts.map(({ body }) => body.connection_id)).toEqual([okta.id]);
+        expect(server.starts).toEqual([]);
+      });
+    }
+  }
+
+  test('when the request to the server cannot start, SSO starts with the connection', async ({ page }) => {
+    const starts = await open(page, undefined, { pkce_enabled: false });
+    const server = await mockSignInRequests(page, { hasSession: true });
+    // Such a request needs Web Crypto. SSO without PKCE does not.
+    await page.addInitScript(() => Object.defineProperty(crypto, 'subtle', { value: undefined }));
+    await page.goto(linkTo('/signin', api));
+    await expect(identityProvider(page)).toBeVisible();
+    expect(starts.map(({ body }) => body.connection_id)).toEqual([okta.id]);
+    expect(server.starts).toEqual([]);
+  });
+
+  test('a server that refuses the request is not asked again, and no SSO starts', async ({ page }) => {
+    const starts = await open(page);
+    await mockIssuer(page, api);
+    let asked = 0;
+    await page.route(`${api}/oidc/authorize**`, (route) => {
+      asked += 1;
+      const state = new URL(route.request().url()).searchParams.get('state') ?? '';
+      const answer = `${appOrigin}/?${new URLSearchParams({ error: 'access_denied', state })}`;
+      return route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(answer)})</script>` });
+    });
+    await page.goto(linkTo('/notes', api));
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible();
+    await expectNoStart(page, starts);
+    expect(asked).toBe(1);
+  });
+
+  test('a server that gave no answer is asked again when it opens the app again, no SSO starts, and Back skips the address', async ({
     page,
   }) => {
     const starts = await open(page);
     await mockIssuer(page, api);
+    let asked = 0;
+    await page.route(`${api}/oidc/authorize**`, (route) => {
+      asked += 1;
+      return route.fulfill({ contentType: 'text/html', body: '<h1>No answer</h1>' });
+    });
+    const noAnswer = page.getByRole('heading', { name: 'No answer' });
+    await openFrom(page, linkTo('/notes', api));
+    await expect(noAnswer).toBeVisible();
+    expect(asked).toBe(1);
+    await page.goto(linkTo('/notes', api));
+    await expect.poll(() => asked).toBe(2);
+    await expect(noAnswer).toBeVisible();
+    await page.goBack();
+    await expect(noAnswer).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Before' })).toBeVisible();
+    expect(starts).toEqual([]);
+  });
+
+  test('after a sign-out in this tab it starts SSO: Back from the identity provider shows the form, and a password opens the page', async ({
+    page,
+  }) => {
+    const starts = await open(page);
+    const server = await mockSignInRequests(page, { hasSession: true });
+    await mockIssuer(page, api);
+    await signedIn(page);
+    await page.goto('/');
+    await loginButton(page).click();
+    await expect(signInForm(page)).toBeVisible();
     await page.goto(linkTo('/notes?id=7#a', api));
     await expect(identityProvider(page)).toBeVisible();
+    expect(starts.map(({ body }) => [body.connection_id, body.redirect_url])).toEqual([[okta.id, `${appOrigin}/`]]);
+    expect(server.starts).toEqual([]);
     await page.goBack();
     await expect(signInForm(page)).toBeVisible();
-    await expect(page).toHaveURL((url) => url.pathname === '/signin' && !url.searchParams.has('connection'));
+    await expect(page).toHaveURL(withoutTheTwo);
     await expectNoStart(page, starts, 1);
     expect(await askedPage(page)).toBe('/notes?id=7#a');
     await signInWithPassword(page);
@@ -500,13 +587,17 @@ test.describe('connection= in an app that shows the sign-in itself', () => {
   }
 
   for (const iss of [undefined, api]) {
-    test(`on the form's own address ${iss ? 'with' : 'without'} iss: starts at once and ends in the app`, async ({ page }) => {
+    test(`on the form's own address ${iss ? 'with iss: the server is asked once, without the connection' : 'without iss: SSO starts at once'}, and it ends in the app`, async ({
+      page,
+    }) => {
       const starts = await open(page, back);
+      const server = await mockSignInRequests(page, { hasSession: true });
       const { reads } = await mockIssuer(page, api);
       await page.goto(linkTo('/signin', iss));
       await expectAppAt(page, '/');
       expectPlainReads(reads, 0);
-      expect(starts.map(({ body }) => body.connection_id)).toEqual([okta.id]);
+      expect(starts.map(({ body }) => body.connection_id)).toEqual(iss ? [] : [okta.id]);
+      expect(server.starts.map((start) => start.searchParams.has('connection'))).toEqual(iss ? [false] : []);
     });
   }
 
@@ -550,3 +641,32 @@ test.describe('connection= in an app that shows the sign-in itself', () => {
     await expectAppAt(page, '/notes?id=7');
   });
 });
+
+for (const [name, screens] of [
+  ['with its sign-in on the hosted page', { hosted_login: true }],
+  ['that shows the sign-in itself', allInApp],
+] as const) {
+  test(`a company sign-in with a second factor asks the person for one code in all, in an app ${name}`, async ({ page }) => {
+    const { server: company, starts } = await mockCompany(page, { back: 'second factor' });
+    await page.goto(companyAddress());
+    await connectionButton(page).click();
+    await verifyFactor(page);
+    await expectOpened(page, company);
+    const asksForAFactor = () => company.traffic.filter((request) => new URL(request.url()).pathname.includes('/auth/2fa'));
+    const factorRequests = asksForAFactor().length;
+    expect(factorRequests).toBeGreaterThan(0);
+
+    // The server now opens the start address of the app. It has the session of the sign-in above.
+    await mockGateServer(page, { screens, sso: { enabled: true, only: false, connections: [] } });
+    await useGateApp(page, { screens: null });
+    const server = await mockSignInRequests(page, { hasSession: company.state.account === 'new-person' });
+    await mockIssuer(page, api);
+    const noForm = await watchFor(page, `${typedLogin}, [autocomplete="one-time-code"]`);
+    await page.goto(linkTo('/notes', api));
+    await expectAppAt(page, '/notes');
+    await noForm();
+    expect(server.starts.map((start) => start.searchParams.has('connection'))).toEqual([false]);
+    expect(asksForAFactor()).toHaveLength(factorRequests);
+    expect(starts).toHaveLength(1);
+  });
+}

@@ -9,7 +9,8 @@ Needs `@passflow/core` 0.61.0 or later and a server with the `/auth/sso` routes.
 ### Added
 
 - **A company has its own sign-in page on the hosted login**, at `<prefix>/sso/<connection id>?appid=<app id>`. It shows the company's name and one button. When the sign-in is finished, the server opens the app.
-- **`connection=<connection id>` in an address of your app starts that sign-in**, once, and not after a sign-out in the open page. The sign-in form's own address needs nothing else. Any other page that needs a sign-in needs the server's `iss` beside it, which the provider compares with the server's discovery document. For an app whose sign-in is on the hosted page, it goes along with the request to the server.
+- **After that sign-in the app opens with no second code.** The server opens it with `connection=<connection id>` and its own `iss` in the address, and the provider asks the server for the session of that sign-in, with an ordinary sign-in request. On a page other than the sign-in form's own address, the provider first compares `iss` with the server's discovery document. In a cookie app, in an app with a client secret and after a sign-out in the same tab, SSO starts with the connection instead, and an app with a second factor asks for a second code.
+- **`connection=<connection id>` alone, on the address of your sign-in form, starts SSO with that connection**, once. For an app whose sign-in is on the hosted page, it goes along with the request to the server.
 - **`useProvider` returns `ssoWithRedirect`**, which starts one connection.
 - **Texts for more refused sign-ins:** an app that takes only SSO, an email address whose account is not connected to the company's sign-in, and an SSO sign-in that was not finished.
 

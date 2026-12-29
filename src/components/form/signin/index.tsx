@@ -387,8 +387,8 @@ const SignInFormScreen: FC<TSignIn> = ({
     else providerStart.startSso(id);
   };
 
-  // `connection=` in the address starts that connection. It leaves the address first, so Back from the identity provider
-  // and a reload show the plain form. Beside an error it only leaves.
+  // `connection=` in the address starts that connection. It leaves the address first, with the `iss` beside it, so Back from
+  // the identity provider and a reload show the plain form. Beside an error it only leaves.
   const connection = get('connection');
   const startedConnection = useRef<string | null>(null);
   useEffect(() => {
@@ -396,7 +396,7 @@ const SignInFormScreen: FC<TSignIn> = ({
     if (!appSettings || startedConnection.current === connection) return;
     startedConnection.current = connection;
     if (!connection) return;
-    set({ connection: '' }, { replace: true });
+    set({ connection: '', iss: '' }, { replace: true });
     if (errorUrl) return;
     beginExplicit();
     setIsAddressStart(true);

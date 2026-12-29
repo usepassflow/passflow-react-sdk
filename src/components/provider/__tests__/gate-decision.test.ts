@@ -151,6 +151,42 @@ describe('a connection in the address', () => {
     expect(decide(path)).toBe('flow');
   });
 
+  const both = `${path}&iss=https%3A%2F%2Fauth.example.com`;
+
+  it('with iss beside it the server is asked first, also when only the app itself lists the form', () => {
+    const base_url = 'https://app.example.com';
+    const server = serverScreensOf({ screens: { hosted_login: true, base_url, sign_in: '/signin' } });
+    expect(decide(both, { screens: {}, server, canAskServer: true })).toEqual({ hosted: 'signIn' });
+    expect(decide(both, { canAskServer: true })).toEqual({ hosted: 'signIn' });
+    expect(decide(both, { canAskServer: true, isRequired: false })).toEqual({ hosted: 'signIn' });
+  });
+
+  it('with iss beside it the form shows when the server may not be asked, or after a sign-out in this tab', () => {
+    expect(decide(both, { canAskServer: false })).toBe('flow');
+    expect(decide(both, { canAskServer: true, hasSignedOutHere: true })).toBe('flow');
+  });
+
+  it.each(['error=access_denied', 'parent_challenge_id=p', 'challenge_id=c', 'invite_token=t'])(
+    'with iss and %s beside it the form shows',
+    (work) => {
+      expect(decide(`${both}&${work}`, { canAskServer: true })).toBe('flow');
+    },
+  );
+
+  it('with iss beside it nothing changes at a sign-up, and without a sign-in page', () => {
+    const server = serverScreensOf({ screens: { hosted_login: false } });
+    expect(decide(both.replace('/signin', '/signup'), { canAskServer: true })).toBe('flow');
+    expect(decide(both, { screens: {}, server, canAskServer: true })).toBe('no-page');
+  });
+
+  it('after a sign-out in this tab an address without a connection still asks the server', () => {
+    const base_url = 'https://app.example.com';
+    const server = serverScreensOf({ screens: { hosted_login: true, base_url, sign_in: '/signin' } });
+    expect(decide('/signin', { screens: {}, server, canAskServer: true, hasSignedOutHere: true })).toEqual({
+      hosted: 'signIn',
+    });
+  });
+
   it.each(['/notes?connection=conn-okta', '/notes?connection=conn-okta&iss=https%3A%2F%2Fauth.example.com'])(
     '%s asks for the sign-in, and after a sign-out the page is not remembered',
     (page) => {

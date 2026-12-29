@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { usePassflow } from '@/hooks/use-passflow';
-import { forgetReturnPath, rememberReturnPath } from '@/utils/hosted-sign-in';
+import { forgetReturnPath, hasSignedOutHere, rememberReturnPath } from '@/utils/hosted-sign-in';
 import { recoveryCodesShown } from '@/utils/recovery-codes-shown';
 import { parentChallengeIdOf } from '@/utils/url-params';
 import { bringsConnection, bringsLink, decideGate, type GateDecision } from './gate-decision';
@@ -103,6 +103,7 @@ export const SignInGate: FC<SignInGateProps> = ({
         canStartSignIn &&
         (gate.isAskingServer.current ||
           (!gate.hasStarted.current && !gate.cameBack && !gate.isUnanswered && !memory.current.hasEnded)),
+      hasSignedOutHere: hasSignedOutHere(passflow.appId),
     });
   }
 
@@ -148,7 +149,7 @@ export const SignInGate: FC<SignInGateProps> = ({
       return;
     }
     const match = matchAddress(location.pathname, screens);
-    // The form takes `connection` out of the address and starts SSO: the server is not asked on top of that.
+    // The form takes `connection` and its `iss` out of the address and starts SSO: the server is not asked on top of that.
     if (decision === 'flow' && match?.screen === 'signin' && bringsConnection(location.search)) gate.hasStarted.current = true;
     if (decision === 'no-page' && match) {
       console.error(

@@ -1,20 +1,21 @@
 import { expect } from '../../../fixture';
-import { answerPosts, serveApp, ssoStart } from '../../../usecases/mocks';
+import { serveApp, ssoStart } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
 import { setupPasswordless } from '../../passwordless-approval.helpers';
-import { api, appOrigin, expectAppAt, tokens, useGateApp } from '../../sign-in-gate.helpers';
-import { linkTo, mockIssuer, okta } from '../../sso.helpers';
+import { mockSignInRequests } from '../../server-screens.helpers';
+import { api, expectAppAt, useGateApp } from '../../sign-in-gate.helpers';
+import { linkTo, mockIssuer } from '../../sso.helpers';
 
+let server: Awaited<ReturnType<typeof mockSignInRequests>>;
 let starts: Record<string, string>[] = [];
-let exchanges: unknown[] = [];
 
 usecase({
   id: 'sso-connection-link',
-  title: "SSO: a link to an app that starts a company's sign-in",
+  title: "SSO: the server opens the app after a company's sign-in",
   surface: 'sdk',
   family: 'sso',
   description:
-    'The server opens the app with `connection=` and `iss=` in the address. The app starts that SSO connection at once, with no form in between. After it comes the page of the link. On the address of the sign-in form `connection=` is enough.',
+    "After a sign-in on a company's page the server opens the app with `connection=` and `iss=` in the address. The app asks the server, which knows the person already: no form and no second code. `connection=` alone, on the address of the sign-in form, starts SSO instead.",
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#sign-in-through-an-sso-connection',
   config: {
     app: {
@@ -39,33 +40,25 @@ usecase({
     },
     props: { PassflowProvider: { signInRequired: true } },
     url: '<app>/notes?id=7&connection=<connection-id>&iss=<issuer>',
-    account: 'the connection may sign people in to this app',
+    account: "the person has just signed in on the company's page of the hosted login",
   },
-  mocksFrom: ['sso.helpers.ts', 'sign-in-gate.helpers.ts', 'sso-sign-in-form.spec.ts'],
+  mocksFrom: ['sso.helpers.ts', 'sign-in-gate.helpers.ts', 'server-screens.helpers.ts', 'sso-sign-in-form.spec.ts'],
   mocks: async (page, config) => {
     await useGateApp(page);
     await setupPasswordless(page);
     starts = await ssoStart(page, 'Okta', ({ redirect_url = '' }) => `${redirect_url}?code=sso-code&user_state=state`);
-    exchanges = await answerPosts(page, '/auth/pkce_exchange', tokens());
+    server = await mockSignInRequests(page, { hasSession: true });
     await mockIssuer(page, api);
     await serveApp(page, config.app, { public_client: true, sso: { enabled: true, only: false, connections: [] } });
   },
   steps: [
     {
-      title: 'Open the link signed out',
+      title: "Get the app after the company's sign-in",
       run: async (page) => {
         await page.goto(linkTo('/notes?id=7', api));
-        await expect(page.getByRole('heading', { name: 'Okta sign-in (simulated)' })).toBeVisible();
-        expect(starts).toEqual([expect.objectContaining({ connection_id: okta.id, redirect_url: `${appOrigin}/` })]);
-      },
-    },
-    {
-      title: 'Come back to the page of the link',
-      run: async (page) => {
-        await page.getByRole('link', { name: 'Continue' }).click();
         await expectAppAt(page, '/notes?id=7');
-        expect(exchanges).toHaveLength(1);
-        expect(starts).toHaveLength(1);
+        expect(server.starts.map((start) => start.searchParams.has('connection'))).toEqual([false]);
+        expect(starts).toEqual([]);
       },
     },
   ],

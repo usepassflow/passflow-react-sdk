@@ -27,7 +27,8 @@ export const forgetSignOut = (appId?: string): void => {
   } catch {}
 };
 
-const hasSignedOutHere = (appId?: string): boolean => {
+/** Nobody signed in since a sign-out in this tab. */
+export const hasSignedOutHere = (appId?: string): boolean => {
   try {
     return sessionStorage.getItem(signedOutKey(appId)) !== null;
   } catch {

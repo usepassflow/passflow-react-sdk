@@ -18,7 +18,7 @@ import {
   useAppRouter,
   useGateApp,
 } from './sign-in-gate.helpers';
-import { expectPlainReads, fromServer, linkTo, mockIssuer, notFromServer, okta } from './sso.helpers';
+import { expectPlainReads, fromServer, linkTo, mockIssuer, mockSsoStart, notFromServer, okta } from './sso.helpers';
 
 // The app of src/dev-gate.tsx with no list of screens: a signed-out user goes to the hosted sign-in page and back.
 
@@ -71,15 +71,118 @@ test('a deep page goes to the hosted page and opens after it', async ({ page }) 
 });
 
 for (const { name, iss, issuer } of fromServer) {
-  test(`a connection with ${name} goes along to the hosted page`, async ({ page }) => {
+  test(`a connection with ${name}: the server is asked once, without it, and the page opens without the two values`, async ({ page }) => {
     const starts = await install(page);
+    const ssoStarts = await mockSsoStart(page);
     const { reads } = await mockIssuer(page, issuer);
     await page.goto(linkTo('/notes?id=7#a', iss));
     await expect(hostedPage(page)).toBeVisible();
-    expect(starts.map((start) => start.searchParams.getAll('connection'))).toEqual([[okta.id]]);
+    expect(starts.map((start) => [start.searchParams.has('connection'), start.searchParams.has('max_age')])).toEqual([
+      [false, false],
+    ]);
     expectPlainReads(reads, 1);
     await page.goto(answerOf(starts, { code: 'hosted-code' }));
     await expectAppAt(page, '/notes?id=7#a');
+    expect(starts).toHaveLength(1);
+    expect(ssoStarts).toEqual([]);
+  });
+}
+
+test('a connection with iss at the sign-in address: the server is asked once, without it, and the app opens', async ({ page }) => {
+  const starts = await install(page);
+  const ssoStarts = await mockSsoStart(page);
+  await page.goto(linkTo('/signin', api));
+  await expect(hostedPage(page)).toBeVisible();
+  expect(starts.map((start) => start.searchParams.has('connection'))).toEqual([false]);
+  await page.goto(answerOf(starts, { code: 'hosted-code' }));
+  await expectAppAt(page, '/');
+  expect(starts).toHaveLength(1);
+  expect(ssoStarts).toEqual([]);
+});
+
+test('a connection alone at the sign-in address goes along to the server', async ({ page }) => {
+  const starts = await install(page);
+  await page.goto(linkTo('/signin'));
+  await expect(hostedPage(page)).toBeVisible();
+  expect(starts.map((start) => start.searchParams.getAll('connection'))).toEqual([[okta.id]]);
+});
+
+test('after a sign-out in this tab a connection with iss goes along to the server', async ({ page }) => {
+  const starts = await install(page);
+  await mockIssuer(page, api);
+  await signedIn(page);
+  await page.goto('/notes');
+  await loginButton(page).click();
+  await expect(page.getByRole('heading', { name: 'You are signed out' })).toBeVisible();
+  await page.goto(linkTo('/notes', api));
+  await expect(hostedPage(page)).toBeVisible();
+  expect(starts.map(({ searchParams }) => [searchParams.get('connection'), searchParams.get('max_age')])).toEqual([[okta.id, '0']]);
+});
+
+/** Leaves a sign-in unfinished: the app opened, and the person stayed on the hosted page. */
+const leaveAtHostedPage = async (page: Page) => {
+  await page.goto('/reports');
+  await expect(hostedPage(page)).toBeVisible();
+};
+
+for (const path of ['/notes', '/signin']) {
+  test(`over an unfinished sign-in, a connection with iss at ${path} asks the server once more, without it, and signs in`, async ({
+    page,
+  }) => {
+    const starts = await install(page);
+    await mockIssuer(page, api);
+    await leaveAtHostedPage(page);
+    await page.goto(linkTo(path, api));
+    await expect.poll(() => starts.length).toBe(2);
+    await expect(hostedPage(page)).toBeVisible();
+    expect(starts[1]?.searchParams.has('connection')).toBe(false);
+    await page.goto(answerOf(starts, { code: 'hosted-code' }));
+    await expect(app(page)).toBeVisible();
+    expect(starts).toHaveLength(2);
+  });
+}
+
+test('over an unfinished sign-in after a sign-out in this tab, a connection with iss goes along to the server', async ({ page }) => {
+  const starts = await install(page);
+  await mockIssuer(page, api);
+  await signedIn(page);
+  await page.goto('/notes');
+  await loginButton(page).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(hostedPage(page)).toBeVisible();
+  await page.goto(linkTo('/notes', api));
+  await expect.poll(() => starts.length).toBe(2);
+  await expect(hostedPage(page)).toBeVisible();
+  expect([starts[1]?.searchParams.get('connection'), starts[1]?.searchParams.get('max_age')]).toEqual([okta.id, '0']);
+  await page.goto(answerOf(starts, { code: 'hosted-code' }));
+  await expectAppAt(page, '/notes');
+});
+
+for (const [name, link] of [
+  ['a connection alone at the sign-in address', linkTo('/signin')],
+  ['a connection with the iss of another server', linkTo('/notes', 'https://login.example.test')],
+] as const) {
+  test(`over an unfinished sign-in, ${name} waits for the button`, async ({ page }) => {
+    const starts = await install(page);
+    await mockIssuer(page, api);
+    await leaveAtHostedPage(page);
+    await page.goto(link);
+    await expect(page.getByRole('heading', { name: 'You are signed out' })).toBeVisible();
+    await waitForRequestsSoFar(page, api);
+    expect(starts).toHaveLength(1);
+  });
+}
+
+for (const path of ['/notes', '/signin']) {
+  test(`Back from the hosted page skips ${path} with a connection and iss`, async ({ page }) => {
+    const starts = await install(page);
+    await mockIssuer(page, api);
+    await page.route('**/before', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Before</h1>' }));
+    await page.goto('/before');
+    await page.goto(linkTo(path, api));
+    await expect(hostedPage(page)).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Before' })).toBeVisible();
     expect(starts).toHaveLength(1);
   });
 }

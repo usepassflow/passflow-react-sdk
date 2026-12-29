@@ -1445,20 +1445,32 @@ It shows the company's name, such as Acme, and one button, such as "Continue wit
 
 When the sign-in is finished, the page goes to `/web/sso/<connection id>/open`, where the server opens the app. If the app has no address to open, the person sees "You're signed in".
 
-The server opens the app with `connection=<connection id>` in the address, so the browser visits the provider a second time, and the person normally types nothing.
+**Give people the address of the company's page**, `<prefix>/sso/<connection id>?appid=<app id>`, as a link or a bookmark, never its `/open` address.
 
-**`connection=<connection id>` in an address of your app** starts that sign-in without a click. On the sign-in form's own address `connection` is enough. On any other page it counts only together with `iss`, as the server sends the two, and only when `iss` is exactly the `issuer` in `<url>/.well-known/openid-configuration`. The provider reads that document once, only for a signed-out person and an address with both names, and shows its loading screen meanwhile. When it cannot be read within 5 seconds, or names another issuer, both are your app's own values and nothing starts. When `url` is a backend of your own in front of the server, that backend has to pass the document on.
+**The server opens the app with `connection=<connection id>` and `iss=<issuer>` in the address.** The provider then asks the server with an ordinary sign-in request, without the connection. The server knows the person from the login on the company's page and answers at once, so they get the app with no form and no second code. Without a session at the server, `/open` and the app's start address with the two names lead to the ordinary sign-in.
+
+In these cases the provider starts SSO with that connection instead, and an app with a second factor asks for it again:
+
+- The app keeps its tokens in cookies.
+- The app has a client secret.
+- The person signed out of the app in the same tab before.
+
+When SSO is the only login for all users of the app, a second factor is asked for again too.
+
+**`connection=<connection id>` alone, on the address of your sign-in form,** starts SSO with that connection, without a click.
+
+On any other page `connection` counts only together with `iss`, and only when `iss` is exactly the `issuer` in `<url>/.well-known/openid-configuration`. The provider reads that document once, only for a signed-out person and an address with both names, and shows its loading screen meanwhile. When it cannot be read within 5 seconds, or names another issuer, both are your app's own values and nothing starts. When `url` is a backend of your own in front of the server, that backend has to pass the document on.
 
 ```
 https://app.example.com/signin?connection=okta-1
 https://app.example.com/reports?connection=okta-1&iss=https://auth.example.com
 ```
 
-- **It works on every page that needs a sign-in**, and starts once. The person then gets the page they asked for, without the two names in its address. Somebody who is signed in already gets the page at once.
-- **It does not start** after a sign-out in the open page, or when a sign-in comes back with an error. The form shows then, or a button for the hosted sign-in. Code of yours that takes the error out of the address has to take `connection` out too, or the form starts it.
-- **With `signInRequired={false}`** a page of the app does not start it, and neither does a click on `LoginButton` there. The address of the sign-in form does, such as `/signin?connection=okta-1`.
-- **What it costs:** a start from your app's own form opens no shared session for the server's other apps; the server's `/oidc/authorize` with `connection=<connection id>` is the way that also signs the person in to them.
-- **When the app's sign-in is on the hosted page**, `connection` goes along with the request the provider makes to the server by itself, not with a click on "Sign in again" after a failure. The server then sends the browser to that provider, also when the person has a session there.
+- **It works on every page that needs a sign-in**, and asks once. The person then gets the page they asked for, without the two names in its address. Somebody who is signed in already gets the page at once.
+- **Nothing starts** after a sign-out in the open page, or when a sign-in comes back with an error. The form shows then, or a button for the hosted sign-in. Code of yours that takes the error out of the address has to take `connection` out too, or the form starts it.
+- **With `signInRequired={false}`** a page of the app does nothing with it, and neither does a click on `LoginButton` there. The address of the sign-in form does, such as `/signin?connection=okta-1`.
+- **What it costs:** an SSO start from your app's own form opens no shared session for the server's other apps; the server's `/oidc/authorize` with `connection=<connection id>` is the way that also signs the person in to them.
+- **When the app's sign-in is on the hosted page**, "starts SSO" means that `connection` goes along with the request to the server. The server then sends the browser to that provider, also when the person has a session there. A click on "Sign in again" after a failure does not take `connection` along.
 
 **A refused sign-in** comes back with an error id in the address, such as `error=error.sso.unavailable`. The screen shows our own text for that id, or a general one. It never shows the `message` from the address, because anybody can write one into a link.
 
