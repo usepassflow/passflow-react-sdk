@@ -60,7 +60,7 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
   const antiBot = useAntiBot(appSettings);
   const { navigate } = useNavigation();
   const { fetch: refetch } = useSignIn();
-  const { fetch: fetchPasswordlessComplete, error, reset } = usePasswordlessComplete();
+  const { fetch: fetchPasswordlessComplete, error, readError, reset } = usePasswordlessComplete();
   const [valueOTP, setValueOTP] = useState('');
   const codeRef = useRef<HTMLInputElement>(null);
   const [paramsError, setParamsError] = useState<string | null>(null);
@@ -79,6 +79,9 @@ export const VerifyChallengeOTPManual: FC<VerifyChallengeOTPManualProps> = ({
       if (parentAnswer === 'refused') setParamsError(authRedirectErrorMessage);
       if (parentAnswer !== 'none') return;
       await finishSignIn(response.redirect_url);
+    } else if (readError()) {
+      // Typing over a full code would send it again. A late refusal of an older check has no error and clears nothing.
+      setValueOTP('');
     }
   };
 

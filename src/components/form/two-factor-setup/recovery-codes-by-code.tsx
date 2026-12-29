@@ -34,6 +34,13 @@ export const RecoveryCodesByCode: FC<RecoveryCodesByCodeProps> = ({ factor, reco
     setCode('');
   }
 
+  // A key typed over a full code would send it again, so a refused code leaves the boxes. A refused resend keeps it.
+  const [wasBusy, setWasBusy] = useState(busy);
+  if (wasBusy !== busy) {
+    setWasBusy(busy);
+    if (!busy && error) setCode('');
+  }
+
   if (phase === 'codes') {
     const codesScreen = getTwoFactorRecoveryCodesScreen({
       codes,

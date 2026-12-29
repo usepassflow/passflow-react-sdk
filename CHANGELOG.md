@@ -12,6 +12,7 @@ Needs the same `@passflow/core` as 0.72.2.
 
 ### Fixed
 
+- **After a wrong one-time code, the code boxes are empty.** They stayed full, so each key of the next code sent another attempt, and typing the right code could lock the person out. This holds for the authenticator code, the emailed and texted codes, the passwordless code and the code before new recovery codes.
 - **A public page with a token of its own in the address shows your app when the app's settings are late.** This is with `signInRequired={false}`. Before, the page said "We could not sign you in" after 10 seconds.
 - **The page after a forgotten password is under the path of `base_url`**, also when the server has only that flow in your app.
 

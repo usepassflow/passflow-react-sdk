@@ -63,15 +63,22 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
     }
   }, [error, onError]);
 
+  const submit = async (value: string) => {
+    const result = await verify(value, trustDevice);
+    if (result) {
+      onSuccess?.();
+    } else if ((selectedMethod || challenge?.method) !== 'recovery_codes') {
+      // A key typed over a full code would send it again, so a refused code leaves the boxes.
+      setOtpValue('');
+    }
+  };
+
   const handleVerify = async () => {
     if (!otpValue) {
       return;
     }
 
-    const result = await verify(otpValue, trustDevice);
-    if (result) {
-      onSuccess?.();
-    }
+    await submit(otpValue);
   };
 
   const handlePasskey = async () => {
@@ -100,13 +107,7 @@ export const TwoFactorChallenge: FC<TwoFactorChallengeProps> = ({
 
     // Auto-submit when the code is complete
     if (value.length === codeLength) {
-      autoSubmitTimer.current = setTimeout(() => {
-        verify(value, trustDevice).then((result) => {
-          if (result) {
-            onSuccess?.();
-          }
-        });
-      }, 100);
+      autoSubmitTimer.current = setTimeout(() => void submit(value), 100);
     }
   };
 

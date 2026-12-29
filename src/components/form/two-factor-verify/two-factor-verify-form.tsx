@@ -88,6 +88,8 @@ const TwoFactorVerifyFormScreen: FC<TwoFactorVerifyFormProps> = ({
   const submit = async (value: string) => {
     const result = await verify(value, completionOptions(trustDevice));
     if (result) onSuccess?.();
+    // A key typed over a full code would send it again, so a refused code leaves the boxes.
+    else setCode('');
   };
 
   // Auto-submit when code is complete

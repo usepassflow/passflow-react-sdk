@@ -273,10 +273,9 @@ for (const [what, text] of pastes('123456')) {
   });
 }
 
-// Regression: after a refused code the last box stays selected, and a new code pasted there replaced only that digit.
 const wrongCode = '123450';
 
-/** Each screen with a wrong code in its boxes and the refusal shown. */
+/** Each screen that takes a code. */
 const refusedCodes = {
   'two-factor code': async (page: Page) => {
     const flow = await runtime(page, 'verify');
@@ -302,30 +301,25 @@ for (const [name, open] of Object.entries(refusedCodes)) {
     await paste(page, screen.field, wrongCode);
     await expect(page.getByRole('alert')).toContainText('Wrong code.');
     await expect(screen.field).toBeFocused();
-    await expect(screen.field).toHaveValue(wrongCode);
+    await expect(screen.field).toHaveValue('');
     return screen;
   };
 
-  for (const selectsAll of [false, true]) {
-    test(`${name}: a new code pasted after a refused one${selectsAll ? ', with all selected,' : ''} replaces it whole`, async ({
-      page,
-    }) => {
-      const { field, sent } = await refused(page);
+  test(`${name}: a new code pasted after a refused one is sent whole`, async ({ page }) => {
+    const { field, sent } = await refused(page);
 
-      if (selectsAll) await field.press('ControlOrMeta+A');
-      await paste(page, field, OTP);
+    await paste(page, field, OTP);
 
-      await expect.poll(sent).toEqual([wrongCode, OTP]);
-      await expect(field).toHaveCount(0);
-      expect(sent()).toEqual([wrongCode, OTP]);
-    });
-  }
+    await expect.poll(sent).toEqual([wrongCode, OTP]);
+    await expect(field).toHaveCount(0);
+    expect(sent()).toEqual([wrongCode, OTP]);
+  });
 
   for (const [box, position] of [
     ['first', 0],
     ['last', 5],
   ] as const) {
-    test(`${name}: a new code pasted after a click on the ${box} box replaces the refused one whole`, async ({ page }) => {
+    test(`${name}: a new code pasted after a click on the ${box} box after a refused one is sent whole`, async ({ page }) => {
       const { field, sent } = await refused(page);
       const target = await page.locator('.passflow-field-otp').nth(position).boundingBox();
       if (!target) throw new Error('expected the boxes to be drawn');
@@ -340,14 +334,16 @@ for (const [name, open] of Object.entries(refusedCodes)) {
     });
   }
 
-  test(`${name}: the refused code pasted again stays as it is and is not sent again`, async ({ page }) => {
+  test(`${name}: the refused code pasted again is one new attempt`, async ({ page }) => {
     const { field, sent } = await refused(page);
 
     await paste(page, field, wrongCode);
-    await settle(page);
 
-    await expect(field).toHaveValue(wrongCode);
-    expect(sent()).toEqual([wrongCode]);
+    await expect.poll(sent).toEqual([wrongCode, wrongCode]);
+    await expect(page.getByRole('alert')).toContainText('Wrong code.');
+    await expect(field).toHaveValue('');
+    await settle(page);
+    expect(sent()).toEqual([wrongCode, wrongCode]);
   });
 }
 
