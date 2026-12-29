@@ -40,7 +40,7 @@ export type AuthContextValue = {
   isSignedIn: boolean;
   /**
    * Signs the user out. After a hosted sign-in core then leaves the page for the hosted login's sign-out, which ends
-   * at `postLogoutRedirectUri`. `logout()` does not settle then. Otherwise it answers core's result: `samlLogoutUrl` when
+   * at `postLogoutRedirectUri`. `logout()` waits while the page leaves (at most 10 seconds). It answers core's result: `samlLogoutUrl` when
    * the session came from a SAML connection whose identity provider should end its session too (`followSamlLogout`
    * sends the browser there).
    */

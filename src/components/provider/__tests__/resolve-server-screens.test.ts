@@ -127,6 +127,13 @@ describe('the next steps of a sign-in', () => {
       expect(at(`/app${step}`, resolved)).toBeUndefined();
     });
   });
+
+  it('with only forgot_password in the app, the end of a forgotten password is under the path of the server', () => {
+    const server = serverOf({ hosted_login: true, base_url: `${origin}/app`, forgot_password: paths.forgot_password });
+    const resolved = resolveScreens(undefined, undefined, server);
+    expect(at('/app/forgot-password/success', resolved)).toBeDefined();
+    expect(at('/forgot-password/success', resolved)).toBeUndefined();
+  });
 });
 
 describe('base_url', () => {
