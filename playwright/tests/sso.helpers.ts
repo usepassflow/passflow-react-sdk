@@ -12,6 +12,16 @@ export const acme = { company: 'Acme', connection: okta };
 export const loginPagePath = '/auth/sso/login-page';
 export const startPath = '/auth/sso/start';
 
+export const companyLoginPath = '/auth/sso/company-login';
+/** The connection of the company that owns the domain of a typed address. An app's settings never list it. */
+export const companyConnection = 'conn-acme';
+export const companyRequired = 'error.company.login_required';
+export const companyRequiredText = 'To use this email address, log in through your company.';
+export const companyOfferText = 'You can log in through your company.';
+export const companyCodeOfferText = `${companyOfferText} To get a code or a link instead, press that button again.`;
+export const companyLoginButton = (page: Page) =>
+  page.getByRole('button', { name: 'Log in through your company', exact: true });
+
 /** The login page of Acme, without its query and without a trailing slash. */
 export const companyPage = `${appOrigin}${mount}/sso/${okta.id}`;
 export const companyAddress = (query: Record<string, string> = {}) => address(`/sso/${okta.id}`, query);
@@ -89,11 +99,29 @@ export const connectionButton = (page: Page, name = okta.name) =>
 /** The button of a connection under "Or continue with", beside the app's other methods. */
 export const connectionBeside = (page: Page, name = okta.name) => page.getByRole('button', { name, exact: true });
 
+/** Whether the company of an email has a login of its own. Returns the bodies of the asks. */
+export async function mockCompanyLogin(page: Page, answer = 'none') {
+  const asks: unknown[] = [];
+  await page.route(
+    (url) => url.pathname === companyLoginPath,
+    (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      asks.push(route.request().postDataJSON());
+      return route.fulfill({
+        json: { company_login: answer, ...(answer === 'none' ? {} : { connection_id: companyConnection }) },
+      });
+    },
+  );
+  return asks;
+}
+
 /**
  * The start of an SSO sign-in. It answers with an address on the server, which sends the browser on: to the address
  * `back` gives for the start's `redirect_url`, or, when it gives none, to the identity provider, which stays open.
+ * No email has a company login: call `mockCompanyLogin` after it for one that has.
  */
 export async function mockSsoStart(page: Page, back?: (redirectUrl: string) => string | undefined) {
+  await mockCompanyLogin(page);
   const starts: { body: Record<string, unknown>; headers: Record<string, string> }[] = [];
   await page.route(
     (url) => url.pathname === startPath,

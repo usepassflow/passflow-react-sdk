@@ -5,6 +5,7 @@ import {
   ANTI_BOT_REQUIRED_ERROR_ID,
   ANTI_BOT_SOLVE_FAILED_ERROR_ID,
   ANTI_BOT_UNAVAILABLE_ERROR_ID,
+  COMPANY_LOGIN_REQUIRED_ERROR_ID,
   PassflowSendLimitError,
   PassflowSmsQuotaExceededError,
   SERVICE_UNAVAILABLE_ERROR_ID,
@@ -95,6 +96,13 @@ const rateLimitedMessage = 'Too many requests. Try again later.';
 const invitationOnlyErrorId = 'error.app.registration.by.invitation.only';
 export const invitationOnlyMessage = 'You need an invitation to create an account here.';
 
+const companyLoginRequiredMessage = 'To use this email address, log in through your company.';
+export const companyOfferMessage = 'You can log in through your company.';
+export const companyOfferBeforeCodeMessage = `${companyOfferMessage} To get a code or a link instead, press that button again.`;
+
+export const invalidEmailErrorId = 'error.api.request.body.email.invalid';
+export const invalidEmailError: AuthUiError = { message: 'Invalid email', scope: 'identity' };
+
 /** The `reason` value that sends a user whose password must change to forgot-password. */
 export const passwordChangeRequiredReason = 'password_change_required';
 
@@ -168,6 +176,7 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
     'An account with this email address exists, but it is not connected to this sign-in. Sign in as you did before, or ask your administrator to connect it.',
   ],
   ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
+  [COMPANY_LOGIN_REQUIRED_ERROR_ID, companyLoginRequiredMessage],
   ['error.sso.no_cookie', SSO_NOT_FINISHED],
   ['error.sso.continue_used', SSO_NOT_FINISHED],
   // A Google sign-in through the browser's picker that can only succeed when started again.
@@ -254,8 +263,8 @@ export const invitationErrorMessageFrom = (error: unknown): string | null =>
  * `{ id, message }`, so it reads a `PassflowError`, a raw axios rejection's body, or a plain object. A setup error
  * always gets its fixed text. A request that Passflow did not answer (no response, or a gateway 502/503/504 without a
  * Passflow body) carries core's service-unavailable id and always gets core's fixed message. A sign-up that needs
- * an invitation and a refused invitation have the SDK's own copy, because the server's text is not written for the end
- * user.
+ * an invitation, a refused invitation and an address that needs its company login have the SDK's own copy, because the
+ * server's text is not written for the end user.
  */
 export const serverMessageFor = (error: unknown): string | null => {
   const setupMessage = setupErrorMessageFrom(error);
@@ -265,6 +274,7 @@ export const serverMessageFor = (error: unknown): string | null => {
   const id = readField(serverError, 'id');
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
   if (id === invitationOnlyErrorId) return invitationOnlyMessage;
+  if (id === COMPANY_LOGIN_REQUIRED_ERROR_ID) return companyLoginRequiredMessage;
   const invitationMessage = invitationErrorMessageFrom(error);
   if (invitationMessage !== null) return invitationMessage;
   const message = readField(serverError, 'message');
@@ -340,9 +350,21 @@ export const accountExistsErrorFrom = (error: unknown, sent?: unknown): AuthUiEr
   return { message: `An account with ${field} already exists.`, scope: 'form', signInInstead: true };
 };
 
+/** The error of a request refused because the address needs its company login, else `null`. */
+export const companyLoginErrorFrom = (error: unknown): AuthUiError | null => {
+  const serverError = readServerError(error);
+  if (readField(serverError, 'id') !== COMPANY_LOGIN_REQUIRED_ERROR_ID) return null;
+  const connectionId = readField(serverError, 'connection_id');
+  return {
+    message: companyLoginRequiredMessage,
+    scope: 'form',
+    ...(typeof connectionId === 'string' && connectionId && { connectionId }),
+  };
+};
+
 /** A passkey sign-up refused because the typed email address is invalid: trying the passkey again cannot help. */
 const PASSKEY_SIGN_UP_EMAIL_COPY: ReadonlyMap<unknown, string> = new Map([
-  ['error.api.request.body.email.invalid', AUTH_ERROR_COPY['sign-up'].password.message],
+  [invalidEmailErrorId, AUTH_ERROR_COPY['sign-up'].password.message],
 ]);
 
 /**
@@ -361,6 +383,9 @@ export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOpe
 
   const refusedEmail = flow === 'sign-up' && operation === 'passkey' ? PASSKEY_SIGN_UP_EMAIL_COPY.get(id) : undefined;
   if (refusedEmail !== undefined) return { message: refusedEmail, scope: 'form' };
+
+  const companyLogin = companyLoginErrorFrom(error);
+  if (companyLogin !== null) return companyLogin;
 
   const message = serverMessageFor(error) ?? serverFailureMessageFrom(error);
   return message === null ? authErrorFor(flow, operation) : { message, scope: 'form' };
@@ -481,7 +506,7 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
 
 /**
  * A failed passwordless completion. A sign-in refused by attack protection and a rate limit show the server's text. A
- * refused invitation and a row that only another device can approve have their own copy. Passflow being
+ * refused invitation, an address that needs its company login and a row that only another device can approve have their own copy. Passflow being
  * unavailable (core's service-unavailable id, on the completion or the exchange) shows core's message: nothing was
  * refused, so the user can try again. A failed exchange that Passflow answered comes after the row was spent, so
  * retrying cannot work (id `error.pkce.exchange`). A raw 429 on the completion itself arrives as id
@@ -497,6 +522,7 @@ export const passwordlessCompleteErrorMessage = (error: unknown, isTypedCode = f
   const id = readField(serverError, 'id');
   const refusedMessage = id === SIGN_IN_REFUSED_ERROR_ID || id === rateLimitedErrorId ? serverMessageFor(error) : null;
   if (refusedMessage !== null) return refusedMessage;
+  if (id === COMPANY_LOGIN_REQUIRED_ERROR_ID) return companyLoginRequiredMessage;
 
   const invitationMessage = invitationErrorMessageFrom(error);
   if (invitationMessage !== null) return invitationMessage;

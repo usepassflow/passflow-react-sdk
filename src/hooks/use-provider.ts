@@ -42,10 +42,13 @@ export type UseProviderProps = (
   federatedWithPopup: (provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void;
   /** `options` is passed to core as the request's last argument. */
   federatedWithRedirect: (provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void;
-  /** Starts one SSO connection. `redirectUrl` is the exact landing address, in place of the computed one. */
+  /**
+   * Starts one SSO connection. `redirectUrl` is the exact landing address, in place of the computed one. `loginHint` is
+   * the email address the provider can fill in.
+   */
   ssoWithRedirect: (
     connectionId: string,
-    start?: { inviteToken?: string; options?: PassflowAuthOptions; redirectUrl?: string },
+    start?: { inviteToken?: string; options?: PassflowAuthOptions; redirectUrl?: string; loginHint?: string },
   ) => void;
 };
 
@@ -119,7 +122,12 @@ export const useProvider: UseProviderProps = (redirectUrl, createTenant, federat
   };
   const ssoWithRedirect: ReturnType<UseProviderProps>['ssoWithRedirect'] = (connectionId, start = {}) => {
     const computed = startPayload(start.inviteToken);
-    const payload = { ...computed, connection_id: connectionId, redirect_url: start.redirectUrl ?? computed.redirect_url };
+    const payload = {
+      ...computed,
+      connection_id: connectionId,
+      redirect_url: start.redirectUrl ?? computed.redirect_url,
+      ...(start.loginHint && { login_hint: start.loginHint }),
+    };
     keepInvitation(start.inviteToken, payload.redirect_url);
     passflow.ssoWithRedirect(payload, start.options);
   };

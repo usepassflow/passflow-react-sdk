@@ -278,6 +278,10 @@ describe('useProvider', () => {
       expect(start(['/callback'], { redirectUrl })[0].redirect_url).toBe(redirectUrl);
     });
 
+    it('sends the typed email as the login hint', () => {
+      expect(start([], { loginHint: 'ada@corp.example' })[0].login_hint).toBe('ada@corp.example');
+    });
+
     it('carries the invitation and the agent option', () => {
       const [payload, options] = start([], { inviteToken: 'invite-1', options: { agentTool: true } });
       expect(payload.invite_token).toBe('invite-1');

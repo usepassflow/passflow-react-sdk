@@ -4,6 +4,7 @@ import {
   ANTI_BOT_REQUIRED_ERROR_ID,
   type AntiBotSettings,
   type AntiBotTokenRequest,
+  COMPANY_LOGIN_REQUIRED_ERROR_ID,
   type ErrorPayload,
   FETCH_PRIORITY_OIDC,
   Passflow,
@@ -796,6 +797,8 @@ const readBody = async (res: Response): Promise<unknown> => {
  *       named only `max_age`, the form renders so the user can sign in again.
  *   - Any other status, or a network error → the form.
  *
+ * On a page opened with the error of an address that needs its company login there is no exchange: the form shows.
+ *
  * An error for the relying party needs the parent's `redirect_uri`; without
  * it the form renders instead.
  */
@@ -816,10 +819,15 @@ const useSessionExchangeOnMount = (
   const [parentMeta, setParentMeta] = useState<ParentChallengeMeta | undefined>(undefined);
   const [refusedId, setRefusedId] = useState<RefusedParentId | undefined>(undefined);
   const attemptedRef = useRef(false);
+  // The person was sent to their company's login: the live session of another account must not finish the request. Read
+  // in the first render, because the sign-in form takes the error out of the address.
+  const [needsCompanyLogin] = useState(
+    () => new URLSearchParams(addressBarSearch.read()).get('error') === COMPANY_LOGIN_REQUIRED_ERROR_ID,
+  );
 
   useEffect(() => {
     // A landing that owes its second factor finishes that sign-in: the 2FA screen, not an exchange of another session.
-    if (!parentChallengeId || landedWithTwoFactorToken || attemptedRef.current) {
+    if (!parentChallengeId || landedWithTwoFactorToken || needsCompanyLogin || attemptedRef.current) {
       return;
     }
     // Never auto-exchange on the device verification page — that would approve

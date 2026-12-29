@@ -5,7 +5,7 @@ import { useFederatedStartError } from './use-federated-start-error';
  * `useFederatedStartError` that also starts SSO connections with `begin`. `pendingId` is the connection being started,
  * until the page leaves or the start fails.
  */
-export const useSsoStart = (begin: (connectionId: string) => void) => {
+export const useSsoStart = (begin: (connectionId: string, loginHint?: string) => void) => {
   const watched = useFederatedStartError();
   const [startedId, setStartedId] = useState<string>();
 
@@ -21,9 +21,9 @@ export const useSsoStart = (begin: (connectionId: string) => void) => {
   return {
     ...watched,
     pendingId: watched.error ? undefined : startedId,
-    startSso: (connectionId: string) => {
+    startSso: (connectionId: string, loginHint?: string) => {
       setStartedId(connectionId);
-      watched.start(() => begin(connectionId));
+      watched.start(() => begin(connectionId, loginHint));
     },
     clear: () => {
       setStartedId(undefined);

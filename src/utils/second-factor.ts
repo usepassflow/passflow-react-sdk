@@ -13,7 +13,7 @@ const without = (search: string, names: string[]): string => {
  * goes too: once the error is gone, it would start SSO by itself.
  */
 export const withoutRedirectErrors = (search: string): string =>
-  without(search, ['code', 'error', 'error_description', 'error_uri', 'message', 'connection']);
+  without(search, ['code', 'error', 'error_description', 'error_uri', 'message', 'connection', 'connection_id']);
 
 /**
  * The search for a new sign-in or its 2FA step: the original one, without anything that belonged to this attempt. A

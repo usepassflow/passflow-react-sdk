@@ -13,6 +13,7 @@ import {
   setupPasswordless,
 } from '../tests/passwordless-approval.helpers';
 import { challengePath, mockRoute, signed } from '../tests/push-runtime.helpers';
+import { mockCompanyLogin } from '../tests/sso.helpers';
 import { pickServed, SERVED_BASE } from './entry';
 
 /** Response-only fields the server computes (server src/web/api/app_settings.go). Never in config.app. */
@@ -191,6 +192,7 @@ export async function expectHostedLanding(page: Page): Promise<void> {
 /**
  * The start of an SSO sign-in: the server answers with the address of the identity provider. The page that stands in for
  * the provider has a "Continue" link to the address `callback` gives for what the start asked. Returns the starts sent.
+ * No email has a company login: call `mockCompanyLogin` after it for one that has.
  */
 export async function ssoStart(
   page: Page,
@@ -198,6 +200,7 @@ export async function ssoStart(
   callback: (start: Record<string, string>) => string,
 ): Promise<Record<string, string>[]> {
   const authUrl = 'https://idp.acme.example/authorize';
+  await mockCompanyLogin(page);
   const starts = (await answerPosts(page, '/auth/sso/start', { auth_url: authUrl })) as Record<string, string>[];
   await page.route(authUrl, (route) =>
     route.fulfill({

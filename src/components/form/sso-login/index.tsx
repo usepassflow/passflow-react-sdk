@@ -5,6 +5,7 @@ import { LoginScreen, type LoginScreenProps } from '@/components/ui';
 import { HostedFlowContext, PassflowContext } from '@/context';
 import { withError } from '@/hocs';
 import { useAntiBot, useAppSettings, useEmailCodeStep, useProvider } from '@/hooks';
+import { useCompanyRefusal } from '@/hooks/use-company-refusal';
 import { useFormOnReload } from '@/hooks/use-form-on-reload';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { useSsoLoginPage } from '@/hooks/use-sso-login-page';
@@ -38,8 +39,10 @@ const SsoLoginScreen: FC<SsoLoginProps> = ({ connectionId, twoFactorVerifyPath }
 
   const hasFailedLanding = context?.hosted?.landing.kind === 'failed';
   useFormOnReload(hasFailedLanding);
+  const refusal = useCompanyRefusal();
   const { error: urlError } = getUrlErrors();
-  const returnError = urlError ? authRedirectErrorFrom(urlError) : hasFailedLanding ? passwordlessSignInFailedMessage : null;
+  const failedMessage = hasFailedLanding ? passwordlessSignInFailedMessage : null;
+  const returnError = refusal?.message ?? (urlError ? authRedirectErrorFrom(urlError) : failedMessage);
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 

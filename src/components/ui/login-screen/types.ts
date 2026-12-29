@@ -128,6 +128,15 @@ export type LoginCredentialsState = {
   /** A connection is being started: its button shows the spinner and every other control is disabled. */
   pendingConnectionId?: string;
   onConnection?: (id: string) => void;
+  /** A login through the person's company: its button shows under the form's message. */
+  companyLogin?: {
+    connectionId: string;
+    /** The text above the button when the form has no error. */
+    note?: string;
+    onStart: (connectionId: string) => void;
+  };
+  /** Present: "Sign In" can be pressed with an email address and no password. */
+  onEmail?: (values: LoginCredentialsValues) => void;
   onReset?: () => void;
   /** Shown beside the alert when `error.startAgain` is set: the request behind this form is gone. */
   onStartAgain?: () => void;

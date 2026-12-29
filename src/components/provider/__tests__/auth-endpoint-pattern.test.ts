@@ -27,6 +27,7 @@ describe('AUTH_ENDPOINT_PATTERN', () => {
   it.each([
     '/auth/pkce_exchange',
     '/auth/sso/login-page',
+    '/auth/sso/company-login',
     '/auth/refresh',
     '/auth/registered',
     '/app/settings',

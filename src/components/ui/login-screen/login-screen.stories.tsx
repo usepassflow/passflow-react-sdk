@@ -2476,6 +2476,122 @@ export const SsoEntryDarkTheme: Story = {
   globals: { theme: 'Dark' },
 };
 
+// The login through the person's company, offered for the typed email address.
+
+const companyLogin = { connectionId: connection.id, onStart: handlers.onConnection };
+const companyOffer = { ...companyLogin, note: 'You can log in through your company.' };
+const companyRefusal: LoginCredentialsState['error'] = {
+  message: 'To use this email address, log in through your company.',
+  scope: 'form',
+};
+
+const companyRefusedSignUp = (overrides: Partial<LoginCredentialsState> = {}) =>
+  story(
+    credentials(methods({ emailPassword: true, passkey: true }), {
+      credentialPurpose: 'sign-up',
+      primaryLabel: 'Sign Up',
+      passkeyLabel: 'Sign Up with a Passkey',
+      forgotPassword: undefined,
+      footer: { prompt: 'Already have an account?', label: 'Sign In', to: '/signin' },
+      error: companyRefusal,
+      ...overrides,
+    }),
+    { title: 'Create your account', subtitle: 'For Passflow by Madappgang', variant: 'sign-in' },
+  );
+
+const offeredBeforeCode = story(
+  credentials(methods({ emailPassword: true, emailOtp: true }), {
+    companyLogin: {
+      ...companyLogin,
+      note: 'You can log in through your company. To get a code or a link instead, press that button again.',
+    },
+  }),
+);
+
+/** Asked before a code is sent: the same button again sends the code. */
+export const CompanyLoginOffered: Story = {
+  args: offeredBeforeCode,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Log in through your company' }));
+    await expect(handlers.onConnection).toHaveBeenCalledWith('conn-acme');
+  },
+};
+
+/** Asked after a refused password: the button stands under the error, without the note. */
+export const CompanyLoginAfterError: Story = {
+  args: story(
+    credentials(methods({ emailPassword: true }), {
+      error: { message: deviceErrorOfType('bad_credentials').message, scope: 'credentials' },
+      companyLogin: companyOffer,
+    }),
+  ),
+};
+
+/** The server refused a sign-up with an address of a company. */
+export const CompanyLoginRefused: Story = {
+  args: companyRefusedSignUp({ companyLogin }),
+};
+
+/** The refusal did not name the company's connection. */
+export const CompanyLoginRefusedNoButton: Story = {
+  args: companyRefusedSignUp(),
+};
+
+/** The company's login is opening: its button shows the spinner, and every other control is locked. */
+export const CompanyLoginStarting: Story = {
+  args: story(
+    credentials(methods({ emailPassword: true, emailOtp: true, providers: [Providers.google] }), {
+      companyLogin: companyOffer,
+      pendingConnectionId: companyLogin.connectionId,
+    }),
+  ),
+};
+
+export const CompanyLoginPasskeyOnly: Story = {
+  args: story(credentials(methods({ passkey: true }), { companyLogin: companyOffer })),
+};
+
+/** The passkey view with its Email field: an edit of the address takes the offer away. */
+export const CompanyLoginPasskeyEmail: Story = {
+  args: passkeySignUp('required', { error: companyRefusal, companyLogin }),
+  play: async ({ canvasElement }) => {
+    await userEvent.type(within(canvasElement).getByLabelText('Email'), 'a');
+    await expect(handlers.onReset).toHaveBeenCalled();
+  },
+};
+
+export const CompanyLoginProvidersOnly: Story = {
+  args: story(credentials(methods({ providers: [Providers.google] }), { companyLogin: companyOffer })),
+};
+
+export const CompanyLoginDarkTheme: Story = {
+  args: offeredBeforeCode,
+  globals: { theme: 'Dark' },
+};
+
+/** "Sign In" with an email address and no password asks whether the address has a company login. */
+const EmailWithoutPasswordPlayground: FC = () => {
+  const [asked, setAsked] = useState(false);
+  const [pending, setPending] = useState<string>();
+
+  return (
+    <LoginScreen
+      chrome={chrome}
+      state={credentials(methods({ emailPassword: true }), {
+        companyLogin: asked ? { ...companyOffer, onStart: setPending } : undefined,
+        pendingConnectionId: pending,
+        onEmail: () => setAsked(true),
+        onReset: () => setAsked(false),
+      })}
+    />
+  );
+};
+
+export const EmailWithoutPassword: Story = {
+  args: story(credentials(methods({ emailPassword: true }))),
+  render: () => <EmailWithoutPasswordPlayground />,
+};
+
 const companyChrome: LoginScreenChrome = { title: 'Acme', subtitle: 'Sign in to Documents' };
 
 const sso = (overrides: Partial<LoginSsoState> = {}): LoginSsoState => ({

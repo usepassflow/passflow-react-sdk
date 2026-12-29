@@ -105,7 +105,7 @@ type SignInGateOptions = {
 export const errorsOf = (location: FlowLocation): string => {
   const from = new URLSearchParams(location.search);
   const to = new URLSearchParams();
-  for (const name of ['error', 'message']) {
+  for (const name of ['error', 'message', 'connection_id']) {
     const value = from.get(name);
     if (value) to.set(name, value);
   }

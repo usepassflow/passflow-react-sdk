@@ -1,3 +1,4 @@
+import { COMPANY_LOGIN_REQUIRED_ERROR_ID } from '@passflow/core';
 import { type FC, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { PushApprovalFlow } from '@/components/flow/push-approval';
 import { TwoFactorSetupFlow } from '@/components/flow/two-factor-setup';
@@ -611,8 +612,9 @@ const PassflowWrapper: FC<ScreensFlowProps> = ({
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
-  // On a page that judges the hosted session the form shows this error itself.
-  if (errorUrlSuccess && !judgesSession) {
+  // On a page that judges the hosted session the form shows this error itself, and an address that needs its company login
+  // gets its button there.
+  if (errorUrlSuccess && errorUrlSuccess !== COMPANY_LOGIN_REQUIRED_ERROR_ID && !judgesSession) {
     console.error('[passflow] authentication redirect returned an error', {
       error: errorUrlSuccess,
       message: messageUrlSuccess,

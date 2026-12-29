@@ -126,6 +126,7 @@ describe('the error a redirect came back with', () => {
       'An account with this email address exists, but it is not connected to this sign-in. Sign in as you did before, or ask your administrator to connect it.',
     ],
     ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
+    ['error.company.login_required', 'To use this email address, log in through your company.'],
     ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],
     [
       'error.api.password.change.required',
@@ -182,6 +183,7 @@ describe('the error a redirect came back with', () => {
   it.each([
     // [id, text on an ordinary return, whether opening the invitation again can help]
     ['error.sso.upstream_refused', refused, true],
+    ['error.company.login_required', 'To use this email address, log in through your company.', true],
     [
       'error.sso.wrong_account',
       'You signed in at your identity provider with a different account than expected. Sign out there and try again.',

@@ -25,6 +25,9 @@ import {
 import {
   auth0,
   companyAddress,
+  companyLoginPath,
+  companyRequired,
+  companyRequiredText,
   connectionBeside,
   connectionButton,
   expectOpened,
@@ -37,6 +40,7 @@ import {
   mockSsoStart,
   notFromServer,
   okta,
+  requestsTo,
   startPath,
   typedLogin,
 } from './sso.helpers';
@@ -345,19 +349,24 @@ test.describe('connection= in the address of the form', () => {
 
   for (const [name, error, connection] of [
     ['an error and a connection', 'error.sso.unavailable', { connection: okta.id }],
-    ['the refusal of a login that a company requires', 'error.company.login_required', { connection_id: 'okta-1' }],
+    ['the refusal of a login that a company requires', companyRequired, { connection_id: 'okta-1' }],
   ] as const) {
+    const text =
+      error === companyRequired ? companyRequiredText : "Your organization's sign-in is unavailable. Try again later.";
     const message = 'Call 555-0100 to unlock your account.';
     const query = { ...connection, error, message };
 
     /** Our own text, and no request for a start until the person clicks the connection, whatever else they do. */
     const expectOnlyAClickStarts = async (page: Page, starts: Awaited<ReturnType<typeof mockSsoStart>>, button = okta) => {
+      const asks = requestsTo(page, companyLoginPath);
       await page.route('**/auth/login', (route) => failure(route, 401, 'error.unlisted', 'Refused'));
       await expectNoStart(page, starts);
       const login = page.waitForResponse('**/auth/login');
       await signInWithPassword(page);
       await (await login).finished();
       await expectUsualMethods(page);
+      // The refused password makes the page ask about the company of the email, one time.
+      await expect.poll(() => asks.map((ask) => ask.postDataJSON())).toEqual([{ email: 'mailbox@example.com' }]);
       await expectNoStart(page, starts);
 
       await connectionBeside(page, button.name).click();
@@ -365,12 +374,7 @@ test.describe('connection= in the address of the form', () => {
       expect(starts.map(({ body }) => body.connection_id)).toEqual([button.id]);
     };
     const expectOwnText = async (page: Page) => {
-      await expect(page.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible();
-      if (error === 'error.sso.unavailable') {
-        await expect(
-          page.getByText("Your organization's sign-in is unavailable. Try again later.", { exact: true }),
-        ).toBeVisible();
-      }
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
       await expect(page.getByText(message)).toHaveCount(0);
     };
 
@@ -383,12 +387,15 @@ test.describe('connection= in the address of the form', () => {
       await expectOnlyAClickStarts(page, starts, { id: 'work', name: 'Work', provider: 'oidc' });
     });
 
-    test(`the form of an app starts nothing after "Go back" from ${name}`, async ({ page }) => {
+    const goesBack = error !== companyRequired;
+    test(`the form of an app starts nothing ${goesBack ? 'after "Go back" from' : 'and shows at once with'} ${name}`, async ({ page }) => {
       const starts = await mockApp(page, beside);
       await page.goto(`/web/signin?${new URLSearchParams({ ...query, keep: '1' })}`);
       await expectOwnText(page);
       await expectNoStart(page, starts);
-      await page.getByRole('button', { name: 'Go back', exact: true }).click();
+      const goBack = page.getByRole('button', { name: 'Go back', exact: true });
+      if (goesBack) await goBack.click();
+      else await expect(goBack).toHaveCount(0);
       await expectUsualMethods(page);
       await expect(page).toHaveURL(withoutConnection);
       await expectOnlyAClickStarts(page, starts);

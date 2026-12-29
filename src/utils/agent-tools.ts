@@ -7,8 +7,10 @@ import type {
 } from '@passflow/core';
 import { phone } from 'phone';
 import type { LoginCredentialsValues } from '@/components/ui/login-screen/types';
+import type { CompanyLoginAsked } from '@/hooks/use-company-login';
 import type { SignInOutcome } from '@/hooks/use-signin';
 import type { AuthUiError } from '@/types';
+import { invalidEmailError } from './auth-error';
 import type { AuthMethods } from './get-auth-methods';
 import { getPasswordlessData } from './get-form-labels';
 import type { ModelContextTool, ModelContextToolResult } from './model-context';
@@ -52,6 +54,10 @@ export const AGENT_TOOL_TEXT = {
     `A code was sent to ${identifier}. Ask the user for it, then call complete_passwordless with challenge_id "${challengeId}" and the code.`,
   linkSent: (identifier: string) => `A sign-in link was sent to ${identifier}. The user must open it to finish.`,
   social: (provider: string) => `Opening ${provider} sign-in. The user finishes it on the provider's page.`,
+  companyOffered:
+    'The user can log in through their company, and no code was sent. Ask the user to press "Log in through your company" on the page, or call start_passwordless again.',
+  companyButton: 'Ask the user to press "Log in through your company" on the page.',
+  companyOpening: "Opening the login of the user's company. The user finishes it there.",
   otherForm: (other: AuthAgentFlow) => `The ${other} form is opening. It has its own tools: read the page's tools again there.`,
   signInInProgress: 'A sign-in is already in progress.',
   passkey: 'Ask the user to click the passkey button on the page. A passkey sign-in cannot be started by an agent.',
@@ -110,6 +116,26 @@ export const classifyIdentifier = (value: string): AgentIdentity => {
   return { kind: 'username', value: trimmed };
 };
 
+/** A form error as text: an agent sees no link or button beside the message. */
+const errorText = ({ message, signInInstead, connectionId }: AuthUiError): string => {
+  if (signInInstead) return `${message} Sign in instead.`;
+  return connectionId ? `${message} ${AGENT_TOOL_TEXT.companyButton}` : message;
+};
+
+/** The answer to a passwordless start that stopped for a company login. `null`: it goes on. */
+export const companyLoginAnswer = (asked: CompanyLoginAsked): AgentToolAnswer | null => {
+  switch (asked) {
+    case 'offered':
+      return { text: AGENT_TOOL_TEXT.companyOffered, isError: true };
+    case 'opened':
+      return { text: AGENT_TOOL_TEXT.companyOpening };
+    case 'invalid-email':
+      return { text: invalidEmailError.message, isError: true };
+    case 'none':
+      return null;
+  }
+};
+
 /** The answer to a password sign-in or sign-up, or to a completed passwordless code. */
 export const signInAnswer = (
   outcome: false | SignInOutcome | PassflowPasswordlessResponse,
@@ -117,8 +143,7 @@ export const signInAnswer = (
 ): AgentToolAnswer => {
   if (outcome === 'signed-in') return { text: AGENT_TOOL_TEXT.signedIn };
   if (outcome === 'two-factor-required') return { text: AGENT_TOOL_TEXT.secondFactor };
-  // An agent sees no link beside the message.
-  if (error) return { text: error.signInInstead ? `${error.message} Sign in instead.` : error.message, isError: true };
+  if (error) return { text: errorText(error), isError: true };
   // No error and no session: the form moved to its email-code step, or a newer attempt replaced this one.
   return { text: AGENT_TOOL_TEXT.oneMoreStep };
 };
@@ -134,7 +159,7 @@ export const passwordlessStartAnswer = (
     if (challengeType === 'otp') return { text: AGENT_TOOL_TEXT.codeSent(identifier, response.challenge_id) };
     if (challengeType === 'magic_link') return { text: AGENT_TOOL_TEXT.linkSent(identifier) };
   }
-  return { text: error?.message ?? AGENT_TOOL_TEXT.failed, isError: true };
+  return { text: error ? errorText(error) : AGENT_TOOL_TEXT.failed, isError: true };
 };
 
 export const authStatusAnswer = (status: AuthAgentStatus): AgentToolAnswer => {

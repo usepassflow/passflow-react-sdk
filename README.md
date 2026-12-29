@@ -180,6 +180,7 @@ pnpm test:container second-factor-screens -u
 2. Whoever releases runs `pnpm test:ui` and looks at these screens, in the light theme and, where the list says so, the dark one. Open a test to see its screenshot, or a step of it to see that screen:
    - `login-screen.spec.ts`, "renders and audits every catalogued state": sign-in, sign-up, email code, new password, invitation, consent, device and CLI sign-in, errors, two-factor code, setup and recovery codes (light; dark for sign-in, email code and two-factor)
    - `login-screen-sso.spec.ts`: company sign-in (light and dark)
+   - `login-screen-company-login.spec.ts`: "Log in through your company" on the sign-in form (light and dark)
    - `two-factor-stories.spec.ts`: passkey, emailed or texted code, and method list (light and dark), account line
    - `two-factor-preferred-method.spec.ts`: preferred method (light and dark)
    - `sign-out.spec.ts`: sign-out (light and dark)
@@ -1474,6 +1475,18 @@ https://app.example.com/reports?connection=okta-1&iss=https://auth.example.com
 
 **A refused sign-in** comes back with an error id in the address, such as `error=error.sso.unavailable`. The screen shows our own text for that id, or a general one. It never shows the `message` from the address, because anybody can write one into a link.
 
+**A company can own an email domain on the server.** A new account with an address of that domain is then created only through the company's login. The forms of an app with SSO on do this:
+
+| The person | What the form does |
+|------------|--------------------|
+| Enters an email address without a password and presses "Sign In", asks for a code or a link, or gets an error after a password | Asks the server about the address, once. When it belongs to a company, "Log in through your company" shows. The other ways to sign in stay |
+| Asks for a code or a link with such an address | No code is sent yet. A second press of the same button sends it |
+| Signs up with such an address, or comes back from Google with a new account | "To use this email address, log in through your company.", with the same button |
+
+- **When the address must use its company's login**, the form opens that login at once.
+- **When the server cannot answer**, the form goes on as if the address belonged to no company. The server itself refuses a sign-up it does not allow.
+- **A refusal after a social button comes back to the address of your sign-in form** with `error=error.company.login_required` and `connection_id=<connection id>`. The form shows the text and the button, takes the names out of the address and finishes no sign-in with a session the browser still has. After a reload the page is an ordinary sign-in form again, and a session of the browser counts as usual.
+
 To start a connection from a form of your own, use `ssoWithRedirect` of [useProvider](#useprovider).
 
 ### Bot mode and WebMCP tools
@@ -2082,7 +2095,7 @@ const { federatedWithPopup, federatedWithRedirect, ssoWithRedirect } = useProvid
 |----------|------|-------------|
 | federatedWithPopup | `(provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void` | Popup authentication function |
 | federatedWithRedirect | `(provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void` | Redirect authentication function |
-| ssoWithRedirect | `(connectionId: string, start?: { inviteToken?: string; options?: PassflowAuthOptions; redirectUrl?: string }) => void` | Starts one [SSO connection](#single-sign-on-sso) as a redirect. There is no popup |
+| ssoWithRedirect | `(connectionId: string, start?: { inviteToken?: string; options?: PassflowAuthOptions; redirectUrl?: string; loginHint?: string }) => void` | Starts one [SSO connection](#single-sign-on-sso) as a redirect. `loginHint` is the email address the provider can fill in. There is no popup |
 
 ### useGoogleNative
 Hook for Google sign-in through the browser's account picker in a custom form. It falls back to the Google redirect on its own after a click. See [Google sign-in with the browser's account picker](#google-sign-in-with-the-browsers-account-picker).

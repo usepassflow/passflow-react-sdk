@@ -38,6 +38,7 @@ const hooks = vi.hoisted(() => ({
   complete: vi.fn(),
   social: vi.fn(),
   popup: vi.fn(),
+  sso: vi.fn(),
   googleSignIn: vi.fn(),
   cancelAuto: vi.fn(),
   isPending: vi.fn(),
@@ -52,6 +53,7 @@ const hooks = vi.hoisted(() => ({
     passwordlessSignInComplete: vi.fn(),
     federatedAuthWithRedirect: vi.fn(),
     passkeyAuthenticate: vi.fn(),
+    ssoCompanyLogin: vi.fn(),
     isAuthenticated: () => false,
     isTwoFactorVerificationRequired: () => false,
     subscribe: vi.fn(),
@@ -60,7 +62,7 @@ const hooks = vi.hoisted(() => ({
 }));
 
 const enabledStrategies = ['fixture:email-password-otp-passkey-google'];
-let appSettings: { auth_strategies: string[]; defaults: { redirect: string }; bot_mode?: BotMode } | null;
+let appSettings: { auth_strategies: string[]; defaults: { redirect: string }; bot_mode?: BotMode; sso?: object } | null;
 let screenProps: LoginScreenProps | undefined;
 
 // Supply normalized auth methods rather than assuming a wire serialization for auth_strategies.
@@ -116,7 +118,7 @@ vi.mock('@/hooks', async (importOriginal) => ({
     signIn: hooks.googleSignIn,
     autoSignIn: vi.fn(),
   }),
-  useProvider: () => ({ federatedWithRedirect: hooks.social, federatedWithPopup: hooks.popup }),
+  useProvider: () => ({ federatedWithRedirect: hooks.social, federatedWithPopup: hooks.popup, ssoWithRedirect: hooks.sso }),
   useAppSettings: () => ({
     appSettings,
     scopes: ['openid'],
@@ -520,6 +522,49 @@ describe.each(forms)('$name WebMCP', ({ Form, passwordTool, fetch }) => {
     expect(await execute(doc, passwordTool, credentials)).toEqual(expected);
   });
 
+  it('asks for the company login before a code, and sends the code on the second call', async () => {
+    const doc = modelContext();
+    setContext(document, doc);
+    appSettings = { ...settings('bot_friendly'), sso: { enabled: true, only: false, connections: [] } };
+    hooks.core.ssoCompanyLogin.mockResolvedValue({ company_login: 'possible', connection_id: 'conn-1' });
+    fetch.mockResolvedValue({ challenge_type: 'otp', challenge_id: 'test-challenge' });
+    render(<Form {...formProps} />);
+    const start = () => execute(doc, 'start_passwordless', { identifier: credentials.identifier });
+
+    expect(await start()).toEqual(
+      errorAnswer(
+        'The user can log in through their company, and no code was sent. Ask the user to press "Log in through your company" on the page, or call start_passwordless again.',
+      ),
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await start())?.content[0].text).toContain('A code was sent to person@example.com.');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that the page opens a required company login', async () => {
+    const doc = modelContext();
+    setContext(document, doc);
+    appSettings = { ...settings('bot_friendly'), sso: { enabled: true, only: false, connections: [] } };
+    hooks.core.ssoCompanyLogin.mockResolvedValue({ company_login: 'required', connection_id: 'conn-1' });
+    render(<Form {...formProps} />);
+    expect(await execute(doc, 'start_passwordless', { identifier: credentials.identifier })).toEqual(
+      textAnswer("Opening the login of the user's company. The user finishes it there."),
+    );
+    expect(hooks.sso).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('names the button after a refused code that carries a connection', async () => {
+    const doc = modelContext();
+    setContext(document, doc);
+    fetch.mockResolvedValue(false);
+    hooks.readError.mockReturnValue({ message: 'Use your company.', scope: 'form', connectionId: 'conn-1' });
+    render(<Form {...formProps} />);
+    expect(await execute(doc, 'start_passwordless', { identifier: credentials.identifier })).toEqual(
+      errorAnswer('Use your company. Ask the user to press "Log in through your company" on the page.'),
+    );
+  });
+
   it('REQ-11 turns a rejected action into a safe text result', async () => {
     const doc = modelContext();
     setContext(document, doc);
@@ -580,6 +625,29 @@ describe('the tool that opens the other form', () => {
     render(<SignInForm {...formProps} {...paths} />);
     expect(registered(doc, 'sign_in_password')).toBeDefined();
     expect(doc.registerTool.mock.calls.map(([tool]) => tool.name)).not.toContain('open_sign_up');
+  });
+});
+
+describe('a password refused with the connection of a company', () => {
+  const refused = { message: 'Use your company.', scope: 'form', connectionId: 'conn-1' };
+
+  it.each([
+    ['sign_in_password', SignInForm, textAnswer("Opening the login of the user's company. The user finishes it there."), 1],
+    [
+      'sign_up_password',
+      SignUpForm,
+      errorAnswer('Use your company. Ask the user to press "Log in through your company" on the page.'),
+      0,
+    ],
+  ] as const)('%s says what the page does', async (tool, Form, expected, starts) => {
+    const doc = modelContext();
+    setContext(document, doc);
+    hooks.signIn.mockResolvedValue(false);
+    hooks.signUp.mockResolvedValue(false);
+    hooks.readError.mockReturnValue(refused);
+    render(<Form {...formProps} />);
+    expect(await execute(doc, tool, credentials)).toEqual(expected);
+    expect(hooks.sso).toHaveBeenCalledTimes(starts);
   });
 });
 
