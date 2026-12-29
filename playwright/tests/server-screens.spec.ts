@@ -191,7 +191,7 @@ test.describe('app code that opens another page right after a sign-out', () => {
 
   test('with passflow.logOut(), the next sign-in asks for the credentials again', async ({ page }) => {
     const { server } = await signIn(page);
-    // The visit gets no answer, so the server keeps its session.
+    // The visit gets no answer in this test.
     await page.route(`${api}/oidc/end_session**`, () => undefined);
     // A page that needs no request: with a mocked server, Chromium does not finish a second one here.
     await signOutAndOpen(page, 'passflow', 'about:blank');

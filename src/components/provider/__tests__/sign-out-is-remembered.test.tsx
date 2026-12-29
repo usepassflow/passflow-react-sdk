@@ -1,6 +1,7 @@
-import { type Passflow, WebAdapter } from '@passflow/core';
+import { type Passflow, PassflowEvent, WebAdapter } from '@passflow/core';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appId, authTokens, type Network, oidcSlotKey, sendAxiosThroughXhr } from './support/federated-harness';
 import {
@@ -53,6 +54,25 @@ const withButtons: Children = (fresh) => {
     </>
   );
 };
+/** Part of an app that starts a new sign-in by itself as soon as the user is signed out. */
+const StartsAtSignOut = ({ sdk }: { sdk: Parameters<Children>[0] }) => {
+  const passflow = sdk.usePassflow();
+  useEffect(() => {
+    const subscriber = { onAuthChange: () => void sdk.startHostedSignIn(passflow) };
+    passflow.subscribe(subscriber, [PassflowEvent.SignOut]);
+    return () => passflow.unsubscribe(subscriber);
+  }, [passflow, sdk]);
+  return null;
+};
+/** Tells this tab what another one has changed in the shared storage. */
+const tellStorageChanges = (before: Record<string, string>) => {
+  for (const key of new Set([...Object.keys(before), ...Object.keys(localStorage)])) {
+    const oldValue = before[key] ?? null;
+    const newValue = localStorage.getItem(key);
+    if (newValue === oldValue) continue;
+    window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue, storageArea: localStorage }));
+  }
+};
 const open = async (path: string, options: Options = {}) => {
   page = await openPage(path, {
     screens: allInApp,
@@ -81,8 +101,8 @@ const signIn = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
 };
 /** The session of a password in the app, with no request: the address made the form show at once. */
-const signInDirectly = async () => {
-  await open('/signin?challenge_id=c', { settings: { pkce_enabled: false } });
+const signInDirectly = async (before?: Options['before']) => {
+  await open('/signin?challenge_id=c', { settings: { pkce_enabled: false }, before });
   page.network.endpoints.set('/auth/login', { data: authTokens() });
   await signIn();
   await screen.findByText('The app');
@@ -136,7 +156,7 @@ describe('after a sign-out of a session from the form alone', () => {
     expect(started()[0]?.prompt).toBe(prompt);
   });
 
-  it('another app in the tab is asked nothing', async () => {
+  it('the mark belongs to one app ID', async () => {
     await openSignedIn();
     await signOut();
     await reload('/signin', { children, props: () => ({ appId: 'other-app' }) });
@@ -179,7 +199,7 @@ describe('after a sign-out that leaves for the server', () => {
     await signOut();
     await leftForTheServer();
     expect(flag()).not.toBeNull();
-    // The visit to the server's sign-out never arrives.
+    // The visit to the server's sign-out gets no answer in this test.
     await reload('/signin');
     expect(await maxAges()).toEqual(['0']);
     expect(screen.queryByText('The app')).toBeNull();
@@ -214,6 +234,29 @@ describe('a finished sign-in forgets it', () => {
     expect(flag()).not.toBeNull();
     await comeFromTheServer();
     expect(flag()).toBeNull();
+  });
+
+  it('not when it is in another tab', async () => {
+    let other: Passflow | undefined;
+    await signInDirectly((_, { Passflow }) => {
+      other = new Passflow({ url: passflowUrl, appId, parseQueryParams: false });
+    });
+    await signOut();
+    await form();
+    const before = { ...localStorage };
+    await act(async () => {
+      other?.setTokens(authTokens() as never);
+      tellStorageChanges(before);
+    });
+    expect(other?.isAuthenticated()).toBe(true);
+    other?.dispose();
+    await wait();
+    expect(flag()).not.toBeNull();
+    // A new page load takes the session of the other tab.
+    await reload('/signin');
+    await screen.findByText('The app');
+    await wait();
+    expect(flag()).not.toBeNull();
   });
 
   it('also after a sign-out that left for the server', async () => {
@@ -258,11 +301,7 @@ describe('it is not remembered', () => {
     const before = { ...localStorage };
     await act(async () => {
       await other?.logOut();
-      for (const [key, oldValue] of Object.entries(before)) {
-        if (localStorage.getItem(key) === oldValue) continue;
-        const newValue = localStorage.getItem(key);
-        window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue, storageArea: localStorage }));
-      }
+      tellStorageChanges(before);
     });
     // Core waits a moment before it believes that the shared storage is empty.
     await screen.findByRole('button', { name: 'Sign In' }, { timeout: 8000 });
@@ -347,6 +386,27 @@ describe('every start after a sign-out asks for a new sign-in', () => {
     await follow('Sign Up', page.network);
     expect(await maxAges()).toEqual(['0']);
     expect(started()[0]).toMatchObject({ prompt: 'create' });
+  });
+
+  describe.each([
+    ['with signInRequired', {}],
+    ['with pages for everybody', { props: noScreens }],
+    ['with pages for everybody and an older server', { screens: undefined, props: noScreens }],
+  ] as Array<[string, Options]>)('that the app makes at the event of the sign-out, %s', (_, options) => {
+    it.each([true, false])('StrictMode %s', async (strict) => {
+      await openSignedIn({
+        ...options,
+        strict,
+        children: (fresh) => (
+          <>
+            <App sdk={fresh} />
+            <StartsAtSignOut sdk={fresh} />
+          </>
+        ),
+      });
+      await signOut();
+      expect(await maxAges()).toEqual(['0']);
+    });
   });
 
   const starters: Array<[string, (maxAge?: number) => Promise<void>]> = [

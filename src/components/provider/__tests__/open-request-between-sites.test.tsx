@@ -274,6 +274,75 @@ describe('on the hosted page', () => {
     expect(new URL(href ?? '').hash).toBe('#/forgot-password');
   });
 
+  describe('with a page to come back to', () => {
+    const back = '/web/push-enrolment';
+    const withBack = (value: string) => `?appid=${appId}&redirectto=${encodeURIComponent(value)}`;
+    const links = [
+      ['Sign Up', '/web/signin', '/signup'],
+      ['Forgot Password?', '/web/signin', '/forgot-password'],
+      ['Sign In', '/web/signup', '/signin'],
+      ['Sign In', '/web/forgot-password', '/signin'],
+    ] as const;
+    /** Clicks a link that stays on the hosted page. */
+    const stay = async (name: string, to: string, value: string) => {
+      expect(await follow(name, page.network)).toBeUndefined();
+      await waitFor(() => expect(location.pathname).toBe(to));
+      await wait();
+      expect(new URLSearchParams(location.search).get('redirectto')).toBe(value);
+      expect(page.network.forwards).toEqual([]);
+    };
+
+    describe.each([back, origin + back])('%s on this site', (value) => {
+      it.each(links)('%s on %s stays on the hosted pages', async (name, from, to) => {
+        await hosted(from + withBack(value), allInApp);
+        await stay(name, `/web${to}`, value);
+      });
+
+      it('so does Sign In after Forgot Password?', async () => {
+        await hosted(`/web/signin${withBack(value)}`, allInApp);
+        await stay('Forgot Password?', '/web/forgot-password', value);
+        await stay('Sign In', '/web/signin', value);
+      });
+    });
+
+    /** Clicks a link that leaves for the app, with the open sign-in if there is one. */
+    const leave = async (name: string, to: string, query: string) => {
+      const target = parts(await follow(name, page.network));
+      expect(target.page).toBe(app + to);
+      expect(target.query.parent_challenge_id).toBe(new URLSearchParams(query).get('parent_challenge_id') ?? undefined);
+    };
+
+    describe.each([
+      ['an open sign-in beside it', `${withBack(back)}&parent_challenge_id=parent-1`],
+      ['no value', withBack('')],
+    ])('%s', (_, query) => {
+      it.each(links)('%s on %s goes to the app', async (name, from, to) => {
+        await hosted(from + query, allInApp);
+        await leave(name, to, query);
+      });
+    });
+
+    // The sign-in itself cannot end at these.
+    it.each([
+      ['a page on another site', `https://y.example${back}`],
+      ['a page on another site with no scheme', `//y.example${back}`],
+      ['a value that is no address', 'https://['],
+      ['the start of the hosted pages', '/web'],
+      ['a page of this site outside the hosted pages', '/other'],
+    ])('%s: Sign In on /web/forgot-password goes to the app', async (_, value) => {
+      await hosted(`/web/forgot-password${withBack(value)}`, allInApp);
+      await leave('Sign In', '/signin', withBack(value));
+    });
+
+    it('a page on another site: the sign-in shows no form and no links', async () => {
+      await hosted(`/web/signin${withBack(`https://y.example${back}`)}`, allInApp);
+      expect(await screen.findByText('Start the sign-in from the service')).toBeInTheDocument();
+      await wait();
+      expect(screen.queryAllByRole('link')).toEqual([]);
+      expect(page.network.forwards).toEqual([]);
+    });
+  });
+
   it('has no links to flows with no page', async () => {
     await hosted(`/web/signin${request}`, { hosted_login: false, sign_in: '/signin' });
     await form();
