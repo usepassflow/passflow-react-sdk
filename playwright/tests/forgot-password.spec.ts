@@ -76,6 +76,17 @@ test('forgot password announces a refused request', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again later.');
 });
 
+test('forgot password says when the app does not use passwords, and the way back to sign-in stays', async ({ page }) => {
+  const error = { id: 'error.request.challenge.unsupported.by.app', message: 'Raw server message.', status: 401, location: '', time: '' };
+  await page.route('**/auth/password/reset', (route) => route.fulfill({ status: 401, headers: corsHeaders, json: { error } }));
+  await openForgotPassword(page, { default_method: 'email_or_username', email: 'jack@example.com' });
+  await sendButton(page).click();
+
+  await expect(page.getByRole('alert')).toHaveText("This service doesn't use passwords. Sign in another way.");
+  await page.getByRole('link', { name: 'Sign In', exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
+});
+
 test.describe('forgot password identifier', () => {
   test('is named by its label', async ({ page }) => {
     await openForgotPassword(page, { default_method: 'email_or_username' });

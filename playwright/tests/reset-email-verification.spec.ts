@@ -116,6 +116,19 @@ test('REQ-17 reset failure uses safe copy and unlocks the form for a retry', asy
   await expect(page.getByRole('button', { name: 'Save new password', exact: true })).toBeEnabled();
 });
 
+test('a new password for an app that does not use passwords says so, and asks for no new link', async ({ page }) => {
+  const id = 'error.request.challenge.unsupported.by.app';
+  await page.route('**/auth/password/change', (route) => route.fulfill({
+    status: 401, json: errorBody(id, 'Raw server message.', 401, '/auth/password/change'),
+  }));
+  await page.goto(`${appOrigin}/web/password/reset?token=${resetToken(false)}`);
+  await page.locator('#password').fill(password);
+  await page.getByRole('button', { name: 'Save new password', exact: true }).click();
+
+  await expect(page.getByRole('alert')).toHaveText("This service doesn't use passwords. Sign in another way.");
+  await expect(page.getByText(/request a new one/i)).toHaveCount(0);
+});
+
 test('back to sign in keeps the parent request and drops the reset token', async ({ page }) => {
   const parent = { state: 'parent-state', parent_challenge_id: 'parent-row' };
   await page.route('**/auth/password/change', (route) => route.fulfill({ json: codeStep('reset-challenge') }));
