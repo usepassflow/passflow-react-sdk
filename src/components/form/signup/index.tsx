@@ -1,4 +1,5 @@
 import {
+  type AppSettings,
   type PassflowAuthOptions,
   type PassflowPasskeyRegisterStartPayload,
   type PassflowPasswordlessResponse,
@@ -70,6 +71,9 @@ import { logoAlt } from '@/utils/logo-alt';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 
 const ACTION_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
+
+/** `@passflow/core` does not type this setting yet. An older server leaves it out: no email is needed. */
+type SignUpSettings = AppSettings & { registration_requires_proven_email?: boolean };
 
 const getSignUpMethodConfig = (authMethods: AuthMethods): LoginMethodConfig => {
   const identities: LoginMethodConfig['identities'] = [];
@@ -165,6 +169,10 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const { get } = useUrlParams({ invite_token: '' });
   const inviteToken = get('invite_token');
   const invitationChrome = getInvitationAuthChrome(inviteToken, 'sign-up');
+  const signUpSettings: SignUpSettings | null | undefined = appSettings;
+  // An emailed invitation already proves the address, but the page cannot see whether the invitation was emailed. So an
+  // invited person may leave the field empty, and the server decides.
+  const passkeyEmail = inviteToken ? 'optional' : 'required';
   const { fetch, isError, error, readError, reset, isLoading, emailCode } = useSignUp();
   const passwordlessComplete = usePasswordlessComplete();
   // Sign-up offers the picker on a click only, never when the page opens.
@@ -518,6 +526,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         onPasswordless: (values) => {
           if (beginExplicit()) void handlePasswordless(values);
         },
+        passkeyEmail: signUpSettings?.registration_requires_proven_email ? passkeyEmail : undefined,
         onPasskey: (values) => {
           if (beginExplicit()) void submitPasskey(values);
         },
