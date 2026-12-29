@@ -448,7 +448,8 @@ export function signInGateCases(engine: string) {
       vi.setSystemTime(Date.now() + 120_000);
       open('/notes', { signedIn: tokens, provider: hosted });
       expect(await screen.findByTestId('hosted-sign-in-starting')).toBeInTheDocument();
-      expect(start).toHaveBeenCalledTimes(1);
+      // The screen starts the sign-in in an effect, which React can run after it has shown the screen.
+      await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
     });
   });
 
