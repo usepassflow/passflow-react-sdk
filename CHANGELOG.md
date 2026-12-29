@@ -2,6 +2,12 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **The tenant members screen and `useTenantMembers` no longer say there are no open invitations when the server's first page is empty but more pages follow.**
+
 ## [0.71.0] - 2026-12-29
 
 Needs the same `@passflow/core` and server as 0.70.3.

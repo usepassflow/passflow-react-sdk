@@ -50,6 +50,36 @@ describe('useTenantMembers', () => {
     expect((await ready()).current.hasMoreInvitations).toBe(true);
   });
 
+  it.each([
+    ['a page with invitations', { invites: [invitationFixture()], nextPageSkip: '300' }, ['invite-1'], true],
+    ['the last page, empty too', { invites: [] }, [], false],
+  ])('reads on past empty pages to %s', async (_, last, ids, hasMore) => {
+    invites.getInvitations
+      .mockResolvedValueOnce({ invites: [], nextPageSkip: '100' })
+      .mockResolvedValueOnce({ invites: null, nextPageSkip: '200' })
+      .mockResolvedValueOnce(last);
+
+    const result = await ready();
+
+    expect(result.current.invitations.map(({ id }) => id)).toEqual(ids);
+    expect(result.current.hasMoreInvitations).toBe(hasMore);
+    const page = { tenantID: tenantId, limit: 100 };
+    expect(invites.getInvitations.mock.calls).toEqual([[page], [{ ...page, skip: '100' }], [{ ...page, skip: '200' }]]);
+  });
+
+  it('reads no further page for the tenant shown before', async () => {
+    const late = deferred<object>();
+    invites.getInvitations.mockReturnValueOnce(late.promise);
+    const { result, rerender } = renderHook(({ id }) => useTenantMembers(id), { initialProps: { id: 'tenant-0' } });
+    rerender({ id: tenantId });
+    await waitFor(() => expect(result.current.phase.kind).toBe('ready'));
+
+    await act(async () => late.resolve({ invites: [], nextPageSkip: '100' }));
+
+    expect(invites.getInvitations).toHaveBeenCalledTimes(2);
+    expect(result.current.invitations.map(({ id }) => id)).toEqual(['invite-1']);
+  });
+
   it('takes a null list of invitations for an empty one', async () => {
     invites.getInvitations.mockResolvedValue({ invites: null });
     expect((await ready()).current.invitations).toEqual([]);
