@@ -470,6 +470,23 @@ describe('REQ-2 REQ-3 REQ-4 page-open eligibility and token cut point', () => {
     expect(h.instance.googleSignInNeedsRedirect).not.toHaveBeenCalled();
     expect(h.instance.redirects).toEqual([]);
   });
+  it.each(['error.federated.connection.wrong_account', 'error.federated.email.merge.not.allowed'])(
+    '%s shows the words of the server on a click and at page open',
+    async (id) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      localStorage.setItem(key, 'google');
+      const message = 'Ви вже маєте обліковий запис.';
+      const h = mount();
+      await h.ready();
+      h.instance.nativeAnswer.mockImplementation(async (payload: PassflowGoogleNativePayload) => {
+        payload.onToken?.();
+        throw new sdk.PassflowError({ id, message, status: 403, location: '', time: '' });
+      });
+      const failed = { status: 'failed', error: { message, scope: 'form' } };
+      expect(await h.auto()).toEqual(failed);
+      expect(await h.click()).toEqual(failed);
+    },
+  );
   it('a click locks immediately; neither a click nor page open can join it', async () => {
     const h = mount();
     await h.ready();

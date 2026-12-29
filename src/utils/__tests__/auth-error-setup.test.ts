@@ -108,6 +108,14 @@ describe('the error a redirect came back with', () => {
       'error.federated.connection.identity_mismatch',
       'You signed in with a different account than expected. Sign in with the right one.',
     ],
+    [
+      'error.federated.connection.wrong_account',
+      'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
+    ],
+    [
+      'error.federated.email.merge.not.allowed',
+      'You already have an account with this email address. Sign in with your email instead.',
+    ],
     ['error.federated.connection.reauthentication_required', "Sign in again with your organization's account."],
     ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],
     [
@@ -157,6 +165,16 @@ describe('the error a redirect came back with', () => {
   it.each([
     // [id, text on an ordinary return, whether opening the invitation again can help]
     ['error.federated.connection.upstream_refused', refused, true],
+    [
+      'error.federated.connection.wrong_account',
+      'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
+      true,
+    ],
+    [
+      'error.federated.email.merge.not.allowed',
+      'You already have an account with this email address. Sign in with your email instead.',
+      true,
+    ],
     ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.', true],
     ['error.registration.email.domain_not_allowed', "Your email domain can't be used to sign up here.", false],
     ['error.invite.email.domain_not_allowed', domain, false],
