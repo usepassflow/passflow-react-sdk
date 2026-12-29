@@ -318,7 +318,7 @@ The server publishes the setting as `screens` in `GET /app/settings`:
 
 **A sign-in that has started stays the same one** when the user moves between your app and the hosted page, for example from the sign-in in your app to a hosted sign-up. A sign-up under a request that this tab did not start ends on the sign-in form.
 
-**The server can also open your sign-in page for a third-party app**, with that app in `appid` and the request in `parent_challenge_id`. The provider then works for that app until the next page load, so your own app looks signed out on that page if the user leaves the form without a page load. Your `scopes`, `createTenantForNewUser`, `tokenExchange` and `deviceKey` do not apply to it.
+**The server can also open your sign-in page for a third-party app**, with that app in `appid` and the request in `parent_challenge_id`. This needs the `appId` prop: without it the provider keeps your own app. The provider then works for that app until the next page load, so your own app looks signed out on that page if the user leaves the form without a page load. Your `scopes`, `createTenantForNewUser`, `tokenExchange` and `deviceKey` do not apply to it.
 
 **Your code can override the server's setting**, flow by flow, with `screens`. A flow that is not in the list stays as the server has it. With `signInRequired={false}` a list is [the whole list](#sign-in-required), and a flow that is not in it is on the hosted page.
 

@@ -186,6 +186,17 @@ for (const start of ['signin', 'signup'] as const) {
   });
 }
 
+test('an invited sign-up ends also when the browser does not go back over the invitation', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.history.go = () => undefined;
+  });
+  const server = await mockHosted(page);
+  await page.goto(address('/signin', { invite_token: invite(foreign, 'team') }));
+  await page.getByRole('link', { name: 'Sign Up', exact: true }).click();
+  await submit(page, 'signup');
+  await expectChecked(page, server, 'team');
+});
+
 // REQ-issued
 for (const [name, tenant] of [['names the joined workspace', 'team'], ['without a known tenant keeps its text', undefined]] as const) {
   test(`a refused invitation address shows the refusal instead of leaving: ${name}`, async ({ page }) => {
