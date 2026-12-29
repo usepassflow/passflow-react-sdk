@@ -112,6 +112,9 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
     }
   };
 
+  // An app with SSO only has no such form.
+  if (!appSettings) return null;
+
   // if (!state)
   //   return (
   //     <Navigate

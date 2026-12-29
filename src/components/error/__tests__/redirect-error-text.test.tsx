@@ -32,7 +32,7 @@ const messages = [
   ['error.sso.identity_mismatch', 'You signed in with a different account than expected. Sign in with the right one.'],
   [
     'error.sso.wrong_account',
-    'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
+    'You signed in at your identity provider with a different account than expected. Sign out there and try again.',
   ],
   [
     'error.federated.email.merge.not.allowed',

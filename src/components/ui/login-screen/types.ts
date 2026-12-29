@@ -117,6 +117,8 @@ export type LoginCredentialsState = {
   pendingProvider?: Providers;
   /** The app's SSO connections: a button for each shows under the social buttons, when `onConnection` is present. */
   connections?: LoginSsoConnection[];
+  /** A connection is being started: its button shows the spinner and every other control is disabled. */
+  pendingConnectionId?: string;
   onConnection?: (id: string) => void;
   onReset?: () => void;
   /** Shown beside the alert when `error.startAgain` is set: the request behind this form is gone. */

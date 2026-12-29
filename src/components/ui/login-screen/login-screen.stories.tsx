@@ -2396,6 +2396,20 @@ export const SsoEntryBusy: Story = {
   },
 };
 
+/** The connection is starting: its button shows the spinner, and every other control is locked. */
+export const SsoEntryStarting: Story = {
+  args: withConnections(methods({ emailPassword: true, providers: [Providers.google] }), {
+    connections,
+    pendingConnectionId: connections[0]?.id,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: connections[0]?.name })).toHaveAttribute('aria-busy', 'true');
+    await expect(canvas.getByRole('button', { name: connections[1]?.name })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Sign In' })).toBeDisabled();
+  },
+};
+
 export const SsoEntryDarkTheme: Story = {
   args: withConnections(methods({ emailPassword: true, providers: [Providers.google] })),
   globals: { theme: 'Dark' },

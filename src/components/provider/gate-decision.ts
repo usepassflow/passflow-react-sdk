@@ -95,6 +95,12 @@ const bringsWork = (search: string): boolean => {
   );
 };
 
+/** The sign-in form starts SSO from this address by itself. */
+export const bringsConnection = (search: string): boolean => {
+  const query = new URLSearchParams(unescapeAmpersands(search));
+  return Boolean(query.get('connection')) && !query.get('error');
+};
+
 /** The address, or a hash route in it, has what an emailed link or a sign-in request brings. */
 export const bringsLink = (search: string, hash: string): boolean => {
   const address = `${search}&${hash.replace(/^[^?&]*[?&]?/, '')}`;

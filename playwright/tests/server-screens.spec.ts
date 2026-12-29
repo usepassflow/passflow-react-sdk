@@ -3,7 +3,7 @@ import { expect, test } from '../fixture';
 import { linkApproval } from '../usecases/mocks';
 import { cookieSession } from './cookie-app.helpers';
 import { jwt, password } from './email-verification.helpers';
-import { formSelector, mockHosted, mount, watchFor } from './hosted-page.helpers';
+import { failure, formSelector, hold, mockHosted, mount, watchFor } from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 import { answerTypedCodes, fillCredentials, OTP } from './passwordless-approval.helpers';
 import { mockRoute } from './push-runtime.helpers';
@@ -23,6 +23,7 @@ import {
   tokens,
   useGateApp,
 } from './sign-in-gate.helpers';
+import { connectionBeside, identityProvider, linkTo, mockIssuer, mockSsoStart, okta, startPath } from './sso.helpers';
 
 // The app of src/dev-gate.tsx with no list of screens: the server's settings say which of them are in the app.
 
@@ -106,6 +107,67 @@ test('a sign-in address that lost its request shows the form and does not ask ag
   await expect(signInForm(page)).toBeVisible();
   await waitForRequestsSoFar(page, api);
   expect(server.starts).toHaveLength(1);
+});
+
+// The provider asks the server before it shows a form. A connection in the address goes before that question.
+const sso = { enabled: true, only: false, connections: [okta] };
+for (const [name, link] of [
+  ["the form's own address", linkTo('/signin')],
+  ['another page, with the issuer of the server', linkTo('/reports', api)],
+] as const) {
+  test(`a connection at ${name} starts SSO once and asks the server for nothing`, async ({ page }) => {
+    const server = await install(page, allInApp, { sso });
+    await mockIssuer(page, api);
+    const starts = await mockSsoStart(page);
+    const release = await hold(page, startPath);
+    const asked = page.waitForRequest((request) => new URL(request.url()).pathname === startPath);
+    await page.goto(link);
+    await asked;
+    // The start takes its time, and nothing else may begin meanwhile.
+    await page.waitForTimeout(3000);
+    expect(server.starts).toEqual([]);
+    release();
+    await expect(identityProvider(page)).toBeVisible();
+    await page.waitForTimeout(3000);
+    await expect(identityProvider(page)).toBeVisible();
+    expect(starts.map(({ body }) => body.connection_id)).toEqual([okta.id]);
+    expect(server.starts).toEqual([]);
+  });
+
+  test(`a connection at ${name} whose start is refused leaves the message on the form`, async ({ page }) => {
+    const server = await install(page, allInApp, { sso });
+    await mockIssuer(page, api);
+    const refusal = 'Sign in with Okta to continue.';
+    let tries = 0;
+    await page.route(
+      (url) => url.pathname === startPath,
+      (route) => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        tries += 1;
+        return failure(route, 403, 'error.auth.flow.connection.required', refusal);
+      },
+    );
+    await page.goto(link);
+    const message = page.getByRole('alert').filter({ hasText: refusal });
+    await expect(message).toBeVisible();
+    await page.waitForTimeout(3000);
+    await expect(message).toBeVisible();
+    await expect(signInForm(page)).toBeVisible();
+    await expect(connectionBeside(page)).toBeEnabled();
+    expect(tries).toBe(1);
+    expect(server.starts).toEqual([]);
+  });
+}
+
+test('the sign-in address without a connection asks the server first, and starts no SSO', async ({ page }) => {
+  const server = await install(page, allInApp, { sso });
+  const starts = await mockSsoStart(page);
+  await page.goto('/signin');
+  await expectWithRequest(page, '/signin');
+  await expect(connectionBeside(page)).toBeEnabled();
+  await waitForRequestsSoFar(page, api);
+  expect(server.starts).toHaveLength(1);
+  expect(starts).toEqual([]);
 });
 
 for (const [name, hasSession] of [

@@ -580,6 +580,7 @@ const SignInFormScreen: FC<TSignIn> = ({
           if (beginExplicit()) providerStart.start(() => handleProvider(provider));
         },
         connections,
+        pendingConnectionId: providerStart.pendingId,
         onConnection,
         onReset: () => {
           reset();

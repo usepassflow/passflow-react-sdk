@@ -11,7 +11,7 @@ import { usePassflow } from '@/hooks/use-passflow';
 import { forgetReturnPath, rememberReturnPath } from '@/utils/hosted-sign-in';
 import { recoveryCodesShown } from '@/utils/recovery-codes-shown';
 import { parentChallengeIdOf } from '@/utils/url-params';
-import { bringsLink, decideGate, type GateDecision } from './gate-decision';
+import { bringsConnection, bringsLink, decideGate, type GateDecision } from './gate-decision';
 import { HostedSignIn } from './hosted-sign-in';
 import { flowOf, hashRouteTarget, matchAddress, type ResolvedScreens } from './resolve-screens';
 import { errorsOf, type SignInGateState } from './use-sign-in-gate';
@@ -148,6 +148,8 @@ export const SignInGate: FC<SignInGateProps> = ({
       return;
     }
     const match = matchAddress(location.pathname, screens);
+    // The form takes `connection` out of the address and starts SSO: the server is not asked on top of that.
+    if (decision === 'flow' && match?.screen === 'signin' && bringsConnection(location.search)) gate.hasStarted.current = true;
     if (decision === 'no-page' && match) {
       console.error(
         `[passflow] The app has no page for ${flowOf(match.screen)}: its "screens" setting has no path for it, and the hosted login is off there.`,

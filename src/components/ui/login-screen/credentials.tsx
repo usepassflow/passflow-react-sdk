@@ -133,12 +133,12 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   const showCredentialFields = !passkeyOnly && hasIdentity;
   const showStandalonePasskey = hasPasskey && (passkeyOnly || !hasIdentity);
   const hasCredentialActions = hasPassword || hasPasswordless || hasPasskey;
-  const controlsDisabled = Boolean(state.busy || state.disabled || state.pendingProvider);
+  const controlsDisabled = Boolean(state.busy || state.disabled || state.pendingProvider || state.pendingConnectionId);
   // With every scope switched off, only the approving actions lock; the fields and the rest stay usable.
   const noScopeHintId = useId();
   const noScopeOn = Boolean(state.notice?.choices?.noScopeOn);
   const noScopeDescribedBy = noScopeOn ? noScopeHintId : undefined;
-  const inFlight = Boolean(state.busy || state.pendingProvider);
+  const inFlight = Boolean(state.busy || state.pendingProvider || state.pendingConnectionId);
   // While busy, the button that started the request shows the spinner. A request started without a press here (an
   // agent tool, or a screen that opened busy) shows it on the form's first action.
   const primaryAction: CredentialsAction =
@@ -278,7 +278,8 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
       <LoginConnectionButtons
         connections={state.connections}
         nameOnly={hasCredentialActions}
-        disabled={controlsDisabled}
+        pendingId={state.pendingConnectionId}
+        disabled={controlsDisabled && !state.pendingConnectionId}
         onStart={state.onConnection}
       />
     ) : null;

@@ -6,7 +6,7 @@ import { ssoOf } from '@/utils/sso';
 
 /**
  * A form that an app with SSO only does not have: its page gives way to the sign-in form, with the search it came with.
- * While the settings load it is drawn as in any other app.
+ * The form reads the settings itself, so it is mounted before they are known, and must show no field until then.
  */
 export const withSignInWhenSsoOnly = <P extends { signInPath?: string }>(Form: FC<P>): FC<P> => {
   const SsoOnlyGuard: FC<P> = (props) => {
