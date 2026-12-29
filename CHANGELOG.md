@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.72.2] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.72.1.
+
+### Changed
+
+- **The second-factor landing reads its app from the `challenge_app_id` claim** of the `#tfa_token=` token, and from `aud` when the token has no such claim.
+
 ## [0.72.1] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.72.0.

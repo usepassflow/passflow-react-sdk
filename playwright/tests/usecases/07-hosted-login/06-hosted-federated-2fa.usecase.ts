@@ -49,7 +49,14 @@ usecase({
       path: '/auth/federated/start/google',
       provider: 'Google',
       defaultRedirect: hostedSignIn,
-      answer: (start) => ({ tfa_token: jwt({ type: '2fa', aud: [start.appId], challenge_id: 'federated-factor' }) }),
+      answer: (start) => ({
+        tfa_token: jwt({
+          type: '2fa',
+          aud: ['https://auth.example.test/auth/2fa'],
+          challenge_app_id: start.appId,
+          challenge_id: 'federated-factor',
+        }),
+      }),
     });
     await installDiscovery(page);
     await serveApp(page, config.app, { defaults: { redirect: hostedSignIn } });
