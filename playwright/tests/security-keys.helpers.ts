@@ -11,7 +11,7 @@ export const mailbox = 'key-user@example.com';
 export async function setupKeyApp(
   page: Page,
   setting: KeySetting,
-  { passkeys = true, pkce = false, username = false, passkeyOnly = false } = {},
+  { passkeys = true, pkce = false, username = false, passkeyOnly = false, provenEmail = false } = {},
 ) {
   await setupEmailFlow(page);
   // Keep unexpected ceremonies inside the mock server too; a routing regression must not hit a live API.
@@ -22,6 +22,7 @@ export async function setupKeyApp(
     ...appSettings, auth_strategies: strategies, force_passwordless_login: false,
     pkce_enabled: pkce, defaults: { redirect: successUrl },
     ...(setting === undefined ? {} : { security_keys: setting }),
+    ...(provenEmail ? { registration_requires_proven_email: true } : {}),
   } }));
 }
 

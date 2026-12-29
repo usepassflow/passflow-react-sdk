@@ -5,6 +5,7 @@ import {
   authErrorFrom,
   authRedirectErrorFrom,
   enrollmentFailureFrom,
+  newPasswordErrorMessage,
   serverMessageFor,
 } from '../auth-error';
 
@@ -122,6 +123,13 @@ describe('an app that takes invited people only', () => {
 
   it('says so on a refused provider sign-in in the redirect', () => {
     expect(authRedirectErrorFrom(id)).toBe(message);
+  });
+
+  it('asks to open the invitation again when it refuses a new password', () => {
+    const refused = { id, message: 'registration is allowed by invitation only', status: 403 };
+    expect(newPasswordErrorMessage(refused)).toBe(
+      'You need an invitation to create an account here. If you have one, open it again in 15 minutes.',
+    );
   });
 });
 
