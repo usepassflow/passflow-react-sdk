@@ -61,8 +61,7 @@ usecase({
       title: 'Type the code from the email, signed in',
       run: async (page) => {
         const field = page.getByRole('textbox', { name: 'Verification code', exact: true });
-        await field.press('ControlOrMeta+a');
-        await field.press('Backspace');
+        await expect(field).toHaveValue('');
         await field.pressSequentially(OTP);
         await expectSignedIn(page, answer);
         expect(sent.completes.slice(1)).toEqual([expect.objectContaining({ challenge_id: 'code-row', otp: OTP })]);
