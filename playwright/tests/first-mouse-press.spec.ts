@@ -64,6 +64,8 @@ for (const at of ['top', 'middle'] as const) {
 
 for (const flow of ['signin', 'signup'] as const) {
   test(`one press reaches every other control of the ${flow} form with an invalid address`, async ({ page }) => {
+    // It opens the form twice for each control.
+    test.slow();
     await setupKeyApp(page, 'sign_in');
     // Google and SSO too, so every button the form can have is on it.
     await page.route('**/app/settings', (route) => route.fulfill({ json: {
