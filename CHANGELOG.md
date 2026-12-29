@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.71.3] - 2026-12-29
+
+Needs the same `@passflow/core` as 0.71.2. Server 0.200.0 and later send the two errors below.
+
+### Fixed
+
+- **Two more refused social and SSO sign-ins say what to do.** One is an email address whose account signs in through the user's company: the page says to use the company's sign-in. The other is a company sign-in with a Google account that does not belong to an organization: the page says to sign in with the company's Google account. Before, the page showed a general error.
+
 ## [0.71.2] - 2026-12-29
 
 Needs the same `@passflow/core` and server as 0.71.1. An agent's sign-in is marked on the server only with `@passflow/core` 0.60.1.

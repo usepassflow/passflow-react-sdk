@@ -157,8 +157,16 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
     'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
   ],
   [
+    'error.federated.connection.organization_account_required',
+    "This Google account does not belong to an organization. Sign in with your company's Google account.",
+  ],
+  [
     'error.federated.email.merge.not.allowed',
     'You already have an account with this email address. Sign in with your email instead.',
+  ],
+  [
+    'error.federated.email.belongs_to_connection',
+    "An account with this email address signs in through your company. Use your company's sign-in.",
   ],
   ['error.federated.connection.reauthentication_required', "Sign in again with your organization's account."],
   // A Google sign-in through the browser's picker that can only succeed when started again.
