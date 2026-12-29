@@ -15,7 +15,10 @@ export const withSignInWhenSsoOnly = <P extends { signInPath?: string }>(Form: F
     const { navigate } = useNavigation();
     const searchSource = useSearchSource();
     const judgesSession = context?.hosted?.pageSession !== undefined;
-    const { isOnly } = ssoOf(context?.state.appSettings);
+    const appSettings = context?.state.appSettings;
+    const sso = ssoOf(appSettings);
+    // `isOnly` is the setting for every app of the server. An app with SSO and no login method takes only SSO too.
+    const isOnly = sso.isOnly || (sso.isEnabled && appSettings?.auth_strategies?.length === 0);
 
     useEffect(() => {
       if (!isOnly) return;

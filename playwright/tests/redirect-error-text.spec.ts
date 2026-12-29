@@ -56,6 +56,8 @@ const redirects = [
     'error.federated.email.belongs_to_connection',
     "An account with this email address signs in through your company. Use your company's sign-in.",
   ],
+  ['error.sso.already_connected', 'Your account is already connected to a different login of your organization. Contact your administrator.'],
+  ['error.sso.start_failed', "We couldn't start the sign-in. Try again."],
   ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
   ['error.sso.no_cookie', 'The sign-in was not finished. Start it again.'],
   ['error.sso.continue_used', 'The sign-in was not finished. Start it again.'],

@@ -160,13 +160,14 @@ test.describe('the settings of the app', () => {
     await expect(page.getByText(/or continue with/i)).toHaveCount(0);
   });
 
-  test('a connection as the only method offers no sign-up, on the form and at its address', async ({ page }) => {
+  test('a connection as the only method offers no sign-up and no reset: their addresses lead to the form', async ({ page }) => {
     await mockApp(page, { ...beside, connections: [okta] }, []);
-    await page.goto('/web/signin');
-    await expect(connectionButton(page)).toBeEnabled();
-    await expect(page.getByRole('link', { name: 'Sign Up' })).toHaveCount(0);
-    await page.goto('/web/signup');
-    await expect(page.getByRole('heading', { name: 'Registration not available', exact: true })).toBeVisible();
+    for (const path of ['signin', 'signup', 'forgot-password']) {
+      await page.goto(`/web/${path}`);
+      await expect(connectionButton(page)).toBeEnabled();
+      await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
+      await expect(page.getByRole('link', { name: 'Sign Up' })).toHaveCount(0);
+    }
   });
 
   test('a connection beside a provider alone keeps the link to sign-up', async ({ page }) => {

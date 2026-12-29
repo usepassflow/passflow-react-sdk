@@ -167,6 +167,11 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
     SSO_EMAIL_TAKEN_ERROR_ID,
     'An account with this email address exists, but it is not connected to this sign-in. Sign in as you did before, or ask your administrator to connect it.',
   ],
+  [
+    'error.sso.already_connected',
+    'Your account is already connected to a different login of your organization. Contact your administrator.',
+  ],
+  ['error.sso.start_failed', "We couldn't start the sign-in. Try again."],
   ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
   ['error.sso.no_cookie', SSO_NOT_FINISHED],
   ['error.sso.continue_used', SSO_NOT_FINISHED],

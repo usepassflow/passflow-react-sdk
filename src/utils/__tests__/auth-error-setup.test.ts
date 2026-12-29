@@ -125,6 +125,11 @@ describe('the error a redirect came back with', () => {
       'error.sso.email.taken',
       'An account with this email address exists, but it is not connected to this sign-in. Sign in as you did before, or ask your administrator to connect it.',
     ],
+    [
+      'error.sso.already_connected',
+      'Your account is already connected to a different login of your organization. Contact your administrator.',
+    ],
+    ['error.sso.start_failed', "We couldn't start the sign-in. Try again."],
     ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
     ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],
     [
@@ -142,8 +147,6 @@ describe('the error a redirect came back with', () => {
     ['COOKIE_DELIVERY_NOT_SUPPORTED', setupText],
     ['error.sso.something_new', generic],
     // Only an answer to the page names these, never a redirect.
-    ['error.sso.start_failed', generic],
-    ['error.sso.already_connected', generic],
     ['error.sso.connection_id_required', generic],
     ['error.sso.login_page.not_found', generic],
     // The ids from before SSO had its own.
