@@ -32,6 +32,9 @@ export const routes = {
   two_factor_setup_magic_link: {
     path: '/two-factor-setup-magic-link/:token',
   },
+  sso_login: {
+    path: '/sso/:connection',
+  },
   push_approval: {
     path: '/push-approval',
   },

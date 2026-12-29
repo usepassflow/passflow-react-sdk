@@ -68,6 +68,7 @@ import {
 } from '@/utils/agent-tools';
 import { logoAlt } from '@/utils/logo-alt';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
+import { withSignInWhenSsoOnly } from '../sso-only';
 
 const ACTION_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
 
@@ -540,6 +541,8 @@ const SignUpFormScreen: FC<TSignUp> = ({
   );
 };
 
-export const SignUpForm = withHydration(SignUpFormScreen);
+const SignUpScreen = withSignInWhenSsoOnly(SignUpFormScreen);
 
-export const SignUp = withError(SignUpFormScreen, ErrorComponent);
+export const SignUpForm = withHydration(SignUpScreen);
+
+export const SignUp = withError(SignUpScreen, ErrorComponent);

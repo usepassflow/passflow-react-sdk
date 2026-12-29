@@ -32,17 +32,6 @@ import {
 } from '@/utils';
 import {
   authRedirectErrorMessage,
-  enterpriseConnectionAmbiguousMessage,
-  enterpriseContinueLabel,
-  enterpriseEmailInvalidMessage,
-  enterpriseEmailLabel,
-  enterpriseEmailStepSubtitle,
-  enterpriseEmailStepTitle,
-  enterpriseNotAvailableMessage,
-  enterprisePickerListLabel,
-  enterprisePickerTitle,
-  enterpriseSsoFailedMessage,
-  enterpriseUseDifferentEmailLabel,
   invitationLinkErrorMessage,
   setupErrorMessage,
   twoFactorBackToSignInLabel,
@@ -72,8 +61,7 @@ import type {
   LoginPasswordlessWaitingState,
   LoginScreenChrome,
   LoginScreenProps,
-  LoginSsoEmailState,
-  LoginSsoPickerState,
+  LoginSsoState,
   LoginStatusState,
   LoginTwoFactorCodeState,
   LoginTwoFactorRecoveryCodesState,
@@ -134,10 +122,7 @@ const handlers = {
   onCopyRecoveryCodes: fn(),
   onSavedRecoveryCodes: fn(),
   onSendSetupLink: fn(),
-  onSso: fn(),
-  onSsoEmail: fn(),
-  onSsoSelect: fn(),
-  onUseDifferentEmail: fn(),
+  onConnection: fn(),
 };
 
 type MethodOptions = {
@@ -2354,204 +2339,129 @@ export const StartFromApp: Story = {
   ),
 };
 
-// SSO sign-in: the entry under the providers, the email step, the connection picker and the not-available message.
-// The copy here is what the sign-in form passes; only the entry's label has a default in the library.
+// SSO: the connections beside the other methods of the sign-in form, then SSO as the only way in.
 
-const ssoEntry = (methodsConfig: LoginMethodConfig, overrides: Partial<LoginCredentialsState> = {}) =>
-  story(credentials(methodsConfig, { onSso: handlers.onSso, ...overrides }));
+const connection = { id: 'conn-acme', name: 'Acme' };
+const connections = [
+  connection,
+  { id: 'conn-globex', name: 'Globex' },
+  { id: 'conn-long', name: 'Acme Corporation International Holdings Contractors and Partners Directory' },
+];
 
-/** No social provider: the entry is the only button under the divider. */
+const withConnections = (methodsConfig: LoginMethodConfig, overrides: Partial<LoginCredentialsState> = {}) =>
+  story(credentials(methodsConfig, { connections: [connection], onConnection: handlers.onConnection, ...overrides }));
+
+/** No social provider: the connection is the only button under the divider. */
 export const SsoEntry: Story = {
-  args: ssoEntry(methods({ emailPassword: true })),
+  args: withConnections(methods({ emailPassword: true })),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Sign In with SSO' }));
-    await expect(handlers.onSso).toHaveBeenCalled();
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Continue with Acme' }));
+    await expect(handlers.onConnection).toHaveBeenCalledWith('conn-acme');
   },
 };
 
-/** One provider: its full-width button, then the entry. */
+/** One provider: its full-width button, then the connection. */
 export const SsoEntryWithProvider: Story = {
-  args: ssoEntry(methods({ emailPassword: true, providers: [Providers.google] })),
-};
-
-/** Two providers share a row; the entry takes the full width under them. */
-export const SsoEntryWithProviders: Story = {
-  args: ssoEntry(methods({ emailPassword: true, providers: [Providers.google, Providers.facebook] })),
+  args: withConnections(methods({ emailPassword: true, providers: [Providers.google] })),
 };
 
 // The providers box draws icons only from three providers on. Core's enum names two, so the rest are named by icon id.
 const providerGrid = [Providers.google, Providers.facebook, 'github', 'microsoft'] as Providers[];
 
-/** Three or more providers are an icon grid; the entry keeps its text under it. */
+/** Several connections under an icon grid; a name too long for its button ends in an ellipsis. */
 export const SsoEntryWithProviderGrid: Story = {
-  args: ssoEntry(methods({ emailPassword: true, providers: providerGrid })),
+  args: withConnections(methods({ emailPassword: true, providers: providerGrid }), { connections }),
 };
 
-/** A passkey and nothing to type: the entry follows the passkey button under the divider. */
+/** A passkey and nothing to type: the connection follows the passkey button under the divider. */
 export const SsoEntryPasskeyOnly: Story = {
-  args: ssoEntry(methods({ passkey: true })),
+  args: withConnections(methods({ passkey: true })),
 };
 
-/** The form is busy: the entry is locked with the providers. */
+/** The form is busy: the connection is locked with the providers. */
 export const SsoEntryBusy: Story = {
-  args: ssoEntry(methods({ emailPassword: true, providers: [Providers.google, Providers.facebook] }), { busy: true }),
+  args: withConnections(methods({ emailPassword: true, providers: [Providers.google] }), { busy: true }),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Sign In with SSO' })).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Continue with Acme' })).toBeDisabled();
   },
-};
-
-/** The entry's label is the caller's. */
-export const SsoEntryCustomLabel: Story = {
-  args: ssoEntry(methods({ emailPassword: true }), { ssoLabel: 'Continue with your company account' }),
 };
 
 export const SsoEntryDarkTheme: Story = {
-  args: ssoEntry(methods({ emailPassword: true, providers: [Providers.google, Providers.facebook] })),
+  args: withConnections(methods({ emailPassword: true, providers: [Providers.google] })),
   globals: { theme: 'Dark' },
 };
 
-const ssoEmailChrome: LoginScreenChrome = { title: enterpriseEmailStepTitle, subtitle: enterpriseEmailStepSubtitle };
-const ssoPickerChrome: LoginScreenChrome = { title: enterprisePickerTitle };
-const useDifferentEmail = { label: enterpriseUseDifferentEmailLabel, onClick: handlers.onUseDifferentEmail };
+const companyChrome: LoginScreenChrome = { title: 'Acme', subtitle: 'Sign in to Documents' };
 
-const ssoEmail = (overrides: Partial<LoginSsoEmailState> = {}): LoginSsoEmailState => ({
+const sso = (overrides: Partial<LoginSsoState> = {}): LoginSsoState => ({
   kind: 'sso',
-  step: 'email',
-  label: enterpriseEmailLabel,
-  submitLabel: enterpriseContinueLabel,
-  secondaryAction: backToSignIn,
-  onSubmit: handlers.onSsoEmail,
+  connections: [connection],
+  onStart: handlers.onConnection,
   ...overrides,
 });
 
-const ssoConnections = [
-  { id: 'okta', name: 'Acme Okta' },
-  { id: 'entra', name: 'Acme Entra ID' },
-];
-
-const ssoPicker = (overrides: Partial<LoginSsoPickerState> = {}): LoginSsoPickerState => ({
-  kind: 'sso',
-  step: 'picker',
-  label: enterprisePickerListLabel,
-  connections: ssoConnections,
-  secondaryAction: useDifferentEmail,
-  onSelect: handlers.onSsoSelect,
-  ...overrides,
-});
-
-/** The step opens empty with the field focused; the submit waits for an address and sends it trimmed. */
-export const SsoEmail: Story = {
-  args: story(ssoEmail(), ssoEmailChrome),
+/** A company's login page: its name, the app, and one button. */
+export const Sso: Story = {
+  args: story(sso(), companyChrome),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const field = canvas.getByRole('textbox', { name: enterpriseEmailLabel });
-    await expect(field).toHaveFocus();
-    await expect(canvas.getByRole('button', { name: enterpriseContinueLabel })).toBeDisabled();
-    await userEvent.type(field, ' ada@acme.example {Enter}');
-    await expect(handlers.onSsoEmail).toHaveBeenCalledWith('ada@acme.example');
+    await expect(canvas.getAllByRole('button')).toHaveLength(1);
+    await userEvent.click(canvas.getByRole('button', { name: 'Continue with Acme' }));
+    await expect(handlers.onConnection).toHaveBeenCalledWith('conn-acme');
   },
 };
 
-/** The lookup is in flight: the field and the way back are locked, and the submit shows a spinner. */
-export const SsoEmailResolving: Story = {
-  args: story(ssoEmail({ busy: true }), ssoEmailChrome),
+/** The sign-in is starting: the button shows the spinner and ignores presses. */
+export const SsoStarting: Story = {
+  args: story(sso({ pendingId: 'conn-acme' }), companyChrome),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('textbox', { name: enterpriseEmailLabel })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: twoFactorBackToSignInLabel })).toBeDisabled();
+    const button = within(canvasElement).getByRole('button', { name: 'Continue with Acme' });
+    await expect(button).toHaveAttribute('aria-busy', 'true');
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
   },
 };
 
-/** The server refused the address: the message shows under the field and describes it. */
-export const SsoEmailError: Story = {
-  args: story(ssoEmail({ error: enterpriseEmailInvalidMessage }), ssoEmailChrome),
+/** The start failed: the message shows, and the button can be pressed again. */
+export const SsoFailed: Story = {
+  args: story(sso({ error: "We couldn't start the sign-in. Try again." }), companyChrome),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('alert')).toHaveTextContent(enterpriseEmailInvalidMessage);
-    await expect(canvas.getByRole('textbox', { name: enterpriseEmailLabel })).toHaveAccessibleDescription(
-      enterpriseEmailInvalidMessage,
-    );
+    await expect(canvas.getByRole('alert')).toHaveTextContent("We couldn't start the sign-in. Try again.");
+    await expect(canvas.getByRole('button', { name: 'Continue with Acme' })).toBeEnabled();
   },
 };
 
-/** The longest message the step shows wraps inside the card. */
-export const SsoEmailLongError: Story = {
-  args: story(ssoEmail({ error: enterpriseConnectionAmbiguousMessage }), ssoEmailChrome),
+/** The sign-in form of an app that takes SSO only. A name too long for its button ends in an ellipsis. */
+export const SsoSeveral: Story = {
+  args: story(sso({ connections })),
 };
 
-export const SsoEmailDarkTheme: Story = {
-  args: story(ssoEmail(), ssoEmailChrome),
+/** One of several is starting: the others are locked. */
+export const SsoSeveralStarting: Story = {
+  args: story(sso({ connections, pendingId: 'conn-long' })),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Continue with Acme' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Continue with Globex' })).toBeDisabled();
+  },
+};
+
+export const SsoDarkTheme: Story = {
+  args: story(sso(), companyChrome),
   globals: { theme: 'Dark' },
 };
 
-/** Several connections serve the email: one button each, named as the connection is. */
-export const SsoPicker: Story = {
-  args: story(ssoPicker(), ssoPickerChrome),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const list = canvas.getByRole('list', { name: enterprisePickerListLabel });
-    await expect(within(list).getAllByRole('button')).toHaveLength(2);
-    await userEvent.click(canvas.getByRole('button', { name: 'Acme Entra ID' }));
-    await expect(handlers.onSsoSelect).toHaveBeenCalledWith('entra');
-  },
-};
+// The other states of a company's login page use `status`. While it loads it looks like SessionLoading.
 
-/** Five connections; a name too long for its button ends in an ellipsis. */
-export const SsoPickerMany: Story = {
+/** The address names no company. Nothing to press. */
+export const SsoNotFound: Story = {
   args: story(
-    ssoPicker({
-      connections: [
-        ...ssoConnections,
-        { id: 'google', name: 'Google Workspace' },
-        { id: 'contractors', name: 'Acme Corporation International Holdings Contractors and Partners Directory' },
-        { id: 'legacy', name: 'legacy saml' },
-      ],
-    }),
-    ssoPickerChrome,
+    { kind: 'status', tone: 'error', message: 'Check the link, or ask your administrator for a new one.' },
+    { title: 'Login page not found' },
   ),
 };
 
-/** A start is in flight: every connection and the way back are locked. */
-export const SsoPickerStarting: Story = {
-  args: story(ssoPicker({ busy: true }), ssoPickerChrome),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    for (const button of canvas.getAllByRole('button')) await expect(button).toBeDisabled();
-  },
-};
-
-/** The start was refused: the message shows under the connections, which can be pressed again. */
-export const SsoPickerError: Story = {
-  args: story(ssoPicker({ error: enterpriseSsoFailedMessage }), ssoPickerChrome),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('alert')).toHaveTextContent(enterpriseSsoFailedMessage);
-    await expect(canvas.getByRole('button', { name: 'Acme Okta' })).toBeEnabled();
-  },
-};
-
-export const SsoPickerDarkTheme: Story = {
-  args: story(ssoPicker(), ssoPickerChrome),
-  globals: { theme: 'Dark' },
-};
-
-/** No connection serves the email: the message, another address to try, and the way back to the form. */
-export const SsoNotAvailable: Story = {
-  args: story(
-    {
-      kind: 'status',
-      tone: 'disabled',
-      message: enterpriseNotAvailableMessage,
-      primaryAction: useDifferentEmail,
-      secondaryAction: backToSignIn,
-    },
-    { title: enterpriseEmailStepTitle },
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('alert')).toHaveTextContent(enterpriseNotAvailableMessage);
-    await userEvent.click(canvas.getByRole('button', { name: enterpriseUseDifferentEmailLabel }));
-    await expect(handlers.onUseDifferentEmail).toHaveBeenCalled();
-  },
+/** The sign-in ended on the company's page, with no app to go to. */
+export const SsoSignedIn: Story = {
+  args: story({ kind: 'status', tone: 'success', message: "You're signed in" }, companyChrome),
 };

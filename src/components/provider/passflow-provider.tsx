@@ -80,6 +80,7 @@ import {
   urlCarriesOwnReturn,
   urlCarriesTwoFactorToken,
 } from '@/utils/second-factor';
+import { SSO_REDIRECT_OPERATION } from '@/utils/sso-core';
 import { readParentChallengeIdFromURL, urlWithoutParentChallenge } from '@/utils/url-params';
 import '@/styles/index.css';
 
@@ -302,12 +303,13 @@ type PassflowProviderProps = PassflowConfig & {
  *   - /auth/federated/start            — federated start (callback is server)
  *   - /auth/federated/native/start|complete — Google sign-in through the
  *                                        browser's picker
+ *   - /auth/sso/start                  — SSO start (callback is server)
  *   - /auth/session/exchange           — RFC 8693-style session exchange
  *                                        (ADR-2; activated on Leg 2 of
  *                                        OIDC two-step flows)
  */
 export const AUTH_ENDPOINT_PATTERN =
-  /\/auth\/(login|register|passwordless\/(start|complete)|passkey|webauthn\/(register|authenticate)|2fa|validate|session\/exchange)\b|\/auth\/federated\/(start|native)\b/;
+  /\/auth\/(login|register|passwordless\/(start|complete)|passkey|webauthn\/(register|authenticate)|2fa|validate|session\/exchange)\b|\/auth\/federated\/(start|native)\b|\/auth\/sso\/start\b/;
 
 /**
  * The passwordless status poll. Under a parent, the approved answer is `{ redirect_url }`, which the interceptor
@@ -983,7 +985,7 @@ const FIRST_FACTOR_OPERATIONS: ReadonlySet<ErrorPayload['operation']> = new Set<
   'federated.popup',
   'federated.redirect',
   'federated.native',
-  'enterprise.start',
+  SSO_REDIRECT_OPERATION,
   'invitation.join',
   'password-reset.complete',
 ]);

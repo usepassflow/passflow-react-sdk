@@ -5,10 +5,6 @@ import {
   ANTI_BOT_REQUIRED_ERROR_ID,
   ANTI_BOT_SOLVE_FAILED_ERROR_ID,
   ANTI_BOT_UNAVAILABLE_ERROR_ID,
-  ENTERPRISE_CONNECTION_AMBIGUOUS_ERROR_ID,
-  ENTERPRISE_EMAIL_INVALID_ERROR_ID,
-  ENTERPRISE_NO_CONNECTION_ERROR_ID,
-  ENTERPRISE_START_INPUT_ERROR_ID,
   PassflowSendLimitError,
   PassflowSmsQuotaExceededError,
   SERVICE_UNAVAILABLE_ERROR_ID,
@@ -16,6 +12,7 @@ import {
   SIGN_IN_REFUSED_ERROR_ID,
 } from '@passflow/core';
 import type { AuthFlow, AuthOperation, AuthUiError } from '@/types';
+import { SSO_CONNECTION_REQUIRED_ERROR_ID, SSO_EMAIL_TAKEN_ERROR_ID } from './sso-core';
 
 const AUTH_ERROR_COPY: Record<AuthFlow, Record<AuthOperation, AuthUiError>> = {
   'sign-in': {
@@ -106,6 +103,8 @@ export const passwordChangeRequiredMessage =
 
 export const authErrorFor = (flow: AuthFlow, operation: AuthOperation): AuthUiError => AUTH_ERROR_COPY[flow][operation];
 
+const SSO_NOT_FINISHED = 'The sign-in was not finished. Start it again.';
+
 /**
  * Server error ids whose `message` is written for the end user (localized, no operator detail) and may be shown as
  * is when it comes in an API answer. Every other id keeps the SDK's fixed copy, so server text that was not meant for a
@@ -135,29 +134,20 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
   ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
   ['error.api.plan.upgrade_required', 'Sign-in to this service is paused. Contact its administrator.'],
   // A refused SSO sign-in: the server names why, and a failure of its own comes with its generic text instead.
-  ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
+  ['error.sso.unavailable', "Your organization's sign-in is unavailable. Try again later."],
+  ['error.sso.upstream_refused', "Your organization's sign-in refused the request. Contact your administrator."],
+  ['error.sso.token_invalid', "We couldn't verify the answer from your organization's sign-in. Contact your administrator."],
   [
-    'error.federated.connection.upstream_refused',
-    "Your organization's sign-in refused the request. Contact your administrator.",
-  ],
-  [
-    'error.federated.connection.token_invalid',
-    "We couldn't verify the answer from your organization's sign-in. Contact your administrator.",
-  ],
-  [
-    'error.federated.connection.email_not_verified',
+    'error.sso.email_not_verified',
     "Your organization's sign-in hasn't verified your email address. Contact your administrator.",
   ],
+  ['error.sso.identity_mismatch', 'You signed in with a different account than expected. Sign in with the right one.'],
   [
-    'error.federated.connection.identity_mismatch',
-    'You signed in with a different account than expected. Sign in with the right one.',
-  ],
-  [
-    'error.federated.connection.wrong_account',
+    'error.sso.wrong_account',
     'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
   ],
   [
-    'error.federated.connection.organization_account_required',
+    'error.sso.organization_account_required',
     "This Google account does not belong to an organization. Sign in with your company's Google account.",
   ],
   [
@@ -168,7 +158,17 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
     'error.federated.email.belongs_to_connection',
     "An account with this email address signs in through your company. Use your company's sign-in.",
   ],
-  ['error.federated.connection.reauthentication_required', "Sign in again with your organization's account."],
+  [
+    SSO_CONNECTION_REQUIRED_ERROR_ID,
+    'This service signs its users in through its own identity provider. Sign in with it to continue.',
+  ],
+  [
+    SSO_EMAIL_TAKEN_ERROR_ID,
+    'An account with this email address exists, but it is not connected to this sign-in. Sign in as you did before, or ask your administrator to connect it.',
+  ],
+  ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
+  ['error.sso.no_cookie', SSO_NOT_FINISHED],
+  ['error.sso.continue_used', SSO_NOT_FINISHED],
   // A Google sign-in through the browser's picker that can only succeed when started again.
   ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],
   [passwordChangeRequiredErrorId, passwordChangeRequiredMessage],
@@ -713,52 +713,7 @@ export const enrollmentFailureFrom = (error: unknown): EnrollmentFailure => {
   return 'other';
 };
 
-// SSO sign-in: the email step, the connection picker and the start.
-export const enterpriseEmailInvalidMessage = 'Enter a valid email address.';
-/** No SSO connection serves the email, whether the lookup found none or the server refused the request for it. */
-export const enterpriseNotAvailableMessage = "SSO isn't set up for this email.";
-export const enterpriseConnectionAmbiguousMessage =
-  'More than one SSO connection matches this email. Enter your email again and choose one.';
-export const enterpriseStartInputMessage = "We couldn't start SSO sign-in. Try again.";
-export const enterpriseSsoFailedMessage = "We couldn't start SSO sign-in. Try again later.";
-// The headings and labels of the SSO steps. The way back to the form uses `twoFactorBackToSignInLabel`.
-export const enterpriseEmailStepTitle = 'Sign In with SSO';
-export const enterpriseEmailStepSubtitle = 'Enter your work email to continue';
-export const enterpriseEmailLabel = 'Email';
-export const enterpriseContinueLabel = 'Continue';
-export const enterprisePickerTitle = 'Choose how to sign in';
-/** Names the picker's list for assistive technology. */
-export const enterprisePickerListLabel = 'SSO connections';
-export const enterpriseUseDifferentEmailLabel = 'Use a different email';
-
-/** The SSO refusals with copy of their own. */
-const ENTERPRISE_ERROR_COPY: ReadonlyMap<unknown, string> = new Map([
-  [ENTERPRISE_EMAIL_INVALID_ERROR_ID, enterpriseEmailInvalidMessage],
-  [ENTERPRISE_NO_CONNECTION_ERROR_ID, enterpriseNotAvailableMessage],
-  [ENTERPRISE_CONNECTION_AMBIGUOUS_ERROR_ID, enterpriseConnectionAmbiguousMessage],
-  [ENTERPRISE_START_INPUT_ERROR_ID, enterpriseStartInputMessage],
-]);
-
-/**
- * The message for a failed SSO resolve or start: a failed anti-bot check has its one message; Passflow being
- * unavailable shows core's message; the four SSO refusals show their own copy; a sign-in refused by attack protection
- * shows the server's text; everything else (a rate limit, an unlisted id, a network failure) shows the generic SSO
- * failure. No other server text is shown.
- */
-export const enterpriseErrorMessage = (error: unknown): string => {
-  const setupMessage = setupErrorMessageFrom(error);
-  if (setupMessage !== null) return setupMessage;
-
-  const antiBotMessage = antiBotErrorMessageFrom(error);
-  if (antiBotMessage !== null) return antiBotMessage;
-
-  const id = serverErrorIdFrom(error);
-  if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
-  if (id === SIGN_IN_REFUSED_ERROR_ID) return serverMessageFor(error) ?? enterpriseSsoFailedMessage;
-  return ENTERPRISE_ERROR_COPY.get(id) ?? enterpriseSsoFailedMessage;
-};
-
-/** A social sign-in that could not be started. */
+/** A social or SSO sign-in that could not be started. */
 export const federatedStartFailedMessage = "We couldn't start the sign-in. Try again.";
 
 /**
@@ -778,3 +733,14 @@ export const federatedStartErrorMessage = (error: unknown): string => {
   if (id === SIGN_IN_REFUSED_ERROR_ID) return serverMessageFor(error) ?? federatedStartFailedMessage;
   return federatedStartFailedMessage;
 };
+
+/** The message for an SSO start that core could not make. The server's text for a listed id says why. */
+export const ssoStartErrorMessage = (error: unknown): string =>
+  antiBotErrorMessageFrom(error) ?? serverMessageFor(error) ?? federatedStartFailedMessage;
+
+/** For an app that has only companies' own connections and no other way to sign in. */
+export const companyLoginAddressMessage = "Sign in at your company's login address.";
+
+export const ssoLoginPageNotFoundMessage =
+  'This sign-in page is not available. Check the link, or ask your administrator for a new one.';
+export const ssoLoginPageFailedMessage = "We couldn't load this page. Try again.";

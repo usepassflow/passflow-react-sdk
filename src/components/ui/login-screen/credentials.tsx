@@ -16,10 +16,10 @@ import {
   LoginActionStack,
   LoginAlert,
   LoginCard,
+  LoginConnectionButtons,
   LoginDivider,
   LoginLinkRow,
   LoginPasskeyButton,
-  LoginProviderButton,
   LoginProviderStack,
   LoginScreenNotice,
 } from './shared';
@@ -272,6 +272,10 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         disabled={controlsDisabled}
         pending={state.pendingProvider}
       />
+    ) : null;
+  const connectionButtons =
+    state.connections?.length && state.onConnection ? (
+      <LoginConnectionButtons connections={state.connections} disabled={controlsDisabled} onStart={state.onConnection} />
     ) : null;
   const selectedIdentityValue = defaultMethod === 'phone' ? watch('phone') : watch('email_or_username');
   const alternateIdentity = methods.identities.find((method) => method.id !== defaultMethod);
@@ -549,18 +553,12 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
 
         {!showCredentialFields && !showStandalonePasskey ? formAlert : null}
 
-        {providersBox || state.onSso ? (
+        {providersBox || connectionButtons ? (
           <div className='passflow-form-providers'>
             {hasCredentialActions ? <LoginDivider label='Or continue with' /> : null}
             <LoginProviderStack>
               {providersBox}
-              {state.onSso ? (
-                <LoginProviderButton
-                  label={state.ssoLabel ?? 'Sign In with SSO'}
-                  disabled={controlsDisabled}
-                  onClick={state.onSso}
-                />
-              ) : null}
+              {connectionButtons}
             </LoginProviderStack>
           </div>
         ) : null}

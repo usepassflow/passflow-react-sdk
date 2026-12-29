@@ -25,14 +25,15 @@ import {
   PassflowContext,
   SearchContext,
   type SearchSource,
-  useSearchSource,
 } from '@/context';
 import '@/styles/index.css';
 import { ErrorComponent } from '@/components/error';
 import { LandingFailedScreen, SessionErrorScreen, SessionLoadingScreen } from '@/components/form/hosted-session';
 import { SignInEndingScreen } from '@/components/form/signed-in';
+import { SsoLogin } from '@/components/form/sso-login';
 import { withError } from '@/hocs';
 import { useNavigation, usePassflow, useSignInEnding } from '@/hooks';
+import { useFormOnReload } from '@/hooks/use-form-on-reload';
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import type { FederatedLanding } from '@/types';
@@ -45,9 +46,9 @@ import {
   isSameOriginPath,
   judgeTarget,
   passwordlessSignInFailedMessage,
-  withPromptLogin,
 } from '@/utils';
 import { cleanPageAddress, flowAddress, signInAddress } from '@/utils/flow-exit';
+import { ssoOpenUrl } from '@/utils/hosted-target';
 import { plainReturnEnd } from '@/utils/invitation-return';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import { flowOf, matchAddress, type ResolvedScreens } from '../../provider/resolve-screens';
@@ -63,11 +64,13 @@ import {
   type FlowMatch,
   type FlowNavigate,
   type FlowScreen,
+  HOSTED_ROUTES,
   isUnderPrefix,
   matchScreen,
   navigateTarget,
   normalizePrefix,
   screenPath,
+  ssoPathOf,
   withQuestionMark,
 } from './flow-router';
 
@@ -161,20 +164,21 @@ const entryOf = (
   search: string,
   hosted: HostedPage | undefined,
   flow: HostedFlow | undefined,
+  asksSignIn: boolean,
 ): HostedEntry => {
   if (!hosted?.pageSession || !flow) return 'form';
   const params = new URLSearchParams(search);
   const hasUrlError = Boolean(params.get('error'));
   // A live session does not affect sign-up, only a target it could not end at.
   if (screen === 'signup') return !hasUrlError && flow.target.kind === 'invalid' ? 'start-from-app' : 'form';
-  if (screen !== 'signin') return 'form';
+  if (screen !== 'signin' && screen !== 'sso_login') return 'form';
   return hostedEntry({
     hasUrlError,
     landing: hosted.landing.kind,
     target: flow.target.kind,
-    promptLogin: params.get('prompt') === 'login',
+    promptLogin: asksSignIn || params.get('prompt') === 'login',
     session: hosted.pageSession.status,
-    hasInviteToken: Boolean(params.get('invite_token')),
+    hasInviteToken: screen === 'signin' && Boolean(params.get('invite_token')),
   });
 };
 
@@ -202,13 +206,7 @@ const HostedEntryScreen: FC<{ entry: Exclude<HostedEntry, 'form'>; signInPath: s
   const hosted = useContext(PassflowContext)?.hosted;
   const leaveStep = useLeaveStep(signInPath);
   const retry = () => hosted?.retry();
-  const searchSource = useSearchSource();
-  // The code is gone from the address. After a reload or Back the form must show, not the end of an older live session.
-  useEffect(() => {
-    const search = searchSource.read();
-    if (entry !== 'landing-failed' || new URLSearchParams(search).get('prompt') === 'login') return;
-    searchSource.write(withPromptLogin(search), { replace: true });
-  }, [entry, searchSource]);
+  useFormOnReload(entry === 'landing-failed');
 
   switch (entry) {
     case 'pending':
@@ -256,7 +254,7 @@ type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMod
   };
 
 /** Null: that flow is disabled, and no screen links to it. */
-type FlowPaths = Record<Exclude<FlowScreen, 'signup' | 'forgot_password'>, string> &
+type FlowPaths = Record<Exclude<FlowScreen, 'signup' | 'forgot_password' | 'sso_login'>, string> &
   Record<'signup' | 'forgot_password', string | null>;
 
 const PassflowRoutes: FC<PassflowRoutesProps> = ({
@@ -276,10 +274,18 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   const prefix = pathPrefix === undefined ? detectedPrefix : normalizePrefix(pathPrefix);
 
   const defaultPaths = useMemo(
-    () => Object.fromEntries(FLOW_SCREENS.map((screen) => [screen, screenPath(screen, prefix)])) as Record<FlowScreen, string>,
+    () =>
+      Object.fromEntries(FLOW_SCREENS.map((screen) => [screen, screenPath(screen, prefix)])) as Record<
+        (typeof FLOW_SCREENS)[number],
+        string
+      >,
     [prefix],
   );
-  const paths: FlowPaths = screens
+  // On a visit that belongs to a company's login page, that page is the sign-in page: every way out of a step leads there.
+  const context = useContext(PassflowContext);
+  const hosted = context?.hosted;
+  const [ssoPath] = useState(() => (hosted?.pageSession && !screens ? ssoPathOf(location, prefix) : undefined));
+  const listedPaths: FlowPaths = screens
     ? {
         ...defaultPaths,
         ...screens.routes,
@@ -287,6 +293,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
         forgot_password: screens.routes.forgot_password ?? null,
       }
     : defaultPaths;
+  const paths: FlowPaths = ssoPath ? { ...listedPaths, signin: ssoPath } : listedPaths;
 
   // The forms navigate through the provider. Registered once, reading the latest
   // `navigate` through a ref: an app's inline `navigate` prop changes every render.
@@ -329,16 +336,32 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   }, [setSignInPath, paths.signin]);
 
   // On the hosted login page the page's own target is judged once: nothing inside the page brings another one.
-  const hosted = useContext(PassflowContext)?.hosted;
   const [hostedFlow] = useState<HostedFlow | undefined>(() => {
     if (!hosted?.pageSession) return undefined;
     const place = { href: window.location.href, mount: prefix, signInPath: paths.signin };
-    const target = new URLSearchParams(location.search).get('redirectto') || redirectUrl;
-    return { target: judgeTarget(target, place), place };
+    const params = new URLSearchParams(location.search);
+    if (!ssoPath) return { target: judgeTarget(params.get('redirectto') || redirectUrl, place), place };
+    // With `signed_in=true` the server says the app has no address to open.
+    const hasNoApp = params.get('signed_in') === 'true';
+    return {
+      target: hasNoApp ? { kind: 'none' } : { kind: 'valid', url: ssoOpenUrl(context?.state.appId ?? '', place) },
+      place,
+    };
+  });
+  // A company's page ends the visit by itself only on a finished return. A first visit has no `redirectto` of the page's
+  // own, and a return with `user_state` still owes a step, which an older live session must not stand in for.
+  const [asksSignIn] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    if (!ssoPath || params.get('signed_in') === 'true') return false;
+    return params.has('user_state') || params.get('redirectto') !== `${window.location.origin}${ssoPath}`;
   });
 
-  const match = screens ? matchAddress(location.pathname, screens) : matchScreen(location.pathname, prefix);
-  const entry = entryOf(match?.screen, location.search, hosted, hostedFlow);
+  const match = screens
+    ? matchAddress(location.pathname, screens)
+    : matchScreen(location.pathname, prefix, ssoPath ? HOSTED_ROUTES : undefined);
+  const entry = entryOf(match?.screen, location.search, hosted, hostedFlow, asksSignIn);
+  // A company's page says itself that its landing failed, above the button.
+  const showsScreen = entry === 'form' || (entry === 'landing-failed' && match?.screen === 'sso_login');
   // A path inside the flow that names no screen goes to sign-in, keeping its search
   // params. A path outside the flow belongs to the app: the flow renders nothing.
   // So does a screen opened without what its link or form puts in the search: it has nothing to show.
@@ -377,7 +400,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   return (
     <HostedFlowContext.Provider value={hostedFlow}>
       <SearchContext.Provider value={searchSource}>
-        {entry === 'form' ? (
+        {showsScreen ? (
           <FlowScreenView
             screens={screens}
             match={match}
@@ -445,6 +468,8 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
           twoFactorVerifyPath={paths.two_factor_verify}
         />
       );
+    case 'sso_login':
+      return <SsoLogin connectionId={match.params.connection ?? ''} twoFactorVerifyPath={paths.two_factor_verify} />;
     case 'signup':
       return (
         <SignUp
@@ -604,7 +629,9 @@ export const ScreensFlow = (props: ScreensFlowProps) => {
     context?.passflow.twoFactor.clearPartialAuthState();
 
     const from = flowAddress(routerType, appLocation);
-    const signIn = from && signInAddress(from, pathPrefix, judgesSession, screens?.flows.signIn.path);
+    const prefix = pathPrefix === undefined && from ? detectPrefix(from.pathname) : normalizePrefix(pathPrefix);
+    const ssoPath = from && judgesSession && !screens ? ssoPathOf(from, prefix) : undefined;
+    const signIn = from && signInAddress(from, pathPrefix, judgesSession, screens?.flows.signIn.path ?? ssoPath);
 
     if (signIn && !appNavigate) {
       const address = `${signIn.pathname}${signIn.search}`;
