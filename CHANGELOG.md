@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.72.1] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.72.0.
+
+### Changed
+
+- **The password form applies the minimum length whenever it is above zero**, as the server does since 0.64.2. It no longer reads `restrict_min_password_length`, which a later server stops sending. With a server older than 0.64.2 that has this setting off, the form now asks for the minimum length too.
+
 ## [0.72.0] - 2026-12-29
 
 Needs `@passflow/core` 0.60.0 or later, as 0.71.5 does. The new screens setting needs a server that sends `screens` in `GET /app/settings`. With an older server the sign-in screens stay where they were: a flow your code lists is in your app, every other flow is on the hosted page.
