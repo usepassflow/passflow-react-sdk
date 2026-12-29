@@ -2,6 +2,20 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.72.5] - 2026-12-30
+
+Needs `@passflow/core` 0.60.2.
+
+### Changed
+
+- **`logout()` finishes the server sign-out also when the page navigates right after it**, reloads or closes, awaited or not. This holds for `useAuth().logout()`, `useLogout().fetch()`, `LoginButton` and core's `logOut()`. It needs Chrome 66, Safari 13, Firefox 133 or later; in an older browser, await it before you navigate. After a hosted sign-in, await it and do not set the address yourself: pass `postLogoutRedirectUri`.
+- **`logout()` refreshes an expired access token first.**
+- **Showing a sign-in form no longer creates the device ID.** The first sign-in call creates it.
+
+### Fixed
+
+- **A sign-in that only redirects keeps the stored scopes** of the session that is signed in.
+
 ## [0.72.4] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.72.3.
