@@ -40,6 +40,7 @@ export const LoginCodeEntry: FC<LoginCodeEntryState> = ({
             autoCorrect='off'
             spellCheck={false}
             inputMode='text'
+            autoFocus
             className='passflow-login-screen-code-input'
             value={code}
             disabled={busy}

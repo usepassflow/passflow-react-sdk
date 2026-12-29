@@ -588,6 +588,12 @@ test.describe('LoginScreen Storybook catalog', () => {
     await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled();
   });
 
+  test('code entry puts the cursor in the code field when it opens', async ({ page }) => {
+    await openStory(page, 'components-loginscreen--device-code-entry');
+
+    await expect(page.getByLabel('Code')).toBeFocused();
+  });
+
   test('code entry exposes its error to assistive technology', async ({ page }) => {
     await openStory(page, 'components-loginscreen--device-code-entry-invalid');
 

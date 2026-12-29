@@ -274,18 +274,14 @@ test.describe('REQ-1 FieldOtp Storybook catalog and behaviour', () => {
         cancelable: true,
         clipboardData,
       });
-      const notCancelled = el.dispatchEvent(pasteEvent);
-      if (notCancelled && el.value !== '654321') {
-        const nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-        nativeInputValueSetter?.call(el, '654321');
-        el.dispatchEvent(new InputEvent('input', { bubbles: true, data: '654321', inputType: 'insertFromPaste' }));
-      }
+      el.dispatchEvent(pasteEvent);
     });
 
     await expect(input).toHaveValue('654321');
     expect(await getHiddenBoxTexts(page, 6)).toEqual(['6', '5', '4', '3', '2', '1']);
 
     // Pasting a string longer than `length` (6) must never exceed `length` characters (REQ-1.5, REQ-1.6)
+    await input.press('ControlOrMeta+A');
     await input.evaluate((el: HTMLInputElement) => {
       const clipboardData = new DataTransfer();
       clipboardData.setData('text/plain', '9876543210');
@@ -294,16 +290,99 @@ test.describe('REQ-1 FieldOtp Storybook catalog and behaviour', () => {
         cancelable: true,
         clipboardData,
       });
-      const notCancelled = el.dispatchEvent(pasteEvent);
-      if (notCancelled && el.value !== '987654') {
-        const nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-        nativeInputValueSetter?.call(el, '9876543210'.slice(0, el.maxLength > 0 ? el.maxLength : 6));
-        el.dispatchEvent(new InputEvent('input', { bubbles: true, data: '9876543210', inputType: 'insertFromPaste' }));
-      }
+      el.dispatchEvent(pasteEvent);
     });
 
     await expect(input).toHaveValue('987654');
     expect((await input.inputValue()).length).toBeLessThanOrEqual(6);
     expect(await getHiddenBoxTexts(page, 6)).toEqual(['9', '8', '7', '6', '5', '4']);
+  });
+});
+
+// Regression: a code pasted with white space or a dash was dropped without a message.
+test.describe('FieldOtp · a real clipboard paste of a code with white space or a dash', () => {
+  test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+  type ActionEvent = { data: { name: string; args: unknown[] } };
+  type StoryWindow = {
+    __calls: { name: string; args: unknown[] }[];
+    __STORYBOOK_ADDONS_CHANNEL__: { on: (event: string, listener: (event: ActionEvent) => void) => void };
+  };
+
+  /** Opens the story with an empty field and records every call of its handlers from here on. */
+  const openEmpty = async (page: Page, id: 'default' | 'alphanumeric') => {
+    const { input } = await openStory(page, id);
+    if ((await input.inputValue()) !== '') {
+      await input.focus();
+      await input.press('ControlOrMeta+A');
+      await input.press('Backspace');
+      await expect(input).toHaveValue('');
+    }
+    await page.evaluate(() => {
+      const preview = window as unknown as StoryWindow;
+      preview.__calls = [];
+      preview.__STORYBOOK_ADDONS_CHANNEL__.on('storybook/actions/action-event', ({ data }) => {
+        preview.__calls.push({ name: data.name, args: data.args });
+      });
+    });
+    return input;
+  };
+
+  const completions = (page: Page) =>
+    page.evaluate(() =>
+      (window as unknown as StoryWindow).__calls.filter(({ name }) => /onComplete$/.test(name)).map(({ args }) => args[0]),
+    );
+
+  /** Puts the text on the system clipboard and pastes it with the keyboard, as a person does. */
+  const paste = async (page: Page, input: ReturnType<Page['getByRole']>, text: string) => {
+    await input.focus();
+    await page.evaluate((value) => navigator.clipboard.writeText(value), text);
+    await input.press('ControlOrMeta+V');
+  };
+
+  const nbsp = String.fromCharCode(0xa0);
+  const codes = [
+    ['a leading space', ' 123456'],
+    ['a space in the middle', '123 456'],
+    ['a dash in the middle', '123-456'],
+    ['a non-breaking space in the middle', `123${nbsp}456`],
+    ['an en dash in the middle', `123${String.fromCharCode(0x2013)}456`],
+    ['a trailing space', '123456 '],
+    ['a trailing line break', '123456\n'],
+    ['nothing else', '123456'],
+  ] as const;
+
+  for (const story of ['default', 'alphanumeric'] as const) {
+    for (const [what, text] of codes) {
+      test(`${story} · a code pasted with ${what} fills every box and completes the code`, async ({ page }) => {
+        const input = await openEmpty(page, story);
+
+        await paste(page, input, text);
+
+        await expect(input).toHaveValue('123456');
+        expect(await getHiddenBoxTexts(page, 6)).toEqual(['1', '2', '3', '4', '5', '6']);
+        await expect.poll(() => completions(page)).toEqual(['123456']);
+      });
+    }
+
+    test(`${story} · a pasted sentence with a code in it is not taken`, async ({ page }) => {
+      const input = await openEmpty(page, story);
+
+      await paste(page, input, 'Your code is 123456');
+
+      await expect(input).toHaveValue('');
+      expect(await getHiddenBoxTexts(page, 6)).toEqual(['', '', '', '', '', '']);
+      expect(await completions(page)).toEqual([]);
+    });
+  }
+
+  test('a paste of only spaces into a full field leaves the code as it was', async ({ page }) => {
+    const { input } = await openStory(page, 'filled');
+
+    await paste(page, input, '   ');
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+    await expect(input).toHaveValue('123456');
+    expect(await getHiddenBoxTexts(page, 6)).toEqual(['1', '2', '3', '4', '5', '6']);
   });
 });
