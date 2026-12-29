@@ -21,7 +21,7 @@ const openSignUpWithPolicy = async (page: Page, overrides: Partial<PasswordPolic
 };
 
 test.describe('password rules under the field', () => {
-  test('show no length rule when the minimum length is not restricted', async ({ page }) => {
+  test('show the length rule whenever a minimum length is set', async ({ page }) => {
     await openSignUpWithPolicy(page, {
       restrict_min_password_length: false,
       min_password_length: 12,
@@ -32,7 +32,7 @@ test.describe('password rules under the field', () => {
     });
 
     await expect(page.getByText('Must contain a number', { exact: true })).toBeVisible();
-    await expect(page.getByText(/At least \d+ characters/)).toHaveCount(0);
+    await expect(page.getByText('At least 12 characters', { exact: true })).toBeVisible();
   });
 
   test('show no "Must contain" line when no character class is required', async ({ page }) => {
