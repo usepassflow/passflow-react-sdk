@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { jwt, password, tokens } from './email-verification.helpers';
+import { errorBody, jwt, password, tokens } from './email-verification.helpers';
 
 // The tools an agent in the browser gets from the sign-in and sign-up forms, on a page with a fake model-context API.
 type Tool = { name: string; execute: (args: unknown) => Promise<{ content: { text: string }[] }> };
@@ -72,6 +72,16 @@ test('an agent signs in with one call, and the page moves on by itself', async (
     'The user is signed in. Nothing else is needed; the page moves on by itself.',
   );
   await expect(page.getByRole('button', { name: /mailbox@example\.com/ })).toBeVisible();
+});
+
+test('an agent is told of a rate limit in the words of the server', async ({ page }) => {
+  const text = 'Too many requests. Please try again later.';
+  await page.route('**/auth/login', (route) =>
+    route.fulfill({ status: 429, json: errorBody('error.api.rate_limited', text, 429, '/auth/login') }),
+  );
+  await open(page);
+
+  expect(await call(page, 'sign_in_password', { identifier: 'mailbox@example.com', password })).toBe(text);
 });
 
 test('an agent is told of a second factor that is still owed', async ({ page }) => {
