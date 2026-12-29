@@ -1,5 +1,6 @@
 import { PassflowError } from '@passflow/core';
 import { describe, expect, it } from 'vitest';
+import type { AuthFlow, AuthOperation } from '@/types';
 import {
   authErrorFrom,
   authRedirectErrorFrom,
@@ -27,16 +28,16 @@ const shapes = [
   ['a raw axios error with a string for a body', raw('Slow down.'), fixedText],
 ] as const;
 
+const operations = {
+  'sign-in': { password: true, passwordless: true, passkey: true, 'security-key': true },
+  'sign-up': { password: true, passwordless: true, passkey: true },
+};
+const attempts = Object.entries(operations).flatMap(([flow, names]) =>
+  Object.keys(names).map((operation) => ({ flow: flow as AuthFlow, operation: operation as AuthOperation })),
+);
+
 describe.each(shapes)('too many requests, as %s', (_, error, message) => {
-  it.each([
-    ['sign-in', 'password'],
-    ['sign-in', 'passwordless'],
-    ['sign-in', 'passkey'],
-    ['sign-in', 'security-key'],
-    ['sign-up', 'password'],
-    ['sign-up', 'passwordless'],
-    ['sign-up', 'passkey'],
-  ] as const)('%s with %s says so, and does not blame the details', (flow, operation) => {
+  it.each(attempts)('$flow with $operation says so, and does not blame the details', ({ flow, operation }) => {
     expect(authErrorFrom(error, flow, operation)).toEqual({ message, scope: 'form' });
   });
 
@@ -59,15 +60,18 @@ it('a refused emailed code after a new password still says the password was save
 });
 
 it('the limit of code and link starts shows the server text', () => {
-  expect(authErrorFrom(raw(body('error.passwordless.rate_limited')), 'sign-in', 'passwordless')).toEqual({
-    message: serverText,
-    scope: 'form',
-  });
+  const error = raw(body('error.passwordless.rate_limited'));
+  const flow = 'sign-in';
+  const shown = authErrorFrom(error, flow, 'passwordless');
+  expect(shown).toEqual({ message: serverText, scope: 'form' });
 });
 
 it.each([
-  [id, fixedText],
-  ['error.passwordless.rate_limited', 'Too many codes or links were requested. Wait a few minutes, then try again.'],
-])('%s in the address after a redirect has a fixed text', (errorId, text) => {
+  { text: fixedText, errorId: id },
+  {
+    text: 'Too many codes or links were requested. Wait a few minutes, then try again.',
+    errorId: 'error.passwordless.rate_limited',
+  },
+])('$errorId in the address after a redirect has a fixed text', ({ text, errorId }) => {
   expect(authRedirectErrorFrom(errorId)).toBe(text);
 });
