@@ -2,6 +2,26 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.72.0] - 2026-12-29
+
+Needs `@passflow/core` 0.60.0 or later, as 0.71.2 does. The new screens setting needs a server that sends `screens` in `GET /app/settings`. With an older server the sign-in screens stay where they were: a flow your code lists is in your app, every other flow is on the hosted page.
+
+### Added
+
+- **The app's settings on the server say where its sign-in screens are.** `<PassflowProvider url appId>` is enough: each flow opens in your app at the address set on the server, or on the hosted page. The `screens` prop still overrides it, flow by flow. A flow with neither a path nor a hosted page says that the service is not set up correctly, and the console names the flow.
+- **A sign-in in your app can share the server's session.** When the server has the sign-in on the page that opens, the provider goes through `/oidc/authorize` before it shows the form. A user who is signed in at another app of the same server gets in with no form. Cookie apps, apps with a client secret and pages without https show the form at once.
+- **An emailed sign-in link can open the sign-in's own address.**
+- **The hosted login page links to your app's own sign-in, sign-up and forgotten password** when the server has them in your app.
+
+### Changed
+
+- **A signed-out user sees nothing until the app's settings are there**, with an older server too. Before, "Taking you to sign-in" or the form's heading showed at once. When the server has not answered after 10 seconds, the page says "We could not sign you in", with a button that loads it again. Before, it waited without end.
+- **For an app that already passes `passflowScreens`, once an admin sets screens on the server:** a component listed without a `route` opens at the server's address for that flow. The sign-in goes through `/oidc/authorize`, so the full address of `redirectUrl` must be one of the app's redirect URLs, also for an app with passwords only. Without `redirectUrl`, a sign-in ends on `base_url` with a slash when that is on the app's origin.
+
+### Fixed
+
+- **An open sign-in goes along on a move from your app to a hosted page**, with an older server too. Before, the hosted page started a new sign-in and the open one was lost.
+
 ## [0.71.2] - 2026-12-29
 
 Needs the same `@passflow/core` and server as 0.71.1. An agent's sign-in is marked on the server only with `@passflow/core` 0.60.1.
