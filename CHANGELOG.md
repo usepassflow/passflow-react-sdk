@@ -2,6 +2,12 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Resetting a password in an app that does not use passwords now says so, on the forgot-password screen and on the new-password screen, which no longer asks for a new link.
+
 ## [0.71.2] - 2026-12-29
 
 Needs the same `@passflow/core` and server as 0.71.1. An agent's sign-in is marked on the server only with `@passflow/core` 0.60.1.

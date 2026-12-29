@@ -533,8 +533,8 @@ export const isPasswordSavedError = (error: unknown): boolean => {
 /**
  * Error copy for the new-password screen (reset link or registration continuation): a password that was saved anyway has
  * its own copy; an app without passwords has its own too; allow-listed ids show the server message; Passflow being
- * unavailable shows core's message; a refused or spent link (any other 4xx, an `error.token.*` id) asks for a new one; any other server or network failure asks to
- * retry. The raw message of anything else is never shown.
+ * unavailable shows core's message; a refused or spent link (any other 4xx, an `error.token.*` id) asks for a new one;
+ * any other server or network failure asks to retry. The raw message of anything else is never shown.
  */
 export const newPasswordErrorMessage = (error: unknown): string => {
   if (serverErrorIdFrom(error) === passwordSavedSignInAgainErrorId) return passwordSavedSignInAgainMessage;
