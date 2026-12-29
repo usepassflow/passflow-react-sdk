@@ -122,9 +122,27 @@ describe('twoFactorTokenAppId', () => {
     expect(twoFactorTokenAppId(sameOrigin())).toBeUndefined();
   });
 
+  it('reads the app from challenge_app_id, with or without an audience', () => {
+    land({ challenge_app_id: 'app-1' });
+    expect(twoFactorTokenAppId(sameOrigin())).toBe('app-1');
+    land({ challenge_app_id: 'app-1', aud: ['https://auth.example.test/auth/2fa'] });
+    expect(twoFactorTokenAppId(sameOrigin())).toBe('app-1');
+    land({ challenge_app_id: 'app-1', aud: ['app-2'] });
+    expect(twoFactorTokenAppId(sameOrigin())).toBe('app-1');
+  });
+
+  it('gives no app for an address as the audience without challenge_app_id', () => {
+    for (const aud of ['https://auth.example.test/auth/2fa', ['https://auth.example.test/auth/2fa']]) {
+      land({ aud });
+      expect(twoFactorTokenAppId(sameOrigin())).toBeUndefined();
+    }
+  });
+
   it('gives no app on a page the API does not serve', () => {
-    land({ aud: ['app-1'] });
-    expect(twoFactorTokenAppId('https://auth.example.test')).toBeUndefined();
-    expect(twoFactorTokenAppId(undefined)).toBeUndefined();
+    for (const claims of [{ aud: ['app-1'] }, { challenge_app_id: 'app-1' }]) {
+      land(claims);
+      expect(twoFactorTokenAppId('https://auth.example.test')).toBeUndefined();
+      expect(twoFactorTokenAppId(undefined)).toBeUndefined();
+    }
   });
 });
