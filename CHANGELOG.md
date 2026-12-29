@@ -2,10 +2,17 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.71.1] - 2026-12-29
+
+Needs the same `@passflow/core` and server as 0.71.0.
+
+### Changed
+
+- **README: the WebMCP tools exist only while the form is on the screen.** After the sign-in the page is your app's own.
 
 ### Fixed
 
+- **When the server gets too many requests (a 429), the forms and the WebMCP tools say so, in the server's words.** Before, a sign-in asked the user to check the details. This covers sign-in and sign-up, emailed codes and links, passkeys, forgot password and a new password. The new-password form no longer says the password was saved when that limit refused it.
 - **The tenant members screen and `useTenantMembers` no longer say there are no open invitations when the server's first page is empty but more pages follow.**
 
 ## [0.71.0] - 2026-12-29
