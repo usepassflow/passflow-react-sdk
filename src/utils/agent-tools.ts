@@ -10,7 +10,7 @@ import type { LoginCredentialsValues } from '@/components/ui/login-screen/types'
 import type { CompanyLoginAsked } from '@/hooks/use-company-login';
 import type { SignInOutcome } from '@/hooks/use-signin';
 import type { AuthUiError } from '@/types';
-import { invalidEmailError } from './auth-error';
+import { companyAskErrors } from './auth-error';
 import type { AuthMethods } from './get-auth-methods';
 import { getPasswordlessData } from './get-form-labels';
 import type { ModelContextTool, ModelContextToolResult } from './model-context';
@@ -130,7 +130,8 @@ export const companyLoginAnswer = (asked: CompanyLoginAsked): AgentToolAnswer | 
     case 'opened':
       return { text: AGENT_TOOL_TEXT.companyOpening };
     case 'invalid-email':
-      return { text: invalidEmailError.message, isError: true };
+    case 'unavailable':
+      return { text: companyAskErrors[asked].message, isError: true };
     case 'none':
       return null;
   }

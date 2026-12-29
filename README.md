@@ -1484,7 +1484,7 @@ https://app.example.com/reports?connection=okta-1&iss=https://auth.example.com
 | Signs up with such an address, or comes back from Google with a new account | "To use this email address, log in through your company.", with the same button |
 
 - **When the address must use its company's login**, the form opens that login at once.
-- **When the server cannot answer**, the form goes on as if the address belonged to no company. The server itself refuses a sign-up it does not allow.
+- **When the server cannot check the address** (503 `error.rate_limit.unavailable`), the form asks the person to try again later. After any other failed answer it goes on as if the address belonged to no company, and the server itself refuses what it does not allow.
 - **A refusal after a social button comes back to the address of your sign-in form** with `error=error.company.login_required` and `connection_id=<connection id>`. The form shows the text and the button, takes the names out of the address and finishes no sign-in with a session the browser still has. After a reload the page is an ordinary sign-in form again, and a session of the browser counts as usual.
 
 To start a connection from a form of your own, use `ssoWithRedirect` of [useProvider](#useprovider).

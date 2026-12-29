@@ -1,7 +1,7 @@
 import type { AppSettings, PassflowSsoCompanyLogin } from '@passflow/core';
 import { useRef, useState } from 'react';
 import { emailRegex } from '@/utils';
-import { invalidEmailErrorId, serverErrorIdFrom } from '@/utils/auth-error';
+import { checksUnavailableErrorId, invalidEmailErrorId, serverErrorIdFrom } from '@/utils/auth-error';
 import { ssoOf } from '@/utils/sso';
 import { usePassflow } from './use-passflow';
 
@@ -11,7 +11,7 @@ type CompanyOffer = { connectionId: string; note: string };
  * What the page did with the answer. `none`: it goes on as usual, also when the same address was offered its company
  * login before.
  */
-export type CompanyLoginAsked = 'none' | 'offered' | 'opened' | 'invalid-email';
+export type CompanyLoginAsked = 'none' | 'offered' | 'opened' | 'invalid-email' | 'unavailable';
 
 /**
  * Asks whether the typed address belongs to a company with a login of its own. The answer for the last identifier is
@@ -51,7 +51,9 @@ export const useCompanyLogin = ({
       try {
         known.current = { identifier: email, answer: await passflow.ssoCompanyLogin(email) };
       } catch (error) {
-        return serverErrorIdFrom(error) === invalidEmailErrorId ? 'invalid-email' : 'none';
+        const id = serverErrorIdFrom(error);
+        if (id === invalidEmailErrorId) return 'invalid-email';
+        return id === checksUnavailableErrorId ? 'unavailable' : 'none';
       } finally {
         setIsAsking(false);
       }

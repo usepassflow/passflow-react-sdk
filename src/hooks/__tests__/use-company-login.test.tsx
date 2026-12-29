@@ -90,6 +90,15 @@ it('says when the server refuses the address itself', async () => {
   expect(await ask(email)).toBe('invalid-email');
 });
 
+it('stops when the server cannot check the address now, and asks again', async () => {
+  passflow.ssoCompanyLogin
+    .mockRejectedValueOnce({ id: 'error.rate_limit.unavailable', status: 503 })
+    .mockResolvedValueOnce(possible);
+  const { ask } = setup();
+  expect(await ask(email)).toBe('unavailable');
+  expect(await ask(email)).toBe('offered');
+});
+
 it.each([
   ['no SSO', undefined, email],
   ['SSO only', { ...ssoOn, only: true }, email],

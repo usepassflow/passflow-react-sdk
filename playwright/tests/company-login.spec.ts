@@ -47,7 +47,11 @@ const startFailed = "We couldn't start the sign-in. Try again.";
 /** What the server says of the refusal in JSON. The page has its own text for it. */
 const serverText = 'The words of the server.';
 /** The refusal as the server writes it into an address. Anybody can write an address, so its message never shows. */
-const inAddress = { error: companyRequired, message: 'Call 555-0100 to unlock your account.', connection_id: companyConnection };
+const inAddress = {
+  error: companyRequired,
+  message: 'Call 555-0100 to unlock your account.',
+  connection_id: companyConnection,
+};
 
 const places = ['an app', 'the hosted login'] as const;
 type Place = (typeof places)[number];
@@ -169,9 +173,13 @@ const expectStarted = async (page: Page, starts: Server['starts'], loginHint: st
 
 /** The first start fails. */
 const refuseStart = (page: Page) =>
-  page.route((url) => url.pathname === startPath, (route) => failure(route, 500, 'error.unlisted', 'Operator detail'), {
-    times: 1,
-  });
+  page.route(
+    (url) => url.pathname === startPath,
+    (route) => failure(route, 500, 'error.unlisted', 'Operator detail'),
+    {
+      times: 1,
+    },
+  );
 
 for (const place of places) {
   test.describe(`a form of ${place}`, () => {
@@ -239,7 +247,9 @@ for (const place of places) {
         expect(askedFor(server)).toEqual([{ email }]);
       });
 
-      test(`a code on the ${flow} form waits for a choice: the same button again sends it, with no second ask`, async ({ page }) => {
+      test(`a code on the ${flow} form waits for a choice: the same button again sends it, with no second ask`, async ({
+        page,
+      }) => {
         const server = await serve(page, place, { answer: 'possible' });
         await open(page, flow);
         await askForCode(page, flow);
@@ -340,10 +350,15 @@ for (const place of places) {
 
     for (const [name, submit, button, logins] of [
       ['a code', askForCode, codeButton, 0],
-      ['an email with no password', async (page) => {
-        await emailField(page).fill(email);
-        await signInForm(page).click();
-      }, signInForm, 0],
+      [
+        'an email with no password',
+        async (page) => {
+          await emailField(page).fill(email);
+          await signInForm(page).click();
+        },
+        signInForm,
+        0,
+      ],
       ['a refused password', submitPassword, signInForm, 1],
     ] as [string, (page: Page) => Promise<void>, (page: Page) => ReturnType<typeof signInForm>, number][]) {
       test(`required, and the start fails after ${name}: its message, and the same button starts again`, async ({ page }) => {
@@ -424,6 +439,38 @@ for (const place of places) {
         expect(askedFor(server)).toEqual([{ email: 'mailbox@example.co' }, { email }]);
       });
     }
+
+    for (const way of ['a code', 'no password'] as const) {
+      test(`the form asks to try again when the server cannot check the address, with ${way}`, async ({ page }) => {
+        const server = await serve(page, place);
+        await page.route(
+          (url) => url.pathname === companyLoginPath,
+          (route) => failure(route, 503, 'error.rate_limit.unavailable', serverText),
+          { times: 1 },
+        );
+        await open(page);
+        await emailField(page).fill(email);
+        await (way === 'a code' ? codeButton(page) : signInForm(page)).click();
+        await expect(text(page, 'Sign-in checks are temporarily unavailable. Try again later.')).toBeVisible();
+        await expect(page.getByText(serverText)).toHaveCount(0);
+        await waitForRequestsSoFar(page, api);
+        expect([server.codes, server.logins, server.starts]).toEqual([[], [], []]);
+
+        await codeButton(page).click();
+        await expectCodeSent(page, server);
+        expect(askedFor(server)).toEqual([{ email }, { email }]);
+      });
+    }
+
+    test('a code start refused with a connection shows the text and the button', async ({ page }) => {
+      const server = await serve(page, place);
+      await page.route((url) => url.pathname === '/auth/passwordless/start', companyRefusal(companyConnection));
+      await open(page);
+      await askForCode(page);
+      await expectRefusal(page, server.starts);
+      await companyLoginButton(page).click();
+      await expectStarted(page, server.starts);
+    });
 
     for (const [name, submit] of [
       ['the offer before a code', askForCode],
@@ -584,11 +631,15 @@ test.describe('what is asked about', () => {
   const byPhone = { type: 'internal', strategy: { identity: 'phone', challenge: 'password', transport: 'none' } };
   for (const [name, strategy, type] of [
     ['a username', byUsername, (page) => page.getByLabel('Email or username', { exact: true }).fill('jane')],
-    ['a phone number', byPhone, async (page) => {
-      await page.getByRole('button', { name: 'Use phone', exact: true }).click();
-      await page.locator('input#phone').fill('');
-      await page.locator('input#phone').pressSequentially('+447700900123');
-    }],
+    [
+      'a phone number',
+      byPhone,
+      async (page) => {
+        await page.getByRole('button', { name: 'Use phone', exact: true }).click();
+        await page.locator('input#phone').fill('');
+        await page.locator('input#phone').pressSequentially('+447700900123');
+      },
+    ],
   ] as [string, unknown, (page: Page) => Promise<void>][]) {
     test(`${name} with a refused password is not asked about`, async ({ page }) => {
       const server = await serve(page, 'an app', { answer: 'possible', ways: [byPassword, strategy] });
@@ -605,12 +656,17 @@ test.describe('what is asked about', () => {
 
   const at = (path: string) => (page: Page) => expect(page).toHaveURL((url) => url.pathname === path);
   for (const [name, answer, expectNext] of [
-    ['a second factor', (route) =>
-      route.fulfill({ json: { requires_2fa: true, tfa_token: jwt({ type: 'tfa', challenge_id: 'factor' }) } }),
-      at('/web/two-factor-verify')],
+    [
+      'a second factor',
+      (route) => route.fulfill({ json: { requires_2fa: true, tfa_token: jwt({ type: 'tfa', challenge_id: 'factor' }) } }),
+      at('/web/two-factor-verify'),
+    ],
     ['an emailed code', (route) => route.fulfill({ json: codeStep() }), (page) => expect(codeInput(page)).toBeVisible()],
-    ['a new password', (route) => failure(route, 403, 'error.api.password.change.required', serverText),
-      at('/web/forgot-password')],
+    [
+      'a new password',
+      (route) => failure(route, 403, 'error.api.password.change.required', serverText),
+      at('/web/forgot-password'),
+    ],
   ] as [string, Answer, (page: Page) => Promise<void>][]) {
     test(`a right password that owes ${name} is not asked about`, async ({ page }) => {
       const server = await serve(page, 'an app', { answer: 'possible' });
@@ -759,7 +815,9 @@ test.describe('the refusal in the address of a page with no request', () => {
     for (const key of Object.keys(inAddress)) expect(page.url()).not.toContain(`${key}=`);
   });
 
-  test('an app that asks for the sign-in itself shows it on its form, and the company login ends on the asked page', async ({ page }) => {
+  test('an app that asks for the sign-in itself shows it on its form, and the company login ends on the asked page', async ({
+    page,
+  }) => {
     await mockGateServer(page, { sso: companies });
     await useGateApp(page, { federatedSignInMode: 'redirect' });
     await page.route('**/auth/federated/start/google**', (route) =>
@@ -814,7 +872,10 @@ test.describe('the refusal in the address of a page with no request', () => {
       (route) => {
         const back = new URL(new URL(route.request().url()).searchParams.get('redirect_url') ?? '');
         for (const [name, value] of Object.entries(inAddress)) back.searchParams.set(name, value);
-        return route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back.href)})</script>` });
+        return route.fulfill({
+          contentType: 'text/html',
+          body: `<script>location.replace(${JSON.stringify(back.href)})</script>`,
+        });
       },
     );
     await page.goto(address('/signin', { invite_token: invite(foreign, 'team') }));

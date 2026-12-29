@@ -101,7 +101,12 @@ export const companyOfferMessage = 'You can log in through your company.';
 export const companyOfferBeforeCodeMessage = `${companyOfferMessage} To get a code or a link instead, press that button again.`;
 
 export const invalidEmailErrorId = 'error.api.request.body.email.invalid';
-export const invalidEmailError: AuthUiError = { message: 'Invalid email', scope: 'identity' };
+export const checksUnavailableErrorId = 'error.rate_limit.unavailable';
+/** The errors that stop a form when it asks about the company login of an address. */
+export const companyAskErrors = {
+  'invalid-email': { message: 'Invalid email', scope: 'identity' },
+  unavailable: { message: 'Sign-in checks are temporarily unavailable. Try again later.', scope: 'form' },
+} satisfies Record<string, AuthUiError>;
 
 /** The `reason` value that sends a user whose password must change to forgot-password. */
 export const passwordChangeRequiredReason = 'password_change_required';

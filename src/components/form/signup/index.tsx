@@ -69,7 +69,7 @@ import {
   passwordPolicyAnswer,
   signInAnswer,
 } from '@/utils/agent-tools';
-import { companyOfferBeforeCodeMessage, invalidEmailError } from '@/utils/auth-error';
+import { companyAskErrors, companyOfferBeforeCodeMessage } from '@/utils/auth-error';
 import { logoAlt } from '@/utils/logo-alt';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import { withSignInWhenSsoOnly } from '../sso-only';
@@ -334,12 +334,12 @@ const SignUpFormScreen: FC<TSignUp> = ({
     } as Partial<PassflowPasswordlessSignInPayload>;
   };
 
-  /** Asks before a code or a link is sent: that request never says that a company login is needed. */
+  /** Asks before a code or a link is sent: that request does not always say that a company login is needed. */
   const askFirst = async () => {
     // The offer replaces the error of an earlier try.
     reset();
     const asked = await company.ask(typedEmail.current, companyOfferBeforeCodeMessage);
-    if (asked === 'invalid-email') setStartError(invalidEmailError);
+    if (asked === 'invalid-email' || asked === 'unavailable') setStartError(companyAskErrors[asked]);
     return asked;
   };
 
