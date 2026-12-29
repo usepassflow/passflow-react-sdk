@@ -59,9 +59,7 @@ const stubLocation = () => {
       get href() {
         return native.href;
       },
-      set href(value: string) {
-        forwards.push(String(value));
-      },
+      replace: (value: string) => forwards.push(value),
       get origin() {
         return native.origin;
       },
@@ -144,13 +142,13 @@ describe('useSignInEnding while the provider asks for the sign-in', () => {
     expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: '/after', replace: true });
   });
 
-  it('when the provider does not ask, no remembered page is read and the end is a new entry', async () => {
+  it('when the provider does not ask, no remembered page is read and the end takes the place of the form too', async () => {
     sessionStorage.setItem('passflow_return_to', '/notes');
     const { result } = renderEnding();
 
     await act(() => result.current.finishSignIn('/after'));
 
-    expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: '/after' });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: '/after', replace: true });
     expect(sessionStorage.getItem('passflow_return_to')).toBe('/notes');
     sessionStorage.clear();
   });
@@ -306,7 +304,7 @@ describe('useSignInEnding to an external target', () => {
 
     await act(() => result.current.finishSignIn('/dashboard'));
 
-    expect(navigate).toHaveBeenCalledWith({ to: '/dashboard' });
+    expect(navigate).toHaveBeenCalledWith({ to: '/dashboard', replace: true });
     expect(passflow.getAppSettings).not.toHaveBeenCalled();
   });
 });
@@ -330,7 +328,7 @@ describe('a flow that moves to its own full address in the app', () => {
 
     await act(() => result.current.finishSignIn(address));
 
-    expect(navigate).toHaveBeenCalledWith({ to: '/app/' });
+    expect(navigate).toHaveBeenCalledWith({ to: '/app/', replace: true });
     expect(passflow.checkRedirectUrl).not.toHaveBeenCalled();
     expect(forwards).toEqual([]);
   });
@@ -340,7 +338,7 @@ describe('a flow that moves to its own full address in the app', () => {
 
     await act(() => result.current.finishSignIn(`${window.location.origin.toUpperCase()}/app/`));
 
-    expect(navigate).toHaveBeenCalledWith({ to: '/app/' });
+    expect(navigate).toHaveBeenCalledWith({ to: '/app/', replace: true });
     expect(forwards).toEqual([]);
   });
 
