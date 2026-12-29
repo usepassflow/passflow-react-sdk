@@ -20,20 +20,14 @@ test.describe('FieldPassword rules follow the policy', () => {
     await page.goto(`${storybookUrl}/iframe.html?id=components-fieldpassword--all-password-fields&viewMode=story`);
     await waitForStoryRendered(page);
     const policy = (name: string) => page.getByRole('region', { name, exact: true });
-    for (const name of ['FullPolicy', 'LengthNotRestricted', 'LengthOnly', 'NoRequirements', 'RestrictedZeroMinimum']) {
+    for (const name of ['FullPolicy', 'LengthOnly', 'NoRequirements', 'ZeroMinimum']) {
       await expect(policy(name).getByLabel('Password', { exact: true })).toBeVisible();
     }
 
-    await test.step('FullPolicy: a restricted minimum and required classes show both lines', async () => {
+    await test.step('FullPolicy: a minimum and required classes show both lines', async () => {
       const field = policy('FullPolicy');
       await expect.soft(field.getByText('At least 8 characters', { exact: true })).toBeVisible();
       await expect.soft(field.getByText('Must contain a number, lowercase letter, and uppercase letter', { exact: true })).toBeVisible();
-    });
-
-    await test.step('LengthNotRestricted: an unrestricted minimum shows no length line', async () => {
-      const field = policy('LengthNotRestricted');
-      await expect.soft(field.getByText('Must contain a number', { exact: true })).toBeVisible();
-      await expect.soft(field.getByText(lengthRule)).toHaveCount(0);
     });
 
     await test.step('LengthOnly: no required class shows no "Must contain" line', async () => {
@@ -49,8 +43,8 @@ test.describe('FieldPassword rules follow the policy', () => {
       await expect.soft(field.locator('.passflow-password-validation')).toHaveCount(0);
     });
 
-    await test.step('RestrictedZeroMinimum: a restricted minimum of zero shows no length line', async () => {
-      const field = policy('RestrictedZeroMinimum');
+    await test.step('ZeroMinimum: a minimum of zero shows no length line', async () => {
+      const field = policy('ZeroMinimum');
       await expect.soft(field.getByText('Must contain a number, lowercase letter, and uppercase letter', { exact: true })).toBeVisible();
       await expect.soft(field.getByText(lengthRule)).toHaveCount(0);
     });

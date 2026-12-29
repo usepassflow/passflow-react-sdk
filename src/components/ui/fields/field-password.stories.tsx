@@ -64,23 +64,6 @@ export const FullPolicy: Story = {
   },
 };
 
-/** The minimum is not restricted: no length line, only the character classes. */
-export const LengthNotRestricted: Story = {
-  args: {
-    passwordPolicy: policy({
-      restrict_min_password_length: false,
-      min_password_length: 12,
-      require_lowercase: false,
-      require_uppercase: false,
-    }),
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText('Must contain a number')).toBeVisible();
-    await expect(canvas.queryByText(/At least \d+ characters/)).toBeNull();
-  },
-};
-
 /** No character class is required: only the length line. */
 export const LengthOnly: Story = {
   args: {
@@ -97,7 +80,7 @@ export const LengthOnly: Story = {
 export const NoRequirements: Story = {
   args: {
     passwordPolicy: policy({
-      restrict_min_password_length: false,
+      min_password_length: 0,
       require_lowercase: false,
       require_uppercase: false,
       require_number: false,
@@ -111,8 +94,8 @@ export const NoRequirements: Story = {
   },
 };
 
-/** A restricted minimum of zero asks for nothing beyond a non-empty password: no length line. */
-export const RestrictedZeroMinimum: Story = {
+/** A minimum of zero asks for nothing beyond a non-empty password: no length line. */
+export const ZeroMinimum: Story = {
   args: {
     passwordPolicy: policy({ min_password_length: 0 }),
   },
@@ -123,7 +106,7 @@ export const RestrictedZeroMinimum: Story = {
   },
 };
 
-const variants = { FullPolicy, LengthNotRestricted, LengthOnly, NoRequirements, RestrictedZeroMinimum };
+const variants = { FullPolicy, LengthOnly, NoRequirements, ZeroMinimum };
 
 /** Every policy on one page, as the stories above show them one at a time. */
 export const AllPasswordFields: Story = {

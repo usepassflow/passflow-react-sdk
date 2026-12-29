@@ -2,18 +2,26 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.72.2] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.72.1.
+
+### Changed
+
+- **`useAuth().logout()` and `useLogout().fetch()` wait at most 10 seconds** while the page leaves for the server's sign-out. When the user stays on the page, for example in the browser's "Leave site?" dialog, `LoginButton` works again after that. On a connection slower than 10 seconds they answer while the page is still leaving. Do not set the address yourself after them: pass `postLogoutRedirectUri`.
+
+### Fixed
+
+- **A public page with a token of its own in the address shows your app when the app's settings are late.** This is with `signInRequired={false}`. Before, the page said "We could not sign you in" after 10 seconds.
+- **The page after a forgotten password is under the path of `base_url`**, also when the server has only that flow in your app.
+
 ## [0.72.1] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.72.0.
 
 ### Changed
 
-- **`useAuth().logout()` and `useLogout().fetch()` wait at most 10 seconds** while the page leaves for the server's sign-out. When the user stays on the page, for example in the browser's "Leave site?" dialog, `LoginButton` works again after that.
-
-### Fixed
-
-- **A public page with a token of its own in the address shows your app when the app's settings are late.** This is with `signInRequired={false}`. Before, the page said "We could not sign you in" after 10 seconds.
-- **The page after a forgotten password is under the path of `base_url`**, also when the server has only that flow in your app.
+- **The password form applies the minimum length whenever it is above zero**, as the server does since 0.64.2. It no longer reads `restrict_min_password_length`, which a later server stops sending. With a server older than 0.64.2 that has this setting off, the form now asks for the minimum length too.
 
 ## [0.72.0] - 2026-12-29
 

@@ -19,8 +19,9 @@ const accepts = (settings: PassflowPasswordPolicySettings, password: string) =>
 
 describe('passwordValidation', () => {
   describe('minimum length', () => {
-    it('accepts a password shorter than min_password_length when the minimum is not restricted', () => {
-      expect(accepts(policy({ restrict_min_password_length: false, min_password_length: 12 }), 'abc')).toBe(true);
+    it('applies whenever it is above zero, as on the server', () => {
+      expect(accepts(policy({ restrict_min_password_length: false, min_password_length: 12 }), 'abc')).toBe(false);
+      expect(accepts(policy({ min_password_length: 0 }), 'abc')).toBe(true);
     });
 
     // The server counts characters (code points), not UTF-16 units or bytes.
