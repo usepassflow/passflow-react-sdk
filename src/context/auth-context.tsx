@@ -19,6 +19,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { signOut } from '@/utils/hosted-sign-in';
 import { useHydrated } from '../hooks/use-hydrated';
 import { usePassflow } from '../hooks/use-passflow';
 import { recoveryCodesShown } from '../utils/recovery-codes-shown';
@@ -39,7 +40,7 @@ export type AuthContextValue = {
   isSignedIn: boolean;
   /**
    * Signs the user out. After a hosted sign-in core then leaves the page for the hosted login's sign-out, which ends
-   * at `postLogoutRedirectUri`, so code after `await logout()` may not run. Answers core's result: `samlLogoutUrl` when
+   * at `postLogoutRedirectUri`. `logout()` does not settle then. Otherwise it answers core's result: `samlLogoutUrl` when
    * the session came from a SAML connection whose identity provider should end its session too (`followSamlLogout`
    * sends the browser there).
    */
@@ -178,13 +179,7 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children, onSessionExpired
   );
 
   const logout = useCallback(
-    async (options?: LogOutOptions): Promise<LogOutResult> => {
-      try {
-        return await passflow.logOut(options);
-      } finally {
-        read();
-      }
-    },
+    (options?: LogOutOptions): Promise<LogOutResult> => signOut(passflow, options, read),
     [passflow, read],
   );
 

@@ -12,10 +12,10 @@ usecase({
   surface: 'sdk',
   family: 'sign-in',
   description:
-    'The app lists no screens of its own. A signed-out user opens a page deep in it and is sent to the hosted sign-in page. It sends the user back to the app, which then shows the page they asked for. When the sign-in was refused, the user stays and can try again.',
+    'The server has every sign-in screen on the hosted login. A signed-out user opens a page deep in it and is sent to the hosted sign-in page. It sends the user back to the app, which shows the page they asked for. After a refused sign-in the user can try again.',
   docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works',
   config: {
-    app: { pkce_enabled: true, public_client: true, redirect_urls: ['<app>/'] },
+    app: { pkce_enabled: true, public_client: true, redirect_urls: ['<app>/'], screens: { hosted_login: true } },
     props: { PassflowProvider: { signInRequired: true } },
     url: '<app>/notes?id=7#comments',
   },

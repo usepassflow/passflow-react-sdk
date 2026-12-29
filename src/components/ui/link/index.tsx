@@ -2,6 +2,7 @@
 import type { FC, MouseEvent, PropsWithChildren } from 'react';
 import { useNavigation } from '@/hooks';
 import { cn } from '@/utils';
+import { linkAddress } from '@/utils/server-screens';
 import '@/styles/index.css';
 
 type LinkProps = PropsWithChildren<{
@@ -36,11 +37,6 @@ export const Link: FC<LinkProps> = ({
     navigate({ to, search, replace });
   };
 
-  const getHref = (): string => {
-    const searchParam = search ? (search.startsWith('?') ? search : `?${search}`) : '';
-    return `${to}${searchParam}`;
-  };
-
   if (disabled) {
     return (
       <a role='link' aria-disabled='true' className={cn(className, 'passflow-link--disabled')} {...props}>
@@ -50,7 +46,7 @@ export const Link: FC<LinkProps> = ({
   }
 
   return (
-    <a href={getHref()} onClick={handleClick} className={className} {...props}>
+    <a href={linkAddress(to, search)} onClick={handleClick} className={className} {...props}>
       {children}
     </a>
   );

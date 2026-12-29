@@ -54,7 +54,8 @@ export type UsecaseConfig = {
   /**
    * Writable app fields as an admin sets them, by their server names: auth_strategies, two_factor_settings,
    * cli_settings, oidc_settings, security_keys, … Fields in SERVED_AS_WRITTEN are checked against the served
-   * /app/settings; the rest are documentation, because that endpoint never serves them.
+   * /app/settings, and `screens` is served with the demo's address in place of `<app>`. The rest are documentation,
+   * because that endpoint never serves them.
    */
   app?: Record<string, unknown>;
   /** Server-wide YAML settings written as JSON (login_web_app.default, federated.<provider>.key). Documentation. */
@@ -123,7 +124,8 @@ export type ReferenceEntry = Common & {
 export type Usecase = RunnableEntry | ReferenceEntry;
 
 const DESCRIPTION_LIMIT = 280;
-const SECRET_KEY = /secret|private_key|api_?key|password$/i;
+// `screens` names the paths of two flows `forgot_password` and `reset_password`.
+const SECRET_KEY = /secret|private_key|api_?key|(?<!forgot_|reset_)password$/i;
 const CREDENTIAL_SHAPES = [/\b(sk|pk)_(live|test)_/, /\beyJ[\w-]+\.[\w-]+\./, /-----BEGIN /];
 
 const isFilled = (value: unknown): boolean =>

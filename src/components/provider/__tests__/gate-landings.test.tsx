@@ -302,6 +302,7 @@ it('of two providers that ask for a sign-in on one page, only the first moves th
     </PassflowProvider>
   ));
   const view = render(<StrictMode>{providers}</StrictMode>);
+  await network.releaseSettings();
   await waitFor(() => expect(location.pathname).toBe('/one/signin'));
   expect(moves).toHaveBeenCalledTimes(1);
   expect(console.error).toHaveBeenCalledWith(expect.stringContaining('signInRequired'));

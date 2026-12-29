@@ -232,23 +232,25 @@ To show the sign-in inside your app instead, add `screens={passflowScreens}`. Se
 
 `PassflowProvider` shows its children only to a signed-in user. Everybody else signs in first, and then gets the page they asked for, with its query and fragment. There is no route to add and no guard to write, and no router is needed.
 
-- **Where the sign-in is** depends on [`screens`](#screens): on Passflow's hosted page, or in your app over the whole window.
+- **Where the sign-in is** depends on the app's setting on the server, or on [`screens`](#screens) in your code: on Passflow's hosted page, or in your app over the whole window.
 - **After a sign-out** the sign-in shows by itself. Code of yours that navigates to a login page after `logout()` can go. The next person does not get the last one's page.
 - **When a session runs out**, the user signs in again and is back on the same page.
 - **Code of your own that checks for a session** in a route can go too: nothing of the app mounts before the sign-in. A router you create outside React runs its loaders for the first address before the sign-in, where a request fails, and again after it.
 
 | Prop | What it is for |
 |------|----------------|
-| `screens` | Which sign-in screens your app shows itself. The rest is on the hosted page. See [Screens](#screens) |
+| `screens` | Overrides, flow by flow, where the server has the app's sign-in screens. With `signInRequired={false}` it is the whole list. See [Screens](#screens) |
 | `theme` | Colours, corners, and your own button and text field. See [Theme](#theme) |
-| `redirectUrl` | The page of your app where a social, SSO, emailed or hosted sign-in comes back, and where a user who asked for no page ends. Default `/` |
+| `redirectUrl` | The page of your app where a social, SSO, emailed or hosted sign-in comes back, and where a user who asked for no page ends. Default `/`, or the app's `base_url` on the server with a slash |
 | `pathPrefix` | Moves the addresses of the sign-in, such as `/auth` for `/auth/signin`, when your app uses `/signin` or another of their paths itself |
 | `relyingPartyId` | The domain passkeys belong to, when they were registered for a parent domain |
 | `signInRequired={false}` | Shows the children to everybody |
 
 **Register the redirect URL.** The full address of `redirectUrl`, by default `${origin}/` with its slash, must be one of the app's redirect URLs. Hosted and social sign-in, emailed codes and links, and password reset need it. On React 18 in development with `StrictMode`, a social sign-in that owes a second factor can come back to the sign-in form; production builds are not affected.
 
-**An app under a path.** Give both props the path the app is served under. Otherwise a reload on a sign-in screen asks your server for a page outside the app:
+When the app's `base_url` on the server has a path, such as `https://x.example/app`, the default is `https://x.example/app/`, with its slash: register that one. An app with nothing but passwords needs it too once the provider [takes from the server](#screens) that its sign-in is in the app, because that sign-in goes through the server's `/oidc/authorize`. The server does not add the address by itself, and without it the sign-in cannot start.
+
+**An app under a path.** With a `base_url` and the sign-in's path on the server there is nothing to add. Otherwise give both props the path the app is served under. Without them a reload on a sign-in screen asks your server for a page outside the app:
 
 ```tsx
 <PassflowProvider url={url} appId={appId} pathPrefix="/app" redirectUrl="/app/">
@@ -258,13 +260,13 @@ The server must answer the addresses of the sign-in with the app's page, as it d
 
 **When a step-up needs a new sign-in**, the user signs in where the app's sign-in is, and gets the same page back. `upgrade.onSignInRequired` still wins.
 
-**An app with pages for everybody** sets `signInRequired={false}` and keeps one provider around everything. Put a [`LoginButton`](#login-button) on the public pages. To have the sign-in in the app, add `screens`:
+**An app with pages for everybody** sets `signInRequired={false}` and keeps one provider around everything. Put a [`LoginButton`](#login-button) on the public pages. To have the sign-in in the app, list the screens:
 
 ```tsx
 <PassflowProvider url={url} appId={appId} signInRequired={false} screens={passflowScreens}>
 ```
 
-With no `screens`, such a provider leaves every address to your app. You can also put the provider only around the part that needs a sign-in, and leave `signInRequired` on.
+With `signInRequired={false}`, a list in your code is the whole list: a flow that is not in it is on the hosted page, whatever the server's setting says, and the provider does not read the app's settings when a page loads. Our own screens still read them when they show. Only a page that opens with a link from an email or with an open sign-in request takes the server's setting too. To take the server's setting on every page, pass `screens={{}}`: the provider then reads the app's settings when a page loads, which stores a device ID in the browser's local storage. Your public pages do not wait for them. With no `screens`, such a provider leaves every address to your app and does not read the settings. You can also put the provider only around the part that needs a sign-in, and leave `signInRequired` on.
 
 These need `signInRequired={false}` too:
 
@@ -278,11 +280,45 @@ With `hostedSession` it is always off.
 
 **Only one provider on a page asks for the sign-in.** If your page has more than one `PassflowProvider` at the same time, set `signInRequired={false}` on all but one. Otherwise only the first one shows its sign-in, and the console says so.
 
-**Known limits.** A [cookie app](#cookie-apps) whose cookies have expired shows the app for a moment before the sign-in, since only the server knows that they have. Something your app draws outside the provider, with a `z-index` of its own, stays above the sign-in.
+**Known limits.** A signed-out user sees "Checking your session" until the app's settings are there. When the server has not answered after 10 seconds, the page says "We could not sign you in", with a button that loads it again. A [cookie app](#cookie-apps) whose cookies have expired shows the app for a moment before the sign-in, since only the server knows that they have. Something your app draws outside the provider, with a `z-index` of its own, stays above the sign-in.
 
 ### Screens
 
-A sign-in has six flows. `screens` says for each one who shows it. A flow that is not in the list is on the hosted page.
+A sign-in has six flows. The app's settings on the server say for each one who shows it: your app, at an address of its own, or Passflow's hosted page. The provider reads them, so `url` and `appId` are enough:
+
+```tsx
+<PassflowProvider url={url} appId={appId}>
+```
+
+The server publishes the setting as `screens` in `GET /app/settings`:
+
+```json
+{
+  "screens": {
+    "hosted_login": true,
+    "base_url": "https://x.example/app",
+    "sign_in": "/signin",
+    "sign_up": "/signup",
+    "forgot_password": "/forgot-password",
+    "reset_password": "/password/reset",
+    "invitation": "/invitation",
+    "push_approval": "/push-approval"
+  }
+}
+```
+
+- **A flow with a path** is in your app, at `base_url` and the path: the sign-in here is `https://x.example/app/signin`. It is our screen, unless your code lists one of its own.
+- **A flow without a path** is on the hosted page. With `"hosted_login": false` it has no page: our screens have no link to it, its address says "This service is not set up correctly. Contact its administrator.", and the console names the flow. Push approvals without a path are off.
+- **The next steps of a sign-in**, such as a code or a second factor, have no path there. They are under the path of `base_url`, or under `pathPrefix` when you give it.
+- **A page on another origin than `base_url`**, such as your localhost, uses the same paths on its own origin. Without a `redirectUrl` a sign-in ends at `/` there, also when `base_url` has a path.
+- **A path with a hash**, such as `/#/password/reset`, works when the page loads there. The provider then moves to the flow's plain address, such as `/password/reset`, with the same query. It does not hear a later change of the hash alone.
+- **An older server** does not send `screens`. Then, and when the settings cannot be read, every flow your code does not list is on the hosted page.
+
+**The sign-in in your app asks the server first.** This needs the server's setting: with `signInRequired={false}` and a list in your code, the form shows at once and shares no session. When the server has the sign-in or the sign-up on the page that opens, the provider goes through the server's `/oidc/authorize` before it shows the form. A user who is signed in at another app of the same server is signed in at once. Everybody else comes back to the form. This happens at most once for each page load, and not after a sign-out in the open page. After a sign-out, the next sign-in in that tab asks for the credentials again. The way through the server drops the other query parameters of the form's address, such as `plan` in `/signup?plan=pro`. A [cookie app](#cookie-apps), an app with a client secret and a page without `https` show the form at once and share no session. An invited person's first sign-in on your app's form starts no shared session either. When the way through the server gets no answer, because the network failed or the user left the form and opened the sign-in again in the same tab, the form shows and the sign-in works, but it starts no shared session. That tab does not ask the server again until a later start is answered.
+
+**A sign-in that has started stays the same one** when the user moves between your app and the hosted page, for example from the sign-in in your app to a hosted sign-up. A sign-up under a request that this tab did not start ends on the sign-in form.
+
+**Your code can override the server's setting**, flow by flow, with `screens`. A flow that is not in the list stays as the server has it. With `signInRequired={false}` a list is [the whole list](#sign-in-required), and a flow that is not in it is on the hosted page.
 
 **All of them in your app:**
 
@@ -315,16 +351,16 @@ This hides the way there. To refuse new accounts, close the registration in the 
 | `invitation` | `InvitationJoin` | `/invitation` | yes | yes |
 | `pushApproval` | `PushApprovalFlow` | `/push-approval` | no | yes |
 
-- **`{ component, route }`**: the app shows it. `route` is its whole address, such as `/join`; `pathPrefix` is not added to it. In TypeScript, a list with a `route` that you keep in a constant needs `as const` or the type `PassflowScreens`.
-- **`'redirect'`**: the hosted page shows it. This is the same as leaving the flow out. Its address in the app still works and sends the user on, also from a link in an old email.
+- **`{ component, route }`**: the app shows it. `route` is its whole address, such as `/join`; `pathPrefix` is not added to it. Without `route` the address is the server's for that flow, else the one in the table. In TypeScript, a list with a `route` that you keep in a constant needs `as const` or the type `PassflowScreens`.
+- **`'redirect'`**: the hosted page shows it, also when the server has it in your app. Its address in the app still works and sends the user on, also from a link in an old email.
 - **`'disabled'`**: nobody shows it. The address belongs to your app.
-- **`pushApproval`** has no hosted page. Not listed, it is off. List it when you use [sign-in approvals](#sign-in-approvals-push).
+- **`pushApproval`** has no hosted page. Without a path on the server and not listed, it is off. Have it in one of them when you use [sign-in approvals](#sign-in-approvals-push).
 
 **A sign-in ends where it started.** A code, an emailed link or a second factor that follows a form in your app is asked for in your app.
 
-**When `signIn` is in your app, list `signUp`, `forgotPassword`, `resetPassword` and `invitation` there too.** Set the addresses for the password reset and invitation emails too ([Links in emails](#links-in-emails)): by default they open the hosted pages. The hosted page signs the user in there, not in your app. So after a new password or an accepted invitation on the hosted page, your app asks for the password again. An invited person also moves between the sign-in, the sign-up and the invitation, and would change sites on the way.
+**When `signIn` is in your app, have `signUp`, `forgotPassword`, `resetPassword` and `invitation` there too.** Give the password reset and the invitation a path on the server, also when your code lists them ([Links in emails](#links-in-emails)): without one their emails open the hosted pages. The hosted page signs the user in there, not in your app. So after a new password or an accepted invitation on the hosted page, your app asks for the password again. An invited person also moves between the sign-in, the sign-up and the invitation, and would change sites on the way.
 
-**A screen of your own** gets the addresses of the other flows. A path is `null` when that flow is disabled, so show no link then:
+**A screen of your own** gets the addresses of the other flows. A path is `null` when that flow is disabled or has no page, so show no link then:
 
 ```tsx
 import { type PassflowScreenProps, SignUp } from '@passflow/react';
@@ -387,21 +423,9 @@ In a browser without the Navigation API, the provider does not hear a guard that
 
 #### Links in emails
 
-The invitation and password reset emails open the hosted pages by default. To open a screen of your app, set its full address with the admin API. The admin panel has no field for it. The request needs an admin token, which a project hosted by Passflow cannot create yet:
+The server writes the links, so they follow the app's setting on the server and not the `screens` in your code. An invitation or a password reset with a path there opens in your app, and one without a path opens the hosted page. This setting replaces `invitation_url` and `reset_password_url` in `login_app_settings`, which the server no longer has.
 
-```sh
-curl -X PATCH "https://auth.example.com/admin/apps/your-app-id" \
-  -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "login_app_settings": {
-      "invitation_url": "https://app.example.com/invitation",
-      "reset_password_url": "https://app.example.com/password/reset"
-    }
-  }'
-```
-
-**The request replaces the whole `login_app_settings`.** A key you leave out, such as `otp_confirmation_url`, is lost and goes back to its default. Read the app first with `GET /admin/apps/your-app-id`, and send the keys you want to keep too. The other settings of the app stay. More in [Hosted login](https://docs.usepassflow.com/guides/apps/hosted-login).
+**A sign-in link** can open the sign-in's own address, with `app_id`, `challenge_id`, `otp`, `parent_challenge_id` and `flow` in the query. The provider and `PassflowFlow` move it to the step that reads the code, also for a user who is signed in. This does not work when your code has `signIn: 'redirect'` while the server has the sign-in in your app: the hosted page does not get the link's code.
 
 ### Theme
 
@@ -679,6 +703,8 @@ The app's default redirect is not used. Nothing is added to the address, except 
 
 <a id="joined_tenant_id"></a>**`joined_tenant_id`.** When a person accepts an invitation, the hosted login opens the invitation's address with `joined_tenant_id=<tenant id>` added: the tenant they have just joined. It comes only after an accepted invitation, and not when the tenant is unknown or the invitation names more than one. In your app, treat it as a hint. Anyone can write it into a link, and the person who accepted the invitation can be another person than the one signed in to your app. So start your app's own sign-in first, and open that tenant only if the signed-in person belongs to it. If a social or SSO sign-in with an invitation comes back with an error, the sign-in form shows the reason, or says that the person has not joined yet. It also asks them to open the invitation link again where that can help. After an invitation without a `redirect_url` the form does not know about the invitation, so an error without a text of its own shows the general text.
 
+**Links to the app's own screens.** When the app's [setting on the server](#screens) has the sign-in, the sign-up or the forgotten password in the app, the visible links between them on this page open the app's screen, and the open sign-in goes along. Nothing else leaves this page: its routes, "Start again", the invitation and the password reset keep their own addresses. When the server asks for a new password and the forgotten password is in the app, the app's form opens empty and does not say why.
+
 **`prompt=login`.** A signed-in person who opens the sign-in page goes straight to the end above, or to the invitation when the URL carries one. Add `prompt=login` to the URL to show the form anyway. It does not override an address that is not allowed ("Start the sign-in from the service") or a sign-in that is just coming back to this page. The flow adds it itself when a sign-in fails on its way back or someone leaves an unfinished step, so that an older session does not finish that sign-in.
 
 **Pages of your own.** `PassflowFlow` waits for the session where it needs to. Your own pages, such as bank lock and push enrolment, must wait themselves, as `WithSession` does:
@@ -715,7 +741,7 @@ import { LoginButton } from '@passflow/react';
 <LoginButton />;
 ```
 
-Signed out, it shows **Sign in** (`signInLabel`), and a click opens the sign-in where your app has it: the screen in your app when the provider's [`screens`](#screens) lists `signIn`, else the hosted page. The user then comes back to the page with the button. With `authRedirectOptions` a click always starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events. When a sign-out fails, the user stays signed in and an alert beside the button says "We couldn't sign you out. Try again." When the app is not set up for this page, the alert says "This service is not set up correctly. Contact its administrator.", for a sign-in too. For example, the app is confidential, the page is on plain `http` and not on localhost, or the app has no app id. The browser console then has the reason, in one line that starts with `[passflow]`. Any other sign-in that fails to start shows nothing and is reported as core's `Error` event. The alert stays until the next click, or until the user signs in or out.
+Signed out, it shows **Sign in** (`signInLabel`), and a click opens the sign-in where your app has it: the screen in your app when the provider's [`screens`](#screens) has `signIn` there, or the server's setting when the provider reads it, else the hosted page. The user then comes back to the page with the button. With `authRedirectOptions` a click always starts the hosted sign-in, `startHostedSignIn(passflow, authRedirectOptions)`. Signed in, it shows the user's email (`signedInLabel={(user) => …}`) and a click signs out with `useAuth().logout()`, which also ends the hosted session after a hosted sign-in; `postLogoutRedirectUri` says where the browser lands. The button is disabled and `aria-busy` while the sign-out is in flight, and it switches on sign-in and sign-out events. When a sign-out fails, the user stays signed in and an alert beside the button says "We couldn't sign you out. Try again." When the app is not set up for this page, the alert says "This service is not set up correctly. Contact its administrator.", for a sign-in too. For example, the app is confidential, the page is on plain `http` and not on localhost, or the app has no app id. The browser console then has the reason, in one line that starts with `[passflow]`. Any other sign-in that fails to start shows nothing and is reported as core's `Error` event. The alert stays until the next click, or until the user signs in or out.
 
 To use your own button, wrap it. Your element becomes the button: it keeps its props, content and look, and gets a click handler that calls its own `onClick` first, then signs in or out unless that called `event.preventDefault()` (a component that calls `onClick()` with no event still signs in or out). No label is injected, so its text stays as you wrote it. While the sign-out is in flight it gets `disabled` and `aria-busy`; otherwise those stay as you passed them. For text that switches, pass a function, which also receives `busy` and `error`, the alert's text. The button shows the alert itself, after your element:
 
@@ -1071,9 +1097,9 @@ Both take the same props:
 
 **Which tenant.** A user of one tenant needs no `tenantId`. A user of several does, because nothing in the sign-in says which one your app is showing: without it, `TenantMembers` stays empty and the console says why. The same happens when an owner joins a second tenant, so pass `tenantId` in an app where people can. A sign-in in your app often has no tenant scopes, so its session names no tenant. The members screen then asks the server once for the user's tenants, so no scope is needed. When that request fails, `TenantMembers` stays empty, `TenantMembersPage` says "We couldn't load the members.", and the console says why. A reload asks again.
 
-**The copied link.** Without `invitationUrl`, a copied link opens the invitation screen of your app when the provider's [`screens`](#screens) lists `invitation`. Otherwise it is the link the server gives.
+**The copied link.** Without `invitationUrl`, a copied link opens the invitation screen of your app when the server's setting or the provider's [`screens`](#screens) has `invitation` there. Otherwise it is the link the server gives.
 
-**The emailed link.** An emailed invitation opens the address the server is set to: the hosted login page, or the address you set for the app ([Links in emails](#links-in-emails)). Neither prop changes it. When both `signIn` and `invitation` are on the hosted page, the invited person ends in your app, at `redirectUrl`. That address must be registered for the app, or the server refuses the invitation. For that the provider needs a sign-in of its own to come back to: with `signInRequired={false}` and no `screens`, no return address is sent, and the person ends on the hosted page. When only the invitation is there, the person ends on the hosted page: "You're signed in". With `invitationUrl` set, no return address is sent either.
+**The emailed link.** An emailed invitation opens the address the server is set to: the hosted login page, or the invitation's address in your app ([Links in emails](#links-in-emails)). Neither prop changes it. When both `signIn` and `invitation` are on the hosted page, the invited person ends in your app, at `redirectUrl`. That address must be registered for the app, or the server refuses the invitation. For that the provider needs a sign-in of its own to come back to: with `signInRequired={false}` and no `screens`, no return address is sent, and the person ends on the hosted page. When only the invitation is there, the person ends on the hosted page: "You're signed in". With `invitationUrl` set, no return address is sent either.
 
 **Roles.** A new role replaces all roles the member has in the tenant's root group, and the member has to sign in again. A page they have open can stay until its access token expires. Only an owner can act on an owner or give that role. The invite form starts with the role `user`, else `guest`. In a tenant with neither, a role has to be picked first.
 
@@ -1683,9 +1709,9 @@ The URL and the session exist only in the browser. So the server renders the flo
 | appId | string | Application ID |
 | createTenantForNewUser | boolean | Whether to create a tenant for new users |
 | signInRequired | boolean | Asks for the sign-in in place of the children while nobody is signed in (optional, default true). See [Sign-in required](#sign-in-required) |
-| screens | PassflowScreens | Which sign-in screens the app shows itself (optional, default none: all on Passflow's hosted page). See [Screens](#screens) |
+| screens | PassflowScreens | Overrides, flow by flow, where the server has the app's sign-in screens (optional, default none: the server's setting). With `signInRequired={false}` a list is the whole list, and `{}` takes the server's setting. See [Screens](#screens) |
 | theme | PassflowTheme | Colours, corners, and your own button and text field (optional). See [Theme](#theme) |
-| redirectUrl | string | The page of the app where a sign-in outside it comes back, and where a user who asked for no page ends (optional, default `/`). Its full address must be one of the app's redirect URLs |
+| redirectUrl | string | The page of the app where a sign-in outside it comes back, and where a user who asked for no page ends (optional, default `/`, or the app's `base_url` on the server with a slash). Its full address must be one of the app's redirect URLs |
 | pathPrefix | string | What the addresses of the sign-in start with, such as `/auth` for `/auth/signin` (optional, default none) |
 | relyingPartyId | string | The domain passkeys belong to (optional, default the page's host name) |
 | scopes | string[] | The scopes to ask for (optional). Unset, the server's scopes, else core's `DEFAULT_SCOPES`. See [Scopes](#scopes) |
@@ -1812,7 +1838,7 @@ const AccountMenu = () => {
 
 #### Signing out after a hosted sign-in
 
-When the user signed in through the hosted login (`authRedirect()`), `logout()` also ends the hosted login's own session: once the app is signed out, the browser leaves the page for the hosted login's sign-out and comes back to `postLogoutRedirectUri`. Code after `await logout()` may then not run, so don't put anything you need after it. A sign-in made in the app itself (`PassflowFlow`) never leaves the page.
+When the user signed in through the hosted login (`authRedirect()`), `logout()` also ends the hosted login's own session: once the app is signed out, the browser leaves the page for the hosted login's sign-out and comes back to `postLogoutRedirectUri`. The same happens after a sign-in in your app that [went through the server](#screens). A session from your app's form alone ends without leaving the page. Do not navigate after `logout()` or `passflow.logOut()`: choose where the browser lands with `postLogoutRedirectUri`. While the page leaves, `logout()` does not settle. After a sign-out, the next sign-in in that tab asks for the credentials again.
 
 ```tsx
 const { logout } = useAuth();
@@ -2161,7 +2187,7 @@ const { fetch, isLoading, isError, error } = useLogout();
 
 | Property | Type | Description |
 |----------|------|-------------|
-| fetch | `(options?: LogOutOptions) => Promise<boolean>` | Signs the user out, with the same `postLogoutRedirectUri` option as `useAuth().logout`. After a hosted sign-in the page may leave before it resolves. Resolves `false` when the sign-out failed; the user is then still signed in |
+| fetch | `(options?: LogOutOptions) => Promise<boolean>` | Signs the user out, with the same `postLogoutRedirectUri` option as `useAuth().logout`. It does not resolve while the page leaves for the server's sign-out. Resolves `false` when the sign-out failed; the user is then still signed in |
 | isLoading | `boolean` | Loading state |
 | isError | `boolean` | Error state. The next `fetch` clears it |
 | error | `string` | Error message. The next `fetch` clears it |

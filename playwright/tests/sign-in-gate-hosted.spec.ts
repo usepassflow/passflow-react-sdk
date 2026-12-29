@@ -62,6 +62,7 @@ test('a deep page goes to the hosted page and opens after it', async ({ page }) 
   await expect(hostedPage(page)).toBeVisible();
   expect(starts).toHaveLength(1);
   expect(starts[0]?.searchParams.get('redirect_uri')).toBe(`${appOrigin}/`);
+  expect(starts[0]?.searchParams.has('max_age')).toBe(false);
 
   await page.goto(answerOf(starts, { code: 'hosted-code' }));
   await expectAppAt(page, '/notes?id=7#a');
@@ -138,22 +139,47 @@ test('a page on plain http says that it is not set up, with no button', async ({
   expect(starts).toHaveLength(0);
 });
 
-test('a sign-out with no hosted session to end stays on the page and waits for the button', async ({ page }) => {
-  const starts = await install(page);
-  await signedIn(page);
-  await page.goto('/notes');
-  await expect(app(page)).toBeVisible();
-  await loginButton(page).click();
-  await expect(page.getByRole('heading', { name: 'You are signed out' })).toBeVisible();
-  await waitForRequestsSoFar(page, api);
-  expect(starts).toHaveLength(0);
-  expect(await askedPage(page)).toBeNull();
+for (const [name, settings] of [
+  ['an older server', {}],
+  ['a server that has the screens on the hosted page', { screens: { hosted_login: true } }],
+] as const) {
+  test(`a sign-out with no hosted session to end waits for the button, which asks for the credentials again, with ${name}`, async ({
+    page,
+  }) => {
+    const starts = await install(page, settings);
+    await signedIn(page);
+    await page.goto('/notes');
+    await expect(app(page)).toBeVisible();
+    await loginButton(page).click();
+    await expect(page.getByRole('heading', { name: 'You are signed out' })).toBeVisible();
+    await waitForRequestsSoFar(page, api);
+    expect(starts).toHaveLength(0);
+    expect(await askedPage(page)).toBeNull();
 
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(hostedPage(page)).toBeVisible();
-  await page.goto(answerOf(starts, { code: 'hosted-code' }));
-  await expectAppAt(page, '/');
-});
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(hostedPage(page)).toBeVisible();
+    expect(starts[0]?.searchParams.get('max_age')).toBe('0');
+    await page.goto(answerOf(starts, { code: 'hosted-code' }));
+    await expectAppAt(page, '/');
+  });
+}
+
+for (const [name, screens] of [
+  ['with no list of screens', null],
+  ['with a list of screens', {}],
+] as const) {
+  test(`after a sign-out on a public page, LoginButton asks for the credentials again in an app ${name}`, async ({ page }) => {
+    const starts = await install(page, {}, { signInRequired: false, screens });
+    await signedIn(page);
+    await page.goto('/notes');
+    await loginButton(page).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(hostedPage(page)).toBeVisible();
+    expect(starts.map((start) => start.searchParams.get('max_age'))).toEqual(['0']);
+    await page.goto(answerOf(starts, { code: 'hosted-code' }));
+    await expectAppAt(page, '/notes');
+  });
+}
 
 for (const [name, comeBack] of [
   ['Back', (page: Page) => page.goBack()],
@@ -182,11 +208,12 @@ for (const [name, comeBack] of [
 
 test('the button works again on a page the browser restores', async ({ page }) => {
   await install(page);
-  // The start never gets on, as on a page the browser froze while it left.
-  await page.route(
-    (url) => url.pathname === '/app/settings',
-    () => undefined,
-  );
+  // The page never leaves for the hosted one, as a page the browser froze while it left.
+  await page.addInitScript(() => {
+    window.navigation?.addEventListener('navigate', (event) => {
+      if (event.destination.url.includes('/oidc/authorize')) event.preventDefault();
+    });
+  });
   await page.goto('/notes');
   const button = page.getByRole('button', { name: 'Sign in', exact: true });
   await expect(button).toBeDisabled();
@@ -268,11 +295,14 @@ for (const router of ['react-router', 'tanstack'] as const) {
       await page.getByRole('link', { name: link }).click();
       await expect(hostedPage(page)).toBeVisible();
       expect(starts).toHaveLength(1);
+      expect(starts[0]?.searchParams.get('max_age')).toBe('0');
     });
   }
 }
 
-test('Switch account on an invitation goes to the hosted sign-in, also on the page a sign-in came back to', async ({ page }) => {
+test('Switch account on an invitation goes to the hosted sign-in, also on the page a sign-in came back to', async ({
+  page,
+}) => {
   const starts = await install(page, {}, { screens: { invitation: 'ours' } });
   await page.goto(`/signin?invite_token=${invitation}`);
   await expect(hostedPage(page)).toBeVisible();
@@ -300,7 +330,11 @@ test('the links of the sign-in screen open the hosted sign-up and password reset
 });
 
 for (const [name, link, forwarded] of [
-  ['an invitation', `/invitation?invite_token=${invitation}&utm=1`, `/web/invitation?invite_token=${invitation}&appId=${gateAppId}`],
+  [
+    'an invitation',
+    `/invitation?invite_token=${invitation}&utm=1`,
+    `/web/invitation?invite_token=${invitation}&appId=${gateAppId}`,
+  ],
   ['a password reset', '/password/reset?token=reset-token&utm=1', `/web/password/reset?token=reset-token&appId=${gateAppId}`],
 ] as const) {
   test(`${name} link is forwarded to its hosted page, and Back returns to the page before`, async ({ page }) => {

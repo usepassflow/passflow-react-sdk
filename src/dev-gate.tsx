@@ -36,6 +36,8 @@ declare global {
       mounts: string[];
       /** What app code does that moves by itself after a sign-out. */
       signOutAndGoTo: (path: string) => Promise<void>;
+      /** The two ways app code signs the user out. */
+      signOut: { useAuth: () => Promise<unknown>; passflow: () => Promise<unknown> };
     };
   }
 }
@@ -44,6 +46,7 @@ const mounts: string[] = [];
 
 const GateAppPage = () => {
   const passflow = usePassflow();
+  const { logout } = useAuth();
   useEffect(() => {
     mounts.push(window.location.pathname + window.location.search + window.location.hash);
   }, []);
@@ -54,8 +57,9 @@ const GateAppPage = () => {
         await passflow.logOut();
         window.history.pushState(null, '', path);
       },
+      signOut: { useAuth: () => logout(), passflow: () => passflow.logOut() },
     };
-  }, [passflow]);
+  }, [passflow, logout]);
   return (
     <SignedInScreen>
       <LoginButton />

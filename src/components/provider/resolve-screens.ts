@@ -1,17 +1,40 @@
-import { type FlowScreen, matchScreen, normalizePrefix, type RouteTable } from '@/components/flow/passflow/flow-router';
+import {
+  type FlowLocation,
+  type FlowScreen,
+  matchScreen,
+  normalizePrefix,
+  type RouteTable,
+} from '@/components/flow/passflow/flow-router';
 import { routes } from '@/context';
+import { type ServerScreens, serverAddressOf } from '@/utils/server-screens';
+import { isValidUrl } from '@/utils/validate-url';
 import type { PassflowScreen, PassflowScreens } from './screens';
 
 export type ScreenFlow = keyof PassflowScreens;
 /** The flows with a hosted page. */
 export type HostedPageFlow = Exclude<ScreenFlow, 'pushApproval'>;
 
-type ServedFlow = { kind: 'screen'; path: string; component: PassflowScreen['component'] } | { kind: 'redirect'; path: string };
+type ServedFlow =
+  | {
+      kind: 'screen';
+      path: string;
+      /** Undefined for our own screen, which the flow renders itself. */
+      component?: PassflowScreen['component'];
+      /** The server sends a browser with a sign-in request to this very screen. */
+      isServerAddress?: true;
+      /** The server's address when it is a hash route. A page that loads there moves to `path`. */
+      hashRoute?: string;
+    }
+  | { kind: 'redirect'; path: string }
+  /** Neither the app nor the hosted page shows it. */
+  | { kind: 'missing'; path: string };
 type ResolvedFlow = ServedFlow | { kind: 'disabled' };
 
 export type ResolvedScreens = {
   /** What the default addresses start with, encoded as in the address of the page. */
   pathPrefix: string;
+  /** Where a sign-in ends when the app names no page. */
+  home: string;
   flows: { signIn: ServedFlow } & Record<Exclude<ScreenFlow, 'signIn'>, ResolvedFlow>;
   /** Every address the provider answers. */
   routes: RouteTable;
@@ -42,14 +65,49 @@ const encodedPath = (path: string) => new URL(path, 'http://localhost').pathname
 export const flowOf = (screen: FlowScreen): ScreenFlow | undefined =>
   (Object.keys(SCREENS) as ScreenFlow[]).find((flow) => SCREENS[flow] === screen);
 
-/** The one place that reads the `screens` list. */
-export const resolveScreens = (screens: PassflowScreens = {}, pathPrefix?: string): ResolvedScreens => {
-  const prefix = normalizePrefix(encodedPath(normalizePrefix(pathPrefix)));
+/** A hash route as it is compared: a slash at the end of the page's path says nothing. */
+const hashAddress = (pathname: string, hash: string) => `${normalizePrefix(pathname)}${hash}`;
+
+/**
+ * The one place that merges the `screens` list with the server's, flow by flow: the list wins. `server` is undefined for
+ * an older server, and while its answer is not there. When the server names another origin than this page's, its paths
+ * are used on this page.
+ */
+export const resolveScreens = (
+  screens: PassflowScreens = {},
+  pathPrefix?: string,
+  server?: ServerScreens,
+  pageOrigin?: string,
+): ResolvedScreens => {
+  const ownPrefix = normalizePrefix(encodedPath(normalizePrefix(pathPrefix)));
+  const base = server?.base_url && isValidUrl(server.base_url) ? new URL(server.base_url) : undefined;
+  const basePath = normalizePrefix(base?.pathname);
+  const isHere = base !== undefined && base.origin === pageOrigin;
+  const hasSteps = [server?.sign_in, server?.sign_up, server?.reset_password, server?.invitation].some(Boolean);
+  const prefix = pathPrefix === undefined && hasSteps ? basePath : ownPrefix;
   const addressOf = (screen: FlowScreen) => `${prefix}${routes[screen].path}`;
-  const served = (flow: ScreenFlow, value: PassflowScreen | 'redirect' = 'redirect'): ServedFlow => {
-    const path = addressOf(SCREENS[flow]);
-    if (value === 'redirect') return { kind: 'redirect', path };
-    return { kind: 'screen', component: value.component, path: value.route ? encodedPath(value.route) : path };
+
+  const placedByServer = (flow: ScreenFlow) => {
+    const address = server && serverAddressOf(server, flow);
+    if (!address) return undefined;
+    const { pathname, hash } = new URL(address, 'http://localhost');
+    return hash ? { path: addressOf(SCREENS[flow]), hashRoute: hashAddress(pathname, hash) } : { path: pathname };
+  };
+
+  const served = (flow: ScreenFlow, value?: PassflowScreen | 'redirect'): ServedFlow => {
+    const ownPath = `${ownPrefix}${routes[SCREENS[flow]].path}`;
+    if (value === 'redirect') return { kind: 'redirect', path: ownPath };
+    const placed = placedByServer(flow);
+    if (!value && !placed) {
+      return { kind: server?.hosted_login === false ? 'missing' : 'redirect', path: addressOf(SCREENS[flow]) };
+    }
+    const place = value?.route ? { path: encodedPath(value.route) } : (placed ?? { path: ownPath });
+    return {
+      kind: 'screen',
+      component: value?.component,
+      ...place,
+      ...(isHere && place.path === placed?.path && { isServerAddress: true }),
+    };
   };
   const resolved = (flow: ScreenFlow, value?: PassflowScreen | 'redirect' | 'disabled'): ResolvedFlow =>
     value === 'disabled' ? { kind: 'disabled' } : served(flow, value);
@@ -60,7 +118,7 @@ export const resolveScreens = (screens: PassflowScreens = {}, pathPrefix?: strin
     forgotPassword: resolved('forgotPassword', screens.forgotPassword),
     resetPassword: resolved('resetPassword', screens.resetPassword),
     invitation: resolved('invitation', screens.invitation),
-    pushApproval: resolved('pushApproval', screens.pushApproval ?? 'disabled'),
+    pushApproval: resolved('pushApproval', screens.pushApproval ?? (server?.push_approval ? undefined : 'disabled')),
   };
 
   const table: RouteTable = {};
@@ -72,11 +130,28 @@ export const resolveScreens = (screens: PassflowScreens = {}, pathPrefix?: strin
     for (const step of STEPS) table[step] = addressOf(step);
   }
   if (flows.forgotPassword.kind === 'screen') table.forgot_password_success = addressOf('forgot_password_success');
-  return { pathPrefix: prefix, flows, routes: table };
+  return { pathPrefix: prefix, home: isHere ? `${basePath}/` : '/', flows, routes: table };
 };
 
 /** The screen or hosted page at an address, or null when the address is the app's. */
 export const matchAddress = (pathname: string, { routes: table }: ResolvedScreens) => matchScreen(pathname, '', table);
+
+/** Where a page that loaded at the hash route of a screen moves: the screen's plain address, with the same query. */
+export const hashRouteTarget = (
+  { pathname, search }: FlowLocation,
+  hash: string,
+  { flows }: ResolvedScreens,
+): FlowLocation | undefined => {
+  const address = hashAddress(pathname, hash);
+  for (const flow of Object.values(flows)) {
+    if (flow.kind !== 'screen' || !flow.hashRoute || !address.startsWith(flow.hashRoute)) continue;
+    const rest = address.slice(flow.hashRoute.length);
+    if (rest && !/^[?&]/.test(rest)) continue;
+    const query = [search.slice(1), rest.slice(1)].filter(Boolean).join('&');
+    return { pathname: flow.path, search: query && `?${query}` };
+  }
+  return undefined;
+};
 
 /** Whether a sign-in may return to this address. A step of a sign-in is no page of the app, also when nobody serves it. */
 export const isAppPage = (pathname: string, screens: ResolvedScreens): boolean => {

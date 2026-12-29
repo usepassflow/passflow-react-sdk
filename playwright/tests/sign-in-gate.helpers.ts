@@ -13,9 +13,10 @@ export const gateAppId = 'test_app_id';
 /** Where the provider keeps the page a signed-out user asked for. */
 export const askedPageKey = 'passflow_return_to';
 
-/** The demo app of src/dev-gate.tsx at every address, in a provider with `props`. */
+/** The demo app of src/dev-gate.tsx at every address but the hosted login's, in a provider with `props`. */
 export const useGateApp = (page: Page, props: Record<string, unknown> = {}) =>
   page.context().addInitScript((given) => {
+    if (window.location.pathname.startsWith('/cookie-login')) return;
     window.demoPath = '/gate';
     window.demoGate = given;
   }, props);

@@ -1,9 +1,39 @@
-import { type AuthRedirectOptions, type Passflow, type PlatformAdapter, WebAdapter } from '@passflow/core';
+import {
+  type AuthRedirectOptions,
+  type LogOutOptions,
+  type LogOutResult,
+  type Passflow,
+  type PlatformAdapter,
+  WebAdapter,
+} from '@passflow/core';
 import { setupErrorMessageFrom } from './auth-error';
 import { fullRedirectUrl } from './redirect-url';
+import { openRequest } from './server-screens';
 import { unescapeAmpersands } from './url-params';
 
 const returnPathKey = 'passflow_return_to';
+const signedOutKey = (appId = '') => `passflow_signed_out_${appId}`;
+
+/** After a sign-out the next sign-in in this tab asks for the credentials again. */
+export const rememberSignOut = (appId?: string): void => {
+  try {
+    sessionStorage.setItem(signedOutKey(appId), '1');
+  } catch {}
+};
+
+export const forgetSignOut = (appId?: string): void => {
+  try {
+    sessionStorage.removeItem(signedOutKey(appId));
+  } catch {}
+};
+
+const hasSignedOutHere = (appId?: string): boolean => {
+  try {
+    return sessionStorage.getItem(signedOutKey(appId)) !== null;
+  } catch {
+    return false;
+  }
+};
 
 /** Tells the developer why the app cannot start a hosted sign-in. An address in the message loses its query and fragment. */
 const logSetupError = (error: unknown): void => {
@@ -15,19 +45,38 @@ const logSetupError = (error: unknown): void => {
 /** The page that leaves now only sends on, so the browser's Back must not stop at it. */
 let isPassedThrough = false;
 
+/** Core has sent the browser to another page. */
+let hasLeft = false;
+
+/**
+ * Signs the user out. When core then leaves the page, this settles only once the browser shows the page again.
+ * `onEnded` runs in both cases as soon as core is done.
+ */
+export const signOut = async (passflow: Passflow, options?: LogOutOptions, onEnded?: () => void): Promise<LogOutResult> => {
+  hasLeft = false;
+  const result = await passflow.logOut(options).finally(onEnded);
+  if (hasLeft) await new Promise((resolve) => window.addEventListener('pageshow', resolve, { once: true }));
+  return result;
+};
+
 /** Core's browser platform, which can also leave a page without keeping it in the history. */
 export const createWebPlatform = (): PlatformAdapter => {
   const platform = new WebAdapter();
   const navigateTo = platform.navigateTo.bind(platform);
-  platform.navigateTo = (url) => (isPassedThrough ? window.location.replace(url) : navigateTo(url));
+  platform.navigateTo = (url) => {
+    hasLeft = true;
+    if (isPassedThrough) window.location.replace(url);
+    else navigateTo(url);
+  };
   return platform;
 };
 
 /** Goes to the hosted sign-in. The remembered page stays as it is. */
 export const goToHostedSignIn = (passflow: Passflow, options?: AuthRedirectOptions, passesThrough = false): Promise<void> => {
   isPassedThrough = passesThrough;
+  const asksAgain = options?.maxAge === undefined && hasSignedOutHere(passflow.appId);
   return passflow
-    .authRedirect(options)
+    .authRedirect(asksAgain ? { ...options, maxAge: 0 } : options)
     .catch((error: unknown) => {
       logSetupError(error);
       throw error;
@@ -37,32 +86,35 @@ export const goToHostedSignIn = (passflow: Passflow, options?: AuthRedirectOptio
     });
 };
 
-/** The hosted pages that are opened by their address, not by a sign-in request. */
+/** The hosted pages that are opened by their address. The sign-in and the sign-up only for a request that is open already. */
 const HOSTED_PAGES = {
+  signIn: { path: '/web' },
+  signUp: { path: '/web/signup' },
   forgotPassword: { path: '/web/forgot-password' },
   resetPassword: { path: '/web/password/reset', token: 'token' },
   invitation: { path: '/web/invitation', token: 'invite_token' },
 } as const;
 
 /**
- * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the page's own
- * token or method goes along, never the rest of the query.
+ * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the open request
+ * and the page's own token or method go along, never the rest of the query.
  */
 export const openHostedPage = (passflow: Passflow, page: keyof typeof HOSTED_PAGES, redirectUrl: string): void => {
   const url = new URL(`${passflow.url.replace(/\/+$/, '')}${HOSTED_PAGES[page].path}`);
-  const appId = passflow.appId ?? '';
-  if (page === 'forgotPassword') {
+  if (page === 'signIn' || page === 'signUp') {
+    url.search = new URLSearchParams(openRequest(passflow.appId)).toString();
+  } else if (page === 'forgotPassword') {
     // The sign-in form names the method in the address. Older hosted pages show an error without it.
     const method = new URLSearchParams(window.location.search).get('default_method');
     url.search = new URLSearchParams({
-      appid: appId,
+      ...openRequest(passflow.appId),
       redirectto: redirectUrl,
       ...(method && { default_method: method }),
     }).toString();
   } else {
     const { token } = HOSTED_PAGES[page];
     const value = new URLSearchParams(unescapeAmpersands(window.location.search)).get(token) ?? '';
-    url.search = new URLSearchParams({ [token]: value, appId }).toString();
+    url.search = new URLSearchParams({ [token]: value, appId: passflow.appId ?? '' }).toString();
   }
   window.location.replace(url.href);
 };

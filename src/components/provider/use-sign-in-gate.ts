@@ -9,6 +9,7 @@ import {
 import type { NavigateFunction, NavigationContextType } from '@/context';
 import { forgetReturnPath, goToHostedSignIn, openHostedPage, rememberReturnPath, takeReturnPath } from '@/utils/hosted-sign-in';
 import { hasStoredHostedStart } from '@/utils/second-factor';
+import { readParentChallengeIdFromURL } from '@/utils/url-params';
 import { isStep } from './gate-decision';
 import { type HostedPageFlow, isAppPage, matchAddress, type ResolvedScreens } from './resolve-screens';
 
@@ -35,6 +36,10 @@ export type SignInGateState = {
   isRequired: boolean;
   /** Goes to the hosted page of a flow. */
   start: (flow: HostedPageFlow) => Promise<void>;
+  /** Asks the server for its shared session before the app's own form. The form shows when that cannot start. */
+  askServer: (flow: HostedPageFlow) => Promise<void>;
+  /** That start is made, and the browser is on its way. */
+  isAskingServer: { current: boolean };
   /** Goes to the sign-in, in the app or hosted, in place of this page. The remembered page stays. */
   signIn: () => Promise<void>;
   /** The start that needs no click has run on this page load. It is never cleared. */
@@ -117,7 +122,7 @@ export const useSignInGate = ({
   passflow,
   arrival,
   landed,
-  redirectUrl = '/',
+  redirectUrl,
   relyingPartyId,
 }: SignInGateOptions): SignInGateState | undefined => {
   const memory = useRef<GateMemory>({
@@ -128,6 +133,7 @@ export const useSignInGate = ({
     hasClicked: false,
   });
   const hasStarted = useRef(false);
+  const isAskingServer = useRef(false);
   const [, render] = useReducer((count: number) => count + 1, 0);
   const { history, address, href } = arrival;
 
@@ -181,22 +187,28 @@ export const useSignInGate = ({
   const rememberLeft = useRef<(from: string) => void>(() => undefined);
   /** The gate itself is moving the address. A ref: StrictMode makes the gate twice. */
   const isOwnMove = useRef(false);
+  const { pathPrefix, home: defaultHome, flows } = screens;
   useEffect(() => {
     if (!isOn || isRequired) return;
-    // A guard of the app may have moved the first page already: a child's effects run before these.
+    // A guard of the app may have moved the first page already: a child's effects run before these. It is asked again
+    // when the server gives the sign-in another address.
     if (address && history.read() !== address) rememberLeft.current(href);
     const onMove = ({ navigationType, from }: NavigationCurrentEntryChangeEvent) => {
       if ((navigationType === 'push' || navigationType === 'replace') && from?.url) rememberLeft.current(from.url);
     };
     window.navigation?.addEventListener('currententrychange', onMove);
     return () => window.navigation?.removeEventListener('currententrychange', onMove);
-  }, [isOn, isRequired, history, address, href]);
+  }, [isOn, isRequired, history, address, href, flows.signIn.path]);
 
   const [hadStart] = useState(hasStoredHostedStart);
   const [searched] = useState(() => new URLSearchParams(address?.search));
-  const { pathPrefix, flows } = screens;
   // An app may write its list inline: only a change of an address or of who answers it makes another gate.
-  const screensKey = JSON.stringify([pathPrefix, screens.routes, Object.values(flows).map(({ kind }) => kind)]);
+  const screensKey = JSON.stringify([
+    pathPrefix,
+    defaultHome,
+    screens.routes,
+    Object.values(flows).map((flow) => ({ ...flow, component: undefined })),
+  ]);
   return useMemo(() => {
     if (!isOn) return undefined;
     const isSignInHosted = flows.signIn.kind === 'redirect';
@@ -208,21 +220,25 @@ export const useSignInGate = ({
     // A server render shows nothing that depends on them.
     const isServer = typeof window === 'undefined';
     const origin = isServer ? 'http://localhost' : window.location.origin;
-    const target = new URL(redirectUrl, origin);
+    const target = new URL(redirectUrl ?? defaultHome, origin);
     const screen = matchAddress(target.pathname, screens);
     // A signed-in user cannot end on a step of the sign-in.
     const isInApp = target.origin === origin && !(screen && isStep(screen, target.searchParams));
     const home = isInApp ? target.pathname + target.search + target.hash : '/';
     const homeAddress = target.href;
     const start = async (flow: HostedPageFlow) => {
-      if (flow !== 'signIn' && flow !== 'signUp') return openHostedPage(passflow, flow, homeAddress);
+      const isOnScreen = matchAddress(history.read().pathname, screens) !== null;
+      // A new start would drop a request that is open already: the hosted page gets that one. An ordinary page of the app
+      // has none, whatever its query says.
+      const isRequestOpen = isOnScreen && readParentChallengeIdFromURL() !== undefined;
+      if (isRequestOpen || (flow !== 'signIn' && flow !== 'signUp')) return openHostedPage(passflow, flow, homeAddress);
       const options = {
         redirectUrl: homeAddress,
         ...(flow === 'signUp' && { prompt: 'create' as const }),
-        // Without it the hosted page would finish with the session the user wants to leave.
+        // The user is asked for the credentials again.
         ...(memory.current.asksAgain && { maxAge: 0 }),
       };
-      return goToHostedSignIn(passflow, options, matchAddress(history.read().pathname, screens) !== null);
+      return goToHostedSignIn(passflow, options, isOnScreen);
     };
     // An error on any other page is the app's own.
     const cameBack = landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, ''));
@@ -250,6 +266,17 @@ export const useSignInGate = ({
       navigate,
       isRequired,
       start,
+      askServer: async (flow) => {
+        hasStarted.current = true;
+        isAskingServer.current = true;
+        try {
+          await start(flow);
+        } catch {
+          isAskingServer.current = false;
+          render();
+        }
+      },
+      isAskingServer,
       signIn: async () => {
         if (isSignInHosted) return start('signIn');
         isOwnMove.current = true;
