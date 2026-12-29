@@ -1,6 +1,7 @@
 import { phone } from 'phone';
 import type { FC, FormEvent, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Controller, useForm } from 'react-hook-form';
 import type { DefaultMethod } from '@/types';
 import { cn, emailRegex, passwordValidation } from '@/utils';
@@ -70,6 +71,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     control,
     getValues,
     reset,
+    setFocus,
     trigger,
     watch,
     formState: { errors, isDirty, isValid, isSubmitted, touchedFields },
@@ -260,7 +262,9 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
       }
       // This form cannot ask for an email address, and the passkey view can.
       if (state.passkeyEmail && currentIdentity?.format !== 'email' && !emailRegex.test(email)) {
-        handlePasskeyExperienceChange(true);
+        // The pressed button goes away with this form, so the focus moves to the field that opens in its place.
+        flushSync(() => handlePasskeyExperienceChange(true));
+        setFocus('email_or_username');
         return;
       }
       if (state.passkeyEmail === 'required' && !(await isIdentityValid())) return;
