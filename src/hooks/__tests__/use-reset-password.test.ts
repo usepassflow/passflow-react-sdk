@@ -189,6 +189,16 @@ describe('useResetPassword', () => {
     expect(result.current.error).toBe("We couldn't save your password. Try again.");
   });
 
+  it('says so when the app does not sign users in this way, and asks for no new link', async () => {
+    const id = 'error.request.challenge.unsupported.by.app';
+    const error = new PassflowError({ id, message: 'Raw server message.', status: 401, location: '', time: '' });
+    mockPassflow.resetPassword.mockRejectedValue(error);
+    const { result } = renderHook(() => useResetPassword());
+    await act(() => result.current.fetch('Str0ngPassword!724'));
+    expect(result.current.error).toBe("This service doesn't use passwords. Sign in another way.");
+    expect(result.current.isPasswordSaved).toBe(false);
+  });
+
   describe('a 403 after the new password was sent', () => {
     const savedText = 'Your new password is saved. Go back to the service and sign in with your new password.';
     const refuse = async (id: string) => {

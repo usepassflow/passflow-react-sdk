@@ -501,6 +501,10 @@ export const passwordlessCompleteErrorMessage = (error: unknown, isTypedCode = f
 };
 
 export const resetLinkInvalidMessage = 'This link is invalid or has expired. Request a new one.';
+/** The app has no sign-in with a password, so there is nothing to reset. The new-password screen has no way back: promise none. */
+const resetNotOfferedMessage = "This service doesn't use passwords. Sign in another way.";
+export const resetNotOfferedMessageFrom = (error: unknown): string | null =>
+  serverErrorIdFrom(error) === 'error.request.challenge.unsupported.by.app' ? resetNotOfferedMessage : null;
 export const newPasswordUnavailableMessage = "We couldn't save your password. Try again.";
 export const passwordSavedRateLimitedMessage =
   'Your password was saved, but we cannot send a verification code right now. Wait a few minutes, then sign in with your new password.';
@@ -528,14 +532,14 @@ export const isPasswordSavedError = (error: unknown): boolean => {
 
 /**
  * Error copy for the new-password screen (reset link or registration continuation): a password that was saved anyway has
- * its own copy; allow-listed ids show the server message; Passflow being unavailable shows core's message; a refused or
- * spent link (any other 4xx, an `error.token.*` id) asks for a new one; any other server or network failure asks to
+ * its own copy; an app without passwords has its own too; allow-listed ids show the server message; Passflow being
+ * unavailable shows core's message; a refused or spent link (any other 4xx, an `error.token.*` id) asks for a new one; any other server or network failure asks to
  * retry. The raw message of anything else is never shown.
  */
 export const newPasswordErrorMessage = (error: unknown): string => {
   if (serverErrorIdFrom(error) === passwordSavedSignInAgainErrorId) return passwordSavedSignInAgainMessage;
   if (isPasswordSavedError(error)) return passwordSavedRateLimitedMessage;
-  const serverMessage = serverMessageFor(error);
+  const serverMessage = resetNotOfferedMessageFrom(error) ?? serverMessageFor(error);
   if (serverMessage !== null) return serverMessage;
 
   const serverError = readServerError(error);

@@ -117,6 +117,14 @@ describe('useForgotPassword', () => {
     expect(result.current.error).toBe('This service is not set up correctly. Contact its administrator.');
   });
 
+  it('says so when the app does not sign users in this way', async () => {
+    const error = { id: 'error.request.challenge.unsupported.by.app', message: 'Raw server message.', status: 401 };
+    mockPassflow.sendPasswordResetEmail.mockRejectedValueOnce(error);
+    const { result } = renderHook(() => useForgotPassword());
+    await act(() => result.current.fetch({ email: 'test@example.com' }));
+    expect(result.current.error).toBe("This service doesn't use passwords. Sign in another way.");
+  });
+
   it('should set loading state during password reset email send', async () => {
     let resolveReset: (value?: any) => void;
     const resetPromise = new Promise((resolve) => {
