@@ -2,9 +2,9 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.72.2] - 2026-12-30
+## [0.72.3] - 2026-12-30
 
-Needs the same `@passflow/core` as 0.72.1.
+Needs the same `@passflow/core` as 0.72.2.
 
 ### Changed
 
@@ -14,6 +14,14 @@ Needs the same `@passflow/core` as 0.72.1.
 
 - **A public page with a token of its own in the address shows your app when the app's settings are late.** This is with `signInRequired={false}`. Before, the page said "We could not sign you in" after 10 seconds.
 - **The page after a forgotten password is under the path of `base_url`**, also when the server has only that flow in your app.
+
+## [0.72.2] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.72.1.
+
+### Changed
+
+- **The second-factor landing reads its app from the `challenge_app_id` claim** of the `#tfa_token=` token, and from `aud` when the token has no such claim.
 
 ## [0.72.1] - 2026-12-30
 
