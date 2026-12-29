@@ -1,3 +1,4 @@
+import type { BankLockResult } from '@passflow/core';
 import { describe, expect, it } from 'vitest';
 import {
   bankLockActionLabel,
@@ -67,6 +68,15 @@ describe('bank-lock labels', () => {
     const result = bankLockResultLabel('failed', { status: 422, reason: '', error: failure });
     expect(result).toContain('422');
     expect(result).toContain(failure);
+  });
+
+  it.each([
+    ['approver_gone', 'Someone who approved it was blocked or removed, so it did not run.'],
+    ['a_later_reason', 'The change failed for a reason this page does not know.'],
+    ['', 'The change failed for a reason this page does not know.'],
+  ])('says in words why a change failed that no server call refused: %j', (reason, text) => {
+    const result = { status: 0, error: '', reason: reason as BankLockResult['reason'] };
+    expect(bankLockResultLabel('failed', result)).toBe(text);
   });
 
   it('REQ-10 does not offer a retry on an unconfigured server', () => {

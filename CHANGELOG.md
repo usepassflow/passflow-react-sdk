@@ -2,6 +2,19 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.70.3] - 2026-12-29
+
+Needs the same `@passflow/core` and server as 0.70.2.
+
+### Added
+
+- **The bank-lock request page says when a change did not run because an approver was blocked or removed.** This needs a later server; older servers never send it.
+
+### Fixed
+
+- **A pasted full code replaces the whole code field,** wherever the cursor or the selection is. After a refused code the last box stays selected, so a new code pasted there changed only that digit, and the form sent a wrong code. A shorter paste still changes only what is selected.
+- **A held change that failed for a reason the page does not know says so in words.** Before, the bank-lock request page showed "Refused (0)".
+
 ## [0.70.2] - 2026-12-29
 
 Needs the same `@passflow/core` and server as 0.70.1.
