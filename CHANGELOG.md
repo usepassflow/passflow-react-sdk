@@ -12,6 +12,7 @@ Needs the same `@passflow/core` as 0.72.3.
 
 ### Fixed
 
+- **A passkey sign-up from a username or phone form puts the focus in the email field it opens.** This is for an app that needs a verified email. Before, the focus was lost with the pressed button.
 - **A public page with a token of its own in the address shows your app when the app's settings are late.** This is with `signInRequired={false}`. Before, the page said "We could not sign you in" after 10 seconds.
 - **The page after a forgotten password is under the path of `base_url`**, also when the server has only that flow in your app.
 
