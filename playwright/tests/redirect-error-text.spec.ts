@@ -57,6 +57,8 @@ const redirects = [
     "An account with this email address signs in through your company. Use your company's sign-in.",
   ],
   ['error.company.login_required', 'To use this email address, log in through your company.'],
+  ['error.sso.already_connected', 'Your account is already connected to a different login of your organization. Contact your administrator.'],
+  ['error.sso.start_failed', "We couldn't start the sign-in. Try again."],
   ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
   ['error.sso.no_cookie', 'The sign-in was not finished. Start it again.'],
   ['error.sso.continue_used', 'The sign-in was not finished. Start it again.'],

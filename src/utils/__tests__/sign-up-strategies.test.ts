@@ -39,6 +39,24 @@ describe('isSignUpClosed', () => {
     expect(getSignUpStrategies(app)).toEqual(passwordless);
   });
 
+  it.each([{}, { registration_allowed: true }, { registration_allowed: true, passwordless_registration_allowed: true }])(
+    'is closed when the app has no login method, with %o',
+    (flags) => {
+      expect(isSignUpClosed(settings({ auth_strategies: [], ...flags }))).toBe(true);
+    },
+  );
+
+  it.each([{}, { registration_allowed: true, passwordless_registration_allowed: false }])(
+    'is open when a provider is the only login method, with %o',
+    (flags) => {
+      expect(isSignUpClosed(settings({ auth_strategies: [social] as unknown as AuthStrategies[], ...flags }))).toBe(false);
+    },
+  );
+
+  it('is open when the server sends no list of login methods', () => {
+    expect(isSignUpClosed(settings({ auth_strategies: undefined }))).toBe(false);
+  });
+
   it('is open when the flags are missing', () => {
     expect(isSignUpClosed(settings())).toBe(false);
   });
