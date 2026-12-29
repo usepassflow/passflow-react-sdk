@@ -1,5 +1,5 @@
 import { OTPInput, REGEXP_ONLY_DIGITS, REGEXP_ONLY_DIGITS_AND_CHARS, type SlotProps } from 'input-otp';
-import { type FC, forwardRef } from 'react';
+import { type ClipboardEvent, type FC, forwardRef } from 'react';
 import { cn } from '@/utils';
 import '@/styles/index.css';
 import './field-otp.css';
@@ -104,6 +104,11 @@ export const FieldOtp = forwardRef<HTMLInputElement, FieldOtpProps>(function Fie
     const code = pasted.replace(/[\s\p{Pd}]/gu, '');
     return code !== '' && code.length <= length ? code : pasted;
   };
+  // A full code replaces the whole field, wherever the cursor or the selection is.
+  const selectAllForFullCode = (event: ClipboardEvent<HTMLInputElement>) => {
+    const code = pasteTransformer(event.clipboardData.getData('text/plain'));
+    if (code.length === length && new RegExp(pattern).test(code)) event.currentTarget.select();
+  };
   // input-otp reports a paste even when it leaves the value as it was.
   const change = (next: string) => {
     if (next !== value) onChange(next);
@@ -120,6 +125,7 @@ export const FieldOtp = forwardRef<HTMLInputElement, FieldOtpProps>(function Fie
       onComplete={onComplete}
       pattern={pattern}
       pasteTransformer={pasteTransformer}
+      onPasteCapture={selectAllForFullCode}
       inputMode={inputMode}
       autoComplete='one-time-code'
       disabled={state === 'disabled'}
