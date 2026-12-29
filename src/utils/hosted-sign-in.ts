@@ -1,5 +1,6 @@
 import {
   type AuthRedirectOptions,
+  COMPANY_LOGIN_REQUIRED_ERROR_ID,
   type LogOutOptions,
   type LogOutResult,
   type Passflow,
@@ -7,6 +8,7 @@ import {
   WebAdapter,
 } from '@passflow/core';
 import { setupErrorMessageFrom } from './auth-error';
+import { getUrlErrors } from './get-url-errors';
 import { fullRedirectUrl } from './redirect-url';
 import { openRequest } from './server-screens';
 import { unescapeAmpersands } from './url-params';
@@ -96,14 +98,22 @@ const HOSTED_PAGES = {
   invitation: { path: '/web/invitation', token: 'invite_token' },
 } as const;
 
+/** Without it the hosted page would finish the open request with the session of whoever is signed in there. */
+const companyRefusal = (): Record<string, string> => {
+  const { error, connectionId } = getUrlErrors();
+  if (error !== COMPANY_LOGIN_REQUIRED_ERROR_ID) return {};
+  return { error, ...(connectionId && { connection_id: connectionId }) };
+};
+
 /**
- * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the open request
- * and the page's own token or method go along, never the rest of the query.
+ * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the open request,
+ * the refusal of an address that needs its company login and the page's own token or method go along, never the rest of
+ * the query.
  */
 export const openHostedPage = (passflow: Passflow, page: keyof typeof HOSTED_PAGES, redirectUrl: string): void => {
   const url = new URL(`${passflow.url.replace(/\/+$/, '')}${HOSTED_PAGES[page].path}`);
   if (page === 'signIn' || page === 'signUp') {
-    url.search = new URLSearchParams(openRequest(passflow.appId)).toString();
+    url.search = new URLSearchParams({ ...openRequest(passflow.appId), ...companyRefusal() }).toString();
   } else if (page === 'forgotPassword') {
     // The sign-in form names the method in the address. Older hosted pages show an error without it.
     const method = new URLSearchParams(window.location.search).get('default_method');
