@@ -2,9 +2,9 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.72.3] - 2026-12-30
+## [0.72.4] - 2026-12-30
 
-Needs the same `@passflow/core` as 0.72.2.
+Needs the same `@passflow/core` as 0.72.3.
 
 ### Changed
 
@@ -12,9 +12,18 @@ Needs the same `@passflow/core` as 0.72.2.
 
 ### Fixed
 
-- **After a wrong one-time code, the code boxes are empty.** They stayed full, so each key of the next code sent another attempt, and typing the right code could lock the person out. This holds for the authenticator code, the emailed and texted codes, the passwordless code and the code before new recovery codes.
 - **A public page with a token of its own in the address shows your app when the app's settings are late.** This is with `signInRequired={false}`. Before, the page said "We could not sign you in" after 10 seconds.
 - **The page after a forgotten password is under the path of `base_url`**, also when the server has only that flow in your app.
+
+## [0.72.3] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.72.2. The email field needs a server that sends `registration_requires_proven_email` in `GET /app/settings`. With an older server the sign-up form stays as it was.
+
+### Fixed
+
+- **A passkey sign-up asks for an email address when the app needs a verified one.** This is for an app that requires a verified email or allows only some email domains. Before, the form had no email field and the server refused the sign-up. With an invitation the field may stay empty.
+- **The emailed "Create your password" page says when an app takes invited people only.** The text is "You need an invitation to create an account here. If you have one, open it again in 15 minutes." Before, the page asked for a new link, which was refused too.
+- **After a wrong one-time code, the code boxes are empty.** They stayed full, so each key of the next code sent another attempt, and typing the right code could lock the person out. This holds for the authenticator code, the emailed and texted codes, the passwordless code and the code before new recovery codes.
 
 ## [0.72.2] - 2026-12-30
 

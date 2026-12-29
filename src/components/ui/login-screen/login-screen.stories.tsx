@@ -1,7 +1,7 @@
 import { type PassflowPasswordPolicySettings, Providers } from '@passflow/core';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type FC, type ReactNode, useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { getTwoFactorEnrollmentScreenProps } from '@/components/flow/two-factor-verify/screen';
 import {
   getTwoFactorRecoveryCodesScreen,
@@ -32,6 +32,7 @@ import {
 } from '@/utils';
 import {
   authRedirectErrorMessage,
+  continuationInvitationMessage,
   enterpriseConnectionAmbiguousMessage,
   enterpriseContinueLabel,
   enterpriseEmailInvalidMessage,
@@ -328,6 +329,58 @@ export const PasswordAndPasswordless: Story = {
 
 export const PasskeyOnly: Story = {
   args: story(credentials(methods({ passkey: true }))),
+};
+
+const passkeySignUp = (passkeyEmail: LoginCredentialsState['passkeyEmail'], overrides: Partial<LoginCredentialsState> = {}) =>
+  story(
+    credentials(methods({ passkey: true }), {
+      credentialPurpose: 'sign-up',
+      passkeyLabel: 'Sign Up with a Passkey',
+      passkeyEmail,
+      forgotPassword: undefined,
+      footer: { prompt: 'Already have an account?', label: 'Sign In', to: '/signin' },
+      ...overrides,
+    }),
+    { title: 'Create your account', subtitle: 'For Passflow by Madappgang', variant: 'sign-in' },
+  );
+
+/** The app needs a proven email, so a passkey sign-up asks for the address first. */
+export const PasskeyOnlyEmailRequired: Story = {
+  args: passkeySignUp('required'),
+};
+
+/** The button pressed with an empty field: the message shows, and no passkey is made. */
+export const PasskeyOnlyEmailRequiredError: Story = {
+  args: passkeySignUp('required'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Sign Up with a Passkey' }));
+    await expect(await canvas.findByText('Email is required')).toBeVisible();
+    await expect(handlers.onPasskey).not.toHaveBeenCalled();
+  },
+};
+
+/** An invited person may leave the field empty. */
+export const PasskeyOnlyEmailOptional: Story = {
+  args: passkeySignUp('optional'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Sign Up with a Passkey' }));
+    await waitFor(() => expect(handlers.onPasskey).toHaveBeenCalledWith(expect.objectContaining({ emailOrUsername: '' })));
+  },
+};
+
+/** Every scope is off: the passkey button is locked, and Enter in the email field starts nothing either. */
+export const PasskeyOnlyEmailNoScopeOn: Story = {
+  args: passkeySignUp('required', {
+    notice: {
+      choices: {
+        scopes: [{ scope: 'email', label: 'Email address', granted: false }],
+        noScopeOn: true,
+        onToggleScope: handlers.onToggleScope,
+      },
+    },
+  }),
 };
 
 export const MixedMethods: Story = {
@@ -1380,13 +1433,21 @@ export const NewPasswordSaving: Story = {
   args: story(newPassword({ busy: true }), resetChrome),
 };
 
-/** The link from a sign-up that ran out of codes: choosing the password creates the account. */
-export const CreateAccountPassword: Story = {
-  args: story(newPassword({ hint: 'Choose a password to finish creating your account.', submitLabel: 'Create account' }), {
+const createAccountPassword = (error?: string) =>
+  story(newPassword({ hint: 'Choose a password to finish creating your account.', submitLabel: 'Create account', error }), {
     title: 'Create your password',
     subtitle: 'Finish creating your account',
     variant: 'reset-password',
-  }),
+  });
+
+/** The link from a sign-up that ran out of codes: choosing the password creates the account. */
+export const CreateAccountPassword: Story = {
+  args: createAccountPassword(),
+};
+
+/** The app takes invited people only, and the server refused the new account. */
+export const CreateAccountPasswordInvitationOnly: Story = {
+  args: createAccountPassword(continuationInvitationMessage),
 };
 
 const refusedParent = (id: string) =>

@@ -1,5 +1,5 @@
 import { phone } from 'phone';
-import type { FC } from 'react';
+import type { FC, FormEvent, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { DefaultMethod } from '@/types';
@@ -31,6 +31,15 @@ type LoginFormValues = {
   email_or_username: string;
   phone: string;
   password: string;
+};
+
+type IdentityFieldOptions = {
+  label?: string;
+  /** The message for an empty field; `false` lets it stay empty. */
+  required: string | false;
+  isEmail: boolean;
+  /** Beside the label. */
+  action?: ReactNode;
 };
 
 const initialValues: LoginFormValues = {
@@ -132,6 +141,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   const hasIdentity = Boolean(currentIdentity);
   const showCredentialFields = !passkeyOnly && hasIdentity;
   const showStandalonePasskey = hasPasskey && (passkeyOnly || !hasIdentity);
+  const showPasskeyEmail = showStandalonePasskey && Boolean(state.passkeyEmail);
   const hasCredentialActions = hasPassword || hasPasswordless || hasPasskey;
   const controlsDisabled = Boolean(state.busy || state.disabled || state.pendingProvider);
   // With every scope switched off, only the approving actions lock; the fields and the rest stay usable.
@@ -198,7 +208,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     handleReset();
   };
 
-  const submitCurrentMethod = handleSubmit((values) => {
+  const submitCredentials = handleSubmit((values) => {
     if (hasPassword) {
       setPressedAction('password');
       state.onPassword?.(toCredentials(values));
@@ -212,8 +222,8 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
 
   const identityField = defaultMethod === 'phone' ? 'phone' : 'email_or_username';
 
-  const isIdentityValid = async () => {
-    const isValidIdentity = await trigger(identityField);
+  const isIdentityValid = async (field: 'phone' | 'email_or_username' = identityField) => {
+    const isValidIdentity = await trigger(field);
     setIdentityRefused(!isValidIdentity);
     return isValidIdentity;
   };
@@ -235,19 +245,36 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     setPressedAction('security-key');
     state.onSecurityKey(toCredentials(getValues()));
   };
-  // Sign-up sends a typed address with the passkey, so it is checked first. An empty field is allowed, and so is a
-  // username, which never holds an "@".
-  const startPasskey = () => {
+  // Sign-up sends a typed address with the passkey, so it is checked first. Without `passkeyEmail` an empty field is
+  // allowed, and so is a username, which never holds an "@".
+  const startPasskey = async () => {
     const values = toCredentials(getValues());
     const email = values.emailOrUsername;
-    const isEmail = currentIdentity?.format === 'email' || email.includes('@');
-    if (isNewPassword && email && isEmail && !emailRegex.test(email)) {
-      setIdentityRefused(true);
-      return;
+    if (showPasskeyEmail) {
+      if (!(await isIdentityValid('email_or_username'))) return;
+    } else {
+      const isEmail = currentIdentity?.format === 'email' || email.includes('@');
+      if (isNewPassword && email && isEmail && !emailRegex.test(email)) {
+        setIdentityRefused(true);
+        return;
+      }
+      // This form cannot ask for an email address, and the passkey view can.
+      if (state.passkeyEmail && currentIdentity?.format !== 'email' && !emailRegex.test(email)) {
+        handlePasskeyExperienceChange(true);
+        return;
+      }
+      if (state.passkeyEmail === 'required' && !(await isIdentityValid())) return;
     }
     setPressedAction('passkey');
     state.onPasskey?.(values);
   };
+  // Enter in the passkey view's email field starts the passkey: that view has no password to submit. Like the button, it
+  // is locked while no scope is on.
+  const submitPasskeyView = (event: FormEvent) => {
+    event.preventDefault();
+    if (!noScopeOn) void startPasskey();
+  };
+  const submitCurrentMethod = showPasskeyEmail ? submitPasskeyView : submitCredentials;
   const passkeyAction = state.onPasskey ? (
     <>
       <LoginPasskeyButton
@@ -255,7 +282,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         loading={passkeyLoading}
         disabled={(controlsDisabled || noScopeOn) && !passkeyLoading}
         aria-describedby={noScopeDescribedBy}
-        onClick={startPasskey}
+        onClick={() => void startPasskey()}
       />
       {passkeyLoading && state.onCancel ? (
         <Button size='small' variant='link' type='button' onClick={state.onCancel}>
@@ -310,6 +337,49 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
       <LoginAlert message={state.error?.message} />
     );
 
+  const renderIdentityField = ({ label, required, isEmail, action }: IdentityFieldOptions) => (
+    <div className='passflow-form-field'>
+      <div className='passflow-form-field__header'>
+        <label
+          htmlFor='email_or_username'
+          className={cn('passflow-field-label', {
+            'passflow-field-label--error': hasIdentityError || Boolean(identityError),
+          })}
+        >
+          {label}
+        </label>
+        {action}
+      </div>
+      <Controller
+        name='email_or_username'
+        control={control}
+        rules={{
+          required,
+          pattern: isEmail ? { value: emailRegex, message: 'Invalid email' } : undefined,
+        }}
+        render={({ field }) => (
+          <FieldText
+            {...field}
+            onChange={(event) => {
+              field.onChange(event);
+              handleIdentityEdit();
+            }}
+            onBlur={() => afterPress(field.onBlur)}
+            id='email_or_username'
+            type={isEmail ? 'email' : 'text'}
+            autoComplete={isEmail ? 'email' : 'username'}
+            aria-required={Boolean(required)}
+            aria-invalid={Boolean(identityError)}
+            aria-describedby={identityError ? 'email_or_username-error' : undefined}
+            isError={hasIdentityError || Boolean(identityError)}
+            disabled={controlsDisabled}
+          />
+        )}
+      />
+      {identityError?.message ? <LoginAlert id='email_or_username-error' message={identityError.message} /> : null}
+    </div>
+  );
+
   return (
     <>
       {state.notice ? (
@@ -333,18 +403,12 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         {showCredentialFields ? (
           <>
             <LoginCard>
-              {defaultMethod === 'email_or_username' ? (
-                <div className='passflow-form-field'>
-                  <div className='passflow-form-field__header'>
-                    <label
-                      htmlFor='email_or_username'
-                      className={cn('passflow-field-label', {
-                        'passflow-field-label--error': hasIdentityError || Boolean(identityError),
-                      })}
-                    >
-                      {currentIdentity?.label}
-                    </label>
-                    {alternateIdentity ? (
+              {defaultMethod === 'email_or_username'
+                ? renderIdentityField({
+                    label: currentIdentity?.label,
+                    required: currentIdentity?.requiredMessage ?? 'Identity is required',
+                    isEmail: currentIdentity?.format === 'email',
+                    action: alternateIdentity ? (
                       <Button
                         size='small'
                         variant='clean'
@@ -355,38 +419,9 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
                       >
                         {alternateIdentity.selectLabel}
                       </Button>
-                    ) : null}
-                  </div>
-                  <Controller
-                    name='email_or_username'
-                    control={control}
-                    rules={{
-                      required: currentIdentity?.requiredMessage ?? 'Identity is required',
-                      ...(currentIdentity?.format === 'email'
-                        ? { pattern: { value: emailRegex, message: 'Invalid email' } }
-                        : undefined),
-                    }}
-                    render={({ field }) => (
-                      <FieldText
-                        {...field}
-                        onChange={(event) => {
-                          field.onChange(event);
-                          handleIdentityEdit();
-                        }}
-                        onBlur={() => afterPress(field.onBlur)}
-                        id='email_or_username'
-                        type={currentIdentity?.format === 'email' ? 'email' : 'text'}
-                        autoComplete={currentIdentity?.format === 'email' ? 'email' : 'username'}
-                        aria-invalid={Boolean(identityError)}
-                        aria-describedby={identityError ? 'email_or_username-error' : undefined}
-                        isError={hasIdentityError || Boolean(identityError)}
-                        disabled={controlsDisabled}
-                      />
-                    )}
-                  />
-                  {identityError?.message ? <LoginAlert id='email_or_username-error' message={identityError.message} /> : null}
-                </div>
-              ) : null}
+                    ) : null,
+                  })
+                : null}
 
               {defaultMethod === 'phone' ? (
                 <div className='passflow-form-field'>
@@ -541,6 +576,15 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         {showStandalonePasskey ? (
           <>
             {formAlert}
+            {showPasskeyEmail ? (
+              <LoginCard>
+                {renderIdentityField({
+                  label: 'Email',
+                  required: state.passkeyEmail === 'required' && 'Email is required',
+                  isEmail: true,
+                })}
+              </LoginCard>
+            ) : null}
             {passkeyAction ? <LoginActionStack width={state.actionWidth}>{passkeyAction}</LoginActionStack> : null}
           </>
         ) : null}

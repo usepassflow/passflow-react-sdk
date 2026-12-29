@@ -129,6 +129,30 @@ test('a new password for an app that does not use passwords says so, and asks fo
   await expect(page.getByText(/request a new one/i)).toHaveCount(0);
 });
 
+test('a new account in an app for invited people only is refused with what to do, and the form can be sent again', async ({ page }) => {
+  const response = tokens();
+  let changes = 0;
+  await page.route('**/auth/password/change', (route) => {
+    changes += 1;
+    if (changes > 1) return route.fulfill({ json: response });
+    return route.fulfill({
+      status: 403,
+      json: errorBody('error.app.registration.by.invitation.only', 'Raw server message.', 403, '/auth/password/change'),
+    });
+  });
+  await page.goto(`${appOrigin}/web/password/reset?token=${resetToken(true)}`);
+  await page.locator('#password').fill(password);
+  const submit = page.getByRole('button', { name: 'Create account', exact: true });
+  await submit.click();
+
+  await expect(page.getByRole('alert')).toHaveText(
+    'You need an invitation to create an account here. If you have one, open it again in 15 minutes.',
+  );
+  await submit.click();
+  await expectSignedIn(page, response);
+  expect(changes).toBe(2);
+});
+
 test('back to sign in keeps the parent request and drops the reset token', async ({ page }) => {
   const parent = { state: 'parent-state', parent_challenge_id: 'parent-row' };
   await page.route('**/auth/password/change', (route) => route.fulfill({ json: codeStep('reset-challenge') }));
