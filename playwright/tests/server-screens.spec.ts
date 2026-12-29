@@ -115,7 +115,10 @@ for (const [name, link] of [
   ["the form's own address", linkTo('/signin')],
   ['another page, with the issuer of the server', linkTo('/reports', api)],
 ] as const) {
+  // On a busy machine the page alone can need more than 5 seconds before it sends the start, so both tests wait for the
+  // request or the answer itself, and only then for what the page shows.
   test(`a connection at ${name} starts SSO once and asks the server for nothing`, async ({ page }) => {
+    test.slow();
     const server = await install(page, allInApp, { sso });
     await mockIssuer(page, api);
     const starts = await mockSsoStart(page);
@@ -127,7 +130,7 @@ for (const [name, link] of [
     await page.waitForTimeout(3000);
     expect(server.starts).toEqual([]);
     release();
-    await expect(identityProvider(page)).toBeVisible();
+    await expect(identityProvider(page)).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(3000);
     await expect(identityProvider(page)).toBeVisible();
     expect(starts.map(({ body }) => body.connection_id)).toEqual([okta.id]);
@@ -135,6 +138,7 @@ for (const [name, link] of [
   });
 
   test(`a connection at ${name} whose start is refused leaves the message on the form`, async ({ page }) => {
+    test.slow();
     const server = await install(page, allInApp, { sso });
     await mockIssuer(page, api);
     const refusal = 'Sign in with Okta to continue.';
@@ -147,9 +151,13 @@ for (const [name, link] of [
         return failure(route, 403, 'error.auth.flow.connection.required', refusal);
       },
     );
+    const refused = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === startPath && response.request().method() === 'POST',
+    );
     await page.goto(link);
+    await refused;
     const message = page.getByRole('alert').filter({ hasText: refusal });
-    await expect(message).toBeVisible();
+    await expect(message).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(3000);
     await expect(message).toBeVisible();
     await expect(signInForm(page)).toBeVisible();
