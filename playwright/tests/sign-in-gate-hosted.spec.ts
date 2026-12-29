@@ -18,6 +18,7 @@ import {
   useAppRouter,
   useGateApp,
 } from './sign-in-gate.helpers';
+import { expectPlainReads, fromServer, linkTo, mockIssuer, notFromServer, okta } from './sso.helpers';
 
 // The app of src/dev-gate.tsx with no list of screens: a signed-out user goes to the hosted sign-in page and back.
 
@@ -67,6 +68,45 @@ test('a deep page goes to the hosted page and opens after it', async ({ page }) 
   await page.goto(answerOf(starts, { code: 'hosted-code' }));
   await expectAppAt(page, '/notes?id=7#a');
   expect(starts).toHaveLength(1);
+});
+
+for (const { name, iss, issuer } of fromServer) {
+  test(`a connection with ${name} goes along to the hosted page`, async ({ page }) => {
+    const starts = await install(page);
+    const { reads } = await mockIssuer(page, issuer);
+    await page.goto(linkTo('/notes?id=7#a', iss));
+    await expect(hostedPage(page)).toBeVisible();
+    expect(starts.map((start) => start.searchParams.getAll('connection'))).toEqual([[okta.id]]);
+    expectPlainReads(reads, 1);
+    await page.goto(answerOf(starts, { code: 'hosted-code' }));
+    await expectAppAt(page, '/notes?id=7#a');
+    expect(starts).toHaveLength(1);
+  });
+}
+
+for (const { name, iss, issuer, reads: count } of notFromServer) {
+  test(`a connection with ${name} is the app's own: the hosted page is not told, and the page keeps its address`, async ({ page }) => {
+    const starts = await install(page);
+    const { reads, release } = await mockIssuer(page, issuer);
+    const own = linkTo('/notes?id=7#a', iss);
+    await page.goto(own);
+    await expect(hostedPage(page)).toBeVisible({ timeout: 20_000 });
+    release();
+    expect(starts.map((start) => start.searchParams.has('connection'))).toEqual([false]);
+    expectPlainReads(reads, count);
+    await page.goto(answerOf(starts, { code: 'hosted-code' }));
+    await expectAppAt(page, own);
+  });
+}
+
+test('a connection of the server beside an error does not go along, and its issuer is not read', async ({ page }) => {
+  const starts = await install(page);
+  const { reads } = await mockIssuer(page, api);
+  await page.goto(linkTo('/notes?error=error.sso.unavailable', api));
+  await expect(hostedPage(page).or(failed(page))).toBeVisible();
+  await waitForRequestsSoFar(page, api);
+  expect(starts.filter((start) => start.searchParams.has('connection'))).toEqual([]);
+  expectPlainReads(reads, 0);
 });
 
 test('a refused return waits for the user, and the next sign-in ends on the asked page', async ({ page }) => {

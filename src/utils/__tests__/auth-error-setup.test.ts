@@ -5,7 +5,6 @@ import {
   authErrorFrom,
   authRedirectErrorFrom,
   emailCodeErrorMessage,
-  enterpriseErrorMessage,
   federatedStartErrorMessage,
   invitationErrorMessageFrom,
   invitationJoinErrorFrom,
@@ -13,6 +12,7 @@ import {
   passwordlessCompleteErrorMessage,
   serverMessageFor,
   setupErrorMessageFrom,
+  ssoStartErrorMessage,
 } from '../auth-error';
 import { classifyTwoFactorError, getUserFriendlyErrorMessage, isTerminalTwoFactorError } from '../classify-two-factor-error';
 
@@ -35,7 +35,7 @@ describe.each([
     ['emailCodeErrorMessage', emailCodeErrorMessage],
     ['newPasswordErrorMessage', newPasswordErrorMessage],
     ['passwordlessCompleteErrorMessage', passwordlessCompleteErrorMessage],
-    ['enterpriseErrorMessage', enterpriseErrorMessage],
+    ['ssoStartErrorMessage', ssoStartErrorMessage],
     ['federatedStartErrorMessage', federatedStartErrorMessage],
   ])('%s', (_name, messageOf) => {
     expect(messageOf(error)).toBe(setupText);
@@ -91,32 +91,41 @@ describe('the error a redirect came back with', () => {
     ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
     ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
     ['error.api.plan.upgrade_required', 'Sign-in to this service is paused. Contact its administrator.'],
-    ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
+    ['error.sso.unavailable', "Your organization's sign-in is unavailable. Try again later."],
+    ['error.sso.upstream_refused', "Your organization's sign-in refused the request. Contact your administrator."],
+    ['error.sso.token_invalid', "We couldn't verify the answer from your organization's sign-in. Contact your administrator."],
     [
-      'error.federated.connection.upstream_refused',
-      "Your organization's sign-in refused the request. Contact your administrator.",
-    ],
-    [
-      'error.federated.connection.token_invalid',
-      "We couldn't verify the answer from your organization's sign-in. Contact your administrator.",
-    ],
-    [
-      'error.federated.connection.email_not_verified',
+      'error.sso.email_not_verified',
       "Your organization's sign-in hasn't verified your email address. Contact your administrator.",
     ],
+    ['error.sso.identity_mismatch', 'You signed in with a different account than expected. Sign in with the right one.'],
     [
-      'error.federated.connection.identity_mismatch',
-      'You signed in with a different account than expected. Sign in with the right one.',
-    ],
-    [
-      'error.federated.connection.wrong_account',
+      'error.sso.wrong_account',
       'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
     ],
     [
       'error.federated.email.merge.not.allowed',
       'You already have an account with this email address. Sign in with your email instead.',
     ],
-    ['error.federated.connection.reauthentication_required', "Sign in again with your organization's account."],
+    [
+      'error.sso.organization_account_required',
+      "This Google account does not belong to an organization. Sign in with your company's Google account.",
+    ],
+    [
+      'error.federated.email.belongs_to_connection',
+      "An account with this email address signs in through your company. Use your company's sign-in.",
+    ],
+    ['error.sso.no_cookie', 'The sign-in was not finished. Start it again.'],
+    ['error.sso.continue_used', 'The sign-in was not finished. Start it again.'],
+    [
+      'error.auth.flow.connection.required',
+      'This service signs its users in through its own identity provider. Sign in with it to continue.',
+    ],
+    [
+      'error.sso.email.taken',
+      'An account with this email address exists, but it is not connected to this sign-in. Sign in as you did before, or ask your administrator to connect it.',
+    ],
+    ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
     ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],
     [
       'error.api.password.change.required',
@@ -131,7 +140,15 @@ describe('the error a redirect came back with', () => {
     ['error.api.app.cookie.requires.pkce', setupText],
     ['error.api.origin.not.allowed', setupText],
     ['COOKIE_DELIVERY_NOT_SUPPORTED', setupText],
-    ['error.federated.connection.something_new', generic],
+    ['error.sso.something_new', generic],
+    // Only an answer to the page names these, never a redirect.
+    ['error.sso.start_failed', generic],
+    ['error.sso.already_connected', generic],
+    ['error.sso.connection_id_required', generic],
+    ['error.sso.login_page.not_found', generic],
+    // The ids from before SSO had its own.
+    ['error.federated.connection.unavailable', generic],
+    ['error.federated.connection.wrong_account', generic],
     ['constructor', generic],
   ])('%s has a fixed text', (id, text) => {
     expect(authRedirectErrorFrom(id)).toBe(text);
@@ -164,9 +181,9 @@ describe('the error a redirect came back with', () => {
 
   it.each([
     // [id, text on an ordinary return, whether opening the invitation again can help]
-    ['error.federated.connection.upstream_refused', refused, true],
+    ['error.sso.upstream_refused', refused, true],
     [
-      'error.federated.connection.wrong_account',
+      'error.sso.wrong_account',
       'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
       true,
     ],

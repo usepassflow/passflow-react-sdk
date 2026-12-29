@@ -1,27 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { callTool as call, installAgentTools, toolNames } from './agent-tools.helpers';
 import { errorBody, jwt, password, tokens } from './email-verification.helpers';
 
 // The tools an agent in the browser gets from the sign-in and sign-up forms, on a page with a fake model-context API.
-type Tool = { name: string; execute: (args: unknown) => Promise<{ content: { text: string }[] }> };
-type AgentWindow = { agentTools: Map<string, Tool> };
-
 const strategies = [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }];
 const invite_token = jwt({ type: 'invite', tenant_name: 'My Workspace', inviter_name: 'Alex Morgan' });
 
 const open = async (page: Page, settings: Record<string, unknown> = {}) => {
-  await page.addInitScript(() => {
-    const tools = new Map<string, Tool>();
-    (window as unknown as AgentWindow).agentTools = tools;
-    Object.defineProperty(document, 'modelContext', {
-      value: {
-        registerTool: (tool: Tool, { signal }: { signal: AbortSignal }) => {
-          tools.set(tool.name, tool);
-          signal.addEventListener('abort', () => tools.get(tool.name) === tool && tools.delete(tool.name));
-        },
-      },
-    });
-  });
+  await installAgentTools(page);
   await page.route('**/app/settings', (route) =>
     route.fulfill({
       json: { type: 'web', active: true, pkce_enabled: true, auth_strategies: strategies, defaults: {}, ...settings },
@@ -31,14 +18,6 @@ const open = async (page: Page, settings: Record<string, unknown> = {}) => {
   await page.goto(`/in-app/signin?${query}`);
   await expect.poll(() => toolNames(page)).toContain('sign_in_password');
 };
-
-const toolNames = (page: Page) => page.evaluate(() => [...(window as unknown as AgentWindow).agentTools.keys()]);
-
-const call = (page: Page, name: string, args: Record<string, string> = {}) =>
-  page.evaluate(
-    async ([tool, input]) => (await (window as unknown as AgentWindow).agentTools.get(tool)?.execute(input))?.content[0]?.text,
-    [name, args] as const,
-  );
 
 test('an agent opens the sign-up form and comes back, and the invitation stays in the address', async ({ page }) => {
   await open(page);

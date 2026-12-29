@@ -3,6 +3,7 @@ import { expect, test } from '../fixture';
 import { endpointFor, expectSignedIn, password, tokens } from './email-verification.helpers';
 import appSettings from './responses/app-settings.json';
 import { keyButton, mailbox, mockCeremony, openKeyForm, setupKeyApp, stubKeyBrowser } from './security-keys.helpers';
+import { okta } from './sso.helpers';
 import { passkeyPrompts } from './two-factor-passkey.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'America/New_York' });
@@ -68,7 +69,7 @@ for (const flow of ['signin', 'signup'] as const) {
     await page.route('**/app/settings', (route) => route.fulfill({ json: {
       ...appSettings, force_passwordless_login: false, pkce_enabled: false, security_keys: 'sign_in',
       auth_strategies: [...appSettings.auth_strategies, { type: 'fim', strategy: { fim_type: 'google' } }],
-      connections: [{ id: 'okta-1', name: 'Acme Okta', provider: 'oidc' }],
+      sso: { enabled: true, only: false, connections: [okta] },
     } }));
     const form = page.locator('form');
     const open = async () => {
@@ -89,7 +90,7 @@ for (const flow of ['signin', 'signup'] as const) {
     const verb = flow === 'signin' ? 'Sign In' : 'Sign Up';
     expect(names).toEqual(expect.arrayContaining([
       'Use phone', `${verb} with a Passkey`, `${verb} with a Security Key`, 'Google',
-      ...(flow === 'signin' ? ['Sign In with SSO', 'Sign Up'] : ['Sign In']),
+      ...(flow === 'signin' ? ['Okta', 'Sign Up'] : ['Sign In']),
     ]));
     for (const name of names) {
       for (const at of ['top', 'bottom'] as const) {

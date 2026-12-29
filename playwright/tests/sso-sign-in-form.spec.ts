@@ -1,0 +1,475 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixture';
+import { callTool, installAgentTools, toolNames } from './agent-tools.helpers';
+import { setupText } from './cookie-app.helpers';
+import { appOrigin, tokens } from './email-verification.helpers';
+import { setupNative, start as nativeStart } from './google-native.helpers';
+import { address, failure, hold, mockHosted, mount, watchFor } from './hosted-page.helpers';
+import { waitForRequestsSoFar } from './network.helpers';
+import { setupPasswordless, successUrl } from './passwordless-approval.helpers';
+import appSettings from './responses/app-settings-default.json';
+import nativeSettings from './responses/app-settings-google-native.json';
+import {
+  api, app, askedPage, expectAppAt, loginButton, mockGateServer, signedIn, signInForm, signInWithPassword, useGateApp,
+} from './sign-in-gate.helpers';
+import {
+  auth0, connectionBeside, connectionButton, expectPlainReads, fromServer, identityProvider, linkTo, mockIssuer, mockSsoStart, notFromServer, okta, startPath, typedLogin,
+} from './sso.helpers';
+
+// What the settings of an app say about SSO, on its sign-in form, and connection= in the address of an app.
+
+const password = { type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } };
+const google = { type: 'fim', strategy: { fim_type: 'google' } };
+const passkey = { type: 'passkey', strategy: {} };
+const everyMethod = [password, google, passkey];
+
+const beside = { enabled: true, only: false, connections: [okta, auth0] };
+const only = { enabled: true, only: true, connections: [okta] };
+const companiesOnly = { enabled: true, only: false, connections: [] };
+
+const companyAddressText = "Sign in at your company's sign-in address.";
+const startFailed = "We couldn't start the sign-in. Try again.";
+const googleButton = (page: Page) => page.getByRole('button', { name: /google/i });
+
+const serveSettings = (page: Page, sso: unknown, auth_strategies: unknown[] = everyMethod, more: Record<string, unknown> = {}) =>
+  page.route(
+    (url) => url.pathname === '/app/settings',
+    (route) =>
+      route.fulfill({
+        json: {
+          ...appSettings, active: true, pkce_enabled: false, force_passwordless_login: false,
+          defaults: { redirect: successUrl }, auth_strategies, ...(sso ? { sso } : {}), ...more,
+        },
+      }),
+  );
+
+/** An app with its own sign-in form at /web. */
+async function mockApp(page: Page, sso: unknown, auth_strategies?: unknown[]) {
+  await setupPasswordless(page, { pkce: false });
+  await serveSettings(page, sso, auth_strategies);
+  return mockSsoStart(page);
+}
+
+/** The page before the app, so that Back has somewhere to go. */
+async function openFrom(page: Page, path: string) {
+  await page.route('**/before', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Before</h1>' }));
+  await page.goto('/before');
+  await page.goto(path);
+}
+
+async function expectUsualMethods(page: Page) {
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+  await expect(signInForm(page)).toBeVisible();
+  await expect(googleButton(page)).toBeEnabled();
+}
+
+async function expectOnlySso(page: Page) {
+  await expect(connectionButton(page)).toBeEnabled();
+  await expect(page.getByRole('button')).toHaveCount(1);
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.locator(typedLogin)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /sign up|forgot/i })).toHaveCount(0);
+  await expect(page.getByText(/or continue with/i)).toHaveCount(0);
+}
+
+async function expectNoStart(page: Page, starts: unknown[], count = 0) {
+  await waitForRequestsSoFar(page, api);
+  expect(starts).toHaveLength(count);
+}
+
+test.describe('the settings of the app', () => {
+  for (const [name, sso] of [
+    ['no word about SSO', undefined],
+    ['SSO turned off', { enabled: false, only: false, connections: [okta] }],
+    ['only company connections', companiesOnly],
+  ] as const) {
+    test(`${name}: the usual form and nothing about SSO`, async ({ page }) => {
+      await mockApp(page, sso);
+      await page.goto('/web/signin');
+      await expectUsualMethods(page);
+      await expect(page.getByRole('link', { name: 'Sign Up' })).toBeVisible();
+      for (const connection of [okta, auth0]) {
+        await expect(page.getByRole('button', { name: new RegExp(connection.name) })).toHaveCount(0);
+      }
+      await expect(page.getByText(/SSO|company/i)).toHaveCount(0);
+    });
+  }
+
+  test('connections beside other methods: a button with the name of each, under "Or continue with"', async ({ page }) => {
+    const starts = await mockApp(page, beside);
+    await page.goto('/web/signin');
+    await expectUsualMethods(page);
+    const line = page.getByText(/^or continue with$/i);
+    await expect(line).toBeVisible();
+    const top = async (locator: ReturnType<typeof connectionBeside>) => (await locator.boundingBox())?.y ?? Number.NaN;
+    for (const connection of [okta, auth0]) {
+      await expect(connectionBeside(page, connection.name)).toBeEnabled();
+      await expect(connectionButton(page, connection.name)).toHaveCount(0);
+      expect(await top(connectionBeside(page, connection.name))).toBeGreaterThan(await top(line));
+    }
+
+    await connectionBeside(page, auth0.name).click();
+    await expect(identityProvider(page)).toBeVisible();
+    expect(starts.map(({ body }) => body.connection_id)).toEqual([auth0.id]);
+    await page.goBack();
+    await expectUsualMethods(page);
+    await expect(connectionBeside(page)).toBeEnabled();
+    await expectNoStart(page, starts, 1);
+  });
+
+  test('a connection as the only method, though others are allowed, says "Continue with"', async ({ page }) => {
+    await mockApp(page, { ...beside, connections: [okta] }, []);
+    await page.goto('/web/signin');
+    await expect(connectionButton(page)).toBeEnabled();
+    await expect(page.getByText(/or continue with/i)).toHaveCount(0);
+  });
+
+  test('a start from the form that fails shows the reason, and both ways work again', async ({ page }) => {
+    const starts = await mockApp(page, beside);
+    let answers = 0;
+    await page.route(
+      (url) => url.pathname === startPath,
+      (route) => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        answers += 1;
+        return answers === 1 ? failure(route, 500, 'error.unlisted', 'Operator detail') : route.fallback();
+      },
+    );
+    await page.goto('/web/signin');
+    await connectionBeside(page).click();
+    await expect(page.getByRole('alert')).toHaveText(startFailed);
+    await expect(page.getByLabel('Email', { exact: true })).toBeEnabled();
+    await expect(googleButton(page)).toBeEnabled();
+    await connectionBeside(page).click();
+    await expect(identityProvider(page)).toBeVisible();
+    expect(starts).toHaveLength(1);
+  });
+
+  test('only SSO: its button, no other way to sign in, and no tool for one', async ({ page }) => {
+    await installAgentTools(page);
+    const starts = await mockApp(page, only);
+    await page.goto('/web/signin');
+    await expectOnlySso(page);
+    // These two only tell. They are there on every page of an app.
+    expect((await toolNames(page)).sort()).toEqual(['get_auth_status', 'list_auth_methods']);
+    expect(await callTool(page, 'list_auth_methods')).not.toMatch(/google|email|username|phone/i);
+    await connectionButton(page).click();
+    await expect(identityProvider(page)).toBeVisible();
+    expect(starts.map(({ body }) => body.connection_id)).toEqual([okta.id]);
+  });
+
+  test('the same page offers the tools when SSO is one of several ways', async ({ page }) => {
+    await installAgentTools(page);
+    await mockApp(page, beside);
+    await page.goto('/web/signin');
+    await expect.poll(() => toolNames(page)).toContain('sign_in_password');
+    expect(await callTool(page, 'open_sign_up')).toContain('The sign-up form is opening.');
+  });
+
+  for (const [name, sso, prompts] of [['only SSO', only, 0], ['SSO beside Google', beside, 1]] as const) {
+    test(`${name}: Google ${prompts ? 'opens' : 'does not open'} by itself for a person who used it last`, async ({ page }) => {
+      const native = await setupNative(page, { returning: true, behaviour: 'hold' });
+      await serveSettings(page, sso, nativeSettings.auth_strategies, { google: nativeSettings.google });
+      await page.goto('/web/signin');
+      if (prompts) {
+        await expect.poll(() => native.calls.length).toBe(1);
+        return;
+      }
+      await expectOnlySso(page);
+      await waitForRequestsSoFar(page, api);
+      expect(native.calls).toEqual([]);
+      expect(native.count(nativeStart)).toBe(0);
+    });
+  }
+
+  test('only SSO with no connection says that the service is not set up', async ({ page }) => {
+    await mockApp(page, { ...only, connections: [] });
+    await page.goto('/web/signin');
+    await expect(page.getByText(setupText, { exact: true })).toBeVisible();
+    await expect(page.locator(typedLogin)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /google|passkey|sign in/i })).toHaveCount(0);
+  });
+
+  test('only company connections and no other method: the way to them in place of an empty form', async ({ page }) => {
+    await mockApp(page, companiesOnly, []);
+    await page.goto('/web/signin');
+    await expect(page.getByText(companyAddressText, { exact: true })).toBeVisible();
+    await expect(page.locator(typedLogin)).toHaveCount(0);
+    await expect(signInForm(page)).toHaveCount(0);
+  });
+
+  for (const path of ['signup', 'forgot-password']) {
+    test(`only SSO: /${path} leads to the sign-in in its place, with the same query and no form on the way`, async ({ page }) => {
+      await mockApp(page, only);
+      const noForm = await watchFor(page, typedLogin);
+      await openFrom(page, `/web/${path}?keep=one%20two`);
+      await expectOnlySso(page);
+      await expect(page).toHaveURL((url) => url.pathname === '/web/signin' && url.searchParams.get('keep') === 'one two');
+      await noForm();
+      await page.goBack();
+      await expect(page.getByRole('heading', { name: 'Before' })).toBeVisible();
+    });
+
+    test(`only SSO: /${path} of the hosted login leads to the button, not to the end of an older session`, async ({ page }) => {
+      const server = await mockHosted(page, { account: 'previous-person' });
+      await serveSettings(page, only, everyMethod, { defaults: {} });
+      const noForm = await watchFor(page, `${typedLogin}, [data-testid="signed-in"]`);
+      await page.goto(address(`/${path}`, { redirectto: `${mount}/destination` }));
+      await expectOnlySso(page);
+      await expect(page).toHaveURL(
+        (url) => url.pathname === `${mount}/signin` && url.searchParams.get('redirectto') === `${mount}/destination`,
+      );
+      await noForm();
+      expect(server.visits().filter((url) => new URL(url).pathname === `${mount}/destination`)).toEqual([]);
+    });
+  }
+
+  test('without that setting the sign-up and the reset stay where they are', async ({ page }) => {
+    await mockApp(page, beside);
+    await page.goto('/web/signup');
+    await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toBeVisible();
+    await page.goto('/web/forgot-password?default_method=email_or_username');
+    await expect(page.getByRole('button', { name: 'Send reset instructions' })).toBeVisible();
+  });
+});
+
+test.describe('connection= in the address of the form', () => {
+  const linked = `/web/signin?keep=1&connection=${okta.id}`;
+  const withoutConnection = (url: URL) =>
+    url.pathname === '/web/signin' && !url.searchParams.has('connection') && url.searchParams.get('keep') === '1';
+
+  test('starts SSO at once, one time: Back and a reload show the plain form', async ({ page }) => {
+    const starts = await mockApp(page, beside);
+    await openFrom(page, linked);
+    await expect(identityProvider(page)).toBeVisible();
+    expect(starts.map(({ body }) => body.connection_id)).toEqual([okta.id]);
+
+    await page.goBack();
+    await expect(page).toHaveURL(withoutConnection);
+    await expectUsualMethods(page);
+    await expectNoStart(page, starts, 1);
+
+    await page.reload();
+    await expectUsualMethods(page);
+    await expectNoStart(page, starts, 1);
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Before' })).toBeVisible();
+  });
+
+  test('shows that it is working, without the form, and has left the address by then', async ({ page }) => {
+    const starts = await mockApp(page, beside);
+    const release = await hold(page, startPath);
+    const noForm = await watchFor(page, typedLogin);
+    await page.goto(linked);
+    await expect(page.getByTestId('sso-starting')).toBeVisible();
+    await expect(page).toHaveURL(withoutConnection);
+    await noForm();
+    release();
+    await expect(identityProvider(page)).toBeVisible();
+    expect(starts).toHaveLength(1);
+  });
+
+  test('starts a connection of a company, which the settings never list', async ({ page }) => {
+    const starts = await mockApp(page, companiesOnly);
+    await page.goto('/web/signin?connection=conn-acme');
+    await expect(identityProvider(page)).toBeVisible();
+    expect(starts.map(({ body }) => body.connection_id)).toEqual(['conn-acme']);
+  });
+
+  for (const [name, error, connection] of [
+    ['an error and a connection', 'error.sso.unavailable', { connection: okta.id }],
+    ['the refusal of a login that a company requires', 'error.company.login_required', { connection_id: 'okta-1' }],
+  ] as const) {
+    const message = 'Call 555-0100 to unlock your account.';
+    const query = { ...connection, error, message };
+
+    /** Our own text, and no request for a start until the person clicks the connection, whatever else they do. */
+    const expectOnlyAClickStarts = async (page: Page, starts: Awaited<ReturnType<typeof mockSsoStart>>, button = okta) => {
+      await page.route('**/auth/login', (route) => failure(route, 401, 'error.unlisted', 'Refused'));
+      await expectNoStart(page, starts);
+      const login = page.waitForResponse('**/auth/login');
+      await signInWithPassword(page);
+      await (await login).finished();
+      await expectUsualMethods(page);
+      await expectNoStart(page, starts);
+
+      await connectionBeside(page, button.name).click();
+      await expect(identityProvider(page)).toBeVisible();
+      expect(starts.map(({ body }) => body.connection_id)).toEqual([button.id]);
+    };
+    const expectOwnText = async (page: Page) => {
+      await expect(page.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible();
+      if (error === 'error.sso.unavailable') {
+        await expect(page.getByText("Your organization's sign-in is unavailable. Try again later.", { exact: true })).toBeVisible();
+      }
+      await expect(page.getByText(message)).toHaveCount(0);
+    };
+
+    test(`the form of the hosted login starts nothing by itself with ${name}`, async ({ page }) => {
+      await mockHosted(page, { providers: true });
+      const starts = await mockSsoStart(page);
+      await page.goto(address('/signin', query));
+      await expectOwnText(page);
+      await expectUsualMethods(page);
+      await expectOnlyAClickStarts(page, starts, { id: 'work', name: 'Work', provider: 'oidc' });
+    });
+
+    test(`the form of an app starts nothing after "Go back" from ${name}`, async ({ page }) => {
+      const starts = await mockApp(page, beside);
+      await page.goto(`/web/signin?${new URLSearchParams({ ...query, keep: '1' })}`);
+      await expectOwnText(page);
+      await expectNoStart(page, starts);
+      await page.getByRole('button', { name: 'Go back', exact: true }).click();
+      await expectUsualMethods(page);
+      await expect(page).toHaveURL(withoutConnection);
+      await expectOnlyAClickStarts(page, starts);
+    });
+  }
+
+  for (const [name, strategies] of [['the form', everyMethod], ['the way to the company page', []]] as const) {
+    for (const [reason, id, text, shown] of [
+      ["the server's message", 'error.auth.flow.connection.required', 'Sign in with Okta to continue.', 'Sign in with Okta to continue.'],
+      ['our own text', 'error.unlisted', 'Operator detail', startFailed],
+    ] as const) {
+      test(`a start that fails shows ${name} with ${reason}, and is not repeated`, async ({ page }) => {
+        await mockApp(page, companiesOnly, [...strategies]);
+        let tries = 0;
+        await page.route(
+          (url) => url.pathname === startPath,
+          (route) => {
+            if (route.request().method() !== 'POST') return route.fallback();
+            tries += 1;
+            return failure(route, 403, id, text);
+          },
+        );
+        await page.goto(linked);
+        await expect(page.getByRole('alert').filter({ hasText: shown })).toBeVisible();
+        if (strategies.length) await expectUsualMethods(page);
+        await expect(page).toHaveURL(withoutConnection);
+        await page.reload();
+        if (strategies.length) await expectUsualMethods(page);
+        else await expect(page.getByText(companyAddressText, { exact: true })).toBeVisible();
+        await waitForRequestsSoFar(page, api);
+        expect(tries).toBe(1);
+      });
+    }
+  }
+
+  test("keeps Google's own prompt closed while it starts", async ({ page }) => {
+    const native = await setupNative(page, { returning: true });
+    await serveSettings(page, beside, nativeSettings.auth_strategies, { google: nativeSettings.google });
+    await mockSsoStart(page);
+    const release = await hold(page, startPath);
+    await page.goto(linked);
+    await expect(page.getByTestId('sso-starting')).toBeVisible();
+    await waitForRequestsSoFar(page, api);
+    expect(native.calls).toEqual([]);
+    release();
+    await expect(identityProvider(page)).toBeVisible();
+  });
+});
+
+test.describe('connection= in an app that shows the sign-in itself', () => {
+  const back = (redirectUrl: string) => `${redirectUrl}?code=sso-code&user_state=state`;
+  const open = async (page: Page, answer?: typeof back) => {
+    await mockGateServer(page, { sso: beside });
+    await useGateApp(page);
+    await page.route('**/auth/pkce_exchange', (route) => route.fulfill({ json: tokens() }));
+    return mockSsoStart(page, answer);
+  };
+
+  for (const { name, iss, issuer } of fromServer) {
+    test(`from another page, with ${name}: starts at once, and the page opens after it without the two values`, async ({ page }) => {
+      const starts = await open(page, back);
+      const { reads } = await mockIssuer(page, issuer);
+      await page.goto(linkTo('/notes?id=7#a', iss));
+      await expectAppAt(page, '/notes?id=7#a');
+      expect(starts.map(({ body }) => [body.connection_id, body.redirect_url])).toEqual([[okta.id, `${appOrigin}/`]]);
+      expectPlainReads(reads, 1);
+    });
+  }
+
+  test('from another page, with the issuer of the server: Back from the identity provider shows the form, and a password opens the page', async ({ page }) => {
+    const starts = await open(page);
+    await mockIssuer(page, api);
+    await page.goto(linkTo('/notes?id=7#a', api));
+    await expect(identityProvider(page)).toBeVisible();
+    await page.goBack();
+    await expect(signInForm(page)).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname === '/signin' && !url.searchParams.has('connection'));
+    await expectNoStart(page, starts, 1);
+    expect(await askedPage(page)).toBe('/notes?id=7#a');
+    await signInWithPassword(page);
+    await expectAppAt(page, '/notes?id=7#a');
+    await expectNoStart(page, starts, 1);
+  });
+
+  for (const { name, iss, issuer, reads: count } of notFromServer) {
+    test(`from another page, with ${name}: the form is plain, and the page keeps its address`, async ({ page }) => {
+      const starts = await open(page, back);
+      const { reads, release } = await mockIssuer(page, issuer);
+      const own = linkTo('/notes?id=7#a', iss);
+      await page.goto(own);
+      await expect(signInForm(page)).toBeVisible({ timeout: 20_000 });
+      release();
+      await expect(page).toHaveURL((url) => url.pathname === '/signin' && !url.searchParams.has('connection'));
+      await expectNoStart(page, starts);
+      expect(await askedPage(page)).toBe(own);
+      await signInWithPassword(page);
+      await expectAppAt(page, own);
+      await expectNoStart(page, starts);
+      expectPlainReads(reads, count);
+    });
+  }
+
+  for (const iss of [undefined, api]) {
+    test(`on the form's own address ${iss ? 'with' : 'without'} iss: starts at once and ends in the app`, async ({ page }) => {
+      const starts = await open(page, back);
+      const { reads } = await mockIssuer(page, api);
+      await page.goto(linkTo('/signin', iss));
+      await expectAppAt(page, '/');
+      expectPlainReads(reads, 0);
+      expect(starts.map(({ body }) => body.connection_id)).toEqual([okta.id]);
+    });
+  }
+
+  test('from another page, with an error beside the pair: nothing starts, also after a refused password', async ({ page }) => {
+    const starts = await open(page, back);
+    const { reads } = await mockIssuer(page, api);
+    await page.route('**/auth/login', (route) => failure(route, 401, 'error.unlisted', 'Refused'));
+    await page.goto(linkTo('/notes?error=error.sso.unavailable', api));
+    await expect(signInForm(page)).toBeVisible();
+    await expectNoStart(page, starts);
+
+    const login = page.waitForResponse('**/auth/login');
+    await signInWithPassword(page);
+    await (await login).finished();
+    await expect(connectionBeside(page)).toBeEnabled();
+    await expectNoStart(page, starts);
+    expectPlainReads(reads, 0);
+  });
+
+  test('a signed-in user stays on the page, and a sign-out there starts nothing', async ({ page }) => {
+    const starts = await open(page, back);
+    await signedIn(page);
+    const { reads } = await mockIssuer(page, api);
+    await page.goto(linkTo('/notes', api));
+    await expect(app(page)).toBeVisible();
+    await expectNoStart(page, starts);
+    expectPlainReads(reads, 0);
+
+    await loginButton(page).click();
+    await expect(signInForm(page)).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname === '/signin' && !url.searchParams.has('connection'));
+    await expectNoStart(page, starts);
+  });
+
+  test('without connection= nothing starts by itself', async ({ page }) => {
+    const starts = await open(page, back);
+    await page.goto('/notes?id=7');
+    await expect(connectionBeside(page)).toBeEnabled();
+    await expectNoStart(page, starts);
+    await connectionBeside(page).click();
+    await expectAppAt(page, '/notes?id=7');
+  });
+});

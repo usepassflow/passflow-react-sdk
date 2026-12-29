@@ -85,6 +85,22 @@ describe('useFederatedStartError', () => {
     expect(result.current.error).toBe(federatedStartFailedMessage);
   });
 
+  it('hears a failed SSO start, which has its own operation', () => {
+    const { result } = renderHook(() => useFederatedStartError());
+
+    act(() => result.current.start(noop));
+    failRedirect(serverError(ANTI_BOT_FAILED_ERROR_ID), 'sso.redirect');
+    expect(result.current.error).toBe(antiBotErrorMessage);
+
+    act(() => result.current.start(noop));
+    failRedirect(serverError('error.auth.flow.connection.required', refusedCopy), 'sso.redirect');
+    expect(result.current.error).toBe(refusedCopy);
+
+    act(() => result.current.start(noop));
+    failRedirect(serverError('error.unlisted'), 'sso.redirect');
+    expect(result.current.error).toBe("We couldn't start the sign-in. Try again.");
+  });
+
   it('ignores errors of other operations and other events', () => {
     const { result } = renderHook(() => useFederatedStartError());
 

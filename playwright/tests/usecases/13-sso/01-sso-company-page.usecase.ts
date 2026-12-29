@@ -1,0 +1,89 @@
+import { expect } from '../../../fixture';
+import {
+  answerPosts,
+  expectNoTokenKept,
+  expectSignedInPage,
+  HOSTED_SESSION_PROPS,
+  HOSTED_SESSION_SERVER,
+  hostedSession,
+  ssoStart,
+} from '../../../usecases/mocks';
+import { usecase } from '../../../usecases/runner';
+import { successUrl } from '../../email-verification.helpers';
+import type { HostedServer } from '../../hosted-page.helpers';
+import { acme, companyAddress, companyLanding, connectionButton, loginPagePath, okta, openUrl, typedLogin } from '../../sso.helpers';
+
+let server: HostedServer;
+let starts: Record<string, string>[] = [];
+
+usecase({
+  id: 'sso-company-page',
+  title: "SSO: sign in on a company's own page",
+  surface: 'hosted',
+  family: 'sso',
+  description:
+    "A company's people have their own address of the hosted login. The page shows the company's name and one button, for the company's connection. After the identity provider the server opens the app.",
+  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#sign-in-through-an-sso-connection',
+  config: {
+    resources: {
+      idp_connections: [
+        {
+          name: 'acme-okta',
+          display_name: 'Okta',
+          protocol: 'oidc',
+          provider: 'oidc',
+          enabled: true,
+          modes: { broker: true },
+          issuer: 'https://idp.acme.example',
+          upstream_oidc: { client_id: '<okta-client-id>' },
+          app_ids: ['<app-id>'],
+        },
+      ],
+    },
+    props: HOSTED_SESSION_PROPS,
+    url: '<server>/web/sso/<connection-id>?appid=<app-id>',
+    account: `${HOSTED_SESSION_SERVER}; the connection belongs to the company, and the app has a start address`,
+  },
+  mocksFrom: ['sso.helpers.ts', 'sso-login-page.spec.ts', 'hosted-page.helpers.ts'],
+  mocks: async (page, config) => {
+    server = await hostedSession(page, config.app);
+    await answerPosts(page, loginPagePath, acme);
+    // The server signs the person in before it sends the browser back, so the address brings nothing.
+    starts = await ssoStart(page, 'Okta', ({ redirect_url = '' }) => {
+      server.state.account = 'new-person';
+      return redirect_url;
+    });
+    // The server's own route: it opens the start address of the app.
+    await page.route(openUrl, (route) =>
+      route.fulfill({ contentType: 'text/html', body: `<script>location.replace('${successUrl}')</script>` }),
+    );
+  },
+  steps: [
+    {
+      title: "Open the company's page",
+      run: async (page) => {
+        await page.goto(companyAddress());
+        await expect(page.getByRole('heading', { name: acme.company, exact: true })).toBeVisible();
+        await expect(connectionButton(page)).toBeEnabled();
+        await expect(page.locator(typedLogin)).toHaveCount(0);
+      },
+    },
+    {
+      title: 'Continue to the identity provider',
+      run: async (page) => {
+        await connectionButton(page).click();
+        await expect(page.getByRole('heading', { name: 'Okta sign-in (simulated)' })).toBeVisible();
+        expect(starts).toEqual([expect.objectContaining({ connection_id: okta.id, redirect_url: companyLanding })]);
+      },
+    },
+    {
+      title: 'Come back and get the app',
+      run: async (page) => {
+        await page.getByRole('link', { name: 'Continue' }).click();
+        await expectSignedInPage(page);
+        expect(server.visits()).toContain(openUrl);
+        await expectNoTokenKept(page);
+      },
+    },
+  ],
+});

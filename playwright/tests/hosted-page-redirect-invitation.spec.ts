@@ -6,6 +6,7 @@ import {
   factor, failure, foreign, type HostedServer, invite, joined, mailed, mockHosted, own, submit, urlError, urlErrorText, verifyFactor,
 } from './hosted-page.helpers';
 import { test } from './hosted-page-account.helpers';
+import { connectionBeside, mockSsoStart } from './sso.helpers';
 
 test.use({ storageApp: app });
 
@@ -23,12 +24,10 @@ async function open(page: Page, pkce: boolean, account: string | null = null) {
   const server = await mockHosted(page, { pkce, providers: true, account });
   server.state.authTime = 1000;
   const state: { back: Return; error: string } = { back: 'signed in', error: urlError.error };
-  await page.route('**/auth/enterprise/resolve', (route) => route.fulfill({
-    json: { available: true, connections: [{ connection_id: 'work', display_name: 'Work', protocol: 'oidc' }] },
-  }));
-  await page.route((url) => /\/auth\/(federated\/|enterprise\/start)/.test(url.pathname), (route) => {
-    if (state.back === 'stays') return route.fulfill({ contentType: 'text/html', body: '<h1>Provider</h1>' });
-    const redirect = new URL(new URL(route.request().url()).searchParams.get('redirect_url') ?? '');
+  /** Where the provider sends the browser: the start's own address with what the server adds. Nowhere, when it stays. */
+  const returnTo = (redirectUrl: string) => {
+    if (state.back === 'stays') return undefined;
+    const redirect = new URL(redirectUrl);
     const query = new URLSearchParams(redirect.search);
     let hash = '';
     if (state.back === 'cancelled') for (const [name, value] of Object.entries({ ...urlError, error: state.error })) query.set(name, value);
@@ -43,11 +42,16 @@ async function open(page: Page, pkce: boolean, account: string | null = null) {
       server.state.authTime = 2000;
       if (state.back === 'signed in') server.state.account = 'new-person';
     }
-    const back = redirect.origin + redirect.pathname + '?' + query + hash;
+    return redirect.origin + redirect.pathname + '?' + query + hash;
+  };
+  await page.route((url) => url.pathname.startsWith('/auth/federated/'), (route) => {
+    const back = returnTo(new URL(route.request().url()).searchParams.get('redirect_url') ?? '');
     return route.fulfill({
-      contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back)})</script>`,
+      contentType: 'text/html',
+      body: back ? `<script>location.replace(${JSON.stringify(back)})</script>` : '<h1>Provider</h1>',
     });
   });
+  await mockSsoStart(page, returnTo);
   return { server, state };
 }
 
@@ -90,9 +94,7 @@ for (const pkce of [true, false]) {
         }
         await page.goto(invited(kind === 'Google with a page target' ? { redirectto: own + '?view=one two&x=a+b' } : {}));
         if (kind === 'SSO') {
-          await page.getByRole('button', { name: 'Sign In with SSO', exact: true }).click();
-          await page.getByRole('textbox', { name: 'Email', exact: true }).fill('mailbox@example.com');
-          await page.getByRole('button', { name: 'Continue', exact: true }).click();
+          await connectionBeside(page, 'Work').click();
         } else {
           await google(page);
         }
@@ -187,11 +189,9 @@ for (const [error, text] of [
 
 test('a refused SSO sign-in with an invitation shows its reason and says to open the invitation again', async ({ page }) => {
   const { state } = await open(page, true);
-  Object.assign(state, { back: 'cancelled', error: 'error.federated.connection.upstream_refused' });
+  Object.assign(state, { back: 'cancelled', error: 'error.sso.upstream_refused' });
   await page.goto(invited());
-  await page.getByRole('button', { name: 'Sign In with SSO', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Email', exact: true }).fill('mailbox@example.com');
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await connectionBeside(page, 'Work').click();
   await expect(page.getByText(
     "Your organization's sign-in refused the request. Contact your administrator. To join, open your invitation link again.",
     { exact: true },

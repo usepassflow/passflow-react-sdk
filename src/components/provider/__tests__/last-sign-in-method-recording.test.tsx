@@ -81,6 +81,7 @@ describe('REQ-6 writing sign-in history from core events', () => {
   it.each([
     ['Google picker', { provider: 'google' }, 'google'],
     ['passkey', {}, 'other'],
+    ['SSO', { provider: 'sso' }, 'other'],
     ['magic link', { email }, 'other'],
     ['emailed code', { email }, 'other'],
   ] as const)('%s: only completion records %s', async (_, start, expected) => {
@@ -139,7 +140,7 @@ describe('REQ-6 writing sign-in history from core events', () => {
     emit(E.SignIn, session());
     expect(remembered()).toBe('other');
   });
-  it.each(['refusal', 'sign-out', 'step-up', 'no start', 'other-tab', 'oidc-landing'] as const)(
+  it.each(['refusal', 'refused SSO start', 'sign-out', 'step-up', 'no start', 'other-tab', 'oidc-landing'] as const)(
     '%s does not record a sign-in',
     async (why) => {
       const { core, emit } = await mount();
@@ -147,6 +148,7 @@ describe('REQ-6 writing sign-in history from core events', () => {
       if (why === 'step-up') vi.spyOn(core, 'isAuthenticated').mockReturnValue(true);
       if (why !== 'no start') emit(E.SignInStart, { email });
       if (why === 'refusal') emit(E.Error, { operation: 'sign-in', message: 'Refused' });
+      if (why === 'refused SSO start') emit(E.Error, { operation: 'sso.redirect', message: 'Refused' });
       if (why === 'sign-out') emit(E.SignOut, {});
       emit(E.SignIn, {
         ...session(),

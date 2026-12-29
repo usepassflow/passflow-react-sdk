@@ -1,10 +1,9 @@
-import { Providers } from '@passflow/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { appId, jwt } from '@/components/provider/__tests__/support/federated-harness';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useAuth } from '@/hooks/use-auth';
-import { useFederatedStartPayload } from '@/hooks/use-provider';
+import { useStartPayload } from '@/hooks/use-provider';
 import { useSignInEnding } from '@/hooks/use-sign-in-ending';
 import { hostedEntry } from '@/utils/hosted-entry';
 import {
@@ -106,7 +105,7 @@ function useDestinations(target?: string | null) {
     ...useSignInEnding(),
     auth: useAuth(),
     app: useAppSettings().appSettings,
-    start: useFederatedStartPayload(target ?? undefined, false, 'login-page'),
+    start: useStartPayload(target ?? undefined, false, 'login-page'),
   };
 }
 
@@ -130,7 +129,7 @@ describe(scenario('Password and Google agree'), () => {
     });
     expect(entry).toBe(expected.kind === 'invalid' ? 'start-from-app' : 'form');
     // Building a payload does not initiate a redirect. Even the fallback must never contain a rejected URL.
-    const google = result.current.start(Providers.google);
+    const google = result.current.start();
     const signIn = origin + mount + '/signin';
     const dest = expected.kind === 'valid' ? expected.url : signIn;
     expect(google.redirect_url).toBe(signIn + '?appid=' + appId + '&redirectto=' + encodeURIComponent(dest));
@@ -158,7 +157,7 @@ describe(scenario('Registered landing'), () => {
         });
         await net.releaseSettings({ ...settings(net), pkce_enabled: pkce });
         await waitFor(() => expect(result.current.app?.pkce_enabled).toBe(pkce));
-        const body = result.current.start(Providers.google, 'invite');
+        const body = result.current.start('invite');
         const signIn = origin + mount + '/signin';
         const target = hasTarget ? origin + mount + '/x?keep=1' : signIn;
         expect(body.redirect_url).toBe(signIn + '?appid=' + appId + '&redirectto=' + encodeURIComponent(target));

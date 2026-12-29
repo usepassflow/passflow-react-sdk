@@ -19,7 +19,7 @@ import { pickServed, SERVED_BASE } from './entry';
 export type Derived = Partial<
   Record<
     | 'defaults'
-    | 'connections'
+    | 'sso'
     | 'push'
     | 'google'
     | 'bot_mode'
@@ -122,7 +122,7 @@ export async function expectSignedInPkce(page: Page, answer: ReturnType<typeof t
 export type FederatedStart = { method: string; appId: string; state: string; redirectUrl: string };
 
 export type FederatedStartOptions = {
-  /** The start path, e.g. '/auth/federated/start/google' or '/auth/federated/start/conn_<connection-id>'. */
+  /** The start path, e.g. '/auth/federated/start/google'. */
   path: string;
   /** The provider's name on the simulated page. */
   provider: string;
@@ -187,12 +187,26 @@ export async function expectHostedLanding(page: Page): Promise<void> {
   expect(url.searchParams.has('user_state')).toBe(false);
 }
 
-/** The email lookup of an SSO sign-in finds `connections`. Returns the lookups sent. */
-export async function enterpriseLookup(
+/**
+ * The start of an SSO sign-in: the server answers with the address of the identity provider. The page that stands in for
+ * the provider has a "Continue" link to the address `callback` gives for what the start asked. Returns the starts sent.
+ */
+export async function ssoStart(
   page: Page,
-  connections: { connection_id: string; display_name: string; protocol: 'oidc' | 'saml' }[],
-): Promise<unknown[]> {
-  return answerPosts(page, '/auth/enterprise/resolve', { available: true, connections });
+  provider: string,
+  callback: (start: Record<string, string>) => string,
+): Promise<Record<string, string>[]> {
+  const authUrl = 'https://idp.acme.example/authorize';
+  const starts = (await answerPosts(page, '/auth/sso/start', { auth_url: authUrl })) as Record<string, string>[];
+  await page.route(authUrl, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: standInPage(
+        `<h1>${provider} sign-in (simulated)</h1><a href="${escapeAttribute(callback(starts.at(-1) ?? {}))}">Continue</a>`,
+      ),
+    }),
+  );
+  return starts;
 }
 
 /** A sign-in by emailed or texted code. Returns the bodies that asked for the code and that sent it back. */

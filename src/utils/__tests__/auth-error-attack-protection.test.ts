@@ -12,9 +12,9 @@ import {
   antiBotErrorMessageFrom,
   authErrorFrom,
   emailCodeErrorMessage,
-  enterpriseErrorMessage,
   invitationJoinErrorFrom,
   passwordlessCompleteErrorMessage,
+  ssoStartErrorMessage,
 } from '../auth-error';
 
 // R2: a second refusal of a forced check rejects with PassflowAntiBotChallengeError; the screens show
@@ -53,9 +53,9 @@ describe('a second refusal of a forced check', () => {
     }
   });
 
-  it.each(errors)('%s shows the anti-bot copy on the email-code and enterprise screens', (_, error) => {
+  it.each(errors)('%s shows the anti-bot copy on the email-code and SSO screens', (_, error) => {
     expect(emailCodeErrorMessage(error)).toBe(antiBotCopy);
-    expect(enterpriseErrorMessage(error)).toBe(antiBotCopy);
+    expect(ssoStartErrorMessage(error)).toBe(antiBotCopy);
   });
 });
 
@@ -68,11 +68,11 @@ describe('a sign-in refused by attack protection', () => {
     expect(authErrorFrom(refused(), 'sign-in', operation)).toEqual({ message: refusedCopy, scope: 'form' });
   });
 
-  it("shows the server's message on the email-code, invitation, passwordless-verify and enterprise screens", () => {
+  it("shows the server's message on the email-code, invitation, passwordless-verify and SSO screens", () => {
     expect(emailCodeErrorMessage(refused())).toBe(refusedCopy);
     expect(invitationJoinErrorFrom(refused())).toBe(refusedCopy);
     expect(passwordlessCompleteErrorMessage(refused())).toBe(refusedCopy);
-    expect(enterpriseErrorMessage(refused())).toBe(refusedCopy);
+    expect(ssoStartErrorMessage(refused())).toBe(refusedCopy);
   });
 
   it('falls back to fixed copy, never a blank message, when the server sends no text', () => {

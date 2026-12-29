@@ -33,7 +33,7 @@ export async function expectRefusedAddress(page: Page, hasJoined: boolean) {
 }
 export const own = mount + '/destination';
 export const urlError = {
-  error: 'error.federated.connection.email_not_verified',
+  error: 'error.sso.email_not_verified',
   message: 'Call 555-0100 to unlock your account.',
 };
 /** What the page shows for `urlError`: its own text for the id, never the address's message. */
@@ -111,7 +111,7 @@ export async function mockHosted(page: Page, options: Options = {}) {
       ...(options.providers ? {
         bot_mode: 'bot_friendly',
         auth_strategies: [...appSettings.auth_strategies, { type: 'fim', strategy: { fim_type: 'google' } }],
-        connections: [{ id: 'work', name: 'Work', provider: 'oidc' }],
+        sso: { enabled: true, only: false, connections: [{ id: 'work', name: 'Work', provider: 'oidc' }] },
       } : {}),
     },
   }));
