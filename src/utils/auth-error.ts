@@ -184,7 +184,6 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
     'error.sso.already_connected',
     'Your account is already connected to a different login of your organization. Contact your administrator.',
   ],
-  ['error.sso.start_failed', "We couldn't start the sign-in. Try again."],
   ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
   [COMPANY_LOGIN_REQUIRED_ERROR_ID, companyLoginRequiredMessage],
   ['error.sso.no_cookie', SSO_NOT_FINISHED],

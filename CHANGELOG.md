@@ -11,7 +11,7 @@ Needs the same `@passflow/core` as 0.73.0-rc.1. The login by company email needs
 - **The sign-in and sign-up forms offer the login of a person's company for their email address.** This is for an app with SSO on, when a company owns the email domain on the server. "Log in through your company" shows after an email address with no password, after an error of a password, before a code or a link is sent, and with a refused sign-up. The other ways to sign in stay. An address that must use its company's login opens it at once.
 - **A social sign-in the server refuses for such an address** comes back to the sign-in form with `error.company.login_required`. The form shows the reason and the same button, and finishes no sign-in with a session the browser still has.
 - **`ssoWithRedirect` takes `loginHint`**, the email address the provider can fill in.
-- **Texts of their own for `error.sso.already_connected` and `error.sso.start_failed`** after a redirect.
+- **A text of its own for `error.sso.already_connected`** after a redirect.
 
 ### Changed
 

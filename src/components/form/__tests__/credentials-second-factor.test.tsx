@@ -42,7 +42,10 @@ vi.mock('@/hooks', () => ({
   }),
   useProvider: () => ({ federatedWithRedirect: vi.fn(), federatedWithPopup: vi.fn() }),
   useAppSettings: () => ({
-    appSettings: { auth_strategies: [], defaults: { redirect: '/dashboard' } },
+    appSettings: {
+      auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
+      defaults: { redirect: '/dashboard' },
+    },
     scopes: ['openid'],
     createTenantForNewUser: false,
     passwordPolicy: null,

@@ -373,7 +373,7 @@ describe.each(forms)('$name WebMCP', ({ Form, passwordTool, fetch }) => {
     expect(actionOrder).toEqual(['cancel', 'submit']);
   });
 
-  it('REQ-10 advertises only discovery, status and the other form when auth methods are all disabled', async () => {
+  it('REQ-10 advertises only discovery, status and the way back to the sign-in when auth methods are all disabled', async () => {
     appSettings = settings('bot_friendly', false);
     const doc = modelContext();
     setContext(document, doc);
@@ -382,7 +382,8 @@ describe.each(forms)('$name WebMCP', ({ Form, passwordTool, fetch }) => {
     expect(doc.registerTool.mock.calls.map(([tool]) => tool.name).sort()).toEqual([
       'get_auth_status',
       'list_auth_methods',
-      Form === SignInForm ? 'open_sign_up' : 'open_sign_in',
+      // No account can be created there.
+      ...(Form === SignInForm ? [] : ['open_sign_in']),
     ]);
     const answer = await execute(doc, 'list_auth_methods', {});
     expect(answer?.isError).toBeUndefined();

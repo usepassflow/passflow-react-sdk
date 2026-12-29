@@ -129,7 +129,7 @@ describe('the error a redirect came back with', () => {
       'error.sso.already_connected',
       'Your account is already connected to a different login of your organization. Contact your administrator.',
     ],
-    ['error.sso.start_failed', "We couldn't start the sign-in. Try again."],
+    ['error.sso.start_failed', generic],
     ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
     ['error.company.login_required', 'To use this email address, log in through your company.'],
     ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],

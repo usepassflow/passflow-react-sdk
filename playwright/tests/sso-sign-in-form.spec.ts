@@ -177,7 +177,7 @@ test.describe('the settings of the app', () => {
   test('a connection beside a provider alone keeps the link to sign-up', async ({ page }) => {
     await mockApp(page, { ...beside, connections: [okta] }, [google]);
     await page.goto('/web/signin');
-    await expect(connectionBeside(page)).toBeEnabled();
+    await expect(connectionButton(page)).toBeEnabled();
     await page.getByRole('link', { name: 'Sign Up' }).click();
     await expect(googleButton(page)).toBeEnabled();
   });
