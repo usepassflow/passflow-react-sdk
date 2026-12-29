@@ -9,6 +9,7 @@ Needs the same `@passflow/core` as 0.72.4.
 ### Fixed
 
 - **Your sign-in page can sign people in to a third-party app.** The server opens it with that app in `appid` (`app_id` in an emailed link) and the request in `parent_challenge_id`. The provider then works for that app until the next page load: its settings, look and sign-in rules, and the way back to it. Before, it sent your own app's ID and the server refused the sign-in. An `appid` without `parent_challenge_id` changes nothing. You need no new code for this. Your `scopes`, `createTenantForNewUser`, `tokenExchange` and `deviceKey` do not apply to the other app.
+- **The device page goes on when only one sign-in method was turned off.** When the server refuses a password or a passkey as turned off, the page asks again which methods are left and shows them. Before, it stopped, also when the other method still worked. The text is now "This sign-in method is turned off. Sign in another way."
 
 ## [0.72.4] - 2026-12-30
 

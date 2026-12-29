@@ -388,38 +388,9 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
     [post, antiBotHeaders, riskSettings],
   );
 
-  /**
-   * Record a failure: classified for the user, logged in full for us.
-   *
-   * This is the ONLY place a failure becomes user-visible, which is what makes
-   * "no technical string reaches the screen" checkable rather than aspirational.
-   */
-  const fail = useCallback((err: unknown, terminal: DeviceVerifyStatus | null = null) => {
-    const classified = classifyDeviceError(err);
-    // The detail the user must never read, kept exactly where a developer will
-    // look for it first.
-    if (classified.detail) {
-      console.error('[passflow] device verification:', classified.detail, err);
-    }
-    if (!activeRef.current) return;
-    setError(classified);
-    if (terminal) {
-      setStatus(terminal);
-      return;
-    }
-    setStatus(
-      classified.type === 'mode_disabled'
-        ? 'refused'
-        : firstFactorTicketRef.current
-          ? 'second_factor'
-          : ticketRef.current
-            ? 'signed_in'
-            : 'ready',
-    );
-  }, []);
-
   // ── Load what to render ───────────────────────────────────────────────────
-  const loadInfo = useCallback(async (code: string) => {
+  /** `reason`: why the page loads the same code again. It stays on the screen. */
+  const loadInfo = useCallback(async (code: string, reason: DeviceError | null = null) => {
     // A new code starts a new disclosure: nothing chosen, shown or awaited for the last one carries over.
     const resetFor = (data: DeviceVerifyInfo | null) => {
       setGranted(new Set(requestedScopes(data)));
@@ -438,7 +409,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
       return;
     }
     setStatus('loading');
-    setError(null);
+    setError(reason);
     try {
       const res = await fetch(`${deviceUrl(DEVICE_ENDPOINTS.info)}?user_code=${encodeURIComponent(code)}`, {
         method: 'GET',
@@ -477,6 +448,36 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
       setStatus(classified.type === 'mode_disabled' ? 'refused' : 'failed');
     }
   }, []);
+
+  /**
+   * Record a failure: classified for the user, logged in full for us.
+   *
+   * This is the ONLY place a failure becomes user-visible, which is what makes
+   * "no technical string reaches the screen" checkable rather than aspirational.
+   */
+  const fail = useCallback(
+    (err: unknown, terminal: DeviceVerifyStatus | null = null) => {
+      const classified = classifyDeviceError(err);
+      // The detail the user must never read, kept exactly where a developer will
+      // look for it first.
+      if (classified.detail) {
+        console.error('[passflow] device verification:', classified.detail, err);
+      }
+      if (!activeRef.current) return;
+      // Only the method that was tried may be off: the server says which are left.
+      if (classified.type === 'mode_disabled') {
+        void loadInfo(userCode, classified);
+        return;
+      }
+      setError(classified);
+      if (terminal) {
+        setStatus(terminal);
+        return;
+      }
+      setStatus(firstFactorTicketRef.current ? 'second_factor' : ticketRef.current ? 'signed_in' : 'ready');
+    },
+    [loadInfo, userCode],
+  );
 
   useEffect(() => {
     void loadInfo(userCode);
