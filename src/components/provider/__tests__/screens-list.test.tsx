@@ -108,6 +108,7 @@ describe('with one screen listed', () => {
     const mount = open('/signin', { screens: { signIn }, signInRequired: false });
     storeSession();
     mount();
+    await network.releaseSettings();
     await screen.findByText('The app');
     expect(address()).toBe('/');
   });
@@ -177,6 +178,7 @@ describe('a link to a hosted flow is forwarded, with nothing but its token', () 
     const mount = open('/invitation?invite_token=t', { screens: { signIn } });
     storeSession();
     mount();
+    await network.releaseSettings();
     await waitFor(() => expect(network.forwards).toEqual([`${hosted}/invitation?invite_token=t&appId=${appId}`]));
   });
 });

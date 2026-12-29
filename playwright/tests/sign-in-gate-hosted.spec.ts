@@ -182,11 +182,12 @@ for (const [name, comeBack] of [
 
 test('the button works again on a page the browser restores', async ({ page }) => {
   await install(page);
-  // The start never gets on, as on a page the browser froze while it left.
-  await page.route(
-    (url) => url.pathname === '/app/settings',
-    () => undefined,
-  );
+  // The page never leaves for the hosted one, as a page the browser froze while it left.
+  await page.addInitScript(() => {
+    window.navigation?.addEventListener('navigate', (event) => {
+      if (event.destination.url.includes('/oidc/authorize')) event.preventDefault();
+    });
+  });
   await page.goto('/notes');
   const button = page.getByRole('button', { name: 'Sign in', exact: true });
   await expect(button).toBeDisabled();

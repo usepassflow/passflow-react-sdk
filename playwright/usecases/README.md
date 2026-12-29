@@ -102,6 +102,7 @@ Write placeholders as `<…>`, and never write a secret.
 
 The server passes some app fields to `/app/settings` as written (`SERVED_AS_WRITTEN` in `entry.ts`). Put each one that
 differs from `SERVED_BASE` in `config.app`: the last step of every run compares them with what the page was served. The
+app's `screens` are served too, with the demo's own address in place of `<app>`: write `base_url: '<app>'`. The
 other fields (`two_factor_settings`, `cli_settings`, …) are documentation. Nothing checks them, so make the mocks match them.
 
 ## Mocks
