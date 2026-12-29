@@ -12,6 +12,8 @@ const redirects = [
   ],
   ['error.invite.email.domain_not_allowed', "Your email domain can't be used for this invitation."],
   ['error.verification.code.rate_limited', 'Too many codes were requested. Wait a few minutes, then try again.'],
+  ['error.api.rate_limited', 'Too many requests. Try again later.'],
+  ['error.passwordless.rate_limited', 'Too many codes or links were requested. Wait a few minutes, then try again.'],
   ['error.otp.incorrect', 'The code is wrong. Start again.'],
   ['error.otp.expired', 'The code or link has expired. Start again.'],
   ['error.otp.already.used', 'The code or link was already used. Start again.'],

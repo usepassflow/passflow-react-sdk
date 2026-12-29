@@ -1,6 +1,6 @@
 import type { PassflowSendPasswordResetEmailPayload } from '@passflow/core';
 import { useCallback, useState } from 'react';
-import { antiBotErrorMessageFrom, serverFailureMessageFrom, setupErrorMessageFrom, withoutOwnRedirect } from '@/utils';
+import { antiBotErrorMessageFrom, serverFailureMessageFrom, serverMessageFor, withoutOwnRedirect } from '@/utils';
 import { withFullRedirect } from '@/utils/redirect-url';
 import { usePassflow } from './use-passflow';
 
@@ -33,7 +33,7 @@ export const useForgotPassword: UseForgotPasswordProps = () => {
         setIsLoading(false);
         setIsError(true);
         setErrorMessage(
-          setupErrorMessageFrom(e) ?? antiBotErrorMessageFrom(e) ?? serverFailureMessageFrom(e) ?? (e as Error).message,
+          antiBotErrorMessageFrom(e) ?? serverMessageFor(e) ?? serverFailureMessageFrom(e) ?? (e as Error).message,
         );
         return false;
       }

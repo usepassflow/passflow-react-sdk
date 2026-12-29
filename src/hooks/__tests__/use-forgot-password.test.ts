@@ -95,6 +95,28 @@ describe('useForgotPassword', () => {
     expect(result.current.error).toBe(SERVICE_UNAVAILABLE_MESSAGE);
   });
 
+  it('shows the server text of a rate limit that arrives as a raw axios error', async () => {
+    const message = 'Too many requests. Please try again later.';
+    const error = { id: 'error.api.rate_limited', message, status: 429 };
+    mockPassflow.sendPasswordResetEmail.mockRejectedValueOnce(
+      Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: { error } } }),
+    );
+    const { result } = renderHook(() => useForgotPassword());
+    await act(() => result.current.fetch({ email: 'test@example.com' }));
+    expect(result.current.error).toBe(message);
+  });
+
+  it.each([
+    { id: 'error.api.origin.not.allowed', message: 'Raw operator text', status: 403 },
+    { id: 'error.api.app.cookie.requires.pkce', message: 'Raw operator text', status: 400 },
+    { code: 'APP_ID_MISSING', message: 'Raw operator text' },
+  ])('shows the setup text when the app is not set up: %j', async (error) => {
+    mockPassflow.sendPasswordResetEmail.mockRejectedValueOnce(error);
+    const { result } = renderHook(() => useForgotPassword());
+    await act(() => result.current.fetch({ email: 'test@example.com' }));
+    expect(result.current.error).toBe('This service is not set up correctly. Contact its administrator.');
+  });
+
   it('should set loading state during password reset email send', async () => {
     let resolveReset: (value?: any) => void;
     const resetPromise = new Promise((resolve) => {

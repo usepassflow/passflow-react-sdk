@@ -89,6 +89,10 @@ export const emailSharedUnverifiedErrorId = 'error.api.login.email_shared_unveri
 export const emailSharedUnverifiedResetMessage =
   'More than one account uses this email address. Choose Forgot password to confirm it is yours.';
 
+/** The server refused a request over its limit, before it read it. */
+const rateLimitedErrorId = 'error.api.rate_limited';
+const rateLimitedMessage = 'Too many requests. Try again later.';
+
 /** The app creates accounts for invited people only, and this request carried no invitation. */
 const invitationOnlyErrorId = 'error.app.registration.by.invitation.only';
 export const invitationOnlyMessage = 'You need an invitation to create an account here.';
@@ -119,6 +123,8 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
   ],
   ['error.invite.email.domain_not_allowed', "Your email domain can't be used for this invitation."],
   ['error.verification.code.rate_limited', 'Too many codes were requested. Wait a few minutes, then try again.'],
+  [rateLimitedErrorId, rateLimitedMessage],
+  ['error.passwordless.rate_limited', 'Too many codes or links were requested. Wait a few minutes, then try again.'],
   ['error.otp.incorrect', 'The code is wrong. Start again.'],
   ['error.otp.expired', 'The code or link has expired. Start again.'],
   ['error.otp.already.used', 'The code or link was already used. Start again.'],
@@ -204,14 +210,16 @@ const readField = (value: unknown, field: string): unknown =>
 /**
  * The `{ id, message, status }` body of a server error. Core converts most failures to a `PassflowError`, but it
  * rejects a 429 on a non-idempotent request (`POST /auth/validate`, `/auth/register`) with the raw axios error, whose
- * body sits at `response.data.error`; read that shape too so a rate limit is classified by its id like any other.
+ * body sits at `response.data.error`; read that shape too so a rate limit is classified by its id like any other. A 429
+ * whose body has no such object, as a proxy sends it, is a rate limit with the SDK's text.
  */
 const readServerError = (error: unknown): unknown => {
   if (typeof readField(error, 'id') === 'string') return error;
   const response = readField(error, 'response');
+  const status = readField(response, 'status');
   const body = readField(readField(response, 'data'), 'error');
-  if (typeof body !== 'object' || body === null) return error;
-  return { status: readField(response, 'status'), ...body };
+  if (typeof body === 'object' && body !== null) return { status, ...body };
+  return status === 429 ? { id: rateLimitedErrorId, message: rateLimitedMessage, status } : error;
 };
 
 /** {@link setupErrorMessage} when the error says the app is not set up for this page, else `null`. */
@@ -455,8 +463,8 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
 };
 
 /**
- * A failed passwordless completion. A sign-in refused by attack protection shows the server's text. A refused
- * invitation and a row that only another device can approve have their own copy. Passflow being
+ * A failed passwordless completion. A sign-in refused by attack protection and a rate limit show the server's text. A
+ * refused invitation and a row that only another device can approve have their own copy. Passflow being
  * unavailable (core's service-unavailable id, on the completion or the exchange) shows core's message: nothing was
  * refused, so the user can try again. A failed exchange that Passflow answered comes after the row was spent, so
  * retrying cannot work (id `error.pkce.exchange`). A raw 429 on the completion itself arrives as id
@@ -470,7 +478,7 @@ export const passwordlessCompleteErrorMessage = (error: unknown, isTypedCode = f
 
   const serverError = readServerError(error);
   const id = readField(serverError, 'id');
-  const refusedMessage = id === SIGN_IN_REFUSED_ERROR_ID ? serverMessageFor(error) : null;
+  const refusedMessage = id === SIGN_IN_REFUSED_ERROR_ID || id === rateLimitedErrorId ? serverMessageFor(error) : null;
   if (refusedMessage !== null) return refusedMessage;
 
   const invitationMessage = invitationErrorMessageFrom(error);
@@ -497,7 +505,8 @@ export const passwordSavedSignInAgainMessage =
 /**
  * An error from `/auth/password/change` that comes after the password was already changed, so the screen must not ask
  * for it again: a 429 refused only the emailed code that should follow, and {@link passwordSavedSignInAgainErrorId}
- * asks for a new sign-in. That one is told by its id: any other 403 is a refused link.
+ * asks for a new sign-in. That one is told by its id: any other 403 is a refused link. The limit on requests is a 429 too,
+ * but it refuses the request before the password is read.
  */
 export const isPasswordSavedError = (error: unknown): boolean => {
   const serverError = readServerError(error);
@@ -505,7 +514,7 @@ export const isPasswordSavedError = (error: unknown): boolean => {
   return (
     id === passwordSavedSignInAgainErrorId ||
     id === 'error.verification.code.rate_limited' ||
-    readField(serverError, 'status') === 429
+    (readField(serverError, 'status') === 429 && id !== rateLimitedErrorId)
   );
 };
 
@@ -639,7 +648,7 @@ export type EnrollmentFailure =
 /** The id of a server error, in a `PassflowError` or a raw axios rejection's object body. */
 export const serverErrorIdFrom = (error: unknown): unknown => readField(readServerError(error), 'id');
 
-/** The HTTP status of a server error. `readServerError` skips a raw 429's string body, so its response is read too. */
+/** The HTTP status of a server error. `readServerError` skips a raw string body, so its response is read too. */
 export const serverErrorStatusFrom = (error: unknown): unknown =>
   readField(readServerError(error), 'status') ?? readField(readField(error, 'response'), 'status');
 

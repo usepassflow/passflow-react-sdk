@@ -121,11 +121,17 @@ export const useTenantMembers = (tenantId: string): UseTenantMembersResult => {
   const read = useCallback(
     async (next: TenantMembersPhase) => {
       const current = visit.current;
+      const readInvitations = async () => {
+        const page = { tenantID: tenantId, limit: INVITATIONS_LIMIT };
+        let open = await passflow.getInvitations(page);
+        // The server can answer an empty page while more follow.
+        while (visit.current === current && !open.invites?.length && open.nextPageSkip) {
+          open = await passflow.getInvitations({ ...page, skip: open.nextPageSkip });
+        }
+        return open;
+      };
       try {
-        const [details, open] = await Promise.all([
-          passflow.tenant.getTenantDetails(tenantId),
-          passflow.getInvitations({ tenantID: tenantId, limit: INVITATIONS_LIMIT }),
-        ]);
+        const [details, open] = await Promise.all([passflow.tenant.getTenantDetails(tenantId), readInvitations()]);
         if (visit.current !== current) return;
         setState({
           tenantId,
