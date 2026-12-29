@@ -131,10 +131,7 @@ export const useTenantMembers = (tenantId: string): UseTenantMembersResult => {
         return open;
       };
       try {
-        const [details, open] = await Promise.all([
-          passflow.tenant.getTenantDetails(tenantId),
-          readInvitations(),
-        ]);
+        const [details, open] = await Promise.all([passflow.tenant.getTenantDetails(tenantId), readInvitations()]);
         if (visit.current !== current) return;
         setState({
           tenantId,
