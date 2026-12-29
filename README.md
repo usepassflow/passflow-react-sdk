@@ -1838,7 +1838,7 @@ const AccountMenu = () => {
 
 #### Signing out after a hosted sign-in
 
-When the user signed in through the hosted login (`authRedirect()`), `logout()` also ends the hosted login's own session: once the app is signed out, the browser leaves the page for the hosted login's sign-out and comes back to `postLogoutRedirectUri`. The same happens after a sign-in in your app that [went through the server](#screens). A session from your app's form alone ends without leaving the page. To land on another page, pass `postLogoutRedirectUri`; do not set the address yourself. While the page leaves, `logout()` does not settle. After a sign-out, the next sign-in in that tab asks for the credentials again when the provider, `LoginButton` or `startHostedSignIn` starts it, unless you pass `maxAge`. Until then the tab keeps the `sessionStorage` key `passflow_signed_out_<app id>`.
+When the user signed in through the hosted login (`authRedirect()`), `logout()` also ends the hosted login's own session: once the app is signed out, the browser leaves the page for the hosted login's sign-out and comes back to `postLogoutRedirectUri`. The same happens after a sign-in in your app that [went through the server](#screens). A session from your app's form alone ends without leaving the page. To land on another page, pass `postLogoutRedirectUri`; do not set the address yourself. `logout()` waits while the page leaves (at most 10 seconds). After a sign-out, the next sign-in in that tab asks for the credentials again when the provider, `LoginButton` or `startHostedSignIn` starts it, unless you pass `maxAge`. Until then the tab keeps the `sessionStorage` key `passflow_signed_out_<app id>`.
 
 ```tsx
 const { logout } = useAuth();
@@ -2187,7 +2187,7 @@ const { fetch, isLoading, isError, error } = useLogout();
 
 | Property | Type | Description |
 |----------|------|-------------|
-| fetch | `(options?: LogOutOptions) => Promise<boolean>` | Signs the user out, with the same `postLogoutRedirectUri` option as `useAuth().logout`. It does not resolve while the page leaves for the server's sign-out. Resolves `false` when the sign-out failed; the user is then still signed in |
+| fetch | `(options?: LogOutOptions) => Promise<boolean>` | Signs the user out, with the same `postLogoutRedirectUri` option as `useAuth().logout`. It waits while the page leaves for the server's sign-out (at most 10 seconds). Resolves `false` when the sign-out failed; the user is then still signed in |
 | isLoading | `boolean` | Loading state |
 | isError | `boolean` | Error state. The next `fetch` clears it |
 | error | `string` | Error message. The next `fetch` clears it |

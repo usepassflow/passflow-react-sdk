@@ -5,7 +5,7 @@ import { signOut } from '@/utils/hosted-sign-in';
 import { usePassflow } from './use-passflow';
 
 export type UseLogoutProps = () => {
-  /** When the page leaves for the server's sign-out, this does not settle: `postLogoutRedirectUri` says where the browser lands. */
+  /** Waits while the page leaves for the server's sign-out (at most 10 seconds). `postLogoutRedirectUri` says where the browser lands. */
   fetch: (options?: LogOutOptions) => Promise<boolean>;
   isLoading: boolean;
   isError: boolean;

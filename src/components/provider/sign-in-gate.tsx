@@ -75,7 +75,9 @@ export const SignInGate: FC<SignInGateProps> = ({
   const isSignedIn =
     auth.isSignedIn || ((!memory.current.hasEnded || recoveryCodesShown.current) && passflow.isAuthenticated());
   // The address may be that of a screen which only the server names. The app must not move away from it before.
-  const mayBeScreen = hydrated && location !== null && !areScreensKnown && bringsLink(location.search, window.location.hash);
+  // A public page does not wait for a late answer.
+  const mayWait = !areScreensKnown && (gate.isRequired || !areScreensLate);
+  const mayBeScreen = hydrated && location !== null && mayWait && bringsLink(location.search, window.location.hash);
   const isPageOfApp = isAppAddress && !mayBeScreen;
   let decision: GateDecision | undefined;
   if (!gate.isRequired && isPageOfApp && !isEnding) decision = 'app';

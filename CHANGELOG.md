@@ -2,6 +2,20 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.72.4] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.72.3.
+
+### Changed
+
+- **`useAuth().logout()` and `useLogout().fetch()` wait at most 10 seconds** while the page leaves for the server's sign-out. When the user stays on the page, for example in the browser's "Leave site?" dialog, `LoginButton` works again after that. On a connection slower than 10 seconds they answer while the page is still leaving. Do not set the address yourself after them: pass `postLogoutRedirectUri`.
+
+### Fixed
+
+- **A passkey sign-up from a username or phone form puts the focus in the email field it opens.** This is for an app that needs a verified email. Before, the focus was lost with the pressed button.
+- **A public page with a token of its own in the address shows your app when the app's settings are late.** This is with `signInRequired={false}`. Before, the page said "We could not sign you in" after 10 seconds.
+- **The page after a forgotten password is under the path of `base_url`**, also when the server has only that flow in your app.
+
 ## [0.72.3] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.72.2. The email field needs a server that sends `registration_requires_proven_email` in `GET /app/settings`. With an older server the sign-up form stays as it was.

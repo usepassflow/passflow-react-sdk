@@ -1,9 +1,9 @@
 import { type Passflow, PassflowEvent, WebAdapter } from '@passflow/core';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { appId, authTokens, type Network, oidcSlotKey, sendAxiosThroughXhr } from './support/federated-harness';
+import { appId, authTokens, factorAnswer, type Network, oidcSlotKey, sendAxiosThroughXhr } from './support/federated-harness';
 import {
   allInApp,
   answerOf,
@@ -266,6 +266,68 @@ describe('a finished sign-in forgets it', () => {
     await leftForTheServer();
     await reload('/signin');
     await comeFromTheServer();
+    expect(flag()).toBeNull();
+  });
+});
+
+describe('a step that only sends the browser on does not forget it', () => {
+  const submit = async (button: string) => {
+    await screen.findByRole('button', { name: button });
+    await userEvent.type(screen.getByLabelText('Email'), 'reader@example.test');
+    await userEvent.type(screen.getByLabelText('Password'), 'Str0ngPassword!724');
+    await userEvent.click(screen.getByRole('button', { name: button }));
+  };
+  const steps: Array<[string, string, (endpoints: Network['endpoints'], reply: { data: unknown }) => Promise<void>]> = [
+    [
+      'a password',
+      '/signin',
+      async (endpoints, reply) => {
+        endpoints.set('/auth/login', reply);
+        await submit('Sign In');
+      },
+    ],
+    [
+      'a sign-up',
+      '/signup',
+      async (endpoints, reply) => {
+        endpoints.set('/auth/register', reply);
+        await submit('Sign Up');
+      },
+    ],
+    [
+      'a second factor',
+      '/signin',
+      async (endpoints, reply) => {
+        endpoints.set('/auth/login', { data: factorAnswer() });
+        endpoints.set('/auth/2fa/enrollment', { data: { enrollment: 'verify', totp_digits: 6 } });
+        const challenge = {
+          challenge_id: 'federated-factor',
+          method: 'totp',
+          suggested_method: 'totp',
+          totp_digits: 6,
+          alternative_methods: [],
+          expires_at: new Date(Date.now() + 300_000).toISOString(),
+        };
+        endpoints.set('/v2/auth/2fa/challenge', { data: challenge });
+        for (const path of ['/auth/2fa/verify', '/v2/auth/2fa/verify']) endpoints.set(path, reply);
+        await submit('Sign In');
+        fireEvent.change(await screen.findByLabelText('Verification code'), { target: { value: '123456' } });
+      },
+    ],
+  ];
+
+  it.each(steps)('%s for a request', async (_, path, finish) => {
+    await openSignedIn({ settings: { pkce_enabled: false }, before: sendAxiosThroughXhr });
+    await signOut();
+    await reload(path);
+    const answer = `/${answerOf(page.network, (await startsMade(page.network))[0]!)}`;
+    await reload(path + request);
+    await finish(page.network.endpoints, { data: { redirect_url: origin + answer } });
+    await waitFor(() => expect(page.network.forwards).toEqual([origin + answer]));
+    await wait();
+    expect(flag()).not.toBeNull();
+    await reload(answer);
+    await screen.findByText('The app');
     expect(flag()).toBeNull();
   });
 });

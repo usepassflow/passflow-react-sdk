@@ -83,7 +83,9 @@ export const resolveScreens = (
   const base = server?.base_url && isValidUrl(server.base_url) ? new URL(server.base_url) : undefined;
   const basePath = normalizePrefix(base?.pathname);
   const isHere = base !== undefined && base.origin === pageOrigin;
-  const hasSteps = [server?.sign_in, server?.sign_up, server?.reset_password, server?.invitation].some(Boolean);
+  const hasSteps = [server?.sign_in, server?.sign_up, server?.forgot_password, server?.reset_password, server?.invitation].some(
+    Boolean,
+  );
   const prefix = pathPrefix === undefined && hasSteps ? basePath : ownPrefix;
   const addressOf = (screen: FlowScreen) => `${prefix}${routes[screen].path}`;
 
