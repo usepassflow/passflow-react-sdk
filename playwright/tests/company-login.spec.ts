@@ -691,7 +691,11 @@ test.describe('what is asked about', () => {
   });
 
   test('a refused security key is asked about when an email was typed', async ({ page }) => {
-    const server = await serve(page, 'an app', { answer: 'possible', settings: { security_keys: 'sign_in' } });
+    const server = await serve(page, 'an app', {
+      answer: 'possible',
+      ways: [byPassword, byPasskey],
+      settings: { security_keys: 'sign_in' },
+    });
     await stubKeyBrowser(page, 'signin');
     await page.route(`**${ceremonyPath('signin')}/start`, wrongPassword);
     await (await openKeyForm(page, 'signin')).fill(email);

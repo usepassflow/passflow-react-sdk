@@ -418,7 +418,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
             type={isEmail ? 'email' : 'text'}
             autoComplete={isEmail ? 'email' : 'username'}
             aria-required={Boolean(required)}
-            aria-invalid={Boolean(identityError)}
+            aria-invalid={errorScope === 'identity' || Boolean(identityError)}
             aria-describedby={identityError ? 'email_or_username-error' : undefined}
             isError={hasIdentityError || Boolean(identityError)}
             disabled={controlsDisabled}

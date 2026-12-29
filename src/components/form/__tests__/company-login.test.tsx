@@ -36,6 +36,11 @@ vi.mock('@/components/ui', async (importOriginal) => ({
     return null;
   },
 }));
+// The provider imports the forms, so the real one would load them with the real hooks.
+vi.mock('@/components/provider/passflow-provider', () => ({
+  hasFollowedOIDCRedirect: () => false,
+  readParentChallengeIdFromURL: () => undefined,
+}));
 vi.mock('@/hooks/use-passflow', () => ({ usePassflow: () => hooks.core }));
 vi.mock('@/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks')>()),
