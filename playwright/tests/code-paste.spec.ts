@@ -321,6 +321,25 @@ for (const [name, open] of Object.entries(refusedCodes)) {
     });
   }
 
+  for (const [box, position] of [
+    ['first', 0],
+    ['last', 5],
+  ] as const) {
+    test(`${name}: a new code pasted after a click on the ${box} box replaces the refused one whole`, async ({ page }) => {
+      const { field, sent } = await refused(page);
+      const target = await page.locator('.passflow-field-otp').nth(position).boundingBox();
+      if (!target) throw new Error('expected the boxes to be drawn');
+
+      // A real click: the field lies over the drawn boxes.
+      await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
+      await paste(page, field, OTP);
+
+      await expect.poll(sent).toEqual([wrongCode, OTP]);
+      await expect(field).toHaveCount(0);
+      expect(sent()).toEqual([wrongCode, OTP]);
+    });
+  }
+
   test(`${name}: the refused code pasted again stays as it is and is not sent again`, async ({ page }) => {
     const { field, sent } = await refused(page);
 
