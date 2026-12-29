@@ -2,6 +2,22 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.71.0] - 2026-12-29
+
+Needs the same `@passflow/core` and server as 0.70.3.
+
+### Added
+
+- **An agent in the browser can move between the sign-in and the sign-up form.** The new WebMCP tools `open_sign_up` and `open_sign_in` do what the link under the form does. `open_sign_up` is there only when the sign-in form shows its **Sign Up** link.
+
+### Changed
+
+- **After a finished sign-in or sign-up the WebMCP tools answer "The user is signed in. Nothing else is needed; the page moves on by itself."** The old answer sounded unfinished, and agents asked for the status again.
+
+### Fixed
+
+- **Back after a finished sign-in, sign-up, password reset or invitation no longer opens the used link again.** The page where the flow ends takes the place of the flow's last screen in the history. Before, Back opened the address with the used token, and the page sent it again. The move from an invitation link to the sign-in form takes the place of the link too, so Back from the form leaves the flow. With a hosted session the last screen stays in the history.
+
 ## [0.70.3] - 2026-12-29
 
 Needs the same `@passflow/core` and server as 0.70.2.

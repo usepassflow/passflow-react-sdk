@@ -371,13 +371,17 @@ describe.each(forms)('$name WebMCP', ({ Form, passwordTool, fetch }) => {
     expect(actionOrder).toEqual(['cancel', 'submit']);
   });
 
-  it('REQ-10 advertises only discovery/status when auth methods are all disabled', async () => {
+  it('REQ-10 advertises only discovery, status and the other form when auth methods are all disabled', async () => {
     appSettings = settings('bot_friendly', false);
     const doc = modelContext();
     setContext(document, doc);
     render(<Form {...formProps} />);
 
-    expect(doc.registerTool.mock.calls.map(([tool]) => tool.name).sort()).toEqual(['get_auth_status', 'list_auth_methods']);
+    expect(doc.registerTool.mock.calls.map(([tool]) => tool.name).sort()).toEqual([
+      'get_auth_status',
+      'list_auth_methods',
+      Form === SignInForm ? 'open_sign_up' : 'open_sign_in',
+    ]);
     const answer = await execute(doc, 'list_auth_methods', {});
     expect(answer?.isError).toBeUndefined();
     expect(answer?.content).toEqual([{ type: 'text', text: expect.any(String) }]);
@@ -444,7 +448,7 @@ describe.each(forms)('$name WebMCP', ({ Form, passwordTool, fetch }) => {
         });
       });
       expect(await execute(doc, passwordTool, credentials)).toEqual(
-        textAnswer('Signed in. The page is finishing the sign-in.'),
+        textAnswer('The user is signed in. Nothing else is needed; the page moves on by itself.'),
       );
 
       expect(fetch).toHaveBeenCalledTimes(2);
@@ -472,7 +476,7 @@ describe.each(forms)('$name WebMCP', ({ Form, passwordTool, fetch }) => {
     render(<Form {...formProps} />);
 
     expect(await execute(doc, 'complete_passwordless', { challenge_id: 'test-challenge', code: '123456' })).toEqual(
-      textAnswer('Signed in. The page is finishing the sign-in.'),
+      textAnswer('The user is signed in. Nothing else is needed; the page moves on by itself.'),
     );
     expect(hooks.finish).toHaveBeenCalledExactlyOnceWith('https://rp.example.com/after-code', '/dashboard');
     expect(hooks.navigate).not.toHaveBeenCalled();
@@ -522,6 +526,60 @@ describe.each(forms)('$name WebMCP', ({ Form, passwordTool, fetch }) => {
     fetch.mockRejectedValue(new Error('private diagnostic'));
     render(<Form {...formProps} />);
     expect(await execute(doc, passwordTool, credentials)).toEqual(errorAnswer('Something went wrong. Try again.'));
+  });
+});
+
+describe('the tool that opens the other form', () => {
+  const pairs = [
+    { tool: 'open_sign_up', Form: SignInForm, paths: { signUpPath: '/join' }, to: '/join', next: 'sign-up' },
+    { tool: 'open_sign_in', Form: SignUpForm, paths: { signInPath: '/enter' }, to: '/enter', next: 'sign-in' },
+  ] as const;
+
+  it.each(pairs)(
+    '$tool goes where the link of the form goes, and says what comes next',
+    async ({ tool, Form, paths, to, next }) => {
+      const doc = modelContext();
+      setContext(document, doc);
+      const previousUrl = window.location.href;
+      window.history.replaceState(null, '', '?app_id=app-fixture&invite_token=invite-fixture');
+      try {
+        render(<Form {...formProps} {...paths} />);
+        const state = screenProps?.state;
+        if (state?.kind !== 'credentials' || !state.footer) throw new Error('Expected the credentials screen with its link');
+        expect(registered(doc, tool).annotations.readOnlyHint).toBe(false);
+
+        expect(await execute(doc, tool, {})).toEqual(
+          textAnswer(`The ${next} form is opening. It has its own tools: read the page's tools again there.`),
+        );
+
+        expect(hooks.navigate).toHaveBeenCalledExactlyOnceWith({ to, search: state.footer.search });
+        const search = new URLSearchParams(state.footer.search);
+        expect(Object.fromEntries(search)).toEqual({ app_id: 'app-fixture', invite_token: 'invite-fixture' });
+      } finally {
+        window.history.replaceState(null, '', previousUrl);
+      }
+    },
+  );
+
+  it.each(pairs)('$tool does not leave while a sign-in is in progress', async ({ tool, Form, paths }) => {
+    const doc = modelContext();
+    setContext(document, doc);
+    render(<Form {...formProps} {...paths} />);
+    hooks.isPending.mockReturnValue(true);
+    expect(await execute(doc, tool, {})).toEqual(errorAnswer('A sign-in is already in progress.'));
+    expect(hooks.navigate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the app hides the link', { signUpPath: null }, {}],
+    ['the app takes no new users', {}, { registration_allowed: false }],
+  ])('open_sign_up is not registered when %s', (_, paths, closed) => {
+    appSettings = { ...settings('bot_friendly'), ...closed };
+    const doc = modelContext();
+    setContext(document, doc);
+    render(<SignInForm {...formProps} {...paths} />);
+    expect(registered(doc, 'sign_in_password')).toBeDefined();
+    expect(doc.registerTool.mock.calls.map(([tool]) => tool.name)).not.toContain('open_sign_up');
   });
 });
 
@@ -587,7 +645,7 @@ describe('sign-in WebMCP methods', () => {
     expect(hooks.core.passwordlessSignIn).not.toHaveBeenCalled();
 
     expect(await execute(doc, 'complete_passwordless', { challenge_id: 'test-challenge', code: '123456' })).toEqual(
-      textAnswer('Signed in. The page is finishing the sign-in.'),
+      textAnswer('The user is signed in. Nothing else is needed; the page moves on by itself.'),
     );
     expect(hooks.complete).toHaveBeenCalledWith(
       { challenge_id: 'test-challenge', challenge_type: 'otp', otp: '123456' },

@@ -53,8 +53,10 @@ export type SignInEnding =
  * is on another origin. Then comes the flow's own target, as the flow judged it. "Signed in" shows only once the
  * session has been read.
  *
- * While the provider asks for the sign-in itself, the page the user asked for goes before every other target, and the end
- * takes the place of the last sign-in screen in the history, so Back does not show that screen.
+ * While the provider asks for the sign-in itself, the page the user asked for goes before every other target.
+ *
+ * The end takes the place of the last screen in the history: that address can hold a used token, which the page would
+ * send again on Back. With a `hostedSession` the last screen stays.
  *
  * After an accepted invitation its address gets the joined tenant (`withJoinedTenant`), last: the server and the flow
  * judge the address without it.
@@ -139,7 +141,7 @@ export const useSignInEnding = () => {
       return;
     }
     // Only a mode positively known to be Simple gets tokens in the URL.
-    window.location.href = pkceEnabled === false ? await getUrlWithTokens(passflow, address, 'hash', handOff) : address;
+    window.location.replace(pkceEnabled === false ? await getUrlWithTokens(passflow, address, 'hash', handOff) : address);
   };
 
   const leaveFor = async (target: string, tenantId?: string) => {
@@ -208,13 +210,12 @@ export const useSignInEnding = () => {
       return;
     }
     const target = gate?.takeAskedPage() ?? (requested || appDefault);
-    const replaces = gate && { replace: true };
     if (!target || isSignInPage(target, latestSignInPath.current)) {
       setEnding('signed-in');
     } else if (inAppAddress && inAppPath(target) === inAppAddress.path) {
-      navigate({ to: inAppAddress.path, ...replaces });
+      navigate({ to: inAppAddress.path, replace: true });
     } else if (isSameOriginPath(target)) {
-      navigate({ to: target, ...replaces });
+      navigate({ to: target, replace: true });
     } else if (requested) {
       lastEnding.current = { target: requested, checked: true };
       await leaveFor(requested);

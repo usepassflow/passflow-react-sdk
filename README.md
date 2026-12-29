@@ -1483,6 +1483,8 @@ A form registers only the tools for methods the app has enabled:
 | `start_passwordless` | No | Email or phone code or link on | Sends a code or a sign-in link to `identifier`. The page does not navigate |
 | `complete_passwordless` | No | Email or phone code on | Finishes with `challenge_id` and `code` |
 | `start_social` | No | Any social provider on | Opens the `provider` sign-in; the user finishes on the provider's page |
+| `open_sign_up` | No | Sign-in form, with its **Sign Up** link | Opens the sign-up form, as the link does, with the same address parameters |
+| `open_sign_in` | No | Sign-up form | Opens the sign-in form, as the **Sign In** link does, with the same address parameters |
 | `sign_in_passkey` | No | Passkey on | Starts nothing. It tells the agent to ask the user to click the passkey button |
 
 An `identifier` is an email when it looks like one, a phone number when it starts with `+` (E.164), and a username otherwise. Each tool checks its own arguments before it sends anything, answers with a short text, and never throws.

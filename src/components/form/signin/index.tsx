@@ -453,6 +453,13 @@ const SignInFormScreen: FC<TSignIn> = ({
   // Whether the SSO entry shows: only for an app with an SSO connection.
   const showSsoEntry = hasEnterpriseConnections(appSettings);
 
+  const shown = ending === 'none' && emailCode.step.kind === 'none' && sso.step.kind === 'idle';
+  // Settings may still be loading: the link shows once they say sign-up is open.
+  const signUpLink =
+    appSettings && signUpPath !== null && !isSignUpClosed(appSettings)
+      ? { to: signUpPath, search: withoutRedirectErrors(searchSource.read()) }
+      : undefined;
+
   // An agent runs the same handlers as the screen. A passwordless start stays on this page, so the code can be
   // completed through the tools registered here. Disabled controls do not stop a tool, so each action checks first.
   useAuthAgentTools({
@@ -486,10 +493,16 @@ const SignInFormScreen: FC<TSignIn> = ({
         handleProvider(provider, AGENT_TOOL_OPTIONS);
         return { text: AGENT_TOOL_TEXT.social(provider) };
       },
+      openOtherForm:
+        signUpLink &&
+        (() => {
+          if (!shown || isLoading || !beginExplicit()) return SIGN_IN_IN_PROGRESS;
+          navigate(signUpLink);
+          return { text: AGENT_TOOL_TEXT.otherForm('sign-up') };
+        }),
     },
   });
 
-  const shown = ending === 'none' && emailCode.step.kind === 'none' && sso.step.kind === 'idle';
   useGooglePageOpen(google, shown, handleGoogleResult);
 
   // The application name set in the admin panel's Login Appearance.
@@ -624,17 +637,7 @@ const SignInFormScreen: FC<TSignIn> = ({
               }),
           },
         }),
-        // Settings may still be loading: the link shows once they say sign-up is open.
-        ...(appSettings &&
-          signUpPath !== null &&
-          !isSignUpClosed(appSettings) && {
-            footer: {
-              prompt: "Don't have an account?",
-              label: 'Sign Up',
-              to: signUpPath,
-              search: withoutRedirectErrors(searchSource.read()),
-            },
-          }),
+        ...(signUpLink && { footer: { prompt: "Don't have an account?", label: 'Sign Up', ...signUpLink } }),
         onPassword: (values) => {
           if (beginExplicit()) void handlePassword(values);
         },

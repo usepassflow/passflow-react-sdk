@@ -363,6 +363,12 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const shownError = startError ?? formError;
   useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
+  const signInLink = {
+    to: signInPath ?? routes.signin.path,
+    // On a page that judges the hosted session the link asks for the form: an older live session must not finish there.
+    search: judgesSession ? leaveSearch(searchSource.read()) : withoutRedirectErrors(searchSource.read()),
+  };
+
   // An agent runs the same handlers as the screen. A passwordless start stays on this page, so the code can be
   // completed through the tools registered here. Disabled controls do not stop a tool, so each action checks first.
   useAuthAgentTools({
@@ -399,11 +405,13 @@ const SignUpFormScreen: FC<TSignUp> = ({
         handleProvider(provider, AGENT_TOOL_OPTIONS);
         return { text: AGENT_TOOL_TEXT.social(provider) };
       },
+      openOtherForm: () => {
+        if (ending !== 'none' || emailCode.step.kind !== 'none' || isLoading || !beginExplicit()) return ACTION_IN_PROGRESS;
+        navigate(signInLink);
+        return { text: AGENT_TOOL_TEXT.otherForm('sign-in') };
+      },
     },
   });
-
-  // On a page that judges the hosted session the link asks for the form: an older live session must not finish there.
-  const signInLinkSearch = judgesSession ? leaveSearch(searchSource.read()) : withoutRedirectErrors(searchSource.read());
 
   // The application name set in the admin panel's Login Appearance.
   const appName = loginAppTheme?.application_name?.trim();
@@ -433,8 +441,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
           link: {
             prompt: 'Already have an account?',
             label: 'Sign In',
-            to: signInPath ?? routes.signin.path,
-            search: signInLinkSearch,
+            ...signInLink,
           },
         }}
       />
@@ -503,8 +510,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         footer: {
           prompt: 'Already have an account?',
           label: 'Sign In',
-          to: signInPath ?? routes.signin.path,
-          search: signInLinkSearch,
+          ...signInLink,
         },
         onPassword: (values) => {
           if (beginExplicit()) void handlePassword(values);

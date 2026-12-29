@@ -75,9 +75,9 @@ const InvitationJoinFlow: FC<TInvitationJoinFlow> = ({
     if (invitationTokenData && !hasAuthenticatedSession && !isSessionUnknown) {
       // The form by name: the session this page was loaded with may have ended, and would lead back here.
       const search = withoutRedirectErrors(searchSource.read());
-      navigate({ to: signInPath, search: judgesSession ? withPromptLogin(search) : search, ...(gate && { replace: true }) });
+      navigate({ to: signInPath, search: judgesSession ? withPromptLogin(search) : search, replace: true });
     }
-  }, [hasAuthenticatedSession, isSessionUnknown, invitationTokenData, judgesSession, navigate, searchSource, signInPath, gate]);
+  }, [hasAuthenticatedSession, isSessionUnknown, invitationTokenData, judgesSession, navigate, searchSource, signInPath]);
 
   if (!invitationTokenData) {
     console.error('[passflow] invitation token could not be parsed');
