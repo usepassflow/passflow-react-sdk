@@ -2,7 +2,9 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.71.0] - 2026-12-29
+
+Needs the same `@passflow/core` and server as 0.70.3.
 
 ### Added
 
@@ -14,7 +16,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ### Fixed
 
-- **Back after a finished sign-in, sign-up, password reset or invitation no longer opens the used link again.** The page where the flow ends takes the place of the flow's last screen in the history. Before, Back opened the address with the used token, and the page sent it again. The move from an invitation link to the sign-in form takes the place of the link too, so Back from the form leaves the flow.
+- **Back after a finished sign-in, sign-up, password reset or invitation no longer opens the used link again.** The page where the flow ends takes the place of the flow's last screen in the history. Before, Back opened the address with the used token, and the page sent it again. The move from an invitation link to the sign-in form takes the place of the link too, so Back from the form leaves the flow. With a hosted session the last screen stays in the history.
 
 ## [0.70.3] - 2026-12-29
 
