@@ -2,11 +2,13 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [Unreleased]
+## [0.71.4] - 2026-12-29
+
+Needs the same `@passflow/core` as 0.71.3. The text shows when the server refuses the reset for such an app.
 
 ### Fixed
 
-- Resetting a password in an app that does not use passwords now says so, on the forgot-password screen and on the new-password screen, which no longer asks for a new link.
+- **Resetting a password in an app that does not use passwords says so.** This is on the forgot-password screen and on the new-password screen, which no longer asks for a new link.
 
 ## [0.71.3] - 2026-12-29
 
