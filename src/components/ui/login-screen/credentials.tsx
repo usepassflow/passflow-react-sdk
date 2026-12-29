@@ -549,14 +549,16 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
 
         {showStandalonePasskey ? (
           <>
-            {formAlert}
+            {state.error ? <LoginActionStack width={state.actionWidth}>{formAlert}</LoginActionStack> : null}
             {passkeyAction ? <LoginActionStack width={state.actionWidth}>{passkeyAction}</LoginActionStack> : null}
           </>
         ) : null}
 
         {hasCredentialActions ? footer : null}
 
-        {!showCredentialFields && !showStandalonePasskey ? formAlert : null}
+        {!showCredentialFields && !showStandalonePasskey && state.error ? (
+          <LoginActionStack>{formAlert}</LoginActionStack>
+        ) : null}
 
         {providersBox || connectionButtons ? (
           <div className='passflow-form-providers'>
