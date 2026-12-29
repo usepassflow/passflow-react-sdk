@@ -24,12 +24,19 @@ export const forgetUsedInvitation = (replaces: boolean): Promise<void> | undefin
   }
   return new Promise((resolve) => {
     const onBack = (event: PopStateEvent) => {
+      clearTimeout(limit);
       // The routers do not hear of it: the last screen stays until the page leaves.
       event.stopImmediatePropagation();
       dropToken();
       if (replaces) window.history.pushState(window.history.state, '', window.location.href);
       resolve();
     };
+    // The sign-in succeeded, so the page leaves also when the browser does not go back.
+    const limit = setTimeout(() => {
+      window.removeEventListener('popstate', onBack, true);
+      dropToken();
+      resolve();
+    }, 1000);
     window.addEventListener('popstate', onBack, { capture: true, once: true });
     window.history.go(-behind);
   });
