@@ -7,16 +7,7 @@ import {
   navigateThrough,
 } from '@/components/flow/passflow/flow-router';
 import type { NavigateFunction, NavigationContextType } from '@/context';
-import {
-  forgetReturnPath,
-  forgetSignOut,
-  goToHostedSignIn,
-  hasSignedOutHere,
-  openHostedPage,
-  rememberReturnPath,
-  rememberSignOut,
-  takeReturnPath,
-} from '@/utils/hosted-sign-in';
+import { forgetReturnPath, goToHostedSignIn, openHostedPage, rememberReturnPath, takeReturnPath } from '@/utils/hosted-sign-in';
 import { hasStoredHostedStart } from '@/utils/second-factor';
 import { readParentChallengeIdFromURL } from '@/utils/url-params';
 import { isStep } from './gate-decision';
@@ -82,8 +73,6 @@ type SignInGateOptions = {
   arrival: { history: FlowHistory; address: FlowLocation | null; href: string };
   /** This page loaded as the return of a sign-in this tab started, or with tokens. */
   landed: boolean;
-  /** The app gave a platform of its own: nothing here sees whether a sign-out leaves for the server. */
-  hasOwnPlatform: boolean;
   redirectUrl?: string;
   relyingPartyId?: string;
 };
@@ -133,7 +122,6 @@ export const useSignInGate = ({
   passflow,
   arrival,
   landed,
-  hasOwnPlatform,
   redirectUrl,
   relyingPartyId,
 }: SignInGateOptions): SignInGateState | undefined => {
@@ -154,7 +142,6 @@ export const useSignInGate = ({
     const subscriber: PassflowSubscriber = {
       onAuthChange: (eventType, payload) => {
         if (eventType === PassflowEvent.SignIn) {
-          forgetSignOut(passflow.appId);
           const isHere = (payload as PassflowEventPayload[PassflowEvent.SignIn] | undefined)?.origin !== 'other-tab';
           memory.current = {
             signedInAt: isHere ? history.read() : null,
@@ -169,11 +156,6 @@ export const useSignInGate = ({
             eventType === PassflowEvent.SignOut ||
             (payload as PassflowEventPayload[PassflowEvent.SessionExpired] | undefined)?.reason === 'identity_changed';
           if (isOver) forgetReturnPath();
-          const isOwnSignOut =
-            eventType === PassflowEvent.SignOut &&
-            (payload as PassflowEventPayload[PassflowEvent.SignOut] | undefined)?.origin === 'this-tab';
-          // The platform forgets it when core then leaves for the server's own sign-out.
-          if (isOwnSignOut && !hasOwnPlatform) rememberSignOut(passflow.appId);
           memory.current = {
             signedInAt: null,
             asksAgain: false,
@@ -199,7 +181,7 @@ export const useSignInGate = ({
       passflow.unsubscribe(subscriber);
       window.removeEventListener('click', onClick, true);
     };
-  }, [isOn, passflow, history, hasOwnPlatform]);
+  }, [isOn, passflow, history]);
 
   /** Remembers the page the app left for the sign-in. Set below: it needs the current screens. */
   const rememberLeft = useRef<(from: string) => void>(() => undefined);
@@ -244,17 +226,19 @@ export const useSignInGate = ({
     const isInApp = target.origin === origin && !(screen && isStep(screen, target.searchParams));
     const home = isInApp ? target.pathname + target.search + target.hash : '/';
     const homeAddress = target.href;
-    const start = async (flow: HostedPageFlow, asksAgain = memory.current.asksAgain) => {
-      // A new start would drop a request that is open already: the hosted page gets that one.
-      const isRequestOpen = readParentChallengeIdFromURL() !== undefined;
+    const start = async (flow: HostedPageFlow) => {
+      const isOnScreen = matchAddress(history.read().pathname, screens) !== null;
+      // A new start would drop a request that is open already: the hosted page gets that one. An ordinary page of the app
+      // has none, whatever its query says.
+      const isRequestOpen = isOnScreen && readParentChallengeIdFromURL() !== undefined;
       if (isRequestOpen || (flow !== 'signIn' && flow !== 'signUp')) return openHostedPage(passflow, flow, homeAddress);
       const options = {
         redirectUrl: homeAddress,
         ...(flow === 'signUp' && { prompt: 'create' as const }),
-        // Without it the hosted page would finish with the session the user wants to leave.
-        ...(asksAgain && { maxAge: 0 }),
+        // The user is asked for the credentials again.
+        ...(memory.current.asksAgain && { maxAge: 0 }),
       };
-      return goToHostedSignIn(passflow, options, matchAddress(history.read().pathname, screens) !== null);
+      return goToHostedSignIn(passflow, options, isOnScreen);
     };
     // An error on any other page is the app's own.
     const cameBack = landed || (searched.has('error') && address?.pathname === home.replace(/[?#].*$/, ''));
@@ -281,12 +265,12 @@ export const useSignInGate = ({
       history,
       navigate,
       isRequired,
-      start: (flow) => start(flow),
+      start,
       askServer: async (flow) => {
         hasStarted.current = true;
         isAskingServer.current = true;
         try {
-          await start(flow, memory.current.asksAgain || hasSignedOutHere(passflow.appId));
+          await start(flow);
         } catch {
           isAskingServer.current = false;
           render();

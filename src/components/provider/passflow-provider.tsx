@@ -15,6 +15,8 @@ import {
   registerFetchMiddleware,
 } from '@passflow/core';
 import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { SessionLoadingView } from '@/components/form/hosted-session';
+import { bringsLink } from '@/components/provider/gate-decision';
 import { HostedSignIn } from '@/components/provider/hosted-sign-in';
 import { resolveScreens } from '@/components/provider/resolve-screens';
 import type { PassflowScreens } from '@/components/provider/screens';
@@ -53,6 +55,7 @@ import {
 } from '@/context';
 import { antiBotHostFor } from '@/hooks/anti-bot-host';
 import { useAntiBotFor } from '@/hooks/use-anti-bot';
+import { useAuth } from '@/hooks/use-auth';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { usePageTheme } from '@/hooks/use-page-theme';
@@ -61,7 +64,7 @@ import { isDevicePagePath } from '@/utils/device-page';
 import { submitFormPost } from '@/utils/form-post';
 import { startScopes } from '@/utils/hand-off';
 import { leaveSearch } from '@/utils/hosted-entry';
-import { createWebPlatform, startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
+import { createWebPlatform, forgetSignOut, rememberSignOut, startHostedSignIn, takeReturnPath } from '@/utils/hosted-sign-in';
 import { isSignInPage } from '@/utils/is-sign-in-page';
 import {
   adoptServerLastSignInMethod,
@@ -103,8 +106,19 @@ const StepUpFailed: FC<{ message: string; testId: string }> = ({ message, testId
 );
 
 /** The sign-in request is over: the one button leads back to the app, or to a sign-in without the request. */
-const RequestOver: FC<{ refusedId: RefusedParentId; meta?: ParentChallengeMeta }> = ({ refusedId, meta }) => {
+const RequestOver: FC<{ refusedId: RefusedParentId; meta?: ParentChallengeMeta; home?: string; isHomeKnown: boolean }> = ({
+  refusedId,
+  meta,
+  home,
+  isHomeKnown,
+}) => {
+  const chrome = useLoginChrome();
   const [isLeaving, setIsLeaving] = useState(false);
+  // The browser's Back after a sign-in opens its form again: the signed-in user goes on to the app.
+  const appHome = useAuth().isSignedIn && refusedId === 'error.auth.flow.parent.completed' ? home : undefined;
+  useEffect(() => {
+    if (appHome && isHomeKnown) window.location.replace(appHome);
+  }, [appHome, isHomeKnown]);
   const canReturn = Boolean(meta?.redirect_uri && isSafeTarget(meta.redirect_uri));
   // The browser's Back can restore this page as it was left: the button must work again.
   useEffect(() => {
@@ -123,9 +137,10 @@ const RequestOver: FC<{ refusedId: RefusedParentId; meta?: ParentChallengeMeta }
     setIsLeaving(true);
     window.location.assign(urlWithoutParentChallenge(window.location.href));
   };
+  if (appHome) return <SessionLoadingView />;
   return (
     <LoginScreen
-      chrome={{ ...useLoginChrome(), title: 'Sign-in not completed' }}
+      chrome={{ ...chrome, title: 'Sign-in not completed' }}
       state={{
         kind: 'status',
         tone: 'error',
@@ -191,7 +206,8 @@ type PassflowProviderProps = PassflowConfig & {
   /**
    * Who shows each flow: a screen in the app, Passflow's hosted page, or nobody. A flow that is not listed is where the
    * app's settings on the server have it, else on the hosted page, which needs an app that delivers its tokens in the
-   * page and has no client secret. `passflowScreens` is all of our screens. The provider serves the addresses of the flows also with `signInRequired={false}`, but only
+   * page and has no client secret. With `signInRequired={false}` a list is the whole list: the server's setting is read only for
+   * an empty one, and on a page that opens with a link or a sign-in request. `passflowScreens` is all of our screens. The provider serves the addresses of the flows also with `signInRequired={false}`, but only
    * when a list is given. The next steps of a sign-in, such as a second factor, stay where it started.
    *
    * Not for the Next.js App Router, which does not follow the provider's moves between pages: give `PassflowFlow` a route
@@ -1015,6 +1031,8 @@ type SessionEventPayload = { tokens?: unknown; origin?: string; source?: string 
  * forgets it), and written once that attempt ends in a session on this page: a first sign-in, a sign-up, or a second
  * factor completed after it. A failed first-factor attempt or a sign-out forgets it, so a later unrelated sign-in
  * writes nothing. Landings are recorded by the landing handler, and answers under an OIDC parent by the interceptor.
+ *
+ * It also remembers a sign-out of this tab until the next finished sign-in.
  */
 const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current: string | undefined }): void => {
   // The method and the app it was noted for: a method noted for another app is not written.
@@ -1035,6 +1053,9 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current:
             return;
           case PassflowEvent.SignOut:
             methodRef.current = null;
+            // The hosted login page starts no sign-in of its own.
+            if (!passflow.hostedSession && (payload as SessionEventPayload)?.origin === 'this-tab')
+              rememberSignOut(passflow.appId);
             return;
           case PassflowEvent.Error:
             if (FIRST_FACTOR_OPERATIONS.has((payload as ErrorPayload | undefined)?.operation)) methodRef.current = null;
@@ -1044,6 +1065,7 @@ const useLastSignInRecorder = (passflow: Passflow, appIdRef: { readonly current:
           case PassflowEvent.TwoFactorVerified: {
             const noted = methodRef.current;
             const event = payload as SessionEventPayload;
+            if (eventCarriesSession(event?.tokens)) forgetSignOut(passflow.appId);
             if (!noted || event?.origin === 'other-tab') return;
             if (event?.source === 'oidc-landing' || event?.source === 'federated-landing') return;
             if (!eventCarriesSession(event?.tokens)) return;
@@ -1420,7 +1442,6 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     hostedSession: config.hostedSession,
     federatedSignInMode: config.federatedSignInMode ?? (googleNative === false ? 'redirect' : undefined),
   }));
-  const [hasOwnPlatform] = useState(config.platform !== undefined);
   const isHosted = fixedConfig.hostedSession === true;
 
   // Read before core is constructed: core adopts `#tfa_token=` and strips it.
@@ -1527,7 +1548,13 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // The hosted login page is the sign-in itself.
   const isGateOn = !isHosted && (signInRequired || screens !== undefined);
   const isBff = fixedConfig.tokenExchange?.enabled === true;
-  const server = useServerScreens(isGateOn, passflow, state.appId, state.isDiscoveringAppId === true, isBff);
+  // With public pages, a list in code is the whole list. A page that opened with a link or a request takes the server's too.
+  const readsServer =
+    isGateOn &&
+    (signInRequired ||
+      !Object.values(screens ?? {}).some(Boolean) ||
+      (arrival.address !== null && bringsLink(arrival.address.search, new URL(arrival.href).hash)));
+  const server = useServerScreens(readsServer, passflow, state.appId, state.isDiscoveringAppId === true, isBff);
   const resolvedScreens = resolveScreens(screens, pathPrefix, server.screens, server.screens && window.location.origin);
   const gate = useSignInGate({
     isOn: isGateOn,
@@ -1536,7 +1563,6 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     passflow,
     arrival,
     landed: mayLand,
-    hasOwnPlatform,
     redirectUrl,
     relyingPartyId,
   });
@@ -1778,7 +1804,14 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
                 ) : (exchangeState === 'unsatisfiable' || exchangeState === 'rate_limited') && stepUpFailure ? (
                   page(<StepUpFailed message={stepUpFailure} testId={`exchange-${exchangeState.replace('_', '-')}`} />)
                 ) : exchangeState === 'request_over' && refusedId ? (
-                  page(<RequestOver refusedId={refusedId} meta={parentMeta} />)
+                  page(
+                    <RequestOver
+                      refusedId={refusedId}
+                      meta={parentMeta}
+                      home={server.isLate ? undefined : gate?.home}
+                      isHomeKnown={server.isKnown}
+                    />,
+                  )
                 ) : showContinuing ? (
                   page(<ContinuingStatus appName={parentMeta?.app_name} antiBot={continuingAntiBot} />)
                 ) : gate ? (

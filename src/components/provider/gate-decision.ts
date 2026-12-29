@@ -92,6 +92,15 @@ const bringsWork = (search: string): boolean => {
   return parentChallengeIdOf(search) !== undefined || ['challenge_id', 'invite_token', 'error'].some((name) => query.has(name));
 };
 
+/** The address, or a hash route in it, has what an emailed link or a sign-in request brings. */
+export const bringsLink = (search: string, hash: string): boolean => {
+  const address = `${search}&${hash.replace(/^[^?&]*[?&]?/, '')}`;
+  const query = new URLSearchParams(unescapeAmpersands(address));
+  return (
+    parentChallengeIdOf(address) !== undefined || ['token', 'invite_token', 'challenge_id'].some((name) => query.has(name))
+  );
+};
+
 export const decideGate = (input: GateInput): GateDecision => {
   const { location, home, screens } = input;
   const { pathname, search } = location;
@@ -123,7 +132,7 @@ export const decideGate = (input: GateInput): GateDecision => {
   // whoever is signed in to this app.
   const isAskedByServer =
     parentChallengeIdOf(search) !== undefined && (isServerForm('signIn', screens) || isServerForm('signUp', screens));
-  if (answer === 'flow' && (isAskedByServer || (match.screen === 'signin' && isEmailedLink(search)))) return answer;
+  if (isAskedByServer || (answer === 'flow' && match.screen === 'signin' && isEmailedLink(search))) return answer;
   // The app may show a form on its home page: there is no other page to move to.
   const isHome = pathname === pathOf(home);
   if (input.signedInHere && answer === 'flow' && !isHome) return 'flow';

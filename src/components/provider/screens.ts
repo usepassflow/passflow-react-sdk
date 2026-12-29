@@ -33,7 +33,8 @@ export type PassflowScreen = { component: ScreenComponent; route?: `/${string}` 
 /**
  * For each flow, who shows it: a screen in the app, Passflow's hosted page (`'redirect'`), or nobody (`'disabled'`: no
  * address and no link in our screens). A flow that is not listed is where the app's settings on the server have it, and
- * on the hosted page when they do not say. The server decides what the hosted page offers. With `signIn` in the app, list `signUp`, `forgotPassword`, `resetPassword` and `invitation` too: the hosted
+ * on the hosted page when they do not say. With `signInRequired={false}` a list is the whole list, see the provider's
+ * `screens`. The server decides what the hosted page offers. With `signIn` in the app, list `signUp`, `forgotPassword`, `resetPassword` and `invitation` too: the hosted
  * page signs the user in there, and the app would ask for the password again. `pushApproval` has no hosted page: when
  * neither the list nor the server has it, the app does not serve it.
  */

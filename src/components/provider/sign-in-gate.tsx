@@ -1,6 +1,7 @@
 import { type FC, type PropsWithChildren, useRef, useSyncExternalStore } from 'react';
 import { ScreensFlow } from '@/components/flow/passflow';
 import { announceUrlChange } from '@/components/flow/passflow/flow-router';
+import { SessionLoadingView } from '@/components/form/hosted-session';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { WindowCover } from '@/components/ui/window-cover';
 import { useAuth } from '@/hooks/use-auth';
@@ -10,7 +11,7 @@ import { usePassflow } from '@/hooks/use-passflow';
 import { forgetReturnPath, rememberReturnPath } from '@/utils/hosted-sign-in';
 import { recoveryCodesShown } from '@/utils/recovery-codes-shown';
 import { parentChallengeIdOf } from '@/utils/url-params';
-import { decideGate, type GateDecision } from './gate-decision';
+import { bringsLink, decideGate, type GateDecision } from './gate-decision';
 import { HostedSignIn } from './hosted-sign-in';
 import { flowOf, hashRouteTarget, matchAddress, type ResolvedScreens } from './resolve-screens';
 import { errorsOf, type SignInGateState } from './use-sign-in-gate';
@@ -35,8 +36,8 @@ type SignInGateProps = PropsWithChildren<{
 }>;
 
 /**
- * The app, a screen, or the way to a hosted page. While a sign-in is required it renders nothing until it knows which.
- * When it is not, every address that is not a screen's is the app at once, also on the server.
+ * The app, a screen, or the way to a hosted page. It shows a loading screen until the server has said where the screens
+ * are. When no sign-in is required, every address that is not a screen's is the app at once, also on the server.
  */
 export const SignInGate: FC<SignInGateProps> = ({
   gate,
@@ -73,10 +74,13 @@ export const SignInGate: FC<SignInGateProps> = ({
   // later session.
   const isSignedIn =
     auth.isSignedIn || ((!memory.current.hasEnded || recoveryCodesShown.current) && passflow.isAuthenticated());
+  // The address may be that of a screen which only the server names. The app must not move away from it before.
+  const mayBeScreen = hydrated && location !== null && !areScreensKnown && bringsLink(location.search, window.location.hash);
+  const isPageOfApp = isAppAddress && !mayBeScreen;
   let decision: GateDecision | undefined;
-  if (!gate.isRequired && isAppAddress && !isEnding) decision = 'app';
-  // A signed-in user's page of the app does not wait for the server's screens.
-  else if (isKnown && landingSettled && !hashTarget && (areScreensKnown || (isSignedIn && isAppAddress))) {
+  if (!gate.isRequired && isPageOfApp && !isEnding) decision = 'app';
+  // Any other page of the app does not wait for the server's screens when the user is signed in.
+  else if (isKnown && landingSettled && !hashTarget && (areScreensKnown || (isSignedIn && isPageOfApp))) {
     decision = decideGate({
       isSignedIn,
       location,
@@ -104,7 +108,9 @@ export const SignInGate: FC<SignInGateProps> = ({
   const isInvited = new URLSearchParams(location?.search).has('invite_token');
   const isHostedForm = hostedFlow === 'signIn' || hostedFlow === 'signUp';
   // An open request goes along at once, as a link does.
-  const isLink = hostedFlow !== undefined && (!isHostedForm || parentChallengeIdOf(location?.search ?? '') !== undefined);
+  const isLink =
+    hostedFlow !== undefined &&
+    (!isHostedForm || (typeof decision === 'object' && parentChallengeIdOf(location?.search ?? '') !== undefined));
   // The app shows this form itself, and the server is asked first.
   const asksServer = hostedFlow !== undefined && flows[hostedFlow].kind === 'screen';
   const { hasEnded, hasClicked } = memory.current;
@@ -219,6 +225,13 @@ export const SignInGate: FC<SignInGateProps> = ({
     return (
       <WindowCover>
         <HostedSignIn key='late' start={async () => window.location.reload()} initial='failed' />
+      </WindowCover>
+    );
+  }
+  if (isKnown && !areScreensKnown && !decision) {
+    return (
+      <WindowCover>
+        <SessionLoadingView />
       </WindowCover>
     );
   }

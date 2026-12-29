@@ -1,4 +1,11 @@
-import { type AuthRedirectOptions, type Passflow, type PlatformAdapter, WebAdapter } from '@passflow/core';
+import {
+  type AuthRedirectOptions,
+  type LogOutOptions,
+  type LogOutResult,
+  type Passflow,
+  type PlatformAdapter,
+  WebAdapter,
+} from '@passflow/core';
 import { setupErrorMessageFrom } from './auth-error';
 import { fullRedirectUrl } from './redirect-url';
 import { openRequest } from './server-screens';
@@ -7,7 +14,7 @@ import { unescapeAmpersands } from './url-params';
 const returnPathKey = 'passflow_return_to';
 const signedOutKey = (appId = '') => `passflow_signed_out_${appId}`;
 
-/** The user signed out of the app in this tab and a session the app shares with others may live on: the next sign-in asks for it. */
+/** After a sign-out the next sign-in in this tab asks for the credentials again. */
 export const rememberSignOut = (appId?: string): void => {
   try {
     sessionStorage.setItem(signedOutKey(appId), '1');
@@ -20,7 +27,7 @@ export const forgetSignOut = (appId?: string): void => {
   } catch {}
 };
 
-export const hasSignedOutHere = (appId?: string): boolean => {
+const hasSignedOutHere = (appId?: string): boolean => {
   try {
     return sessionStorage.getItem(signedOutKey(appId)) !== null;
   } catch {
@@ -38,14 +45,26 @@ const logSetupError = (error: unknown): void => {
 /** The page that leaves now only sends on, so the browser's Back must not stop at it. */
 let isPassedThrough = false;
 
+/** Core has sent the browser to another page. */
+let hasLeft = false;
+
+/**
+ * Signs the user out. When core then leaves the page, this settles only once the browser shows the page again.
+ * `onEnded` runs in both cases as soon as core is done.
+ */
+export const signOut = async (passflow: Passflow, options?: LogOutOptions, onEnded?: () => void): Promise<LogOutResult> => {
+  hasLeft = false;
+  const result = await passflow.logOut(options).finally(onEnded);
+  if (hasLeft) await new Promise((resolve) => window.addEventListener('pageshow', resolve, { once: true }));
+  return result;
+};
+
 /** Core's browser platform, which can also leave a page without keeping it in the history. */
 export const createWebPlatform = (): PlatformAdapter => {
   const platform = new WebAdapter();
   const navigateTo = platform.navigateTo.bind(platform);
   platform.navigateTo = (url) => {
-    // Core leaves for it after `SignOut`, and it ends the shared session too.
-    const { pathname, searchParams } = new URL(url, window.location.href);
-    if (pathname.endsWith('/oidc/end_session')) forgetSignOut(searchParams.get('client_id') ?? undefined);
+    hasLeft = true;
     if (isPassedThrough) window.location.replace(url);
     else navigateTo(url);
   };
@@ -55,8 +74,9 @@ export const createWebPlatform = (): PlatformAdapter => {
 /** Goes to the hosted sign-in. The remembered page stays as it is. */
 export const goToHostedSignIn = (passflow: Passflow, options?: AuthRedirectOptions, passesThrough = false): Promise<void> => {
   isPassedThrough = passesThrough;
+  const asksAgain = options?.maxAge === undefined && hasSignedOutHere(passflow.appId);
   return passflow
-    .authRedirect(options)
+    .authRedirect(asksAgain ? { ...options, maxAge: 0 } : options)
     .catch((error: unknown) => {
       logSetupError(error);
       throw error;
