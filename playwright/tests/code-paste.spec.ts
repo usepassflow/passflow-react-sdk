@@ -2,6 +2,7 @@ import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { jwt } from './email-verification.helpers';
 import { corsHeaders } from './enrollment-contract.helpers';
+import { endpoint, failure, land, ok, paths, runtime } from './enrollment-runtime.helpers';
 import { expectSignedIn } from './hosted-page.helpers';
 import {
   answerTypedCodes,
@@ -163,27 +164,33 @@ for (const [story, factor] of [
 
 // Runtime screens in the demo app, with the API mocked.
 
+/** The emailed code card of a started sign-in, and the bodies it sends. Only `OTP` signs the user in. */
+const openEmailedCode = async (page: Page) => {
+  const completes = await answerTypedCodes(page, tokens());
+  await setupPasswordless(page, { pkce: false, magic: false });
+  await page.route('**/app/settings', (route) =>
+    route.fulfill({
+      json: {
+        ...appSettings,
+        active: true,
+        force_passwordless_login: false,
+        defaults: { redirect: successUrl },
+        auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'otp', transport: 'email' } }],
+      },
+    }),
+  );
+  await page.route('**/auth/passwordless/start', (route) =>
+    route.fulfill({ json: { challenge_id: 'row-1', expires_at: expiresAt } }),
+  );
+  await page.goto(`${appOrigin}/hosted/signin?appid=app-the-user-started-on`);
+  await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
+  await page.getByRole('button', { name: 'Sign In with email code', exact: true }).click();
+  return completes;
+};
+
 for (const [what, text] of pastes(OTP)) {
   test(`emailed code card: ${what} signs the user in with that code, once`, async ({ page }) => {
-    const completes = await answerTypedCodes(page, tokens());
-    await setupPasswordless(page, { pkce: false, magic: false });
-    await page.route('**/app/settings', (route) =>
-      route.fulfill({
-        json: {
-          ...appSettings,
-          active: true,
-          force_passwordless_login: false,
-          defaults: { redirect: successUrl },
-          auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'otp', transport: 'email' } }],
-        },
-      }),
-    );
-    await page.route('**/auth/passwordless/start', (route) =>
-      route.fulfill({ json: { challenge_id: 'row-1', expires_at: expiresAt } }),
-    );
-    await page.goto(`${appOrigin}/hosted/signin?appid=app-the-user-started-on`);
-    await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
-    await page.getByRole('button', { name: 'Sign In with email code', exact: true }).click();
+    const completes = await openEmailedCode(page);
     const field = page.getByRole('textbox', { name: 'Verification code', exact: true });
 
     await paste(page, field, text);
@@ -265,3 +272,144 @@ for (const [what, text] of pastes('123456')) {
     expect(verified).toEqual(['123456']);
   });
 }
+
+// Regression: after a refused code the last box stays selected, and a new code pasted there replaced only that digit.
+const wrongCode = '123450';
+
+/** Each screen with a wrong code in its boxes and the refusal shown. */
+const refusedCodes = {
+  'two-factor code': async (page: Page) => {
+    const flow = await runtime(page, 'verify');
+    await endpoint(page, paths.verify, () =>
+      sent().at(-1) === OTP ? ok(tokens()) : failure('error.api.request.2fa_code.invalid', 401),
+    );
+    const sent = () => flow.posts.filter((post) => post.path === paths.verify).map((post) => post.body.code);
+    await land(page, 'verify');
+    return { field: page.getByRole('textbox', { name: 'Verification code' }), sent };
+  },
+  'emailed code': async (page: Page) => {
+    const completes = await openEmailedCode(page);
+    return {
+      field: page.getByRole('textbox', { name: 'Verification code', exact: true }),
+      sent: () => completes.map((body) => body.otp),
+    };
+  },
+};
+
+for (const [name, open] of Object.entries(refusedCodes)) {
+  const refused = async (page: Page) => {
+    const screen = await open(page);
+    await paste(page, screen.field, wrongCode);
+    await expect(page.getByRole('alert')).toContainText('Wrong code.');
+    await expect(screen.field).toBeFocused();
+    await expect(screen.field).toHaveValue(wrongCode);
+    return screen;
+  };
+
+  for (const selectsAll of [false, true]) {
+    test(`${name}: a new code pasted after a refused one${selectsAll ? ', with all selected,' : ''} replaces it whole`, async ({
+      page,
+    }) => {
+      const { field, sent } = await refused(page);
+
+      if (selectsAll) await field.press('ControlOrMeta+A');
+      await paste(page, field, OTP);
+
+      await expect.poll(sent).toEqual([wrongCode, OTP]);
+      await expect(field).toHaveCount(0);
+      expect(sent()).toEqual([wrongCode, OTP]);
+    });
+  }
+
+  for (const [box, position] of [
+    ['first', 0],
+    ['last', 5],
+  ] as const) {
+    test(`${name}: a new code pasted after a click on the ${box} box replaces the refused one whole`, async ({ page }) => {
+      const { field, sent } = await refused(page);
+      const target = await page.locator('.passflow-field-otp').nth(position).boundingBox();
+      if (!target) throw new Error('expected the boxes to be drawn');
+
+      // A real click: the field lies over the drawn boxes.
+      await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
+      await paste(page, field, OTP);
+
+      await expect.poll(sent).toEqual([wrongCode, OTP]);
+      await expect(field).toHaveCount(0);
+      expect(sent()).toEqual([wrongCode, OTP]);
+    });
+  }
+
+  test(`${name}: the refused code pasted again stays as it is and is not sent again`, async ({ page }) => {
+    const { field, sent } = await refused(page);
+
+    await paste(page, field, wrongCode);
+    await settle(page);
+
+    await expect(field).toHaveValue(wrongCode);
+    expect(sent()).toEqual([wrongCode]);
+  });
+}
+
+/** The code boxes alone, with the text between `start` and `end` selected. */
+const openBoxes = async (page: Page, story: 'filled' | 'alphanumeric', start: number, end = start) => {
+  await openScreen(page, `components-fieldotp--${story}`);
+  const field = page.getByRole('textbox', { name: 'Verification code' });
+  await field.focus();
+  await field.evaluate((input: HTMLInputElement, range) => input.setSelectionRange(range[0], range[1]), [start, end] as const);
+  await settle(page);
+  return field;
+};
+
+for (const [where, start, end] of [
+  ['the cursor at the start', 0, 0],
+  ['the cursor in the middle', 3, 3],
+  ['two digits selected', 1, 3],
+  ['the last digit selected', 5, 6],
+] as const) {
+  for (const [what, text] of pastes(OTP)) {
+    test(`code boxes with ${where}: ${what} replaces the whole field`, async ({ page }) => {
+      const field = await openBoxes(page, 'filled', start, end);
+
+      await paste(page, field, text);
+
+      await expect(field).toHaveValue(OTP);
+    });
+  }
+}
+
+test('code boxes for letters and digits: a pasted full code replaces a part already typed', async ({ page }) => {
+  const field = await openBoxes(page, 'alphanumeric', 1);
+
+  await paste(page, field, 'WDJ-9HT');
+
+  await expect(field).toHaveValue('WDJ9HT');
+});
+
+test('code boxes: a shorter paste changes only what is selected', async ({ page }) => {
+  const field = await openBoxes(page, 'filled', 1, 3);
+
+  await paste(page, field, '99');
+
+  await expect(field).toHaveValue('199456');
+});
+
+test('code boxes: a pasted word as long as the code leaves the digits and the selection', async ({ page }) => {
+  const field = await openBoxes(page, 'filled', 1, 3);
+
+  await paste(page, field, 'abcdef');
+  await settle(page);
+
+  await expect(field).toHaveValue('123456');
+  expect(await field.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([1, 3]);
+});
+
+test('code boxes: typing and autofill work as before in a full field', async ({ page }) => {
+  const field = await openBoxes(page, 'filled', 5, 6);
+
+  await field.press('9');
+  await expect(field).toHaveValue('123459');
+  // Autofill sets the value and sends an input event, with no paste.
+  await field.fill(OTP);
+  await expect(field).toHaveValue(OTP);
+});

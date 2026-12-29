@@ -157,18 +157,22 @@ const REASONS: Readonly<Record<string, string>> = {
   unknown_command: 'The server does not know this change, so it did not run.',
   notices_failed: 'Too few people could be told, so it did not run.',
   veto_unreachable: 'Too few people could still veto it, so it did not run.',
+  approver_gone: 'Someone who approved it was blocked or removed, so it did not run.',
 };
 
 /** Why a finished request did not run, or an empty string when the server gave no reason it has words for. */
 export const bankLockReasonLabel = (reason: string): string => REASONS[reason] ?? '';
 
 /**
- * The Result row of a request that ran or failed: the made change, the reason in words, or the server's own status
- * and error id.
+ * The Result row of a request that ran or failed: the made change, the reason in words, the server's own status
+ * and error id, or, with none of them, that the reason is not known: a change that failed may be partly done.
  */
 export const bankLockResultLabel = (state: BankLockState, result: BankLockResult): string => {
   if (state === 'executed') return bankLockRequestWords.executed;
-  return bankLockReasonLabel(result.reason) || `Refused (${result.status}${result.error ? `, ${result.error}` : ''})`;
+  const reason = bankLockReasonLabel(result.reason);
+  if (reason) return reason;
+  if (result.status === 0) return 'The change failed for a reason this page does not know.';
+  return `Refused (${result.status}${result.error ? `, ${result.error}` : ''})`;
 };
 
 const ACTORS: Readonly<Record<BankLockActor['kind'], string>> = {
