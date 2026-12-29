@@ -79,12 +79,36 @@ describe('useDeviceVerify', () => {
     expect(result.current.status).toBe('refused');
   });
 
-  it.each(['password', 'passkey'] as const)('stops when the server refuses the %s as turned off', async (method) => {
+  it.each([
+    ['password', 'passkey'],
+    ['passkey', 'password'],
+  ] as const)('keeps the page when only the %s is turned off, for a sign-in with the %s', async (off, left) => {
+    vi.stubGlobal('PublicKeyCredential', class {});
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = await mountReady('full_login');
+    const methods = { password: true, passkey: true, [off]: false };
+    fetchMock.mockResolvedValueOnce(
+      reply({ error: 'access_denied', reason: 'error.request.challenge.unsupported.by.app' }, 401),
+    );
+    fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), methods }));
+
+    await act(() =>
+      off === 'passkey' ? result.current.signInWithPasskey() : result.current.signInWithPassword('jack@example.com', 'secret'),
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.info?.methods[left]).toBe(true);
+    expect(result.current.info?.methods[off]).toBe(false);
+    expect(result.current.error?.type).toBe('mode_disabled');
+  });
+
+  it.each(['password', 'passkey'] as const)('stops when the server refuses the %s and has no other way', async (method) => {
     vi.stubGlobal('PublicKeyCredential', class {});
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { result } = await mountReady('full_login');
     const reason = 'error.request.challenge.unsupported.by.app';
     fetchMock.mockResolvedValueOnce(reply({ error: 'access_denied', reason }, 401));
+    fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), methods: { password: false, passkey: false } }));
 
     await act(() =>
       method === 'passkey'
@@ -92,7 +116,7 @@ describe('useDeviceVerify', () => {
         : result.current.signInWithPassword('jack@example.com', 'secret'),
     );
 
-    expect(result.current.status).toBe('refused');
+    await waitFor(() => expect(result.current.status).toBe('refused'));
     expect(result.current.error?.type).toBe('mode_disabled');
   });
 

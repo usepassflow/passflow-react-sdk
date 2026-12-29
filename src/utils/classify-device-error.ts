@@ -30,7 +30,7 @@ const DEVICE_ERROR_COPY: Record<DeviceErrorType, string> = {
   code_declined: 'This sign-in was declined. Start again on your device.',
   code_already_approved: 'This device is already signed in. You can close this page.',
   too_many_attempts: 'Too many wrong codes. Wait a few minutes, then try again.',
-  mode_disabled: 'This sign-in method is turned off. Go back to your device and sign in another way.',
+  mode_disabled: 'This sign-in method is turned off. Sign in another way.',
   app_unavailable: 'The service that asked you to sign in is no longer available. Start again from your device.',
   bad_credentials: 'Wrong email or password.',
   missing_credentials: 'Enter your email and password to continue.',

@@ -181,7 +181,7 @@ describe('getDeviceLoginScreenProps', () => {
       kind: 'status',
       tone: 'disabled',
       testId: 'device-mode-disabled',
-      message: 'This sign-in method is turned off. Go back to your device and sign in another way.',
+      message: 'This sign-in method is turned off. Sign in another way.',
     });
   });
 
