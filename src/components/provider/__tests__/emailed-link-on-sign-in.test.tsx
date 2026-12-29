@@ -32,7 +32,6 @@ const open = async (path: string, { before, ...options }: Options = {}) => {
       for (const step of [complete, info]) network.endpoints.set(step, new Promise(() => undefined));
     },
   });
-  await wait();
 };
 const sent = (path: string) => page.network.requests.filter((request) => request.path === path).map(({ body }) => body);
 const ownFlow: Options = {
@@ -60,17 +59,20 @@ describe.each(places)('%s', (_, prefix, options) => {
   describe.each(people)('%s', (_person, session) => {
     it('the code is taken, with the same query and no page load', async () => {
       await open(`${prefix}/signin${link}`, { ...options, ...session });
-      expect(address()).toBe(`${prefix}/verify-challenge-otp${link}`);
-      expect(page.network.forwards).toEqual([]);
+      await waitFor(() => expect(address()).toBe(`${prefix}/verify-challenge-otp${link}`));
       await waitFor(() => expect(sent(complete)).toHaveLength(1));
+      await wait();
+      expect(sent(complete)).toHaveLength(1);
+      expect(page.network.forwards).toEqual([]);
       expect(sent(complete)[0]).toMatchObject({ challenge_id: 'link-1', otp: '123456' });
     });
 
     it('with flow=approval the user is asked first', async () => {
       await open(`${prefix}/signin${approval}`, { ...options, ...session });
-      expect(address()).toBe(`${prefix}/verify-challenge-otp${approval}`);
-      expect(page.network.forwards).toEqual([]);
+      await waitFor(() => expect(address()).toBe(`${prefix}/verify-challenge-otp${approval}`));
       await waitFor(() => expect(sent(info)).not.toEqual([]));
+      await wait();
+      expect(page.network.forwards).toEqual([]);
       expect(sent(info)[0]).toMatchObject({ challenge_id: 'link-1' });
       expect(sent(complete)).toEqual([]);
     });
@@ -80,7 +82,8 @@ describe.each(places)('%s', (_, prefix, options) => {
 it('without a request, as an older server writes it, the code is taken too', async () => {
   const older = `?app_id=${appId}&challenge_id=link-1&otp=123456`;
   await open(`/signin${older}`);
-  expect(address()).toBe(`/verify-challenge-otp${older}`);
+  await waitFor(() => expect(address()).toBe(`/verify-challenge-otp${older}`));
+  await waitFor(() => expect(sent(complete)).toHaveLength(1));
   expect(page.network.forwards).toEqual([]);
 });
 
@@ -113,6 +116,7 @@ describe.each(places)('%s, a code and a challenge with no app_id', (_, prefix, o
     const path = `${prefix}/signin?challenge_id=link-1&otp=123456${more}`;
     await open(path, options);
     await form();
+    await wait();
     expect(address()).toBe(path);
     expect(page.network.forwards).toEqual([]);
     expect([...sent(complete), ...sent(info)]).toEqual([]);
@@ -122,6 +126,7 @@ describe.each(places)('%s, a code and a challenge with no app_id', (_, prefix, o
 it('a link with no code stays at the form', async () => {
   await open('/signin?challenge_id=link-1');
   await form();
+  await wait();
   expect(address()).toBe('/signin?challenge_id=link-1');
 });
 
@@ -131,7 +136,6 @@ describe('a flow the app mounts itself', () => {
     await form();
     expect(page.network.forwards).toEqual([]);
     expect(await follow('Sign Up', page.network)).toBeUndefined();
-    await wait();
-    expect(address()).toBe(`/auth/signup${query}`);
+    await waitFor(() => expect(address()).toBe(`/auth/signup${query}`));
   });
 });

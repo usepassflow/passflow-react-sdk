@@ -1,4 +1,4 @@
-import type { Passflow } from '@passflow/core';
+import { type Passflow, WebAdapter } from '@passflow/core';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,20 +14,26 @@ import {
   passflowUrl,
   request,
   starts,
+  startsMade,
   storeSession,
   wait,
   without,
 } from './support/server-screens';
 
-// A sign-out that leaves the server's session alone is remembered in the tab, so the next way to the server asks for a
-// new sign-in and another app's session does not sign the user straight back in.
+// Every sign-out by the user is remembered in the tab until a sign-in is finished. The next way to the server asks for a
+// new sign-in.
 
 type Options = NonNullable<Parameters<typeof openPage>[1]>;
 type Children = NonNullable<Options['children']>;
 const flagOf = (id: string) => `passflow_signed_out_${id}`;
 const flag = () => sessionStorage.getItem(flagOf(appId));
 const started = () => starts(page.network);
-const maxAges = () => started().map(({ max_age }) => max_age);
+/** The max_age of every start of this page load, once there is one. */
+const maxAges = async () => {
+  await startsMade(page.network);
+  await wait();
+  return started().map(({ max_age }) => max_age);
+};
 let page: Page;
 let core: Passflow;
 const App = ({ sdk }: { sdk: Parameters<Children>[0] }) => {
@@ -35,6 +41,18 @@ const App = ({ sdk }: { sdk: Parameters<Children>[0] }) => {
   return <p>The app</p>;
 };
 const children: Children = (sdk) => <App sdk={sdk} />;
+let sdk: Parameters<Children>[0];
+/** An app with buttons to the hosted sign-in, one of them with a maxAge of its own. */
+const withButtons: Children = (fresh) => {
+  sdk = fresh;
+  return (
+    <>
+      <App sdk={fresh} />
+      <fresh.LoginButton signInLabel='Start plain' />
+      <fresh.LoginButton signInLabel='Start 600' authRedirectOptions={{ maxAge: 600 }} />
+    </>
+  );
+};
 const open = async (path: string, options: Options = {}) => {
   page = await openPage(path, {
     screens: allInApp,
@@ -45,7 +63,6 @@ const open = async (path: string, options: Options = {}) => {
       options.before?.(network, sdk);
     },
   });
-  await wait();
 };
 const openSignedIn = (options: Options = {}) =>
   open('/notes', {
@@ -54,11 +71,8 @@ const openSignedIn = (options: Options = {}) =>
       storeSession(network, sdk);
       options.before?.(network, sdk);
     },
-  });
-const reload = async (path: string, options?: Options) => {
-  await page.reload(path, options);
-  await wait();
-};
+  }).then(() => screen.findByText('The app'));
+const reload = (path: string, options?: Options) => page.reload(path, options);
 const signOut = () => act(async () => void (await core.logOut()));
 const signIn = async () => {
   await form();
@@ -74,9 +88,22 @@ const signInDirectly = async () => {
   await screen.findByText('The app');
 };
 const comeFromTheServer = async () => {
-  await reload(`/${answerOf(page.network, started()[0]!)}`);
+  await reload(`/${answerOf(page.network, (await startsMade(page.network))[0]!)}`);
   await screen.findByText('The app');
 };
+/** The whole way of a password for a request: to the server, back to the form, and the answer to the app. */
+const signInForRequest = async () => {
+  await open('/notes', { settings: { pkce_enabled: false }, before: sendAxiosThroughXhr });
+  const answer = `/${answerOf(page.network, (await startsMade(page.network))[0]!)}`;
+  page.network.endpoints.set('/auth/login', { data: { redirect_url: origin + answer } });
+  await reload(`/signin${request}`);
+  await signIn();
+  await waitFor(() => expect(page.network.forwards).toEqual([origin + answer]));
+  await reload(answer);
+  await screen.findByText('The app');
+};
+const leftForTheServer = () =>
+  waitFor(() => expect(page.network.forwards.map((href) => new URL(href).pathname)).toEqual(['/oidc/end_session']));
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -94,7 +121,7 @@ describe('after a sign-out of a session from the form alone', () => {
     expect(page.network.forwards).toEqual([]);
     expect(flag()).not.toBeNull();
     await reload('/signin');
-    expect(maxAges()).toEqual(['0']);
+    expect(await maxAges()).toEqual(['0']);
     expect(screen.queryByText('The app')).toBeNull();
   });
 
@@ -105,7 +132,7 @@ describe('after a sign-out of a session from the form alone', () => {
     await openSignedIn();
     await signOut();
     await reload(path);
-    expect(maxAges()).toEqual(['0']);
+    expect(await maxAges()).toEqual(['0']);
     expect(started()[0]?.prompt).toBe(prompt);
   });
 
@@ -113,12 +140,13 @@ describe('after a sign-out of a session from the form alone', () => {
     await openSignedIn();
     await signOut();
     await reload('/signin', { children, props: () => ({ appId: 'other-app' }) });
+    expect(await maxAges()).toEqual([undefined]);
     expect(started()).toEqual([expect.objectContaining({ client_id: 'other-app' })]);
-    expect(maxAges()).toEqual([undefined]);
     // The start of the other app got no answer, which would stop this one.
     sessionStorage.removeItem(oidcSlotKey);
     await reload('/signin');
-    expect(started()).toEqual([expect.objectContaining({ client_id: appId, max_age: '0' })]);
+    expect(await maxAges()).toEqual(['0']);
+    expect(started()).toEqual([expect.objectContaining({ client_id: appId })]);
   });
 
   it('nothing about the user is kept', async () => {
@@ -131,6 +159,41 @@ describe('after a sign-out of a session from the form alone', () => {
     expect(first).not.toBeNull();
     expect(flag()).toBe(first);
   });
+});
+
+describe('after a sign-out that leaves for the server', () => {
+  const come: Array<[string, () => Promise<void>]> = [
+    [
+      'a session from the server',
+      async () => {
+        await open('/notes');
+        await comeFromTheServer();
+      },
+    ],
+    ['a password for a request', signInForRequest],
+  ];
+
+  it.each(come)('%s: the page goes to the sign-in instead, which asks for a new one', async (_, signedIn) => {
+    await signedIn();
+    expect(flag()).toBeNull();
+    await signOut();
+    await leftForTheServer();
+    expect(flag()).not.toBeNull();
+    // The visit to the server's sign-out never arrives.
+    await reload('/signin');
+    expect(await maxAges()).toEqual(['0']);
+    expect(screen.queryByText('The app')).toBeNull();
+  });
+});
+
+it('a sign-out in an app with a platform of its own is remembered too', async () => {
+  const platform = new WebAdapter();
+  await openSignedIn({ props: () => ({ platform }) });
+  await screen.findByText('The app');
+  await signOut();
+  expect(flag()).not.toBeNull();
+  await reload('/signin');
+  expect(await maxAges()).toEqual(['0']);
 });
 
 describe('a finished sign-in forgets it', () => {
@@ -147,7 +210,18 @@ describe('a finished sign-in forgets it', () => {
     await openSignedIn();
     await signOut();
     await reload('/signin');
+    await startsMade(page.network);
     expect(flag()).not.toBeNull();
+    await comeFromTheServer();
+    expect(flag()).toBeNull();
+  });
+
+  it('also after a sign-out that left for the server', async () => {
+    await open('/notes');
+    await comeFromTheServer();
+    await signOut();
+    await leftForTheServer();
+    await reload('/signin');
     await comeFromTheServer();
     expect(flag()).toBeNull();
   });
@@ -157,31 +231,8 @@ describe('it is not remembered', () => {
   const nothingKept = async () => {
     expect(flag()).toBeNull();
     await reload('/signin');
-    expect(started()).toHaveLength(1);
-    expect(maxAges()).toEqual([undefined]);
+    expect(await maxAges()).toEqual([undefined]);
   };
-
-  it('when the sign-out goes to the server, after a session from there', async () => {
-    await open('/notes');
-    await comeFromTheServer();
-    await signOut();
-    expect(page.network.forwards.map((href) => new URL(href).pathname)).toEqual(['/oidc/end_session']);
-    await nothingKept();
-  });
-
-  it('when the sign-out goes to the server, after a password for a request', async () => {
-    await open('/notes', { settings: { pkce_enabled: false }, before: sendAxiosThroughXhr });
-    const answer = `/${answerOf(page.network, started()[0]!)}`;
-    page.network.endpoints.set('/auth/login', { data: { redirect_url: origin + answer } });
-    await reload(`/signin${request}`);
-    await signIn();
-    await waitFor(() => expect(page.network.forwards).toEqual([origin + answer]));
-    await reload(answer);
-    await screen.findByText('The app');
-    await signOut();
-    expect(page.network.forwards.map((href) => new URL(href).pathname)).toEqual(['/oidc/end_session']);
-    await nothingKept();
-  });
 
   it.each(['error.auth.refresh', 'error.token.revoked'])(
     'when the server ends the session: %s',
@@ -214,7 +265,7 @@ describe('it is not remembered', () => {
       }
     });
     // Core waits a moment before it believes that the shared storage is empty.
-    await screen.findByRole('button', { name: 'Sign In' }, { timeout: 5000 });
+    await screen.findByRole('button', { name: 'Sign In' }, { timeout: 8000 });
     other?.dispose();
     await nothingKept();
   }, 15_000);
@@ -238,7 +289,7 @@ describe('with a storage that throws', () => {
     blocked.mockRestore();
     expect(flag()).toBeNull();
     await reload('/signin');
-    expect(maxAges()).toEqual([undefined]);
+    expect(await maxAges()).toEqual([undefined]);
   });
 
   it('a sign-out that cannot be read back is as none', async () => {
@@ -246,7 +297,7 @@ describe('with a storage that throws', () => {
     await signOut();
     block('getItem', (key) => key === flagOf(appId));
     await reload('/signin');
-    expect(maxAges()).toEqual([undefined]);
+    expect(await maxAges()).toEqual([undefined]);
   });
 
   it('a sign-in still ends in the app when it cannot be forgotten', async () => {
@@ -267,35 +318,84 @@ describe('with a storage that throws', () => {
   });
 });
 
-describe('the way to a hosted sign-in never asks for it', () => {
-  const remembered = (): void => sessionStorage.setItem(flagOf(appId), '1');
+describe('every start after a sign-out asks for a new sign-in', () => {
+  const noScreens = () => ({ signInRequired: false });
   const hosted: Array<[string, Options]> = [
     ['with a hosted sign-in', { screens: { hosted_login: true } }],
     ['with an older server', { screens: undefined }],
-    ["with the app's own list", { screens: allInApp, props: () => ({ screens: { signIn: 'redirect', signUp: 'redirect' } }) }],
+    ["with the app's own list", { props: () => ({ screens: { signIn: 'redirect', signUp: 'redirect' } }) }],
   ];
+  /** The server has not answered the last start. */
+  const forgetStart = () => sessionStorage.removeItem(oidcSlotKey);
 
-  it.each(hosted)('%s, by itself and by the button', async (_, options) => {
+  it.each(hosted)('%s, by the button and by itself', async (_, options) => {
     await openSignedIn(options);
     await signOut();
     await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
-    expect(maxAges()).toEqual([undefined]);
-    sessionStorage.removeItem(oidcSlotKey);
-    remembered();
+    expect(await maxAges()).toEqual(['0']);
     for (const path of ['/notes', '/signin', '/signup']) {
-      sessionStorage.removeItem(oidcSlotKey);
+      forgetStart();
       await reload(path);
-      expect(maxAges()).toEqual([undefined]);
+      expect(await maxAges()).toEqual(['0']);
     }
   });
 
-  it('nor the way to a hosted sign-up from the form of the app', async () => {
+  it('on the way to a hosted sign-up from the form of the app', async () => {
     await openSignedIn({ screens: without('sign_up') });
     await signOut();
     await form();
     await follow('Sign Up', page.network);
-    await waitFor(() => expect(started()).toHaveLength(1));
+    expect(await maxAges()).toEqual(['0']);
     expect(started()[0]).toMatchObject({ prompt: 'create' });
-    expect(maxAges()).toEqual([undefined]);
   });
+
+  const starters: Array<[string, (maxAge?: number) => Promise<void>]> = [
+    [
+      'startHostedSignIn',
+      async (maxAge) => {
+        const options = maxAge === undefined ? undefined : { maxAge };
+        await act(async () => void sdk.startHostedSignIn(core, options));
+      },
+    ],
+    ['LoginButton', async (maxAge) => userEvent.click(screen.getByRole('button', { name: `Start ${maxAge ?? 'plain'}` }))],
+  ];
+  const own: Array<[string, Options]> = [
+    ['with a server that has the screens in the app', { props: noScreens }],
+    ['with an older server', { screens: undefined, props: noScreens }],
+  ];
+
+  describe.each(own)('in an app with pages of its own, %s', (_, options) => {
+    it.each(starters)('%s', async (_name, start) => {
+      await openSignedIn({ ...options, children: withButtons });
+      await signOut();
+      await start();
+      expect(await maxAges()).toEqual(['0']);
+      forgetStart();
+      await reload('/notes');
+      await screen.findByText('The app');
+      await start();
+      expect(await maxAges()).toEqual(['0']);
+    });
+
+    it.each(starters)('%s with a maxAge of its own', async (_name, start) => {
+      await openSignedIn({ ...options, children: withButtons });
+      await signOut();
+      await start(600);
+      expect(await maxAges()).toEqual(['600']);
+    });
+
+    it.each(starters)('%s with no sign-out before', async (_name, start) => {
+      await open('/notes', { ...options, children: withButtons });
+      await screen.findByText('The app');
+      await start();
+      expect(await maxAges()).toEqual([undefined]);
+    });
+  });
+});
+
+it('with hostedSession a sign-out is refused, and nothing is remembered', async () => {
+  await openSignedIn({ props: () => ({ url: origin, hostedSession: true, signInRequired: false }) });
+  await expect(core.logOut()).rejects.toThrow('hostedSession');
+  await wait();
+  expect(flag()).toBeNull();
 });

@@ -29,6 +29,24 @@ import {
 const setupText = 'This service is not set up correctly. Contact its administrator.';
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
 const parentOf = (count: number) => ({ parent_challenge_id: requestQuery(count).parent_challenge_id });
+/** The `max_age` of every start. */
+const maxAges = (server: Awaited<ReturnType<typeof mockSignInRequests>>) =>
+  server.starts.map((start) => start.searchParams.get('max_age'));
+/** The paths the browser loads from now on. */
+const watchPaths = (page: Page) => {
+  const paths: string[] = [];
+  page.on('requestfinished', (request) => request.isNavigationRequest() && paths.push(new URL(request.url()).pathname));
+  return paths;
+};
+const delaySettings = (page: Page, delay: number) =>
+  page.route(
+    (url) => url.pathname === '/app/settings',
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return route.fallback();
+    },
+  );
+const settingsLoading = (page: Page) => page.getByRole('heading', { name: 'Checking your session', exact: true });
 const signUp = async (page: Page) => {
   await fillCredentials(page);
   await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
@@ -92,11 +110,9 @@ test('a sign-in address that lost its request shows the form and does not ask ag
 
 for (const [name, hasSession] of [
   ["the server's session is over", false],
-  ["another app's session is still alive", true],
+  ['the server still has a session', true],
 ] as const) {
-  test(`a sign-out shows the form without asking the server, and a reload does not sign the user back in when ${name}`, async ({
-    page,
-  }) => {
+  test(`after a sign-out the next sign-in in that tab asks for the credentials again, when ${name}`, async ({ page }) => {
     const server = await install(page, allInApp, {}, { hasSession });
     await signedIn(page);
     await page.goto('/notes');
@@ -107,12 +123,12 @@ for (const [name, hasSession] of [
     await waitForRequestsSoFar(page, api);
     expect(server.starts).toHaveLength(0);
 
-    // A new page load asks the server, which comes back to the form.
+    // A new page load goes through the server.
     await page.reload();
     await expectWithRequest(page, '/signin');
     await expect(signInForm(page)).toBeVisible();
     await expect(app(page)).toHaveCount(0);
-    expect(server.starts).toHaveLength(1);
+    expect(maxAges(server)).toEqual(['0']);
     await signInWithPassword(page);
     await expectAppAt(page, '/');
   });
@@ -129,9 +145,89 @@ test("a sign-out after a sign-in through the server ends the server's session an
   await expectWithRequest(page, '/signin', {}, 2);
   await expect(signInForm(page)).toBeVisible();
   expect(server.signOuts).toHaveLength(1);
+  expect(maxAges(server)).toEqual([null, '0']);
   await page.reload();
   await expect(signInForm(page)).toBeVisible();
   await expect(app(page)).toHaveCount(0);
+});
+
+test.describe('app code that opens another page right after a sign-out', () => {
+  const signIn = async (page: Page) => {
+    const server = await install(page);
+    await page.goto('/notes');
+    await signInWithPassword(page);
+    await expectAppAt(page, '/notes');
+    return { server, paths: watchPaths(page) };
+  };
+  const signOutAndOpen = (page: Page, way: 'useAuth' | 'passflow', address: string) =>
+    page.evaluate(
+      ([name, to]) => {
+        const run = async () => {
+          await window.gateApp?.signOut[name]();
+          window.location.href = to;
+        };
+        void run();
+      },
+      [way, address] as const,
+    );
+
+  test('with logout() from useAuth(), the visit to the end of the session arrives and the other page does not open', async ({
+    page,
+  }) => {
+    const { server, paths } = await signIn(page);
+    // The page is still there while the server answers.
+    await page.route(`${api}/oidc/end_session**`, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      return route.fallback();
+    });
+    await signOutAndOpen(page, 'useAuth', '/bye');
+    await expectWithRequest(page, '/signin', {}, 2);
+    await expect(signInForm(page)).toBeVisible();
+    expect(server.signOuts).toHaveLength(1);
+    expect(server.hasSession).toBe(false);
+    expect(paths).not.toContain('/bye');
+    expect(maxAges(server)).toEqual([null, '0']);
+  });
+
+  test('with passflow.logOut(), the next sign-in asks for the credentials again', async ({ page }) => {
+    const { server } = await signIn(page);
+    // The visit gets no answer, so the server keeps its session.
+    await page.route(`${api}/oidc/end_session**`, () => undefined);
+    // A page that needs no request: with a mocked server, Chromium does not finish a second one here.
+    await signOutAndOpen(page, 'passflow', 'about:blank');
+    await expect(page).toHaveURL('about:blank');
+    await page.goto('/notes');
+    await expectWithRequest(page, '/signin', {}, 2);
+    expect(server.hasSession).toBe(true);
+    expect(maxAges(server)).toEqual([null, '0']);
+    await signInWithPassword(page);
+    await expectAppAt(page, '/notes');
+  });
+});
+
+test("the browser's Back after a sign-in through the server opens the app, once", async ({ page }) => {
+  const server = await install(page);
+  await page.goto('/notes');
+  await signInWithPassword(page);
+  await expectAppAt(page, '/notes');
+  const paths = watchPaths(page);
+  await page.goBack();
+  await expectAppAt(page, '/');
+  await waitForRequestsSoFar(page, api);
+  expect(paths).toEqual(['/signin', '/']);
+  expect(server.starts).toHaveLength(1);
+});
+
+test('an invitation in an app under a path opens for a signed-in user, and the app does not mount before', async ({ page }) => {
+  const invitation = jwt({ type: 'invite', email: 'mailbox@example.com', tenant_name: 'My Workspace' });
+  await install(page, { ...allInApp, base_url: `${appOrigin}/app` });
+  await delaySettings(page, 1_000);
+  await signedIn(page);
+  await page.goto(`/app/invitation?invite_token=${invitation}`);
+  await expect(settingsLoading(page)).toBeVisible();
+  await expect(page.getByRole('heading', { name: "You've been invited to join My Workspace." })).toBeVisible();
+  await expect(page).toHaveURL(`${appOrigin}/app/invitation?invite_token=${invitation}`);
+  expect(await page.evaluate(() => window.gateApp?.mounts ?? [])).toEqual([]);
 });
 
 for (const [name, settings, session] of [
@@ -185,6 +281,23 @@ test.describe('a move between the app and the hosted login keeps the request', (
     await expectAppAt(page, '/notes');
     expect(server.starts).toHaveLength(1);
     expect(server.signIns).toEqual([expect.objectContaining(parentOf(1))]);
+  });
+
+  test('for a signed-in user who opens the forgotten password', async ({ page }) => {
+    await mockHosted(page);
+    const visits = await serveHostedLogin(page);
+    const server = await install(page, { hosted_login: true, base_url: appOrigin, sign_in: '/signin' });
+    await signedIn(page);
+    await page.goto(`/signin?${new URLSearchParams(requestQuery())}`);
+    await expect(signInForm(page)).toBeVisible();
+    await link(page, 'Forgot Password?').click();
+    await expectWithRequest(page, `${mount}/forgot-password`, {
+      redirectto: `${appOrigin}/`,
+      default_method: 'email_or_username',
+    });
+    await expect(link(page, 'Sign In')).toBeVisible();
+    expect(visits.map((url) => url.pathname)).toEqual(['/web/forgot-password']);
+    expect(server.starts).toHaveLength(0);
   });
 
   test('with the sign-in on the hosted page', async ({ page }) => {
@@ -310,99 +423,60 @@ test.describe('an emailed link on the sign-in address', () => {
   }
 });
 
-test.describe('a signed-out user never stays on an empty page', () => {
+test.describe('while the settings load, a signed-out user sees that the session is checked', () => {
   type Answer = 'fails' | 'never comes' | 'comes';
-
-  /** `answer.settings` says what becomes of the next read of the settings. */
-  const installSettings = async (page: Page, app: (typeof apps)[number], settings: Answer, delay = 0) => {
-    await mockHosted(page);
-    await serveHostedLogin(page);
-    await mockGateServer(page, { screens: app.inApp ? allInApp : { hosted_login: true } });
-    await useGateApp(page, app.inApp ? {} : { screens: null });
-    await mockSignInRequests(page, app.inApp ? {} : { signIn: `${api}/web/signin` });
-    const answer = { settings };
-    await page.route(
-      (url) => url.pathname === '/app/settings',
-      async (route) => {
-        if (answer.settings === 'never comes') return;
-        if (answer.settings === 'fails') return route.fulfill({ status: 500, json: {} });
-        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-        return route.fallback();
-      },
-    );
-    return answer;
-  };
-
-  /** Tells how many ms after `begun` the first heading or button was there, over every page load. */
-  const watchEmptyPage = async (page: Page, begun: number) => {
-    let emptyFor: number | undefined;
-    await page.exposeFunction('reportShown', (at: number) => {
-      emptyFor ??= at - begun;
-    });
-    await page.addInitScript(() => {
-      const look = () => {
-        if (document.querySelector('h1, h2, button')) {
-          void (window as unknown as { reportShown: (at: number) => void }).reportShown(Date.now());
-        } else requestAnimationFrame(look);
-      };
-      look();
-    });
-    return () => emptyFor;
-  };
-
-  /** Keeps the times and a picture of the end in the report. */
-  const record = async (page: Page, emptyFor: number | undefined, begun: number) => {
-    const empty = emptyFor === undefined ? 'empty all the time' : `empty for ${emptyFor} ms`;
-    const times = `${empty}, looked at after ${Date.now() - begun} ms`;
-    test.info().annotations.push({ type: 'times', description: times });
-    await test.info().attach('end.png', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
-  };
-
   const apps = [
     { name: 'an app with no list of screens', inApp: false },
     { name: 'an app that lists our screens', inApp: true },
   ] as const;
 
+  const installApp = async (page: Page, inApp: boolean) => {
+    await mockHosted(page);
+    await serveHostedLogin(page);
+    await mockGateServer(page, { screens: inApp ? allInApp : { hosted_login: true } });
+    await useGateApp(page, inApp ? {} : { screens: null });
+    await mockSignInRequests(page, inApp ? {} : { signIn: `${api}/web/signin` });
+  };
   const expectSignIn = async (page: Page, inApp: boolean) => {
-    await expect(page.getByRole('heading', { name: 'Sign In to your account' })).toBeVisible();
-    await expect(signInForm(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign In to your account' })).toBeVisible({ timeout: 20_000 });
+    // The page that opens reads the settings again.
+    await expect(signInForm(page)).toBeVisible({ timeout: 20_000 });
     await expect(page).toHaveURL((url) => url.pathname === (inApp ? '/signin' : `${mount}/signin`));
   };
 
-  for (const app of apps) {
+  for (const { name, inApp } of apps) {
     for (const settings of ['fails', 'never comes'] as const) {
-      test(`${app.name}, when the answer with the settings ${settings}`, async ({ page }) => {
-        test.setTimeout(90_000);
+      test(`${name}, when the answer with the settings ${settings}`, async ({ page }) => {
         // Only the form of the app shows a failed read itself.
         const [title, button] =
-          app.inApp && settings === 'fails'
-            ? ['Something went wrong', 'Go back']
-            : ['We could not sign you in', 'Sign in again'];
-        const answer = await installSettings(page, app, settings);
-        const begun = Date.now();
-        const emptyFor = await watchEmptyPage(page, begun);
+          inApp && settings === 'fails' ? ['Something went wrong', 'Go back'] : ['We could not sign you in', 'Sign in again'];
+        await installApp(page, inApp);
+        let answer: Answer = settings;
+        await page.route(
+          (url) => url.pathname === '/app/settings',
+          (route) => {
+            if (answer === 'never comes') return;
+            return answer === 'fails' ? route.fulfill({ status: 500, json: {} }) : route.fallback();
+          },
+        );
         await page.goto('/notes');
-        try {
-          await expect(page.getByRole('button', { name: button, exact: true })).toBeEnabled({ timeout: 30_000 });
-        } finally {
-          await record(page, emptyFor(), begun);
-        }
+        if (settings === 'never comes') await expect(settingsLoading(page)).toBeVisible();
+        // The provider waits for 10 seconds.
+        await expect(page.getByRole('button', { name: button, exact: true })).toBeEnabled({ timeout: 20_000 });
         await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
 
-        answer.settings = 'comes';
+        answer = 'comes';
         await page.getByRole('button', { name: button, exact: true }).click();
-        await expectSignIn(page, app.inApp);
+        await expectSignIn(page, inApp);
       });
     }
 
-    test(`${app.name}, when the settings come after 5 seconds`, async ({ page }) => {
-      await installSettings(page, app, 'comes', 5_000);
-      const begun = Date.now();
-      const emptyFor = await watchEmptyPage(page, begun);
+    test(`${name}, when the settings come after 5 seconds`, async ({ page }) => {
+      await installApp(page, inApp);
+      await delaySettings(page, 5_000);
       await page.goto('/notes');
-      await expect(signInForm(page)).toBeVisible({ timeout: 20_000 });
-      await record(page, emptyFor(), begun);
-      await expectSignIn(page, app.inApp);
+      await expect(settingsLoading(page)).toBeVisible();
+      await expectSignIn(page, inApp);
     });
   }
 });

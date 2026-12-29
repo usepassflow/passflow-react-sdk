@@ -113,10 +113,19 @@ describe('the next steps of a sign-in', () => {
     expect(at(`/app${step}`, resolved)).toBeUndefined();
   });
 
-  it('are at the root when the server does not place the sign-in', () => {
-    const server = serverOf({ hosted_login: true, base_url: `${origin}/app`, sign_up: '/join' });
-    expect(at(step, resolveScreens(undefined, undefined, server))).toBe('two_factor_verify');
-    expect(at(`/app${step}`, resolveScreens(undefined, undefined, server))).toBeUndefined();
+  describe.each(['sign_up', 'reset_password', 'invitation'] as const)('with only %s in the app', (key) => {
+    const server = serverOf({ hosted_login: true, base_url: `${origin}/app`, [key]: paths[key] });
+
+    it.each([step, '/verify-challenge-otp'])('%s is under the path of the server', (next) => {
+      expect(at(`/app${next}`, resolveScreens(undefined, undefined, server))).toBeDefined();
+      expect(at(next, resolveScreens(undefined, undefined, server))).toBeUndefined();
+    });
+
+    it('pathPrefix wins', () => {
+      const resolved = resolveScreens(undefined, '/auth', server);
+      expect(at(`/auth${step}`, resolved)).toBe('two_factor_verify');
+      expect(at(`/app${step}`, resolved)).toBeUndefined();
+    });
   });
 });
 

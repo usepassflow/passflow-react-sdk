@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appId, jwt } from './support/federated-harness';
 import {
@@ -15,6 +15,7 @@ import {
   request,
   setupText,
   starts,
+  startsMade,
   storeSession,
   wait,
   without,
@@ -26,8 +27,14 @@ const askedPage = 'passflow_return_to';
 let page: Page;
 const open = async (...args: Parameters<typeof openPage>) => {
   page = await openPage(...args);
-  await wait();
 };
+/** Where the browser was sent, once it was. */
+const sentTo = async () => {
+  await waitFor(() => expect(page.network.forwards).not.toEqual([]));
+  await wait();
+  return page.network.forwards;
+};
+const theApp = () => screen.findByText('The app');
 const reads = () => page.network.requests.filter(({ path }) => path === '/app/settings');
 
 beforeEach(() => {
@@ -41,7 +48,7 @@ describe.each([
 ])('an older server, %s', (_, screens) => {
   it('sends a signed-out user to the hosted sign-in from the page itself', async () => {
     await open('/notes', { screens });
-    expect(starts(page.network)).toEqual([expect.objectContaining({ client_id: appId, redirect_uri: `${origin}/` })]);
+    expect(await startsMade(page.network)).toEqual([expect.objectContaining({ client_id: appId, redirect_uri: `${origin}/` })]);
     expect(address()).toBe('/notes');
     expect(sessionStorage.getItem(askedPage)).toBe('/notes');
   });
@@ -58,7 +65,7 @@ describe.each([
     ['/invitation?invite_token=t', `${passflowUrl}/web/invitation?invite_token=t&appId=${appId}`],
   ])('forwards %s', async (path, target) => {
     await open(path, { screens });
-    expect(page.network.forwards).toEqual([target]);
+    expect(await sentTo()).toEqual([target]);
   });
 });
 
@@ -72,6 +79,8 @@ describe('settings that cannot be read', () => {
 
   it('do not open a form of the app when it lists none', async () => {
     await open('/notes', { status: 500 });
+    await waitFor(() => expect(screen.queryByTestId('session-loading')).toBeNull());
+    await wait();
     expect(screen.queryByRole('button', { name: 'Sign In' })).toBeNull();
     expect(screen.queryByText('The app')).toBeNull();
     expect(address()).toBe('/notes');
@@ -79,19 +88,20 @@ describe('settings that cannot be read', () => {
 });
 
 describe('before the settings are there', () => {
-  it('a page that needs a sign-in shows nothing', async () => {
+  it('a page that needs a sign-in shows the loading screen', async () => {
     await open('/notes', { screens: allInApp, holdSettings: true });
-    expect(document.body.textContent).toBe('');
+    expect(screen.getByTestId('session-loading')).toBeInTheDocument();
     expect(address()).toBe('/notes');
     expect(page.network.forwards).toEqual([]);
     await page.release();
-    await wait();
+    expect(await startsMade(page.network)).toHaveLength(1);
     expect(address()).toBe('/signin');
-    expect(starts(page.network)).toHaveLength(1);
   });
 
   it('they are read once, also when the sign-in goes to the server', async () => {
     await open('/notes', { screens: allInApp });
+    await startsMade(page.network);
+    await wait();
     expect(starts(page.network)).toHaveLength(1);
     expect(reads()).toHaveLength(1);
   });
@@ -113,7 +123,8 @@ describe('an app with pages of its own', () => {
     'has %s for itself, and nothing is read',
     async (path) => {
       await open(path, { screens: allInApp, props: () => ({ signInRequired: false }) });
-      expect(screen.getByText('The app')).toBeInTheDocument();
+      expect(await theApp()).toBeInTheDocument();
+      await wait();
       expect(address()).toBe(path);
       expect(page.network.forwards).toEqual([]);
       expect(page.network.requests).toEqual([]);
@@ -128,7 +139,9 @@ describe('an app with pages of its own', () => {
 
   it('keeps its other pages with an empty list', async () => {
     await open('/notes', { screens: allInApp, props: () => ({ signInRequired: false, screens: {} }) });
-    expect(screen.getByText('The app')).toBeInTheDocument();
+    expect(await theApp()).toBeInTheDocument();
+    await waitFor(() => expect(reads()).toHaveLength(1));
+    await wait();
     expect(address()).toBe('/notes');
     expect(page.network.forwards).toEqual([]);
   });
@@ -153,13 +166,13 @@ describe.each(perKey)('%s', (key, path, title, hosted) => {
 
   it('without a path is on the hosted page', async () => {
     await open(path, { screens: without(key) });
-    expect(page.network.forwards.map((href) => parts(href).page)).toEqual([hosted]);
+    expect((await sentTo()).map((href) => parts(href).page)).toEqual([hosted]);
     expect(screen.queryByText(title)).toBeNull();
   });
 
   it('without a path and with no hosted login says so and stays', async () => {
     await open(path, { screens: { ...without(key), hosted_login: false } });
-    expect(screen.getByText(setupText)).toBeInTheDocument();
+    expect(await screen.findByText(setupText)).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
     expect(page.network.forwards).toEqual([]);
     const flow = {
@@ -169,7 +182,8 @@ describe.each(perKey)('%s', (key, path, title, hosted) => {
       reset_password: 'resetPassword',
       invitation: 'invitation',
     }[key];
-    expect(console.error).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`${flow}[^]*screens`)));
+    const named = expect.stringMatching(new RegExp(`${flow}[^]*screens`));
+    await waitFor(() => expect(console.error).toHaveBeenCalledWith(named));
   });
 });
 
@@ -178,12 +192,13 @@ describe('push_approval', () => {
 
   it('with a path is in the app', async () => {
     await open('/push-approval?challenge_id=c', { screens: allInApp, props });
-    expect(screen.getByText('Sign-in request')).toBeInTheDocument();
+    expect(await screen.findByText('Sign-in request')).toBeInTheDocument();
   });
 
   it.each([true, false])('without a path is a page of the app, hosted login %s', async (hosted_login) => {
     await open('/push-approval?challenge_id=c', { screens: { ...without('push_approval'), hosted_login }, props });
-    expect(screen.getByText('The app')).toBeInTheDocument();
+    expect(await theApp()).toBeInTheDocument();
+    await wait();
     expect(page.network.forwards).toEqual([]);
   });
 });
@@ -199,10 +214,10 @@ describe('a flow with no page', () => {
 
   it('stops a page that needs a sign-in', async () => {
     await open('/notes', { screens: { ...without('sign_in'), ...off } });
-    expect(screen.getByText(setupText)).toBeInTheDocument();
+    expect(await screen.findByText(setupText)).toBeInTheDocument();
     expect(screen.queryByText('The app')).toBeNull();
     expect(page.network.forwards).toEqual([]);
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('signIn'));
+    await waitFor(() => expect(console.error).toHaveBeenCalledWith(expect.stringContaining('signIn')));
   });
 
   it.each([
@@ -217,6 +232,9 @@ describe('a flow with no page', () => {
 
   it('a signed-in user still gets the app', async () => {
     await open('/notes', { screens: off, before: storeSession });
+    expect(await theApp()).toBeInTheDocument();
+    await waitFor(() => expect(reads()).toHaveLength(1));
+    await wait();
     expect(screen.getByText('The app')).toBeInTheDocument();
   });
 
@@ -230,7 +248,7 @@ describe('a flow with no page', () => {
 describe("the app's list wins", () => {
   it('a hosted sign-in although the server has it in the app', async () => {
     await open(`/signin${request}`, { screens: allInApp, props: () => ({ screens: { signIn: 'redirect' } }) });
-    expect(page.network.forwards.map(parts)).toEqual([{ page: `${passflowUrl}/web`, query: openQuery }]);
+    expect((await sentTo()).map(parts)).toEqual([{ page: `${passflowUrl}/web`, query: openQuery }]);
   });
 
   it('a disabled sign-up has no link, and the others stay as the server has them', async () => {
@@ -245,7 +263,7 @@ describe("the app's list wins", () => {
       screens: { ...allInApp, sign_in: '/enter' },
       props: () => ({ screens: { signIn: { component: () => <p>My sign-in</p> } } }),
     });
-    expect(screen.getByText('My sign-in')).toBeInTheDocument();
+    expect(await screen.findByText('My sign-in')).toBeInTheDocument();
   });
 });
 
@@ -254,12 +272,13 @@ describe('base_url', () => {
     await open(`/app/signin${request}`, { screens: { ...allInApp, base_url: `${origin}/app` } });
     await form();
     expect(await follow('Sign Up', page.network)).toBeUndefined();
-    expect(address()).toBe(`/app/signup${request}`);
+    await waitFor(() => expect(address()).toBe(`/app/signup${request}`));
   });
 
   it('on another origin has the same paths here', async () => {
     await open('/app/notes', { screens: { ...allInApp, base_url: 'https://x.example/app' } });
     await form();
+    await wait();
     expect(address()).toBe('/app/signin');
     expect(page.network.forwards).toEqual([]);
   });
@@ -273,7 +292,7 @@ describe('a path with a hash', () => {
     async (path) => {
       await open(path, { screens });
       expect(await screen.findByText('Reset password')).toBeInTheDocument();
-      expect(address()).toBe('/password/reset?token=t');
+      await waitFor(() => expect(address()).toBe('/password/reset?token=t'));
       expect(page.network.forwards).toEqual([]);
     },
   );
@@ -281,7 +300,7 @@ describe('a path with a hash', () => {
   it('for the invitation reads the token in the fragment', async () => {
     await open(`/#/invitation?invite_token=${invite}`, { screens: { ...allInApp, invitation: '/#/invitation' } });
     expect(await screen.findByText(/join My Workspace/)).toBeInTheDocument();
-    expect(new URLSearchParams(location.search).get('invite_token')).toBe(invite);
+    await waitFor(() => expect(new URLSearchParams(location.search).get('invite_token')).toBe(invite));
     expect(page.network.forwards).toEqual([]);
   });
 
@@ -290,7 +309,7 @@ describe('a path with a hash', () => {
     await open(`${at}/${query}#/forgot-password`, {
       screens: { ...allInApp, base_url: origin + at, forgot_password: '/#/forgot-password' },
     });
-    expect(screen.getByText('Forgot password?')).toBeInTheDocument();
+    expect(await screen.findByText('Forgot password?')).toBeInTheDocument();
     expect(page.network.forwards).toEqual([]);
     expect(location.pathname).toMatch(/\/forgot-password$/);
     expect(Object.fromEntries(new URLSearchParams(location.search))).toMatchObject(openQuery);
@@ -307,6 +326,8 @@ describe('a path with a hash', () => {
 
   it('is not heard when only the fragment changes later', async () => {
     await open('/notes', { screens, before: storeSession });
+    await theApp();
+    await waitFor(() => expect(reads()).toHaveLength(1));
     await act(async () => {
       history.pushState(null, '', '/notes#/password/reset?token=t');
       window.dispatchEvent(new HashChangeEvent('hashchange'));

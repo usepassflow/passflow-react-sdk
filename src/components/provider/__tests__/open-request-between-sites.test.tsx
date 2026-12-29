@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appId, writeOidcSlot } from './support/federated-harness';
 import {
@@ -14,6 +14,7 @@ import {
   passflowUrl,
   request,
   starts,
+  storeSession,
   wait,
   without,
 } from './support/server-screens';
@@ -23,7 +24,12 @@ import {
 let page: Page;
 const open = async (path: string, options: Parameters<typeof openPage>[1]) => {
   page = await openPage(path, options);
+};
+/** Where the browser was sent, once it was. */
+const sentTo = async () => {
+  await waitFor(() => expect(page.network.forwards).not.toEqual([]));
   await wait();
+  return page.network.forwards.map(parts);
 };
 const method = { default_method: 'email_or_username' };
 const home = { redirectto: `${origin}/` };
@@ -61,12 +67,12 @@ describe('from the app to the hosted page', () => {
     ],
   ] as const)('the address %s leaves at once', async (path, key, to, query, added) => {
     await open(path + request + more + query, { screens: without(key) });
-    expect(page.network.forwards.map(parts)).toEqual([{ page: passflowUrl + to, query: { ...openQuery, ...added } }]);
+    expect(await sentTo()).toEqual([{ page: passflowUrl + to, query: { ...openQuery, ...added } }]);
   });
 
   it('leaves at once also after a start that got no answer, with no button', async () => {
     await open(`/signup${request}`, { screens: without('sign_up'), before: () => writeOidcSlot({ state: 'other' }) });
-    expect(page.network.forwards.map(parts)).toEqual([{ page: `${passflowUrl}/web/signup`, query: openQuery }]);
+    expect(await sentTo()).toEqual([{ page: `${passflowUrl}/web/signup`, query: openQuery }]);
     expect(screen.queryByTestId('hosted-sign-in-signed-out')).toBeNull();
   });
 
@@ -87,6 +93,89 @@ describe('from the app to the hosted page', () => {
   });
 });
 
+describe('a signed-in user with an open sign-in goes to the hosted page too', () => {
+  const screens = without('sign_up', 'forgot_password');
+  const targets = [
+    ['Sign Up', '/web/signup', {}],
+    ['Forgot Password?', '/web/forgot-password', { ...method, ...home }],
+  ] as const;
+
+  it.each(targets)('with the link %s', async (name, to, added) => {
+    await open(`/signin${request}`, { screens, before: storeSession });
+    const target = parts(await follow(name, page.network));
+    expect(target).toEqual({ page: passflowUrl + to, query: { ...openQuery, ...added } });
+    await wait();
+    expect(location.pathname).not.toBe('/');
+    expect(screen.queryByText('The app')).toBeNull();
+  });
+
+  it.each([
+    ['/signup', {}],
+    ['/forgot-password', home],
+  ])('at the address %s', async (path, added) => {
+    await open(path + request, { screens, before: storeSession });
+    expect(await sentTo()).toEqual([{ page: `${passflowUrl}/web${path}`, query: { ...openQuery, ...added } }]);
+  });
+});
+
+describe('back at the sign-in', () => {
+  const callback = { redirect_uri: 'https://rp.example.com/callback', state: 'state' };
+  const finished = {
+    error: 'invalid_request',
+    error_description: 'x',
+    id: 'error.auth.flow.parent.completed',
+    ...callback,
+  };
+  const comeBack = (data: Record<string, unknown>, status: number, signedIn = true) =>
+    open(`/signin${request}`, {
+      screens: allInApp,
+      before: (network, sdk) => {
+        if (signedIn) storeSession(network, sdk);
+        network.endpoints.set('/oidc/requests/parent-1', { data, status });
+      },
+    });
+
+  it('of a finished request, a signed-in user gets the app and sees only the loading screen on the way', async () => {
+    const seen = new Set<string>();
+    const observer = new MutationObserver(() => {
+      for (const title of ['Checking your session', 'Sign-in not completed']) {
+        if (screen.queryByText(title)) seen.add(title);
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await comeBack(finished, 400);
+    await waitFor(() => expect(page.network.forwards).toEqual(['/']));
+    await wait();
+    observer.disconnect();
+    expect([...seen]).toEqual(['Checking your session']);
+    expect(screen.getByText('Checking your session')).toBeInTheDocument();
+    expect(page.network.forwards).toEqual(['/']);
+    expect(document.querySelector('input')).toBeNull();
+    await page.reload('/');
+    expect(await screen.findByText('The app')).toBeInTheDocument();
+    expect(page.network.forwards).toEqual([]);
+  });
+
+  it('of a finished request, a signed-out user reads that it is over', async () => {
+    await comeBack(finished, 400, false);
+    expect(await screen.findByText('Sign-in not completed')).toBeInTheDocument();
+    expect(screen.getByText(/This sign-in request was already completed/)).toBeInTheDocument();
+    await wait();
+    expect(screen.queryByText('The app')).toBeNull();
+    expect(page.network.forwards).toEqual([]);
+  });
+
+  it('of an open request, a signed-in user gets the form', async () => {
+    await comeBack({ request_id: 'parent-1', ...callback }, 200);
+    await form();
+    await wait(200);
+    expect(await form()).toBeInTheDocument();
+    expect(screen.queryByText('The app')).toBeNull();
+    expect(address()).toBe(`/signin${request}`);
+    expect(page.network.forwards).toEqual([]);
+  });
+});
+
 describe('from one screen of the app to another', () => {
   it.each([
     ['/signin', 'Sign Up', '/signup'],
@@ -96,8 +185,8 @@ describe('from one screen of the app to another', () => {
   ])('on %s, %s', async (from, name, to) => {
     await open(from + request, { screens: allInApp });
     expect(await follow(name, page.network)).toBeUndefined();
+    await waitFor(() => expect(location.pathname).toBe(to));
     await wait();
-    expect(location.pathname).toBe(to);
     expect(Object.fromEntries(new URLSearchParams(location.search))).toMatchObject(openQuery);
     expect(page.network.forwards).toEqual([]);
   });
@@ -107,23 +196,34 @@ describe('from one screen of the app to another', () => {
     await follow('Sign Up', page.network);
     await follow('Sign In', page.network);
     await form();
-    expect(address()).toBe(`/signin${request}`);
+    await waitFor(() => expect(address()).toBe(`/signin${request}`));
   });
 });
 
+type Sdk = Parameters<NonNullable<NonNullable<Parameters<typeof openPage>[1]>['children']>>[0];
+const HostedPage = ({ sdk }: { sdk: Sdk }) => (
+  <>
+    <sdk.PassflowFlow pathPrefix='/web' />
+    {sdk.useAppSettings().appSettings && <p>Settings read</p>}
+  </>
+);
+
 describe('on the hosted page', () => {
   const app = 'https://x.example/app';
-  const hosted = (path: string, screens: Record<string, unknown> | undefined) =>
-    open(path, {
+  const hosted = async (path: string, screens: Record<string, unknown> | undefined) => {
+    await open(path, {
       screens: screens && { ...screens, base_url: app },
       settings: { pkce_enabled: false },
       props: () => ({ url: origin, hostedSession: true }),
-      children: ({ PassflowFlow }) => <PassflowFlow pathPrefix='/web' />,
+      children: (sdk) => <HostedPage sdk={sdk} />,
       before: ({ endpoints }) => {
         const error = { id: 'error.api.hosted_session.required', status: 401, message: 'x', location: '', time: '' };
         endpoints.set('/auth/session/info', { status: 401, data: { error } });
       },
     });
+    // The links to the app are there with the settings.
+    await screen.findByText('Settings read');
+  };
   const signInIsHosted = without('sign_in');
   const signInIsInApp = without('sign_up', 'forgot_password');
 
@@ -147,8 +247,8 @@ describe('on the hosted page', () => {
   ])('%s on %s stays there when that flow is hosted (%#)', async (name, from, to, screens) => {
     await hosted(from + request, screens);
     expect(await follow(name, page.network)).toBeUndefined();
+    await waitFor(() => expect(location.pathname).toBe(to));
     await wait();
-    expect(location.pathname).toBe(to);
     expect(page.network.forwards).toEqual([]);
   });
 
@@ -161,7 +261,8 @@ describe('on the hosted page', () => {
     ['/web/no-such-page', '/web/signin'],
   ])('%s never goes to its own version in the app', async (path, shown) => {
     await hosted(path.includes('?') ? path : path + request, allInApp);
-    expect(document.querySelector('input')).not.toBeNull();
+    await waitFor(() => expect(document.querySelector('input')).not.toBeNull());
+    await wait();
     expect(location.pathname).toBe(shown);
     expect(page.network.forwards).toEqual([]);
   });

@@ -14,6 +14,7 @@ import {
   type Page,
   request,
   starts,
+  startsMade,
   storeSession,
   wait,
 } from './support/server-screens';
@@ -24,10 +25,12 @@ const askedPage = 'passflow_return_to';
 let page: Page;
 const open = async (path: string, options: Parameters<typeof openPage>[1] = {}) => {
   page = await openPage(path, { screens: allInApp, ...options });
-  await wait();
 };
 const forwards = () => page.network.forwards;
 const started = () => starts(page.network);
+const firstStart = async () => (await startsMade(page.network))[0]!;
+const passwordInput = () => document.querySelector('input[type=password]');
+const passwordForm = () => waitFor(() => expect(passwordInput()).not.toBeNull());
 const publicApp = () => ({ signInRequired: false, screens: {} });
 /** The core instance of the page, for a sign-out by the app. */
 let core: Passflow;
@@ -68,6 +71,8 @@ describe('the way there', () => {
     ['/signup', 'create'],
   ])('%s goes to the server once, with prompt %s', async (path, prompt) => {
     await open(path);
+    await firstStart();
+    await wait();
     expect(started()).toHaveLength(1);
     expect(forwards()).toHaveLength(1);
     expect(started()[0]).toMatchObject({ client_id: appId, redirect_uri: `${origin}/`, response_type: 'code' });
@@ -78,16 +83,19 @@ describe('the way there', () => {
 
   it.each(['/app', '/app/'])('comes back to the start of an app at %s', async (path) => {
     await open('/app/signin', { screens: { ...allInApp, base_url: origin + path } });
+    await firstStart();
     expect(started().map(({ redirect_uri }) => redirect_uri)).toEqual([`${origin}/app/`]);
   });
 
   it('comes back to redirectUrl when the app names one', async () => {
     await open('/signin', { props: () => ({ redirectUrl: '/home' }) });
+    await firstStart();
     expect(started().map(({ redirect_uri }) => redirect_uri)).toEqual([`${origin}/home`]);
   });
 
   it('starts from any page that needs a sign-in, and remembers it', async () => {
     await open('/notes?id=7#a');
+    await firstStart();
     expect(started()).toHaveLength(1);
     expect(address()).toBe('/signin');
     expect(sessionStorage.getItem(askedPage)).toBe('/notes?id=7#a');
@@ -95,43 +103,69 @@ describe('the way there', () => {
 
   it('starts at the sign-in of an app with public pages', async () => {
     await open('/signin', { props: publicApp });
+    await firstStart();
     expect(started()).toHaveLength(1);
   });
 
   it("starts at the app's own component when the server has it there", async () => {
     await open('/signin', { props: () => ({ screens: { signIn: { component: () => <p>My sign-in</p> } } }) });
+    await firstStart();
     expect(started()).toHaveLength(1);
+  });
+});
+
+describe('a request in the address of an ordinary page', () => {
+  /** What stays the same from one start to the next. */
+  const sameEachTime = ({ state: _state, nonce: _nonce, code_challenge: _challenge, ...rest }: Record<string, string>) => rest;
+
+  it.each([
+    ['with the sign-in in the app', allInApp, '/signin'],
+    ['with an older server', undefined, '/notes'],
+  ])('%s: a new sign-in starts, as without it', async (_, screens, at) => {
+    await open('/notes', { screens });
+    const plain = sameEachTime(await firstStart());
+    page.network.restore();
+    await open('/notes?parent_challenge_id=old', { screens });
+    const start = await firstStart();
+    await wait();
+    expect(forwards()).toHaveLength(1);
+    expect(sameEachTime(start)).toEqual(plain);
+    expect(Object.values(start)).not.toContain('old');
+    expect(location.pathname).toBe(at);
   });
 });
 
 describe('back with a request', () => {
   it.each(['/signin', '/signup'])('%s shows the form and starts nothing', async (path) => {
     await open(path);
+    await firstStart();
     await page.reload(path + request);
+    await passwordForm();
     await wait();
-    expect(document.querySelector('input[type=password]')).not.toBeNull();
     expect(forwards()).toEqual([]);
     expect(address()).toBe(path + request);
   });
 
   it.each(['/signin', '/signup'])('%s that lost its query shows the form and starts nothing', async (path) => {
     await open(path);
+    await firstStart();
     for (const _ of [1, 2]) {
       await page.reload(path);
+      await passwordForm();
       await wait();
-      expect(document.querySelector('input[type=password]')).not.toBeNull();
       expect(forwards()).toEqual([]);
     }
   });
 
   it('by the Back button of the browser starts nothing by itself', async () => {
     await open('/signin');
+    await firstStart();
     await act(async () => {
       window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
     });
+    await waitFor(() => expect(screen.queryByTestId('hosted-sign-in-starting')).toBeNull());
     await wait();
     expect(started()).toHaveLength(1);
-    expect(screen.queryByTestId('hosted-sign-in-starting')).toBeNull();
   });
 });
 
@@ -166,14 +200,25 @@ describe('the form shows at once', () => {
     await open('/?code=landing-code&user_state=state', { before: () => writeSlot() });
     await page.network.releaseExchange({ error: { id: 'x', message: 'x', status: 400 } }, 400);
     await waitFor(() => expect(address()).toBe('/signin'));
+    await screen.findByRole('alert');
     await wait();
     expect(forwards()).toEqual([]);
   });
 
   it('after the button of a return that failed', async () => {
-    await open('/?error=access_denied&state=landing-state', { before: () => writeOidcSlot({ state: 'landing-state' }) });
+    let settings: { mock: { results: Array<{ value: unknown }> } } | undefined;
+    await open('/?error=access_denied&state=landing-state', {
+      before: (_, sdk) => {
+        writeOidcSlot({ state: 'landing-state' });
+        settings = vi.spyOn(sdk.Passflow.prototype, 'getAppSettings');
+      },
+    });
+    const again = await screen.findByRole('button', { name: 'Sign in again' });
+    // The settings say that the form is in the app.
+    await waitFor(() => expect(settings?.mock.results).not.toEqual([]));
+    await act(async () => void (await Promise.all((settings?.mock.results ?? []).map(({ value }) => value))));
     expect(forwards()).toEqual([]);
-    await userEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+    await userEvent.click(again);
     await form();
     expect(forwards()).toEqual([]);
   });
@@ -211,7 +256,7 @@ describe('a start that core refuses', () => {
         vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
       },
     });
-    await waitFor(() => expect(document.querySelector('input[type=password]')).not.toBeNull());
+    await passwordForm();
     expect(forwards()).toEqual([]);
   });
 
@@ -252,9 +297,9 @@ describe('a user who is signed in at another app', () => {
   ])('at %s is signed in and never sees a form', async (path, end) => {
     const forms = watchForForms();
     await open(path);
-    await page.reload(`/${answerOf(page.network, started()[0]!)}`);
+    await page.reload(`/${answerOf(page.network, await firstStart())}`);
     expect(await screen.findByText('The app')).toBeInTheDocument();
-    expect(address()).toBe(end);
+    await waitFor(() => expect(address()).toBe(end));
     expect(forwards()).toEqual([]);
     await wait();
     forms.stop();
@@ -264,40 +309,40 @@ describe('a user who is signed in at another app', () => {
   it('in an app at a path ends inside that app', async () => {
     const screens = { ...allInApp, base_url: `${origin}/app` };
     await open('/app/signin', { screens });
-    await page.reload(`/app/${answerOf(page.network, started()[0]!)}`);
+    await page.reload(`/app/${answerOf(page.network, await firstStart())}`);
     expect(await screen.findByText('The app')).toBeInTheDocument();
-    expect(address()).toBe('/app/');
+    await waitFor(() => expect(address()).toBe('/app/'));
   });
 });
 
 it('a user with a session here gets the app, not a trip', async () => {
   await open('/signin', { before: storeSession });
   expect(await screen.findByText('The app')).toBeInTheDocument();
-  expect(address()).toBe('/');
+  await waitFor(() => expect(address()).toBe('/'));
+  await wait();
   expect(forwards()).toEqual([]);
 });
 
 describe('after a sign-out', () => {
   const logoutOf = (network: Network) => network.endpoints.set('/user/logout', { data: { status: 'ok' } });
-  const formIsUp = () => expect(document.querySelector('input[type=password]')).not.toBeNull();
 
   const fromTheServer = async () => {
     await open('/notes', { children: app });
-    await page.reload(`/${answerOf(page.network, started()[0]!)}`);
+    await page.reload(`/${answerOf(page.network, await firstStart())}`);
     await screen.findByText('The app');
     logoutOf(page.network);
   };
   /** The whole way: to the server, back with a request, the password here, and the answer to the app. */
   const fromTheFormWithRequest = async () => {
     await open('/notes', { children: app, settings: { pkce_enabled: false }, before: sendAxiosThroughXhr });
-    const answer = `/${answerOf(page.network, started()[0]!)}`;
+    const answer = `/${answerOf(page.network, await firstStart())}`;
     page.network.endpoints.set('/auth/login', { data: { redirect_url: origin + answer } });
     await page.reload(`/signin${request}`);
     await signIn();
     await waitFor(() => expect(forwards()).toEqual([origin + answer]));
     await page.reload(answer);
     await screen.findByText('The app');
-    expect(address()).toBe('/notes');
+    await waitFor(() => expect(address()).toBe('/notes'));
     logoutOf(page.network);
   };
   /** No request: here the form showed because an earlier start got no answer. */
@@ -321,11 +366,12 @@ describe('after a sign-out', () => {
     await come();
     await signOut();
     await form();
-    expect(address()).toBe('/signin');
-    expect(forwards().map((href) => new URL(href).pathname)).toEqual(left);
+    await waitFor(() => expect(address()).toBe('/signin'));
+    await waitFor(() => expect(forwards().map((href) => new URL(href).pathname)).toEqual(left));
     await follow('Sign Up', page.network);
+    await screen.findByRole('button', { name: 'Sign Up' });
     await wait();
-    formIsUp();
+    expect(passwordInput()).not.toBeNull();
     expect(started()).toEqual([]);
   });
 
@@ -336,9 +382,8 @@ describe('after a sign-out', () => {
     await come();
     await signOut();
     await page.reload('/signin');
-    await wait();
+    expect(await firstStart()).toHaveProperty('max_age', '0');
     expect(started()).toHaveLength(1);
-    expect(started()[0]).not.toHaveProperty('max_age');
     expect(screen.queryByText('The app')).toBeNull();
     expect(document.querySelector('input')).toBeNull();
     await page.reload(`/signin${request}`);
@@ -376,6 +421,6 @@ it('a session that ran out in the open page shows the form and keeps the page', 
   // Core waits between the tries.
   for (const _ of [1, 2, 3]) await act(async () => void (await core.refreshToken().catch(() => undefined)));
   await form();
-  expect(sessionStorage.getItem(askedPage)).toBe('/notes');
+  await waitFor(() => expect(sessionStorage.getItem(askedPage)).toBe('/notes'));
   expect(forwards()).toEqual([]);
 }, 15_000);

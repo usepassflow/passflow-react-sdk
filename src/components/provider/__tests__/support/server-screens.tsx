@@ -1,11 +1,15 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, configure, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, type ReactNode, StrictMode } from 'react';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { appId, authTokens, installLandingEnvironment, installServerKeys, type Network, signedJwt } from './federated-harness';
 
 // Page loads of an app whose settings say where each screen is. Core is the real one: a trip to the server shows as
 // the address the browser is sent to.
+
+// A busy machine is slow. What has to happen is waited for, this long at most.
+configure({ asyncUtilTimeout: 5000 });
+vi.setConfig({ testTimeout: 15_000 });
 
 export const passflowUrl = 'https://auth.example.com';
 export const origin = window.location.origin;
@@ -100,7 +104,13 @@ export const follow = async (name: string, network: Network): Promise<string | u
   };
   window.addEventListener('click', atTheEnd, { once: true });
   const count = network.forwards.length;
-  await userEvent.click(await screen.findByRole('link', { name }));
+  const before = address();
+  // A form can be drawn anew just as it is clicked, and the click is lost with the old link.
+  for (let link: HTMLElement | undefined; !link?.isConnected && !href && address() === before; ) {
+    if (network.forwards.length > count) break;
+    link = await screen.findByRole('link', { name });
+    await userEvent.click(link);
+  }
   window.removeEventListener('click', atTheEnd);
   return href ?? network.forwards[count];
 };
@@ -108,9 +118,14 @@ export const follow = async (name: string, network: Network): Promise<string | u
 /** The starts of a sign-in at the server, as the browser was sent to them. */
 export const starts = (network: Network) =>
   network.forwards
-    .filter((href) => new URL(href).pathname === '/oidc/authorize')
+    .filter((href) => new URL(href, origin).pathname === '/oidc/authorize')
     .map((href) => Object.fromEntries(new URL(href).searchParams));
 
+/** Waits for a start, also so that no late one lands in the next page load. */
+export const startsMade = async (network: Network) => {
+  await waitFor(() => expect(starts(network)).not.toEqual([]));
+  return starts(network);
+};
 export const form = () => screen.findByRole('button', { name: 'Sign In' });
 export const setupText = 'This service is not set up correctly. Contact its administrator.';
 /** What the server adds to an address of the app when a sign-in is open. */
@@ -142,5 +157,6 @@ export const answerOf = (network: Network, started: Record<string, string>) => {
   });
   return `?${new URLSearchParams({ code: 'server-code', state: started.state ?? '' })}`;
 };
+/** Time for something that must not happen. What has to happen is waited for with waitFor. */
 export const wait = (ms = 50) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 export type Page = Awaited<ReturnType<typeof openPage>>;

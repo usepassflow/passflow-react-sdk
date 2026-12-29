@@ -30,7 +30,7 @@ type Options = {
   /** Where the server has the sign-in and the sign-up. */
   signIn?: string;
   signUp?: string;
-  /** Somebody is signed in at the server, by another app. */
+  /** The server has a session already. */
   hasSession?: boolean;
 };
 
@@ -63,16 +63,15 @@ export async function mockSignInRequests(page: Page, options: Options = {}) {
     const form = prompt === 'create' ? signUp : signIn;
     return sendTo(route, `${form}?${new URLSearchParams(requestQuery(server.starts.length))}`);
   });
-  await page.route('**/oidc/requests/**', (route) =>
-    route.fulfill({
-      headers: corsHeaders,
-      json: {
-        request_id: requestQuery(server.starts.length).parent_challenge_id,
-        redirect_uri: server.starts.at(-1)?.searchParams.get('redirect_uri'),
-        state: server.starts.at(-1)?.searchParams.get('state'),
-      },
-    }),
-  );
+  const finished = new Set<string>();
+  await page.route('**/oidc/requests/**', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1) ?? '';
+    const start = server.starts.at(-1)?.searchParams;
+    const callback = { redirect_uri: start?.get('redirect_uri'), state: start?.get('state') };
+    if (!finished.has(id)) return route.fulfill({ headers: corsHeaders, json: { request_id: id, ...callback } });
+    const error = { id: 'error.auth.flow.parent.completed', error: 'invalid_request', error_description: 'Completed' };
+    return route.fulfill({ status: 400, headers: corsHeaders, json: { ...error, ...callback } });
+  });
   await page.route('**/auth/session/exchange', (route) => route.fulfill({ status: 401, headers: corsHeaders, json: {} }));
   await page.route(
     (url) => url.pathname === '/auth/login' || url.pathname === '/auth/register',
@@ -81,6 +80,7 @@ export async function mockSignInRequests(page: Page, options: Options = {}) {
       server.signIns.push(body);
       if (body.parent_challenge_id !== requestQuery(server.starts.length).parent_challenge_id) return route.fallback();
       server.hasSession = true;
+      finished.add(body.parent_challenge_id);
       return route.fulfill({ json: { redirect_url: server.answer() } });
     },
   );
