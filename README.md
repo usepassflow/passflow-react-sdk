@@ -1491,7 +1491,7 @@ An `identifier` is an email when it looks like one, a phone number when it start
 
 The tools run the form's own handlers, so they send exactly the requests a person filling in the form would send. Each one passes `{ agentTool: true }` to core, and core adds the header `X-Passflow-Agent-Tool: 1`. A second factor, an emailed code or a passkey stays with the user on the page.
 
-The form removes its tools when it unmounts. No other screen registers tools: the device approval, passwordless approval and consent screens never do, and neither does forgot-password.
+The tools exist only while the form is on the screen; after the sign-in the page is your app's own. No other screen registers tools: the device approval, passwordless approval and consent screens never do, and neither does forgot-password.
 
 ### React Router
 
