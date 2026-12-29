@@ -9,6 +9,7 @@ Needs the same `@passflow/core` as 0.72.4.
 ### Fixed
 
 - **The device page goes on when only one sign-in method was turned off.** When the server refuses a password or a passkey as turned off, the page asks again which methods are left and shows them. Before, it stopped, also when the other method still worked. The text is now "This sign-in method is turned off. Sign in another way."
+- **Back does not open an invitation that was used.** This is after a sign-up, a sign-in or a join with the invitation that ends at another address. Back to an invitation that is not used yet still works.
 
 ## [0.72.4] - 2026-12-30
 

@@ -168,6 +168,24 @@ for (const method of ['signup', 'signin', 'email code', 'second factor', 'accoun
   });
 }
 
+for (const start of ['signin', 'signup'] as const) {
+  test(`Back after an invited sign-up that started at /${start} does not open the used invitation`, async ({ page }) => {
+    const server = await mockHosted(page);
+    await page.goto(address('/' + start, { invite_token: invite(foreign, 'team') }));
+    if (start === 'signin') await page.getByRole('link', { name: 'Sign Up', exact: true }).click();
+    await submit(page, 'signup');
+    await expectChecked(page, server, 'team');
+
+    const seen: string[] = [];
+    while (page.url() !== 'about:blank' && seen.length < 5) {
+      await page.goBack();
+      seen.push(page.url());
+    }
+    expect(seen.at(-1)).toBe('about:blank');
+    expect(seen.filter((url) => url.includes('invite_token'))).toEqual([]);
+  });
+}
+
 // REQ-issued
 for (const [name, tenant] of [['names the joined workspace', 'team'], ['without a known tenant keeps its text', undefined]] as const) {
   test(`a refused invitation address shows the refusal instead of leaving: ${name}`, async ({ page }) => {

@@ -15,6 +15,7 @@ import {
   type TargetVerdict,
   withJoinedTenant,
 } from '@/utils';
+import { forgetUsedInvitation } from '@/utils/used-invitation';
 import { useNavigation } from './use-navigation';
 import { usePassflow } from './use-passflow';
 
@@ -56,7 +57,8 @@ export type SignInEnding =
  * While the provider asks for the sign-in itself, the page the user asked for goes before every other target.
  *
  * The end takes the place of the last screen in the history: that address can hold a used token, which the page would
- * send again on Back. With a `hostedSession` the last screen stays.
+ * send again on Back. With a `hostedSession` the last screen stays. An invitation the sign-in used leaves the history
+ * with the page, whatever screens held it (`forgetUsedInvitation`).
  *
  * After an accepted invitation its address gets the joined tenant (`withJoinedTenant`), last: the server and the flow
  * judge the address without it.
@@ -130,6 +132,7 @@ export const useSignInEnding = () => {
     }
     setEnding('checking');
     if (passflow.hostedSession) {
+      await forgetUsedInvitation(false);
       window.location.href = address;
       return;
     }
@@ -141,7 +144,9 @@ export const useSignInEnding = () => {
       return;
     }
     // Only a mode positively known to be Simple gets tokens in the URL.
-    window.location.replace(pkceEnabled === false ? await getUrlWithTokens(passflow, address, 'hash', handOff) : address);
+    const landing = pkceEnabled === false ? await getUrlWithTokens(passflow, address, 'hash', handOff) : address;
+    await forgetUsedInvitation(true);
+    window.location.replace(landing);
   };
 
   const leaveFor = async (target: string, tenantId?: string) => {
@@ -186,6 +191,7 @@ export const useSignInEnding = () => {
 
     if (verdict.kind === 'valid') {
       setEnding('checking');
+      await forgetUsedInvitation(false);
       // The flow's own target is no invitation's address.
       window.location.assign(address ? withJoinedTenant(verdict.url, tenantId) : verdict.url);
     } else if (verdict.kind === 'invalid') {
@@ -195,6 +201,13 @@ export const useSignInEnding = () => {
       // A page that does not read the session has nothing to confirm.
       setEnding(hosted?.pageSession ? 'confirming' : 'signed-in');
     }
+  };
+
+  const replaceWith = async (to: string) => {
+    // Waits only when it has to: the app must not show at the sign-in's address first.
+    const forgotten = forgetUsedInvitation(true);
+    if (forgotten) await forgotten;
+    navigate({ to, replace: true });
   };
 
   const finishSignIn = async (
@@ -213,9 +226,9 @@ export const useSignInEnding = () => {
     if (!target || isSignInPage(target, latestSignInPath.current)) {
       setEnding('signed-in');
     } else if (inAppAddress && inAppPath(target) === inAppAddress.path) {
-      navigate({ to: inAppAddress.path, replace: true });
+      await replaceWith(inAppAddress.path);
     } else if (isSameOriginPath(target)) {
-      navigate({ to: target, replace: true });
+      await replaceWith(target);
     } else if (requested) {
       lastEnding.current = { target: requested, checked: true };
       await leaveFor(requested);
