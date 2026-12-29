@@ -160,6 +160,23 @@ test.describe('the settings of the app', () => {
     await expect(page.getByText(/or continue with/i)).toHaveCount(0);
   });
 
+  test('a connection as the only method offers no sign-up, on the form and at its address', async ({ page }) => {
+    await mockApp(page, { ...beside, connections: [okta] }, []);
+    await page.goto('/web/signin');
+    await expect(connectionButton(page)).toBeEnabled();
+    await expect(page.getByRole('link', { name: 'Sign Up' })).toHaveCount(0);
+    await page.goto('/web/signup');
+    await expect(page.getByRole('heading', { name: 'Registration not available', exact: true })).toBeVisible();
+  });
+
+  test('a connection beside a provider alone keeps the link to sign-up', async ({ page }) => {
+    await mockApp(page, { ...beside, connections: [okta] }, [google]);
+    await page.goto('/web/signin');
+    await expect(connectionBeside(page)).toBeEnabled();
+    await page.getByRole('link', { name: 'Sign Up' }).click();
+    await expect(googleButton(page)).toBeEnabled();
+  });
+
   test('a start from the form that fails shows the reason, and both ways work again', async ({ page }) => {
     const starts = await mockApp(page, beside);
     let answers = 0;

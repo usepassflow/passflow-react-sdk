@@ -13,12 +13,10 @@ export const getSignUpStrategies = (settings?: AppSettings | null): AuthStrategi
 };
 
 /**
- * No account can be created: registration is off, or passwordless sign-up is off and the app has nothing else.
- * A missing flag means allowed.
+ * No account can be created here: registration is off, or the sign-up form has no method to offer, as in an app whose
+ * only way in is SSO. A missing flag means allowed, and so does a missing list of methods.
  */
-export const isSignUpClosed = (settings?: AppSettings | null) =>
-  settings?.registration_allowed === false ||
-  (settings?.passwordless_registration_allowed === false && getSignUpStrategies(settings)?.length === 0);
+export const isSignUpClosed = (settings?: AppSettings | null) => getSignUpStrategies(settings)?.length === 0;
 
 export type AuthMethods = {
   internal: {
