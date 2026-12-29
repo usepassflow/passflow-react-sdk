@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.71.5] - 2026-12-29
+
+Needs the same `@passflow/core` as 0.71.4. The first text shows when the server refuses the sign-in method.
+
+### Fixed
+
+- **The device page says when a sign-in method is turned off.** When the server refuses a password or a passkey because the app does not use it, the page says that the method is turned off. Before, it said that something went wrong. When the app uses neither, the page says so at once. Before, it showed the code with no way to go on.
+
 ## [0.71.4] - 2026-12-29
 
 Needs the same `@passflow/core` as 0.71.3. The text shows when the server refuses the reset for such an app.

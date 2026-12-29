@@ -70,8 +70,9 @@ const RECOVERABLE: ReadonlySet<DeviceErrorType> = new Set<DeviceErrorType>([
  *
  * The server sends a stable machine reason precisely so this mapping can exist:
  * see the deviceReason* / deviceLookupError.Code constants in
- * src/web/oidc/device_page.go and device_verify.go. Its `error_description` is
- * for operators and never reaches the screen.
+ * src/web/oidc/device_page.go and device_verify.go. A sign-in method the app does
+ * not list is refused with the message id /auth/login uses, from src/l. The
+ * `error_description` is for operators and never reaches the screen.
  *
  * Anything absent from this table — `csrf token missing or invalid`,
  * `cross-origin request refused`, `invalid JSON body`, `auth flow manager is not
@@ -88,6 +89,7 @@ const REASON_TO_TYPE: Record<string, DeviceErrorType> = {
   already_approved: 'code_already_approved',
   too_many_attempts: 'too_many_attempts',
   mode_disabled: 'mode_disabled',
+  'error.request.challenge.unsupported.by.app': 'mode_disabled',
   unknown_client: 'app_unavailable',
   passkey_unavailable: 'app_unavailable',
   unavailable: 'app_unavailable',
