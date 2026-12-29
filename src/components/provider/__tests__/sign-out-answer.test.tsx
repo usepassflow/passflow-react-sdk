@@ -50,6 +50,16 @@ const fromTheForm = async (options: Options = {}) => {
 const leftForTheServer = () =>
   waitFor(() => expect(page.network.forwards.map((href) => new URL(href).pathname)).toEqual(['/oidc/end_session']));
 const showAgain = () => act(async () => void window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })));
+/** From here on the test moves the clock. */
+const holdClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+/** Lets everything finish that does not wait for the clock. */
+const leftOnHeldClock = async () => {
+  for (let turn = 0; turn < 200 && page.network.forwards.length === 0; turn += 1) {
+    await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+  }
+  expect(page.network.forwards.map((href) => new URL(href).pathname)).toEqual(['/oidc/end_session']);
+};
 /** Signs out, and notes the answer when it comes. */
 const signOut = async (call: () => Promise<unknown>) => {
   const answers: unknown[] = [];
@@ -62,7 +72,10 @@ const signOut = async (call: () => Promise<unknown>) => {
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
-afterEach(() => page.network.restore());
+afterEach(() => {
+  vi.useRealTimers();
+  page.network.restore();
+});
 
 describe.each<[string, () => Promise<unknown>]>([
   // It says no more than that the sign-out is finished.
@@ -79,6 +92,17 @@ describe.each<[string, () => Promise<unknown>]>([
     await waitFor(() => expect(answers).toEqual(['finished']));
   });
 
+  it('gives the normal answer after 10 seconds when the page was told to leave and is still there', async () => {
+    await fromTheServer();
+    holdClock();
+    const answers = await signOut(call);
+    await leftOnHeldClock();
+    await pass(9_000);
+    expect(answers).toEqual([]);
+    await pass(2_000);
+    expect(answers).toEqual(['finished']);
+  });
+
   it('answers at once when the page stays', async () => {
     await fromTheForm();
     const answers = await signOut(call);
@@ -92,6 +116,23 @@ describe.each<[string, () => Promise<unknown>]>([
     const answers = await signOut(call);
     await waitFor(() => expect(answers).toEqual(['finished']));
   });
+});
+
+it('LoginButton works again after 10 seconds when the page was told to leave and is still there', async () => {
+  await fromTheServer({ props: () => ({ signInRequired: false, screens: {} }) });
+  await screen.findByText('Settings read');
+  holdClock();
+  await act(async () => screen.getByRole('button', { name: 'federated@example.com' }).click());
+  await leftOnHeldClock();
+  const buttons = () => screen.getAllByRole('button');
+  await pass(9_000);
+  expect(buttons()).toHaveLength(1);
+  expect(buttons()[0]).toBeDisabled();
+  await pass(2_000);
+  expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  vi.useRealTimers();
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(await form()).toBeInTheDocument();
 });
 
 it('LoginButton works again when the page is shown again', async () => {

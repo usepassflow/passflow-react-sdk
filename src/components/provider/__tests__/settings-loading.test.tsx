@@ -136,6 +136,34 @@ it('nothing shows before hydration', () => {
 });
 
 describe('with no answer', () => {
+  it.each<[string, Options, () => void]>([
+    [
+      'with public pages and a list of its own the app shows',
+      { props: ({ passflowScreens }) => ({ signInRequired: false, screens: passflowScreens }) },
+      () => {
+        expect(screen.getByText('The app')).toBeInTheDocument();
+        expect(late()).toBeNull();
+      },
+    ],
+    [
+      'where every page needs a sign-in the page says so',
+      { props: ({ passflowScreens }) => ({ screens: passflowScreens }) },
+      () => {
+        expect(late()).toBeInTheDocument();
+        expect(screen.queryByText('The app')).toBeNull();
+      },
+    ],
+  ])("after 10 seconds, at a page of the app with a token of the app's own, %s", async (_, options, expectEnd) => {
+    await open('/notes?token=own', options);
+    await pass(9_900);
+    expectLoading();
+    await pass(200);
+    expectEnd();
+    expect(loading()).toBeNull();
+    expect(address()).toBe('/notes?token=own');
+    expect(page.network.forwards).toEqual([]);
+  });
+
   it.each(['/notes', '/signin'])('%s says so after 10 seconds, and the button loads the page again', async (path) => {
     await open(path);
     await pass(9_900);

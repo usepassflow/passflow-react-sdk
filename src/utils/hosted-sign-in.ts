@@ -49,13 +49,19 @@ let isPassedThrough = false;
 let hasLeft = false;
 
 /**
- * Signs the user out. When core then leaves the page, this settles only once the browser shows the page again.
+ * Signs the user out. When core then leaves the page, this waits until the browser shows the page again, at most 10
+ * seconds: the user may stay in the browser's "Leave site?" dialog.
  * `onEnded` runs in both cases as soon as core is done.
  */
 export const signOut = async (passflow: Passflow, options?: LogOutOptions, onEnded?: () => void): Promise<LogOutResult> => {
   hasLeft = false;
   const result = await passflow.logOut(options).finally(onEnded);
-  if (hasLeft) await new Promise((resolve) => window.addEventListener('pageshow', resolve, { once: true }));
+  if (hasLeft) {
+    await new Promise((resolve) => {
+      window.addEventListener('pageshow', resolve, { once: true });
+      setTimeout(resolve, 10_000);
+    });
+  }
   return result;
 };
 
