@@ -106,8 +106,6 @@ for (const identity of ['email', 'phone'] as const) {
     await expect(page.getByText(WRONG_CODE_COPY, { exact: true })).toBeVisible();
     await expect(page.getByText(ENDED_COPY, { exact: true })).toHaveCount(0);
 
-    await codeField(page).press('ControlOrMeta+a');
-    await codeField(page).press('Backspace');
     await expect(codeField(page)).toHaveValue('');
     await codeField(page).pressSequentially(OTP);
 
@@ -119,16 +117,17 @@ for (const identity of ['email', 'phone'] as const) {
   });
 }
 
-test('the first edit after a wrong code clears the error', async ({ page }) => {
+test('the first digit typed after a wrong code clears the error', async ({ page }) => {
   await answerTypedCodes(page, tokens());
   await askForCode(page);
   await typeWrongCode(page);
   const error = await errorBox(page);
   await expect(error).toBeVisible();
+  await expect(codeField(page)).toHaveValue('');
 
-  await codeField(page).press('Backspace');
+  await codeField(page).press('6');
 
-  await expect(codeField(page)).toHaveValue(WRONG_OTP.slice(1));
+  await expect(codeField(page)).toHaveValue('6');
   await expect(codeField(page)).not.toHaveAttribute('aria-invalid');
   await expect(error).toHaveCount(0);
 });
@@ -197,21 +196,20 @@ test('a wrong-code answer that comes after Resend does not mark the empty field'
   await expect(page.getByText(WRONG_CODE_COPY, { exact: true })).toHaveCount(0);
 });
 
-test('after a wrong code the selected boxes are drawn with a thicker outline', async ({ page }) => {
+test('after a wrong code the focused box is drawn with a thicker outline', async ({ page }) => {
   await answerTypedCodes(page, tokens());
   await askForCode(page);
   await typeWrongCode(page);
   const outlines = () =>
     boxes(page).evaluateAll((all) => all.map((box) => Number.parseFloat(getComputedStyle(box).outlineWidth)));
-  const plain = (await outlines())[0] ?? Number.NaN;
 
-  await codeField(page).press('End');
+  await expect(codeField(page)).toHaveValue('');
+  await expect(codeField(page)).toBeFocused();
+  const plain = (await outlines())[1] ?? Number.NaN;
   await expect
     .poll(async () => (await outlines()).map((width) => width > plain))
-    .toEqual([false, false, false, false, false, true]);
-
-  await codeField(page).press('ControlOrMeta+a');
-  await expect.poll(async () => (await outlines()).map((width) => width > plain)).toEqual(Array(6).fill(true));
+    .toEqual([true, false, false, false, false, false]);
+  await expect(codeField(page)).toHaveAttribute('aria-invalid', 'true');
 });
 
 for (const width of [1280, 360]) {
@@ -265,17 +263,29 @@ test('the code is one input that a phone can fill, and pasting the whole code si
   expect(completes).toEqual([expect.objectContaining({ challenge_id: 'row-1', otp: OTP })]);
 });
 
-test('pasting the same wrong code again on iOS sends nothing', async ({ page }) => {
+test('pasting the same code again on iOS while it is checked sends nothing', async ({ page }) => {
   // The code field takes its iOS path, where a paste reports the value even when it did not change.
   await page.addInitScript(() => {
     const supports = CSS.supports.bind(CSS);
     CSS.supports = (...args: [string, string?]) =>
       args[0] === '-webkit-touch-callout' || supports(...(args as [string, string]));
   });
-  const completes = await answerTypedCodes(page, tokens());
+  await answerTypedCodes(page, tokens());
+  let attempts = 0;
+  let answerCheck = () => {};
+  const held = new Promise<void>((resolve) => {
+    answerCheck = resolve;
+  });
+  await page.route('**/auth/passwordless/complete', async (route) => {
+    attempts += 1;
+    await held;
+    await route.fallback();
+  });
   await askForCode(page);
   const api = page.waitForRequest('**/auth/passwordless/complete');
-  await typeWrongCode(page);
+  await codeField(page).pressSequentially(WRONG_OTP);
+  const apiUrl = (await api).url();
+  await expect(codeField(page)).toHaveValue(WRONG_OTP);
 
   const isHandled = await codeField(page).evaluate((input: HTMLInputElement, code) => {
     input.setSelectionRange(0, code.length);
@@ -285,8 +295,12 @@ test('pasting the same wrong code again on iOS sends nothing', async ({ page }) 
   }, WRONG_OTP);
 
   expect(isHandled).toBe(true);
-  await waitForRequestsSoFar(page, (await api).url());
-  expect(completes).toHaveLength(1);
+  await waitForRequestsSoFar(page, apiUrl);
+  expect(attempts).toBe(1);
+
+  answerCheck();
+  await expect(codeField(page)).toHaveAttribute('aria-invalid', 'true');
+  expect(attempts).toBe(1);
 });
 
 for (const id of ['error.not.found', 'error.otp.expired']) {
