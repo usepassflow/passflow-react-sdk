@@ -2,7 +2,7 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
-## [0.72.2] - 2026-12-30
+## [0.72.1] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.72.0.
 
