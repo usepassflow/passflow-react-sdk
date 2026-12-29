@@ -29,6 +29,8 @@ export type AuthAgentToolActions = {
   startPasswordless?: (input: { identity: AgentIdentity }) => Promise<AgentToolAnswer>;
   completePasswordless?: (input: { challengeId: string; code: string }) => Promise<AgentToolAnswer>;
   startSocial?: (input: { provider: Providers }) => Promise<AgentToolAnswer>;
+  /** Follows the form's link to the other form. Left out when the form has no such link: then no tool is registered. */
+  openOtherForm?: () => AgentToolAnswer;
 };
 
 export type AuthAgentStatus = { signedIn: boolean; secondFactorPending: boolean };
@@ -43,13 +45,14 @@ export type AuthMethodsDescription = {
 };
 
 export const AGENT_TOOL_TEXT = {
-  signedIn: 'Signed in. The page is finishing the sign-in.',
+  signedIn: 'The user is signed in. Nothing else is needed; the page moves on by itself.',
   secondFactor: 'The sign-in needs a second factor. Ask the user to finish it on the page.',
   oneMoreStep: 'The sign-in needs one more step on the page. Ask the user to look at the page.',
   codeSent: (identifier: string, challengeId: string) =>
     `A code was sent to ${identifier}. Ask the user for it, then call complete_passwordless with challenge_id "${challengeId}" and the code.`,
   linkSent: (identifier: string) => `A sign-in link was sent to ${identifier}. The user must open it to finish.`,
   social: (provider: string) => `Opening ${provider} sign-in. The user finishes it on the provider's page.`,
+  otherForm: (other: AuthAgentFlow) => `The ${other} form is opening. It has its own tools: read the page's tools again there.`,
   signInInProgress: 'A sign-in is already in progress.',
   passkey: 'Ask the user to click the passkey button on the page. A passkey sign-in cannot be started by an agent.',
   statusSignedIn: 'Signed in.',
@@ -359,6 +362,20 @@ export const buildAuthAgentTools = ({
           const action = actions().startSocial;
           return action ? action({ provider: provider as Providers }) : notAvailable;
         },
+      }),
+    );
+  }
+
+  if (actions().openOtherForm) {
+    tools.push(
+      defineTool({
+        name: flow === 'sign-in' ? 'open_sign_up' : 'open_sign_in',
+        description:
+          flow === 'sign-in'
+            ? 'Opens the sign-up form, for a user who has no account yet.'
+            : 'Opens the sign-in form, for a user who already has an account.',
+        readOnly: false,
+        run: () => actions().openOtherForm?.() ?? notAvailable,
       }),
     );
   }

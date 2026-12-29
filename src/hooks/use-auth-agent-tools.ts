@@ -28,6 +28,7 @@ export const useAuthAgentTools = ({
   const authMethodsRef = useRef(authMethods);
   authMethodsRef.current = authMethods;
 
+  const opensOtherForm = Boolean(actions.openOtherForm);
   const settingsLoaded = Boolean(appSettings);
   const botMode = appSettings?.bot_mode;
   // The tool set changes only when the enabled methods do, not when a new but equal methods object arrives.
@@ -59,5 +60,5 @@ export const useAuthAgentTools = ({
     };
     void Promise.all(tools.map(register)).catch(() => controller.abort());
     return () => controller.abort();
-  }, [passflow, flow, settingsLoaded, botMode, toolsKey]);
+  }, [passflow, flow, settingsLoaded, botMode, toolsKey, opensOtherForm]);
 };
