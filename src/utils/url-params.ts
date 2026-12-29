@@ -22,9 +22,12 @@ const withQuestionMark = (params: URLSearchParams) => (params.toString() ? `?${p
  * case like `appId=...`. The lowercase-keys treatment mirrors what
  * the bundled login-app was doing pre-SDK-migration.)
  */
-export const readParentChallengeIdFromURL = (): string | undefined => {
-  if (typeof window === 'undefined') return undefined;
-  const raw = new URLSearchParams(window.location.search);
+export const readParentChallengeIdFromURL = (): string | undefined =>
+  typeof window === 'undefined' ? undefined : parentChallengeIdOf(window.location.search);
+
+/** The same for any query string. */
+export const parentChallengeIdOf = (search: string): string | undefined => {
+  const raw = new URLSearchParams(search);
   // Lowercase only keys, preserve values (values are often
   // case-sensitive — KSUIDs, JWTs, OIDC state, etc.).
   const lower = new URLSearchParams(Array.from(raw, ([key, value]) => [key.toLowerCase(), value]));
@@ -51,6 +54,12 @@ export const urlWithoutParentChallenge = (url: string): string => {
     .split('&')
     .filter((pair) => !isParentChallengePair(pair));
   return `${beforeHash.slice(0, queryAt)}${kept.length > 0 ? `?${kept.join('&')}` : ''}${hash}`;
+};
+
+/** Whether the query is that of an emailed sign-in link: app, challenge and code. Leftovers of an earlier attempt lack the app. */
+export const isEmailedLink = (search: string): boolean => {
+  const query = new URLSearchParams(unescapeAmpersands(search));
+  return Boolean(query.get('app_id') && query.get('challenge_id') && query.get('otp'));
 };
 
 /**

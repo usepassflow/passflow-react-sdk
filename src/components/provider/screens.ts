@@ -25,17 +25,17 @@ type ScreenComponent = (props: PassflowScreenProps) => ReturnType<FC>;
 
 /**
  * A screen the app shows itself. Define `component` outside a render: one written inline is a new form on each render of
- * the app, and what was typed is lost. `route` is its whole address, without `pathPrefix`. Default: the flow's own
- * address.
+ * the app, and what was typed is lost. `route` is its whole address, without `pathPrefix`. Default: the address the
+ * server has for the flow, else the flow's own.
  */
 export type PassflowScreen = { component: ScreenComponent; route?: `/${string}` };
 
 /**
- * For each flow, who shows it: a screen in the app, Passflow's hosted page (`'redirect'`, also for a flow that is not
- * listed), or nobody (`'disabled'`: no address and no link in our screens). The server decides what the hosted page
- * offers. With `signIn` in the app, list `signUp`, `forgotPassword`, `resetPassword` and `invitation` too: the hosted
- * page signs the user in there, and the app would ask for the password again. `pushApproval` has no hosted page: when it
- * is not listed, the app does not serve it.
+ * For each flow, who shows it: a screen in the app, Passflow's hosted page (`'redirect'`), or nobody (`'disabled'`: no
+ * address and no link in our screens). A flow that is not listed is where the app's settings on the server have it, and
+ * on the hosted page when they do not say. The server decides what the hosted page offers. With `signIn` in the app, list `signUp`, `forgotPassword`, `resetPassword` and `invitation` too: the hosted
+ * page signs the user in there, and the app would ask for the password again. `pushApproval` has no hosted page: when
+ * neither the list nor the server has it, the app does not serve it.
  */
 export type PassflowScreens = {
   signIn?: PassflowScreen | 'redirect';

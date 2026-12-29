@@ -1,9 +1,32 @@
 import { type AuthRedirectOptions, type Passflow, type PlatformAdapter, WebAdapter } from '@passflow/core';
 import { setupErrorMessageFrom } from './auth-error';
 import { fullRedirectUrl } from './redirect-url';
+import { openRequest } from './server-screens';
 import { unescapeAmpersands } from './url-params';
 
 const returnPathKey = 'passflow_return_to';
+const signedOutKey = (appId = '') => `passflow_signed_out_${appId}`;
+
+/** The user signed out of the app in this tab and a session the app shares with others may live on: the next sign-in asks for it. */
+export const rememberSignOut = (appId?: string): void => {
+  try {
+    sessionStorage.setItem(signedOutKey(appId), '1');
+  } catch {}
+};
+
+export const forgetSignOut = (appId?: string): void => {
+  try {
+    sessionStorage.removeItem(signedOutKey(appId));
+  } catch {}
+};
+
+export const hasSignedOutHere = (appId?: string): boolean => {
+  try {
+    return sessionStorage.getItem(signedOutKey(appId)) !== null;
+  } catch {
+    return false;
+  }
+};
 
 /** Tells the developer why the app cannot start a hosted sign-in. An address in the message loses its query and fragment. */
 const logSetupError = (error: unknown): void => {
@@ -19,7 +42,13 @@ let isPassedThrough = false;
 export const createWebPlatform = (): PlatformAdapter => {
   const platform = new WebAdapter();
   const navigateTo = platform.navigateTo.bind(platform);
-  platform.navigateTo = (url) => (isPassedThrough ? window.location.replace(url) : navigateTo(url));
+  platform.navigateTo = (url) => {
+    // Core leaves for it after `SignOut`, and it ends the shared session too.
+    const { pathname, searchParams } = new URL(url, window.location.href);
+    if (pathname.endsWith('/oidc/end_session')) forgetSignOut(searchParams.get('client_id') ?? undefined);
+    if (isPassedThrough) window.location.replace(url);
+    else navigateTo(url);
+  };
   return platform;
 };
 
@@ -37,32 +66,35 @@ export const goToHostedSignIn = (passflow: Passflow, options?: AuthRedirectOptio
     });
 };
 
-/** The hosted pages that are opened by their address, not by a sign-in request. */
+/** The hosted pages that are opened by their address. The sign-in and the sign-up only for a request that is open already. */
 const HOSTED_PAGES = {
+  signIn: { path: '/web' },
+  signUp: { path: '/web/signup' },
   forgotPassword: { path: '/web/forgot-password' },
   resetPassword: { path: '/web/password/reset', token: 'token' },
   invitation: { path: '/web/invitation', token: 'invite_token' },
 } as const;
 
 /**
- * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the page's own
- * token or method goes along, never the rest of the query.
+ * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the open request
+ * and the page's own token or method go along, never the rest of the query.
  */
 export const openHostedPage = (passflow: Passflow, page: keyof typeof HOSTED_PAGES, redirectUrl: string): void => {
   const url = new URL(`${passflow.url.replace(/\/+$/, '')}${HOSTED_PAGES[page].path}`);
-  const appId = passflow.appId ?? '';
-  if (page === 'forgotPassword') {
+  if (page === 'signIn' || page === 'signUp') {
+    url.search = new URLSearchParams(openRequest(passflow.appId)).toString();
+  } else if (page === 'forgotPassword') {
     // The sign-in form names the method in the address. Older hosted pages show an error without it.
     const method = new URLSearchParams(window.location.search).get('default_method');
     url.search = new URLSearchParams({
-      appid: appId,
+      ...openRequest(passflow.appId),
       redirectto: redirectUrl,
       ...(method && { default_method: method }),
     }).toString();
   } else {
     const { token } = HOSTED_PAGES[page];
     const value = new URLSearchParams(unescapeAmpersands(window.location.search)).get(token) ?? '';
-    url.search = new URLSearchParams({ [token]: value, appId }).toString();
+    url.search = new URLSearchParams({ [token]: value, appId: passflow.appId ?? '' }).toString();
   }
   window.location.replace(url.href);
 };

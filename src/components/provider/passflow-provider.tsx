@@ -22,6 +22,7 @@ import { SignInGate } from '@/components/provider/sign-in-gate';
 import { UpgradeProvider, type UpgradeProviderProps } from '@/components/provider/upgrade-provider';
 import { useDisposeOnReplace } from '@/components/provider/use-dispose-on-replace';
 import { useHostedPage } from '@/components/provider/use-hosted-page';
+import { useServerScreens } from '@/components/provider/use-server-screens';
 import { readArrival, type SignInGateState, useSignInGate } from '@/components/provider/use-sign-in-gate';
 import { ContinuingStatus } from '@/components/ui/continuing-status';
 import { LoginScreen } from '@/components/ui/login-screen';
@@ -182,15 +183,15 @@ type PassflowProviderProps = PassflowConfig & {
   children: ReactNode;
   /**
    * Asks for a sign-in in place of the children while nobody is signed in, and brings the user back to the page they
-   * asked for. `screens` says where that sign-in is: without it, on Passflow's hosted page. `false` shows the children to
+   * asked for. The app's settings on the server say where that sign-in is, and `screens` overrides them. `false` shows the children to
    * everybody: for an app with public or server-rendered pages, one that keeps its session on its own server, or one with
    * its own sign-in pages. Only one provider on a page can have it on. Always off with `hostedSession`. Default true.
    */
   signInRequired?: boolean;
   /**
-   * Who shows each flow: a screen in the app, Passflow's hosted page, or nobody. A flow that is not listed opens the
-   * hosted page, which needs an app that delivers its tokens in the page and has no client secret. `passflowScreens`
-   * is all of our screens. The provider serves the addresses of the flows also with `signInRequired={false}`, but only
+   * Who shows each flow: a screen in the app, Passflow's hosted page, or nobody. A flow that is not listed is where the
+   * app's settings on the server have it, else on the hosted page, which needs an app that delivers its tokens in the
+   * page and has no client secret. `passflowScreens` is all of our screens. The provider serves the addresses of the flows also with `signInRequired={false}`, but only
    * when a list is given. The next steps of a sign-in, such as a second factor, stay where it started.
    *
    * Not for the Next.js App Router, which does not follow the provider's moves between pages: give `PassflowFlow` a route
@@ -205,12 +206,14 @@ type PassflowProviderProps = PassflowConfig & {
   theme?: PassflowTheme;
   /**
    * What the default addresses of the flows start with, such as `/auth` for `/auth/signin`. For an app that uses
-   * `/signin` or another of them itself, or is served under a path. Default none: `/signin`.
+   * `/signin` or another of them itself, or is served under a path. An address the server has stays as it is. Default
+   * none: `/signin`.
    */
   pathPrefix?: string;
   /**
    * With `signInRequired` or `screens`: the page of this app that a sign-in outside it comes back to, and where a user
-   * who asked for no page ends. Its full address must be among the app's redirect URLs. Default `/`.
+   * who asked for no page ends. Its full address must be among the app's redirect URLs. Default `/`, or the
+   * address the server has for the app when that is on this origin.
    */
   redirectUrl?: string;
   /** With `screens`: the domain passkeys belong to. For ones registered for a parent domain. Default: the page's host name. */
@@ -1129,6 +1132,8 @@ const useSecondFactorLanding = (
   // This page loaded with something core takes as a landing.
   mayLand: boolean,
   gate: SignInGateState | undefined,
+  // Until then the address of the 2FA screen is not known.
+  areScreensKnown: boolean,
 ): {
   federatedLandingOutcome?: FederatedLandingOutcome;
   federatedLandingError?: string;
@@ -1320,13 +1325,13 @@ const useSecondFactorLanding = (
   }, [hydrated]);
 
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || !areScreensKnown) return;
     setPending(false);
     const search = new URLSearchParams(signInSearch(addressBarSearch.read()));
     if (appIdFromToken) search.set('appid', appIdFromToken);
     navigate({ to: twoFactorVerifyPath, search: search.toString() || undefined, replace: true });
     setIsOver(true);
-  }, [pending, navigate, twoFactorVerifyPath, appIdFromToken]);
+  }, [pending, areScreensKnown, navigate, twoFactorVerifyPath, appIdFromToken]);
 
   const isNoLanding = leftBy === passflow && !isDiscoveringAppId && !landedWithTwoFactorToken && !takeTokensFromUrl;
   const landingSettled = isOver || isNoLanding;
@@ -1415,6 +1420,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     hostedSession: config.hostedSession,
     federatedSignInMode: config.federatedSignInMode ?? (googleNative === false ? 'redirect' : undefined),
   }));
+  const [hasOwnPlatform] = useState(config.platform !== undefined);
   const isHosted = fixedConfig.hostedSession === true;
 
   // Read before core is constructed: core adopts `#tfa_token=` and strips it.
@@ -1518,15 +1524,19 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   ]);
   passflowRef.current = passflow;
   useDisposeOnReplace(passflow);
-  const resolvedScreens = resolveScreens(screens, pathPrefix);
+  // The hosted login page is the sign-in itself.
+  const isGateOn = !isHosted && (signInRequired || screens !== undefined);
+  const isBff = fixedConfig.tokenExchange?.enabled === true;
+  const server = useServerScreens(isGateOn, passflow, state.appId, state.isDiscoveringAppId === true, isBff);
+  const resolvedScreens = resolveScreens(screens, pathPrefix, server.screens, server.screens && window.location.origin);
   const gate = useSignInGate({
-    // The hosted login page is the sign-in itself.
-    isOn: !isHosted && (signInRequired || screens !== undefined),
+    isOn: isGateOn,
     isRequired: signInRequired,
     screens: resolvedScreens,
     passflow,
     arrival,
     landed: mayLand,
+    hasOwnPlatform,
     redirectUrl,
     relyingPartyId,
   });
@@ -1644,6 +1654,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
     landingExchangeRef,
     mayLand,
     gate,
+    server.isKnown,
   );
   const {
     federatedLandingOutcome,
@@ -1739,7 +1750,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // After a refused return from the hosted page. The page the user asked for stays remembered.
   const signInAfterReturn = async () => {
     if (!gate) return startHostedSignIn(passflow);
-    if (resolvedScreens.flows.signIn.kind === 'screen') clearSignInReturn();
+    if (resolvedScreens.flows.signIn.kind !== 'redirect') clearSignInReturn();
     return gate.signIn();
   };
   // While the provider asks for the sign-in, its own screens are pages over the whole window.
@@ -1774,6 +1785,9 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
                   <SignInGate
                     gate={gate}
                     screens={resolvedScreens}
+                    areScreensKnown={server.isKnown}
+                    areScreensLate={server.isLate}
+                    canStartSignIn={server.canStartSignIn}
                     isDiscoveringAppId={state.isDiscoveringAppId === true}
                     landingSettled={landingSettled}
                   >
