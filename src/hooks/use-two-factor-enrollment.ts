@@ -13,6 +13,8 @@ import type { TwoFactorEndedType } from '@/types/two-factor-errors';
 import {
   authRedirectErrorMessage,
   enrollmentFailureFrom,
+  finishElsewhereMessage,
+  finishElsewhereMessageFrom,
   invitationErrorMessageFrom,
   invitationLinkErrorMessage,
   serverErrorStatusFrom,
@@ -148,7 +150,10 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
   const handleFailure = (error: unknown, stay: (message: string) => void) => {
     const failure = enrollmentFailureFrom(error);
     const invitationMessage = invitationErrorMessageFrom(error);
-    if (failure === 'over') {
+    const elsewhereMessage = finishElsewhereMessageFrom(error);
+    if (elsewhereMessage !== null) {
+      setScreen({ kind: 'ended', message: elsewhereMessage });
+    } else if (failure === 'over') {
       endSignIn();
     } else if (failure === 'rate_limited') {
       setScreen({ kind: 'ended', message: twoFactorRateLimitedMessage });
@@ -348,6 +353,7 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
   const end = (type: TwoFactorEndedType, message = invitationLinkErrorMessage) => {
     if (type === 'rate_limited') setScreen({ kind: 'ended', message: twoFactorRateLimitedMessage });
     else if (type === 'invitation_refused') endRefusedInvitation(message);
+    else if (message === finishElsewhereMessage) setScreen({ kind: 'ended', message });
     else endSignIn();
   };
 

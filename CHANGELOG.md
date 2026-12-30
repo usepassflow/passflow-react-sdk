@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.73.2] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.73.1.
+
+### Fixed
+
+- **A sign-in that can't be finished on the page no longer blames what the user typed.** The server refuses it when the app is turned off (`error.app.inactive`), and when the sign-in request belongs to another app (`error.app.parent.mismatch`). The screens now say "This sign-in can't be finished here. Go back to the app and start again." Before, a password sign-in said "Check your details and try again." with both fields in red. Now the sign-in, sign-up and password reset forms mark no field, and at the second factor the sign-in ends. The same text shows for an email code or link, and for a social or SSO sign-in.
+
 ## [0.73.1] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.73.0, and a server that sends `connection_id` with `error.auth.flow.connection.required`. With an older server the forms work as in 0.73.0.

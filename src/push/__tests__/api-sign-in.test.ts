@@ -65,4 +65,13 @@ describe('sign-in responses', () => {
   ] as const)('verify %i %s becomes %s', async (status, id, kind) => {
     expect(await verifyPushChallenge(core({ verifyV2: rejects(status, id) }), 'c1')).toEqual({ kind });
   });
+  it.each([
+    [400, 'error.app.inactive'],
+    [403, 'error.app.parent.mismatch'],
+  ])('verify %i %s ends the sign-in and says where to start again', async (status, id) => {
+    expect(await verifyPushChallenge(core({ verifyV2: rejects(status, id) }), 'c1')).toEqual({
+      kind: 'sign-in-over',
+      message: "This sign-in can't be finished here. Go back to the app and start again.",
+    });
+  });
 });

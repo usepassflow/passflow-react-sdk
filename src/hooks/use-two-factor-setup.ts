@@ -2,6 +2,7 @@ import type { TwoFactorCodeMethod, TwoFactorConfirmResponse, TwoFactorSetupRespo
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   enrollmentFailureFrom,
+  finishElsewhereMessageFrom,
   setupErrorMessageFrom,
   twoFactorRateLimitedMessage,
   twoFactorWrongCodeMessage,
@@ -42,7 +43,7 @@ const setupErrorMessage = (e: unknown): string => {
   const failure = enrollmentFailureFrom(e);
   if (failure === 'rate_limited') return twoFactorRateLimitedMessage;
   if (failure === 'wrong_code') return twoFactorWrongCodeMessage;
-  return setupErrorMessageFrom(e) ?? (e as Error).message;
+  return setupErrorMessageFrom(e) ?? finishElsewhereMessageFrom(e) ?? (e as Error).message;
 };
 
 /**
