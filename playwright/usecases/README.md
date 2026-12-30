@@ -40,8 +40,10 @@ folder, not from the release `narration-audio`.
 The files go to `playwright/videos`, which git ignores: `<id>.mp4`, `.srt`, `.vtt`, the poster `.jpg`, and `videos.json` with
 the list. A later run replaces them.
 
-The address bar in the videos is drawn: it shows the address of the real page without its secret values. The hosted use
-cases film the SDK's demo pages, which mount the flows as the hosted login does; the hosted login's own code is not filmed.
+The address bar in the videos is drawn: it shows the address of the real page without its secret values. The path is shown as
+it is, except in the two-factor setup link, so a flow with another secret in its path needs its own rule in `video/address.ts`.
+The hosted use cases film the SDK's demo pages, which mount the flows as the hosted login does; the hosted login's own code is
+not filmed.
 
 ### Add narration
 
@@ -81,7 +83,8 @@ cases film the SDK's demo pages, which mount the flows as the hosted login does;
    The voice costs about 2.26 credits a character. The command buys two takes, and up to two more only when neither passes. It
    checks the words, pauses, pitch and loudness of each, and stores the liveliest good one in `playwright/audio` as
    `<hash>.flac` and `<hash>.json`. The hash is of the marked text and the voice, so a changed text needs new audio. The takes
-   stay in `playwright/audio/takes`, and a second run does not buy them again.
+   stay in `playwright/audio/takes`, and a second run does not buy them again. Run one command at a time: the limit counts
+   the credits of one run.
 
 4. Listen to it, and film it with `pnpm usecases:video <id> --audio playwright/audio`.
 5. Upload both files: `gh release upload narration-audio playwright/audio/<hash>.flac playwright/audio/<hash>.json`.
@@ -186,7 +189,7 @@ Playwright tries the newest route first, so a later route overrides a helper's.
 - Match `url.pathname === '…'`, never the glob `'**/settings'`.
 - Reset the entry's module variables on the first lines, so a second run starts clean.
 - Another app's page is `serveOtherApp(page, address)`: the demo's signed-in page at that app's own address. Check it with
-  `expectAtOtherApp`. When nobody is signed in there, name another demo page as `demoPath`.
+  `expectAtOtherApp`. For another page of that app, name a demo page as `demoPath` and give its title to the check.
 - Only a page that is not ours, such as an identity provider's, is a one-line page. Every other request to another origin
   is aborted.
 - The page a sign-in goes to in the app, `/signed-in`, is the demo's own (`src/dev-signed-in.tsx`). It
