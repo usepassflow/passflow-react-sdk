@@ -172,6 +172,12 @@ describe('checkNarration', () => {
     expect(checkNarration({ ...long, steps: { Wait: step, Look: other } })[0]).toBe(pace);
   });
 
+  it('names the clicked word without the marks around it', () => {
+    expect(checkNarration(script({ ...line('We type the code and continue.'), at: 'continue' }))).toEqual([
+      'step "Sign in": "continue" comes after 5 words, and the typing before it needs 7',
+    ]);
+  });
+
   it('asks for no words when nothing is typed before the click', () => {
     expect(checkNarration(script({ ...line('We click it now.', '[calm] We click it now.'), at: 'click' }))).toEqual([]);
     expect(checkNarration(script({ ...line('We type it now.', '[calm] We type it now.'), at: 'type' }))).toEqual([]);

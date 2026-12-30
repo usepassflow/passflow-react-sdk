@@ -60,7 +60,8 @@ const FORBIDDEN: [pattern: RegExp, what: string][] = [
 ];
 
 export const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
-const bare = (word: string) => word.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+const withoutMarks = (word: string) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+const bare = (word: string) => withoutMarks(word).toLowerCase();
 /** The places in `say` of the words of `at`, each after the one before. A word that is not there has the place -1. */
 const placesOf = ({ say, at = [] }: { say: string; at?: string | string[] }): number[] => {
   let after = 0;
@@ -274,7 +275,8 @@ function checkTyping({ say, at }: Line): string[] {
   const seconds = BEFORE_CLICK + Math.max(named, 1) * field - EARLIEST_START;
   const needed = Math.ceil(seconds * WORDS_PER_SECOND_SPOKEN);
   if (place >= needed) return [];
-  return [`"${wordsOf(say)[place]}" comes after ${place} words, and the typing before it needs ${needed}`];
+  const name = withoutMarks([at ?? []].flat()[0] ?? '');
+  return [`"${name}" comes after ${place} words, and the typing before it needs ${needed}`];
 }
 
 /** Every problem of a script, against the step titles of its use case. */
