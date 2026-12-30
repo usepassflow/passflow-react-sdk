@@ -159,7 +159,9 @@ describe('named actions and typing time', () => {
 });
 
 describe('approved text for public videos', () => {
-  const syntheticToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJleGFtcGxlIn0.c3ludGhldGlj';
+  const syntheticToken = [{ alg: 'HS256', typ: 'JWT' }, { sub: 'example' }, 'signature']
+    .map((part) => btoa(JSON.stringify(part)))
+    .join('.');
 
   it.each([
     { text: 'alex@elsewhere.org', problem: 'an email address outside example.com' },
