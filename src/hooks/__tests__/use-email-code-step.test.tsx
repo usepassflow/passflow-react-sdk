@@ -32,6 +32,19 @@ it('ends the step when the address needs its company login', async () => {
   expect(onCompanyLogin).toHaveBeenCalledExactlyOnceWith({ message, scope: 'form', connectionId: 'conn-1' });
 });
 
+it('ends the step when the sign-in request takes only one connection', async () => {
+  passflow.verifyEmailCode.mockRejectedValue({
+    id: 'error.auth.flow.connection.required',
+    message: 'Server text',
+    status: 403,
+    connection_id: 'conn-1',
+  });
+  const onCompanyLogin = vi.fn();
+  const { step } = await refuseCode({ onCompanyLogin });
+  expect(step.kind).toBe('none');
+  expect(onCompanyLogin).toHaveBeenCalledExactlyOnceWith({ message: 'Server text', scope: 'form', connectionId: 'conn-1' });
+});
+
 it('shows the text on the step when nobody takes the error', async () => {
   const { step, error } = await refuseCode();
   expect(step.kind).toBe('code');

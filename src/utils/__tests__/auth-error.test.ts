@@ -136,6 +136,25 @@ describe('an address that needs its company login', () => {
   });
 });
 
+describe('a sign-in request that takes only one connection', () => {
+  const refused = { id: 'error.auth.flow.connection.required', message: 'Server text', status: 403 };
+
+  it.each(['password', 'passwordless', 'passkey', 'security-key', 'google-native'] as const)(
+    "has the server's text and the connection after a refused %s sign-up",
+    (operation) => {
+      expect(authErrorFrom({ ...refused, connection_id: 'conn-1' }, 'sign-up', operation)).toEqual({
+        message: 'Server text',
+        scope: 'form',
+        connectionId: 'conn-1',
+      });
+    },
+  );
+
+  it('has the text alone when the answer names no connection', () => {
+    expect(authErrorFrom(refused, 'sign-in', 'password')).toEqual({ message: 'Server text', scope: 'form' });
+  });
+});
+
 describe('an app that takes invited people only', () => {
   const id = 'error.app.registration.by.invitation.only';
   const message = 'You need an invitation to create an account here.';

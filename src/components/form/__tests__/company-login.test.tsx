@@ -69,6 +69,8 @@ const offerBeforeCodeText = `${offerText} To get a code or a link instead, press
 const refusalText = 'To use this email address, log in through your company.';
 const wrongPassword = { id: 'error.api.credentials', message: 'Server text', status: 401 };
 const refusal = { id: 'error.company.login_required', message: 'Server text', status: 403, connection_id: 'conn-1' };
+/** The sign-in request takes only one connection. An older server does not name it. */
+const requestRefusal = { ...refusal, id: 'error.auth.flow.connection.required' };
 const hint = (loginHint?: string) => expect.objectContaining({ loginHint });
 
 const state = (): LoginCredentialsState => {
@@ -78,14 +80,14 @@ const state = (): LoginCredentialsState => {
 const values = (password = 'sample-password', emailOrUsername = email) =>
   ({ method: 'email_or_username', emailOrUsername, phone: '', password }) as const;
 const press = (action: () => void) => act(async () => action());
-/** The SSO start core could not make. */
-const failStart = () =>
+/** The start core could not make. */
+const failStart = (
+  originalError: object = { id: 'error.sso.unavailable', message: 'The connection is off.' },
+  operation = 'sso.redirect',
+) =>
   act(async () => {
     for (const [subscriber] of hooks.core.subscribe.mock.calls as [PassflowSubscriber][]) {
-      subscriber.onAuthChange?.(PassflowEvent.Error, {
-        operation: 'sso.redirect',
-        originalError: { id: 'error.sso.unavailable', message: 'The connection is off.' },
-      } as never);
+      subscriber.onAuthChange?.(PassflowEvent.Error, { operation, originalError } as never);
     }
   });
 
@@ -292,6 +294,56 @@ it('shows the text and the button after a refused sign-up, and starts nothing by
   await failStart();
   expect(state().error?.message).toBe('The connection is off.');
   expect(state().companyLogin).toBeUndefined();
+});
+
+describe.each([
+  ['sign-in', SignInForm],
+  ['sign-up', SignUpForm],
+])('a request that takes only one connection, on the %s form', (_, Form) => {
+  const codeRefused = async (error: object) => {
+    hooks.core.passwordlessSignIn.mockRejectedValue(error);
+    render(<Form />);
+    await press(() => state().onPasswordless?.(values('')));
+    expect(state().error?.message).toBe('Server text');
+    expect(hooks.sso).not.toHaveBeenCalled();
+  };
+
+  it('offers the connection the refusal names', async () => {
+    await codeRefused(requestRefusal);
+    await press(() => state().companyLogin?.onStart('conn-1'));
+    expect(hooks.sso).toHaveBeenCalledExactlyOnceWith('conn-1', hint(email));
+  });
+
+  it('shows the text alone when the refusal names none', async () => {
+    await codeRefused({ ...requestRefusal, connection_id: undefined });
+    expect(state().companyLogin).toBeUndefined();
+  });
+
+  it('offers no connection with SSO off', async () => {
+    appSettings = { ...loaded, sso: undefined };
+    await codeRefused(requestRefusal);
+    expect(state().companyLogin).toBeUndefined();
+  });
+
+  it.each(['sso.redirect', 'federated.redirect'])(
+    'offers it after a refused start of another button (%s)',
+    async (operation) => {
+      render(<Form />);
+      await press(() => state().onProvider?.('facebook' as never));
+      await failStart(requestRefusal, operation);
+      expect(state().error?.message).toBe('Server text');
+      expect(state().companyLogin?.connectionId).toBe('conn-1');
+      await press(() => state().companyLogin?.onStart('conn-1'));
+      expect(hooks.sso).toHaveBeenCalledExactlyOnceWith('conn-1', hint(undefined));
+    },
+  );
+});
+
+it('opens the connection a request takes after a password', async () => {
+  hooks.core.signIn.mockRejectedValue(requestRefusal);
+  render(<SignInForm />);
+  await press(() => state().onPassword?.(values()));
+  expect(hooks.sso).toHaveBeenCalledExactlyOnceWith('conn-1', hint(email));
 });
 
 describe('a sign-in form opened with the refusal in its address', () => {
