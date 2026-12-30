@@ -80,6 +80,8 @@ export async function tenantServer(
       const request = route.request();
       const headers = {
         ...corsHeaders,
+        // The page can be another app's.
+        'access-control-allow-origin': request.headers().origin ?? appOrigin,
         'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
         'access-control-allow-headers': request.headers()['access-control-request-headers'] ?? '*',
       };
