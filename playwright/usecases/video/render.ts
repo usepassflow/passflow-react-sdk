@@ -144,23 +144,8 @@ async function drawPictures(entry: RunnableEntry, addresses: Address[], work: st
   return files;
 }
 
-/** Makes the poster from the screen at the moment of `still`. */
-async function drawPoster(entry: RunnableEntry, still: Still, screen: string, output: string, work: string): Promise<void> {
-  const shot = path.join(work, 'still.png');
-  await run('ffmpeg', [
-    '-y',
-    '-v',
-    'error',
-    ...THREADS,
-    '-ss',
-    still.at.toFixed(3),
-    '-i',
-    screen,
-    '-frames:v',
-    '1',
-    ...THREADS,
-    shot,
-  ]);
+/** Makes the poster from `shot`, the screen at the moment of `still`. */
+async function drawPoster(entry: RunnableEntry, still: Still, shot: string, output: string): Promise<void> {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: POSTER });
   await page.setContent(posterCard(entry, still, readFileSync(shot).toString('base64')));
@@ -213,9 +198,22 @@ export function barsOf(addresses: readonly Address[], held: readonly Span[], beg
 /** A quiet room under the whole video, about -58 dB. Between two sentences digital silence sounds like a fault. */
 const ROOM = 'anoisesrc=color=brown:sample_rate=48000:amplitude=0.02:seed=7,highpass=f=60,lowpass=f=6000,volume=-8.7dB';
 
+/** The format of the stored voice. */
+const SOUND = ['-f', 'flac'];
+
 /** The filters of the sound: the voice whole, at one gain, over the room. */
 async function soundFilters(input: number, { file, lead }: { file: string; lead: number }): Promise<string[]> {
-  const { stderr } = await run('ffmpeg', ['-nostats', '-i', file, '-af', 'loudnorm=print_format=json', '-f', 'null', '-']);
+  const { stderr } = await run('ffmpeg', [
+    '-nostats',
+    ...SOUND,
+    '-i',
+    file,
+    '-af',
+    'loudnorm=print_format=json',
+    '-f',
+    'null',
+    '-',
+  ]);
   const { gain } = gainOf(readLoudness(stderr));
   return [
     `[${input}:a]aformat=sample_rates=48000:channel_layouts=mono,volume=${gain.toFixed(2)}dB,adelay=${lead * 1000}:all=1,apad[voice]`,
@@ -224,12 +222,12 @@ async function soundFilters(input: number, { file, lead }: { file: string; lead:
   ];
 }
 
-/** The last picture of the film before `second`, or a part of it. */
+/** The last picture of the film before `second`, or the `area` of it, with the picture `cover` over the address of a link. */
 async function pictureBefore(
   second: number,
   screen: string,
   output: string,
-  area = { x: 0, y: 0, ...SCREEN },
+  { area = { x: 0, y: 0, ...SCREEN }, cover }: { area?: typeof LINK; cover?: string } = {},
 ): Promise<string> {
   const from = Math.max(0, second - 1);
   const part = [...FILTER_THREADS, ...THREADS, '-ss', from.toFixed(3), '-t', (second - from).toFixed(3), '-i', screen];
@@ -238,8 +236,9 @@ async function pictureBefore(
     '-v',
     'error',
     ...part,
-    '-vf',
-    `reverse,crop=${area.width}:${area.height}:${area.x}:${area.y}`,
+    ...(cover ? ['-i', cover] : []),
+    '-filter_complex',
+    `reverse,crop=${area.width}:${area.height}:${area.x}:${area.y}${cover ? `[picture];[picture][1:v]overlay=${LINK.x}:${LINK.y}:format=gbrp` : ''}`,
     '-frames:v',
     '1',
     ...THREADS,
@@ -281,18 +280,23 @@ export async function render({ entry, slots, clicks, still, screen, begin, addre
   const returns = (await spansOf(FIRST_TAB_BEHIND, screen, begin, seconds)).map(({ end }) => ({ start: end - 0.2, end }));
   const bars = barsOf(addresses, [...empty, ...returns], begin, seconds);
   const pictures = await drawPictures(entry, bars, work);
-  const held: string[] = [];
-  for (const [index, { start }] of empty.entries()) {
-    held.push(await pictureBefore(begin + start - 0.02, screen, path.join(work, `held-${index}.png`)));
-  }
-  // The address of a link can hold a secret too. It fades in and out.
+  // The address of a link can hold a secret too. It fades in and out. The poster can be from before the video starts.
   const links = joinSpans(
-    (await spansOf(LINK_SHOWN, screen, begin, seconds)).map(({ start, end }) => ({ start: start - 0.3, end: end + 0.3 })),
+    (await spansOf(LINK_SHOWN, screen, 0, begin + seconds)).map(({ start, end }) => ({
+      start: start - begin - 0.3,
+      end: end - begin + 0.3,
+    })),
   );
   const covers: string[] = [];
   for (const [index, { start }] of links.entries()) {
-    covers.push(await pictureBefore(begin + start, screen, path.join(work, `link-${index}.png`), LINK));
+    covers.push(await pictureBefore(begin + start, screen, path.join(work, `link-${index}.png`), { area: LINK }));
   }
+  const coveredPicture = (second: number, name: string) =>
+    pictureBefore(begin + second, screen, path.join(work, name), {
+      cover: covers[links.findIndex(({ start, end }) => second >= start && second < end)],
+    });
+  const held: string[] = [];
+  for (const [index, { start }] of empty.entries()) held.push(await coveredPicture(start - 0.02, `held-${index}.png`));
   const patches = [
     ...links.map(({ start, end }, index) => ({ file: covers[index] ?? '', start, end, x: LINK.x, y: LINK.y })),
     ...empty.map(({ start, end }, index) => ({ file: held[index] ?? '', start, end, x: 0, y: 0 })),
@@ -352,7 +356,7 @@ export async function render({ entry, slots, clicks, still, screen, begin, addre
       ...picture(path.join(work, 'ring.png')),
     ]),
     ...pictures.flatMap(picture),
-    ...(sound ? ['-i', sound.file] : []),
+    ...(sound ? [...SOUND, '-i', sound.file] : []),
     ...['-filter_complex', filters.join(';'), '-map', '[picture]'],
     ...(sound ? ['-map', '[sound]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : []),
     ...['-t', seconds.toFixed(3), '-r', '30', '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'medium', '-crf', '18'],
@@ -361,7 +365,7 @@ export async function render({ entry, slots, clicks, still, screen, begin, addre
     `${output}.mp4`,
   ]);
 
-  if (still) await drawPoster(entry, still, screen, `${output}.jpg`, work);
+  if (still) await drawPoster(entry, still, await coveredPicture(still.at - begin, 'still.png'), `${output}.jpg`);
   const captions = cues(slots);
   writeFileSync(`${output}.srt`, toSrt(captions));
   writeFileSync(`${output}.vtt`, toVtt(captions));
