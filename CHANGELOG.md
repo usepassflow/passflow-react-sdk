@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **The question whether an email address has a company login takes 5 seconds at most.** The form is locked while it runs. After that the form goes on as without a company login, and the server still refuses an address that must use one.
+- **A sign-in form with SSO off starts no SSO connection**, neither from a refused password nor from `connection=` in the address. The form says why. Before, it started one that the server refused.
+- **The error of an email address the server finds invalid is tied to its field** for screen readers, and goes when the address changes.
+
 ## [0.73.0-rc.2] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.73.0-rc.1. The login by company email needs a server with `POST /auth/sso/company-login`. With an older server the forms do not offer it.

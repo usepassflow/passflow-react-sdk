@@ -3,7 +3,20 @@ import { expect, test } from '../fixture';
 import { callTool, installAgentTools, toolNames } from './agent-tools.helpers';
 import { appOrigin, codeInput, codeStep, errorBody, jwt, password, successUrl, tokens } from './email-verification.helpers';
 import { complete as nativeComplete, openForm, setupNative, waitForNativeReady } from './google-native.helpers';
-import { address, app, expectDestination, failure, foreign, hold, invite, mockHosted, mount, own } from './hosted-page.helpers';
+import {
+  address,
+  app,
+  expectDestination,
+  expectStopped,
+  failure,
+  foreign,
+  hold,
+  invite,
+  mockHosted,
+  mount,
+  own,
+  urlError,
+} from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 import { expiresAt, fillCredentials, OTP, setupPasswordless } from './passwordless-approval.helpers';
 import appSettings from './responses/app-settings-default.json';
@@ -405,7 +418,30 @@ for (const place of places) {
         await expect(page.getByText(serverText)).toHaveCount(0);
         expect(server.starts).toEqual([]);
       });
+
+      test(`a ${flow} refused with a connection in an app with SSO off shows our text and starts nothing`, async ({ page }) => {
+        const server = await serve(page, place, { settings: { sso: { ...companies, enabled: false } } });
+        server[field] = companyRefusal(companyConnection);
+        await open(page, flow);
+        await submitPassword(page, button(page));
+        await expect(text(page, companyRequiredText)).toBeVisible();
+        await waitForRequestsSoFar(page, api);
+        await expect(button(page)).toBeEnabled();
+        await expect(companyLoginButton(page)).toHaveCount(0);
+        expect([server.starts, server.asks]).toEqual([[], []]);
+      });
     }
+
+    test('a code goes out when the question about the address gets no answer for 5 seconds', async ({ page }) => {
+      const server = await serve(page, place);
+      const release = await hold(page, companyLoginPath);
+      await open(page);
+      await askForCode(page);
+      await expect(emailField(page)).toBeDisabled();
+      await expect(page.getByRole('textbox', { name: 'Verification code' })).toBeVisible({ timeout: 15_000 });
+      await expectCodeSent(page, server);
+      release();
+    });
 
     test('a password sign-in refused with a connection opens it at once, with no ask', async ({ page }) => {
       const server = await serve(page, place, { answer: 'possible' });
@@ -430,12 +466,14 @@ for (const place of places) {
         await (way === 'a code' ? codeButton(page) : signInForm(page)).click();
         await expect(text(page, 'Invalid email')).toBeVisible();
         await expect(emailField(page)).toHaveAttribute('aria-invalid', 'true');
+        await expect(emailField(page)).toHaveAccessibleDescription('Invalid email');
         await expect(page.getByText(serverText)).toHaveCount(0);
         await waitForRequestsSoFar(page, api);
         expect([server.codes, server.logins, server.starts]).toEqual([[], [], []]);
 
         await emailField(page).fill(email);
         await expect(emailField(page)).toHaveAttribute('aria-invalid', 'false');
+        await expect(emailField(page)).toHaveAccessibleDescription('');
         await expect(text(page, 'Invalid email')).toHaveCount(0);
         await askForCode(page);
         await expectCodeSent(page, server);
@@ -548,6 +586,17 @@ for (const place of places) {
       await expect(companyLoginButton(page)).toHaveCount(0);
       expect(server.starts).toEqual([]);
     });
+  });
+}
+
+for (const flow of ['signin', 'signup'] as const) {
+  test(`a required company login cannot start over an invalid target on ${flow}`, async ({ page }) => {
+    const server = await serve(page, 'the hosted login', { answer: 'required' });
+    await page.goto(address(`/${flow}`, { ...urlError, redirectto: foreign }));
+    await askForCode(page, flow);
+    await expectStopped(page);
+    await waitForRequestsSoFar(page);
+    expect([server.starts, server.codes]).toEqual([[], []]);
   });
 }
 

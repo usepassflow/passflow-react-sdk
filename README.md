@@ -1468,7 +1468,7 @@ https://app.example.com/reports?connection=okta-1&iss=https://auth.example.com
 ```
 
 - **It works on every page that needs a sign-in**, and asks once. The person then gets the page they asked for, without the two names in its address. Somebody who is signed in already gets the page at once.
-- **Nothing starts** after a sign-out in the open page, or when a sign-in comes back with an error. The form shows then, or a button for the hosted sign-in. Code of yours that takes the error out of the address has to take `connection` out too, or the form starts it.
+- **Nothing starts** after a sign-out in the open page, from the app's own form with SSO off, or when a sign-in comes back with an error. The form shows then, or a button for the hosted sign-in. Code of yours that takes the error out of the address has to take `connection` out too, or the form starts it.
 - **With `signInRequired={false}`** a page of the app does nothing with it, and neither does a click on `LoginButton` there. The address of the sign-in form does, such as `/signin?connection=okta-1`.
 - **What it costs:** an SSO start from your app's own form opens no shared session for the server's other apps; the server's `/oidc/authorize` with `connection=<connection id>` is the way that also signs the person in to them.
 - **When the app's sign-in is on the hosted page**, "starts SSO" means that `connection` goes along with the request to the server. The server then sends the browser to that provider, also when the person has a session there. A click on "Sign in again" after a failure does not take `connection` along.
@@ -1484,7 +1484,7 @@ https://app.example.com/reports?connection=okta-1&iss=https://auth.example.com
 | Signs up with such an address, or comes back from Google with a new account | "To use this email address, log in through your company.", with the same button |
 
 - **When the address must use its company's login**, the form opens that login at once.
-- **When the server cannot check the address** (503 `error.rate_limit.unavailable`), the form asks the person to try again later. After any other failed answer it goes on as if the address belonged to no company, and the server itself refuses what it does not allow.
+- **When the server cannot check the address** (503 `error.rate_limit.unavailable`), the form asks the person to try again later. After any other failed answer, or 5 seconds without one, it goes on as if the address belonged to no company, and the server itself refuses what it does not allow.
 - **A refusal after a social button comes back to the address of your sign-in form** with `error=error.company.login_required` and `connection_id=<connection id>`. The form shows the text and the button, takes the names out of the address and finishes no sign-in with a session the browser still has. After a reload the page is an ordinary sign-in form again, and a session of the browser counts as usual. A sign-in form of your own that does not use `SignIn` has to read the two names itself.
 
 To start a connection from a form of your own, use `ssoWithRedirect` of [useProvider](#useprovider).

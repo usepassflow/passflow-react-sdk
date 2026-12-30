@@ -169,6 +169,8 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
       ? (errors.email_or_username ?? refusedIdentityError)
       : undefined;
 
+  const refusedIdentityId = errorScope === 'identity' ? formAlertId : undefined;
+
   const validatePassword = (value: string) => {
     if (!isNewPassword) return true;
 
@@ -363,7 +365,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         </Link>
       </div>
     ) : (
-      <LoginAlert message={state.error?.message} />
+      <LoginAlert id={formAlertId} message={state.error?.message} />
     );
   const formAlert = (
     <>
@@ -419,7 +421,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
             autoComplete={isEmail ? 'email' : 'username'}
             aria-required={Boolean(required)}
             aria-invalid={errorScope === 'identity' || Boolean(identityError)}
-            aria-describedby={identityError ? 'email_or_username-error' : undefined}
+            aria-describedby={identityError ? 'email_or_username-error' : refusedIdentityId}
             isError={hasIdentityError || Boolean(identityError)}
             disabled={controlsDisabled}
           />

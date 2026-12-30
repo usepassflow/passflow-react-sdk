@@ -84,6 +84,37 @@ it('takes a failed call for "none" and does not keep it', async () => {
   expect(await ask(email)).toBe('offered');
 });
 
+it('goes on after 5 seconds without an answer, and does not keep a late one', async () => {
+  vi.useFakeTimers();
+  try {
+    let answer: (value: unknown) => void = () => undefined;
+    passflow.ssoCompanyLogin.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const { result, open } = setup();
+    let asked: string | undefined;
+    act(() => {
+      void result.current.ask(email, 'A note').then((value) => {
+        asked = value;
+      });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(4999));
+    expect(result.current.isAsking).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(asked).toBe('none');
+    expect(result.current.isAsking).toBe(false);
+
+    await act(async () => answer(required));
+    expect(result.current.openRequired(email)).toBe(false);
+    expect(result.current.offer).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('says when the server refuses the address itself', async () => {
   passflow.ssoCompanyLogin.mockRejectedValue({ id: 'error.api.request.body.email.invalid', status: 400 });
   const { ask } = setup();
@@ -124,6 +155,12 @@ it('is asking until the answer comes', async () => {
   expect(result.current.isAsking).toBe(true);
   await act(async () => answer(possible));
   expect(result.current.isAsking).toBe(false);
+});
+
+it('opens nothing in an app with SSO off, also when a refusal names a connection', () => {
+  const { result, open } = setup({ ...ssoOn, enabled: false });
+  expect(result.current.openRequired(email, 'conn-1')).toBe(false);
+  expect(open).not.toHaveBeenCalled();
 });
 
 it('opens the connection a refusal named, and keeps it for that identifier only', () => {

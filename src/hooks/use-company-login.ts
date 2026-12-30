@@ -1,11 +1,15 @@
 import type { AppSettings, PassflowSsoCompanyLogin } from '@passflow/core';
 import { useRef, useState } from 'react';
+import type { AuthUiError } from '@/types';
 import { emailRegex } from '@/utils';
 import { checksUnavailableErrorId, invalidEmailErrorId, serverErrorIdFrom } from '@/utils/auth-error';
 import { ssoOf } from '@/utils/sso';
 import { usePassflow } from './use-passflow';
 
 type CompanyOffer = { connectionId: string; note: string };
+
+/** The form is locked while it asks, so a late answer counts as `none`. */
+const ASK_TIMEOUT_MS = 5000;
 
 /**
  * What the page did with the answer. `none`: it goes on as usual, also when the same address was offered its company
@@ -33,9 +37,10 @@ export const useCompanyLogin = ({
 
   /**
    * Opens the login an identifier must use: `connectionId` from a refusal, else the one known for it. `false`: none is
-   * known.
+   * known, or the app has SSO off, where the server refuses every start.
    */
   const openRequired = (identifier: string, connectionId?: string): boolean => {
+    if (!isEnabled) return false;
     if (connectionId) known.current = { identifier, answer: { company_login: 'required', connection_id: connectionId } };
     if (known.current?.identifier !== identifier || known.current.answer.company_login !== 'required') return false;
     open(known.current.answer.connection_id, emailRegex.test(identifier) ? identifier : undefined);
@@ -49,7 +54,12 @@ export const useCompanyLogin = ({
     if (!isKnown) {
       setIsAsking(true);
       try {
-        known.current = { identifier: email, answer: await passflow.ssoCompanyLogin(email) };
+        const answer = await Promise.race([
+          passflow.ssoCompanyLogin(email),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), ASK_TIMEOUT_MS)),
+        ]);
+        if (!answer) return 'none';
+        known.current = { identifier: email, answer };
       } catch (error) {
         const id = serverErrorIdFrom(error);
         if (id === invalidEmailErrorId) return 'invalid-email';
@@ -65,5 +75,9 @@ export const useCompanyLogin = ({
     return isKnown ? 'none' : 'offered';
   };
 
-  return { offer, clearOffer: () => setOffer(null), isAsking, ask, openRequired };
+  /** The error without its connection in an app with SSO off: there it cannot be started. */
+  const startable = (error: AuthUiError | null): AuthUiError | null =>
+    error && !isEnabled ? { ...error, connectionId: undefined } : error;
+
+  return { offer, clearOffer: () => setOffer(null), isAsking, ask, openRequired, startable };
 };

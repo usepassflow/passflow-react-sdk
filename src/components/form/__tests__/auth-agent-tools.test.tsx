@@ -559,6 +559,7 @@ describe.each(forms)('$name WebMCP', ({ Form, passwordTool, fetch }) => {
     const doc = modelContext();
     setContext(document, doc);
     fetch.mockResolvedValue(false);
+    appSettings = { ...settings('bot_friendly'), sso: { enabled: true, only: false, connections: [] } };
     hooks.readError.mockReturnValue({ message: 'Use your company.', scope: 'form', connectionId: 'conn-1' });
     render(<Form {...formProps} />);
     expect(await execute(doc, 'start_passwordless', { identifier: credentials.identifier })).toEqual(
@@ -646,9 +647,26 @@ describe('a password refused with the connection of a company', () => {
     hooks.signIn.mockResolvedValue(false);
     hooks.signUp.mockResolvedValue(false);
     hooks.readError.mockReturnValue(refused);
+    appSettings = { ...settings('bot_friendly'), sso: { enabled: true, only: false, connections: [] } };
     render(<Form {...formProps} />);
     expect(await execute(doc, tool, credentials)).toEqual(expected);
     expect(hooks.sso).toHaveBeenCalledTimes(starts);
+  });
+
+  it.each([
+    ['sign_in_password', SignInForm],
+    ['sign_up_password', SignUpForm],
+    ['start_passwordless', SignInForm],
+    ['start_passwordless', SignUpForm],
+  ] as const)('%s names no button and starts nothing in an app with SSO off', async (tool, Form) => {
+    const doc = modelContext();
+    setContext(document, doc);
+    for (const action of [hooks.signIn, hooks.signUp]) action.mockResolvedValue(false);
+    hooks.readError.mockReturnValue(refused);
+    render(<Form {...formProps} />);
+    const input = tool === 'start_passwordless' ? { identifier: credentials.identifier } : credentials;
+    expect(await execute(doc, tool, input)).toEqual(errorAnswer('Use your company.'));
+    expect(hooks.sso).not.toHaveBeenCalled();
   });
 });
 

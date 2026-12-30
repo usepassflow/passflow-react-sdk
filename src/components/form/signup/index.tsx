@@ -394,7 +394,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const antiBot = useAntiBot(appSettings);
   // Every action clears the failed start, so its message is the latest.
   const failedStart = providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
-  const shownError: AuthUiError | null = failedStart ?? startError ?? (isError ? error : null);
+  const shownError: AuthUiError | null = failedStart ?? company.startable(startError ?? (isError ? error : null));
   const companyConnectionId = failedStart ? undefined : (company.offer?.connectionId ?? shownError?.connectionId);
   useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
@@ -417,7 +417,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         // The screen checks the password rules before it sends; so does the tool.
         const refusal = passwordPolicyAnswer(passwordPolicy, password);
         if (refusal) return refusal;
-        return signInAnswer(await handlePassword(values, AGENT_TOOL_OPTIONS), readError());
+        return signInAnswer(await handlePassword(values, AGENT_TOOL_OPTIONS), company.startable(readError()));
       },
       startPasswordless: async ({ identity }) => {
         const values = credentialsFromIdentity(identity);
@@ -425,7 +425,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
         const stopped = companyLoginAnswer(await askFirst());
         if (stopped) return stopped;
         const start = await startPasswordless(passwordlessPayloadFrom(values), values.method, AGENT_TOOL_OPTIONS);
-        return passwordlessStartAnswer(identity.value, start, readError());
+        return passwordlessStartAnswer(identity.value, start, company.startable(readError()));
       },
       completePasswordless: async ({ challengeId, code }) => {
         if (!beginExplicit()) return ACTION_IN_PROGRESS;

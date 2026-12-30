@@ -267,9 +267,8 @@ const SignInFormScreen: FC<TSignIn> = ({
       return status;
     }
     const connectionId = readError()?.connectionId;
-    if (connectionId) {
+    if (connectionId && company.openRequired(identifier, connectionId)) {
       reset();
-      company.openRequired(identifier, connectionId);
       return 'company-login';
     }
     askAfterRefusal();
@@ -452,6 +451,11 @@ const SignInFormScreen: FC<TSignIn> = ({
     set({ connection: '', iss: '' }, { replace: true });
     if (errorUrl) return;
     beginExplicit();
+    // The server refuses every start in an app with SSO off.
+    if (!hasSso) {
+      setStartError({ message: authRedirectErrorFrom('error.sso.unavailable'), scope: 'form' });
+      return;
+    }
     setIsAddressStart(true);
     startConnection(connection);
   }, [appSettings, connection]);
@@ -461,7 +465,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   const antiBot = useAntiBot(appSettings);
   // Every action clears the failed start, so its message is the latest.
   const failedStart = providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
-  const shownError: AuthUiError | null = failedStart ?? startError ?? (isError ? error : null);
+  const shownError: AuthUiError | null = failedStart ?? company.startable(startError ?? (isError ? error : null));
   useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
   const shown = ending === 'none' && emailCodeScreen === null && !isStartingFromAddress;
@@ -483,7 +487,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         if (!beginExplicit(values)) return SIGN_IN_IN_PROGRESS;
         const outcome = await handlePassword(values, AGENT_TOOL_OPTIONS);
         if (outcome === 'company-login') return { text: AGENT_TOOL_TEXT.companyOpening };
-        return signInAnswer(outcome, readError());
+        return signInAnswer(outcome, company.startable(readError()));
       },
       startPasswordless: async ({ identity }) => {
         const values = credentialsFromIdentity(identity);
@@ -491,7 +495,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         const stopped = companyLoginAnswer(await askFirst(companyOfferBeforeCodeMessage));
         if (stopped) return stopped;
         const start = await startPasswordless(passwordlessPayloadFrom(values), values.method, AGENT_TOOL_OPTIONS);
-        return passwordlessStartAnswer(identity.value, start, readError());
+        return passwordlessStartAnswer(identity.value, start, company.startable(readError()));
       },
       completePasswordless: async ({ challengeId, code }) => {
         if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;

@@ -365,6 +365,15 @@ test.describe('connection= in the address of the form', () => {
     expect(starts.map(({ body }) => body.connection_id)).toEqual(['conn-acme']);
   });
 
+  test('starts nothing in an app with SSO off, and says why', async ({ page }) => {
+    const starts = await mockApp(page, { ...beside, enabled: false });
+    await page.goto(linked);
+    await expect(page.getByText("Your organization's sign-in is unavailable. Try again later.", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(withoutConnection);
+    await expectUsualMethods(page);
+    await expectNoStart(page, starts);
+  });
+
   for (const [name, error, connection] of [
     ['an error and a connection', 'error.sso.unavailable', { connection: okta.id }],
     ['the refusal of a login that a company requires', companyRequired, { connection_id: 'okta-1' }],
