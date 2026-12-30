@@ -5,8 +5,8 @@
   },
   "steps": {
     "Open the sign-in form": {
-      "say": "This is the sign-in page of our app. Our user already has an authenticator app set up, so they need two things to sign in, a password and a code.",
-      "marked": "[calm, friendly] This is the sign-in page of our app. [curious, engaged] Our user already has an authenticator app set up, so they need TWO things to sign in, a password and a CODE."
+      "say": "Here's the sign-in page. Our user has an authenticator app set up.",
+      "marked": "[friendly] Here's the sign-in page. [curious, engaged] Our user has an authenticator app set up."
     },
     "Sign in with email and password": {
       "say": "We enter the email address and the password of our user, and then we click Sign In. The password is correct, but we're not signed in yet, because Passflow asks us for the code.",

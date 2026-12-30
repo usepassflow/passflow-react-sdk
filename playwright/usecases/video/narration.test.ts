@@ -152,6 +152,26 @@ describe('checkNarration', () => {
     expect(checkNarration(script({ ...line(say), at: 'click' }))).toEqual([`step "Sign in": ${problem}`]);
   });
 
+  it('refuses too many words before the first action, unless the script says why', () => {
+    const step = line(
+      'One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen.',
+    );
+    const calm = '27 to 31 %';
+    const other = line('We wait.');
+    const long = { ...script(step), steps: { Wait: step, Look: other, Click: { ...line('We click it.'), at: 'click' } } };
+    const [pace, tone, ...more] = checkNarration(long);
+    expect(pace).toBe('26 words come before the first action, and at most 25 may');
+    expect(tone).toContain(calm);
+    expect(more).toEqual([]);
+    expect(checkNarration({ ...long, still: 'The page has much to read.' })).toEqual([tone]);
+    expect(checkNarration({ ...long, still: ' ' })).toEqual([pace, tone]);
+    expect(checkNarration({ ...long, steps: { Wait: step, Click: { ...line('We click it.'), at: 'click' } } })).toEqual([
+      expect.stringContaining(calm),
+    ]);
+    // Without an action the whole script but its closing is standing time.
+    expect(checkNarration({ ...long, steps: { Wait: step, Look: other } })[0]).toBe(pace);
+  });
+
   it('asks for no words when nothing is typed before the click', () => {
     expect(checkNarration(script({ ...line('We click it now.', '[calm] We click it now.'), at: 'click' }))).toEqual([]);
     expect(checkNarration(script({ ...line('We type it now.', '[calm] We type it now.'), at: 'type' }))).toEqual([]);
@@ -203,6 +223,37 @@ describe('the store', () => {
 });
 
 describe('cues', () => {
+  /** The captions of one line, without their line breaks. */
+  const captions = (say: string) => {
+    const own = say.split(' ').map((word, index) => ({ word, start: index, end: index + 1 }));
+    return cues([{ say, words: own, start: 0, end: own.length, namedAt: [] }]).map(({ text }) => text.replace('\n', ' '));
+  };
+
+  it.each([
+    [
+      'at the last comma that leaves two captions',
+      "The password is correct, but we're not signed in yet, | because Passflow asks us for the code.",
+    ],
+    [
+      'at a comma, not at a joining word after it',
+      'Our user already has an authenticator app set up, so they need two things to sign in, | a password and a code.',
+    ],
+    [
+      'before a joining word',
+      'The administrator of the organization opens the settings page of the app | and turns on the second factor.',
+    ],
+    [
+      'where it is full, with three words left',
+      'The administrator of the organization opens the long settings page of the app | for everyone there.',
+    ],
+  ])('cuts a sentence %s', (_, say) => {
+    expect(captions(say.replace(' | ', ' '))).toEqual(say.split(' | '));
+  });
+
+  it('keeps short sentences together', () => {
+    expect(captions('We wait. This is the sign-in page.')).toEqual(['We wait. This is the sign-in page.']);
+  });
+
   it('keeps a caption until the next line when the step after it starts before its line', () => {
     const slot = (word: string, start: number, end: number, at = start) => ({
       say: word,

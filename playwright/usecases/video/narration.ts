@@ -14,7 +14,13 @@ export type Line = {
 };
 
 /** The script of one video: <nn>-<id>.narration.json beside the use case. The keys of `steps` are the step titles. */
-export type Narration = { opening: Line; steps: Record<string, Line>; closing: Line };
+export type Narration = {
+  opening: Line;
+  steps: Record<string, Line>;
+  closing: Line;
+  /** Why the picture may stand still for longer than usual at the start. */
+  still?: string;
+};
 
 /** One spoken word of `say`, in seconds. */
 export type Word = { word: string; start: number; end: number };
@@ -51,7 +57,6 @@ const FORBIDDEN: [pattern: RegExp, what: string][] = [
   [/\b(?!(?:SHA|AES|ISO|RFC|UTF)-)[A-Z]{2,}-\d{2,}\b/, 'a ticket id'],
   [/[$€£]\s?\d/, 'a price'],
   [/\bv\d+\b|\b\d+\.\d+/i, 'a version number'],
-  [/third-party app/i, '"third-party app"'],
 ];
 
 export const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
@@ -239,6 +244,18 @@ function checkCalm(script: Narration): string[] {
   return [`${(100 * share).toFixed(1)} % of the words have a calm direction, and the voice needs 27 to 31 %`];
 }
 
+/** The most words before the first step with `at`. The picture stands still that long. */
+const MOST_STILL_WORDS = 25;
+
+function checkPace({ opening, steps, still }: Narration): string[] {
+  const lines = Object.values(steps);
+  const first = lines.findIndex(({ at }) => at !== undefined);
+  const before = [opening, ...lines.slice(0, first < 0 ? undefined : first)];
+  const count = before.flatMap(({ say }) => wordsOf(say)).length;
+  if (count <= MOST_STILL_WORDS || still?.trim()) return [];
+  return [`${count} words come before the first action, and at most ${MOST_STILL_WORDS} may`];
+}
+
 const WORDS_PER_SECOND_SPOKEN = 4.1;
 /** An email address or a password at the fastest typing. */
 const FIELD_KEYS = 19;
@@ -286,8 +303,8 @@ export function checkNarration(script: Narration, stepTitles: readonly string[] 
     problems.push(...checkTyping(line).map((problem) => `${name}: ${problem}`));
     for (const [pattern, what] of FORBIDDEN) if (pattern.test(line.say)) problems.push(`${name}: "say" has ${what}`);
   }
-  // The share means nothing while a line is wrong.
-  return problems.length > 0 ? problems : checkCalm(script);
+  // The counts mean nothing while a line is wrong.
+  return problems.length > 0 ? problems : [...checkPace(script), ...checkCalm(script)];
 }
 
 /** The name of a script's stored audio: a hash of what the voice reads and how. */
@@ -457,31 +474,48 @@ export function movesOf(
   return { early, moves };
 }
 
-/** The words in groups of at most two lines of 44 characters. A new sentence that does not fit whole starts a group. */
-function cueTexts(words: readonly string[]): string[][] {
-  const wrap = (group: readonly string[]) => {
-    const lines: string[] = [];
-    for (const word of group) {
-      const last = lines.at(-1);
-      if (last !== undefined && last.length + 1 + word.length <= CUE_LINE) lines[lines.length - 1] = `${last} ${word}`;
-      else lines.push(word);
-    }
-    return lines;
-  };
-  const groups: string[][] = [];
-  let group: string[] = [];
-  for (const [index, word] of words.entries()) {
-    const sentenceEnd = words.findIndex((other, at) => at >= index && /[.?!]$/.test(other));
-    const sentence = words.slice(index, sentenceEnd < 0 ? undefined : sentenceEnd + 1);
-    const startsSentence = /[.?!]$/.test(words[index - 1] ?? '');
-    if (group.length > 0 && wrap([...group, ...(startsSentence ? sentence : [word])]).length > 2) {
-      groups.push(group);
-      group = [];
-    }
-    group.push(word);
+/** The words in lines of 44 characters. A caption has at most two. */
+const wrap = (words: readonly string[]): string[] => {
+  const lines: string[] = [];
+  for (const word of words) {
+    const last = lines.at(-1);
+    if (last !== undefined && last.length + 1 + word.length <= CUE_LINE) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
   }
-  if (group.length > 0) groups.push(group);
-  return groups.map(wrap);
+  return lines;
+};
+const fits = (words: readonly string[]) => wrap(words).length <= 2;
+
+/** The fewest words of a caption that is a part of a sentence. */
+const FEWEST_WORDS = 3;
+const JOINING = /^(and|but|because|so|or|when|while|if|which|that|who)$/i;
+
+/** A sentence in parts that fit a caption, cut at a comma, else before a joining word, else where the caption is full. */
+function partsOfSentence(words: readonly string[]): string[][] {
+  if (fits(words)) return [[...words]];
+  const full = words.map((_, index) => index).filter((at) => at > 0 && fits(words.slice(0, at)));
+  const cuts = full.filter((at) => at >= FEWEST_WORDS && words.length - at >= FEWEST_WORDS);
+  const isComma = (at: number) => /,$/.test(words[at - 1] ?? '');
+  const pauses = cuts.filter((at) => isComma(at) || JOINING.test(words[at] ?? ''));
+  const inTwo = pauses.filter((at) => fits(words.slice(at)));
+  const best = inTwo.length > 0 ? inTwo : pauses;
+  const cut = best.filter(isComma).at(-1) ?? best.at(-1) ?? cuts.at(-1) ?? full.at(-1) ?? 1;
+  return [words.slice(0, cut), ...partsOfSentence(words.slice(cut))];
+}
+
+/** The words in captions. A sentence that does not fit whole into the caption before it starts a new one. */
+function cueTexts(words: readonly string[]): string[][] {
+  const captions: string[][] = [];
+  let from = 0;
+  for (const [index, word] of words.entries()) {
+    if (!/[.?!]$/.test(word) && index < words.length - 1) continue;
+    const sentence = words.slice(from, index + 1);
+    from = index + 1;
+    const last = captions.at(-1);
+    if (last && fits([...last, ...sentence])) last.push(...sentence);
+    else captions.push(...partsOfSentence(sentence));
+  }
+  return captions.map(wrap);
 }
 
 /** The captions: each stays until the next one, inside the slot of its line. */

@@ -65,7 +65,9 @@ cases film the SDK's demo pages, which mount the flows as the hosted login does;
    the tone. `at` is one word of `say` or a list: its words name, in order, the step's clicks on buttons and links, or its
    typed fields when it clicks none, and each happens on its word.
 
-2. Run `pnpm test:unit`. It checks every script. Two of its checks are of the text:
+2. Run `pnpm test:unit`. It checks every script. Three of its checks are of the text:
+   - The opening and the steps before the first one with `at` have at most 25 words, because the picture stands still. A script
+     that needs more says why in `"still": "<reason>"`, beside `opening`.
    - 27 to 31 % of the words have a calm direction (calm, clear, thoughtful, relaxed or serious).
    - A line that types before its named click has enough words before it: 7 for one field, 13 for an email and a password.
 3. Make the audio, on a machine with ffmpeg and the ElevenLabs key:
