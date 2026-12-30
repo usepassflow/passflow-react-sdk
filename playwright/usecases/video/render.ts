@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from '@playwright/test';
@@ -273,8 +273,7 @@ async function spansOf(filter: string, screen: string, begin: number, seconds: n
 
 /** Makes <id>.mp4, .srt, .vtt and .jpg. Returns the length of the video in seconds. */
 export async function render({ entry, slots, clicks, still, screen, begin, addresses, sound, work }: Film): Promise<number> {
-  mkdirSync(VIDEOS, { recursive: true });
-  const output = path.join(VIDEOS, entry.id);
+  const output = path.join(work, entry.id);
   const seconds = slots.at(-1)?.end ?? 0;
   // The video holds the last picture before an empty page until the next page is there.
   const empty = joinSpans(await spansOf(EMPTY_PAGE, screen, begin, seconds));
@@ -366,5 +365,11 @@ export async function render({ entry, slots, clicks, still, screen, begin, addre
   const captions = cues(slots);
   writeFileSync(`${output}.srt`, toSrt(captions));
   writeFileSync(`${output}.vtt`, toVtt(captions));
+
+  // The work folder can be on another file system, from which a file cannot be renamed into place.
+  mkdirSync(VIDEOS, { recursive: true });
+  const made = readdirSync(work).filter((name) => name.startsWith(`${entry.id}.`));
+  for (const name of made) copyFileSync(path.join(work, name), path.join(VIDEOS, `${name}.part`));
+  for (const name of made) renameSync(path.join(VIDEOS, `${name}.part`), path.join(VIDEOS, name));
   return seconds;
 }

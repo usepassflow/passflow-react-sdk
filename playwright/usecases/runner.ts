@@ -91,8 +91,6 @@ export function usecase(entry: Usecase): void {
       });
     }
 
-    await film?.finish();
-
     const bodies = (await Promise.all(served)).filter(
       (body): body is Record<string, unknown> => typeof body === 'object' && body !== null,
     );
@@ -101,6 +99,7 @@ export function usecase(entry: Usecase): void {
         type: 'served settings',
         description: 'not fetched by this page; config.app is documentation here',
       });
+      await film?.finish();
       return;
     }
     expect(refused, '/app/settings answered with an error status').toEqual([]);
@@ -121,5 +120,7 @@ export function usecase(entry: Usecase): void {
         }
       }
     });
+    // The video replaces the one before it, so it is made only when every check has passed.
+    await film?.finish();
   });
 }
