@@ -2,7 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { type Address, barsOf } from './render';
 
-const page = (at: number, rest: string): Address => ({ at, host: 'app.example.com', rest, tab: 'Acme Portal' });
+const page = (at: number, rest: string, tabs = ['Acme Portal'], front = 0): Address => ({
+  at,
+  host: 'app.example.com',
+  rest,
+  tabs,
+  front,
+});
 const times = (list: Address[]) => list.map(({ at, rest }) => [at, rest]);
 
 describe('barsOf', () => {
@@ -20,6 +26,12 @@ describe('barsOf', () => {
       [6, '/c'],
       [8, '/d'],
     ]);
+  });
+
+  it('keeps the same address when another tab comes to the front', () => {
+    const tabs = ['Acme Portal', 'Acme Portal'];
+    const list = [page(0, '/a'), page(3, '/a', tabs, 1), page(5, '/a', tabs, 0), page(6, '/a', tabs, 0)];
+    expect(barsOf(list, [], 0, 20)).toEqual(list.slice(0, 3));
   });
 
   it('draws the same address once', () => {

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -133,6 +133,11 @@ describe('checkNarration', () => {
   it('accepts a good script', () => {
     const step = line('We click SHA-256 now.', '[calm, warm] We CLICK SHA-256 now!');
     expect(checkNarration(script(step), ['Sign in'])).toEqual([]);
+  });
+
+  it('accepts the example of the README', () => {
+    const [, example = ''] = /```json\n([^`]*)```/.exec(readFileSync(path.join(__dirname, '../README.md'), 'utf8')) ?? [];
+    expect(checkNarration(JSON.parse(example))).toEqual([]);
   });
 
   it('refuses a voice that is too lively or too calm', () => {

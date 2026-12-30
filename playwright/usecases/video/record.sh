@@ -30,8 +30,9 @@ if [ "${1:-}" != --in-container ]; then
     passflow-usecase-video sh playwright/usecases/video/record.sh --in-container
 fi
 
-files=$(find playwright/tests/usecases -name "[0-9][0-9]-${USECASE_ID:-*}.usecase.ts")
-[ -n "$files" ] || { echo "No use case has the id $USECASE_ID" >&2; exit 1; }
+# An entry without a surface has no screen. grep fails when no file is left.
+files=$(find playwright/tests/usecases -name "[0-9][0-9]-${USECASE_ID:-*}.usecase.ts" -exec grep -l "surface: '" {} +) || true
+[ -n "$files" ] || { echo "No use case with a screen to record has the id $USECASE_ID" >&2; exit 1; }
 
 if [ "$USECASE_VIDEO" = voice ]; then
   [ -n "$USECASE_AUDIO" ] || { export USECASE_AUDIO=/tmp/usecase-audio; download=--download; }

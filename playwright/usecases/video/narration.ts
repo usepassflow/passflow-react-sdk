@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-/** `say` is the approved line and the caption. `marked` is the same words with [directions] for the voice. */
+/** `say` is the caption. `marked` is the same words with [directions] for the voice. */
 export type Line = {
   say: string;
   marked: string;

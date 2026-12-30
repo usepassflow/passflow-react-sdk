@@ -31,7 +31,7 @@ login ships it with its next SDK update.
 ```sh
 pnpm usecases:video                  # every flow, with voice
 pnpm usecases:video <id>             # one flow
-pnpm usecases:video <id> --no-voice  # captions from the step titles, no script or audio needed
+pnpm usecases:video <id> --no-voice  # no audio needed; without a script the step titles are the captions
 ```
 
 It needs Docker or podman. `--workers <n>` films that many flows at a time (default 2). `--audio <dir>` takes the audio from a
@@ -49,11 +49,11 @@ cases film the SDK's demo pages, which mount the flows as the hosted login does;
 
    ```json
    {
-     "opening": { "say": "In this video we sign in.", "marked": "[friendly] In this video we sign in!" },
+     "opening": { "say": "In this video we sign in to an app.", "marked": "[calm] In this video we sign in to an app." },
      "steps": {
        "Sign in with email and password": {
-         "say": "We enter the email and the password, and then we click Sign In.",
-         "marked": "[engaged] We enter the email and the password, and then we click SIGN IN.",
+         "say": "We enter the email address and the password of our user, and then we click Sign In.",
+         "marked": "[engaged] We enter the email address and the password of our user, and then we click SIGN IN.",
          "at": "click"
        }
      },
@@ -70,7 +70,8 @@ cases film the SDK's demo pages, which mount the flows as the hosted login does;
      that needs more says why in `"still": "<reason>"`, beside `opening`.
    - 27 to 31 % of the words have a calm direction (calm, clear, thoughtful, relaxed or serious).
    - A line that types before its named click has enough words before it: 7 for one field, 13 for an email and a password.
-3. Make the audio, on a machine with ffmpeg and the ElevenLabs key:
+3. Make the audio, on a machine with ffmpeg. A run that buys reads `ELEVENLABS_API_KEY=<key>` from the file
+   `~/.config/passflow-docs/elevenlabs.env`:
 
    ```sh
    pnpm usecases:voice <id> --dry-run             # the credits, no request to ElevenLabs

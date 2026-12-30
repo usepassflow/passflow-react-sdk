@@ -15,8 +15,10 @@ export const SCREEN = { width: 1430, height: 1974 };
 export const BARS = 87;
 /** Where the address bar has its text, in pixels of the filmed screen. */
 const ADDRESS = { x: 312, y: 94, width: 934, height: 64 };
-/** Where the tab has its title. */
+/** Where the first tab has its title. */
 const TAB = { x: 140, y: 16, width: 354, height: 56 };
+/** From one tab to the next. */
+const TAB_STEP = 476;
 /** Where the browser shows the address of the link under the pointer. */
 const LINK = { x: 0, y: SCREEN.height - 48, width: SCREEN.width, height: 48 };
 export const VIDEOS = path.join(__dirname, '../../videos');
@@ -30,8 +32,8 @@ export type Still = { at: number; x: number; y: number; width: number; height: n
 /** A part of the film, in seconds. */
 export type Span = { start: number; end: number };
 
-/** What the bars of the browser show from `at` on. */
-export type Address = Shown & { at: number };
+/** What the bars of the browser show from `at` on: the address of the page in front, and the titles of all tabs of its window. */
+export type Address = Omit<Shown, 'tab'> & { at: number; tabs: string[]; front: number };
 
 const FRAME = { width: 2560, height: 1440 };
 const POSTER = { width: 1280, height: 720 };
@@ -110,11 +112,11 @@ const addressPicture = ({ host, rest }: Address) => `<style>body { margin: 0 }
     font: 28px/${ADDRESS.height}px system-ui; color: #474747; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   span { color: #1f1f1f }</style><div><span>${toHtml(host)}</span>${toHtml(rest)}</div>`;
 
-/** The title of the tab, in the same way. */
-const tabPicture = ({ tab }: Address) => `<style>body { margin: 0 }
-  div { box-sizing: border-box; width: ${TAB.width}px; height: ${TAB.height}px; padding-left: 4px; background: #fff;
-    font: 24px/${TAB.height}px system-ui; color: #1f1f1f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-  </style><div>${toHtml(tab)}</div>`;
+/** The title of a tab, in the same way. */
+const tabPicture = (title: string, isFront: boolean) => `<style>body { margin: 0 }
+  div { box-sizing: border-box; width: ${TAB.width}px; height: ${TAB.height}px; padding-left: 4px;
+    font: 24px/${TAB.height}px system-ui; ${isFront ? 'background: #fff; color: #1f1f1f' : 'background: #d3e3fd; color: #474747'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  </style><div>${toHtml(title)}</div>`;
 
 /** Draws the cards and the frame of each step, the addresses and the ring as pictures in `work`. */
 async function drawPictures(entry: RunnableEntry, addresses: Address[], work: string): Promise<string[]> {
@@ -130,9 +132,10 @@ async function drawPictures(entry: RunnableEntry, addresses: Address[], work: st
     files.push(file);
   }
   for (const [index, address] of addresses.entries()) {
-    for (const [name, html] of Object.entries({ address: addressPicture(address), tab: tabPicture(address) })) {
+    const tabs = address.tabs.map((title, tab) => tabPicture(title, tab === address.front));
+    for (const [part, html] of [addressPicture(address), ...tabs].entries()) {
       await page.setContent(html);
-      await page.locator('div').screenshot({ path: path.join(work, `${name}-${index}.png`) });
+      await page.locator('div').screenshot({ path: path.join(work, `bars-${index}-${part}.png`) });
     }
   }
   await page.setContent(ring);
@@ -178,7 +181,7 @@ export type Film = {
   screen: string;
   /** Second of the film at which the video starts. */
   begin: number;
-  /** Drawn over the address bar and the tab for the whole video, because an address can hold a secret. */
+  /** Drawn over the address bar and the tabs for the whole video, because an address can hold a secret. */
   addresses: Address[];
   still?: Still;
   sound?: { file: string; lead: number };
@@ -204,7 +207,7 @@ export function barsOf(addresses: readonly Address[], held: readonly Span[], beg
       return { ...address, at: held.find(({ start, end }) => at > start - 0.3 && at < end)?.end ?? at };
     })
     .filter(({ at }, index, all) => at < seconds && (all[index + 1]?.at ?? Number.POSITIVE_INFINITY) > Math.max(at, 0))
-    .filter(({ host, rest }, index, all) => host !== all[index - 1]?.host || rest !== all[index - 1]?.rest);
+    .filter((address, index, all) => JSON.stringify(address) !== JSON.stringify({ ...all[index - 1], at: address.at }));
 }
 
 /** A quiet room under the whole video, about -58 dB. Between two sentences digital silence sounds like a fault. */
@@ -250,8 +253,13 @@ async function pictureBefore(
  * filtered picture. The pointer may lie on the page, a few pixels.
  */
 const EMPTY_PAGE = `crop=${SCREEN.width - 20}:${SCREEN.height - 2 * BARS - 20}:10:${2 * BARS + 10},format=gray,sobel,blackdetect=d=0.03:pic_th=0.9995:pix_th=0.02`;
-/** Where the address of a link is shown: below its text the bubble has one colour, #d3e3fd. */
-const LINK_SHOWN = `crop=60:5:20:${SCREEN.height - 8},format=gbrp,lutrgb=r='255*gt(abs(val-211),3)':g='255*gt(abs(val-227),3)':b='255*gt(abs(val-253),3)',blackdetect=d=0.03:pic_th=1:pix_th=0.05`;
+/** Where a part of the screen has the blue of the browser's bars, #d3e3fd. */
+const isBlue = (part: string) =>
+  `crop=${part},format=gbrp,lutrgb=r='255*gt(abs(val-211),3)':g='255*gt(abs(val-227),3)':b='255*gt(abs(val-253),3)',blackdetect=d=0.03:pic_th=1:pix_th=0.05`;
+/** Where the address of a link is shown, by a part of the bubble below its text. */
+const LINK_SHOWN = isBlue(`60:5:20:${SCREEN.height - 8}`);
+/** Where another tab is in front of the first one, by a part of the first tab above its title. */
+const FIRST_TAB_BEHIND = isBlue('300:6:180:18');
 
 /** Where the film matches, in seconds of the video. */
 async function spansOf(filter: string, screen: string, begin: number, seconds: number): Promise<Span[]> {
@@ -270,7 +278,9 @@ export async function render({ entry, slots, clicks, still, screen, begin, addre
   const seconds = slots.at(-1)?.end ?? 0;
   // The video holds the last picture before an empty page until the next page is there.
   const empty = joinSpans(await spansOf(EMPTY_PAGE, screen, begin, seconds));
-  const bars = barsOf(addresses, empty, begin, seconds);
+  // The first tab comes back a few pictures after the browser is told so.
+  const returns = (await spansOf(FIRST_TAB_BEHIND, screen, begin, seconds)).map(({ end }) => ({ start: end - 0.2, end }));
+  const bars = barsOf(addresses, [...empty, ...returns], begin, seconds);
   const pictures = await drawPictures(entry, bars, work);
   const held: string[] = [];
   for (const [index, { start }] of empty.entries()) {
@@ -287,9 +297,9 @@ export async function render({ entry, slots, clicks, still, screen, begin, addre
   const patches = [
     ...links.map(({ start, end }, index) => ({ file: covers[index] ?? '', start, end, x: LINK.x, y: LINK.y })),
     ...empty.map(({ start, end }, index) => ({ file: held[index] ?? '', start, end, x: 0, y: 0 })),
-    ...bars.flatMap(({ at }, index) =>
-      Object.entries({ address: ADDRESS, tab: TAB }).map(([name, { x, y }]) => ({
-        file: path.join(work, `${name}-${index}.png`),
+    ...bars.flatMap(({ at, tabs }, index) =>
+      [ADDRESS, ...tabs.map((_, tab) => ({ x: TAB.x + tab * TAB_STEP, y: TAB.y }))].map(({ x, y }, part) => ({
+        file: path.join(work, `bars-${index}-${part}.png`),
         start: index === 0 ? 0 : at,
         end: bars[index + 1]?.at ?? Number.POSITIVE_INFINITY,
         x,

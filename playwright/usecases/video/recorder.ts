@@ -82,12 +82,16 @@ const movePointer = async (to: typeof pointer) => {
   pointer = to;
 };
 
-/** Notes what the address bar shows from now on. */
+/** Notes what the address bar and the tabs show from now on. Each browser context has a window of its own. */
 function noteAddress(): void {
   const front = pages.at(-1);
   // A new window is empty until its page comes.
   if (film && front && front.url() !== 'about:blank') {
-    film.addresses.push({ at: now(), ...shownAddress(front.url(), film.surface) });
+    const { surface } = film;
+    const { host, rest } = shownAddress(front.url(), surface);
+    const open = front.context().pages();
+    const tabs = open.map((page) => shownAddress(page.url(), surface).tab);
+    film.addresses.push({ at: now(), host, rest, tabs, front: open.indexOf(front) });
   }
 }
 
