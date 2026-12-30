@@ -239,8 +239,7 @@ for (const [variant, rest, hovered] of [
 
 for (const [id, name] of [
   ['components-button--provider-dark', 'Continue with Google'],
-  ['components-loginscreen--sso-entry-dark-theme', 'Sign In with SSO'],
-  ['components-loginscreen--sso-picker-dark-theme', 'Acme Okta'],
+  ['components-loginscreen--sso-entry-dark-theme', 'Acme'],
 ] as const) {
   test(`the provider button of ${id} reads on the dark theme at rest, with focus and under the pointer`, async ({ page }) => {
     await openDark(page, id);
@@ -294,8 +293,8 @@ test('a provider button with a dark fill of its own reads on a light theme at re
     document.documentElement.style.setProperty('--passflow-federated_button_text_color', '#ffffff');
   });
   await waitForStoryRendered(page);
-  const button = page.getByRole('button', { name: 'Sign In with SSO', exact: true });
-  const label = page.getByText('Sign In with SSO', { exact: true });
+  const button = page.getByRole('button', { name: 'Acme', exact: true });
+  const label = page.getByText('Acme', { exact: true });
   const reads = async () => {
     const { surface } = await drawn(button);
     expect.soft(contrast((await drawn(label)).label, surface)).toBeGreaterThanOrEqual(4.5);

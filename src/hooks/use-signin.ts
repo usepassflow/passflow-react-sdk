@@ -101,6 +101,10 @@ export const useSignIn: UseSignInProps = ({ onPasswordChangeRequired, onEmailSha
     onRelease: () => {
       lastPasswordPayloadRef.current = null;
     },
+    onCompanyLogin: (refusal) => {
+      setIsError(true);
+      setError(refusal);
+    },
   });
 
   useEffect(

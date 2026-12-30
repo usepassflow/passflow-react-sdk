@@ -81,6 +81,40 @@ describe('session exchange under an OIDC parent', () => {
     expect(network.forwards).toEqual([]);
   });
 
+  describe('on a page opened with a refused sign-in', () => {
+    const open = (error: string) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      network = installLandingEnvironment({
+        pathname: '/web/signin',
+        search: `?appid=${appId}&parent_challenge_id=parent-1&error=${error}&connection_id=conn-1`,
+      });
+      network.endpoints.set('/oidc/requests/parent-1', { data: {}, status: 404 });
+      network.endpoints.set('/auth/session/exchange', { data: { redirect_url: destination } });
+      return network;
+    };
+    const exchanges = () => network!.requests.filter((request) => request.path === '/auth/session/exchange');
+
+    it.each([true, false])('never lets another live session finish the request (StrictMode: %s)', async (strict) => {
+      const { releaseSettings } = open('error.company.login_required');
+      const view = renderLanding({ observed: makeObserved() }, strict);
+      await releaseSettings();
+      await view.findByText('To use this email address, log in through your company.');
+      await waitFor(() => expect(window.location.search).toBe(`?appid=${appId}&parent_challenge_id=parent-1`));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(exchanges()).toEqual([]);
+      expect(network!.forwards).toEqual([]);
+    });
+
+    it('still exchanges beside any other error', async () => {
+      const { releaseSettings } = open('error.sso.unavailable');
+      renderLanding({ observed: makeObserved(), flow: false });
+      await releaseSettings();
+      await waitFor(() => expect(network!.forwards).toEqual([destination]));
+      expect(exchanges()).toHaveLength(1);
+    });
+  });
+
   it('sends the exchange once more with an anti-bot token when the server asks for one', async () => {
     const token = vi.spyOn(Passflow.prototype, 'antiBotToken').mockResolvedValue('solved-token');
     const exchanges = await runExchange(antiBotRequired);

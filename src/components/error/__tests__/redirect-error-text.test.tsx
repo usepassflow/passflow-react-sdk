@@ -22,32 +22,23 @@ const messages = [
   ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
   ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
   ['error.api.plan.upgrade_required', 'Sign-in to this service is paused. Contact its administrator.'],
-  ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
+  ['error.sso.unavailable', "Your organization's sign-in is unavailable. Try again later."],
+  ['error.sso.upstream_refused', "Your organization's sign-in refused the request. Contact your administrator."],
+  ['error.sso.token_invalid', "We couldn't verify the answer from your organization's sign-in. Contact your administrator."],
   [
-    'error.federated.connection.upstream_refused',
-    "Your organization's sign-in refused the request. Contact your administrator.",
-  ],
-  [
-    'error.federated.connection.token_invalid',
-    "We couldn't verify the answer from your organization's sign-in. Contact your administrator.",
-  ],
-  [
-    'error.federated.connection.email_not_verified',
+    'error.sso.email_not_verified',
     "Your organization's sign-in hasn't verified your email address. Contact your administrator.",
   ],
+  ['error.sso.identity_mismatch', 'You signed in with a different account than expected. Sign in with the right one.'],
   [
-    'error.federated.connection.identity_mismatch',
-    'You signed in with a different account than expected. Sign in with the right one.',
-  ],
-  [
-    'error.federated.connection.wrong_account',
-    'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
+    'error.sso.wrong_account',
+    'You signed in at your identity provider with a different account than expected. Sign out there and try again.',
   ],
   [
     'error.federated.email.merge.not.allowed',
     'You already have an account with this email address. Sign in with your email instead.',
   ],
-  ['error.federated.connection.reauthentication_required', "Sign in again with your organization's account."],
+  ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
   ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],
   [
     'error.api.password.change.required',

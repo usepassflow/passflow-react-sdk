@@ -67,15 +67,17 @@ export const useSignUp: UseSignUpProps = () => {
   }, []);
   const readError = useCallback(() => errorRef.current, []);
   const [isLoading, setIsLoading] = useState(false);
+  const showEndedStep = (refusal: AuthUiError) => {
+    setIsError(true);
+    setError(refusal);
+  };
   const emailCode = useEmailCodeStep({
     resend: resendPasswordRequest,
     onRelease: () => {
       lastPasswordPayloadRef.current = null;
     },
-    onAccountExists: (accountExists) => {
-      setIsError(true);
-      setError(accountExists);
-    },
+    onAccountExists: showEndedStep,
+    onCompanyLogin: showEndedStep,
   });
 
   useEffect(

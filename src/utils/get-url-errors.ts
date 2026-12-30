@@ -13,5 +13,5 @@ export const getUrlErrors = (subUrl?: string) => {
   const error = searchParams.get('error');
   const message = searchParams.get('message');
 
-  return { error, message: message ? decodeOnceMore(message) : null };
+  return { error, message: message ? decodeOnceMore(message) : null, connectionId: searchParams.get('connection_id') };
 };

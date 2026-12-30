@@ -5,6 +5,7 @@ import {
   urlCarriesAccessToken,
   urlCarriesCode,
   urlCarriesTwoFactorToken,
+  withoutRedirectErrors,
 } from '../second-factor';
 
 describe('urlCarriesAccessToken', () => {
@@ -49,6 +50,11 @@ describe('REQ-4 urlCarriesCode', () => {
     window.history.replaceState(null, '', '/web/signin?code=x');
     expect(urlCarriesCode()).toBe(true);
   });
+});
+
+it('withoutRedirectErrors drops the connection a refused sign-in names', () => {
+  const search = '?appid=app-1&error=e&message=m&connection_id=conn-1&connection=conn-2&parent_challenge_id=parent-1';
+  expect(withoutRedirectErrors(search)).toBe('appid=app-1&parent_challenge_id=parent-1');
 });
 
 describe('routeToSecondFactor', () => {

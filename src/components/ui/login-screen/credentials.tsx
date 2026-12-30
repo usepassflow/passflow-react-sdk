@@ -17,10 +17,10 @@ import {
   LoginActionStack,
   LoginAlert,
   LoginCard,
+  LoginConnectionButtons,
   LoginDivider,
   LoginLinkRow,
   LoginPasskeyButton,
-  LoginProviderButton,
   LoginProviderStack,
   LoginScreenNotice,
 } from './shared';
@@ -92,9 +92,9 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   // A refused emailed code brings this form back with the error, and the step that held the focus is gone. An error that
   // comes to an open form leaves the focus where it is.
   const formAlertId = useId();
-  const signInInsteadRowRef = useRef<HTMLDivElement>(null);
+  const wayOnRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    signInInsteadRowRef.current?.querySelector('a')?.focus();
+    wayOnRef.current?.querySelector<HTMLElement>('a, button')?.focus();
   }, []);
 
   // A mouse press takes the focus out of the field before the button is released. The message of the field waits for
@@ -145,12 +145,12 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   const showStandalonePasskey = hasPasskey && (passkeyOnly || !hasIdentity);
   const showPasskeyEmail = showStandalonePasskey && Boolean(state.passkeyEmail);
   const hasCredentialActions = hasPassword || hasPasswordless || hasPasskey;
-  const controlsDisabled = Boolean(state.busy || state.disabled || state.pendingProvider);
+  const controlsDisabled = Boolean(state.busy || state.disabled || state.pendingProvider || state.pendingConnectionId);
   // With every scope switched off, only the approving actions lock; the fields and the rest stay usable.
   const noScopeHintId = useId();
   const noScopeOn = Boolean(state.notice?.choices?.noScopeOn);
   const noScopeDescribedBy = noScopeOn ? noScopeHintId : undefined;
-  const inFlight = Boolean(state.busy || state.pendingProvider);
+  const inFlight = Boolean(state.busy || state.pendingProvider || state.pendingConnectionId);
   // While busy, the button that started the request shows the spinner. A request started without a press here (an
   // agent tool, or a screen that opened busy) shows it on the form's first action.
   const primaryAction: CredentialsAction =
@@ -168,6 +168,8 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     touchedFields.email_or_username || isSubmitted || identityRefused
       ? (errors.email_or_username ?? refusedIdentityError)
       : undefined;
+
+  const refusedIdentityId = errorScope === 'identity' ? formAlertId : undefined;
 
   const validatePassword = (value: string) => {
     if (!isNewPassword) return true;
@@ -191,7 +193,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   /** The errors about the value typed before go away with it. */
   const handleIdentityEdit = () => {
     setIdentityRefused(false);
-    if (state.error?.signInInstead) state.onReset?.();
+    if (state.error?.signInInstead || errorScope === 'identity' || state.companyLogin) state.onReset?.();
   };
 
   const handleReset = () => {
@@ -210,17 +212,32 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     handleReset();
   };
 
-  const submitCredentials = handleSubmit((values) => {
-    if (hasPassword) {
+  const emailAlone =
+    Boolean(state.onEmail) &&
+    hasPassword &&
+    defaultMethod === 'email_or_username' &&
+    emailRegex.test(watch('email_or_username').trim()) &&
+    !watch('password');
+
+  // The missing password still gets its message: it is all the form says when there is no company login.
+  const submitCredentials = handleSubmit(
+    (values) => {
+      if (hasPassword) {
+        setPressedAction('password');
+        state.onPassword?.(toCredentials(values));
+        return;
+      }
+      if (hasPasswordless) {
+        setPressedAction('passwordless');
+        state.onPasswordless?.(toCredentials(values));
+      }
+    },
+    () => {
+      if (!emailAlone) return;
       setPressedAction('password');
-      state.onPassword?.(toCredentials(values));
-      return;
-    }
-    if (hasPasswordless) {
-      setPressedAction('passwordless');
-      state.onPasswordless?.(toCredentials(values));
-    }
-  });
+      state.onEmail?.(toCredentials(getValues()));
+    },
+  );
 
   const identityField = defaultMethod === 'phone' ? 'phone' : 'email_or_username';
 
@@ -304,6 +321,16 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         pending={state.pendingProvider}
       />
     ) : null;
+  const connectionButtons =
+    state.connections?.length && state.onConnection ? (
+      <LoginConnectionButtons
+        connections={state.connections}
+        nameOnly={hasCredentialActions}
+        pendingId={state.pendingConnectionId}
+        disabled={controlsDisabled && !state.pendingConnectionId}
+        onStart={state.onConnection}
+      />
+    ) : null;
   const selectedIdentityValue = defaultMethod === 'phone' ? watch('phone') : watch('email_or_username');
   const alternateIdentity = methods.identities.find((method) => method.id !== defaultMethod);
   // Always under the last button that signs in: with providers only, that is under the providers.
@@ -316,7 +343,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
     </LoginLinkRow>
   ) : null;
 
-  const formAlert =
+  const errorAlert =
     state.error?.startAgain && state.onStartAgain ? (
       <div className='passflow-login-screen-alert-row'>
         <LoginAlert message={state.error.message} />
@@ -325,7 +352,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         </Button>
       </div>
     ) : state.error?.signInInstead && state.footer ? (
-      <div ref={signInInsteadRowRef} className='passflow-login-screen-alert-row'>
+      <div ref={wayOnRef} className='passflow-login-screen-alert-row'>
         <LoginAlert id={formAlertId} message={state.error.message} />
         <Link
           to={state.footer.to}
@@ -338,8 +365,28 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
         </Link>
       </div>
     ) : (
-      <LoginAlert message={state.error?.message} />
+      <LoginAlert id={formAlertId} message={state.error?.message} />
     );
+  const formAlert = (
+    <>
+      {errorAlert}
+      {state.companyLogin ? (
+        <>
+          {state.error ? null : <LoginAlert tone='info' message={state.companyLogin.note} />}
+          <div ref={wayOnRef} className='passflow-login-screen-provider-stack'>
+            <LoginConnectionButtons
+              connections={[{ id: state.companyLogin.connectionId, name: 'Log in through your company' }]}
+              nameOnly
+              pendingId={state.pendingConnectionId}
+              disabled={controlsDisabled && !state.pendingConnectionId}
+              onStart={state.companyLogin.onStart}
+            />
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+  const hasFormAlert = Boolean(state.error || state.companyLogin);
 
   const renderIdentityField = ({ label, required, isEmail, action }: IdentityFieldOptions) => (
     <div className='passflow-form-field'>
@@ -373,8 +420,8 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
             type={isEmail ? 'email' : 'text'}
             autoComplete={isEmail ? 'email' : 'username'}
             aria-required={Boolean(required)}
-            aria-invalid={Boolean(identityError)}
-            aria-describedby={identityError ? 'email_or_username-error' : undefined}
+            aria-invalid={errorScope === 'identity' || Boolean(identityError)}
+            aria-describedby={identityError ? 'email_or_username-error' : refusedIdentityId}
             isError={hasIdentityError || Boolean(identityError)}
             disabled={controlsDisabled}
           />
@@ -537,7 +584,9 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
                   variant='primary'
                   type='submit'
                   loading={loadingAction === 'password'}
-                  disabled={loadingAction !== 'password' && (controlsDisabled || noScopeOn || !isDirty || !isValid)}
+                  disabled={
+                    loadingAction !== 'password' && (controlsDisabled || noScopeOn || !(emailAlone || (isDirty && isValid)))
+                  }
                   aria-describedby={noScopeDescribedBy}
                   className='passflow-button-signin'
                   data-testid={state.primaryTestId}
@@ -579,7 +628,7 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
 
         {showStandalonePasskey ? (
           <>
-            {formAlert}
+            {hasFormAlert ? <LoginActionStack width={state.actionWidth}>{formAlert}</LoginActionStack> : null}
             {showPasskeyEmail ? (
               <LoginCard>
                 {renderIdentityField({
@@ -595,20 +644,16 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
 
         {hasCredentialActions ? footer : null}
 
-        {!showCredentialFields && !showStandalonePasskey ? formAlert : null}
+        {!showCredentialFields && !showStandalonePasskey && hasFormAlert ? (
+          <LoginActionStack>{formAlert}</LoginActionStack>
+        ) : null}
 
-        {providersBox || state.onSso ? (
+        {providersBox || connectionButtons ? (
           <div className='passflow-form-providers'>
             {hasCredentialActions ? <LoginDivider label='Or continue with' /> : null}
             <LoginProviderStack>
               {providersBox}
-              {state.onSso ? (
-                <LoginProviderButton
-                  label={state.ssoLabel ?? 'Sign In with SSO'}
-                  disabled={controlsDisabled}
-                  onClick={state.onSso}
-                />
-              ) : null}
+              {connectionButtons}
             </LoginProviderStack>
           </div>
         ) : null}

@@ -1,193 +1,210 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixture';
+import { contrast, drawn } from './colour.helpers';
 import { waitForStoryRendered } from './storybook.helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 
 const storybook = process.env.STORYBOOK_URL ?? 'http://localhost:6107';
 
-// The agreed copy, written out here: the catalog's own constants are what is under test.
-const entryLabel = 'Sign In with SSO';
-const emailTitle = 'Sign In with SSO';
-const emailSubtitle = 'Enter your work email to continue';
-const emailLabel = 'Email';
-const continueLabel = 'Continue';
-const backToSignIn = 'Back to sign in';
-const pickerTitle = 'Choose how to sign in';
-const useDifferentEmail = 'Use a different email';
-const emailInvalid = 'Enter a valid email address.';
-const notAvailable = "SSO isn't set up for this email.";
-const ambiguous = 'More than one SSO connection matches this email. Enter your email again and choose one.';
-const ssoFailed = "We couldn't start SSO sign-in. Try again later.";
+const longName = 'Acme Corporation International Holdings Contractors and Partners Directory';
+const startFailed = "We couldn't start the sign-in. Try again.";
+const emailTaken =
+  'An account with this email address exists, but it is not connected to this sign-in. Sign in as you did before, or ask your administrator to connect it.';
+const notFound = 'This sign-in page was not found. Check the link, or ask your administrator for a new one.';
 
 const openStory = async (page: Page, name: string) => {
   const id = name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   // Storybook's own audit stays off: it would run during the test's checks, and two audits cannot run on one page at once.
   await page.goto(`${storybook}/iframe.html?id=components-loginscreen--${id}&viewMode=story&globals=a11y.manual:!true`);
   await waitForStoryRendered(page);
-  const storyRoot = page.locator('#storybook-root');
-  await expect(storyRoot).toBeVisible();
-  await expect(storyRoot).not.toBeEmpty();
-  // The theme class arrives after the first render and the colours follow through CSS transitions.
-  await expect(page.locator('html')).toHaveClass(/storybook-passflow-(light|dark|brand)/);
-  await page.waitForFunction(() =>
-    document.getAnimations().every((animation) => !(animation instanceof CSSTransition) || animation.playState !== 'running'),
-  );
-  return storyRoot;
+  await expect(page.locator('#storybook-root')).not.toBeEmpty();
 };
 
-const entry = (page: Page) => page.getByRole('button', { name: entryLabel, exact: true });
-const emailField = (page: Page) => page.getByRole('textbox', { name: emailLabel, exact: true });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const connectionList = (page: Page) => page.getByRole('list').filter({ has: button(page, 'Acme Okta') });
+/** The connection under "Or continue with". */
+const beside = (page: Page) => button(page, 'Acme');
+/** The connection where no such line stands above it. */
+const alone = (page: Page) => button(page, 'Continue with Acme');
+const divider = (page: Page) => page.getByText(/^or continue with$/i);
+const google = (page: Page) => page.getByRole('button', { name: /google/i });
 
 const boxOf = async (locator: Locator) => {
   const box = await locator.boundingBox();
   if (!box) throw new Error('expected the element to have a box');
   return box;
 };
-
 const expectBelow = async (lower: Locator, upper: Locator) => {
   const [lowerBox, upperBox] = [await boxOf(lower), await boxOf(upper)];
   expect(lowerBox.y).toBeGreaterThanOrEqual(upperBox.y + upperBox.height);
 };
+/** The colours of "Sign In" when it can be pressed: over an empty form it is locked, and grey. */
+const signInLook = async (page: Page) => {
+  await page.getByRole('textbox', { name: 'Email', exact: true }).fill('ada@acme.example');
+  await page.locator('input[type="password"]').fill('a-Long-passw0rd!');
+  await expect(button(page, 'Sign In')).toBeEnabled();
+  await waitForStoryRendered(page);
+  const { surface, label } = await drawn(button(page, 'Sign In'));
+  return { surface, label };
+};
+const expectDark = (page: Page) => expect(page.locator('html')).toHaveClass(/storybook-passflow-dark/);
+const expectNoTyping = async (page: Page) => {
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+};
+/** The name is cut to one line with an ellipsis inside its button, which stays inside the page. */
+const expectCut = async (page: Page, target: Locator, name: string) => {
+  const box = await boxOf(target);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  const label = target.getByText(name, { exact: true });
+  await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+  expect(await label.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+};
 
 // Rendering without browser errors and the accessibility audit of every one of these stories are in
-// login-screen.spec.ts, which walks the whole LoginScreen catalog. Each test here walks several stories on one page.
-test.describe('LoginScreen SSO states', () => {
-  // A test opens up to eight stories: 30 s, plus 10 s for each story, as the catalog test budgets them.
-  test.describe.configure({ timeout: 30_000 + 8 * 10_000 });
+// login-screen.spec.ts, which walks the whole LoginScreen catalog.
+test.describe('connections beside the other methods', () => {
+  test('SsoEntry: a button with only the name, under "Or continue with"', async ({ page }) => {
+    await openStory(page, 'SsoEntry');
+    await expect(beside(page)).toBeEnabled();
+    await expect(beside(page)).toHaveText('Acme');
+    await expect(alone(page)).toHaveCount(0);
+    await expectBelow(beside(page), divider(page));
+  });
 
-  test('the entry shows under the other sign-in methods, with its label', async ({ page }) => {
-    for (const name of ['SsoEntry', 'SsoEntryWithProviders', 'SsoEntryWithProviderGrid', 'SsoEntryDarkTheme']) {
-      await test.step(name, async () => {
-        await openStory(page, name);
-        await expect(entry(page)).toBeEnabled();
-        await expect(entry(page)).toHaveText(entryLabel);
-      });
+  test('SsoEntryNoDivider: with no line above it the button says "Continue with"', async ({ page }) => {
+    await openStory(page, 'SsoEntryNoDivider');
+    await expect(alone(page)).toBeEnabled();
+    await expect(divider(page)).toHaveCount(0);
+  });
+
+  test('SsoEntryWithProvider: under the social button, and as pale', async ({ page }) => {
+    await openStory(page, 'SsoEntryWithProvider');
+    await expect(beside(page)).toBeEnabled();
+    await expectBelow(beside(page), google(page));
+    expect((await drawn(beside(page))).surface).toBe((await drawn(google(page))).surface);
+    expect((await drawn(beside(page))).surface).not.toBe((await signInLook(page)).surface);
+  });
+
+  test('SsoEntryWithProviderGrid: every connection under the icons, and a long name is cut', async ({ page }) => {
+    await openStory(page, 'SsoEntryWithProviderGrid');
+    for (const name of ['Acme', 'Globex', longName]) {
+      await expect(button(page, name)).toBeEnabled();
+      await expectBelow(button(page, name), google(page));
     }
-
-    await test.step('SsoEntryDarkTheme uses the dark theme', async () => {
-      await expect(page.locator('html')).toHaveClass(/storybook-passflow-dark/);
-    });
-
-    await test.step('SsoEntryWithProvider: under the social button', async () => {
-      await openStory(page, 'SsoEntryWithProvider');
-      await expect(entry(page)).toBeEnabled();
-      await expectBelow(entry(page), page.getByRole('button').filter({ hasText: /google/i }));
-    });
-
-    await test.step('SsoEntryPasskeyOnly: under the passkey button', async () => {
-      await openStory(page, 'SsoEntryPasskeyOnly');
-      await expect(entry(page)).toBeEnabled();
-      await expectBelow(entry(page), button(page, 'Sign In with a Passkey'));
-    });
-
-    await test.step('SsoEntryBusy: locked while the form is busy', async () => {
-      await openStory(page, 'SsoEntryBusy');
-      await expect(entry(page)).toBeVisible();
-      await expect(entry(page)).toBeDisabled();
-    });
-
-    await test.step("SsoEntryCustomLabel: the caller's label replaces the default", async () => {
-      await openStory(page, 'SsoEntryCustomLabel');
-      await expect(button(page, 'Continue with your company account')).toBeVisible();
-      await expect(entry(page)).toHaveCount(0);
-    });
+    await expectCut(page, button(page, longName), longName);
   });
 
-  test('the email step shows its field, locks while resolving and announces an error', async ({ page }) => {
-    await test.step('SsoEmail: title, subtitle, field and both actions', async () => {
-      await openStory(page, 'SsoEmail');
-      await expect(page.getByRole('heading', { name: emailTitle, exact: true })).toBeVisible();
-      await expect(page.getByText(emailSubtitle, { exact: true })).toBeVisible();
-      await expect(emailField(page)).toBeEnabled();
-      await expect(button(page, backToSignIn)).toBeEnabled();
-    });
-
-    await test.step('SsoEmail: Continue is disabled while empty and enabled once an address is typed', async () => {
-      await emailField(page).fill('');
-      await expect(button(page, continueLabel)).toBeDisabled();
-      await emailField(page).fill('ada@acme.example');
-      await expect(button(page, continueLabel)).toBeEnabled();
-    });
-
-    await test.step('SsoEmailResolving: the field and the way back are locked', async () => {
-      await openStory(page, 'SsoEmailResolving');
-      await expect(emailField(page)).toBeDisabled();
-      await expect(button(page, backToSignIn)).toBeDisabled();
-      await expect(page.getByRole('button', { disabled: false })).toHaveCount(0);
-    });
-
-    await test.step('SsoEmailError: the message is announced and tied to the field', async () => {
-      await openStory(page, 'SsoEmailError');
-      await expect(page.getByRole('alert')).toHaveText(emailInvalid);
-      await expect(emailField(page)).toHaveAccessibleDescription(emailInvalid);
-      await expect(emailField(page)).toBeEnabled();
-      await expect(button(page, backToSignIn)).toBeEnabled();
-    });
-
-    await test.step('SsoEmailLongError: the longest message wraps inside a 320 px wide page', async () => {
-      await page.setViewportSize({ width: 320, height: 900 });
-      await openStory(page, 'SsoEmailLongError');
-      const alert = page.getByRole('alert');
-      await expect(alert).toHaveText(ambiguous);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-      const box = await boxOf(alert);
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(320);
-    });
+  test('SsoEntryPasskeyOnly: under the passkey button', async ({ page }) => {
+    await openStory(page, 'SsoEntryPasskeyOnly');
+    await expect(beside(page)).toBeEnabled();
+    await expectBelow(divider(page), button(page, 'Sign In with a Passkey'));
+    await expectBelow(beside(page), divider(page));
   });
 
-  test('the picker lists the connections, locks while starting and announces an error', async ({ page }) => {
-    await test.step('SsoPicker: one button per connection and the way back', async () => {
-      await openStory(page, 'SsoPicker');
-      await expect(page.getByRole('heading', { name: pickerTitle, exact: true })).toBeVisible();
-      const list = connectionList(page);
-      await expect(list).toHaveAccessibleName(/\S/);
-      await expect(list.getByRole('button')).toHaveCount(2);
-      await expect(list.getByRole('button', { name: 'Acme Okta', exact: true })).toBeEnabled();
-      await expect(list.getByRole('button', { name: 'Acme Entra ID', exact: true })).toBeEnabled();
-      await expect(button(page, useDifferentEmail)).toBeEnabled();
-    });
-
-    await test.step('SsoPickerStarting: every connection and the way back are locked', async () => {
-      await openStory(page, 'SsoPickerStarting');
-      await expect(button(page, 'Acme Okta')).toBeDisabled();
-      await expect(button(page, 'Acme Entra ID')).toBeDisabled();
-      await expect(button(page, useDifferentEmail)).toBeDisabled();
-      await expect(page.getByRole('button', { disabled: false })).toHaveCount(0);
-    });
-
-    await test.step('SsoPickerError: the message is announced and the connections stay pressable', async () => {
-      await openStory(page, 'SsoPickerError');
-      await expect(page.getByRole('alert')).toHaveText(ssoFailed);
-      await expect(button(page, 'Acme Okta')).toBeEnabled();
-      await expect(button(page, 'Acme Entra ID')).toBeEnabled();
-      await expect(button(page, useDifferentEmail)).toBeEnabled();
-    });
-
-    await test.step('SsoPickerMany: five connections fit in a 320 px wide page', async () => {
-      await page.setViewportSize({ width: 320, height: 900 });
-      await openStory(page, 'SsoPickerMany');
-      const buttons = connectionList(page).getByRole('button');
-      await expect(buttons).toHaveCount(5);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-      for (const connection of await buttons.all()) {
-        await expect(connection).toBeVisible();
-        const box = await boxOf(connection);
-        expect(box.x).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width).toBeLessThanOrEqual(320);
-      }
-    });
+  test('SsoEntryBusy: locked while the form is busy', async ({ page }) => {
+    await openStory(page, 'SsoEntryBusy');
+    await expect(beside(page)).toBeVisible();
+    await expect(beside(page)).toBeDisabled();
   });
 
-  test('the not-available state shows the message and both ways back', async ({ page }) => {
-    await openStory(page, 'SsoNotAvailable');
+  test('SsoEntryDarkTheme: the same button on the dark theme', async ({ page }) => {
+    await openStory(page, 'SsoEntryDarkTheme');
+    await expectDark(page);
+    await expect(beside(page)).toBeEnabled();
+  });
+});
 
-    await expect(page.getByRole('alert')).toContainText(notAvailable);
-    await expect(button(page, useDifferentEmail)).toBeEnabled();
-    await expect(button(page, backToSignIn)).toBeEnabled();
-    await expect(page.getByRole('textbox')).toHaveCount(0);
+test.describe('SSO as the only way in', () => {
+  test('Sso: the company, the app and one button with the look of "Sign In"', async ({ page }) => {
+    await openStory(page, 'SsoEntry');
+    const signIn = await signInLook(page);
+
+    await openStory(page, 'Sso');
+    await expect(page.getByRole('heading', { name: 'Acme', exact: true })).toBeVisible();
+    await expect(page.getByText('Sign in to Documents', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button')).toHaveCount(1);
+    await expect(alone(page)).toBeEnabled();
+    await expectNoTyping(page);
+    await alone(page).blur();
+    await page.mouse.move(0, 0);
+    await waitForStoryRendered(page);
+    const { surface, label } = await drawn(alone(page));
+    expect({ surface, label }).toEqual(signIn);
+  });
+
+  for (const name of ['SsoStarting', 'SsoStartingDarkTheme']) {
+    test(`${name}: the button shows progress and ignores presses`, async ({ page }) => {
+      await openStory(page, name);
+      if (name.endsWith('DarkTheme')) await expectDark(page);
+      await expect(alone(page)).toHaveAttribute('aria-busy', 'true');
+      await expect(alone(page)).toBeDisabled();
+    });
+  }
+
+  test('SsoFailed: the message is announced and the button works', async ({ page }) => {
+    await openStory(page, 'SsoFailed');
+    await expect(page.getByRole('alert')).toHaveText(startFailed);
+    await expect(alone(page)).toBeEnabled();
+  });
+
+  test('SsoFailedLongMessage: the message wraps, as wide as the button, on a narrow page too', async ({ page }) => {
+    for (const width of [715, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await openStory(page, 'SsoFailedLongMessage');
+      await expect(page.getByRole('alert')).toHaveText(emailTaken);
+      await expect(alone(page)).toBeEnabled();
+      const [message, action] = [await boxOf(page.getByRole('alert')), await boxOf(alone(page))];
+      expect(Math.abs(message.width - action.width)).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  });
+
+  test('SsoLongName: the name of the one button is cut', async ({ page }) => {
+    await openStory(page, 'SsoLongName');
+    await expect(page.getByRole('button')).toHaveCount(1);
+    await expectCut(page, page.getByRole('button'), `Continue with ${longName}`);
+  });
+
+  test('SsoSeveral: a button for each, in order, and none stands out', async ({ page }) => {
+    await openStory(page, 'SsoSeveral');
+    const names = ['Acme', 'Globex', longName].map((name) => `Continue with ${name}`);
+    await expect(page.getByRole('button')).toHaveText(names);
+    const surfaces = [];
+    for (const name of names) surfaces.push((await drawn(button(page, name))).surface);
+    expect(new Set(surfaces).size).toBe(1);
+    await expectCut(page, button(page, names[2]!), names[2]!);
+
+    await openStory(page, 'SsoEntry');
+    expect((await signInLook(page)).surface).not.toBe(surfaces[0]);
+  });
+
+  test('SsoSeveralStarting: one shows progress and all are locked', async ({ page }) => {
+    await openStory(page, 'SsoSeveralStarting');
+    await expect(button(page, `Continue with ${longName}`)).toHaveAttribute('aria-busy', 'true');
+    for (const name of ['Acme', 'Globex', longName]) await expect(button(page, `Continue with ${name}`)).toBeDisabled();
+  });
+
+  test('SsoDarkTheme: the button reads on the dark theme', async ({ page }) => {
+    await openStory(page, 'SsoDarkTheme');
+    await expectDark(page);
+    const { surface, label } = await drawn(alone(page));
+    expect(contrast(label, surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test('SsoNotFound: what to do, and nothing to press', async ({ page }) => {
+    await openStory(page, 'SsoNotFound');
+    await expect(page.getByRole('heading', { name: 'Sign-in page not found', exact: true })).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText(notFound);
+    await expect(page.getByRole('button')).toHaveCount(0);
+    await expectNoTyping(page);
+  });
+
+  test('SsoSignedIn: the end on the page of the company', async ({ page }) => {
+    await openStory(page, 'SsoSignedIn');
+    await expect(page.getByRole('heading', { name: 'Acme', exact: true })).toBeVisible();
+    await expect(page.getByText("You're signed in", { exact: true })).toBeVisible();
+    await expect(page.getByRole('button')).toHaveCount(0);
   });
 });

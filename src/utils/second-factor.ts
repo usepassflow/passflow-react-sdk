@@ -8,9 +8,12 @@ const without = (search: string, names: string[]): string => {
   return params.toString();
 };
 
-/** The search without what a failed redirect put there. On another screen it would show the old error again. */
+/**
+ * The search without what a failed redirect put there. On another screen it would show the old error again. `connection`
+ * goes too: once the error is gone, it would start SSO by itself.
+ */
 export const withoutRedirectErrors = (search: string): string =>
-  without(search, ['code', 'error', 'error_description', 'error_uri', 'message']);
+  without(search, ['code', 'error', 'error_description', 'error_uri', 'message', 'connection', 'connection_id']);
 
 /**
  * The search for a new sign-in or its 2FA step: the original one, without anything that belonged to this attempt. A

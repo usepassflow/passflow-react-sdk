@@ -5,15 +5,14 @@ import {
   ANTI_BOT_REQUIRED_ERROR_ID,
   ANTI_BOT_SOLVE_FAILED_ERROR_ID,
   ANTI_BOT_UNAVAILABLE_ERROR_ID,
-  ENTERPRISE_CONNECTION_AMBIGUOUS_ERROR_ID,
-  ENTERPRISE_EMAIL_INVALID_ERROR_ID,
-  ENTERPRISE_NO_CONNECTION_ERROR_ID,
-  ENTERPRISE_START_INPUT_ERROR_ID,
+  COMPANY_LOGIN_REQUIRED_ERROR_ID,
   PassflowSendLimitError,
   PassflowSmsQuotaExceededError,
   SERVICE_UNAVAILABLE_ERROR_ID,
   SERVICE_UNAVAILABLE_MESSAGE,
   SIGN_IN_REFUSED_ERROR_ID,
+  SSO_CONNECTION_REQUIRED_ERROR_ID,
+  SSO_EMAIL_TAKEN_ERROR_ID,
 } from '@passflow/core';
 import type { AuthFlow, AuthOperation, AuthUiError } from '@/types';
 
@@ -97,6 +96,18 @@ const rateLimitedMessage = 'Too many requests. Try again later.';
 const invitationOnlyErrorId = 'error.app.registration.by.invitation.only';
 export const invitationOnlyMessage = 'You need an invitation to create an account here.';
 
+const companyLoginRequiredMessage = 'To use this email address, log in through your company.';
+export const companyOfferMessage = 'You can log in through your company.';
+export const companyOfferBeforeCodeMessage = `${companyOfferMessage} To get a code or a link instead, press that button again.`;
+
+export const invalidEmailErrorId = 'error.api.request.body.email.invalid';
+export const checksUnavailableErrorId = 'error.rate_limit.unavailable';
+/** The errors that stop a form when it asks about the company login of an address. */
+export const companyAskErrors = {
+  'invalid-email': { message: 'Invalid email', scope: 'identity' },
+  unavailable: { message: 'Sign-in checks are temporarily unavailable. Try again later.', scope: 'form' },
+} satisfies Record<string, AuthUiError>;
+
 /** The `reason` value that sends a user whose password must change to forgot-password. */
 export const passwordChangeRequiredReason = 'password_change_required';
 
@@ -105,6 +116,8 @@ export const passwordChangeRequiredMessage =
   'You must change your password before you can sign in. Reset your password to continue.';
 
 export const authErrorFor = (flow: AuthFlow, operation: AuthOperation): AuthUiError => AUTH_ERROR_COPY[flow][operation];
+
+const SSO_NOT_FINISHED = 'The sign-in was not finished. Start it again.';
 
 /**
  * Server error ids whose `message` is written for the end user (localized, no operator detail) and may be shown as
@@ -135,29 +148,20 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
   ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
   ['error.api.plan.upgrade_required', 'Sign-in to this service is paused. Contact its administrator.'],
   // A refused SSO sign-in: the server names why, and a failure of its own comes with its generic text instead.
-  ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
+  ['error.sso.unavailable', "Your organization's sign-in is unavailable. Try again later."],
+  ['error.sso.upstream_refused', "Your organization's sign-in refused the request. Contact your administrator."],
+  ['error.sso.token_invalid', "We couldn't verify the answer from your organization's sign-in. Contact your administrator."],
   [
-    'error.federated.connection.upstream_refused',
-    "Your organization's sign-in refused the request. Contact your administrator.",
-  ],
-  [
-    'error.federated.connection.token_invalid',
-    "We couldn't verify the answer from your organization's sign-in. Contact your administrator.",
-  ],
-  [
-    'error.federated.connection.email_not_verified',
+    'error.sso.email_not_verified',
     "Your organization's sign-in hasn't verified your email address. Contact your administrator.",
   ],
+  ['error.sso.identity_mismatch', 'You signed in with a different account than expected. Sign in with the right one.'],
   [
-    'error.federated.connection.identity_mismatch',
-    'You signed in with a different account than expected. Sign in with the right one.',
+    'error.sso.wrong_account',
+    'You signed in at your identity provider with a different account than expected. Sign out there and try again.',
   ],
   [
-    'error.federated.connection.wrong_account',
-    'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
-  ],
-  [
-    'error.federated.connection.organization_account_required',
+    'error.sso.organization_account_required',
     "This Google account does not belong to an organization. Sign in with your company's Google account.",
   ],
   [
@@ -168,7 +172,22 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
     'error.federated.email.belongs_to_connection',
     "An account with this email address signs in through your company. Use your company's sign-in.",
   ],
-  ['error.federated.connection.reauthentication_required', "Sign in again with your organization's account."],
+  [
+    SSO_CONNECTION_REQUIRED_ERROR_ID,
+    'This service signs its users in through its own identity provider. Sign in with it to continue.',
+  ],
+  [
+    SSO_EMAIL_TAKEN_ERROR_ID,
+    'An account with this email address exists, but it is not connected to this sign-in. Sign in as you did before, or ask your administrator to connect it.',
+  ],
+  [
+    'error.sso.already_connected',
+    'Your account is already connected to a different login of your organization. Contact your administrator.',
+  ],
+  ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
+  [COMPANY_LOGIN_REQUIRED_ERROR_ID, companyLoginRequiredMessage],
+  ['error.sso.no_cookie', SSO_NOT_FINISHED],
+  ['error.sso.continue_used', SSO_NOT_FINISHED],
   // A Google sign-in through the browser's picker that can only succeed when started again.
   ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],
   [passwordChangeRequiredErrorId, passwordChangeRequiredMessage],
@@ -253,8 +272,8 @@ export const invitationErrorMessageFrom = (error: unknown): string | null =>
  * `{ id, message }`, so it reads a `PassflowError`, a raw axios rejection's body, or a plain object. A setup error
  * always gets its fixed text. A request that Passflow did not answer (no response, or a gateway 502/503/504 without a
  * Passflow body) carries core's service-unavailable id and always gets core's fixed message. A sign-up that needs
- * an invitation and a refused invitation have the SDK's own copy, because the server's text is not written for the end
- * user.
+ * an invitation, a refused invitation and an address that needs its company login have the SDK's own copy, because the
+ * server's text is not written for the end user.
  */
 export const serverMessageFor = (error: unknown): string | null => {
   const setupMessage = setupErrorMessageFrom(error);
@@ -264,6 +283,7 @@ export const serverMessageFor = (error: unknown): string | null => {
   const id = readField(serverError, 'id');
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
   if (id === invitationOnlyErrorId) return invitationOnlyMessage;
+  if (id === COMPANY_LOGIN_REQUIRED_ERROR_ID) return companyLoginRequiredMessage;
   const invitationMessage = invitationErrorMessageFrom(error);
   if (invitationMessage !== null) return invitationMessage;
   const message = readField(serverError, 'message');
@@ -339,9 +359,21 @@ export const accountExistsErrorFrom = (error: unknown, sent?: unknown): AuthUiEr
   return { message: `An account with ${field} already exists.`, scope: 'form', signInInstead: true };
 };
 
+/** The error of a request refused because the address needs its company login, else `null`. */
+export const companyLoginErrorFrom = (error: unknown): AuthUiError | null => {
+  const serverError = readServerError(error);
+  if (readField(serverError, 'id') !== COMPANY_LOGIN_REQUIRED_ERROR_ID) return null;
+  const connectionId = readField(serverError, 'connection_id');
+  return {
+    message: companyLoginRequiredMessage,
+    scope: 'form',
+    ...(typeof connectionId === 'string' && connectionId && { connectionId }),
+  };
+};
+
 /** A passkey sign-up refused because the typed email address is invalid: trying the passkey again cannot help. */
 const PASSKEY_SIGN_UP_EMAIL_COPY: ReadonlyMap<unknown, string> = new Map([
-  ['error.api.request.body.email.invalid', AUTH_ERROR_COPY['sign-up'].password.message],
+  [invalidEmailErrorId, AUTH_ERROR_COPY['sign-up'].password.message],
 ]);
 
 /**
@@ -360,6 +392,9 @@ export const authErrorFrom = (error: unknown, flow: AuthFlow, operation: AuthOpe
 
   const refusedEmail = flow === 'sign-up' && operation === 'passkey' ? PASSKEY_SIGN_UP_EMAIL_COPY.get(id) : undefined;
   if (refusedEmail !== undefined) return { message: refusedEmail, scope: 'form' };
+
+  const companyLogin = companyLoginErrorFrom(error);
+  if (companyLogin !== null) return companyLogin;
 
   const message = serverMessageFor(error) ?? serverFailureMessageFrom(error);
   return message === null ? authErrorFor(flow, operation) : { message, scope: 'form' };
@@ -480,7 +515,7 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
 
 /**
  * A failed passwordless completion. A sign-in refused by attack protection and a rate limit show the server's text. A
- * refused invitation and a row that only another device can approve have their own copy. Passflow being
+ * refused invitation, an address that needs its company login and a row that only another device can approve have their own copy. Passflow being
  * unavailable (core's service-unavailable id, on the completion or the exchange) shows core's message: nothing was
  * refused, so the user can try again. A failed exchange that Passflow answered comes after the row was spent, so
  * retrying cannot work (id `error.pkce.exchange`). A raw 429 on the completion itself arrives as id
@@ -496,6 +531,7 @@ export const passwordlessCompleteErrorMessage = (error: unknown, isTypedCode = f
   const id = readField(serverError, 'id');
   const refusedMessage = id === SIGN_IN_REFUSED_ERROR_ID || id === rateLimitedErrorId ? serverMessageFor(error) : null;
   if (refusedMessage !== null) return refusedMessage;
+  if (id === COMPANY_LOGIN_REQUIRED_ERROR_ID) return companyLoginRequiredMessage;
 
   const invitationMessage = invitationErrorMessageFrom(error);
   if (invitationMessage !== null) return invitationMessage;
@@ -725,52 +761,7 @@ export const enrollmentFailureFrom = (error: unknown): EnrollmentFailure => {
   return 'other';
 };
 
-// SSO sign-in: the email step, the connection picker and the start.
-export const enterpriseEmailInvalidMessage = 'Enter a valid email address.';
-/** No SSO connection serves the email, whether the lookup found none or the server refused the request for it. */
-export const enterpriseNotAvailableMessage = "SSO isn't set up for this email.";
-export const enterpriseConnectionAmbiguousMessage =
-  'More than one SSO connection matches this email. Enter your email again and choose one.';
-export const enterpriseStartInputMessage = "We couldn't start SSO sign-in. Try again.";
-export const enterpriseSsoFailedMessage = "We couldn't start SSO sign-in. Try again later.";
-// The headings and labels of the SSO steps. The way back to the form uses `twoFactorBackToSignInLabel`.
-export const enterpriseEmailStepTitle = 'Sign In with SSO';
-export const enterpriseEmailStepSubtitle = 'Enter your work email to continue';
-export const enterpriseEmailLabel = 'Email';
-export const enterpriseContinueLabel = 'Continue';
-export const enterprisePickerTitle = 'Choose how to sign in';
-/** Names the picker's list for assistive technology. */
-export const enterprisePickerListLabel = 'SSO connections';
-export const enterpriseUseDifferentEmailLabel = 'Use a different email';
-
-/** The SSO refusals with copy of their own. */
-const ENTERPRISE_ERROR_COPY: ReadonlyMap<unknown, string> = new Map([
-  [ENTERPRISE_EMAIL_INVALID_ERROR_ID, enterpriseEmailInvalidMessage],
-  [ENTERPRISE_NO_CONNECTION_ERROR_ID, enterpriseNotAvailableMessage],
-  [ENTERPRISE_CONNECTION_AMBIGUOUS_ERROR_ID, enterpriseConnectionAmbiguousMessage],
-  [ENTERPRISE_START_INPUT_ERROR_ID, enterpriseStartInputMessage],
-]);
-
-/**
- * The message for a failed SSO resolve or start: a failed anti-bot check has its one message; Passflow being
- * unavailable shows core's message; the four SSO refusals show their own copy; a sign-in refused by attack protection
- * shows the server's text; everything else (a rate limit, an unlisted id, a network failure) shows the generic SSO
- * failure. No other server text is shown.
- */
-export const enterpriseErrorMessage = (error: unknown): string => {
-  const setupMessage = setupErrorMessageFrom(error);
-  if (setupMessage !== null) return setupMessage;
-
-  const antiBotMessage = antiBotErrorMessageFrom(error);
-  if (antiBotMessage !== null) return antiBotMessage;
-
-  const id = serverErrorIdFrom(error);
-  if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
-  if (id === SIGN_IN_REFUSED_ERROR_ID) return serverMessageFor(error) ?? enterpriseSsoFailedMessage;
-  return ENTERPRISE_ERROR_COPY.get(id) ?? enterpriseSsoFailedMessage;
-};
-
-/** A social sign-in that could not be started. */
+/** A social or SSO sign-in that could not be started. */
 export const federatedStartFailedMessage = "We couldn't start the sign-in. Try again.";
 
 /**
@@ -790,3 +781,14 @@ export const federatedStartErrorMessage = (error: unknown): string => {
   if (id === SIGN_IN_REFUSED_ERROR_ID) return serverMessageFor(error) ?? federatedStartFailedMessage;
   return federatedStartFailedMessage;
 };
+
+/** The message for an SSO start that core could not make. The server's text for a listed id says why. */
+export const ssoStartErrorMessage = (error: unknown): string =>
+  antiBotErrorMessageFrom(error) ?? serverMessageFor(error) ?? federatedStartFailedMessage;
+
+/** For an app that has only companies' own connections and no other way to sign in. */
+export const companyLoginAddressMessage = "Sign in at your company's sign-in address.";
+
+export const ssoLoginPageNotFoundMessage =
+  'This sign-in page was not found. Check the link, or ask your administrator for a new one.';
+export const ssoLoginPageFailedMessage = "We couldn't load this page. Try again.";

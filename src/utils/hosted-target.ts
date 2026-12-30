@@ -48,6 +48,13 @@ export const hostedLandingUrl = (appId: string, target: TargetVerdict, { href, s
   return `${signInPage}?appid=${encodeURIComponent(appId)}&redirectto=${encodeURIComponent(url.href)}`;
 };
 
+/**
+ * Where a login on a company's page ends: the server's own address under that page, which opens the app. Built new, so
+ * nothing of the page's query or fragment reaches the app.
+ */
+export const ssoOpenUrl = (appId: string, { href, signInPath }: HostedPlace): string =>
+  `${new URL(href).origin}${signInPath}/open?appid=${encodeURIComponent(appId)}`;
+
 /** The payload without a `redirect_url` that resolves to `origin`: the server takes only the app's registered addresses. */
 export const withoutOwnRedirect = <T extends { redirect_url?: string }>(payload: T, origin: string): T => {
   if (payload.redirect_url === undefined || parseUrl(payload.redirect_url, origin)?.origin !== origin) return payload;

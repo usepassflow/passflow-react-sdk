@@ -26,6 +26,8 @@ export type GateInput = {
   owesSecondFactor: boolean;
   /** The server may be asked for its shared session before a form shows: this page load has not asked yet, or is asking. */
   canAskServer?: boolean;
+  /** Nobody signed in since a sign-out in this tab, also on an earlier page: a request to the server asks for the credentials. */
+  hasSignedOutHere?: boolean;
 };
 
 /**
@@ -92,6 +94,25 @@ const bringsWork = (search: string): boolean => {
   return parentChallengeIdOf(search) !== undefined || ['challenge_id', 'invite_token', 'error'].some((name) => query.has(name));
 };
 
+/** `connection` with `iss` beside it, as the server writes them when it opens the app after a login there. Nothing here checks who wrote them. */
+export const hasConnectionAndIss = (query: URLSearchParams): boolean => Boolean(query.get('connection') && query.get('iss'));
+
+/** Whether the server is asked before the app shows this form. */
+const asksServerFirst = (form: 'signIn' | 'signUp', search: string, hasSignedOutHere: boolean, screens: ResolvedScreens) => {
+  if (bringsWork(search)) return false;
+  const query = new URLSearchParams(unescapeAmpersands(search));
+  if (!query.has('connection')) return isServerForm(form, screens);
+  // The session of the login at the server answers. The form would start SSO, and an app with a second factor would ask for
+  // a second code.
+  return hasConnectionAndIss(query) && !hasSignedOutHere && form === 'signIn' && screens.flows.signIn.kind === 'screen';
+};
+
+/** The sign-in form starts SSO from this address by itself. */
+export const bringsConnection = (search: string): boolean => {
+  const query = new URLSearchParams(unescapeAmpersands(search));
+  return Boolean(query.get('connection')) && !query.get('error');
+};
+
 /** The address, or a hash route in it, has what an emailed link or a sign-in request brings. */
 export const bringsLink = (search: string, hash: string): boolean => {
   const address = `${search}&${hash.replace(/^[^?&]*[?&]?/, '')}`;
@@ -113,7 +134,7 @@ export const decideGate = (input: GateInput): GateDecision => {
 
   const opened = (found: FlowMatch): GateDecision => {
     const form = found.screen === 'signup' ? 'signUp' : 'signIn';
-    const asksFirst = isForm && isServerForm(form, screens) && input.canAskServer && !bringsWork(search);
+    const asksFirst = isForm && input.canAskServer && asksServerFirst(form, search, input.hasSignedOutHere === true, screens);
     return asksFirst ? { hosted: form } : answerOf(found, hasInvitation, screens);
   };
 

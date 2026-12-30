@@ -22,6 +22,7 @@ import {
   passwordChangeRequiredReason,
   useUrlParams,
 } from '@/utils';
+import { withSignInWhenSsoOnly } from '../sso-only';
 import { Wrapper } from '../wrapper';
 
 import '@/styles/index.css';
@@ -110,6 +111,9 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
       navigate({ to: forgotPasswordSuccessPath, search: newParams });
     }
   };
+
+  // An app with SSO only has no such form.
+  if (!appSettings) return null;
 
   // if (!state)
   //   return (
@@ -228,4 +232,4 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
   );
 };
 
-export const ForgotPassword = withHydration(ForgotPasswordScreen);
+export const ForgotPassword = withHydration(withSignInWhenSsoOnly(ForgotPasswordScreen));

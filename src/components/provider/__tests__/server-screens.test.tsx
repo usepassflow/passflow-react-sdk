@@ -251,6 +251,13 @@ describe("the app's list wins", () => {
     expect((await sentTo()).map(parts)).toEqual([{ page: `${passflowUrl}/web`, query: openQuery }]);
   });
 
+  it('a hosted sign-in gets the refusal of an address that needs its company login, without the text of the address', async () => {
+    const refused = `${request}&error=error.company.login_required&message=Server+text&connection_id=conn-1`;
+    await open(`/signin${refused}`, { screens: allInApp, props: () => ({ screens: { signIn: 'redirect' } }) });
+    const query = { ...openQuery, error: 'error.company.login_required', connection_id: 'conn-1' };
+    expect((await sentTo()).map(parts)).toEqual([{ page: `${passflowUrl}/web`, query }]);
+  });
+
   it('a disabled sign-up has no link, and the others stay as the server has them', async () => {
     await open(`/signin${request}`, { screens: allInApp, props: () => ({ screens: { signUp: 'disabled' } }) });
     await form();

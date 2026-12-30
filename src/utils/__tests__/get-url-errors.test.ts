@@ -23,6 +23,11 @@ describe('getUrlErrors', () => {
     expect(result.message).toBe('Invalid username or password');
   });
 
+  it('should extract the connection a refused sign-in names', () => {
+    window.location.search = '?error=error.company.login_required&connection_id=conn-1';
+    expect(getUrlErrors().connectionId).toBe('conn-1');
+  });
+
   it('should return null when error and message are not present', () => {
     window.location.search = '?foo=bar';
 
