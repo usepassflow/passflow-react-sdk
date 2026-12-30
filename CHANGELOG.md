@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.73.1] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.73.0, and a server that sends `connection_id` with `error.auth.flow.connection.required`. With an older server the forms work as in 0.73.0.
+
+### Fixed
+
+- **When a sign-in request takes only one SSO connection, the forms offer it after a refused sign-up or another refused login.** The server's text shows with the button "Log in through your company". After a password that login opens at once. Before, the form showed only the text. This is also for a refused start of another SSO or social button, when the answer names the connection.
+
 ## [0.73.0] - 2026-12-30
 
 Needs `@passflow/core` 0.61.0, and for SSO Passflow server 0.206.0 or later. With an older server the forms show nothing about SSO.

@@ -464,8 +464,10 @@ const SignInFormScreen: FC<TSignIn> = ({
 
   const antiBot = useAntiBot(appSettings);
   // Every action clears the failed start, so its message is the latest.
-  const failedStart = providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
-  const shownError: AuthUiError | null = failedStart ?? company.startable(startError ?? (isError ? error : null));
+  const failedStart: AuthUiError | null = providerStart.error
+    ? { message: providerStart.error, scope: 'form', connectionId: providerStart.connectionId }
+    : null;
+  const shownError = company.startable(failedStart ?? startError ?? (isError ? error : null));
   useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
   const shown = ending === 'none' && emailCodeScreen === null && !isStartingFromAddress;
@@ -600,7 +602,7 @@ const SignInFormScreen: FC<TSignIn> = ({
     );
   }
 
-  const companyConnectionId = failedStart ? undefined : (company.offer?.connectionId ?? shownError?.connectionId);
+  const companyConnectionId = (failedStart ? undefined : company.offer?.connectionId) ?? shownError?.connectionId;
   // A required login opens with no button of its own: the button that was pressed shows the spinner.
   const isOpeningRequired =
     providerStart.pendingId !== undefined &&
