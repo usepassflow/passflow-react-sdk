@@ -1,6 +1,7 @@
 import { PassflowRecoveryCodesStepUpRequiredError, type TwoFactorCodeMethod, UpgradeCancelledError } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import {
+  finishElsewhereMessageFrom,
   twoFactorCodeExpiredNoResendMessage,
   twoFactorSetupSmsQuotaMessage,
   twoFactorWrongSentCodeMessage,
@@ -50,6 +51,8 @@ const messageFor = (e: unknown, canResend: boolean): string => {
   if (error.type === 'invalid_code') return twoFactorWrongSentCodeMessage;
   if (error.type === 'sms_quota') return twoFactorSetupSmsQuotaMessage;
   if (error.type === 'code_expired' && !canResend) return twoFactorCodeExpiredNoResendMessage;
+  // The user is signed in here: a text about a sign-in that can't be finished does not fit.
+  if (finishElsewhereMessageFrom(e) !== null) return (e as Error).message;
   return getUserFriendlyErrorMessage(error);
 };
 

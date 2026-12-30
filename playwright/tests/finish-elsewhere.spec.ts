@@ -11,7 +11,7 @@ import {
   submitCredentials,
 } from './email-verification.helpers';
 import { screen, signInToFactor } from './enrollment-contract.helpers';
-import { endpoint, failure, paths, runtime } from './enrollment-runtime.helpers';
+import { endpoint, failure, finish, paths, runtime, savedOverCopy, showCodes } from './enrollment-runtime.helpers';
 import { err, mockRoute } from './push-runtime.helpers';
 
 // The app is turned off, or the sign-in request belongs to another app: nothing the user types here can finish it.
@@ -75,5 +75,14 @@ for (const [id, status] of [
     await page.getByRole('textbox', { name: 'Verification code', exact: true }).fill('123456');
     await expect(screen(page, 'ended')).toContainText(text);
     await expect(page.getByRole('textbox')).toHaveCount(0);
+  });
+
+  test(`a first setup that is saved before ${id} still says that it is saved`, async ({ page }) => {
+    await runtime(page, 'direct');
+    await endpoint(page, paths.verify, [failure(id, status)]);
+    await signInToFactor(page);
+    await showCodes(page);
+    await finish(page);
+    await expect(screen(page, 'ended')).toContainText(savedOverCopy);
   });
 }

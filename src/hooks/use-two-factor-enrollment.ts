@@ -151,7 +151,8 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
     const failure = enrollmentFailureFrom(error);
     const invitationMessage = invitationErrorMessageFrom(error);
     const elsewhereMessage = finishElsewhereMessageFrom(error);
-    if (elsewhereMessage !== null) {
+    // With a held code the setup is saved, and that text comes first.
+    if (elsewhereMessage !== null && heldCode.current === null) {
       setScreen({ kind: 'ended', message: elsewhereMessage });
     } else if (failure === 'over') {
       endSignIn();
