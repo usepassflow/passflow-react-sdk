@@ -1,10 +1,14 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { padPauses, RATE } from './take.mjs';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { padPauses, RATE, writeFlac } from './take.mjs';
 import { budgetOf, creditsOf, main } from './voice.mjs';
+
+const temporary = mkdtempSync(path.join(tmpdir(), 'voice-'));
+const newFolder = () => mkdtempSync(path.join(temporary, 'folder-'));
+afterAll(() => rmSync(temporary, { recursive: true }));
 
 /** Tones between the given seconds, silence elsewhere. */
 const tones = (seconds: number, ...parts: [from: number, to: number][]) =>
@@ -35,6 +39,21 @@ describe('padPauses', () => {
     expect(padPauses(tones(4, [0, 1], [3, 4]), words, times).problems).toEqual([
       'the pause at "One. Two." is 2.00 s, over 1.8 s',
     ]);
+  });
+});
+
+describe('writeFlac', () => {
+  it('gives ffmpeg no key', () => {
+    const folder = newFolder();
+    // Stands in for ffmpeg and writes down its environment.
+    writeFileSync(path.join(folder, 'ffmpeg'), `#!/bin/sh\ncat > /dev/null\nenv > '${folder}/env'\n`);
+    chmodSync(path.join(folder, 'ffmpeg'), 0o755);
+    vi.stubEnv('PATH', `${folder}:${process.env.PATH}`);
+    vi.stubEnv('ELEVENLABS_API_KEY', 'made-up');
+    writeFlac(path.join(folder, 'sound.flac'), tones(1));
+    vi.unstubAllEnvs();
+    expect(readFileSync(path.join(folder, 'env'), 'utf8')).toContain(`PATH=${folder}`);
+    expect(readFileSync(path.join(folder, 'env'), 'utf8')).not.toContain('made-up');
   });
 });
 
@@ -89,7 +108,7 @@ describe('budgetOf', () => {
 });
 
 describe('usecases:voice', () => {
-  const usecases = mkdtempSync(path.join(tmpdir(), 'usecases-'));
+  const usecases = newFolder();
   const opening = { say: 'This is the app.', marked: '[friendly] This is the app.' };
   const step = { say: 'We sign in.', marked: '[calm] We sign in.' };
   const closing = { say: "We're signed in.", marked: "[warm] We're signed in." };
@@ -106,7 +125,7 @@ describe('usecases:voice', () => {
       asked.push(new URL(address).host);
       return new Response('', { status: 404 });
     };
-    const audio = path.join(mkdtempSync(path.join(tmpdir(), 'audio-')), 'audio');
+    const audio = path.join(newFolder(), 'audio');
     const code = await main(['demo', '--audio', audio, ...args], {
       env: {},
       fetch,
@@ -137,17 +156,21 @@ describe('usecases:voice', () => {
     expect(said.at(-1)).toBe('That is over --max-credits 100. Nothing was sent.');
   });
 
-  it('buys nothing with a limit when the used credits are not readable', async () => {
+  it('buys nothing with a limit when the used credits are not readable, and follows no redirect', async () => {
     const asked: string[] = [];
-    const fetch = async (address: string) => {
+    const redirects: unknown[] = [];
+    const fetch = async (address: string, init?: RequestInit) => {
       asked.push(new URL(address).pathname.replace(/.*\//, ''));
+      redirects.push(init?.redirect);
       return new Response('', { status: address.startsWith('https://github.com') ? 404 : 401 });
     };
-    const audio = path.join(mkdtempSync(path.join(tmpdir(), 'audio-')), 'audio');
+    const audio = path.join(newFolder(), 'audio');
     const options = { env: { ELEVENLABS_API_KEY: 'made-up' }, fetch, log: () => undefined, usecases };
     await expect(main(['demo', '--audio', audio, '--max-credits', '4500'], options)).rejects.toThrow(
       'The used credits are not readable, so --max-credits cannot be kept. Nothing was bought.',
     );
     expect(asked.slice(1)).toEqual(['subscription']);
+    // The key would go along to another address.
+    expect(redirects.slice(1)).toEqual(['error']);
   });
 });
