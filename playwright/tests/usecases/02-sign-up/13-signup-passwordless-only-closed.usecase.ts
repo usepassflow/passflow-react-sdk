@@ -39,7 +39,7 @@ usecase({
       run: async (page) => {
         await page.goto('/web/signup');
         await expect(page.getByRole('heading', { name: 'Registration not available', exact: true })).toBeVisible();
-        await expect(page.getByTestId('sign-up-closed')).toContainText('Passflow is not accepting new registrations.');
+        await expect(page.getByTestId('sign-up-closed')).toContainText('Acme Portal is not accepting new registrations.');
         await expect(page.getByRole('textbox')).toHaveCount(0);
         await expect(page.getByRole('button', { name: /^Sign Up/ })).toHaveCount(0);
       },

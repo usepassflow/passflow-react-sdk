@@ -37,7 +37,7 @@ usecase({
       (url) => url.pathname === '/oidc/end_session/info',
       (route) =>
         route.fulfill({
-          json: { csrf_token: 'sign-out-csrf', app_id: appId, app_name: 'Acme Notes', account: 'mailbox@example.com' },
+          json: { csrf_token: 'sign-out-csrf', app_id: appId, app_name: 'Acme Portal', account: 'mailbox@example.com' },
         }),
     );
     await page.route(
@@ -84,7 +84,7 @@ usecase({
           state: 'usecase-state',
         });
         await page.goto(`/web/signout?${query}`);
-        await expect(page.getByRole('heading', { name: 'Sign out of Acme Notes?' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Sign out of Acme Portal?' })).toBeVisible();
         await expect(page.getByText('Signed in as mailbox@example.com')).toBeVisible();
         expect(confirmations).toEqual([]);
       },

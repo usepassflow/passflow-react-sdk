@@ -5,6 +5,8 @@ import appSettings from './responses/app-settings-default.json';
 
 /** Where the demo runs. Only the recording of the use cases sets another address. */
 export const appOrigin = process.env.USECASE_ORIGIN || 'http://localhost:5173';
+/** The server of the demo app. The recording builds the demo with the same value. */
+export const apiOrigin = process.env.USECASE_API || 'http://localhost:5432';
 export const successUrl = `${appOrigin}/signed-in`;
 export const prompt = 'We sent a code to a***@example.com.';
 export const password = 'Str0ngPassword!724';

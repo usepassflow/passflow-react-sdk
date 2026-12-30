@@ -26,6 +26,14 @@ the folder and file names set that order.
 The servers use port 5173, so only one run at a time per machine. Hosted entries show the SDK at this commit; the hosted
 login ships it with its next SDK update.
 
+## Videos
+
+```sh
+pnpm usecases:video --no-voice       # films every flow into playwright/videos, in Docker or podman
+```
+
+The address bar in the videos is drawn: it shows the address of the real page without its secret values.
+
 ## Add a flow
 
 Copy the nearest entry to `playwright/tests/usecases/<nn>-<section>/<nn>-<id>.usecase.ts`, with the next free

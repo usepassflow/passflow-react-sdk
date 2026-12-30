@@ -76,8 +76,8 @@ export function usecase(entry: Usecase): void {
       else refused.push(response.status());
     });
     await blockOtherOrigins(page.context());
-    await entry.mocks(page, entry.config);
     const film = await (await video)?.startFilm(entry, page, info);
+    await entry.mocks(page, entry.config);
 
     for (const [index, step] of entry.steps.entries()) {
       await test.step(step.title, async (current) => {

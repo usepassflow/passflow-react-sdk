@@ -4,12 +4,21 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from '@playwright/test';
 import type { RunnableEntry } from '../entry';
+import type { Shown } from './address';
 import { cues, type Slot, toSrt, toVtt } from './narration';
 
 const run = promisify(execFile);
 
 /** The filmed screen, which the browser window fills. */
 export const SCREEN = { width: 1430, height: 1974 };
+/** The height of the browser's bars above the page, in CSS pixels. */
+export const BARS = 87;
+/** Where the address bar has its text, in pixels of the filmed screen. */
+const ADDRESS = { x: 312, y: 94, width: 934, height: 64 };
+/** Where the tab has its title. */
+const TAB = { x: 140, y: 16, width: 354, height: 56 };
+/** Where the browser shows the address of the link under the pointer. */
+const LINK = { x: 0, y: SCREEN.height - 48, width: SCREEN.width, height: 48 };
 export const VIDEOS = path.join(__dirname, '../../videos');
 
 /** A click, in seconds of the film and pixels of the filmed screen. */
@@ -20,6 +29,9 @@ export type Still = { at: number; x: number; y: number; width: number; height: n
 
 /** A part of the film, in seconds. */
 export type Span = { start: number; end: number };
+
+/** What the bars of the browser show from `at` on. */
+export type Address = Shown & { at: number };
 
 const FRAME = { width: 2560, height: 1440 };
 const POSTER = { width: 1280, height: 720 };
@@ -92,8 +104,20 @@ const posterCard = (entry: RunnableEntry, still: Still, shot: string) => {
 const ring = `<style>body { margin: 0 } div { width: ${RING}px; height: ${RING}px; box-sizing: border-box; border-radius: 50%;
   border: 8px solid #6d66ff; background: #6d66ff40 }</style><div></div>`;
 
-/** Draws the cards, the frame of each step and the ring as pictures in `work`. */
-async function drawPictures(entry: RunnableEntry, work: string): Promise<string[]> {
+/** The text of the address bar in the font and the colours of the browser. */
+const addressPicture = ({ host, rest }: Address) => `<style>body { margin: 0 }
+  div { box-sizing: border-box; width: ${ADDRESS.width}px; height: ${ADDRESS.height}px; padding-left: 4px; background: #edf2fa;
+    font: 28px/${ADDRESS.height}px system-ui; color: #474747; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  span { color: #1f1f1f }</style><div><span>${toHtml(host)}</span>${toHtml(rest)}</div>`;
+
+/** The title of the tab, in the same way. */
+const tabPicture = ({ tab }: Address) => `<style>body { margin: 0 }
+  div { box-sizing: border-box; width: ${TAB.width}px; height: ${TAB.height}px; padding-left: 4px; background: #fff;
+    font: 24px/${TAB.height}px system-ui; color: #1f1f1f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  </style><div>${toHtml(tab)}</div>`;
+
+/** Draws the cards and the frame of each step, the addresses and the ring as pictures in `work`. */
+async function drawPictures(entry: RunnableEntry, addresses: Address[], work: string): Promise<string[]> {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: FRAME });
   const pictures = [titleCard(entry), ...entry.steps.map((_, index) => stepPicture(entry, index)), endCard(entry)];
@@ -104,6 +128,12 @@ async function drawPictures(entry: RunnableEntry, work: string): Promise<string[
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: file, omitBackground: true });
     files.push(file);
+  }
+  for (const [index, address] of addresses.entries()) {
+    for (const [name, html] of Object.entries({ address: addressPicture(address), tab: tabPicture(address) })) {
+      await page.setContent(html);
+      await page.locator('div').screenshot({ path: path.join(work, `${name}-${index}.png`) });
+    }
   }
   await page.setContent(ring);
   await page.locator('div').screenshot({ path: path.join(work, 'ring.png'), omitBackground: true });
@@ -148,8 +178,8 @@ export type Film = {
   screen: string;
   /** Second of the film at which the video starts. */
   begin: number;
-  /** Where the address bar shows a token. The video holds the last picture before each. */
-  tokens: Span[];
+  /** Drawn over the address bar and the tab for the whole video, because an address can hold a secret. */
+  addresses: Address[];
   still?: Still;
   sound?: { file: string; lead: number };
   work: string;
@@ -166,40 +196,107 @@ export function joinSpans(spans: readonly Span[]): Span[] {
   return joined;
 }
 
-/** The last picture of the film before `second`. */
-async function pictureBefore(second: number, screen: string, output: string): Promise<string> {
+/** What the bars show in the video, in its seconds. The address of a page comes with its picture, not while the old one is held. */
+export function barsOf(addresses: readonly Address[], held: readonly Span[], begin: number, seconds: number): Address[] {
+  return addresses
+    .map((address) => {
+      const at = address.at - begin;
+      return { ...address, at: held.find(({ start, end }) => at > start - 0.3 && at < end)?.end ?? at };
+    })
+    .filter(({ at }, index, all) => at < seconds && (all[index + 1]?.at ?? Number.POSITIVE_INFINITY) > Math.max(at, 0))
+    .filter(({ host, rest }, index, all) => host !== all[index - 1]?.host || rest !== all[index - 1]?.rest);
+}
+
+/** The last picture of the film before `second`, or a part of it. */
+async function pictureBefore(
+  second: number,
+  screen: string,
+  output: string,
+  area = { x: 0, y: 0, ...SCREEN },
+): Promise<string> {
   const from = Math.max(0, second - 1);
   const part = [...FILTER_THREADS, ...THREADS, '-ss', from.toFixed(3), '-t', (second - from).toFixed(3), '-i', screen];
-  await run('ffmpeg', ['-y', '-v', 'error', ...part, '-vf', 'reverse', '-frames:v', '1', ...THREADS, output]);
+  await run('ffmpeg', [
+    '-y',
+    '-v',
+    'error',
+    ...part,
+    '-vf',
+    `reverse,crop=${area.width}:${area.height}:${area.x}:${area.y}`,
+    '-frames:v',
+    '1',
+    ...THREADS,
+    output,
+  ]);
   return output;
 }
 
+/**
+ * Where the page has one colour: white between two pages, grey while a new window opens. Only edges are not black in the
+ * filtered picture. The pointer may lie on the page, a few pixels.
+ */
+const EMPTY_PAGE = `crop=${SCREEN.width - 20}:${SCREEN.height - 2 * BARS - 20}:10:${2 * BARS + 10},format=gray,sobel,blackdetect=d=0.03:pic_th=0.9995:pix_th=0.02`;
+/** Where the address of a link is shown: below its text the bubble has one colour, #d3e3fd. */
+const LINK_SHOWN = `crop=60:5:20:${SCREEN.height - 8},format=gbrp,lutrgb=r='255*gt(abs(val-211),3)':g='255*gt(abs(val-227),3)':b='255*gt(abs(val-253),3)',blackdetect=d=0.03:pic_th=1:pix_th=0.05`;
+
+/** Where the film matches, in seconds of the video. */
+async function spansOf(filter: string, screen: string, begin: number, seconds: number): Promise<Span[]> {
+  const part = [...FILTER_THREADS, ...THREADS, '-ss', begin.toFixed(3), '-t', seconds.toFixed(3), '-i', screen];
+  const { stderr } = await run('ffmpeg', ['-nostats', ...part, '-vf', `fps=30,${filter}`, ...THREADS, '-f', 'null', '-']);
+  return [...stderr.matchAll(/black_start:([\d.]+) black_end:([\d.]+)/g)].map(([, start, end]) => ({
+    start: Number(start),
+    end: Number(end),
+  }));
+}
+
 /** Makes <id>.mp4, .srt, .vtt and .jpg. Returns the length of the video in seconds. */
-export async function render({ entry, slots, clicks, still, screen, begin, tokens, sound, work }: Film): Promise<number> {
+export async function render({ entry, slots, clicks, still, screen, begin, addresses, sound, work }: Film): Promise<number> {
   mkdirSync(VIDEOS, { recursive: true });
   const output = path.join(VIDEOS, entry.id);
   const seconds = slots.at(-1)?.end ?? 0;
-  const pictures = await drawPictures(entry, work);
-  // What ends before the video starts needs no held picture.
-  const landings = joinSpans(tokens).filter(({ end }) => end > begin);
+  // The video holds the last picture before an empty page until the next page is there.
+  const empty = joinSpans(await spansOf(EMPTY_PAGE, screen, begin, seconds));
+  const bars = barsOf(addresses, empty, begin, seconds);
+  const pictures = await drawPictures(entry, bars, work);
   const held: string[] = [];
-  for (const [index, { start }] of landings.entries()) {
-    held.push(await pictureBefore(start, screen, path.join(work, `held-${index}.png`)));
+  for (const [index, { start }] of empty.entries()) {
+    held.push(await pictureBefore(begin + start - 0.02, screen, path.join(work, `held-${index}.png`)));
   }
-  const holds = landings.map(({ start, end }, index) => {
-    const during = `gte(t,${(start - begin).toFixed(3)})*lt(t,${(end - begin).toFixed(3)})`;
-    return `[film${index}][${index + 1}:v]overlay=format=gbrp:enable='${during}'[film${index + 1}]`;
+  // The address of a link can hold a secret too. It fades in and out.
+  const links = joinSpans(
+    (await spansOf(LINK_SHOWN, screen, begin, seconds)).map(({ start, end }) => ({ start: start - 0.3, end: end + 0.3 })),
+  );
+  const covers: string[] = [];
+  for (const [index, { start }] of links.entries()) {
+    covers.push(await pictureBefore(begin + start, screen, path.join(work, `link-${index}.png`), LINK));
+  }
+  const patches = [
+    ...links.map(({ start, end }, index) => ({ file: covers[index] ?? '', start, end, x: LINK.x, y: LINK.y })),
+    ...empty.map(({ start, end }, index) => ({ file: held[index] ?? '', start, end, x: 0, y: 0 })),
+    ...bars.flatMap(({ at }, index) =>
+      Object.entries({ address: ADDRESS, tab: TAB }).map(([name, { x, y }]) => ({
+        file: path.join(work, `${name}-${index}.png`),
+        start: index === 0 ? 0 : at,
+        end: bars[index + 1]?.at ?? Number.POSITIVE_INFINITY,
+        x,
+        y,
+      })),
+    ),
+  ];
+  const patched = patches.map(({ start, end, x, y }, index) => {
+    const during = `gte(t,${(start - 0.01).toFixed(3)})*lt(t,${(Math.min(end, seconds + 1) - 0.01).toFixed(3)})`;
+    return `[film${index}][${index + 1}:v]overlay=${x}:${y}:format=gbrp:enable='${during}'[film${index + 1}]`;
   });
   const scale = WINDOW.height / SCREEN.height;
   const rings = clicks.map(({ at, x, y }, index) => {
     const left = Math.round(LEFT + x * scale - RING / 2);
     const top = Math.round(MARGIN + y * scale - RING / 2);
     return [
-      `[${held.length + index + 1}:v]format=rgba,fade=t=out:st=0:d=${RING_SECONDS}:alpha=1,setpts=PTS+${(at - begin).toFixed(3)}/TB[ring${index}]`,
+      `[${patches.length + index + 1}:v]format=rgba,fade=t=out:st=0:d=${RING_SECONDS}:alpha=1,setpts=PTS+${(at - begin).toFixed(3)}/TB[ring${index}]`,
       `[window${index}][ring${index}]overlay=${left}:${top}:eof_action=pass:format=gbrp[window${index + 1}]`,
     ].join(';');
   });
-  const first = held.length + clicks.length + 1;
+  const first = patches.length + clicks.length + 1;
   const titleEnd = Math.min(TITLE_SECONDS, slots[0]?.end ?? 0);
   const layers = pictures.map((_, index) => {
     const start = index === 1 ? titleEnd : (slots[index]?.start ?? 0);
@@ -209,8 +306,8 @@ export async function render({ entry, slots, clicks, still, screen, begin, token
   });
   const filters = [
     '[0:v]fps=30[film0]',
-    ...holds,
-    `[film${held.length}]scale=${WINDOW.width}:${WINDOW.height}:flags=lanczos,pad=${FRAME.width}:${FRAME.height}:${LEFT}:${MARGIN}:0x0f1117,tpad=stop=-1:stop_mode=clone[window0]`,
+    ...patched,
+    `[film${patches.length}]scale=${WINDOW.width}:${WINDOW.height}:flags=lanczos,pad=${FRAME.width}:${FRAME.height}:${LEFT}:${MARGIN}:0x0f1117,tpad=stop=-1:stop_mode=clone[window0]`,
     ...rings,
     `[window${clicks.length}]null[layer0]`,
     ...layers,
@@ -221,7 +318,7 @@ export async function render({ entry, slots, clicks, still, screen, begin, token
   const picture = (file: string) => ['-threads', '1', '-i', file];
   await run('ffmpeg', [
     ...['-y', '-v', 'error', ...FILTER_THREADS, ...THREADS, '-ss', begin.toFixed(3), '-i', screen],
-    ...held.flatMap(picture),
+    ...patches.flatMap(({ file }) => picture(file)),
     ...clicks.flatMap(() => [
       '-loop',
       '1',

@@ -5,54 +5,64 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import type { BrowserContext, Locator, Page, TestInfo } from '@playwright/test';
+import { preparePage } from '../../fixture';
 import type { RunnableEntry, Step } from '../entry';
+import { openSecondBrowser } from '../runner';
+import { shownAddress } from './address';
 import {
+  type Action,
   audioFiles,
+  BEFORE_CLICK,
   checkNarration,
   delayFrom,
+  type Move,
+  movesOf,
   readNarration,
   runnableFlows,
   type Slot,
   silentWords,
   timeline,
 } from './narration';
-import { type Click, FILTER_THREADS, render, SCREEN, type Span, type Still, THREADS } from './render';
+import { type Address, BARS, type Click, FILTER_THREADS, render, SCREEN, type Still, THREADS } from './render';
 
 const run = promisify(execFile);
 
 /** The page is drawn at two screen pixels per CSS pixel, below the bars of the browser. */
 const SCALE = 2;
 const PAGE = { width: 715, height: 900 };
-const BARS = SCREEN.height / SCALE - PAGE.height;
 
 const GLIDE = 0.4;
-/** From the start of a step to its first click: the glide, and the wait until the element can be clicked. */
-const BEFORE_CLICK = 0.7;
+/** How long after its word a click may fall. */
+const LATEST_CLICK = 0.15;
 const KEY_DELAY = 45;
 const CODE_KEY_DELAY = 120;
 /** Without a script, how long the result of a step stays when the step took longer than its caption. */
 const LOOK = 1.5;
 const LATEST_START = 1;
-/** How long before a landing its address may show, and how long after the clean address the old one may still show. */
-const BEFORE_LANDING = 0.15;
-const AFTER_LANDING = 0.4;
 /** Silence before the first word, under the title card. */
 const LEAD = 0.5;
 
-/** The film being made, its times in seconds of the film. The browser of one worker runs one use case at a time. */
+/** The film being made. The browser of one worker runs one use case at a time. */
 type Film = {
+  surface: string;
   started: number;
+  /** Second of the film at which the video starts. */
+  begin?: number;
   visible: boolean;
-  clickAt?: number;
+  /** Runs before the first action of a first step that the video shows. */
+  open?: () => Promise<void>;
+  /** What is left to do in the step. */
+  moves: Move[];
   clicks: Click[];
+  addresses: Address[];
   typed?: Still;
-  /** The last click or key. What it causes cannot show before it. */
-  acted: number;
-  /** When the address bar shows a token. A span without an end is still open. */
-  tokens: { page: Page; start: number; end?: number }[];
 };
 let film: Film | undefined;
 let pointer = { x: 1100, y: 1600 };
+/** The open pages, the one in front last. */
+let pages: Page[] = [];
+/** What the step of a rehearsal does. */
+let rehearsed: Action[] | undefined;
 
 const now = () => (Date.now() - (film?.started ?? 0)) / 1000;
 const until = async (seconds: number) => {
@@ -72,55 +82,34 @@ const movePointer = async (to: typeof pointer) => {
   pointer = to;
 };
 
-const TOKEN_NAMES = ['access_token', 'id_token', 'refresh_token'];
-const showsToken = (address: string) => new RegExp(`[#?&](${TOKEN_NAMES.join('|')})=`).test(address);
+/** Notes what the address bar shows from now on. */
+function noteAddress(): void {
+  const front = pages.at(-1);
+  // A new window is empty until its page comes.
+  if (film && front && front.url() !== 'about:blank') {
+    film.addresses.push({ at: now(), ...shownAddress(front.url(), film.surface) });
+  }
+}
 
-/** Notes from when until when the address bar of the page shows a token. */
+function toFront(page: Page): void {
+  pages = [...pages.filter((other) => other !== page), page];
+  noteAddress();
+}
+
 function watchPage(page: Page): void {
-  let asked: { address: string; at: number } | undefined;
-  const open = () => film?.tokens.find((span) => span.page === page && span.end === undefined);
-  const close = () => {
-    const span = open();
-    if (span) span.end = now() + AFTER_LANDING;
-  };
-  const landed = (address: string) => {
-    if (!showsToken(address)) close();
-    else if (film && !open()) {
-      // The request comes before the address bar changes, the news of the navigation may come after it.
-      const from = asked?.address === address.replace(/#.*/, '') ? asked.at : now() - BEFORE_LANDING;
-      film.tokens.push({ page, start: Math.max(from - BEFORE_LANDING, film.acted) });
-    }
-    asked = undefined;
-  };
-  page.on('request', (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
-      asked = { address: request.url().replace(/#.*/, ''), at: now() };
-    }
-  });
   page.on('framenavigated', (frame) => {
-    if (frame === page.mainFrame()) landed(frame.url());
+    if (frame === page.mainFrame()) noteAddress();
   });
-  page.on('close', close);
-  landed(page.url());
+  page.on('close', () => {
+    pages = pages.filter((other) => other !== page);
+    noteAddress();
+  });
+  toFront(page);
 }
 
 function watchContext(context: BrowserContext): void {
   context.pages().forEach(watchPage);
   context.on('page', watchPage);
-}
-
-/** Takes the tokens out of the address of every page, and waits until no address bar shows one. */
-async function cleanAddresses(): Promise<void> {
-  const landings = film?.tokens.filter(({ end }) => end === undefined) ?? [];
-  for (const { page } of landings) {
-    await page.evaluate((names) => {
-      const address = new URL(location.href);
-      for (const name of names) address.searchParams.delete(name);
-      if (names.some((name) => new URLSearchParams(address.hash.slice(1)).has(name))) address.hash = '';
-      history.replaceState(history.state, '', address.href.replace(/#$/, ''));
-    }, TOKEN_NAMES);
-  }
-  await until(Math.max(0, ...(film?.tokens.map(({ end = 0 }) => end) ?? [])));
 }
 
 /** Space around the content, wide enough for the edge and the shadow of a card. */
@@ -148,23 +137,31 @@ async function stillOf(page: Page): Promise<Still> {
 }
 
 /** Types into a field and remembers the filled screen for the poster. A code can send itself on its last digit. */
-async function typeInto(field: Locator, text: string, type: Locator['pressSequentially'], delay: number): Promise<void> {
+async function typeInto(
+  field: Locator,
+  text: string,
+  type: Locator['pressSequentially'],
+  delay: number,
+  isCode = false,
+): Promise<void> {
   await type.call(field, text.slice(0, -1), { delay });
   await sleep(delay);
   const almost = film && (await stillOf(field.page()));
-  if (film) film.acted = now();
   await type.call(field, text.slice(-1));
-  await sleep(150);
-  if (film) film.typed = delay === KEY_DELAY && (await field.isVisible()) ? await stillOf(field.page()) : almost;
+  await sleep(100);
+  if (film) film.typed = !isCode && (await field.isVisible()) ? await stillOf(field.page()) : almost;
 }
 
 /** Moves the pointer to the element. On a wide one it stops at the right, so it covers no text. */
 async function pointAt(
   locator: Locator,
   click: Locator['click'],
+  { at }: Move,
   options: Parameters<Locator['click']>[0] = {},
   right = 0.93,
 ): Promise<void> {
+  const second = at === undefined ? 0 : (film?.begin ?? 0) + at;
+  await until(second - BEFORE_CLICK);
   await locator.page().bringToFront();
   // A trial waits until the element can be clicked and scrolls it into view.
   await click.call(locator, { ...options, trial: true });
@@ -177,19 +174,22 @@ async function pointAt(
     x: Math.round(SCALE * inside(box.x + place.x, PAGE.width)),
     y: Math.round(SCALE * (BARS + inside(box.y + place.y, PAGE.height))),
   });
-  if (film.clickAt !== undefined) await until(film.clickAt);
-  film.clickAt = undefined;
-  film.acted = now();
-  film.clicks.push({ at: film.acted, ...pointer });
+  await until(second);
+  const late = now() - second;
+  if (at !== undefined && late > LATEST_CLICK) {
+    throw new Error(`The click on ${locator} came ${late.toFixed(2)} s after its word; move the word`);
+  }
+  film.clicks.push({ at: now(), ...pointer });
 }
 
-let patched = false;
+let watched = false;
 
 /** Watches the pages of a second browser too: a use case opens it in the same Chromium. */
 function watchBrowser(page: Page): void {
   watchContext(page.context());
   const browser = page.context().browser();
-  if (patched || !browser) return;
+  if (watched || !browser) return;
+  watched = true;
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
     const context = await newContext(options);
@@ -198,24 +198,41 @@ function watchBrowser(page: Page): void {
   };
 }
 
+/** What the film wants of the next action, or undefined when nobody sees it. */
+async function nextMove(action: Action): Promise<Move | undefined> {
+  rehearsed?.push(action);
+  await film?.open?.();
+  return film?.visible ? (film.moves.shift() ?? action) : undefined;
+}
+
+let patched = false;
+
 /** While the window is in the picture, the actions of every locator are those of a person with a mouse and a keyboard. */
 function showActions(page: Page): void {
   if (patched) return;
   patched = true;
   const actions: Locator = Object.getPrototypeOf(page.locator('body'));
   const { click, fill, pressSequentially, selectOption } = actions;
-  const clickInto = async (field: Locator) => {
+  const front: Page = Object.getPrototypeOf(page);
+  const { bringToFront } = front;
+  front.bringToFront = async function (this: Page) {
+    await bringToFront.call(this);
+    toFront(this);
+  };
+  const clickInto = async (field: Locator, move: Move) => {
     // Left of the button that some fields have at their right end.
-    await pointAt(field, click, {}, 0.85);
+    await pointAt(field, click, move, {}, 0.85);
     await click.call(field);
-    await sleep(150);
+    await sleep(100);
   };
   actions.click = async function (this: Locator, options) {
-    if (film?.visible) await pointAt(this, click, options);
+    const move = await nextMove({});
+    if (move) await pointAt(this, click, move, options);
     return click.call(this, options);
   };
   actions.fill = async function (this: Locator, value, options) {
-    if (!film?.visible) {
+    const move = await nextMove({ keys: value.length, delay: KEY_DELAY });
+    if (!move) {
       await fill.call(this, value, options);
       if (film && value !== '') {
         await sleep(100);
@@ -223,19 +240,37 @@ function showActions(page: Page): void {
       }
       return;
     }
-    await clickInto(this);
+    await clickInto(this, move);
     if (value === '' || (await this.inputValue()) !== '') await fill.call(this, '', options);
-    if (value !== '') await typeInto(this, value, pressSequentially, KEY_DELAY);
+    if (value !== '') await typeInto(this, value, pressSequentially, move.delay ?? KEY_DELAY);
   };
   actions.pressSequentially = async function (this: Locator, text, options) {
-    if (!film?.visible) return pressSequentially.call(this, text, options);
-    await clickInto(this);
-    await typeInto(this, text, pressSequentially, CODE_KEY_DELAY);
+    const move = await nextMove({ keys: text.length, delay: CODE_KEY_DELAY });
+    if (!move) return pressSequentially.call(this, text, options);
+    await clickInto(this, move);
+    await typeInto(this, text, pressSequentially, move.delay ?? CODE_KEY_DELAY, true);
   };
   actions.selectOption = async function (this: Locator, ...args) {
-    if (film?.visible) await pointAt(this, click);
+    const move = await nextMove({});
+    if (move) await pointAt(this, click, move);
     return selectOption.apply(this, args);
   } as Locator['selectOption'];
+}
+
+/** Runs the use case once in another window, before the film, to know what each step does. */
+async function rehearse(entry: RunnableEntry, page: Page): Promise<Action[][]> {
+  const stage = await openSecondBrowser(page);
+  await preparePage(stage);
+  await entry.mocks(stage, entry.config);
+  const steps: Action[][] = [];
+  for (const step of entry.steps) {
+    rehearsed = [];
+    steps.push(rehearsed);
+    await step.run(stage);
+  }
+  rehearsed = undefined;
+  await stage.context().close();
+  return steps;
 }
 
 /** Films the screen. Resolves when the first picture is taken, with the time of it. */
@@ -279,7 +314,7 @@ async function startCamera(file: string) {
   };
 }
 
-/** Starts the film of one use case. The runner gives it each step, then calls `finish`. */
+/** Starts the film of one use case, before its mocks. The runner gives it each step, then calls `finish`. */
 export async function startFilm(entry: RunnableEntry, page: Page, info: TestInfo) {
   const titles = entry.steps.map((step) => step.title);
   // `info.file` is the runner's, which registers every test.
@@ -288,7 +323,7 @@ export async function startFilm(entry: RunnableEntry, page: Page, info: TestInfo
   if (problems.length > 0) throw new Error(`${entry.id}: the script is wrong:\n${problems.join('\n')}`);
   const lines = script
     ? [script.opening, ...titles.map((title) => script.steps[title] ?? { say: '' }), script.closing]
-    : [{ say: entry.description }, ...titles.map((say) => ({ say })), { say: '' }];
+    : [{ say: '' }, ...titles.map((say) => ({ say })), { say: '' }];
   const audio =
     script && process.env.USECASE_VIDEO === 'voice' ? audioFiles(script, process.env.USECASE_AUDIO ?? '') : undefined;
   const words = audio
@@ -305,6 +340,12 @@ export async function startFilm(entry: RunnableEntry, page: Page, info: TestInfo
   if (size.width !== PAGE.width || size.height !== PAGE.height || size.scale !== SCALE) {
     throw new Error(`${entry.id}: the page is ${size.width}x${size.height} at ${size.scale}x, not 715x900 at 2x`);
   }
+  showActions(page);
+  const isNamed = slots.some(({ namedAt }) => namedAt.length > 0);
+  const moves = (isNamed ? await rehearse(entry, page) : []).map((actions, index) => {
+    const { start, namedAt } = slotAt(index + 1);
+    return movesOf(`${entry.id}: step "${titles[index]}"`, actions, start, namedAt);
+  });
   const work = mkdtempSync(path.join(tmpdir(), 'usecase-video-'));
   const screen = path.join(work, 'screen.mkv');
   await movePointer({ x: 1100, y: 1600 });
@@ -313,26 +354,37 @@ export async function startFilm(entry: RunnableEntry, page: Page, info: TestInfo
   /** The screen at the end of each step. */
   const ends: Still[] = [];
   let endsSignedIn = false;
-  film = { started: camera.start, visible: false, clicks, acted: 0, tokens: [] };
+  film = { surface: entry.surface, started: camera.start, visible: false, moves: [], clicks, addresses: [] };
+  pages = [];
   watchBrowser(page);
-  showActions(page);
-  /** Second of the film at which the video starts. */
-  let begin = 0;
 
   return {
-    /** Runs step `index` in its time and holds its result. The first step is over before the video starts. */
+    /**
+     * Runs step `index` in its time and holds its result. The first step is over before the video starts, unless it acts
+     * on the page and is no prerequisite: then the video starts before its first action.
+     */
     step: async (index: number, act: () => ReturnType<Step['run']>): Promise<void> => {
-      if (!film) throw new Error('No film');
-      const { start, clickAt } = slotAt(index + 1);
+      const made = film;
+      if (!made) throw new Error('No film');
+      const { start } = slotAt(index + 1);
       if (index > 0) {
-        await until(begin + (clickAt === undefined ? start : Math.max(start, clickAt - BEFORE_CLICK)));
-        film.visible = true;
-        film.clickAt = clickAt === undefined ? undefined : begin + clickAt;
+        await until((made.begin ?? 0) + start);
+        made.visible = true;
+      } else if (!titles[0]?.startsWith('Prerequisite')) {
+        made.open = async () => {
+          made.open = undefined;
+          await page.bringToFront();
+          made.begin = now();
+          await until(made.begin + start);
+          made.visible = true;
+        };
       }
+      made.moves = moves[index] ?? [];
       const shown = (await act()) ?? page;
-      await cleanAddresses();
+      made.open = undefined;
       await shown.bringToFront();
-      if (index === 0) begin = now();
+      made.begin ??= now();
+      const { begin } = made;
       const late = now() - begin - slotAt(index + 1).end;
       if (!script) {
         // No voice to follow and no line to make longer, so the captions wait for the step.
@@ -353,7 +405,7 @@ export async function startFilm(entry: RunnableEntry, page: Page, info: TestInfo
     finish: async (): Promise<void> => {
       // Many flows end on the same signed-in page, which says nothing about the flow.
       const still = film?.typed ?? (endsSignedIn ? ends.at(-2) : undefined) ?? ends.at(-1);
-      const tokens: Span[] = (film?.tokens ?? []).map(({ start, end = now() }) => ({ start, end }));
+      const { begin = 0, addresses = [] } = film ?? {};
       film = undefined;
       const filmed = (Date.now() - camera.start) / 1000;
       const frames = await camera.stop();
@@ -365,7 +417,7 @@ export async function startFilm(entry: RunnableEntry, page: Page, info: TestInfo
         still,
         screen,
         begin,
-        tokens,
+        addresses,
         sound: audio && { file: audio.sound, lead: LEAD },
         work,
       });

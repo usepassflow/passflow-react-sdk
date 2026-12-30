@@ -42,7 +42,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout "$USECASE_KEY" -out "$
 USECASE_SPKI=$(openssl x509 -in "$USECASE_CERT" -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64)
 export USECASE_SPKI
 
-export NODE_ENV=development
+export NODE_ENV=development USECASE_API=https://demo.passflow.cloud
 pnpm exec vite build --config playwright/demo.vite.config.ts --mode development --logLevel warn
 
 screen=0

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from '../fixture';
-import { appOrigin, tokens } from './email-verification.helpers';
+import { apiOrigin, appOrigin, tokens } from './email-verification.helpers';
 import { corsHeaders, installEnrollmentBoundary, onState } from './enrollment-contract.helpers';
 import { signedTokens } from './hosted-landing.helpers';
 import { fillCredentials, setupPasswordless } from './passwordless-approval.helpers';
@@ -8,7 +8,7 @@ import { mockRoute } from './push-runtime.helpers';
 import appSettings from './responses/app-settings-default.json';
 
 export { appOrigin, tokens };
-export const api = 'http://localhost:5432';
+export const api = apiOrigin;
 export const gateAppId = 'test_app_id';
 /** Where the provider keeps the page a signed-out user asked for. */
 export const askedPageKey = 'passflow_return_to';
