@@ -1,3 +1,4 @@
+import type { TwoFactorVerifyResponseV2 } from '@passflow/core';
 import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen, type LoginScreenAction, type LoginScreenState } from '@/components/ui';
 import type { UseTwoFactorChallengeReturn } from '@/hooks';
@@ -31,8 +32,8 @@ import '@/styles/index.css';
 export type TwoFactorPushFormProps = {
   /** What `useTwoFactorChallenge` returned; its current challenge is the push request being waited on. */
   challenge: Pick<UseTwoFactorChallengeReturn, 'challenge' | 'resend' | 'isResending'>;
-  /** The other browser approved and the sign-in is finished. */
-  onSuccess?: () => void;
+  /** The other browser approved and the sign-in is finished. `answer` is what the server answered it with. */
+  onSuccess?: (answer: TwoFactorVerifyResponseV2) => void;
   /** Opens the other methods. Absent shows no link. */
   onUseAnotherWay?: () => void;
   /**
@@ -67,7 +68,7 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
   accountHint,
 }) => {
   const appChrome = useLoginChrome();
-  const { state, retry } = usePushWait(challenge, () => onSuccess?.());
+  const { state, retry } = usePushWait(challenge, (answer) => onSuccess?.(answer));
   const [resendFailed, setResendFailed] = useState(false);
   // A resend that ended the sign-in, for the challenge it was asked for: a new challenge starts clean.
   const [resendEnd, setResendEnd] = useState<{ challengeId?: string; type: TwoFactorEndedType; message: string }>();

@@ -53,7 +53,10 @@ describe('sign-in responses', () => {
       if (body.challenge_id !== 'c1' || body.method !== 'push_webpush' || 'response' in body) throw new Error('Invalid claim');
       return { access_token: 'access' };
     };
-    expect(await verifyPushChallenge(core({ verifyV2: verifier }), 'c1')).toEqual({ kind: 'signed-in' });
+    expect(await verifyPushChallenge(core({ verifyV2: verifier }), 'c1')).toEqual({
+      kind: 'signed-in',
+      answer: { access_token: 'access' },
+    });
   });
   it.each([
     [409, 'error.2fa.push.pending', 'failed'],

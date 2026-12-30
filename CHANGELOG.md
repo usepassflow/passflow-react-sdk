@@ -2,6 +2,15 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.73.3] - 2026-12-31
+
+Needs the same `@passflow/core` as 0.73.2.
+
+### Fixed
+
+- **A login for another app no longer stops at "You're signed in" when it starts with an emailed link and needs a second factor.** After the second factor the page now goes back to the app that asked for the login, by redirect or form post. Before, it ended on this page or on the app's own default address, and the other app never got its answer. This is for every second factor: a code from an authenticator app, an email or a text, a passkey, a push approval and a recovery code.
+- **`onSuccess` of the second-factor forms, and the callback of `usePushWait`, get the server's answer.**
+
 ## [0.73.1] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.73.0, and a server that sends `connection_id` with `error.auth.flow.connection.required`. With an older server the forms work as in 0.73.0.

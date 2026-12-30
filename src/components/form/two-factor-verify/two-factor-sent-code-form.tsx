@@ -1,3 +1,4 @@
+import type { TwoFactorVerifyResponseV2 } from '@passflow/core';
 import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen, type LoginTwoFactorCodeAlert } from '@/components/ui';
 import type { UseTwoFactorChallengeReturn } from '@/hooks';
@@ -27,7 +28,8 @@ export type TwoFactorSentCodeFormProps = {
     UseTwoFactorChallengeReturn,
     'challenge' | 'verify' | 'resend' | 'isLoading' | 'isResending' | 'errorDetails' | 'clearError'
   >;
-  onSuccess?: () => void;
+  /** The sign-in is finished. `answer` is what the server answered it with. */
+  onSuccess?: (answer: TwoFactorVerifyResponseV2) => void;
   /** Opens the other methods. Absent shows no link. */
   onUseAnotherWay?: () => void;
   /**
@@ -121,7 +123,7 @@ export const TwoFactorSentCodeForm: FC<TwoFactorSentCodeFormProps> = ({
 
   const submit = async (value: string) => {
     const result = await verify(value, trustDevice);
-    if (result) onSuccess?.();
+    if (result) onSuccess?.(result);
     // A key typed over a full code would send it again, so a refused code leaves the boxes.
     else setCode('');
   };

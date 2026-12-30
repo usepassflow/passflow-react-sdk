@@ -1,3 +1,4 @@
+import type { TwoFactorVerifyResponseV2 } from '@passflow/core';
 import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen, type LoginTwoFactorCodeAlert } from '@/components/ui';
 import type { UseTwoFactorChallengeReturn } from '@/hooks';
@@ -23,7 +24,8 @@ import '@/styles/index.css';
 export type TwoFactorPasskeyFormProps = {
   /** What `useTwoFactorChallenge` returned; its current challenge is the one the passkey answers. */
   challenge: Pick<UseTwoFactorChallengeReturn, 'verifyPasskey' | 'passkeyPhase' | 'cancelled' | 'errorDetails'>;
-  onSuccess?: () => void;
+  /** The sign-in is finished. `answer` is what the server answered it with. */
+  onSuccess?: (answer: TwoFactorVerifyResponseV2) => void;
   /** Opens the other methods. Absent shows no link. */
   onUseAnotherWay?: () => void;
   /**
@@ -76,7 +78,7 @@ export const TwoFactorPasskeyForm: FC<TwoFactorPasskeyFormProps> = ({
 
   const handleAction = async () => {
     const result = await verifyPasskey(trustDevice ? { trustDevice: true } : undefined);
-    if (result) onSuccess?.();
+    if (result) onSuccess?.(result);
   };
 
   const alert = ((): LoginTwoFactorCodeAlert | undefined => {
