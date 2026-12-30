@@ -40,6 +40,7 @@
     "test:ui": "playwright test --config=playwright/playwright.ui.config.ts --ui",
     "usecases": "USECASES_ONLY=1 playwright test --config=playwright/playwright.config.ts --project=usecases --ui",
     "usecases:run": "USECASES_ONLY=1 playwright test --config=playwright/playwright.config.ts --project=usecases",
+    "usecases:video": "sh playwright/usecases/video/record.sh",
     "usecases:docs": "node playwright/usecases/check-docs-links.mjs",
     "test:unit": "vitest run && vitest run --config vitest.react18.config.ts",
     "test:unit:react18": "vitest run --config vitest.react18.config.ts",

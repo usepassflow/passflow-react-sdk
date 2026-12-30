@@ -26,11 +26,11 @@ let decisions: { csrf?: string; body: unknown }[] = [];
 
 usecase({
   id: 'hosted-consent',
-  title: 'Consent to a third-party app',
+  title: "Consent to a client's access",
   surface: 'hosted',
   family: 'hosted',
   description:
-    "After the sign-in, another company's app asks for access to the account. The page lists the claims each permission gives the app. The user turns off what they do not want to share and chooses Allow, and the browser returns to the app.",
+    'After the sign-in, a client asks for access to the account. The page lists the claims each permission gives the client. The user turns off what they do not want to share and chooses Allow, and the browser returns to the client.',
   docs: 'https://docs.usepassflow.com/guides/oauth/consent#what-the-user-sees',
   config: {
     app: { oidc_settings: { first_party: false }, redirect_urls: [callback] },
@@ -83,7 +83,7 @@ usecase({
   },
   steps: [
     {
-      title: 'See what the app asks for',
+      title: 'See what the client asks for',
       run: async (page) => {
         await page.goto(`/web/consent?consent_challenge_id=${consentId}`);
         await expect(page.getByRole('heading', { name: 'Allow Ledger Sync to access your account?' })).toBeVisible();
@@ -104,7 +104,7 @@ usecase({
       },
     },
     {
-      title: 'Allow and return to the app',
+      title: 'Allow and return to the client',
       run: async (page) => {
         await page.getByRole('button', { name: 'Allow', exact: true }).click();
         await expectAtOtherApp(page, returned);

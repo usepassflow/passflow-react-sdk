@@ -3,6 +3,9 @@ import { expect, test } from '../fixture';
 import { appOrigin } from '../tests/email-verification.helpers';
 import { assertEntry, pickServed, SERVED_AS_WRITTEN, SERVED_BASE, type Usecase } from './entry';
 
+/** Films each step when USECASE_VIDEO is set (video/record.sh). Any other run loads none of it. */
+const video = process.env.USECASE_VIDEO ? import('./video/recorder') : undefined;
+
 const pad = (n: number) => String(n).padStart(2, '0');
 const slug = (text: string) =>
   text
@@ -74,9 +77,11 @@ export function usecase(entry: Usecase): void {
     });
     await blockOtherOrigins(page.context());
     await entry.mocks(page, entry.config);
+    const film = await (await video)?.startFilm(entry, page, info);
 
     for (const [index, step] of entry.steps.entries()) {
       await test.step(step.title, async (current) => {
+        if (film) return film.step(index, () => step.run(page));
         const shown: Page = (await step.run(page)) ?? page;
         await current.attach(`${pad(index + 1)}-${slug(step.title)}.png`, {
           // Ends running transitions first: a button that was just enabled would otherwise look disabled.
@@ -85,6 +90,8 @@ export function usecase(entry: Usecase): void {
         });
       });
     }
+
+    await film?.finish();
 
     const bodies = (await Promise.all(served)).filter(
       (body): body is Record<string, unknown> => typeof body === 'object' && body !== null,

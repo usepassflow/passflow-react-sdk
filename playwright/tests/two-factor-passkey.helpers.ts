@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
+import { appOrigin } from './email-verification.helpers';
 
-export const publicKeyOptions = { challenge: 'AQID', rpId: 'localhost', userVerification: 'preferred' };
+export const publicKeyOptions = { challenge: 'AQID', rpId: new URL(appOrigin).hostname, userVerification: 'preferred' };
 
 export async function stubPasskey(page: Page, cancel = false) {
   await page.addInitScript((cancelled) => {
