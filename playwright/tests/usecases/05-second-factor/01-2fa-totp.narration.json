@@ -1,26 +1,26 @@
 {
   "opening": {
     "say": "In this video we sign in to an app that requires two-factor authentication.",
-    "marked": "[enthusiastic, warm] In this video we sign in to an app that requires TWO-FACTOR authentication!"
+    "marked": "[friendly, warm] In this video we sign in to an app that requires TWO-FACTOR authentication!"
   },
   "steps": {
     "Open the sign-in form": {
       "say": "This is the sign-in page of our app. Our user already has an authenticator app set up, so they need two things to sign in, a password and a code.",
-      "marked": "[friendly] This is the sign-in page of our app. Our user already has an authenticator app set up, so they need TWO things to sign in, a password and a CODE."
+      "marked": "[calm, friendly] This is the sign-in page of our app. [curious, engaged] Our user already has an authenticator app set up, so they need TWO things to sign in, a password and a CODE."
     },
     "Sign in with email and password": {
-      "say": "We enter the email and the password, and then we click Sign In. The password is correct, but we're not signed in yet, because Passflow asks us for the code.",
-      "marked": "[engaged] We enter the email and the password, and then we click SIGN IN. [curious, engaged] The password is CORRECT, but we're not signed in YET, because Passflow asks us for the code.",
+      "say": "We enter the email address and the password of our user, and then we click Sign In. The password is correct, but we're not signed in yet, because Passflow asks us for the code.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [curious, engaged] The password is CORRECT, but we're not signed in YET, because Passflow asks us for the code.",
       "at": "click"
     },
     "Type the authenticator code and finish the sign-in": {
       "say": "The code comes from the authenticator app on the user's phone, so a person who only knows the password can't sign in. We type the six digits, and the sign-in finishes on the last one.",
-      "marked": "[confident, energetic] The code comes from the authenticator app on the user's PHONE, so a person who only knows the password CAN'T sign in. [excited] We type the SIX digits, and the sign-in finishes on the LAST one!",
+      "marked": "[confident, energetic] The code comes from the authenticator app on the user's phone, so a person who only knows the password CAN'T sign in. [calm, clear] We type the six digits, and the sign-in finishes on the last one.",
       "at": "type"
     }
   },
   "closing": {
     "say": "And we're signed in, with a password and a code from the authenticator app.",
-    "marked": "[enthusiastic, warm] And we're SIGNED IN, with a password and a code from the authenticator app!"
+    "marked": "[warm] And we're SIGNED IN, with a password and a code from the authenticator app!"
   }
 }

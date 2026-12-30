@@ -14,34 +14,33 @@ import {
   VOICE,
   wordsOf,
 } from './narration.ts';
-import { judgeTake, RATE, readSound, writeFlac } from './take.mjs';
+import { judgeTake, readSound, writeFlac } from './take.mjs';
 
 /* Makes the audio of narration scripts with ElevenLabs, on a machine with the API key and ffmpeg. */
 
-const USAGE = 'pnpm usecases:voice <id>... [--dry-run] [--max-credits <n>] [--audio <dir>]';
+const USAGE = 'pnpm usecases:voice <id>... (--max-credits <n> | --dry-run) [--audio <dir>]';
 const SERVICE = 'https://api.elevenlabs.io/v1';
-/** The takes of a script. */
-const NUMBERS = [1, 2, 3, 4];
+/** The takes of a script. The later ones are bought only when none of the first passes. */
+const FIRST = [1, 2];
+const LATER = [3, 4];
 const HEARING = { model_id: 'scribe_v2', language_code: 'en', timestamps_granularity: 'word', tag_audio_events: 'true' };
 /**
- * A character of text costs one credit. No price in credits is published for speech recognition, so this one follows from
- * the prices in dollars, 0.08 for 1000 characters and 0.20 for an hour: https://elevenlabs.io/pricing/api
- * The web app takes about `dearestMinute`.
+ * The most this voice costs in credits. It is a shared one: 2.26 for each character were measured. The speech check cost less
+ * than the rate of the web app, which is here.
  */
-const CREDITS = { character: 1, minute: 42, dearestMinute: 330 };
-const CHARACTERS_PER_MINUTE = 800;
+const CREDITS = { character: 2.3, minute: 330 };
+/** With the directions and pause tags. The slowest take that was measured has 1107. */
+const CHARACTERS_PER_MINUTE = 1100;
 const USECASES = path.join(import.meta.dirname, '../../tests/usecases');
 /** Ignored by git, like the takes in it. */
 const FOLDER = path.join(import.meta.dirname, '../../audio');
 
-/** The credits of `takes` takes of a script: the text, and the speech recognition of each take. */
-export function creditsOf(text, takes) {
-  const minutes = text.length / CHARACTERS_PER_MINUTE;
-  return { text: text.length * CREDITS.character * takes, checks: Math.ceil(minutes * CREDITS.minute * takes) };
-}
+/** The credits of one take of a text: the voice and the speech check. */
+export const creditsOf = (text) =>
+  Math.ceil(text.length * CREDITS.character + (text.length / CHARACTERS_PER_MINUTE) * CREDITS.minute);
 
 function readOptions(args) {
-  const options = { ids: [], dryRun: false, limit: Number.POSITIVE_INFINITY, folder: FOLDER };
+  const options = { ids: [], dryRun: false, limit: undefined, folder: FOLDER };
   const rest = [...args];
   while (rest.length > 0) {
     const arg = rest.shift();
@@ -84,37 +83,23 @@ const usedCredits = (service) =>
   );
 
 /**
- * Keeps the purchases of a run under `limit`, given the credits used before it. The next take may cost as much as the
- * dearest so far. The account may show a take late, so one that it does not show in full counts at the highest price.
+ * Keeps the purchases of a run under `limit`, given the credits used before it. A take counts at its price or at what the
+ * account shows, whichever is higher: the account shows a take late.
  */
 export function budgetOf(service, limit, before, log) {
-  let last = before;
   let used = 0;
-  let dearest = 0;
   let takes = 0;
-  let open = true;
   return {
-    mayBuy() {
-      if (open && used + dearest > limit) {
-        open = false;
-        log(`Stopped for --max-credits ${limit}: ${used} credits used, ${takes} takes bought`);
-      }
-      return open;
+    mayBuy(price) {
+      if (used + price <= limit) return true;
+      const shown = Number.isFinite(used) ? `${used} credits counted` : 'the used credits are not readable any more';
+      log(`Stopped for --max-credits ${limit}: ${takes} takes bought, ${shown}, the next may cost ${price}`);
+      return false;
     },
-    async count(characters, minutes) {
-      if (limit === Number.POSITIVE_INFINITY) return;
+    async count(price) {
       takes++;
-      const highest = characters * CREDITS.character + Math.ceil(minutes * CREDITS.dearestMinute);
       const reading = await usedCredits(service);
-      // The speech check costs something too, so the characters alone are not the whole take.
-      const cost = reading - last > characters * CREDITS.character ? reading - last : highest;
-      dearest = Math.max(dearest, cost);
-      used = Math.max(used + cost, (reading ?? before) - before);
-      last = reading ?? last;
-      if (reading === undefined) {
-        open = false;
-        log(`Stopped, the used credits are not readable any more: about ${used} credits used, ${takes} takes bought`);
-      }
+      used = reading === undefined ? Number.POSITIVE_INFINITY : Math.max(used + price, reading - before);
     },
   };
 }
@@ -149,13 +134,12 @@ async function voiceScript({ id, script, takesFolder }, { service, budget, folde
   mkdirSync(takesFolder, { recursive: true });
   const text = spokenText(script);
   let best;
-  for (const number of NUMBERS) {
+  for (const number of [...FIRST, ...LATER]) {
     const isBought = existsSync(path.join(takesFolder, `take-${number}.json`));
-    if (!isBought && !budget.mayBuy()) continue;
+    if (!isBought && ((best && LATER.includes(number)) || !budget.mayBuy(creditsOf(text)))) break;
     const { sound: file, heard } = await buyTake(service, text, takesFolder, number);
-    const sound = readSound(file);
-    if (!isBought) await budget.count(text.length, sound.samples.length / RATE / 60);
-    const take = judgeTake(sound, words, heard);
+    if (!isBought) await budget.count(creditsOf(text));
+    const take = judgeTake(readSound(file), words, heard);
     const pitch = take.pitch ? `${take.pitch.hertz} Hz, change ${take.pitch.change.toFixed(2)}` : '';
     log(`${id}: take ${number}: ${take.problems.length === 0 ? `passed, ${pitch}` : take.problems.join('; ')}`);
     if (take.problems.length === 0 && !(best?.pitch.change >= take.pitch.change)) best = { ...take, number };
@@ -197,14 +181,19 @@ export async function main(args, { env = process.env, fetch = globalThis.fetch, 
     .filter(({ script }) => !hasAudio(script, folder))
     .map((one) => ({ ...one, takesFolder: path.join(folder, 'takes', audioKey(one.script)) }));
   let total = 0;
+  let most = 0;
   for (const { id, script, takesFolder } of wanted) {
-    const takes = NUMBERS.filter((number) => !existsSync(path.join(takesFolder, `take-${number}.json`))).length;
-    const { text, checks } = creditsOf(spokenText(script), takes);
-    total += text + checks;
-    log(`${id}: ${takes} takes, ${text} credits for the text and about ${checks} for the speech checks`);
+    const missing = (numbers) => numbers.filter((number) => !existsSync(path.join(takesFolder, `take-${number}.json`))).length;
+    const price = creditsOf(spokenText(script));
+    total += missing(FIRST) * price;
+    most += missing([...FIRST, ...LATER]) * price;
+    log(`${id}: ${missing(FIRST)} takes, up to ${price} credits each, and ${missing(LATER)} more when none passes`);
   }
-  log(`${wanted.length} of ${scripts.length} scripts have no audio: about ${total} credits`);
+  log(
+    `${wanted.length} of ${scripts.length} scripts have no audio: up to ${total} credits, or ${most} when no first take passes`,
+  );
   if (dryRun || wanted.length === 0) return 0;
+  if (limit === undefined) throw new Error(USAGE);
   if (total > limit) {
     log(`That is over --max-credits ${limit}. Nothing was sent.`);
     return 1;
@@ -214,7 +203,7 @@ export async function main(args, { env = process.env, fetch = globalThis.fetch, 
   if (!/^[!-~]+$/.test(key ?? '')) throw new Error('ELEVENLABS_API_KEY is not set, or is no key');
   const service = serviceOf(key, fetch);
   const before = await usedCredits(service);
-  if (before === undefined && limit !== Number.POSITIVE_INFINITY) {
+  if (before === undefined) {
     throw new Error('The used credits are not readable, so --max-credits cannot be kept. Nothing was bought.');
   }
   const budget = budgetOf(service, limit, before, log);
@@ -225,7 +214,7 @@ export async function main(args, { env = process.env, fetch = globalThis.fetch, 
     }
   } finally {
     const after = await usedCredits(service);
-    log(`Credits used: ${before === undefined || after === undefined ? 'not readable' : after - before}`);
+    log(`Credits used, as the account shows them now: ${after === undefined ? 'not readable' : after - before}`);
   }
   return failed > 0 ? 1 : 0;
 }

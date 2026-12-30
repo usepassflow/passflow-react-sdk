@@ -39,55 +39,65 @@ describe('padPauses', () => {
 });
 
 describe('budgetOf', () => {
-  const MINUTES = 0.75;
+  const PRICE = creditsOf('a'.repeat(858));
+  /** What such a take did cost: the voice and the speech check. */
+  const COST = 1941 + 14;
 
-  /** Buys takes of 858 characters until the budget refuses one or four are bought. The account shows `readings`. */
-  const buy = async (readings: (number | undefined)[], limit = 4500) => {
+  /** Buys takes until the budget refuses one or four are bought. The account shows each take `late` readings later. */
+  const buy = async (limit: number, late: number, cost = COST) => {
     const said: string[] = [];
-    const service = async () => ({ character_count: readings.shift() });
-    const budget = budgetOf(service, limit, 1000, (text: string) => said.push(text));
     let takes = 0;
-    while (takes < 4 && budget.mayBuy()) {
+    const service = async () => ({ character_count: 1000 + Math.max(takes - late, 0) * cost });
+    const budget = budgetOf(service, limit, 1000, (text: string) => said.push(text));
+    while (takes < 4 && budget.mayBuy(PRICE)) {
       takes++;
-      await budget.count(858, MINUTES);
+      await budget.count(PRICE);
     }
-    return { takes, said };
+    return { takes, spent: takes * cost, said };
   };
 
-  it('buys four takes when the speech check is cheap', async () => {
-    expect(await buy([1890, 2780, 3670, 4560])).toEqual({ takes: 4, said: [] });
-  });
+  it.each([0, 1, 2, Number.POSITIVE_INFINITY])(
+    'keeps the limit when the account shows a take %s readings late',
+    async (late) => {
+      expect(await buy(2000, late)).toMatchObject({ takes: 0, spent: 0 });
+      expect(await buy(4500, late)).toEqual({
+        takes: 2,
+        spent: 3910,
+        said: ['Stopped for --max-credits 4500: 2 takes bought, 4462 credits counted, the next may cost 2231'],
+      });
+    },
+  );
 
-  it('refuses the take that could pass the limit', async () => {
-    expect(await buy([2106, 3212, 4318, 5424])).toEqual({ takes: 4, said: [] });
-    expect(await buy([2106, 3212, 4318], 4400)).toEqual({
-      takes: 3,
-      said: ['Stopped for --max-credits 4400: 3318 credits used, 3 takes bought'],
-    });
-  });
-
-  it('counts a take at the highest price while the account does not show it in full', async () => {
-    const stopped = ['Stopped for --max-credits 3000: 2212 credits used, 2 takes bought'];
-    expect(await buy([1000, 1000], 3000)).toEqual({ takes: 2, said: stopped });
-    expect(await buy([1858, 2716], 3000)).toEqual({ takes: 2, said: stopped });
+  it('counts what the account shows when that is more', async () => {
+    expect(await buy(9000, 0, 4000)).toMatchObject({ takes: 2, spent: 8000 });
   });
 
   it('stops when the used credits are not readable any more', async () => {
-    expect(await buy([1890, undefined])).toEqual({
-      takes: 2,
-      said: ['Stopped, the used credits are not readable any more: about 1996 credits used, 2 takes bought'],
-    });
+    const said: string[] = [];
+    const budget = budgetOf(
+      async () => ({}),
+      12000,
+      1000,
+      (text: string) => said.push(text),
+    );
+    await budget.count(PRICE);
+    expect(budget.mayBuy(PRICE)).toBe(false);
+    expect(said).toEqual([
+      'Stopped for --max-credits 12000: 1 takes bought, the used credits are not readable any more, the next may cost 2231',
+    ]);
   });
 });
 
 describe('usecases:voice', () => {
   const usecases = mkdtempSync(path.join(tmpdir(), 'usecases-'));
-  const line = { say: 'We sign in.', marked: '[calm] We sign in.' };
+  const opening = { say: 'This is the app.', marked: '[friendly] This is the app.' };
+  const step = { say: 'We sign in.', marked: '[calm] We sign in.' };
+  const closing = { say: "We're signed in.", marked: "[warm] We're signed in." };
   mkdirSync(path.join(usecases, '01-sign-in'));
   writeFileSync(path.join(usecases, '01-sign-in/01-demo.usecase.ts'), '');
   writeFileSync(
     path.join(usecases, '01-sign-in/01-demo.narration.json'),
-    JSON.stringify({ opening: line, steps: { 'Sign in': line }, closing: line }),
+    JSON.stringify({ opening, steps: { 'Sign in': step }, closing }),
   );
   const run = async (...args: string[]) => {
     const asked: string[] = [];
@@ -106,18 +116,18 @@ describe('usecases:voice', () => {
     return { code, asked, said };
   };
 
-  it('counts the text and the speech checks of all takes', () => {
-    expect(creditsOf('a'.repeat(800), 4)).toEqual({ text: 3200, checks: 168 });
-  });
-
   it('prints the credits and asks the service for nothing in a dry run', async () => {
     const { code, asked, said } = await run('--dry-run');
     expect(code).toBe(0);
     expect(asked).toEqual(['github.com']);
     expect(said).toEqual([
-      'demo: 4 takes, 344 credits for the text and about 19 for the speech checks',
-      '1 of 1 scripts have no audio: about 363 credits',
+      'demo: 2 takes, up to 260 credits each, and 2 more when none passes',
+      '1 of 1 scripts have no audio: up to 520 credits, or 1040 when no first take passes',
     ]);
+  });
+
+  it('needs a limit to buy', async () => {
+    await expect(run()).rejects.toThrow('(--max-credits <n> | --dry-run)');
   });
 
   it('stops before the first request when the estimate is over the limit', async () => {

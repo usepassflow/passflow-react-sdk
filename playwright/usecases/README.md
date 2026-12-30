@@ -65,17 +65,20 @@ cases film the SDK's demo pages, which mount the flows as the hosted login does;
    the tone. `at` is one word of `say` or a list: its words name, in order, the step's clicks on buttons and links, or its
    typed fields when it clicks none, and each happens on its word.
 
-2. Run `pnpm test:unit`. It checks every script.
+2. Run `pnpm test:unit`. It checks every script. Two of its checks are of the text:
+   - 27 to 31 % of the words have a calm direction (calm, clear, thoughtful, relaxed or serious).
+   - A line that types before its named click has enough words before it: 7 for one field, 13 for an email and a password.
 3. Make the audio, on a machine with ffmpeg and the ElevenLabs key:
 
    ```sh
    pnpm usecases:voice <id> --dry-run             # the credits, no request to ElevenLabs
-   pnpm usecases:voice <id> --max-credits 4500    # buys no take that could pass the limit
+   pnpm usecases:voice <id> --max-credits 5000    # buys no take that could pass the limit
    ```
 
-   It buys four takes, or fewer when `--max-credits` stops it, checks the words, pauses, pitch and loudness of each, and stores the liveliest good one in
-   `playwright/audio` as `<hash>.flac` and `<hash>.json`. The hash is of the marked text and the voice, so a changed text needs
-   new audio. The takes stay in `playwright/audio/takes`, and a second run does not buy them again.
+   The voice costs about 2.26 credits a character. The command buys two takes, and up to two more only when neither passes. It
+   checks the words, pauses, pitch and loudness of each, and stores the liveliest good one in `playwright/audio` as
+   `<hash>.flac` and `<hash>.json`. The hash is of the marked text and the voice, so a changed text needs new audio. The takes
+   stay in `playwright/audio/takes`, and a second run does not buy them again.
 
 4. Listen to it, and film it with `pnpm usecases:video <id> --audio playwright/audio`.
 5. Upload both files: `gh release upload narration-audio playwright/audio/<hash>.flac playwright/audio/<hash>.json`.

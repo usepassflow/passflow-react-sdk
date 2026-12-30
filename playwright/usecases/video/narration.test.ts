@@ -131,7 +131,30 @@ describe('compareWords', () => {
 
 describe('checkNarration', () => {
   it('accepts a good script', () => {
-    expect(checkNarration(script(line('We click SHA-256.', '[calm, warm] We CLICK SHA-256!')), ['Sign in'])).toEqual([]);
+    const step = line('We click SHA-256 now.', '[calm, warm] We CLICK SHA-256 now!');
+    expect(checkNarration(script(step), ['Sign in'])).toEqual([]);
+  });
+
+  it('refuses a voice that is too lively or too calm', () => {
+    const problem = (percent: string) => [`${percent} % of the words have a calm direction, and the voice needs 27 to 31 %`];
+    expect(checkNarration(script(line('We click it.', '[calm] We click it.')))).toEqual(problem('23.1'));
+    const long = line('We click it. Now we wait.', '[calm] We click it. [relaxed, clear] Now we wait.');
+    expect(checkNarration(script(long))).toEqual(problem('37.5'));
+  });
+
+  it.each([
+    [
+      'We enter the email and the password, and then we click Sign In.',
+      '"click" comes after 10 words, and the typing before it needs 13',
+    ],
+    ['We type the code and click Verify.', '"click" comes after 5 words, and the typing before it needs 7'],
+  ])('refuses %s, which is too short for the typing', (say, problem) => {
+    expect(checkNarration(script({ ...line(say), at: 'click' }))).toEqual([`step "Sign in": ${problem}`]);
+  });
+
+  it('asks for no words when nothing is typed before the click', () => {
+    expect(checkNarration(script({ ...line('We click it now.', '[calm] We click it now.'), at: 'click' }))).toEqual([]);
+    expect(checkNarration(script({ ...line('We type it now.', '[calm] We type it now.'), at: 'type' }))).toEqual([]);
   });
 
   it.each([

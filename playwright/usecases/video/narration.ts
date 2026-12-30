@@ -220,6 +220,46 @@ function checkMarked({ say, marked }: Line): string[] {
   return problems;
 }
 
+/** The share of the words that a calm direction reads. With less the voice shouts, with more it is flat. */
+const CALM = { least: 0.27, most: 0.31 };
+const CALM_DIRECTION = /\b(calm|clear|thoughtful|relaxed|serious)\b/i;
+
+function checkCalm(script: Narration): string[] {
+  let calm = 0;
+  let all = 0;
+  for (const [, moods = '', text = ''] of linesOf(script).flatMap(({ marked }) => [
+    ...marked.matchAll(/\[([^\]]*)\]([^[]*)/g),
+  ])) {
+    const count = wordsOf(text).length;
+    all += count;
+    if (CALM_DIRECTION.test(moods)) calm += count;
+  }
+  const share = calm / all;
+  if (share >= CALM.least && share <= CALM.most) return [];
+  return [`${(100 * share).toFixed(1)} % of the words have a calm direction, and the voice needs 27 to 31 %`];
+}
+
+const WORDS_PER_SECOND_SPOKEN = 4.1;
+/** An email address or a password at the fastest typing. */
+const FIELD_KEYS = 19;
+
+/**
+ * Whether the words before the first named click leave time for the typing. Only the line can tell what is typed: "enter",
+ * "type" or "fill", and the fields it names after that.
+ */
+function checkTyping({ say, at }: Line): string[] {
+  const [place = -1] = placesOf({ say, at });
+  const words = wordsOf(say).slice(0, Math.max(place, 0)).map(bare);
+  const verb = words.findIndex((word) => /^(enter|type|fill)$/.test(word));
+  if (verb < 0) return [];
+  const named = words.slice(verb).filter((word) => /^(email|username|name|phone|password|code|digits)$/.test(word)).length;
+  const field = FIELD_SECONDS + FIELD_KEYS * (KEY_SECONDS + SHORTEST_DELAY / 1000);
+  const seconds = BEFORE_CLICK + Math.max(named, 1) * field - EARLIEST_START;
+  const needed = Math.ceil(seconds * WORDS_PER_SECOND_SPOKEN);
+  if (place >= needed) return [];
+  return [`"${wordsOf(say)[place]}" comes after ${place} words, and the typing before it needs ${needed}`];
+}
+
 /** Every problem of a script, against the step titles of its use case. */
 export function checkNarration(script: Narration, stepTitles: readonly string[] = Object.keys(script.steps ?? {})): string[] {
   const titles = Object.keys(script.steps ?? {});
@@ -243,9 +283,11 @@ export function checkNarration(script: Narration, stepTitles: readonly string[] 
       const word = [line.at ?? []].flat()[index];
       if (place < 0) problems.push(`${name}: "at" names "${word}", which is not a word of "say" in this order`);
     }
+    problems.push(...checkTyping(line).map((problem) => `${name}: ${problem}`));
     for (const [pattern, what] of FORBIDDEN) if (pattern.test(line.say)) problems.push(`${name}: "say" has ${what}`);
   }
-  return problems;
+  // The share means nothing while a line is wrong.
+  return problems.length > 0 ? problems : checkCalm(script);
 }
 
 /** The name of a script's stored audio: a hash of what the voice reads and how. */
