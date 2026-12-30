@@ -1,42 +1,196 @@
+// @vitest-environment node
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { movesOf } from './narration';
+import {
+  audioKey,
+  checkNarration,
+  compareWords,
+  cues,
+  downloadAudio,
+  hasAudio,
+  missingAudio,
+  movesOf,
+  type Narration,
+  spokenText,
+  VOICE,
+} from './narration';
+
+const line = (say: string, marked = `[friendly] ${say}`) => ({ say, marked });
+const script = (step = line('Then we click Sign In.')): Narration => ({
+  opening: line('In this video we sign in.'),
+  steps: { 'Sign in': step },
+  closing: line("And we're signed in."),
+});
+const heard = (text: string) => text.split(' ').map((word, index) => ({ text: word, start: index, end: index + 0.5 }));
+const words = (text: string) => text.split(' ');
 
 const typed = (keys: number) => ({ keys, delay: 45 });
 
 describe('movesOf', () => {
   it('keeps the usual typing speed when there is time', () => {
-    expect(movesOf('2fa: step "Sign in"', [typed(19), typed(18), {}], 10, [18])).toEqual([
-      { delay: 45 },
-      { delay: 45 },
-      { at: 18 },
-    ]);
+    expect(movesOf('2fa: step "Sign in"', [typed(19), typed(18), {}], 10, [18])).toEqual({
+      early: 0,
+      moves: [{ delay: 45 }, { delay: 45 }, { at: 18 }],
+    });
   });
 
   it('types faster when the word comes early', () => {
-    const [email, password, button] = movesOf('2fa: step "Sign in"', [typed(19), typed(18), {}], 10, [14]);
+    const { early, moves } = movesOf('2fa: step "Sign in"', [typed(19), typed(18), {}], 10, [14]);
+    const [email, password, button] = moves;
+    expect(early).toBe(0);
     expect(email?.delay).toBeGreaterThanOrEqual(20);
     expect(email?.delay).toBeLessThan(45);
     expect(password?.delay).toBe(email?.delay);
     expect(button?.at).toBe(14);
   });
 
+  it('starts before the line by the time that is missing, up to half a second', () => {
+    const needed = movesOf('Sign in', [typed(19), typed(18), {}], 10, [13.251]);
+    expect(needed.early).toBeCloseTo(0.3, 5);
+    expect(needed.moves[0]?.delay).toBeCloseTo(20, 5);
+    expect(needed.moves[2]?.at).toBe(13.251);
+    expect(() => movesOf('Sign in', [typed(19), typed(18), {}], 10, [12.951])).toThrow(
+      'needs 3.6 s and has 3.5 s; move its word',
+    );
+  });
+
   it('names the step and the seconds when the typing does not fit', () => {
     expect(() => movesOf('2fa: step "Sign in"', [typed(19), typed(18), {}], 10, [12])).toThrow(
-      /^2fa: step "Sign in": the typing before click 1 needs 3\.6 s and has 2\.0 s/,
+      /^2fa: step "Sign in": the typing before click 1 needs 3\.6 s and has 2\.5 s/,
     );
   });
 
   it('gives each word its click, in order, and holds no other', () => {
-    expect(movesOf('Choose', [{}, typed(6), {}, {}], 0, [4, 9]).map(({ at }) => at)).toEqual([4, undefined, 9, undefined]);
+    expect(movesOf('Choose', [{}, typed(6), {}, {}], 0, [4, 9]).moves.map(({ at }) => at)).toEqual([
+      4,
+      undefined,
+      9,
+      undefined,
+    ]);
   });
 
   it('names the typed fields of a step without a click', () => {
-    expect(movesOf('Type the code', [{ keys: 6, delay: 120 }], 20, [28])).toEqual([{ at: 28, delay: 120 }]);
+    expect(movesOf('Type the code', [{ keys: 6, delay: 120 }], 20, [28]).moves).toEqual([{ at: 28, delay: 120 }]);
   });
 
   it('refuses more words than clicks', () => {
     expect(() => movesOf('2fa: step "Sign in"', [typed(19), {}], 10, [18, 20])).toThrow(
       '"at" names 2 clicks and the step has 1',
     );
+  });
+});
+
+describe('spokenText', () => {
+  it('has a pause after each sentence and line, and spells the letters the voice would lose', () => {
+    const text = spokenText(script(line('Use the SDK. It is an SPA.', '[calm] Use the SDK... now! [excited] It is an SPA.')));
+    expect(text.split(VOICE.pauseTag)).toEqual([
+      '[friendly] In this video we sign in.',
+      '[calm] Use the ess-dee-kay... now!',
+      '[excited] It is an S. P. A.',
+      "[friendly] And we're signed in.",
+    ]);
+  });
+});
+
+describe('audioKey', () => {
+  it('changes with the marked text only', () => {
+    const key = audioKey(script());
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(audioKey(script({ ...line('Then we click Sign In.'), at: 'click' }))).toBe(key);
+    expect(audioKey(script(line('Then we click Sign In.', '[friendly] Then we CLICK Sign In.')))).not.toBe(key);
+  });
+
+  it.each(['id', 'model', 'format', 'pauseTag'] as const)('changes with the %s of the voice', (name) => {
+    const [key, before] = [audioKey(script()), VOICE[name]];
+    VOICE[name] = 'other';
+    expect(audioKey(script())).not.toBe(key);
+    VOICE[name] = before;
+  });
+});
+
+describe('compareWords', () => {
+  it('times each word and joins what is heard in parts', () => {
+    const { differences, times } = compareWords(words('Two-factor sign-in at example.com, with six digits.'), [
+      ...heard('two factor sign in at example dot com with 6 digits'),
+    ]);
+    expect(differences).toEqual([]);
+    expect(times.map(({ start }) => start)).toEqual([0, 2, 4, 5, 8, 9, 10]);
+  });
+
+  it('names what was not said, what was added and every sound', () => {
+    const laugh = { text: '(laughs)', start: 9, end: 9.5, type: 'audio_event' };
+    expect(compareWords(words('We click Sign In.'), [...heard('We just Sign In'), laugh]).differences).toEqual([
+      'a sound at 9.0 s: (laughs)',
+      '"click" was not said',
+      '"just" at 1.0 s is not in the script',
+    ]);
+  });
+});
+
+describe('checkNarration', () => {
+  it('accepts a good script', () => {
+    expect(checkNarration(script(line('We click SHA-256.', '[calm, warm] We CLICK SHA-256!')), ['Sign in'])).toEqual([]);
+  });
+
+  it.each([
+    ['We click.', 'We click.', '"marked" does not start with a direction'],
+    ['We click.', '[happy] We click.', '"[happy]" makes the voice laugh'],
+    ['We click it.', '[calm] We click [excited] it.', '"[excited]" is not at the start of a sentence'],
+    ['We click.', '[calm] We press.', 'the words of "marked" are not those of "say"'],
+    ['See ABC-123.', '[calm] See ABC-123.', '"say" has a ticket id'],
+    ['Pay $5.', '[calm] Pay $5.', '"say" has a price'],
+    ['Write to a@b.io.', '[calm] Write to a@b.io.', '"say" has an email address outside example.com'],
+  ])('refuses %s with %s', (say, marked, problem) => {
+    expect(checkNarration(script({ say, marked }), ['Sign in'])).toEqual([`step "Sign in": ${problem}`]);
+  });
+
+  it('refuses other steps than those of the use case', () => {
+    expect(checkNarration(script(), ['Open', 'Sign in'])).toEqual([
+      'its steps are not those of the use case, in order: "Open", "Sign in"',
+    ]);
+  });
+});
+
+describe('the store', () => {
+  const folder = () => mkdtempSync(path.join(tmpdir(), 'audio-'));
+
+  it('gives both files of a script', async () => {
+    const [asked, to] = [[] as string[], folder()];
+    await downloadAudio([script()], to, async (address) => {
+      asked.push(String(address));
+      return new Response('sound');
+    });
+    const store = 'https://github.com/usepassflow/passflow-react-sdk/releases/download/narration-audio';
+    expect(asked).toEqual([`${store}/${audioKey(script())}.flac`, `${store}/${audioKey(script())}.json`]);
+    expect(hasAudio(script(), to)).toBe(true);
+  });
+
+  it('leaves out what the store does not have, and stops at any other answer', async () => {
+    const to = folder();
+    await downloadAudio([script()], to, async () => new Response('', { status: 404 }));
+    expect(hasAudio(script(), to)).toBe(false);
+    await expect(downloadAudio([script()], to, async () => new Response('', { status: 503 }))).rejects.toThrow('answered 503');
+  });
+
+  it('names each flow without a script', () => {
+    expect(missingAudio([{ id: 'signin', file: '/none/01-signin.usecase.ts' }], folder())).toEqual(['signin: no script']);
+  });
+});
+
+describe('cues', () => {
+  it('keeps a caption until the next line when the step after it starts before its line', () => {
+    const slot = (word: string, start: number, end: number, at = start) => ({
+      say: word,
+      words: [{ word, start: at, end: at + 1 }],
+      start,
+      end,
+      namedAt: [],
+    });
+    expect(cues([slot('One.', 0, 2.7), slot('Two.', 2.7, 6, 3)])).toEqual([
+      { start: 0, end: 3, text: 'One.' },
+      { start: 3, end: 6, text: 'Two.' },
+    ]);
   });
 });

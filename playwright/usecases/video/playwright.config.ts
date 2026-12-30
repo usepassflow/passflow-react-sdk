@@ -1,16 +1,10 @@
 import { defineConfig } from '@playwright/test';
-import { missingAudio, runnableFlows } from './narration';
+import { runnableFlows } from './narration';
 
 /* The recording run of the use cases. record.sh starts it in a container, once for each surface. */
-const { USECASE_ID, USECASE_SURFACE, USECASE_ORIGIN, USECASE_AUDIO, USECASE_VIDEO, USECASE_SPKI, WORKERS } = process.env;
+const { USECASE_ID, USECASE_SURFACE, USECASE_ORIGIN, USECASE_SPKI, WORKERS } = process.env;
 
 const flows = runnableFlows().filter(({ id }) => !USECASE_ID || id === USECASE_ID);
-const missing = USECASE_VIDEO === 'voice' ? missingAudio(flows, USECASE_AUDIO) : [];
-if (missing.length > 0) {
-  console.error(`Nothing was recorded. Use --no-voice, or add what is missing:\n${missing.join('\n')}`);
-  // record.sh stops at this code.
-  process.exit(2);
-}
 
 /* Each worker has a screen of its own, which record.sh opened. The browser, the pointer and the camera all use it. */
 process.env.DISPLAY = `:${90 + Number(process.env.TEST_PARALLEL_INDEX ?? 0)}`;

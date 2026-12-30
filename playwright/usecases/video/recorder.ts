@@ -344,7 +344,10 @@ export async function startFilm(entry: RunnableEntry, page: Page, info: TestInfo
   const isNamed = slots.some(({ namedAt }) => namedAt.length > 0);
   const moves = (isNamed ? await rehearse(entry, page) : []).map((actions, index) => {
     const { start, namedAt } = slotAt(index + 1);
-    return movesOf(`${entry.id}: step "${titles[index]}"`, actions, start, namedAt);
+    const { early, moves: own } = movesOf(`${entry.id}: step "${titles[index]}"`, actions, start, namedAt);
+    slotAt(index).end -= early;
+    slotAt(index + 1).start -= early;
+    return own;
   });
   const work = mkdtempSync(path.join(tmpdir(), 'usecase-video-'));
   const screen = path.join(work, 'screen.mkv');

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /** `say` is the approved line and the caption. `marked` is the same words with [directions] for the voice. */
@@ -26,8 +26,19 @@ export type Cue = { start: number; end: number; text: string };
 
 export type Flow = { id: string; file: string };
 
-/** Part of the audio key, so a change of the voice asks for new audio. */
-export const VOICE = { shortestPause: 1 };
+/** How the voice is made. Part of the audio key, so any change of it asks for new audio. */
+export const VOICE = {
+  id: 'BHr135B5EUBtaWheVj8S',
+  model: 'eleven_v4',
+  format: 'mp3_44100_192',
+  settings: { stability: 0.35, similarity_boost: 0.75 },
+  pauseTag: '\n\n[long pause]\n\n',
+  /** The pause after a sentence, in seconds. It is where the sound is under `quiet` dB. Silence is added under `silent` dB. */
+  pause: { shortest: 1, longest: 1.8, quiet: -45, silent: -60 },
+};
+
+/** Where the audio is kept: the files of a release, which anyone can read. */
+const STORE = 'https://github.com/usepassflow/passflow-react-sdk/releases/download/narration-audio';
 
 const WORDS_PER_SECOND = 2.5;
 const SHORTEST_LINE = 3;
@@ -37,13 +48,13 @@ const CUE_LINE = 44;
 const FORBIDDEN: [pattern: RegExp, what: string][] = [
   [/[\w.+-]+@(?!example\.com\b)[\w-]+(\.[\w-]+)+/i, 'an email address outside example.com'],
   [/\beyJ[\w-]+|\b(sk|pk)_(live|test)_/, 'a token'],
-  [/\b[A-Z]{2,}-\d{2,}\b/, 'a ticket id'],
+  [/\b(?!(?:SHA|AES|ISO|RFC|UTF)-)[A-Z]{2,}-\d{2,}\b/, 'a ticket id'],
   [/[$€£]\s?\d/, 'a price'],
   [/\bv\d+\b|\b\d+\.\d+/i, 'a version number'],
   [/third-party app/i, '"third-party app"'],
 ];
 
-const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
+export const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
 const bare = (word: string) => word.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 /** The places in `say` of the words of `at`, each after the one before. A word that is not there has the place -1. */
 const placesOf = ({ say, at = [] }: { say: string; at?: string | string[] }): number[] => {
@@ -54,7 +65,128 @@ const placesOf = ({ say, at = [] }: { say: string; at?: string | string[] }): nu
     return place;
   });
 };
-const withoutDirections = (marked: string) => wordsOf(marked.replace(/\[[^\]]*\]/g, ' '));
+
+/** The lines of a script in the order the voice says them. */
+export const linesOf = (script: Narration): Line[] => [script.opening, ...Object.values(script.steps), script.closing];
+
+const LETTERS: Record<string, string> = {
+  2: 'two',
+  A: 'ay',
+  B: 'bee',
+  C: 'see',
+  D: 'dee',
+  E: 'ee',
+  F: 'eff',
+  G: 'jee',
+  H: 'aitch',
+  I: 'eye',
+  J: 'jay',
+  K: 'kay',
+  L: 'ell',
+  M: 'em',
+  N: 'en',
+  O: 'oh',
+  P: 'pee',
+  Q: 'cue',
+  R: 'are',
+  S: 'ess',
+  T: 'tee',
+  U: 'you',
+  V: 'vee',
+  W: 'double-you',
+  X: 'ex',
+  Y: 'why',
+  Z: 'zee',
+};
+/** Written as they are, the voice loses a letter of these. */
+const SPELLED = /\b(2FA|API|HTTPS?|ID|IETF|JWT|MCP|QR|RFC|SDK|URI|URL)(s?)\b/g;
+/** Spelled out, the voice says these wrong. It says them right as single letters. */
+const LETTERED = /\b(AI|SPA)\b\.?/g;
+
+/** The text as the voice reads it. */
+const sayAs = (text: string) =>
+  text
+    .replace(SPELLED, (_, letters: string, plural: string) => [...letters].map((letter) => LETTERS[letter]).join('-') + plural)
+    .replace(LETTERED, (letters) => [...letters.replace('.', '')].map((letter) => `${letter}.`).join(' '));
+
+/** The start of the next sentence, or of the direction before it. Three dots end no sentence. */
+const NEXT_SENTENCE = /(?<=(?<!\.\.)[.!?])\s+(?=["'(]?[A-Z0-9]|\[)/;
+
+/** The whole script as it is sent to the voice, with a pause after each sentence. */
+export const spokenText = (script: Narration): string =>
+  linesOf(script)
+    .flatMap(({ marked }) => marked.trim().split(NEXT_SENTENCE).map(sayAs))
+    .join(VOICE.pauseTag);
+
+const UNITS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ');
+const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+const inDigits = (word: string) => {
+  const value = UNITS.includes(word) ? UNITS.indexOf(word) : TENS.includes(word) ? (TENS.indexOf(word) + 2) * 10 : word;
+  return String(value);
+};
+
+/** The parts of a word that count in a comparison: "two-factor" is "2" and "factor", "example.com" is said with its dot. */
+const partsOf = (word: string): string[] =>
+  word
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/([a-z0-9]{2})\.(?=[a-z0-9]{2})/g, '$1 dot ')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map(inDigits);
+
+/** What the speech recognition heard. The type of a sound such as a laugh is "audio_event". */
+export type Heard = { text: string; start: number; end: number; type?: string };
+
+/**
+ * Compares the words of a script with those that were heard, both ways, and gives the time of each word of the script.
+ * A compound word may be heard in any number of parts, and a small number in digits.
+ */
+export function compareWords(words: readonly string[], heard: readonly Heard[]) {
+  const wanted = words.flatMap((word, index) => partsOf(word).map((part) => ({ part, index })));
+  const said = heard
+    .filter(({ type = 'word' }) => type === 'word')
+    .flatMap(({ text, start, end }) => partsOf(text).map((part) => ({ part, text, start, end })));
+  const differences = heard
+    .filter(({ type }) => type === 'audio_event')
+    .map(({ text, start }) => `a sound at ${start.toFixed(1)} s: ${text}`);
+  // The most parts the two can have in common from each place on.
+  const common = Array.from({ length: wanted.length + 1 }, () => new Array<number>(said.length + 1).fill(0));
+  const at = (i: number, j: number) => common[i]?.[j] ?? 0;
+  for (let i = wanted.length - 1; i >= 0; i--) {
+    for (let j = said.length - 1; j >= 0; j--) {
+      const same = wanted[i]?.part === said[j]?.part;
+      (common[i] as number[])[j] = same ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+    }
+  }
+  const times: { start: number; end: number }[] = [];
+  const settle = (own: typeof wanted, other: typeof said) => {
+    const joined = (list: readonly { part: string }[]) => list.map(({ part }) => part).join('');
+    if (joined(own) !== joined(other)) {
+      for (const index of new Set(own.map((one) => one.index))) differences.push(`"${words[index]}" was not said`);
+      for (const { text, start } of other) differences.push(`"${text}" at ${start.toFixed(1)} s is not in the script`);
+      return;
+    }
+    const start = other[0]?.start ?? 0;
+    const end = other.at(-1)?.end ?? 0;
+    for (const { index } of own) times[index] = { start: times[index]?.start ?? start, end };
+  };
+  let i = 0;
+  let j = 0;
+  let from = { i, j };
+  while (i < wanted.length || j < said.length) {
+    if (i < wanted.length && j < said.length && wanted[i]?.part === said[j]?.part) {
+      settle(wanted.slice(from.i, i), said.slice(from.j, j));
+      settle(wanted.slice(i, i + 1), said.slice(j, j + 1));
+      i++;
+      j++;
+      from = { i, j };
+    } else if (j >= said.length || (i < wanted.length && at(i + 1, j) >= at(i, j + 1))) i++;
+    else j++;
+  }
+  settle(wanted.slice(from.i), said.slice(from.j));
+  return { differences, times };
+}
 
 /** Every use case in the folder that a browser can run, in the order of the list. */
 export function runnableFlows(folder = path.join(__dirname, '../../tests/usecases')): Flow[] {
@@ -71,8 +203,25 @@ export function readNarration(file: string): Narration | undefined {
   return existsSync(script) ? JSON.parse(readFileSync(script, 'utf8')) : undefined;
 }
 
+const DIRECTION = /\[([^\]]*)\]/g;
+
+/** What is wrong with the marked text of a line. */
+function checkMarked({ say, marked }: Line): string[] {
+  const problems: string[] = [];
+  if (!marked.trim().startsWith('[')) problems.push('"marked" does not start with a direction');
+  for (const { 0: direction, 1: moods = '', index } of marked.matchAll(DIRECTION)) {
+    if (/\b(happy|amazed)\b/i.test(moods)) problems.push(`"${direction}" makes the voice laugh`);
+    if (index > 0 && !/[.!?]\s*$/.test(marked.slice(0, index)))
+      problems.push(`"${direction}" is not at the start of a sentence`);
+  }
+  // Capitals and other marks at the end of a word change the voice, not the words.
+  const words = wordsOf(marked.replace(DIRECTION, ' ')).map((text) => ({ text, start: 0, end: 0 }));
+  if (compareWords(wordsOf(say), words).differences.length > 0) problems.push('the words of "marked" are not those of "say"');
+  return problems;
+}
+
 /** Every problem of a script, against the step titles of its use case. */
-export function checkNarration(script: Narration, stepTitles: readonly string[]): string[] {
+export function checkNarration(script: Narration, stepTitles: readonly string[] = Object.keys(script.steps ?? {})): string[] {
   const titles = Object.keys(script.steps ?? {});
   const problems =
     JSON.stringify(titles) === JSON.stringify(stepTitles)
@@ -88,10 +237,8 @@ export function checkNarration(script: Narration, stepTitles: readonly string[])
       problems.push(`${name}: "say" and "marked" must both have words`);
       continue;
     }
-    // Capitals and other marks at the end of a word change the voice, not the words.
-    if (withoutDirections(line.marked).map(bare).join(' ') !== wordsOf(line.say).map(bare).join(' ')) {
-      problems.push(`${name}: the words of "marked" are not those of "say"`);
-    }
+    problems.push(...checkMarked(line).map((problem) => `${name}: ${problem}`));
+    for (const word of wordsOf(line.say)) if (partsOf(word).length === 0) problems.push(`${name}: "${word}" cannot be said`);
     for (const [index, place] of placesOf(line).entries()) {
       const word = [line.at ?? []].flat()[index];
       if (place < 0) problems.push(`${name}: "at" names "${word}", which is not a word of "say" in this order`);
@@ -104,9 +251,7 @@ export function checkNarration(script: Narration, stepTitles: readonly string[])
 /** The name of a script's stored audio: a hash of what the voice reads and how. */
 export const audioKey = (script: Narration): string =>
   createHash('sha256')
-    .update(
-      JSON.stringify([VOICE, [script.opening, ...Object.values(script.steps), script.closing].map((line) => line.marked)]),
-    )
+    .update(JSON.stringify([VOICE, spokenText(script)]))
     .digest('hex');
 
 /** Where the audio of a script and its word times are kept in `folder`. */
@@ -115,14 +260,46 @@ export const audioFiles = (script: Narration, folder: string) => ({
   words: path.join(folder, `${audioKey(script)}.json`),
 });
 
+export const hasAudio = (script: Narration, folder: string): boolean =>
+  Object.values(audioFiles(script, folder)).every((file) => existsSync(file));
+
+/** Gets the audio that is not in `folder` from the store. What the store does not have stays missing. */
+export async function downloadAudio(scripts: readonly Narration[], folder: string, fetch = globalThis.fetch): Promise<void> {
+  mkdirSync(folder, { recursive: true });
+  for (const script of scripts.filter((one) => !hasAudio(one, folder))) {
+    for (const file of Object.values(audioFiles(script, folder))) {
+      const address = `${STORE}/${path.basename(file)}`;
+      const response = await fetch(address);
+      if (response.status === 404) break;
+      if (!response.ok) throw new Error(`${address} answered ${response.status}`);
+      writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+    }
+  }
+}
+
 /** One message for each flow that cannot be recorded with voice. */
-export function missingAudio(flows: Flow[], folder = ''): string[] {
+export function missingAudio(flows: readonly Flow[], folder: string): string[] {
   return flows.flatMap(({ id, file }) => {
     const script = readNarration(file);
     if (!script) return [`${id}: no script`];
-    const stored = Object.values(audioFiles(script, folder)).every((name) => existsSync(name));
-    return stored ? [] : [`${id}: no stored audio`];
+    return hasAudio(script, folder) ? [] : [`${id}: no stored audio`];
   });
+}
+
+/** The loudness of the voice in a video. Its highest peak goes at most `intoLimiter` dB over full scale, for the limiter. */
+const LOUDNESS = { lufs: -16, intoLimiter: 6 };
+
+/** What ffmpeg measures with the filter `loudnorm=print_format=json`, which ends its messages. */
+export function readLoudness(messages: string): { lufs: number; peak: number } {
+  const measured = JSON.parse(messages.slice(messages.lastIndexOf('{'), messages.lastIndexOf('}') + 1));
+  return { lufs: Number(measured.input_i), peak: Number(measured.input_tp) };
+}
+
+/** The one gain of a voice in dB, and how many dB it then stays too quiet. */
+export function gainOf({ lufs, peak }: { lufs: number; peak: number }): { gain: number; short: number } {
+  const wanted = LOUDNESS.lufs - lufs;
+  const gain = Math.min(wanted, LOUDNESS.intoLimiter - peak);
+  return { gain, short: wanted - gain };
 }
 
 /** Word times without a voice: reading time, at least 3 s a line. */
@@ -188,18 +365,27 @@ const FIELD_SECONDS = 1;
 const KEY_SECONDS = 0.003;
 /** Typing faster than this looks like pasting. */
 const SHORTEST_DELAY = 20;
+/** How long before its line a step may start. The voice pauses for at least a second there. */
+const EARLIEST_START = 0.5;
 
 /**
  * When each action of a step happens, and how fast it types, so that each named action falls on its word. `step` is its
- * name in an error, `start` its start, `namedAt` the times of the words.
+ * name in an error, `start` its start, `namedAt` the times of the words. When even the fastest typing does not fit, the step
+ * starts `early` by the seconds that are missing.
  */
-export function movesOf(step: string, actions: readonly Action[], start: number, namedAt: readonly number[]): Move[] {
+export function movesOf(
+  step: string,
+  actions: readonly Action[],
+  start: number,
+  namedAt: readonly number[],
+): { early: number; moves: Move[] } {
   const clicks = actions.filter(({ keys }) => keys === undefined);
   const named = (clicks.length > 0 ? clicks : actions).slice(0, namedAt.length);
   if (named.length < namedAt.length) {
     throw new Error(`${step}: "at" names ${namedAt.length} clicks and the step has ${named.length}`);
   }
   const moves = actions.map((action): Move => ({ at: namedAt[named.indexOf(action)], delay: action.delay }));
+  let early = 0;
   let from = start;
   let first = 0;
   for (const [index, { at }] of moves.entries()) {
@@ -210,9 +396,10 @@ export function movesOf(step: string, actions: readonly Action[], start: number,
         (sum, { keys = 0, delay = 0 }) => sum + FIELD_SECONDS + keys * (KEY_SECONDS + delayOf(delay) / 1000),
         BEFORE_CLICK,
       );
-    const available = at - from;
     const shortest = secondsWith(() => SHORTEST_DELAY);
-    if (before.length > 0 && shortest > available) {
+    if (first === 0) early = Math.min(Math.max(shortest - (at - start), 0), EARLIEST_START);
+    const available = at - from + (first === 0 ? early : 0);
+    if (before.length > 0 && shortest - available > 0.001) {
       throw new Error(
         `${step}: the typing before click ${named.indexOf(actions[index] as Action) + 1} needs ${shortest.toFixed(1)} s and has ${available.toFixed(1)} s; move its word`,
       );
@@ -225,7 +412,7 @@ export function movesOf(step: string, actions: readonly Action[], start: number,
     from = at;
     first = index + 1;
   }
-  return moves;
+  return { early, moves };
 }
 
 /** The words in groups of at most two lines of 44 characters. A new sentence that does not fit whole starts a group. */
@@ -257,14 +444,16 @@ function cueTexts(words: readonly string[]): string[][] {
 
 /** The captions: each stays until the next one, inside the slot of its line. */
 export function cues(slots: readonly Slot[]): Cue[] {
-  return slots.flatMap((slot) => {
+  return slots.flatMap((slot, place) => {
     let used = 0;
     const own = cueTexts(slot.words.map(({ word }) => word)).map((lines) => {
       const start = slot.words[used]?.start ?? slot.start;
       used += wordsOf(lines.join(' ')).length;
       return { start, text: lines.join('\n') };
     });
-    return own.map((cue, index) => ({ ...cue, end: own[index + 1]?.start ?? slot.end }));
+    // The next step may start before its line, and the caption stays until the line.
+    const end = slots[place + 1]?.words[0]?.start ?? slot.end;
+    return own.map((cue, index) => ({ ...cue, end: own[index + 1]?.start ?? end }));
   });
 }
 

@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { chromium } from '@playwright/test';
 import type { RunnableEntry } from '../entry';
 import type { Shown } from './address';
-import { cues, type Slot, toSrt, toVtt } from './narration';
+import { cues, gainOf, readLoudness, type Slot, toSrt, toVtt } from './narration';
 
 const run = promisify(execFile);
 
@@ -207,6 +207,20 @@ export function barsOf(addresses: readonly Address[], held: readonly Span[], beg
     .filter(({ host, rest }, index, all) => host !== all[index - 1]?.host || rest !== all[index - 1]?.rest);
 }
 
+/** A quiet room under the whole video, about -58 dB. Between two sentences digital silence sounds like a fault. */
+const ROOM = 'anoisesrc=color=brown:sample_rate=48000:amplitude=0.02:seed=7,highpass=f=60,lowpass=f=6000,volume=-8.7dB';
+
+/** The filters of the sound: the voice whole, at one gain, over the room. */
+async function soundFilters(input: number, { file, lead }: { file: string; lead: number }): Promise<string[]> {
+  const { stderr } = await run('ffmpeg', ['-nostats', '-i', file, '-af', 'loudnorm=print_format=json', '-f', 'null', '-']);
+  const { gain } = gainOf(readLoudness(stderr));
+  return [
+    `[${input}:a]aformat=sample_rates=48000:channel_layouts=mono,volume=${gain.toFixed(2)}dB,adelay=${lead * 1000}:all=1,apad[voice]`,
+    `${ROOM}[room]`,
+    '[voice][room]amix=inputs=2:normalize=0,alimiter=limit=0.8:level=disabled[sound]',
+  ];
+}
+
 /** The last picture of the film before `second`, or a part of it. */
 async function pictureBefore(
   second: number,
@@ -312,7 +326,7 @@ export async function render({ entry, slots, clicks, still, screen, begin, addre
     `[window${clicks.length}]null[layer0]`,
     ...layers,
     `[layer${pictures.length}]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[picture]`,
-    ...(sound ? [`[${first + pictures.length}:a]adelay=${sound.lead * 1000}:all=1,apad[sound]`] : []),
+    ...(sound ? await soundFilters(first + pictures.length, sound) : []),
   ];
   // A picture needs one thread to read.
   const picture = (file: string) => ['-threads', '1', '-i', file];
@@ -331,7 +345,7 @@ export async function render({ entry, slots, clicks, still, screen, begin, addre
     ...pictures.flatMap(picture),
     ...(sound ? ['-i', sound.file] : []),
     ...['-filter_complex', filters.join(';'), '-map', '[picture]'],
-    ...(sound ? ['-map', '[sound]', '-c:a', 'aac', '-b:a', '192k'] : []),
+    ...(sound ? ['-map', '[sound]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : []),
     ...['-t', seconds.toFixed(3), '-r', '30', '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'medium', '-crf', '18'],
     ...THREADS,
     ...['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart'],

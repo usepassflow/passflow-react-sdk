@@ -29,10 +29,65 @@ login ships it with its next SDK update.
 ## Videos
 
 ```sh
-pnpm usecases:video --no-voice       # films every flow into playwright/videos, in Docker or podman
+pnpm usecases:video                  # every flow, with voice
+pnpm usecases:video <id>             # one flow
+pnpm usecases:video <id> --no-voice  # captions from the step titles, no script or audio needed
 ```
 
-The address bar in the videos is drawn: it shows the address of the real page without its secret values.
+It needs Docker or podman. `--workers <n>` films that many flows at a time (default 2). `--audio <dir>` takes the audio from a
+folder, not from the release `narration-audio`.
+
+The files go to `playwright/videos`, which git ignores: `<id>.mp4`, `.srt`, `.vtt`, the poster `.jpg`, and `videos.json` with
+the list. A later run replaces them.
+
+The address bar in the videos is drawn: it shows the address of the real page without its secret values. The hosted use
+cases film the SDK's demo pages, which mount the flows as the hosted login does; the hosted login's own code is not filmed.
+
+### Add narration
+
+1. Write `<nn>-<id>.narration.json` beside the use case. `steps` has every step title, in order.
+
+   ```json
+   {
+     "opening": { "say": "In this video we sign in.", "marked": "[friendly] In this video we sign in!" },
+     "steps": {
+       "Sign in with email and password": {
+         "say": "We enter the email and the password, and then we click Sign In.",
+         "marked": "[engaged] We enter the email and the password, and then we click SIGN IN.",
+         "at": "click"
+       }
+     },
+     "closing": { "say": "And we're signed in.", "marked": "[warm] And we're SIGNED IN!" }
+   }
+   ```
+
+   `say` is the caption. `marked` is the same words for the voice: a direction in brackets at the start, capitals and marks for
+   the tone. `at` is one word of `say` or a list: its words name, in order, the step's clicks on buttons and links, or its
+   typed fields when it clicks none, and each happens on its word.
+
+2. Run `pnpm test:unit`. It checks every script.
+3. Make the audio, on a machine with ffmpeg and the ElevenLabs key:
+
+   ```sh
+   pnpm usecases:voice <id> --dry-run             # the credits, no request to ElevenLabs
+   pnpm usecases:voice <id> --max-credits 4500    # buys no take that could pass the limit
+   ```
+
+   It buys four takes, or fewer when `--max-credits` stops it, checks the words, pauses, pitch and loudness of each, and stores the liveliest good one in
+   `playwright/audio` as `<hash>.flac` and `<hash>.json`. The hash is of the marked text and the voice, so a changed text needs
+   new audio. The takes stay in `playwright/audio/takes`, and a second run does not buy them again.
+
+4. Listen to it, and film it with `pnpm usecases:video <id> --audio playwright/audio`.
+5. Upload both files: `gh release upload narration-audio playwright/audio/<hash>.flac playwright/audio/<hash>.json`.
+
+### When a video fails
+
+- **"no script" or "no stored audio":** the flow has no narration file, or its text changed after the audio was made. Nothing
+  was filmed.
+- **"the typing before click 1 needs … s; move its word":** `at` names a word that comes too early in the line.
+- **"started … s after its line":** the step takes longer than its line. Make that line longer.
+- **"no take passed":** each take's line says why. Change the marked text there, or delete the folder of the takes to buy new
+  ones.
 
 ## Add a flow
 

@@ -33,6 +33,12 @@ fi
 files=$(find playwright/tests/usecases -name "[0-9][0-9]-${USECASE_ID:-*}.usecase.ts")
 [ -n "$files" ] || { echo "No use case has the id $USECASE_ID" >&2; exit 1; }
 
+if [ "$USECASE_VIDEO" = voice ]; then
+  [ -n "$USECASE_AUDIO" ] || { export USECASE_AUDIO=/tmp/usecase-audio; download=--download; }
+  # shellcheck disable=SC2086 # An empty option is none.
+  node --experimental-strip-types --no-warnings playwright/usecases/video/audio.mjs "$USECASE_AUDIO" ${download:-}
+fi
+
 pnpm install --frozen-lockfile
 
 # Only the recording browser accepts this certificate, by its fingerprint, and the requests of the tests by its file.
@@ -62,6 +68,5 @@ for surface in sdk hosted; do
     hosted) origin=https://demo.passflow.cloud ;;
   esac
   USECASE_SURFACE=$surface USECASE_ORIGIN=$origin pnpm exec playwright test --config playwright/usecases/video/playwright.config.ts || status=$?
-  [ $status -ne 2 ] || break
 done
 exit $status
