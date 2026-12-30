@@ -1,11 +1,13 @@
 import { type ErrorPayload, PassflowEvent, type PassflowSubscriber } from '@passflow/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { federatedStartErrorMessage, ssoStartErrorMessage } from '@/utils/auth-error';
+import { companyLoginErrorFrom, federatedStartErrorMessage, ssoStartErrorMessage } from '@/utils/auth-error';
 import { usePassflow } from './use-passflow';
 
 export type UseFederatedStartError = {
   /** The message for the last start that core could not make, or `null`. */
   error: string | null;
+  /** The SSO connection to start instead, when the refusal names one. */
+  connectionId: string | undefined;
   /** Runs the caller's federated or SSO start and watches it until it navigates away or fails. */
   start: (run: () => void) => void;
   /** Drops the message. */
@@ -22,12 +24,12 @@ const ERROR_EVENTS = [PassflowEvent.Error];
  */
 export const useFederatedStartError = (): UseFederatedStartError => {
   const passflow = usePassflow();
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ message: string; connectionId?: string } | null>(null);
   const startingRef = useRef(false);
 
-  const fail = useCallback((message: string) => {
+  const fail = useCallback((error: unknown, messageFrom: (error: unknown) => string) => {
     startingRef.current = false;
-    setError(message);
+    setFailed(companyLoginErrorFrom(error) ?? { message: messageFrom(error) });
   }, []);
 
   // Subscribed for the hook's whole life and gated by the ref: core can report a failed start before an effect that
@@ -38,8 +40,8 @@ export const useFederatedStartError = (): UseFederatedStartError => {
         if (eventType !== PassflowEvent.Error || !startingRef.current) return;
         const failure = payload as ErrorPayload | undefined;
         const operation = failure?.operation;
-        if (operation === 'federated.redirect') fail(federatedStartErrorMessage(failure?.originalError));
-        else if (operation === 'sso.redirect') fail(ssoStartErrorMessage(failure?.originalError));
+        if (operation === 'federated.redirect') fail(failure?.originalError, federatedStartErrorMessage);
+        else if (operation === 'sso.redirect') fail(failure?.originalError, ssoStartErrorMessage);
       },
     };
     passflow.subscribe(subscriber, ERROR_EVENTS);
@@ -58,17 +60,17 @@ export const useFederatedStartError = (): UseFederatedStartError => {
   const start = useCallback(
     (run: () => void) => {
       startingRef.current = true;
-      setError(null);
+      setFailed(null);
       try {
         run();
       } catch (failure) {
-        fail(federatedStartErrorMessage(failure));
+        fail(failure, federatedStartErrorMessage);
       }
     },
     [fail],
   );
 
-  const clear = useCallback(() => setError(null), []);
+  const clear = useCallback(() => setFailed(null), []);
 
-  return { error, start, clear };
+  return { error: failed?.message ?? null, connectionId: failed?.connectionId, start, clear };
 };

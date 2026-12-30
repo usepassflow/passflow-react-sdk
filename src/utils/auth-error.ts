@@ -359,16 +359,18 @@ export const accountExistsErrorFrom = (error: unknown, sent?: unknown): AuthUiEr
   return { message: `An account with ${field} already exists.`, scope: 'form', signInInstead: true };
 };
 
-/** The error of a request refused because the address needs its company login, else `null`. */
+/**
+ * The error of a request refused because the address needs its company login, or because the sign-in request takes only
+ * the connection that the answer names, else `null`.
+ */
 export const companyLoginErrorFrom = (error: unknown): AuthUiError | null => {
   const serverError = readServerError(error);
-  if (readField(serverError, 'id') !== COMPANY_LOGIN_REQUIRED_ERROR_ID) return null;
+  const id = readField(serverError, 'id');
   const connectionId = readField(serverError, 'connection_id');
-  return {
-    message: companyLoginRequiredMessage,
-    scope: 'form',
-    ...(typeof connectionId === 'string' && connectionId && { connectionId }),
-  };
+  const named = typeof connectionId === 'string' && connectionId ? { connectionId } : null;
+  if (id !== COMPANY_LOGIN_REQUIRED_ERROR_ID && !(id === SSO_CONNECTION_REQUIRED_ERROR_ID && named)) return null;
+  const message = serverMessageFor(error);
+  return message === null ? null : { message, scope: 'form', ...named };
 };
 
 /** A passkey sign-up refused because the typed email address is invalid: trying the passkey again cannot help. */

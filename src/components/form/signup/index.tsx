@@ -393,9 +393,11 @@ const SignUpFormScreen: FC<TSignUp> = ({
 
   const antiBot = useAntiBot(appSettings);
   // Every action clears the failed start, so its message is the latest.
-  const failedStart = providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
-  const shownError: AuthUiError | null = failedStart ?? company.startable(startError ?? (isError ? error : null));
-  const companyConnectionId = failedStart ? undefined : (company.offer?.connectionId ?? shownError?.connectionId);
+  const failedStart: AuthUiError | null = providerStart.error
+    ? { message: providerStart.error, scope: 'form', connectionId: providerStart.connectionId }
+    : null;
+  const shownError = company.startable(failedStart ?? startError ?? (isError ? error : null));
+  const companyConnectionId = (failedStart ? undefined : company.offer?.connectionId) ?? shownError?.connectionId;
   useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
   const signInLink = {

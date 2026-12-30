@@ -34,6 +34,7 @@ import {
   companyPage,
   companyRequired,
   companyRequiredText,
+  connectionBeside,
   expectCompanyPage,
   expectNotOpened,
   identityProvider,
@@ -57,7 +58,9 @@ const byPasskey = { type: 'passkey', strategy: {} };
 const companies = { enabled: true, only: false, connections: [] };
 
 const startFailed = "We couldn't start the sign-in. Try again.";
-/** What the server says of the refusal in JSON. The page has its own text for it. */
+/** The sign-in request names a connection, and another way in was tried. */
+const connectionRequired = 'error.auth.flow.connection.required';
+/** What the server says of the refusal in JSON. The page has its own text for `companyRequired`. */
 const serverText = 'The words of the server.';
 /** The refusal as the server writes it into an address. Anybody can write an address, so its message never shows. */
 const inAddress = {
@@ -76,9 +79,9 @@ const addressOf = (place: Place, path: string, query: Record<string, string> = {
 
 const wrongPassword: Answer = (route) => failure(route, 401, 'error.unlisted', 'Refused');
 const companyRefusal =
-  (connection_id?: string): Answer =>
+  (connection_id?: string, id = companyRequired): Answer =>
   (route) => {
-    const { error } = errorBody(companyRequired, serverText, 403, new URL(route.request().url()).pathname);
+    const { error } = errorBody(id, serverText, 403, new URL(route.request().url()).pathname);
     return route.fulfill({ status: 403, json: { error: { ...error, connection_id } } });
   };
 
@@ -400,6 +403,33 @@ for (const place of places) {
       expect(server.asks).toEqual([]);
       await companyLoginButton(page).click();
       await expectStarted(page, server.starts);
+    });
+
+    test('a sign-up refused because its request takes one connection shows the words of the server and the button', async ({
+      page,
+    }) => {
+      const server = await serve(page, place);
+      server.register = companyRefusal(companyConnection, connectionRequired);
+      await open(page, 'signup');
+      await submitPassword(page, signUpForm(page));
+      await expect(text(page, serverText)).toBeVisible();
+      await expect(companyLoginButton(page)).toBeEnabled();
+      await waitForRequestsSoFar(page, api);
+      expect(server.starts).toEqual([]);
+      await companyLoginButton(page).click();
+      await expectStarted(page, server.starts);
+    });
+
+    test('the button of another connection is refused: the form offers the one the request takes', async ({ page }) => {
+      const server = await serve(page, place, { settings: { sso: { ...companies, connections: [okta] } } });
+      await page.route((url) => url.pathname === startPath, companyRefusal(companyConnection, connectionRequired), {
+        times: 1,
+      });
+      await open(page);
+      await connectionBeside(page).click();
+      await expect(text(page, serverText)).toBeVisible();
+      await companyLoginButton(page).click();
+      await expectStarted(page, server.starts, null);
     });
 
     for (const [flow, field, button] of [
