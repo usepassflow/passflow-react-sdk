@@ -363,6 +363,16 @@ export function gainOf({ lufs, peak }: { lufs: number; peak: number }): { gain: 
   return { gain, short: wanted - gain };
 }
 
+/** The words of the script with the times of the stored ones, which differ from them in case and marks at most. */
+export function timedWords(id: string, lines: readonly { say: string }[], stored: readonly Word[]): Word[] {
+  const words = lines.flatMap(({ say }) => wordsOf(say));
+  return stored.map((time, index) => {
+    const word = words[index] ?? '';
+    if (partsOf(word).join() === partsOf(time.word).join()) return { ...time, word };
+    throw new Error(`${id}: the script has "${word}" where the stored audio has "${time.word}"`);
+  });
+}
+
 /** Word times without a voice: reading time, at least 3 s a line. */
 export function silentWords(lines: readonly { say: string }[]): Word[] {
   let lineStart = 0;

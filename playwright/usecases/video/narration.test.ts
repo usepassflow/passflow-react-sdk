@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
   audioKey,
   checkNarration,
@@ -14,6 +14,7 @@ import {
   movesOf,
   type Narration,
   spokenText,
+  timedWords,
   VOICE,
 } from './narration';
 
@@ -129,6 +130,22 @@ describe('compareWords', () => {
   });
 });
 
+describe('timedWords', () => {
+  const stored = (text: string) => words(text).map((word, index) => ({ word, start: index, end: index + 0.5 }));
+
+  it('takes the words from the script and the times from the audio', () => {
+    expect(timedWords('demo', [line('We click'), line('Sign In.')], stored('we click, sign in'))).toEqual(
+      stored('We click Sign In.'),
+    );
+  });
+
+  it('names the flow and both words when the audio has another word', () => {
+    expect(() => timedWords('demo', [line('We click Sign In.')], stored('We press Sign In.'))).toThrow(
+      'demo: the script has "click" where the stored audio has "press"',
+    );
+  });
+});
+
 describe('checkNarration', () => {
   it('accepts a good script', () => {
     const step = line('We click SHA-256 now.', '[calm, warm] We CLICK SHA-256 now!');
@@ -208,7 +225,9 @@ describe('checkNarration', () => {
 });
 
 describe('the store', () => {
-  const folder = () => mkdtempSync(path.join(tmpdir(), 'audio-'));
+  const temporary = mkdtempSync(path.join(tmpdir(), 'audio-'));
+  const folder = () => mkdtempSync(path.join(temporary, 'store-'));
+  afterAll(() => rmSync(temporary, { recursive: true }));
 
   it('gives both files of a script', async () => {
     const [asked, to] = [[] as string[], folder()];

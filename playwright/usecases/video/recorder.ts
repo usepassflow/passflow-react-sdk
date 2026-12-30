@@ -21,6 +21,7 @@ import {
   runnableFlows,
   type Slot,
   silentWords,
+  timedWords,
   timeline,
 } from './narration';
 import { type Address, BARS, type Click, FILTER_THREADS, render, SCREEN, type Still, THREADS } from './render';
@@ -331,7 +332,7 @@ export async function startFilm(entry: RunnableEntry, page: Page, info: TestInfo
   const audio =
     script && process.env.USECASE_VIDEO === 'voice' ? audioFiles(script, process.env.USECASE_AUDIO ?? '') : undefined;
   const words = audio
-    ? (JSON.parse(readFileSync(audio.words, 'utf8')) as ReturnType<typeof silentWords>).map((word) => ({
+    ? timedWords(entry.id, lines, JSON.parse(readFileSync(audio.words, 'utf8'))).map((word) => ({
         ...word,
         start: word.start + LEAD,
         end: word.end + LEAD,
