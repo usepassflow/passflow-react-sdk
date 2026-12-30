@@ -1,6 +1,6 @@
 import type { Page, Request, Route } from '@playwright/test';
 import { expect } from '../fixture';
-import { appOrigin } from './email-verification.helpers';
+import { apiOrigin, appOrigin } from './email-verification.helpers';
 import { address, app, exchangePath, factor, failure, type HostedServer, mailed, mockHosted, mount, urlError } from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 
@@ -30,7 +30,7 @@ export const companyLanding = `${companyPage}?appid=${app}&redirectto=${encodeUR
 /** Where a finished sign-in goes, and only a finished one. A route of the server. */
 export const openUrl = `${companyPage}/open?appid=${app}`;
 
-const server = 'http://localhost:5432';
+const server = apiOrigin;
 const otherOrigin = 'https://auth.example.test';
 type IssuerAnswer = string | 500 | 'no answer' | 'late';
 /**
