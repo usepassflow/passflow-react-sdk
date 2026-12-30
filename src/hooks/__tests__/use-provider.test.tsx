@@ -18,6 +18,7 @@ describe('useProvider', () => {
   const createMockPassflow = () => ({
     federatedAuthWithPopup: vi.fn(),
     federatedAuthWithRedirect: vi.fn(),
+    ssoWithRedirect: vi.fn(),
   });
 
   let mockPassflow: ReturnType<typeof createMockPassflow>;
@@ -202,36 +203,6 @@ describe('useProvider', () => {
       );
     });
 
-    it('forwards an enterprise connection provider unchanged', () => {
-      const { result } = renderHook(() => useProvider(), {
-        wrapper: createWrapper(mockContext),
-      });
-
-      result.current.federatedWithRedirect('conn_abc');
-
-      expect(mockPassflow.federatedAuthWithRedirect).toHaveBeenCalledTimes(1);
-      expect(mockPassflow.federatedAuthWithRedirect.mock.calls[0][0].provider).toBe('conn_abc');
-    });
-
-    it.each([
-      ['federatedWithPopup', 'federatedAuthWithPopup'],
-      ['federatedWithRedirect', 'federatedAuthWithRedirect'],
-    ] as const)('%s sends the login hint it is given as login_hint', (action, method) => {
-      const { result } = renderHook(() => useProvider(), { wrapper: createWrapper(mockContext) });
-
-      result.current[action]('conn_abc', undefined, undefined, 'ada@acme.example');
-
-      expect(mockPassflow[method].mock.calls[0]?.[0]).toMatchObject({ provider: 'conn_abc', login_hint: 'ada@acme.example' });
-    });
-
-    it('sends no login_hint without a login hint', () => {
-      const { result } = renderHook(() => useProvider(), { wrapper: createWrapper(mockContext) });
-
-      result.current.federatedWithRedirect('conn_abc');
-
-      expect(mockPassflow.federatedAuthWithRedirect.mock.calls[0]?.[0]).not.toHaveProperty('login_hint');
-    });
-
     it('includes redirect_url when provided', () => {
       const { result } = renderHook(() => useProvider('https://callback.example.com'), {
         wrapper: createWrapper(mockContext),
@@ -275,6 +246,56 @@ describe('useProvider', () => {
         }),
         undefined,
       );
+    });
+  });
+
+  describe('ssoWithRedirect', () => {
+    const start = (
+      hook: Parameters<typeof useProvider> = [],
+      more?: Parameters<ReturnType<typeof useProvider>['ssoWithRedirect']>[1],
+      context = mockContext,
+    ) => {
+      const { result } = renderHook(() => useProvider(...hook), { wrapper: createWrapper(context) });
+      result.current.ssoWithRedirect('conn-okta', more);
+      expect(mockPassflow.ssoWithRedirect).toHaveBeenCalledTimes(1);
+      return mockPassflow.ssoWithRedirect.mock.calls[0]!;
+    };
+
+    it('names the connection, and no provider or login hint', () => {
+      const [payload] = start();
+      expect(payload).toMatchObject({ connection_id: 'conn-okta', scopes: ['openid', 'profile'] });
+      expect(payload).not.toHaveProperty('provider');
+      expect(payload).not.toHaveProperty('login_hint');
+      expect(mockPassflow.federatedAuthWithRedirect).not.toHaveBeenCalled();
+    });
+
+    it('returns to the address of a federated start', () => {
+      expect(start(['/callback'])[0].redirect_url).toBe(`${mockOrigin}/callback`);
+    });
+
+    it('returns to its own address when it is given one', () => {
+      const redirectUrl = 'https://app.example.com/web/sso/conn-okta?appid=app-1';
+      expect(start(['/callback'], { redirectUrl })[0].redirect_url).toBe(redirectUrl);
+    });
+
+    it('sends the typed email as the login hint', () => {
+      expect(start([], { loginHint: 'ada@corp.example' })[0].login_hint).toBe('ada@corp.example');
+    });
+
+    it('carries the invitation and the agent option', () => {
+      const [payload, options] = start([], { inviteToken: 'invite-1', options: { agentTool: true } });
+      expect(payload.invite_token).toBe('invite-1');
+      expect(options).toMatchObject({ agentTool: true });
+    });
+
+    it('carries the parent sign-in of the address and the state of a hand-off', () => {
+      const location = window.location as { search?: string };
+      location.search = '?appid=app-1&parent_challenge_id=parent-1';
+      const handOff = { scopes: ['openid', 'email'], state: 'app-state' };
+      const state = { ...initialState, appSettings: { pkce_enabled: false } as never, handOff };
+      const [payload] = start([], undefined, { ...mockContext, state });
+      location.search = '';
+      expect(payload).toMatchObject({ parent_challenge_id: 'parent-1', scopes: handOff.scopes, state: handOff.state });
     });
   });
 

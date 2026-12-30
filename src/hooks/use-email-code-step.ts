@@ -9,6 +9,7 @@ import {
   initialEmailCodeStepState,
   readEmailVerificationStep,
 } from '@/utils';
+import { companyLoginErrorFrom } from '@/utils/auth-error';
 import { lacksSession } from '@/utils/lacks-session';
 import { usePassflow } from './use-passflow';
 
@@ -25,6 +26,8 @@ export type UseEmailCodeStepOptions = {
    * error. Absent: such an error stays on the step.
    */
   onAccountExists?: (error: AuthUiError) => void;
+  /** The same for a verify or resend refused because the address needs its company login. */
+  onCompanyLogin?: (error: AuthUiError) => void;
 };
 
 export type EmailCodeStepEnterOptions = {
@@ -118,15 +121,16 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
     optionsRef.current.onRelease?.();
   }, [passflow, issuedAddress]);
 
-  /** Ends the step when the account exists and the caller handles that: no code can succeed any more. */
-  const endedByExistingAccount = useCallback(
+  /** Ends the step when no code can succeed any more and the caller handles that error. */
+  const endedByRefusal = useCallback(
     (error: unknown): boolean => {
-      const { onAccountExists } = optionsRef.current;
+      const { onAccountExists, onCompanyLogin } = optionsRef.current;
       const accountExists = onAccountExists ? accountExistsErrorFrom(error) : null;
+      const refusal = accountExists ?? (onCompanyLogin ? companyLoginErrorFrom(error) : null);
       // A code still being checked may sign the user in, so a refused resend does not end the step then.
-      if (!onAccountExists || accountExists === null || verifyingRef.current) return false;
+      if (refusal === null || verifyingRef.current) return false;
       cancel();
-      onAccountExists(accountExists);
+      (accountExists ? onAccountExists : onCompanyLogin)?.(refusal);
       return true;
     },
     [cancel],
@@ -162,12 +166,12 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
         console.error('[passflow] email code verification failed', error);
         verifyingRef.current = false;
         setIsVerifying(false);
-        if (endedByExistingAccount(error)) return null;
+        if (endedByRefusal(error)) return null;
         dispatch({ type: 'VERIFY_FAILED', message: emailCodeErrorMessage(error) });
         return null;
       }
     },
-    [passflow, enter, endedByExistingAccount],
+    [passflow, enter, endedByRefusal],
   );
 
   const resend = useCallback(async (): Promise<PassflowAuthorizationResponse | null> => {
@@ -197,7 +201,7 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
     } catch (error) {
       if (epoch !== epochRef.current) return null;
       console.error('[passflow] email code resend failed', error);
-      if (endedByExistingAccount(error)) return null;
+      if (endedByRefusal(error)) return null;
       dispatch({ type: 'RESEND_FAILED', message: emailCodeErrorMessage(error) });
       return null;
     } finally {
@@ -206,7 +210,7 @@ export const useEmailCodeStep = (options: UseEmailCodeStepOptions = {}): UseEmai
         setIsResending(false);
       }
     }
-  }, [passflow, endedByExistingAccount]);
+  }, [passflow, endedByRefusal]);
 
   return {
     step: state.step,

@@ -23,29 +23,29 @@ const redirects = [
   ['error.registration.continuation.invalid', 'This registration link is invalid or has expired. Start again.'],
   ['error.api.federated.continue.used', 'This sign-in link was already used or has expired. Start again.'],
   ['error.api.plan.upgrade_required', 'Sign-in to this service is paused. Contact its administrator.'],
-  ['error.federated.connection.unavailable', "Your organization's sign-in is unavailable. Try again later."],
+  ['error.sso.unavailable', "Your organization's sign-in is unavailable. Try again later."],
   [
-    'error.federated.connection.upstream_refused',
+    'error.sso.upstream_refused',
     "Your organization's sign-in refused the request. Contact your administrator.",
   ],
   [
-    'error.federated.connection.token_invalid',
+    'error.sso.token_invalid',
     "We couldn't verify the answer from your organization's sign-in. Contact your administrator.",
   ],
   [
-    'error.federated.connection.email_not_verified',
+    'error.sso.email_not_verified',
     "Your organization's sign-in hasn't verified your email address. Contact your administrator.",
   ],
   [
-    'error.federated.connection.identity_mismatch',
+    'error.sso.identity_mismatch',
     'You signed in with a different account than expected. Sign in with the right one.',
   ],
   [
-    'error.federated.connection.wrong_account',
-    'You signed in at your identity provider with a different account than the email you entered. Sign out there and try again.',
+    'error.sso.wrong_account',
+    'You signed in at your identity provider with a different account than expected. Sign out there and try again.',
   ],
   [
-    'error.federated.connection.organization_account_required',
+    'error.sso.organization_account_required',
     "This Google account does not belong to an organization. Sign in with your company's Google account.",
   ],
   [
@@ -56,7 +56,19 @@ const redirects = [
     'error.federated.email.belongs_to_connection',
     "An account with this email address signs in through your company. Use your company's sign-in.",
   ],
-  ['error.federated.connection.reauthentication_required', "Sign in again with your organization's account."],
+  ['error.company.login_required', 'To use this email address, log in through your company.'],
+  ['error.sso.already_connected', 'Your account is already connected to a different login of your organization. Contact your administrator.'],
+  ['error.sso.reauthentication_required', "Sign in again with your organization's account."],
+  ['error.sso.no_cookie', 'The sign-in was not finished. Start it again.'],
+  ['error.sso.continue_used', 'The sign-in was not finished. Start it again.'],
+  [
+    'error.auth.flow.connection.required',
+    'This service signs its users in through its own identity provider. Sign in with it to continue.',
+  ],
+  [
+    'error.sso.email.taken',
+    'An account with this email address exists, but it is not connected to this sign-in. Sign in as you did before, or ask your administrator to connect it.',
+  ],
   ['error.federated.native.start_again', 'The Google sign-in was not finished. Start it again.'],
   [
     'error.api.password.change.required',

@@ -5,9 +5,11 @@ import { corsHeaders } from './enrollment-contract.helpers';
 import { errorBody } from './email-verification.helpers';
 import appSettings from './responses/app-settings-default.json';
 import { setupPasswordless, successUrl } from './passwordless-approval.helpers';
+import { connectionBeside, okta, startPath } from './sso.helpers';
 
 // A social button and an SSO connection start on a bot_friendly app. With `attack_protection.challenge` in the app's
-// settings core POSTs the start, so the server can force a check on it; without it the start stays a GET navigation.
+// settings core POSTs the social start, so the server can force a check on it; without it that start stays a GET
+// navigation. The start of an SSO connection is always a POST.
 // Every Passflow URL and the identity provider are mocked.
 test.use({ locale: 'en-US', timezoneId: 'UTC', viewport: { width: 715, height: 900 } });
 
@@ -15,7 +17,6 @@ const api = 'http://localhost:5432';
 const providerUrl = 'https://idp.example.test/authorize?state=forced';
 const antiBotCopy = 'We could not confirm you are human. Try again.';
 const checking = 'Checking your browser…';
-const okta = { connection_id: 'okta-1', display_name: 'Acme Okta', protocol: 'oidc' };
 
 const preflight = (route: Route) =>
   route.fulfill({
@@ -38,7 +39,7 @@ const routeSettings = async (page: Page, attackProtection?: Record<string, unkno
           { strategy: { identity: 'email', challenge: 'password', transport: 'none' }, type: 'internal' },
           { strategy: { fim_type: 'google' }, type: 'fim' },
         ],
-        connections: [{ id: 'okta-1', name: 'Acme Okta', provider: 'oidc' }],
+        sso: { enabled: true, only: false, connections: [okta] },
         ...(attackProtection ? { attack_protection: attackProtection } : {}),
       },
     }),
@@ -174,18 +175,10 @@ for (const flow of ['signin', 'signup'] as const) {
 }
 
 test.describe('the SSO connection start', () => {
-  const startPath = '/auth/federated/start/conn_okta-1';
-
   const openSso = async (page: Page) => {
     await page.goto('http://localhost:5173/web/signin');
-    await page.getByRole('button', { name: 'Sign In with SSO', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Email', exact: true }).fill('ada@acme.example');
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await connectionBeside(page).click();
   };
-
-  test.beforeEach(async ({ page }) => {
-    await answerPosts(page, '/auth/enterprise/resolve', [{ json: { available: true, connections: [okta] } }]);
-  });
 
   test('a forced built-in check shows "Checking your browser…", resends once and goes to the provider', async ({ page }) => {
     await routeSettings(page, { challenge: true });
@@ -201,10 +194,11 @@ test.describe('the SSO connection start', () => {
     expect(starts).toHaveLength(2);
     expect(starts[0]!.headers['x-passflow-anti-bot']).toBeUndefined();
     expect(starts[1]!.headers['x-passflow-anti-bot']).toBeTruthy();
-    expect((starts[0]!.body as { login_hint?: string }).login_hint).toBe('ada@acme.example');
+    expect(starts[0]!.body).toMatchObject({ connection_id: okta.id });
+    expect(starts[1]!.body).toEqual(starts[0]!.body);
   });
 
-  test('a second refusal shows the anti-bot message in the SSO step', async ({ page }) => {
+  test('a second refusal shows the anti-bot message over the form', async ({ page }) => {
     await routeSettings(page, { challenge: true });
     const { reached } = await routeDestinations(page);
     const starts = await answerPosts(page, startPath, [
@@ -217,20 +211,20 @@ test.describe('the SSO connection start', () => {
     await openSso(page);
 
     await expect(page.getByRole('alert')).toHaveText(antiBotCopy);
-    await expect(page.getByRole('textbox', { name: 'Email', exact: true })).toBeEnabled();
+    await expect(connectionBeside(page)).toBeEnabled();
     expect(starts).toHaveLength(2);
     expect(reached).toEqual([]);
   });
 
-  test('without attack_protection.challenge the start stays a GET navigation', async ({ page }) => {
+  test('without attack_protection.challenge the start is a POST too, and goes to the provider at once', async ({ page }) => {
     await routeSettings(page);
-    const { getStarts } = await routeDestinations(page);
+    const { reached } = await routeDestinations(page);
     const starts = await answerPosts(page, startPath, [{ json: { auth_url: providerUrl } }]);
 
     await openSso(page);
 
-    await expect.poll(() => getStarts.length).toBe(1);
-    expect(new URL(getStarts[0]!).pathname).toBe(startPath);
-    expect(starts).toEqual([]);
+    await expect.poll(() => reached).toEqual([providerUrl]);
+    expect(starts).toHaveLength(1);
+    expect(starts[0]!.headers['x-passflow-anti-bot']).toBeUndefined();
   });
 });

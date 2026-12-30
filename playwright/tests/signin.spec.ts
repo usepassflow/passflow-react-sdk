@@ -393,7 +393,7 @@ test.describe('a refused SSO sign-in', () => {
 
   test('shows what the identity provider did not confirm', async ({ page }) => {
     const crafted = 'Call 555-0100 to unlock your account.';
-    await openWith(page, 'error.federated.connection.email_not_verified', crafted);
+    await openWith(page, 'error.sso.email_not_verified', crafted);
 
     await expect(
       page.getByText("Your organization's sign-in hasn't verified your email address. Contact your administrator.", {
@@ -407,7 +407,7 @@ test.describe('a refused SSO sign-in', () => {
 
   test('shows that the connection is unavailable', async ({ page }) => {
     const crafted = 'This sign-in method is not available. Try again later.';
-    await openWith(page, 'error.federated.connection.unavailable', crafted);
+    await openWith(page, 'error.sso.unavailable', crafted);
 
     await expect(page.getByText("Your organization's sign-in is unavailable. Try again later.", { exact: true })).toBeVisible();
     await expect(page.getByText(crafted, { exact: true })).toHaveCount(0);
@@ -415,7 +415,7 @@ test.describe('a refused SSO sign-in', () => {
   });
 
   test('keeps the generic text for an id it does not know', async ({ page }) => {
-    await openWith(page, 'error.federated.connection.something_new', 'Operator detail');
+    await openWith(page, 'error.sso.something_new', 'Operator detail');
 
     await expect(page.getByText(generic, { exact: true })).toBeVisible();
     await expect(page.getByText('Operator detail', { exact: true })).toHaveCount(0);

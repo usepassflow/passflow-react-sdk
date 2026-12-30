@@ -20,7 +20,7 @@ import { clearInvitationReturn } from '@/utils/invitation-return';
 import { lacksSession } from '@/utils/lacks-session';
 import { useLoadAppSettings } from './use-app-settings';
 import { usePassflow } from './use-passflow';
-import { useFederatedStartPayload, useProvider } from './use-provider';
+import { useProvider, useStartPayload } from './use-provider';
 
 /**
  * How a Google sign-in through the browser's picker ended. A click (`signIn`) and a page-open attempt (`autoSignIn`)
@@ -91,7 +91,7 @@ export const useGoogleNative = (
   const appSettings = context?.state.appSettings;
   const google = appSettings?.google;
   const { federatedWithRedirect } = useProvider(redirectUrl, createTenant, federatedLanding);
-  const startPayload = useFederatedStartPayload(redirectUrl, createTenant, federatedLanding);
+  const startPayload = useStartPayload(redirectUrl, createTenant, federatedLanding);
   const { get } = useUrlParams({ invite_token: '' });
   const inviteTokenFromUrl = get('invite_token') ?? undefined;
 
@@ -105,7 +105,7 @@ export const useGoogleNative = (
   // The native start carries no `state`, so an app that needs it echoed keeps the redirect. Only `state` and
   // `parent_challenge_id` are used at render; a sign-in takes the payload's URLs from the latest render, and they are
   // empty on the server.
-  const { state: handOffState, parent_challenge_id } = startPayload(Providers.google);
+  const { state: handOffState, parent_challenge_id } = startPayload();
   const oidcParent = context?.oidcParent;
   const underParent = (oidcParent !== undefined && oidcParent !== 'none') || parent_challenge_id !== undefined;
   // The native answer cannot carry an invitation's destination: a standalone invitation keeps the redirect. Under a
@@ -141,7 +141,7 @@ export const useGoogleNative = (
   }, [passflow, gatesOpen, gateKey]);
 
   const nativePayload = (inviteToken?: string) => {
-    const { redirect_url, scopes, create_tenant } = startPayload(Providers.google);
+    const { redirect_url, scopes, create_tenant } = startPayload();
     const payload = { redirect_url, scopes, create_tenant, invite_token: inviteToken || undefined, parent_challenge_id };
     return passflow.hostedSession ? withoutOwnRedirect(payload, window.location.origin) : payload;
   };

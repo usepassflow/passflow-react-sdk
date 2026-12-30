@@ -12,7 +12,7 @@ import {
 import { phone } from 'phone';
 import queryString from 'query-string';
 import type { FC } from 'react';
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo, useRef, useState } from 'react';
 import { ErrorComponent } from '@/components/error';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
@@ -38,8 +38,9 @@ import {
   useSignUp,
 } from '@/hooks';
 import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
-import { useFederatedStartError } from '@/hooks/use-federated-start-error';
+import { useCompanyLogin } from '@/hooks/use-company-login';
 import { useReloadWhenRequestIsOver } from '@/hooks/use-reload-when-request-is-over';
+import { useSsoStart } from '@/hooks/use-sso-start';
 import type { AuthUiError, DefaultMethod, FederatedLanding } from '@/types';
 import {
   type AuthMethods,
@@ -62,13 +63,16 @@ import {
 import {
   AGENT_TOOL_OPTIONS,
   AGENT_TOOL_TEXT,
+  companyLoginAnswer,
   credentialsFromIdentity,
   passwordlessStartAnswer,
   passwordPolicyAnswer,
   signInAnswer,
 } from '@/utils/agent-tools';
+import { companyAskErrors, companyOfferBeforeCodeMessage } from '@/utils/auth-error';
 import { logoAlt } from '@/utils/logo-alt';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
+import { withSignInWhenSsoOnly } from '../sso-only';
 
 const ACTION_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
 
@@ -152,7 +156,7 @@ const SignUpFormScreen: FC<TSignUp> = ({
     error: errorApp,
     loginAppTheme,
   } = useAppSettings();
-  const { federatedWithRedirect } = useProvider(redirectUrl, createTenantForNewUser, federatedLanding);
+  const { federatedWithRedirect, ssoWithRedirect } = useProvider(redirectUrl, createTenantForNewUser, federatedLanding);
 
   if (isErrorApp) throw new Error(errorApp);
 
@@ -177,19 +181,30 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const passwordlessComplete = usePasswordlessComplete();
   // Sign-up offers the picker on a click only, never when the page opens.
   const google = useGoogleNative(redirectUrl, createTenantForNewUser, federatedLanding);
-  // A social button's start: a start core could not make shows its message on the form.
-  const providerStart = useFederatedStartError();
+  // The start of a social button or a company login: one that core could not make shows its message on the form.
+  const providerStart = useSsoStart((id, loginHint) =>
+    ssoWithRedirect(id, { inviteToken: inviteToken ?? undefined, loginHint }),
+  );
+  const startConnection = (id: string, loginHint?: string) => {
+    if (hasInvalidTarget) showStartFromApp();
+    else providerStart.startSso(id, loginHint);
+  };
+  const company = useCompanyLogin({ appSettings, open: startConnection });
+  // The email address of the last action, for the company login beside its error.
+  const typedEmail = useRef<string | undefined>(undefined);
   // Google's own error, or at first the one the redirect to this page came back with.
   const [startError, setStartError] = useState<AuthUiError | null>(() =>
     errorUrl ? { message: authRedirectErrorFrom(errorUrl, Boolean(hosted?.invitationReturn.current)), scope: 'form' } : null,
   );
 
   /** Starts every explicit sign-up action, from the screen or an agent tool. `false`: a sign-in is in progress. */
-  const beginExplicit = (): boolean => {
+  const beginExplicit = (values?: LoginCredentialsValues): boolean => {
     if (google.isPending()) return false;
     google.cancelAuto();
     setStartError(null);
     providerStart.clear();
+    company.clearOffer();
+    typedEmail.current = values && emailRegex.test(values.emailOrUsername) ? values.emailOrUsername : undefined;
     return true;
   };
 
@@ -319,7 +334,17 @@ const SignUpFormScreen: FC<TSignUp> = ({
     } as Partial<PassflowPasswordlessSignInPayload>;
   };
 
+  /** Asks before a code or a link is sent: that request does not always say that a company login is needed. */
+  const askFirst = async () => {
+    // The offer replaces the error of an earlier try.
+    reset();
+    const asked = await company.ask(typedEmail.current, companyOfferBeforeCodeMessage);
+    if (asked === 'invalid-email' || asked === 'unavailable') setStartError(companyAskErrors[asked]);
+    return asked;
+  };
+
   const handlePasswordless = async (values: LoginCredentialsValues) => {
+    if ((await askFirst()) !== 'none') return;
     await submitPasswordless(passwordlessPayloadFrom(values), values.method);
   };
 
@@ -367,8 +392,12 @@ const SignUpFormScreen: FC<TSignUp> = ({
   };
 
   const antiBot = useAntiBot(appSettings);
-  const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
-  const shownError = startError ?? formError;
+  // Every action clears the failed start, so its message is the latest.
+  const failedStart: AuthUiError | null = providerStart.error
+    ? { message: providerStart.error, scope: 'form', connectionId: providerStart.connectionId }
+    : null;
+  const shownError = company.startable(failedStart ?? startError ?? (isError ? error : null));
+  const companyConnectionId = (failedStart ? undefined : company.offer?.connectionId) ?? shownError?.connectionId;
   useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
   const signInLink = {
@@ -385,17 +414,20 @@ const SignUpFormScreen: FC<TSignUp> = ({
     authMethods,
     actions: {
       password: async ({ identity, password }) => {
-        if (!beginExplicit()) return ACTION_IN_PROGRESS;
+        const values = credentialsFromIdentity(identity, password);
+        if (!beginExplicit(values)) return ACTION_IN_PROGRESS;
         // The screen checks the password rules before it sends; so does the tool.
         const refusal = passwordPolicyAnswer(passwordPolicy, password);
         if (refusal) return refusal;
-        return signInAnswer(await handlePassword(credentialsFromIdentity(identity, password), AGENT_TOOL_OPTIONS), readError());
+        return signInAnswer(await handlePassword(values, AGENT_TOOL_OPTIONS), company.startable(readError()));
       },
       startPasswordless: async ({ identity }) => {
-        if (!beginExplicit()) return ACTION_IN_PROGRESS;
         const values = credentialsFromIdentity(identity);
+        if (!beginExplicit(values)) return ACTION_IN_PROGRESS;
+        const stopped = companyLoginAnswer(await askFirst());
+        if (stopped) return stopped;
         const start = await startPasswordless(passwordlessPayloadFrom(values), values.method, AGENT_TOOL_OPTIONS);
-        return passwordlessStartAnswer(identity.value, start, readError());
+        return passwordlessStartAnswer(identity.value, start, company.startable(readError()));
       },
       completePasswordless: async ({ challengeId, code }) => {
         if (!beginExplicit()) return ACTION_IN_PROGRESS;
@@ -507,7 +539,9 @@ const SignUpFormScreen: FC<TSignUp> = ({
         credentialPurpose: 'sign-up',
         forcePasskey: Boolean(appSettings?.force_passwordless_login && authMethods.passkey),
         allowPasskeyToggle: true,
-        busy: isLoading,
+        // A required login opens with no button of its own: the button that was pressed shows the spinner.
+        busy: isLoading || company.isAsking || (providerStart.pendingId !== undefined && !companyConnectionId),
+        pendingConnectionId: providerStart.pendingId,
         pendingProvider: google.pending ? Providers.google : undefined,
         primaryLabel: isLoading ? 'Creating account…' : 'Sign Up',
         busyLabel: 'Creating account…',
@@ -521,24 +555,33 @@ const SignUpFormScreen: FC<TSignUp> = ({
           ...signInLink,
         },
         onPassword: (values) => {
-          if (beginExplicit()) void handlePassword(values);
+          if (beginExplicit(values)) void handlePassword(values);
         },
         onPasswordless: (values) => {
-          if (beginExplicit()) void handlePasswordless(values);
+          if (beginExplicit(values)) void handlePasswordless(values);
         },
         passkeyEmail: signUpSettings?.registration_requires_proven_email ? passkeyEmail : undefined,
         onPasskey: (values) => {
-          if (beginExplicit()) void submitPasskey(values);
+          if (beginExplicit(values)) void submitPasskey(values);
         },
         ...(canSignInWithSecurityKey(appSettings, authMethods.passkey) && {
           onSecurityKey: (values: LoginCredentialsValues) => {
-            if (beginExplicit()) void submitSecurityKey(values);
+            if (beginExplicit(values)) void submitSecurityKey(values);
           },
         }),
         onProvider: (provider) => {
           if (beginExplicit()) providerStart.start(() => handleProvider(provider));
         },
+        // The message and the button stay while the login opens.
+        companyLogin: companyConnectionId
+          ? {
+              connectionId: companyConnectionId,
+              note: company.offer?.note,
+              onStart: (id) => startConnection(id, typedEmail.current),
+            }
+          : undefined,
         onReset: () => {
+          company.clearOffer();
           reset();
           setStartError(null);
           providerStart.clear();
@@ -549,6 +592,8 @@ const SignUpFormScreen: FC<TSignUp> = ({
   );
 };
 
-export const SignUpForm = withHydration(SignUpFormScreen);
+const SignUpScreen = withSignInWhenSsoOnly(SignUpFormScreen);
 
-export const SignUp = withError(SignUpFormScreen, ErrorComponent);
+export const SignUpForm = withHydration(SignUpScreen);
+
+export const SignUp = withError(SignUpScreen, ErrorComponent);

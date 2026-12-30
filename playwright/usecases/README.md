@@ -20,7 +20,7 @@ pnpm usecases:docs                   # checks every docs link on the live site
 In UI mode, pick a flow and press Run. The Annotations tab has the description, docs link and config. The Attachments tab
 has `config.json`, one screenshot per step and `served-app-settings.json`. Filter by tag, such as `@passkey` or `@hosted`.
 
-The list runs from the main flows to the additional ones, then enterprise SSO, then experimental features. The numbers in
+The list runs from the main flows to the additional ones, then single sign-on (SSO), then experimental features. The numbers in
 the folder and file names set that order.
 
 The servers use port 5173, so only one run at a time per machine. Hosted entries show the SDK at this commit; the hosted
@@ -140,7 +140,8 @@ usecase({
 | ----------------------------------------------- | ---------------------------------------- |
 | `01-sign-in/01-signin-email-password`           | a form in an app                         |
 | `01-sign-in/07-signin-magic-link-other-browser` | a second browser                         |
-| `04-providers/01-federated-google-redirect`     | a redirect to a provider, and SSO        |
+| `04-providers/01-federated-google-redirect`     | a redirect to a provider                 |
+| `13-sso/01-sso-company-page`                    | SSO                                      |
 | `05-second-factor/01-2fa-totp`                  | a second factor                          |
 | `09-device-and-cli/03-device-consent`           | a hosted page                            |
 | `07-hosted-login/01-hosted-session-signin`      | the hosted login with its cookie session |
@@ -178,7 +179,7 @@ other fields (`two_factor_settings`, `cli_settings`, …) are documentation. Not
 
 In `mocks()`, in this order: helpers from `playwright/tests/*.helpers.ts`, shared mocks from `mocks.ts`, your own
 `page.route` lines, `installDiscovery(page)` if the URL has no app id, and **last** `serveApp(page, config.app, derived?)`.
-`serveApp` owns `/app/settings`. Fields the server computes (`defaults`, `push`, `connections`, `google`, `token_delivery`) go in `derived`.
+`serveApp` owns `/app/settings`. Fields the server computes (`defaults`, `push`, `sso`, `google`, `token_delivery`) go in `derived`.
 Playwright tries the newest route first, so a later route overrides a helper's.
 
 - Move a mock to `mocks.ts` only when two entries repeat it and both get shorter.

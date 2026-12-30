@@ -44,6 +44,7 @@ export const Replaced: Story = {
 
 /** Refuses every address, as a server would, after a moment. */
 const Form = () => {
+  const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -58,13 +59,18 @@ const Form = () => {
     <LoginScreen
       chrome={{ title: 'Company sign-in' }}
       state={{
-        kind: 'sso',
-        step: 'email',
+        kind: 'two-factor-code',
+        factor: { type: 'recovery' },
         label: 'Work email',
         submitLabel: 'Continue',
+        busyLabel: 'Continue',
+        code: value,
+        canSubmit: value !== '',
         busy,
-        error,
+        alert: error ? { tone: 'error', message: error } : undefined,
+        autoFocus: true,
         secondaryAction: { label: 'Back to sign in', onClick: () => undefined },
+        onCodeChange: setValue,
         onSubmit: () => setBusy(true),
       }}
     />

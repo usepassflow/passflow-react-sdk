@@ -1,7 +1,6 @@
 import {
   type InternalStrategyChallenge,
   type PassflowAuthOptions,
-  type PassflowFederatedAuthPayload,
   type PassflowPasskeyAuthenticateStartPayload,
   type PassflowPasswordlessResponse,
   type PassflowPasswordlessSignInPayload,
@@ -12,17 +11,10 @@ import {
 import { phone } from 'phone';
 import queryString from 'query-string';
 import type { FC } from 'react';
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorComponent } from '@/components/error';
 import { SignInEndingScreen } from '@/components/form/signed-in';
-import { hasFollowedOIDCRedirect, readParentChallengeIdFromURL } from '@/components/provider/passflow-provider';
-import {
-  type LoginCredentialsValues,
-  type LoginMethodConfig,
-  LoginScreen,
-  type LoginScreenChrome,
-  type LoginScreenState,
-} from '@/components/ui';
+import { type LoginCredentialsValues, type LoginMethodConfig, LoginScreen, type LoginScreenChrome } from '@/components/ui';
 import { HostedFlowContext, PassflowContext, routes, useSearchSource } from '@/context';
 import { withError, withHydration } from '@/hocs';
 import {
@@ -35,13 +27,13 @@ import {
   usePasswordlessComplete,
   useProvider,
   useSignIn,
-  useSignInEnding,
 } from '@/hooks';
 import { useAuthAgentTools } from '@/hooks/use-auth-agent-tools';
-import { useEnterpriseSso } from '@/hooks/use-enterprise-sso';
-import { useFederatedStartError } from '@/hooks/use-federated-start-error';
+import { useCompanyLogin } from '@/hooks/use-company-login';
+import { useCompanyRefusal } from '@/hooks/use-company-refusal';
 import { useGooglePageOpen } from '@/hooks/use-google-native';
 import { useReloadWhenRequestIsOver } from '@/hooks/use-reload-when-request-is-over';
+import { useSsoStart } from '@/hooks/use-sso-start';
 import type { AuthUiError, FederatedLanding } from '@/types';
 import {
   type AuthMethods,
@@ -55,35 +47,32 @@ import {
   getUrlErrors,
   isSignUpClosed,
   passwordChangeRequiredReason,
-  routeToSecondFactor,
   securityKeyIdentifierFrom,
+  setupErrorMessage,
   urlWithoutParentChallenge,
   useUrlParams,
   withoutRedirectErrors,
-  withPromptLogin,
 } from '@/utils';
 import {
   AGENT_TOOL_OPTIONS,
   AGENT_TOOL_TEXT,
+  companyLoginAnswer,
   credentialsFromIdentity,
   passwordlessStartAnswer,
   signInAnswer,
 } from '@/utils/agent-tools';
 import {
+  companyAskErrors,
+  companyLoginAddressMessage,
+  companyOfferBeforeCodeMessage,
+  companyOfferMessage,
   emailSharedUnverifiedResetMessage,
-  enterpriseContinueLabel,
-  enterpriseEmailLabel,
-  enterpriseEmailStepSubtitle,
-  enterpriseEmailStepTitle,
-  enterpriseNotAvailableMessage,
-  enterprisePickerListLabel,
-  enterprisePickerTitle,
-  enterpriseUseDifferentEmailLabel,
-  twoFactorBackToSignInLabel,
 } from '@/utils/auth-error';
-import { hasEnterpriseConnections } from '@/utils/enterprise-connections';
 import { logoAlt } from '@/utils/logo-alt';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
+import { ssoOf } from '@/utils/sso';
+import { useEmailCodeScreen } from './use-email-code-screen';
+import { useSignInCompletion } from './use-sign-in-completion';
 
 const SIGN_IN_IN_PROGRESS = { text: AGENT_TOOL_TEXT.signInInProgress, isError: true };
 
@@ -147,7 +136,6 @@ const SignInFormScreen: FC<TSignIn> = ({
   const redirectUrl = redirectUrlOf(names);
   const passflow = usePassflow();
   const { navigate } = useNavigation();
-  const { ending, retry, finishSignIn, showStartFromApp } = useSignInEnding();
   const hosted = useContext(PassflowContext)?.hosted;
   const judgesSession = hosted?.pageSession !== undefined;
   // This form can stand over a target it cannot end at only after a redirect error: then no provider is started.
@@ -163,21 +151,29 @@ const SignInFormScreen: FC<TSignIn> = ({
     error: errorApp,
     loginAppTheme,
   } = useAppSettings();
-  const { federatedWithRedirect } = useProvider(redirectUrl, createTenantForNewUser, federatedLanding);
+  const { ending, retry, completeSignIn, showStartFromApp } = useSignInCompletion(
+    redirectUrl,
+    appSettings?.defaults?.redirect,
+    twoFactorVerifyPath ?? routes.two_factor_verify.path,
+  );
+  const { federatedWithRedirect, ssoWithRedirect } = useProvider(redirectUrl, createTenantForNewUser, federatedLanding);
 
   if (isErrorApp) throw new Error(errorApp);
 
-  const authMethods = useMemo(() => getAuthMethods(appSettings?.auth_strategies), [appSettings]);
+  const { isEnabled: hasSso, connections, isOnly } = ssoOf(appSettings);
+  const authMethods = useMemo(() => getAuthMethods(isOnly ? [] : appSettings?.auth_strategies), [appSettings, isOnly]);
   const loginMethods = useMemo(() => getLoginMethodConfig(authMethods), [authMethods]);
   const { error: errorUrl, message: messageUrl } = getUrlErrors();
+  const refusal = useCompanyRefusal();
 
-  // On a page that judges the hosted session the error shows on the form instead.
-  if (errorUrl && !judgesSession) {
+  // On a page that judges the hosted session the error shows on the form instead, and so does a refusal that names the
+  // company login.
+  if (errorUrl && !refusal && !judgesSession) {
     console.error('[passflow] sign-in redirect returned an error', { error: errorUrl, message: messageUrl });
     throw new Error(authRedirectErrorFrom(errorUrl));
   }
 
-  const { get } = useUrlParams({ invite_token: '' });
+  const { get, set } = useUrlParams({ invite_token: '' });
   const inviteToken = get('invite_token');
   const invitationChrome = getInvitationAuthChrome(inviteToken, 'sign-in');
   // The identifier of the password sign-in in flight, carried to forgot-password if the password must change.
@@ -213,61 +209,41 @@ const SignInFormScreen: FC<TSignIn> = ({
     onPasswordChangeRequired: goToPasswordReset,
     onEmailSharedUnverified: confirmSharedEmail,
   });
-  // A redirect that landed here and owes an emailed code: the step opens before the first paint.
-  const landing = hosted?.landing;
-  useLayoutEffect(() => {
-    if (landing?.kind !== 'email-code') return;
-    emailCode.enter({ email_verification_required: true, challenge_id: landing.challengeId }, { canResend: false });
-  }, [landing, emailCode.enter]);
-  // The step lives in memory only. After a reload the form must show, not the end of an older live session.
-  const owesEmailCode = judgesSession && emailCode.step.kind === 'code';
-  useEffect(() => {
-    const search = searchSource.read();
-    if (!owesEmailCode || new URLSearchParams(search).get('prompt') === 'login') return;
-    searchSource.write(withPromptLogin(search), { replace: true });
-  }, [owesEmailCode, searchSource]);
-  const leaveEmailCode = () => {
-    emailCode.cancel();
-    hosted?.clearLanding();
-  };
+  const emailCodeScreen = useEmailCodeScreen(emailCode, () => completeSignIn());
   const passwordlessComplete = usePasswordlessComplete();
   const google = useGoogleNative(redirectUrl, createTenantForNewUser, federatedLanding);
-  // A social button's start: a start core could not make shows its message on the form.
-  const providerStart = useFederatedStartError();
+  // The start of a social button or an SSO connection: one that core could not make shows its message on the form.
+  const providerStart = useSsoStart((id, loginHint) =>
+    ssoWithRedirect(id, { inviteToken: inviteToken ?? undefined, loginHint }),
+  );
+  const company = useCompanyLogin({ appSettings, open: (id, loginHint) => startConnection(id, loginHint) });
+  // The email address of the last action, for the company login beside its error.
+  const typedEmail = useRef<string | undefined>(undefined);
+  // The address, not a button, started the connection.
+  const [isAddressStart, setIsAddressStart] = useState(false);
   // Google's own error, or at first the one the redirect to this page came back with.
-  const [startError, setStartError] = useState<AuthUiError | null>(() =>
-    errorUrl ? { message: authRedirectErrorFrom(errorUrl, Boolean(hosted?.invitationReturn.current)), scope: 'form' } : null,
+  const [startError, setStartError] = useState<AuthUiError | null>(
+    () =>
+      refusal ??
+      (errorUrl
+        ? { message: authRedirectErrorFrom(errorUrl, Boolean(hosted?.invitationReturn.current)), scope: 'form' }
+        : null),
   );
 
   /** Starts every explicit sign-in action, from the screen or an agent tool. `false`: a sign-in is in progress. */
-  const beginExplicit = (): boolean => {
+  const beginExplicit = (values?: LoginCredentialsValues): boolean => {
     if (google.isPending()) return false;
     google.cancelAuto();
     setStartError(null);
     providerStart.clear();
+    company.clearOffer();
+    typedEmail.current = values && emailRegex.test(values.emailOrUsername) ? values.emailOrUsername : undefined;
+    setIsAddressStart(false);
     return true;
   };
 
-  const oidcLayerOwnsRedirect = (): boolean => {
-    if (hasFollowedOIDCRedirect()) return true;
-    if (readParentChallengeIdFromURL()) {
-      console.error(
-        '[passflow] login took the legacy token path while parent_challenge_id is present on the URL — the OIDC interceptor did not engage and the RP redirect will not happen',
-      );
-    }
-    return false;
-  };
-
-  // `requested` is the server's own target when the answer names one, as a passwordless completion does.
-  const completeAuthentication = async (requested: string | undefined = redirectUrl) => {
-    if (routeToSecondFactor(passflow, navigate, twoFactorVerifyPath ?? routes.two_factor_verify.path, searchSource.read()))
-      return;
-    if (oidcLayerOwnsRedirect()) return;
-    await finishSignIn(requested, appSettings?.defaults?.redirect);
-  };
-
   // Resolves as soon as the outcome is known: the completion it starts may leave the page, and an agent tool still
-  // needs its answer.
+  // needs its answer. `company-login`: the login of the person's company opens in its place.
   const submitPassword = async (userPayload: PassflowSignInPayload, options?: PassflowAuthOptions) => {
     const payload = {
       ...userPayload,
@@ -280,9 +256,28 @@ const SignInFormScreen: FC<TSignIn> = ({
       ...(username && { username }),
       ...(phoneNumber && { phone: phoneNumber }),
     };
+    const identifier = email ?? username ?? phoneNumber ?? '';
+    if (company.openRequired(identifier)) {
+      reset();
+      return 'company-login';
+    }
     const status = await fetch(payload, 'password', options);
-    if (status) void completeAuthentication();
+    if (status) {
+      void completeSignIn();
+      return status;
+    }
+    const connectionId = readError()?.connectionId;
+    if (connectionId && company.openRequired(identifier, connectionId)) {
+      reset();
+      return 'company-login';
+    }
+    askAfterRefusal();
     return status;
+  };
+
+  const askAfterRefusal = () => {
+    const refused = readError();
+    if (refused && !refused.connectionId) void company.ask(typedEmail.current, companyOfferMessage);
   };
 
   const submitPasskey = async (passkeyPayload: PassflowPasskeyAuthenticateStartPayload) => {
@@ -293,7 +288,7 @@ const SignInFormScreen: FC<TSignIn> = ({
 
     passwordIdentityRef.current = {};
     const response = await fetch(payload, 'passkey');
-    if (response) await completeAuthentication();
+    if (response) await completeSignIn();
   };
 
   const startPasswordless = async (
@@ -369,7 +364,17 @@ const SignInFormScreen: FC<TSignIn> = ({
     } as Partial<PassflowPasswordlessSignInPayload>;
   };
 
+  /** Asks before a code or a link is sent: that request does not always say that a company login is needed. */
+  const askFirst = async (note: string) => {
+    // The offer replaces the error of an earlier try.
+    reset();
+    const asked = await company.ask(typedEmail.current, note);
+    if (asked === 'invalid-email' || asked === 'unavailable') setStartError(companyAskErrors[asked]);
+    return asked;
+  };
+
   const handlePasswordless = async (values: LoginCredentialsValues) => {
+    if ((await askFirst(companyOfferBeforeCodeMessage)) !== 'none') return;
     await submitPasswordless(passwordlessPayloadFrom(values), values.method);
   };
 
@@ -388,7 +393,8 @@ const SignInFormScreen: FC<TSignIn> = ({
     } as PassflowSecurityKeyAuthenticateStartPayload;
 
     passwordIdentityRef.current = {};
-    if (await fetch(payload, 'security-key')) await completeAuthentication();
+    if (await fetch(payload, 'security-key')) await completeSignIn();
+    else askAfterRefusal();
   };
 
   // A click and a page-open attempt end the same way for the same answer.
@@ -398,7 +404,7 @@ const SignInFormScreen: FC<TSignIn> = ({
       case 'signed-in':
       // The second factor is routed to first.
       case 'two-factor-required':
-        void completeAuthentication();
+        void completeSignIn();
         return;
       case 'email-code-required':
         emailCode.enter(result.answer, { canResend: false });
@@ -415,7 +421,7 @@ const SignInFormScreen: FC<TSignIn> = ({
     }
   };
 
-  const handleProvider = (provider: PassflowFederatedAuthPayload['provider'], options?: PassflowAuthOptions) => {
+  const handleProvider = (provider: Providers, options?: PassflowAuthOptions) => {
     if (hasInvalidTarget) {
       showStartFromApp();
       return;
@@ -428,35 +434,46 @@ const SignInFormScreen: FC<TSignIn> = ({
     void google.signIn(inviteToken ?? undefined, options).then(handleGoogleResult);
   };
 
-  // The emailed code answers like a sign-in: the same 2FA, OIDC and redirect path follows.
-  const verifyEmailCode = async (code: string) => {
-    if (!(await emailCode.verify(code))) return;
-    // The code is spent: the way back to this screen must not open it again.
-    hosted?.clearLanding();
-    await completeAuthentication();
+  const startConnection = (id: string, loginHint?: string) => {
+    if (hasInvalidTarget) showStartFromApp();
+    else providerStart.startSso(id, loginHint);
   };
 
-  const resendEmailCode = async () => {
-    if (await emailCode.resend()) await completeAuthentication();
-  };
+  // `connection=` in the address starts that connection. It leaves the address first, with the `iss` beside it, so Back from
+  // the identity provider and a reload show the plain form. Beside an error it only leaves.
+  const connection = get('connection');
+  const startedConnection = useRef<string | null>(null);
+  useEffect(() => {
+    // The address changes only after this effect, which StrictMode runs twice.
+    if (!appSettings || refusal || startedConnection.current === connection) return;
+    startedConnection.current = connection;
+    if (!connection) return;
+    set({ connection: '', iss: '' }, { replace: true });
+    if (errorUrl) return;
+    beginExplicit();
+    // The server refuses every start in an app with SSO off.
+    if (!hasSso) {
+      setStartError({ message: authRedirectErrorFrom('error.sso.unavailable'), scope: 'form' });
+      return;
+    }
+    setIsAddressStart(true);
+    startConnection(connection);
+  }, [appSettings, connection]);
+  const isStartingFromAddress =
+    Boolean(appSettings && connection && !errorUrl && !refusal) || (isAddressStart && providerStart.pendingId !== undefined);
 
   const antiBot = useAntiBot(appSettings);
-  const formError = isError ? error : providerStart.error ? { message: providerStart.error, scope: 'form' as const } : null;
-  const shownError = startError ?? formError;
+  // Every action clears the failed start, so its message is the latest.
+  const failedStart: AuthUiError | null = providerStart.error
+    ? { message: providerStart.error, scope: 'form', connectionId: providerStart.connectionId }
+    : null;
+  const shownError = company.startable(failedStart ?? startError ?? (isError ? error : null));
   useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
-  // An SSO connection starts like a social provider, so it carries the same redirect, scopes and invite token, plus the
-  // email as the login hint.
-  const sso = useEnterpriseSso((provider, loginHint) =>
-    hasInvalidTarget ? showStartFromApp() : federatedWithRedirect(provider, inviteToken ?? undefined, undefined, loginHint),
-  );
-  // Whether the SSO entry shows: only for an app with an SSO connection.
-  const showSsoEntry = hasEnterpriseConnections(appSettings);
-
-  const shown = ending === 'none' && emailCode.step.kind === 'none' && sso.step.kind === 'idle';
+  const shown = ending === 'none' && emailCodeScreen === null && !isStartingFromAddress;
   // Settings may still be loading: the link shows once they say sign-up is open.
   const signUpLink =
-    appSettings && signUpPath !== null && !isSignUpClosed(appSettings)
+    appSettings && !isOnly && signUpPath !== null && !isSignUpClosed(appSettings)
       ? { to: signUpPath, search: withoutRedirectErrors(searchSource.read()) }
       : undefined;
 
@@ -468,14 +485,19 @@ const SignInFormScreen: FC<TSignIn> = ({
     authMethods,
     actions: {
       password: async ({ identity, password }) => {
-        if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;
-        return signInAnswer(await handlePassword(credentialsFromIdentity(identity, password), AGENT_TOOL_OPTIONS), readError());
+        const values = credentialsFromIdentity(identity, password);
+        if (!beginExplicit(values)) return SIGN_IN_IN_PROGRESS;
+        const outcome = await handlePassword(values, AGENT_TOOL_OPTIONS);
+        if (outcome === 'company-login') return { text: AGENT_TOOL_TEXT.companyOpening };
+        return signInAnswer(outcome, company.startable(readError()));
       },
       startPasswordless: async ({ identity }) => {
-        if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;
         const values = credentialsFromIdentity(identity);
+        if (!beginExplicit(values)) return SIGN_IN_IN_PROGRESS;
+        const stopped = companyLoginAnswer(await askFirst(companyOfferBeforeCodeMessage));
+        if (stopped) return stopped;
         const start = await startPasswordless(passwordlessPayloadFrom(values), values.method, AGENT_TOOL_OPTIONS);
-        return passwordlessStartAnswer(identity.value, start, readError());
+        return passwordlessStartAnswer(identity.value, start, company.startable(readError()));
       },
       completePasswordless: async ({ challengeId, code }) => {
         if (!beginExplicit()) return SIGN_IN_IN_PROGRESS;
@@ -485,7 +507,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         );
         if (!response) return { text: passwordlessComplete.readError() || AGENT_TOOL_TEXT.failed, isError: true };
         const outcome = passflow.isTwoFactorVerificationRequired() ? 'two-factor-required' : 'signed-in';
-        void completeAuthentication(response.redirect_url);
+        void completeSignIn(response.redirect_url);
         return signInAnswer(outcome, null);
       },
       startSocial: async ({ provider }) => {
@@ -503,7 +525,8 @@ const SignInFormScreen: FC<TSignIn> = ({
     },
   });
 
-  useGooglePageOpen(google, shown, handleGoogleResult);
+  // After a refusal it would offer the refused account again.
+  useGooglePageOpen(google, shown && !isOnly && !refusal, handleGoogleResult);
 
   // The application name set in the admin panel's Login Appearance.
   const appName = loginAppTheme?.application_name?.trim();
@@ -519,98 +542,72 @@ const SignInFormScreen: FC<TSignIn> = ({
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
-  const { step } = emailCode;
+  if (emailCodeScreen) {
+    return <LoginScreen chrome={{ ...chrome, ...emailCodeScreen.chrome }} state={emailCodeScreen.state} antiBot={antiBot} />;
+  }
 
-  if (step.kind !== 'none') {
-    // The server does not answer a sign-in with a link today; the state is mapped anyway.
-    const stepState: LoginScreenState =
-      step.kind === 'code'
-        ? {
-            kind: 'email-code',
-            message: step.message,
-            error: emailCode.error,
-            busy: emailCode.isVerifying,
-            resend: emailCode.canResend
-              ? {
-                  restartKey: step.challengeId,
-                  busy: emailCode.isResending,
-                  onResend: () => void resendEmailCode(),
-                }
-              : undefined,
-            secondaryAction: { label: 'Use a different account', onClick: leaveEmailCode },
-            onSubmit: (code) => void verifyEmailCode(code),
-          }
-        : {
-            kind: 'status',
-            tone: 'info',
-            message: step.message,
-            primaryAction: { label: 'Back to sign in', onClick: leaveEmailCode },
-          };
-
+  if (isStartingFromAddress) {
     return (
       <LoginScreen
-        chrome={{
-          ...chrome,
-          title: step.kind === 'code' ? 'Verify your email' : 'Check your email',
-          subtitle: step.kind === 'code' ? 'Enter the code to finish signing in' : 'Follow the link to finish signing in',
-        }}
-        state={stepState}
+        chrome={chrome}
+        state={{ kind: 'status', tone: 'working', message: 'Opening the sign-in…', testId: 'sso-starting' }}
         antiBot={antiBot}
       />
     );
   }
 
-  const ssoStep = sso.step;
+  const onConnection = (id: string) => {
+    if (beginExplicit()) startConnection(id);
+  };
 
-  if (ssoStep.kind !== 'idle') {
-    const backToSignIn = { label: twoFactorBackToSignInLabel, onClick: sso.close };
-    const useDifferentEmail = { label: enterpriseUseDifferentEmailLabel, onClick: sso.back };
-    const ssoState: LoginScreenState =
-      ssoStep.kind === 'email'
-        ? {
-            kind: 'sso',
-            step: 'email',
-            label: enterpriseEmailLabel,
-            submitLabel: enterpriseContinueLabel,
-            busy: ssoStep.busy,
-            error: ssoStep.error,
-            secondaryAction: backToSignIn,
-            onSubmit: (email) => void sso.submitEmail(email),
-          }
-        : ssoStep.kind === 'picker'
-          ? {
-              kind: 'sso',
-              step: 'picker',
-              label: enterprisePickerListLabel,
-              connections: ssoStep.connections.map(({ connection_id, display_name }) => ({
-                id: connection_id,
-                name: display_name,
-              })),
-              busy: ssoStep.busy,
-              error: ssoStep.error,
-              secondaryAction: useDifferentEmail,
-              onSelect: sso.choose,
-            }
-          : {
-              kind: 'status',
-              tone: 'disabled',
-              message: enterpriseNotAvailableMessage,
-              primaryAction: useDifferentEmail,
-              secondaryAction: backToSignIn,
-            };
-
+  if (isOnly) {
     return (
       <LoginScreen
-        chrome={{
-          ...chrome,
-          title: ssoStep.kind === 'picker' ? enterprisePickerTitle : enterpriseEmailStepTitle,
-          subtitle: ssoStep.kind === 'email' ? enterpriseEmailStepSubtitle : undefined,
-        }}
-        state={ssoState}
+        chrome={chrome}
+        state={
+          connections.length > 0
+            ? {
+                kind: 'sso',
+                connections,
+                pendingId: providerStart.pendingId,
+                error: shownError?.message,
+                onStart: onConnection,
+              }
+            : { kind: 'status', tone: 'error', message: setupErrorMessage, testId: 'sign-in-setup' }
+        }
         antiBot={antiBot}
       />
     );
   }
+
+  const hasNoMethod =
+    connections.length === 0 &&
+    loginMethods.identities.length === 0 &&
+    !loginMethods.passkey &&
+    loginMethods.providers.length === 0;
+  if (hasSso && hasNoMethod) {
+    return (
+      <LoginScreen
+        chrome={chrome}
+        state={{
+          kind: 'status',
+          tone: 'info',
+          infoIcon: 'info',
+          message: companyLoginAddressMessage,
+          error: shownError?.message,
+          testId: 'sign-in-company-address',
+        }}
+        antiBot={antiBot}
+      />
+    );
+  }
+
+  const companyConnectionId = (failedStart ? undefined : company.offer?.connectionId) ?? shownError?.connectionId;
+  // A required login opens with no button of its own: the button that was pressed shows the spinner.
+  const isOpeningRequired =
+    providerStart.pendingId !== undefined &&
+    !companyConnectionId &&
+    !connections.some(({ id }) => id === providerStart.pendingId);
 
   return (
     <LoginScreen
@@ -622,7 +619,7 @@ const SignInFormScreen: FC<TSignIn> = ({
         passwordPolicy,
         forcePasskey: Boolean(appSettings?.force_passwordless_login && authMethods.passkey),
         allowPasskeyToggle: true,
-        busy: isLoading,
+        busy: isLoading || company.isAsking || isOpeningRequired,
         pendingProvider: google.pending ? Providers.google : undefined,
         onCancel: isLoading && pendingOperation === 'passkey' ? cancelPasskey : undefined,
         primaryLabel: isLoading && pendingOperation === 'password' ? 'Signing in…' : 'Sign In',
@@ -639,28 +636,40 @@ const SignInFormScreen: FC<TSignIn> = ({
         }),
         ...(signUpLink && { footer: { prompt: "Don't have an account?", label: 'Sign Up', ...signUpLink } }),
         onPassword: (values) => {
-          if (beginExplicit()) void handlePassword(values);
+          if (beginExplicit(values)) void handlePassword(values);
         },
+        ...(hasSso && {
+          onEmail: (values: LoginCredentialsValues) => {
+            if (beginExplicit(values)) void askFirst(companyOfferMessage);
+          },
+        }),
         onPasswordless: (values) => {
-          if (beginExplicit()) void handlePasswordless(values);
+          if (beginExplicit(values)) void handlePasswordless(values);
         },
         onPasskey: () => {
           if (beginExplicit()) void handlePasskey();
         },
         ...(canSignInWithSecurityKey(appSettings, authMethods.passkey) && {
           onSecurityKey: (values: LoginCredentialsValues) => {
-            if (beginExplicit()) void handleSecurityKey(values);
+            if (beginExplicit(values)) void handleSecurityKey(values);
           },
         }),
         onProvider: (provider) => {
           if (beginExplicit()) providerStart.start(() => handleProvider(provider));
         },
-        ...(showSsoEntry && {
-          onSso: () => {
-            if (beginExplicit()) sso.open();
-          },
-        }),
+        connections,
+        pendingConnectionId: providerStart.pendingId,
+        onConnection,
+        // The message and the button stay while the login opens.
+        companyLogin: companyConnectionId
+          ? {
+              connectionId: companyConnectionId,
+              note: company.offer?.note,
+              onStart: (id) => startConnection(id, typedEmail.current),
+            }
+          : undefined,
         onReset: () => {
+          company.clearOffer();
           reset();
           setStartError(null);
           providerStart.clear();

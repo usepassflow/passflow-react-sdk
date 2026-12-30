@@ -5,6 +5,7 @@ import {
   foreign, formSelector, hold, infoPath, invite, mockHosted, own, readMessage, submit, urlError, urlErrorText, watchFor,
 } from './hosted-page.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
+import { connectionBeside } from './sso.helpers';
 
 // REQ-gate, REQ-navigation
 test('a live account waits for the read and loads the exact target document', async ({ page }) => {
@@ -94,25 +95,16 @@ for (const provider of ['Google', 'SSO']) {
   test(`${provider} cannot start over an invalid target`, async ({ page }) => {
     const server = await mockHosted(page, { providers: true });
     await page.route('**/auth/federated/**', (route) => route.fulfill({ status: 400, json: {} }));
-    await page.route('**/auth/enterprise/resolve', (route) => route.fulfill({
-      json: { available: true, connections: [{ connection_id: 'work', display_name: 'Work', protocol: 'oidc' }] },
-    }));
     await page.goto(address('/signin', { ...urlError, redirectto: foreign }));
     await expect(page.getByText(urlErrorText, { exact: true })).toBeVisible();
     if (provider === 'Google') {
       await page.getByRole('button', { name: /google/i }).click();
     } else {
-      await page.getByRole('button', { name: 'Sign In with SSO', exact: true }).click();
-      const next = page.getByRole('button', { name: 'Continue', exact: true });
-      await expect(next.or(page.getByTestId('start-from-app'))).toBeVisible();
-      if (await next.isVisible()) {
-        await page.getByRole('textbox', { name: 'Email', exact: true }).fill('mailbox@example.com');
-        await next.click();
-      }
+      await connectionBeside(page, 'Work').click();
     }
     await expectStopped(page);
     await expectNoDeparture(page, server);
-    expect(server.traffic.filter((r) => /\/auth\/(federated\/|enterprise\/start)/.test(new URL(r.url()).pathname)))
+    expect(server.traffic.filter((r) => /\/auth\/(federated\/|sso\/start)/.test(new URL(r.url()).pathname)))
       .toHaveLength(0);
   });
 }

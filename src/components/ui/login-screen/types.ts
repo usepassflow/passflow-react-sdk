@@ -91,8 +91,6 @@ export type LoginCredentialsState = {
   primaryLabel?: string;
   passwordlessLabelPrefix?: string;
   passkeyLabel?: string;
-  /** Default `Sign In with SSO`. */
-  ssoLabel?: string;
   testId?: string;
   primaryTestId?: string;
   notice?: LoginScreenNotice;
@@ -125,8 +123,20 @@ export type LoginCredentialsState = {
   onProvider?: (provider: Providers) => void;
   /** A provider sign-in is in flight: that provider's button shows the spinner and every other control is disabled. */
   pendingProvider?: Providers;
-  /** Present: the SSO entry shows under the providers. */
-  onSso?: () => void;
+  /** The app's SSO connections: a button for each shows under the social buttons, when `onConnection` is present. */
+  connections?: LoginSsoConnection[];
+  /** A connection is being started: its button shows the spinner and every other control is disabled. */
+  pendingConnectionId?: string;
+  onConnection?: (id: string) => void;
+  /** A login through the person's company: its button shows under the form's message. */
+  companyLogin?: {
+    connectionId: string;
+    /** The text above the button when the form has no error. */
+    note?: string;
+    onStart: (connectionId: string) => void;
+  };
+  /** Present: "Sign In" can be pressed with an email address and no password. */
+  onEmail?: (values: LoginCredentialsValues) => void;
   onReset?: () => void;
   /** Shown beside the alert when `error.startAgain` is set: the request behind this form is gone. */
   onStartAgain?: () => void;
@@ -184,44 +194,22 @@ export type LoginEmailCodeState = {
   onSubmit: (code: string) => void;
 };
 
-/** The SSO email step: one email field, the submit and a way back. All copy comes through props. */
-export type LoginSsoEmailState = {
-  kind: 'sso';
-  step: 'email';
-  /** Names the field. */
-  label: string;
-  submitLabel: string;
-  /** The lookup is in flight: the field and the way back are locked, and the submit shows a spinner. */
-  busy?: boolean;
-  error?: string | null;
-  secondaryAction?: LoginScreenAction;
-  testId?: string;
-  /** Receives the trimmed email. */
-  onSubmit: (email: string) => void;
-};
-
-/** One connection the SSO picker offers. */
+/** One SSO connection. Its button reads "Continue with <name>", or the name alone under "Or continue with". */
 export type LoginSsoConnection = {
   id: string;
   name: string;
 };
 
-/** The SSO picker: one button per connection and a way back. */
-export type LoginSsoPickerState = {
+/** SSO is the only way to sign in: one button for each connection, in the order given. A single one is a primary button. */
+export type LoginSsoState = {
   kind: 'sso';
-  step: 'picker';
-  /** Names the list for assistive technology. */
-  label: string;
   connections: LoginSsoConnection[];
-  /** A start is in flight: every connection and the way back are locked. */
-  busy?: boolean;
+  /** The connection being started: its button shows the spinner, and all of them are locked. */
+  pendingId?: string;
   error?: string | null;
-  secondaryAction?: LoginScreenAction;
   testId?: string;
-  onSelect: (id: string) => void;
+  onStart: (id: string) => void;
 };
-
-export type LoginSsoState = LoginSsoEmailState | LoginSsoPickerState;
 
 /** Choosing a new password: for a reset, or to finish an account started by email. */
 export type LoginNewPasswordState = {

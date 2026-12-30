@@ -1,5 +1,6 @@
 import {
   type AuthRedirectOptions,
+  COMPANY_LOGIN_REQUIRED_ERROR_ID,
   type LogOutOptions,
   type LogOutResult,
   type Passflow,
@@ -7,6 +8,7 @@ import {
   WebAdapter,
 } from '@passflow/core';
 import { setupErrorMessageFrom } from './auth-error';
+import { getUrlErrors } from './get-url-errors';
 import { fullRedirectUrl } from './redirect-url';
 import { openRequest } from './server-screens';
 import { unescapeAmpersands } from './url-params';
@@ -27,7 +29,8 @@ export const forgetSignOut = (appId?: string): void => {
   } catch {}
 };
 
-const hasSignedOutHere = (appId?: string): boolean => {
+/** Nobody signed in since a sign-out in this tab. */
+export const hasSignedOutHere = (appId?: string): boolean => {
   try {
     return sessionStorage.getItem(signedOutKey(appId)) !== null;
   } catch {
@@ -101,14 +104,22 @@ const HOSTED_PAGES = {
   invitation: { path: '/web/invitation', token: 'invite_token' },
 } as const;
 
+/** Without it the hosted page would finish the open request with the session of whoever is signed in there. */
+const companyRefusal = (): Record<string, string> => {
+  const { error, connectionId } = getUrlErrors();
+  if (error !== COMPANY_LOGIN_REQUIRED_ERROR_ID) return {};
+  return { error, ...(connectionId && { connection_id: connectionId }) };
+};
+
 /**
- * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the open request
- * and the page's own token or method go along, never the rest of the query.
+ * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the open request,
+ * the refusal of an address that needs its company login and the page's own token or method go along, never the rest of
+ * the query.
  */
 export const openHostedPage = (passflow: Passflow, page: keyof typeof HOSTED_PAGES, redirectUrl: string): void => {
   const url = new URL(`${passflow.url.replace(/\/+$/, '')}${HOSTED_PAGES[page].path}`);
   if (page === 'signIn' || page === 'signUp') {
-    url.search = new URLSearchParams(openRequest(passflow.appId)).toString();
+    url.search = new URLSearchParams({ ...openRequest(passflow.appId), ...companyRefusal() }).toString();
   } else if (page === 'forgotPassword') {
     // The sign-in form names the method in the address. Older hosted pages show an error without it.
     const method = new URLSearchParams(window.location.search).get('default_method');
@@ -130,6 +141,40 @@ export const rememberReturnPath = (page = window.location.pathname + window.loca
   try {
     sessionStorage.setItem(returnPathKey, page);
   } catch {}
+};
+
+const ISSUER_TIMEOUT_MS = 5000;
+
+/** The name the server gives itself. Null when it cannot be read in time. */
+export const readIssuer = async (serverUrl: string): Promise<string | null> => {
+  try {
+    const url = new URL(`${serverUrl.replace(/\/+$/, '')}/.well-known/openid-configuration`, window.location.href);
+    const answer = await Promise.race([
+      fetch(url.href, { credentials: 'omit' }).then((response) => (response.ok ? response.json() : null)),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), ISSUER_TIMEOUT_MS)),
+    ]);
+    return typeof answer?.issuer === 'string' ? answer.issuer : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The SSO connection the server opened a page of the app with. The server names itself beside it in `iss`: any other
+ * `connection` is a value of the app's own. `issuer` is what `readIssuer` gave, undefined when it was not asked.
+ */
+export const serverConnection = (query: URLSearchParams, issuer: string | null | undefined): string | null =>
+  issuer && query.get('iss') === issuer ? query.get('connection') : null;
+
+/** The page without that `connection` and its `iss`. Works on the raw query, so every other value keeps its exact encoding. */
+export const withoutConnection = (page: string, issuer: string | null | undefined): string => {
+  const [, path, query = '', hash = ''] = /^([^?#]*)\??([^#]*)(.*)$/s.exec(page) ?? [];
+  if (!serverConnection(new URLSearchParams(query), issuer)) return page;
+  const kept = query.split('&').filter((pair) => {
+    const params = new URLSearchParams(pair);
+    return !params.has('connection') && !params.has('iss');
+  });
+  return `${path}${kept.length > 0 ? `?${kept.join('&')}` : ''}${hash}`;
 };
 
 export const forgetReturnPath = (): void => {

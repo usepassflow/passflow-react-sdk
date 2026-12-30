@@ -1,4 +1,4 @@
-import type { PassflowAuthOptions, PassflowFederatedAuthPayload } from '@passflow/core';
+import type { PassflowAuthOptions, PassflowFederatedAuthPayload, Providers } from '@passflow/core';
 import { useContext } from 'react';
 import { HostedFlowContext, PassflowContext, routes } from '@/context';
 import type { FederatedLanding } from '@/types';
@@ -30,9 +30,6 @@ const getLoginPageLandingUrl = (appId: string, redirectUrl?: string): string => 
   return `${origin}${pathname.replace(/\/+$/, '') || '/'}?appid=${encodeURIComponent(appId)}${redirectTo}`;
 };
 
-/** A social provider, or one enterprise connection as `conn_<connection id>`. */
-type FederatedProvider = PassflowFederatedAuthPayload['provider'];
-
 const withoutUndefined = <T extends Record<string, unknown>>(value: T): Partial<T> =>
   Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as Partial<T>;
 
@@ -41,33 +38,27 @@ export type UseProviderProps = (
   createTenant?: boolean,
   federatedLanding?: FederatedLanding,
 ) => {
-  /** `options` is passed to core as the request's last argument; `loginHint` goes out as `login_hint`. */
-  federatedWithPopup: (
-    provider: FederatedProvider,
-    inviteToken?: string,
-    options?: PassflowAuthOptions,
-    loginHint?: string,
-  ) => void;
-  /** `options` is passed to core as the request's last argument; `loginHint` goes out as `login_hint`. */
-  federatedWithRedirect: (
-    provider: FederatedProvider,
-    inviteToken?: string,
-    options?: PassflowAuthOptions,
-    loginHint?: string,
+  /** `options` is passed to core as the request's last argument. */
+  federatedWithPopup: (provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void;
+  /** `options` is passed to core as the request's last argument. */
+  federatedWithRedirect: (provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void;
+  /**
+   * Starts one SSO connection. `redirectUrl` is the exact landing address, in place of the computed one. `loginHint` is
+   * the email address the provider can fill in.
+   */
+  ssoWithRedirect: (
+    connectionId: string,
+    start?: { inviteToken?: string; options?: PassflowAuthOptions; redirectUrl?: string; loginHint?: string },
   ) => void;
 };
 
 /**
- * Builds the body of a federated start from the provider's context and the page URL: the redirect, scopes, tenant
- * creation, a Simple-mode state and the URL's parent challenge. The redirect and the native Google sign-in share it.
+ * Builds the body of a federated or SSO start from the provider's context and the page URL: the redirect, scopes, tenant
+ * creation, a Simple-mode state and the URL's parent challenge. The redirects and the native Google sign-in share it.
  * On a page that judges its hosted session, the start always lands on the flow's sign-in page and carries nothing of the
  * hand-off.
  */
-export const useFederatedStartPayload = (
-  redirectUrl?: string,
-  createTenant?: boolean,
-  federatedLanding: FederatedLanding = 'app',
-) => {
+export const useStartPayload = (redirectUrl?: string, createTenant?: boolean, federatedLanding: FederatedLanding = 'app') => {
   const context = useContext(PassflowContext);
   const appId = context?.state.appId;
   const flow = useContext(HostedFlowContext);
@@ -101,48 +92,49 @@ export const useFederatedStartPayload = (
     parent_challenge_id: readParentChallengeIdFromURL(),
   });
 
-  const startPayload = (provider: FederatedProvider, inviteToken?: string, loginHint?: string) =>
-    ({
-      provider,
-      invite_token: inviteToken,
-      ...payload,
-      ...(loginHint ? { login_hint: loginHint } : {}),
-    }) as PassflowFederatedAuthPayload;
+  const startPayload = (inviteToken?: string) =>
+    ({ invite_token: inviteToken, ...payload }) as Omit<PassflowFederatedAuthPayload, 'provider'>;
 
   return startPayload;
 };
 
 export const useProvider: UseProviderProps = (redirectUrl, createTenant, federatedLanding = 'app') => {
   const passflow = usePassflow();
-  const startPayload = useFederatedStartPayload(redirectUrl, createTenant, federatedLanding);
+  const startPayload = useStartPayload(redirectUrl, createTenant, federatedLanding);
   const context = useContext(PassflowContext);
   const judgesSession = context?.hosted?.pageSession !== undefined;
 
-  const federatedWithPopup = (
-    provider: FederatedProvider,
-    inviteToken?: string,
-    options?: PassflowAuthOptions,
-    loginHint?: string,
-  ) => {
-    if (judgesSession) clearInvitationReturn();
-    passflow.federatedAuthWithPopup(startPayload(provider, inviteToken, loginHint), options);
-  };
-  const federatedWithRedirect = (
-    provider: FederatedProvider,
-    inviteToken?: string,
-    options?: PassflowAuthOptions,
-    loginHint?: string,
-  ) => {
-    // The page is loaded again at the landing, which is where the provider reads this.
-    const payload = startPayload(provider, inviteToken, loginHint);
+  // The page is loaded again at the landing, which is where the provider reads this.
+  const keepInvitation = (inviteToken: string | undefined, landingUrl: string) => {
     // With PKCE on a return always carries a code: a plain landing there is no return.
-    const landing = context?.state.appSettings?.pkce_enabled === false ? payload.redirect_url : undefined;
+    const landing = context?.state.appSettings?.pkce_enabled === false ? landingUrl : undefined;
     if (judgesSession) storeInvitationReturn(inviteToken, landing, passflow.hostedSession?.state);
+  };
+
+  const federatedWithPopup = (provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => {
+    if (judgesSession) clearInvitationReturn();
+    passflow.federatedAuthWithPopup({ provider, ...startPayload(inviteToken) }, options);
+  };
+  const federatedWithRedirect = (provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => {
+    const payload = { provider, ...startPayload(inviteToken) };
+    keepInvitation(inviteToken, payload.redirect_url);
     passflow.federatedAuthWithRedirect(payload, options);
+  };
+  const ssoWithRedirect: ReturnType<UseProviderProps>['ssoWithRedirect'] = (connectionId, start = {}) => {
+    const computed = startPayload(start.inviteToken);
+    const payload = {
+      ...computed,
+      connection_id: connectionId,
+      redirect_url: start.redirectUrl ?? computed.redirect_url,
+      ...(start.loginHint && { login_hint: start.loginHint }),
+    };
+    keepInvitation(start.inviteToken, payload.redirect_url);
+    passflow.ssoWithRedirect(payload, start.options);
   };
 
   return {
     federatedWithPopup,
     federatedWithRedirect,
+    ssoWithRedirect,
   };
 };

@@ -39,8 +39,6 @@ export type {
   LoginSecondFactorState,
   LoginSignOutState,
   LoginSsoConnection,
-  LoginSsoEmailState,
-  LoginSsoPickerState,
   LoginSsoState,
   LoginStatusState,
   LoginTwoFactorCodeAccount,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { serverScreensOf } from '@/utils/server-screens';
 import { decideGate, type GateInput } from '../gate-decision';
 import { resolveScreens } from '../resolve-screens';
 import type { PassflowScreens } from '../screens';
@@ -13,14 +14,18 @@ const all = {
   pushApproval: ours,
 } satisfies PassflowScreens;
 
-type Input = Partial<Omit<GateInput, 'screens'>> & { screens?: PassflowScreens; prefix?: string };
-const decide = (path: string, { screens = all, prefix, ...input }: Input = {}) => {
+type Input = Partial<Omit<GateInput, 'screens'>> & {
+  screens?: PassflowScreens;
+  prefix?: string;
+  server?: ReturnType<typeof serverScreensOf>;
+};
+const decide = (path: string, { screens = all, prefix, server, ...input }: Input = {}) => {
   const url = new URL(path, 'https://app.example.com');
   return decideGate({
     isSignedIn: false,
     location: { pathname: url.pathname, search: url.search },
     hash: url.hash,
-    screens: resolveScreens(screens, prefix),
+    screens: resolveScreens(screens, prefix, server, url.origin),
     isRequired: true,
     home: '/',
     cameBack: false,
@@ -131,6 +136,68 @@ describe('signed out', () => {
     expect(decide('/signup', { screens })).toBe('sign-in-and-remember');
     expect(decide('/forgot-password', { screens })).toBe('sign-in-and-remember');
     expect(decide('/signup', { screens, isRequired: false })).toBe('app');
+  });
+});
+
+describe('a connection in the address', () => {
+  const path = '/signin?connection=conn-okta';
+
+  it('shows the form at once, where the form without it asks the server first', () => {
+    const base_url = 'https://app.example.com';
+    const server = serverScreensOf({ screens: { hosted_login: true, base_url, sign_in: '/signin' } });
+    const asks = { screens: {}, server, canAskServer: true };
+    expect(decide('/signin', asks)).toEqual({ hosted: 'signIn' });
+    expect(decide(path, asks)).toBe('flow');
+    expect(decide(path)).toBe('flow');
+  });
+
+  const both = `${path}&iss=https%3A%2F%2Fauth.example.com`;
+
+  it('with iss beside it the server is asked first, also when only the app itself lists the form', () => {
+    const base_url = 'https://app.example.com';
+    const server = serverScreensOf({ screens: { hosted_login: true, base_url, sign_in: '/signin' } });
+    expect(decide(both, { screens: {}, server, canAskServer: true })).toEqual({ hosted: 'signIn' });
+    expect(decide(both, { canAskServer: true })).toEqual({ hosted: 'signIn' });
+    expect(decide(both, { canAskServer: true, isRequired: false })).toEqual({ hosted: 'signIn' });
+  });
+
+  it('with iss beside it the form shows when the server may not be asked, or after a sign-out in this tab', () => {
+    expect(decide(both, { canAskServer: false })).toBe('flow');
+    expect(decide(both, { canAskServer: true, hasSignedOutHere: true })).toBe('flow');
+  });
+
+  it.each(['error=access_denied', 'parent_challenge_id=p', 'challenge_id=c', 'invite_token=t'])(
+    'with iss and %s beside it the form shows',
+    (work) => {
+      expect(decide(`${both}&${work}`, { canAskServer: true })).toBe('flow');
+    },
+  );
+
+  it('with iss beside it nothing changes at a sign-up, and without a sign-in page', () => {
+    const server = serverScreensOf({ screens: { hosted_login: false } });
+    expect(decide(both.replace('/signin', '/signup'), { canAskServer: true })).toBe('flow');
+    expect(decide(both, { screens: {}, server, canAskServer: true })).toBe('no-page');
+  });
+
+  it('after a sign-out in this tab an address without a connection still asks the server', () => {
+    const base_url = 'https://app.example.com';
+    const server = serverScreensOf({ screens: { hosted_login: true, base_url, sign_in: '/signin' } });
+    expect(decide('/signin', { screens: {}, server, canAskServer: true, hasSignedOutHere: true })).toEqual({
+      hosted: 'signIn',
+    });
+  });
+
+  it.each(['/notes?connection=conn-okta', '/notes?connection=conn-okta&iss=https%3A%2F%2Fauth.example.com'])(
+    '%s asks for the sign-in, and after a sign-out the page is not remembered',
+    (page) => {
+      expect(decide(page)).toBe('sign-in-and-remember');
+      expect(decide(page, { hasSignedOut: true })).toBe('sign-in');
+    },
+  );
+
+  it('changes nothing for a signed-in user', () => {
+    expect(decide('/notes?connection=conn-okta', { isSignedIn: true })).toBe('app');
+    expect(decide(path, { isSignedIn: true })).toBe('asked-page');
   });
 });
 

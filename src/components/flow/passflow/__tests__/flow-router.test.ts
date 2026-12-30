@@ -4,12 +4,14 @@ import {
   createHashHistory,
   createMemoryHistory,
   detectPrefix,
+  HOSTED_ROUTES,
   isUnderPrefix,
   matchScreen,
   navigateTarget,
   navigateThrough,
   normalizePrefix,
   screenPath,
+  ssoPathOf,
 } from '../flow-router';
 
 describe('normalizePrefix', () => {
@@ -50,6 +52,42 @@ describe('matchScreen', () => {
   });
 });
 
+describe("the address of a company's login page", () => {
+  const match = (pathname: string) => matchScreen(pathname, '/web', HOSTED_ROUTES);
+
+  test('is a screen of the hosted login only', () => {
+    const found = { screen: 'sso_login', params: { connection: 'conn-okta' } };
+    expect(match('/web/sso/conn-okta')).toEqual(found);
+    expect(match('/web/sso/conn-okta/')).toEqual(found);
+    expect(matchScreen('/web/sso/conn-okta', '/web')).toBeNull();
+    expect(match('/web/signin')?.screen).toBe('signin');
+  });
+
+  test.each(['/web/sso', '/web/sso/', '/web/sso/conn-okta/open', '/web/sso/conn-okta/open/', '/sso/conn-okta'])(
+    '%s is not one',
+    (pathname) => expect(match(pathname)).toBeNull(),
+  );
+
+  const at = (pathname: string, search = '') => ssoPathOf({ pathname, search }, '/web');
+  const factorAt = (redirectto: string) => at('/web/two-factor-verify', `?${new URLSearchParams({ redirectto })}`);
+
+  test('is the way back of a visit to it, without a trailing slash', () => {
+    expect(at('/web/sso/conn-okta')).toBe('/web/sso/conn-okta');
+    expect(at('/web/sso/conn-okta/', '?appid=app-1')).toBe('/web/sso/conn-okta');
+    expect(at('/web/signin')).toBeUndefined();
+    expect(at('/web/signin', `?${new URLSearchParams({ redirectto: '/web/sso/conn-okta' })}`)).toBeUndefined();
+  });
+
+  test('is the way back of a second factor that was started there', () => {
+    expect(factorAt(`${window.location.origin}/web/sso/conn-okta`)).toBe('/web/sso/conn-okta');
+    expect(factorAt(`${window.location.origin}/web/signin`)).toBeUndefined();
+    expect(factorAt(`${window.location.origin}/other/sso/conn-okta`)).toBeUndefined();
+    expect(factorAt('https://evil.example/web/sso/conn-okta')).toBeUndefined();
+    expect(factorAt('http://[')).toBeUndefined();
+    expect(at('/web/two-factor-verify')).toBeUndefined();
+  });
+});
+
 describe('detectPrefix', () => {
   test.each([
     ['/signin', ''],
@@ -63,6 +101,11 @@ describe('detectPrefix', () => {
     ['/web/two-factor-setup-magic-link/token123', '/web'],
     ['/web/verify-challenge-otp', '/web'],
   ])('%s → %s', (pathname, expected) => expect(detectPrefix(pathname)).toBe(expected));
+
+  test("a company's login page tells nothing about the prefix, as any unknown path", () => {
+    expect(detectPrefix('/web/sso/conn-okta')).toBe('/web/sso/conn-okta');
+    expect(detectPrefix('/web/nope/conn-okta')).toBe('/web/nope/conn-okta');
+  });
 });
 
 describe('screenPath', () => {

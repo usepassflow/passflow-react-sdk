@@ -6,6 +6,7 @@ import {
   authRedirectErrorFrom,
   enrollmentFailureFrom,
   newPasswordErrorMessage,
+  passwordlessCompleteErrorMessage,
   serverMessageFor,
 } from '../auth-error';
 
@@ -106,6 +107,51 @@ describe('a passkey sign-up refused because of the typed email address', () => {
   it('keeps the passkey copy for any other refusal', () => {
     const refused = { id: 'error.unknown', message: 'Private diagnostics', status: 400 };
     expect(authErrorFrom(refused, 'sign-up', 'passkey')).toEqual(authErrorFor('sign-up', 'passkey'));
+  });
+});
+
+describe('an address that needs its company login', () => {
+  const id = 'error.company.login_required';
+  const message = 'To use this email address, log in through your company.';
+  const refused = { id, message: 'Server text', status: 403, connection_id: 'conn-1' };
+
+  it.each(['password', 'passwordless', 'passkey', 'security-key', 'google-native'] as const)(
+    'has our own text and the connection after a refused %s sign-up',
+    (operation) => {
+      expect(authErrorFrom(refused, 'sign-up', operation)).toEqual({ message, scope: 'form', connectionId: 'conn-1' });
+    },
+  );
+
+  it('has the text alone when the answer names no connection', () => {
+    expect(authErrorFrom({ ...refused, connection_id: undefined }, 'sign-in', 'password')).toEqual({ message, scope: 'form' });
+  });
+
+  it('takes no connection from any other refusal', () => {
+    const other = { ...refused, id: 'error.registration.email.required' };
+    expect(authErrorFrom(other, 'sign-up', 'password')).toEqual({ message: 'Server text', scope: 'form' });
+  });
+
+  it('has the same text on the screen of a code or a link', () => {
+    expect(passwordlessCompleteErrorMessage(refused)).toBe(message);
+  });
+});
+
+describe('a sign-in request that takes only one connection', () => {
+  const refused = { id: 'error.auth.flow.connection.required', message: 'Server text', status: 403 };
+
+  it.each(['password', 'passwordless', 'passkey', 'security-key', 'google-native'] as const)(
+    "has the server's text and the connection after a refused %s sign-up",
+    (operation) => {
+      expect(authErrorFrom({ ...refused, connection_id: 'conn-1' }, 'sign-up', operation)).toEqual({
+        message: 'Server text',
+        scope: 'form',
+        connectionId: 'conn-1',
+      });
+    },
+  );
+
+  it('has the text alone when the answer names no connection', () => {
+    expect(authErrorFrom(refused, 'sign-in', 'password')).toEqual({ message: 'Server text', scope: 'form' });
   });
 });
 

@@ -34,6 +34,7 @@ This is a SDK for react application.
     - [Step-up](#step-up)
     - [Sign-in approvals (push)](#sign-in-approvals-push)
     - [Consent and device approval claims](#consent-and-device-approval-claims)
+    - [Single sign-on (SSO)](#single-sign-on-sso)
     - [Bot mode and WebMCP tools](#bot-mode-and-webmcp-tools)
     - [React Router](#react-router)
     - [Wouter](#wouter)
@@ -179,6 +180,7 @@ pnpm test:container second-factor-screens -u
 2. Whoever releases runs `pnpm test:ui` and looks at these screens, in the light theme and, where the list says so, the dark one. Open a test to see its screenshot, or a step of it to see that screen:
    - `login-screen.spec.ts`, "renders and audits every catalogued state": sign-in, sign-up, email code, new password, invitation, consent, device and CLI sign-in, errors, two-factor code, setup and recovery codes (light; dark for sign-in, email code and two-factor)
    - `login-screen-sso.spec.ts`: company sign-in (light and dark)
+   - `login-screen-company-login.spec.ts`: "Log in through your company" on the sign-in form (light and dark)
    - `two-factor-stories.spec.ts`: passkey, emailed or texted code, and method list (light and dark), account line
    - `two-factor-preferred-method.spec.ts`: preferred method (light and dark)
    - `sign-out.spec.ts`: sign-out (light and dark)
@@ -412,7 +414,7 @@ In a browser without the Navigation API, the provider does not hear a guard that
 
 **What the hosted page needs.** It needs `https` or localhost. It does not work for an app with a client secret or for a [cookie app](#cookie-apps): those see "This service is not set up correctly. Contact its administrator." and use `screens={passflowScreens}`.
 
-**When the user gets a button.** The app goes to the hosted page by itself once for each page load. The user presses a button after a refused sign-in, after coming back without signing in, and after a session that ended in the open page. A click in the open app that leads to the sign-in goes there at once. A visit to the hosted page that got no answer counts for the whole tab. An address such as `/signin` that only sends on to the hosted page is not kept in the history, so Back returns to the page before it. With a `platform` of your own, its `navigateTo` decides this for the sign-in and the sign-up.
+**When the user gets a button.** The app goes to the hosted page by itself once for each page load. The user presses a button after a refused sign-in, after coming back without signing in, and after a session that ended in the open page. A click in the open app that leads to the sign-in goes there at once. A visit to the hosted page that got no answer counts for the whole tab, but not when the server opens the app after a sign-in on a [company's page](#single-sign-on-sso). An address such as `/signin` that only sends on to the hosted page is not kept in the history, so Back returns to the page before it. With a `platform` of your own, its `navigateTo` decides this for the sign-in and the sign-up.
 
 **Known limits of a mix.**
 
@@ -531,7 +533,7 @@ the provider:
    `window.location.assign`. Covers `/auth/login`,
    `/auth/passwordless/*`, `/auth/passkey/*`,
    `/auth/webauthn/register/*`, `/auth/webauthn/authenticate/*`, `/auth/2fa/*`,
-   `/auth/federated/start`, and `/auth/session/exchange`.
+   `/auth/federated/start`, `/auth/sso/start`, and `/auth/session/exchange`.
 
 2. **Runs an exchange-on-mount probe.** If the SDK has existing
    tokens AND the parent challenge allows it (`prompt=login` not
@@ -700,6 +702,8 @@ export const LoginPage = () => (
 3. With no address, or the sign-in page's own, the person sees "You're signed in".
 
 The app's default redirect is not used. Nothing is added to the address, except after an accepted invitation.
+
+A [company's sign-in page](#single-sign-on-sso), `/web/sso/<connection id>`, does not follow this list: the server opens the app.
 
 <a id="joined_tenant_id"></a>**`joined_tenant_id`.** When a person accepts an invitation, the hosted login opens the invitation's address with `joined_tenant_id=<tenant id>` added: the tenant they have just joined. It comes only after an accepted invitation, and not when the tenant is unknown or the invitation names more than one. In your app, treat it as a hint. Anyone can write it into a link, and the person who accepted the invitation can be another person than the one signed in to your app. So start your app's own sign-in first, and open that tenant only if the signed-in person belongs to it. If a social or SSO sign-in with an invitation comes back with an error, the sign-in form shows the reason, or says that the person has not joined yet. It also asks them to open the invitation link again where that can help. After an invitation without a `redirect_url` the form does not know about the invitation, so an error without a text of its own shows the general text.
 
@@ -1411,6 +1415,81 @@ With `'native'`, when the browser has the picker but does not show it, a click d
 
 A custom form uses [useGoogleNative](#usegooglenative).
 
+### Single sign-on (SSO)
+
+Since 0.73.0, with `@passflow/core` 0.61.0 or later and Passflow server 0.206.0 or later. The sign-in form follows `sso` in `GET /app/settings`:
+
+```json
+{
+  "sso": {
+    "enabled": true,
+    "only": false,
+    "connections": [{ "id": "auth0-1", "name": "Auth0", "provider": "auth0" }]
+  }
+}
+```
+
+| The setting | What the sign-in form shows |
+|-------------|-----------------------------|
+| No `sso`, or `"enabled": false` | Nothing about SSO |
+| `"enabled": true` | A button with the name of each connection, such as "Auth0", under the app's other ways to sign in |
+| `"only": true` | Only those buttons: no email, password, passkey or social button, and no link to the sign-up or the forgotten password. The addresses of those two screens open the sign-in form |
+| `"enabled": true` with no connections | The app's other ways to sign in. The app has only companies' own connections, which are never listed. If it has no other way, a text says to sign in at the company's own address |
+
+**A company's sign-in page** is on the [hosted login](#hosted-login-page), under its path prefix:
+
+```
+https://auth.example.com/web/sso/<connection id>?appid=<app id>
+```
+
+It shows the company's name, such as Acme, and one button, such as "Continue with Okta". There is no other way to sign in, and a second factor or an emailed code is asked for there too. In an app of your own the path `/sso/…` stays yours.
+
+When the sign-in is finished, the page goes to `/web/sso/<connection id>/open`, where the server opens the app. If the app has no address to open, the person sees "You're signed in".
+
+**Give people the address of the company's page**, `<prefix>/sso/<connection id>?appid=<app id>`, as a link or a bookmark, never its `/open` address.
+
+**The server opens the app with `connection=<connection id>` and `iss=<issuer>` in the address.** The provider then asks the server with an ordinary sign-in request, without the connection. The server knows the person from the login on the company's page and answers at once, so they get the app with no form and no second code. Without a session at the server, `/open` and the app's start address with the two names lead to the ordinary sign-in.
+
+In these cases the provider starts SSO with that connection instead, and an app with a second factor asks for it again:
+
+- The app keeps its tokens in cookies.
+- The app has a client secret.
+- The person signed out of the app in the same tab and has not signed in to it since.
+
+When SSO is the only login for all users of the app, a second factor is asked for again too.
+
+**`connection=<connection id>` alone, on the address of your sign-in form,** starts SSO with that connection, without a click.
+
+On any other page `connection` counts only together with `iss`, and only when `iss` is exactly the `issuer` in `<url>/.well-known/openid-configuration`. The provider reads that document once, only for a signed-out person and an address with both names, and shows its loading screen meanwhile. When it cannot be read within 5 seconds, or names another issuer, both are your app's own values and nothing starts. When `url` is a backend of your own in front of the server, that backend has to pass the document on.
+
+```
+https://app.example.com/signin?connection=okta-1
+https://app.example.com/reports?connection=okta-1&iss=https://auth.example.com
+```
+
+- **It works on every page that needs a sign-in**, and asks once. The person then gets the page they asked for, without the two names in its address. Somebody who is signed in already gets the page at once.
+- **Nothing starts** after a sign-out in the open page, from the app's own form with SSO off, or when a sign-in comes back with an error. The form shows then, or a button for the hosted sign-in. Code of yours that takes the error out of the address has to take `connection` out too, or the form starts it.
+- **With `signInRequired={false}`** a page of the app does nothing with it, and neither does a click on `LoginButton` there. The address of the sign-in form does, such as `/signin?connection=okta-1`.
+- **What it costs:** an SSO start from your app's own form opens no shared session for the server's other apps; the server's `/oidc/authorize` with `connection=<connection id>` is the way that also signs the person in to them.
+- **When the app's sign-in is on the hosted page**, "starts SSO" means that `connection` goes along with the request to the server. The server then sends the browser to that provider, also when the person has a session there. A click on "Sign in again" after a failure does not take `connection` along.
+
+**A refused sign-in** comes back with an error id in the address, such as `error=error.sso.unavailable`. The screen shows our own text for that id, or a general one. It never shows the `message` from the address, because anybody can write one into a link.
+
+**A company can own an email domain on the server.** A new account with an address of that domain is then created only through the company's login. The forms of an app with SSO on do this:
+
+| The person | What the form does |
+|------------|--------------------|
+| Enters an email address without a password and presses "Sign In", asks for a code or a link, or gets an error after a password | Asks the server about the address, once. When it belongs to a company, "Log in through your company" shows. The other ways to sign in stay |
+| Asks for a code or a link with such an address | No code is sent yet. A second press of the same button sends it |
+| Signs up with such an address, or comes back from Google with a new account | "To use this email address, log in through your company.", with the same button |
+
+- **When the address must use its company's login**, the form opens that login at once.
+- **When the server cannot check the address** (503 `error.rate_limit.unavailable`), the form asks the person to try again later. After any other failed answer, or 5 seconds without one, it goes on as if the address belonged to no company, and the server itself refuses what it does not allow.
+- **A refusal after a social button comes back to the address of your sign-in form** with `error=error.company.login_required` and `connection_id=<connection id>`. The form shows the text and the button, takes the names out of the address and finishes no sign-in with a session the browser still has. After a reload the page is an ordinary sign-in form again, and a session of the browser counts as usual. A sign-in form of your own that does not use `SignIn` has to read the two names itself.
+- **When the sign-in request names a connection, only that login can finish it.** Since 0.73.1, after a refused sign-up or another refused login the form shows the server's text and the button "Log in through your company". After a password it opens that login at once. This needs a server that sends `connection_id` with `error.auth.flow.connection.required`. With an older server the text shows alone.
+
+To start a connection from a form of your own, use `ssoWithRedirect` of [useProvider](#useprovider).
+
 ### Bot mode and WebMCP tools
 
 Since 0.30.0 (with `@passflow/core` 0.34.0 or later), the forms follow the app's bot mode from its settings:
@@ -2001,10 +2080,10 @@ const { navigate, setNavigate } = useNavigation();
 | setNavigate | `(newNavigate: NavigateFunction \| null) => void` | Function to update navigation handler |
 
 ### useProvider
-Hook for working with federated authentication providers (OAuth).
+Hook for working with federated authentication providers (OAuth) and SSO connections.
 
 ```typescript
-const { federatedWithPopup, federatedWithRedirect } = useProvider(redirectUrl);
+const { federatedWithPopup, federatedWithRedirect, ssoWithRedirect } = useProvider(redirectUrl);
 ```
 
 | Parameter | Type | Description |
@@ -2015,8 +2094,9 @@ const { federatedWithPopup, federatedWithRedirect } = useProvider(redirectUrl);
 
 | Property | Type | Description |
 |----------|------|-------------|
-| federatedWithPopup | ``(provider: Providers \| `conn_${string}`, inviteToken?: string, options?: PassflowAuthOptions) => void`` | Popup authentication function |
-| federatedWithRedirect | ``(provider: Providers \| `conn_${string}`, inviteToken?: string, options?: PassflowAuthOptions) => void`` | Redirect authentication function |
+| federatedWithPopup | `(provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void` | Popup authentication function |
+| federatedWithRedirect | `(provider: Providers, inviteToken?: string, options?: PassflowAuthOptions) => void` | Redirect authentication function |
+| ssoWithRedirect | `(connectionId: string, start?: { inviteToken?: string; options?: PassflowAuthOptions; redirectUrl?: string; loginHint?: string }) => void` | Starts one [SSO connection](#single-sign-on-sso) as a redirect. `loginHint` is the email address the provider can fill in. There is no popup |
 
 ### useGoogleNative
 Hook for Google sign-in through the browser's account picker in a custom form. It falls back to the Google redirect on its own after a click. See [Google sign-in with the browser's account picker](#google-sign-in-with-the-browsers-account-picker).

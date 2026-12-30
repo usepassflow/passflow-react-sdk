@@ -16,6 +16,7 @@ describe('AUTH_ENDPOINT_PATTERN', () => {
     '/auth/2fa/setup/confirm',
     '/auth/session/exchange',
     '/auth/federated/start/google',
+    '/auth/sso/start',
     // REQ-8: both native steps can carry the hosted sign-in parent.
     '/auth/federated/native/start/google',
     '/auth/federated/native/complete/google',
@@ -25,6 +26,8 @@ describe('AUTH_ENDPOINT_PATTERN', () => {
 
   it.each([
     '/auth/pkce_exchange',
+    '/auth/sso/login-page',
+    '/auth/sso/company-login',
     '/auth/refresh',
     '/auth/registered',
     '/app/settings',

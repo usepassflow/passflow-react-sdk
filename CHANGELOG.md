@@ -2,6 +2,97 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.73.1] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.73.0, and a server that sends `connection_id` with `error.auth.flow.connection.required`. With an older server the forms work as in 0.73.0.
+
+### Fixed
+
+- **When a sign-in request takes only one SSO connection, the forms offer it after a refused sign-up or another refused login.** The server's text shows with the button "Log in through your company". After a password that login opens at once. Before, the form showed only the text. This is also for a refused start of another SSO or social button, when the answer names the connection.
+
+## [0.73.0] - 2026-12-30
+
+Needs `@passflow/core` 0.61.0, and for SSO Passflow server 0.206.0 or later. With an older server the forms show nothing about SSO.
+
+The sections of rc.1 and rc.2 below list the other changes since 0.72.6. Look at "Removed" in rc.1 before you upgrade: the old SSO calls and error ids have no alias.
+
+### Fixed
+
+- **The question whether an email address has a company login takes 5 seconds at most.** The form is locked while it runs. After that the form goes on as without a company login, and the server still refuses an address that must use one.
+- **A sign-in form with SSO off starts no SSO connection**, neither from a refused password nor from `connection=` in the address. The form says why. Before, it started one that the server refused.
+- **The error of an email address the server finds invalid is tied to its field** for screen readers, and goes when the address changes.
+
+## [0.73.0-rc.2] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.73.0-rc.1. The login by company email needs a server with `POST /auth/sso/company-login`. With an older server the forms do not offer it.
+
+### Added
+
+- **The sign-in and sign-up forms offer the login of a person's company for their email address.** This is for an app with SSO on, when a company owns the email domain on the server. "Log in through your company" shows after an email address with no password, after an error of a password, before a code or a link is sent, and with a refused sign-up. The other ways to sign in stay. An address that must use its company's login opens it at once.
+- **A social sign-in the server refuses for such an address** comes back to the sign-in form with `error.company.login_required`. The form shows the reason and the same button, and finishes no sign-in with a session the browser still has.
+- **`ssoWithRedirect` takes `loginHint`**, the email address the provider can fill in.
+- **A text of its own for `error.sso.already_connected`** after a redirect.
+
+### Changed
+
+- **In an app with SSO on, a code or a link for a company's address needs a second press.** The first one shows the company's login.
+- **`LoginScreen`:** the credentials state takes `companyLogin` and `onEmail`.
+
+### Fixed
+
+- **An app with SSO and no login method of its own shows no sign-up link.** Its sign-up and forgot-password addresses open the sign-in form. Before, they showed forms that the server refused.
+
+## [0.73.0-rc.1] - 2026-12-30
+
+Needs `@passflow/core` 0.61.0-rc.2 and a server with the `/auth/sso` routes. With an older server the forms show nothing about SSO. The README has a new section, "Single sign-on (SSO)".
+
+### Added
+
+- **A company has its own sign-in page on the hosted login**, at `<prefix>/sso/<connection id>?appid=<app id>`. It shows the company's name and one button. When the sign-in is finished, the server opens the app.
+- **After that sign-in the app opens with no second code.** The server opens it with `connection=<connection id>` and its own `iss` in the address, and the provider asks the server for the session of that sign-in, with an ordinary sign-in request. On a page other than the sign-in form's own address, the provider first compares `iss` with the server's discovery document. In a cookie app, in an app with a client secret and after a sign-out in the same tab, SSO starts with the connection instead, and an app with a second factor asks for a second code.
+- **`connection=<connection id>` alone, on the address of your sign-in form, starts SSO with that connection**, once. For an app whose sign-in is on the hosted page, it goes along with the request to the server.
+- **`useProvider` returns `ssoWithRedirect`**, which starts one connection.
+- **Texts for more refused sign-ins:** an app that takes only SSO, an email address whose account is not connected to the company's sign-in, and an SSO sign-in that was not finished.
+
+### Changed
+
+- **The sign-in form has a button with the name of each SSO connection of the app**, in place of "Sign In with SSO" and its email step. It reads them from `sso` in the app's settings.
+- **An app that takes only SSO shows only those buttons.** Its sign-up and forgot-password screens open the sign-in form.
+- **An app that has only companies' own connections shows its other ways to sign in.** With no other way, a text says to sign in at the company's own address.
+- **`LoginScreen`:** the `sso` state takes `connections`, `pendingId` and `onStart`. The credentials state takes `connections` and `onConnection`.
+
+### Removed
+
+There is no alias for any of these.
+
+- **The lookup of SSO connections by email**, and with it core's enterprise calls, such as `enterpriseResolve`, and `connections` at the top level of the app's settings.
+- **The error ids `error.federated.connection.*`.** The server sends `error.sso.*`, such as `error.sso.unavailable`.
+- **`conn_<connection id>` as a provider, and the `loginHint` argument**, in `federatedWithRedirect` and `federatedWithPopup`. Use `ssoWithRedirect`.
+- **In `LoginScreen`:** `onSso`, `ssoLabel` and the `sso` steps `email` and `picker`, with the types `LoginSsoEmailState` and `LoginSsoPickerState`.
+
+## [0.72.6] - 2026-12-30
+
+Needs the same `@passflow/core` as 0.72.5.
+
+### Fixed
+
+- **The device page goes on when only one sign-in method was turned off.** When the server refuses a password or a passkey as turned off, the page asks again which methods are left and shows them. Before, it stopped, also when the other method still worked. The text is now "This sign-in method is turned off. Sign in another way."
+- **Back does not open an invitation that was used.** This is after a sign-up, a sign-in or a join with the invitation that ends at another address. Back to an invitation that is not used yet still works.
+
+## [0.72.5] - 2026-12-30
+
+Needs `@passflow/core` 0.60.2.
+
+### Changed
+
+- **`logout()` finishes the server sign-out also when the page navigates right after it**, reloads or closes, awaited or not. This holds for `useAuth().logout()`, `useLogout().fetch()`, `LoginButton` and core's `logOut()`. It needs Chrome 66, Safari 13, Firefox 133 or later; in an older browser, await it before you navigate. After a hosted sign-in, await it and do not set the address yourself: pass `postLogoutRedirectUri`.
+- **`logout()` refreshes an expired access token first.**
+- **Showing a sign-in form no longer creates the device ID.** The first sign-in call creates it.
+
+### Fixed
+
+- **A sign-in that only redirects keeps the stored scopes** of the session that is signed in.
+
 ## [0.72.4] - 2026-12-30
 
 Needs the same `@passflow/core` as 0.72.3.

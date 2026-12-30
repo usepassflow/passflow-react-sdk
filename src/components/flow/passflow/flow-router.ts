@@ -11,6 +11,8 @@
  */
 import { type NavigateFunction, type NavigateOptions, routes } from '@/context';
 import { urlCarriesAccessToken, urlCarriesEmailChallenge, urlCarriesTwoFactorToken } from '@/utils/second-factor';
+import { undefinedOnCatch } from '@/utils/undefined-on-catch';
+import { invitedEntriesBehind } from '@/utils/used-invitation';
 
 export { isUnderPrefix } from '@/utils/is-under-prefix';
 
@@ -44,7 +46,10 @@ export const FLOW_SCREENS = [
   'push_approval',
 ] as const satisfies readonly (keyof typeof routes)[];
 
-export type FlowScreen = (typeof FLOW_SCREENS)[number];
+type ListedScreen = (typeof FLOW_SCREENS)[number];
+
+/** `sso_login`, a company's login page, exists on the hosted login only: in an app its path stays the app's own. */
+export type FlowScreen = ListedScreen | 'sso_login';
 
 export type FlowMatch = { screen: FlowScreen; params: Record<string, string> };
 
@@ -67,6 +72,8 @@ const paramNames = (path: string) =>
 export type RouteTable = Partial<Record<FlowScreen, string>>;
 
 const DEFAULT_ROUTES: RouteTable = Object.fromEntries(FLOW_SCREENS.map((screen) => [screen, routes[screen].path]));
+
+export const HOSTED_ROUTES: RouteTable = { ...DEFAULT_ROUTES, sso_login: routes.sso_login.path };
 
 /** Longest first, so `/forgot-password/success` wins over `/forgot-password`. */
 const byLength = (table: RouteTable) =>
@@ -120,6 +127,16 @@ export const detectPrefix = (pathname: string): string => {
 export const screenPath = (screen: FlowScreen, prefix: string, params: Record<string, string> = {}): string =>
   `${prefix}${routes[screen].path.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? ''))}`;
 
+/** The company's login page a visit belongs to: the one at the address, or the one a second factor came from. */
+export const ssoPathOf = ({ pathname, search }: FlowLocation, prefix: string): string | undefined => {
+  let match = matchScreen(pathname, prefix, HOSTED_ROUTES);
+  if (match?.screen === 'two_factor_verify') {
+    const target = undefinedOnCatch((address: string) => new URL(address))(new URLSearchParams(search).get('redirectto') ?? '');
+    match = target?.origin === window.location.origin ? matchScreen(target.pathname, prefix, HOSTED_ROUTES) : null;
+  }
+  return match?.screen === 'sso_login' ? screenPath('sso_login', prefix, match.params) : undefined;
+};
+
 export const withQuestionMark = (search: string) => (search && !search.startsWith('?') ? `?${search}` : search);
 
 /** Where a `navigate` call leads. `to` can carry a query and a fragment of its own. */
@@ -162,9 +179,14 @@ const listenTo = (events: string[]) => (listener: () => void) => {
 /** Tells every browser-history router on the page (the flow included) that the URL moved. */
 export const announceUrlChange = () => window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
 
-/** Adds a history entry, marked when a form opened it. The rest of the state is kept, as in `navigate`. */
-const pushEntry = (url: string, fromForm?: boolean) =>
-  window.history.pushState({ ...window.history.state, passflowFromForm: fromForm }, '', url);
+/**
+ * Adds a history entry, marked when a form opened it, and with the entries before it that hold an invitation. The rest of
+ * the state is kept, as in `navigate`.
+ */
+const pushEntry = (url: string, fromForm?: boolean) => {
+  const passflowInvited = invitedEntriesBehind() || undefined;
+  window.history.pushState({ ...window.history.state, passflowFromForm: fromForm, passflowInvited }, '', url);
+};
 
 const browserBackToForm = () => {
   if (!window.history.state?.passflowFromForm) return false;

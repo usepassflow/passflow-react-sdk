@@ -7,6 +7,8 @@ export type AuthUiError = {
   startAgain?: boolean;
   /** The account exists: the form offers its sign-in link beside the message. */
   signInInstead?: boolean;
+  /** The SSO connection of the person's company: the form offers its login beside the message. */
+  connectionId?: string;
 };
 
 export type AuthOperation = 'password' | 'passwordless' | 'passkey' | 'security-key' | 'google-native';

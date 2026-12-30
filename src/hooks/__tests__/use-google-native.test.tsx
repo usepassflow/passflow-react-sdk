@@ -470,7 +470,7 @@ describe('REQ-2 REQ-3 REQ-4 page-open eligibility and token cut point', () => {
     expect(h.instance.googleSignInNeedsRedirect).not.toHaveBeenCalled();
     expect(h.instance.redirects).toEqual([]);
   });
-  it.each(['error.federated.connection.wrong_account', 'error.federated.email.merge.not.allowed'])(
+  it.each(['error.sso.wrong_account', 'error.federated.email.merge.not.allowed'])(
     '%s shows the words of the server on a click and at page open',
     async (id) => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
