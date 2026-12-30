@@ -1417,7 +1417,7 @@ A custom form uses [useGoogleNative](#usegooglenative).
 
 ### Single sign-on (SSO)
 
-Since 0.73.0, with `@passflow/core` 0.61.0 or later and a Passflow server with the `/auth/sso` routes. The sign-in form follows `sso` in `GET /app/settings`:
+Since 0.73.0, with `@passflow/core` 0.61.0 or later and Passflow server 0.206.0 or later. The sign-in form follows `sso` in `GET /app/settings`:
 
 ```json
 {

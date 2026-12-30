@@ -4,7 +4,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ## [0.73.0] - 2026-12-30
 
-Needs `@passflow/core` 0.61.0, and for SSO a server with the `/auth/sso` routes. With an older server the forms show nothing about SSO.
+Needs `@passflow/core` 0.61.0, and for SSO Passflow server 0.206.0 or later. With an older server the forms show nothing about SSO.
 
 The sections of rc.1 and rc.2 below list the other changes since 0.72.6. Look at "Removed" in rc.1 before you upgrade: the old SSO calls and error ids have no alias.
 
