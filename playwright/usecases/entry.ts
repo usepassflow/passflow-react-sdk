@@ -112,7 +112,7 @@ export type RunnableEntry = Common & {
   docsSection?: DocsSection;
   /** Keeps the flow off the docs page of the videos. */
   hiddenFromDocs?: true;
-  /** The flow works only on a server of one's own. The address bar of its video shows that server; nothing else reads it. */
+  /** The flow works only in self-hosted Passflow. The address bar of its video shows that server; nothing else reads it. */
   ownServer?: true;
   /** Existing specs and helpers the mocks come from, e.g. ['signin.spec.ts', 'email-verification.helpers.ts']. */
   mocksFrom: string[];

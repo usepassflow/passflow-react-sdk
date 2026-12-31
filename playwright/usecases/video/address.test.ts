@@ -63,7 +63,7 @@ describe('shownAddress', () => {
     );
   });
 
-  it("shows the hosted login of a flow for a server of one's own at the address of that server", () => {
+  it('shows the hosted login of a flow for self-hosted Passflow at the address of that server', () => {
     const own = (address: string) => shownAddress(address, 'hosted', true);
     const login = { host: 'auth.example.com', tab: 'Acme Portal' };
     expect(own('https://demo.passflow.cloud/hosted/signin?state=secret')).toEqual({ ...login, rest: '/web/signin' });

@@ -9,8 +9,8 @@
       "marked": "[curious] The button says X, but the settings call it TWITTER."
     },
     "Continue with X": {
-      "say": "So let's click X, and Passflow redirects us to X. For this you give Passflow two keys from the X developer account, the API Key and the API Key Secret. The client ID and the client secret from X don't work, because Passflow uses the first version of OAuth there. Sign-in with X works only on a Passflow server of your own, because a hosted project can't add it yet.",
-      "marked": "[energetic] So let's click X, and Passflow REDIRECTS us to X. [engaged] For this you give Passflow two keys from the X developer account, the API Key and the API Key Secret. [calm, clear] The client ID and the client secret from X don't work, because Passflow uses the first version of OAuth there. [confident] Sign-in with X works only on a Passflow server of your own, because a hosted project can't add it yet.",
+      "say": "So let's click X, and Passflow redirects us to X. For this you give Passflow two keys from the X developer account, the API Key and the API Key Secret. The client ID and the client secret from X don't work, because Passflow uses the first version of OAuth there. Sign-in with X works only in self-hosted Passflow, because you can't add it in Passflow Cloud yet.",
+      "marked": "[energetic] So let's click X, and Passflow REDIRECTS us to X. [engaged] For this you give Passflow two keys from the X developer account, the API Key and the API Key Secret. [calm, clear] The client ID and the client secret from X don't work, because Passflow uses the first version of OAuth there. [confident] Sign-in with X works only in self-hosted Passflow, because you can't add it in Passflow Cloud yet.",
       "at": "click"
     },
     "Come back signed in": {

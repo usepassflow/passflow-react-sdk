@@ -10,7 +10,7 @@
     },
     "Type the email and press Sign In": {
       "say": "We type the work email, we leave the password empty, and then we click Sign In. Now the form says, You can log in through your company, and we get a button for it. Passflow looks only at the domain of the email, and Acme has proved that this domain belongs to them.",
-      "marked": "[clear, relaxed] We type the work email, we leave the password empty, and then we click Sign In. [surprised, engaged] Now the form says, You can log in through your COMPANY, and we get a button for it. [confident] Passflow looks only at the domain of the email, and Acme has PROVED that this domain belongs to them.",
+      "marked": "[engaged] We type the work email, we leave the password empty, and then we click Sign In. [surprised, engaged] Now the form says, You can log in through your COMPANY, and we get a button for it. [confident, clear] Passflow looks only at the domain of the email, and Acme has PROVED that this domain belongs to them.",
       "at": "click"
     },
     "Choose the company login": {
@@ -19,8 +19,8 @@
       "at": "click"
     },
     "Come back signed in": {
-      "say": "The page of Okta is simulated, so we click Continue, and we're signed in. If you run the Passflow server yourself, only your own Go build can turn on this domain check.",
-      "marked": "[engaged] The page of Okta is simulated, so we click Continue, and we're signed in. [serious, clear] If you run the Passflow server yourself, only your own Go build can turn on this domain check.",
+      "say": "The page of Okta is simulated, so we click Continue, and we're signed in. In self-hosted Passflow, only your own Go build can turn on this domain check.",
+      "marked": "[engaged] The page of Okta is simulated, so we click Continue, and we're signed in. [serious, clear] In self-hosted Passflow, only your own Go build can turn on this domain check.",
       "at": "click"
     }
   },

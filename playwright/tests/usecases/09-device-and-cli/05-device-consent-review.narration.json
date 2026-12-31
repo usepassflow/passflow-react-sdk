@@ -14,8 +14,8 @@
       "at": "click"
     },
     "Check the list and approve the device": {
-      "say": "Now we've seen the full list, so we click Approve this device. When the sign-in adds nothing new, one click is enough. This client works only with a Passflow server of your own, because a hosted project can't register it yet.",
-      "marked": "[energetic, friendly] Now we've seen the FULL list, so we click Approve this device. When the sign-in adds nothing new, one click is enough. [serious, clear] This client works only with a Passflow server of your own, because a hosted project can't register it yet.",
+      "say": "Now we've seen the full list, so we click Approve this device. When the sign-in adds nothing new, one click is enough. This client works only with self-hosted Passflow, because you can't register it in Passflow Cloud yet.",
+      "marked": "[energetic, friendly] Now we've seen the FULL list, so we click Approve this device. When the sign-in adds nothing new, one click is enough. [serious, clear] This client works only with self-hosted Passflow, because you can't register it in Passflow Cloud yet.",
       "at": "click"
     }
   },

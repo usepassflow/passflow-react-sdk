@@ -49,7 +49,7 @@ The address bar in the videos is drawn: it shows the address of the real page wi
 it is, except in the two-factor setup link, so a flow with another secret in its path needs its own rule in `video/address.ts`.
 The hosted use cases film the SDK's demo pages, which mount the flows as the hosted login does; the hosted login's own code is
 not filmed.
-An entry with `ownServer: true` works only on a server of one's own, and its video shows the hosted login at `auth.example.com`.
+An entry with `ownServer: true` works only in self-hosted Passflow, and its video shows the hosted login at `auth.example.com`.
 
 ### Add narration
 

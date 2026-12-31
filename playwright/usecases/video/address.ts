@@ -7,7 +7,7 @@ const APP = 'app.example.com';
 /** Where the tests have the app that asks the hosted login for a sign-in. */
 const ASKING_APP = 'rp.example.test';
 const LOGIN = 'demo.passflow.cloud';
-/** The hosted login of a flow that works only on a server of one's own. */
+/** The hosted login of a flow that works only in self-hosted Passflow. */
 const OWN_LOGIN = 'auth.example.com';
 /** Where the demo serves pages of the hosted login. The real ones are under /web. */
 const LOGIN_MOUNT = /^\/(cookie-login|hosted|hosted-push)(?=\/|$)/;

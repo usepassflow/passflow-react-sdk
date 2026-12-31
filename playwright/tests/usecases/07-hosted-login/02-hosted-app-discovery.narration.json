@@ -17,8 +17,8 @@
       ]
     },
     "Sign in to the default app": {
-      "say": "Now we click Sign In, and we're signed in to the default app. You can choose the default app in the settings of your own Passflow server. When the address has an app ID, the page uses that app.",
-      "marked": "[energetic] Now we click SIGN IN, and we're signed in to the default app! [calm, clear] You can choose the default app in the settings of your own Passflow server. [friendly] When the address has an app ID, the page uses THAT app.",
+      "say": "Now we click Sign In, and we're signed in to the default app. In self-hosted Passflow, you choose the default app in the server settings. When the address has an app ID, the page uses that app.",
+      "marked": "[energetic] Now we click SIGN IN, and we're signed in to the default app! [calm, clear] In self-hosted Passflow, you choose the default app in the server settings. [friendly] When the address has an app ID, the page uses THAT app.",
       "at": "click"
     }
   },
