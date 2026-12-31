@@ -31,8 +31,16 @@ describe('shownAddress', () => {
   });
 
   it('keeps the address of a client', () => {
-    expect(shown('https://rp.example.test/callback', 'hosted')).toBe('rp.example.test/callback');
+    expect(shown('https://ledger-sync.example.com/callback', 'hosted')).toBe('ledger-sync.example.com/callback');
     expect(shown('https://return.example.test/notes', 'hosted')).toBe('return.example.test/notes');
+  });
+
+  it('shows the app that asks the hosted login for a sign-in at the address of the app', () => {
+    expect(shownAddress('https://rp.example.test/callback?code=secret', 'hosted')).toEqual({
+      host: 'app.example.com',
+      rest: '/callback',
+      tab: 'Acme Portal',
+    });
   });
 
   it.each(['/cookie-app/return/signin', '/google-native-then-redirect/signin', '/in-app/signin', '/push/signin'])(
@@ -50,7 +58,18 @@ describe('shownAddress', () => {
 
   it('writes the name of the app on its tab, and the address of any other page', () => {
     expect(shownAddress('https://app.example.com/?code=secret', 'sdk').tab).toBe('Acme Portal');
-    expect(shownAddress('https://rp.example.test/callback?code=secret', 'hosted').tab).toBe('rp.example.test/callback');
+    expect(shownAddress('https://ledger-sync.example.com/callback?code=secret', 'hosted').tab).toBe(
+      'ledger-sync.example.com/callback',
+    );
+  });
+
+  it("shows the hosted login of a flow for a server of one's own at the address of that server", () => {
+    const own = (address: string) => shownAddress(address, 'hosted', true);
+    const login = { host: 'auth.example.com', tab: 'Acme Portal' };
+    expect(own('https://demo.passflow.cloud/hosted/signin?state=secret')).toEqual({ ...login, rest: '/web/signin' });
+    expect(own('https://demo.passflow.cloud/oidc/device?user_code=secret')).toEqual({ ...login, rest: '/oidc/device' });
+    expect(own('https://demo.passflow.cloud/notes')).toEqual({ host: 'app.example.com', rest: '/notes', tab: 'Acme Portal' });
+    expect(own('https://ledger-sync.example.com/callback').host).toBe('ledger-sync.example.com');
   });
 
   it('hides a secret on a page whose address it changes', () => {

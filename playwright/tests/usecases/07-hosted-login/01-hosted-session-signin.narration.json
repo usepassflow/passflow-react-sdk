@@ -1,0 +1,21 @@
+{
+  "opening": {
+    "say": "In this video we sign in right on the hosted login, Passflow's own sign-in page.",
+    "marked": "[friendly] In this video we sign in right on the hosted login, Passflow's OWN sign-in page!"
+  },
+  "steps": {
+    "Open the sign-in page": {
+      "say": "We opened it directly, so no app is waiting.",
+      "marked": "[curious] We opened it directly, so no app is waiting."
+    },
+    "Sign in and stay on the page": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. There's no app to go back to, so we stay here, and the page says You're signed in. Passflow keeps the session in a cookie, and this page gets no tokens at all. When one of our apps starts a sign-in in this browser, Passflow can answer it from this session.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [engaged] There's no app to go back to, so we stay here, and the page says You're signed in. [calm, clear] Passflow keeps the session in a cookie, and this page gets no tokens at all. [confident, energetic] When one of our apps starts a sign-in in this browser, Passflow can answer it from THIS session!",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Now our user is signed in on the hosted login, and can close this page.",
+    "marked": "[warm] Now our user is SIGNED IN on the hosted login, and can close this page!"
+  }
+}

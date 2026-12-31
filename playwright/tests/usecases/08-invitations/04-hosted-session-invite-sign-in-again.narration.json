@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "In this video our user joins a tenant, and then has to sign in again.",
+    "marked": "[friendly, curious] In this video our user joins a tenant, and then has to sign in AGAIN."
+  },
+  "steps": {
+    "Open the invitation link, already signed in": {
+      "say": "They're signed in, but their email address isn't verified yet.",
+      "marked": "[engaged] They're signed in, but their email address isn't verified yet."
+    },
+    "Accept the invitation": {
+      "say": "Passflow sent this invitation by email, so when we click Accept invitation, we also verify the email address. After that, Passflow ends all older sessions of this account. It can also remove the old password, because it was set before the address was verified.",
+      "marked": "[confident, energetic] Passflow sent this invitation by EMAIL, so when we click Accept invitation, we also verify the email address. [engaged] After that, Passflow ends ALL older sessions of this account. [clear, calm] It can also remove the old password, because it was set before the address was verified.",
+      "at": "click"
+    },
+    "Choose Sign in again": {
+      "say": "So we click Sign in again, and we get the sign-in form. The invitation is already used, so we don't need it anymore. If the old password doesn't work, our user can choose Forgot Password and set a new one.",
+      "marked": "[energetic, friendly] So we click Sign in AGAIN, and we get the sign-in form. The invitation is already used, so we don't need it anymore. [thoughtful, calm] If the old password doesn't work, our user can choose Forgot Password and set a new one.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Our user is a member now, and their email address is verified.",
+    "marked": "[warm, enthusiastic] Our user is a MEMBER now, and their email address is verified!"
+  }
+}

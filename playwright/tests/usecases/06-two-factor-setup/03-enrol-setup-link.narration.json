@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "Our user got a setup link by email, and now we open it.",
+    "marked": "[friendly, engaged] Our user got a setup link by EMAIL, and now we open it."
+  },
+  "steps": {
+    "Open the setup link from the email": {
+      "say": "This link allows only the setup, so we're still signed out.",
+      "marked": "[clear, calm] This link allows only the setup, so we're still signed out."
+    },
+    "Start the setup and scan the QR code": {
+      "say": "Now we click Get Started, and Passflow shows a QR code. The user scans it with the authenticator app on their phone. The app computes the codes on the phone, so there's no message that someone could intercept.",
+      "marked": "[energetic] Now we click Get Started, and Passflow shows a QR code! [friendly, engaged] The user scans it with the authenticator app on their phone. [thoughtful, calm] The app computes the codes on the phone, so there's no message that someone could intercept.",
+      "at": "click"
+    },
+    "Confirm with the first code and get the recovery codes": {
+      "say": "We type the six digits that the app shows, and then we click Confirm and Enable. The setup is done, and here are the recovery codes. If the user loses the phone, they can sign in with one of them.",
+      "marked": "[engaged, friendly] We type the six digits that the app shows, and then we click Confirm and Enable. The setup is done, and here are the RECOVERY codes. [clear, calm] If the user loses the phone, they can sign in with one of them.",
+      "at": "click"
+    },
+    "Continue to the sign-in form, signed out": {
+      "say": "The user saves the codes, and we click Continue. The link didn't sign us in, so now we see the sign-in page.",
+      "marked": "[confident, friendly] The user saves the codes, and we click Continue. [curious, engaged] The link DIDN'T sign us in, so now we see the sign-in page.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "The authenticator app is ready, and the next sign-in will ask for its code.",
+    "marked": "[warm, enthusiastic] The authenticator app is READY, and the next sign-in will ask for its code!"
+  }
+}

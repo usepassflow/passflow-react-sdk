@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "In this video we trust a browser, so Passflow won't ask for the code every time.",
+    "marked": "[friendly, engaged] In this video we TRUST a browser, so Passflow won't ask for the code every time."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "Here's our sign-in page.",
+      "marked": "[warm] Here's our sign-in page."
+    },
+    "Sign in with email and password": {
+      "say": "Let's enter the email address and the password of our user, and then click Sign In. Passflow asks for the code, and above it there's a switch, Trust this device.",
+      "marked": "[clear, relaxed] Let's enter the email address and the password of our user, and then click Sign In. [curious, engaged] Passflow asks for the code, and above it there's a switch, TRUST this device.",
+      "at": "click"
+    },
+    "Turn on \"Trust this device\"": {
+      "say": "First we click this switch, because the sign-in finishes on the last digit. On a shared computer we'd leave it off, because the next person there would need only the password.",
+      "marked": "[energetic, confident] First we click this SWITCH, because the sign-in finishes on the last digit. [serious, calm] On a shared computer we'd leave it off, because the next person there would need only the password.",
+      "at": "click"
+    },
+    "Type the authenticator code and finish the sign-in": {
+      "say": "Then we type the six digits from the authenticator app. In our app the trust lasts thirty days, and you can change it in the settings.",
+      "marked": "[engaged, friendly] Then we type the six digits from the authenticator app. In our app the trust lasts THIRTY days, and you can change it in the settings.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "We're signed in, and next time in this browser our user needs only the password.",
+    "marked": "[enthusiastic, warm] We're signed in, and next time in this browser our user needs ONLY the password!"
+  }
+}

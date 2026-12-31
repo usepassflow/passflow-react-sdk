@@ -1,0 +1,21 @@
+{
+  "opening": {
+    "say": "This app keeps its tokens in cookies, so let's see how the sign-in works.",
+    "marked": "[engaged] This app keeps its tokens in COOKIES, so let's see how the sign-in works."
+  },
+  "steps": {
+    "Open the sign-in form in the app": {
+      "say": "It's the usual form, inside our own app.",
+      "marked": "[calm] It's the usual form, inside our own app."
+    },
+    "Sign in, then reload the page and stay signed in": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. Then we reload the page, and our user is still signed in, because the browser has the cookies. Passflow puts the access token and the refresh token in HTTP-only cookies, so no script on the page can read them. In local storage, one cross-site scripting flaw is enough to steal them. Such an app needs its own sign-in form, because the hosted login doesn't set these cookies.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [energetic] Then we reload the page, and our user is STILL signed in, because the browser has the cookies. [confident] Passflow puts the access token and the refresh token in HTTP-ONLY cookies, so no script on the page can read them. [serious] In local storage, one cross-site scripting flaw is enough to steal them. [engaged] Such an app needs its own sign-in form, because the hosted login doesn't set these cookies.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "The sign-in is done, and our page can read only one token, the ID token.",
+    "marked": "[warm] The sign-in is DONE, and our page can read only one token, the ID token!"
+  }
+}

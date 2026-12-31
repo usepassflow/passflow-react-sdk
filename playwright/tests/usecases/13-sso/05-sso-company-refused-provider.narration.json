@@ -1,0 +1,36 @@
+{
+  "opening": {
+    "say": "A new user picks Google with a work email, but the company has its own login.",
+    "marked": "[friendly, engaged] A new user picks GOOGLE with a work email, but the company has its own login."
+  },
+  "steps": {
+    "Open the sign-in page for the request": {
+      "say": "Our app sent them to the hosted login.",
+      "marked": "[warm] Our app sent them to the hosted login."
+    },
+    "Continue with Google": {
+      "say": "We click the Google button, and Passflow redirects us to Google. This page is simulated, and on the real one the user chooses the account with the work email.",
+      "marked": "[energetic] We click the Google button, and Passflow redirects us to GOOGLE. [clear, calm] This page is simulated, and on the real one the user chooses the account with the work email.",
+      "at": "click"
+    },
+    "Come back refused": {
+      "say": "Now we click Continue, and we're back on the form, with a message, To use this email address, log in through your company. The company has proved that it owns this email domain, so Passflow doesn't create an account from Google. People who already have an account can still sign in as before.",
+      "marked": "[engaged] Now we click Continue, and we're back on the form, with a message, To use this email address, log in through your COMPANY. [confident] The company has proved that it owns this email domain, so Passflow doesn't create an account from Google. [calm, clear] People who already have an account can still sign in as before.",
+      "at": "click"
+    },
+    "Choose the company login": {
+      "say": "There's a button under the message, so let's click it, and Passflow redirects us to Okta.",
+      "marked": "[friendly] There's a button under the message, so let's click it, and Passflow redirects us to OKTA.",
+      "at": "click"
+    },
+    "Return to the app": {
+      "say": "Okta is simulated too, so we click Continue, and we're back in the app. It's still the same sign-in request, so our user didn't have to start again.",
+      "marked": "[engaged] Okta is simulated too, so we click Continue, and we're back in the app. [thoughtful, clear] It's still the same sign-in request, so our user didn't have to start again.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Our user started with Google, and finished with the company login.",
+    "marked": "[warm, enthusiastic] Our user started with Google, and FINISHED with the company login!"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Let's sign in to a command-line app from the phone.",
+    "marked": "[friendly, energetic] Let's sign in to a command-line app from the PHONE!"
+  },
+  "steps": {
+    "Open the link from the terminal": {
+      "say": "In the terminal we got a link and this code, so we open the link.",
+      "marked": "[engaged] In the terminal we got a link and this code, so we open the link."
+    },
+    "Sign in with email and password": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. Our user is signed in, but the command-line app isn't approved yet. So Passflow shows us the code again, on a second screen.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [curious, engaged] Our user is signed in, but the command-line app ISN'T approved yet. So Passflow shows us the code again, on a second screen.",
+      "at": "click"
+    },
+    "Check the code and approve the device": {
+      "say": "It's the same code as in the terminal, so we click Approve this device. If we hadn't started this sign-in, we'd close the page, and the code would expire.",
+      "marked": "[confident, energetic] It's the SAME code as in the terminal, so we click Approve this device. [serious, calm] If we hadn't started this sign-in, we'd close the page, and the code would expire.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Now we're signed in to Acme CLI, and we didn't type the password in the terminal.",
+    "marked": "[warm, enthusiastic] Now we're signed in to Acme CLI, and we DIDN'T type the password in the terminal!"
+  }
+}

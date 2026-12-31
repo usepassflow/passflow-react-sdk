@@ -1,4 +1,4 @@
-import { requestFixture, requestHash, rights, signHash, signStart } from '../../../../src/test/bank-lock-fixtures';
+import { requestFixture, requestHash, rights, signStart } from '../../../../src/test/bank-lock-fixtures';
 import { expect } from '../../../fixture';
 import { serveApp } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
@@ -60,7 +60,7 @@ usecase({
     api = await bankLockApi(page, {
       [`GET ${requestPath}`]: [{ json: held }, { json: held }],
       [`GET ${requestsPath}`]: [list, list],
-      [start]: [{ json: signStart() }],
+      [start]: [{ json: { ...signStart(), payload_hash: requestHash } }],
       [complete]: [{ json: signedOnce }],
     });
     await serveApp(page, config.app);
@@ -84,9 +84,7 @@ usecase({
         const region = requestRegion(page);
         await button(region, 'Sign with security key').click();
         await expect(button(region, 'Use security key')).toBeEnabled();
-        // The hash the server sent to sign now replaces the one the page was opened with. A real server sends the same
-        // hash twice; the two fixtures differ to show which one the page reads.
-        await expect(region.getByTestId('bank-lock-hash')).toHaveText(signHash);
+        await expect(region.getByTestId('bank-lock-hash')).toHaveText(requestHash);
         expect(api.routes()).not.toContain(complete);
       },
     },

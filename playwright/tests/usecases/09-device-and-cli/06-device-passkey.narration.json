@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Our user has a passkey, so we'll use it to sign in to a command-line app.",
+    "marked": "[friendly, energetic] Our user has a PASSKEY, so we'll use it to sign in to a command-line app!"
+  },
+  "steps": {
+    "Open the device page": {
+      "say": "First we open the device page.",
+      "marked": "[engaged] First we open the device page."
+    },
+    "Type the code from the terminal": {
+      "say": "We type the code from the terminal, so Passflow can find our sign-in request. After five wrong codes in fifteen minutes, Passflow refuses to check the next one.",
+      "marked": "[curious, engaged] We type the code from the TERMINAL, so Passflow can find our sign-in request. [clear, calm] After five wrong codes in fifteen minutes, Passflow refuses to check the next one.",
+      "at": "type"
+    },
+    "Continue and use the passkey": {
+      "say": "Now we click Continue, and the browser asks for the passkey at once. The passkey signs our user in and approves the app, so there's no other button to click. With an OAuth client, a third-party app, users always see the list of permissions before they approve.",
+      "marked": "[energetic, confident] Now we click Continue, and the browser asks for the passkey at ONCE. The passkey signs our user in and approves the app, so there's no other button to click. [thoughtful, clear] With an OAuth client, a third-party app, users always see the list of permissions before they approve.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "With one code and one passkey, our user is signed in to Acme CLI.",
+    "marked": "[warm, enthusiastic] With one code and one PASSKEY, our user is signed in to Acme CLI!"
+  }
+}

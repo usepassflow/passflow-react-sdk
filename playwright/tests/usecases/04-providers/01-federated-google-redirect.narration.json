@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "In this video we sign in with Google, and Passflow redirects us there.",
+    "marked": "[friendly] In this video we sign in with Google, and Passflow redirects us THERE!"
+  },
+  "steps": {
+    "Open the sign-in page": {
+      "say": "This is the hosted login, Passflow's own sign-in page.",
+      "marked": "[warm, clear] This is the hosted login, Passflow's own sign-in page."
+    },
+    "Continue with Google": {
+      "say": "So let's click Google, and Passflow redirects the browser to Google. Chrome can open an account picker over the page, but in Safari and Firefox users sign in on Google's own page. The hosted login handles the redirect and the way back, so you don't write code for them.",
+      "marked": "[engaged] So let's click Google, and Passflow redirects the browser to GOOGLE! [clear, calm] Chrome can open an account picker over the page, but in Safari and Firefox users sign in on Google's own page. [confident] The hosted login handles the redirect and the way back, so you DON'T write code for them.",
+      "at": "click"
+    },
+    "Come back signed in": {
+      "say": "At Google, the user chooses an account and sees what our app will receive. In this video that page is simulated, so we click Continue. Passflow knows the user by the ID of the Google account. So when users change their Gmail address, they keep the same account in your app.",
+      "marked": "[curious, engaged] At Google, the user chooses an account and sees what our app will receive. In this video that page is SIMULATED, so we click Continue. [thoughtful, clear] Passflow knows the user by the ID of the Google account. [energetic] So when users change their Gmail address, they keep the SAME account in your app!",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "The redirect is done, and our user is signed in with Google.",
+    "marked": "[warm] The redirect is done, and our user is SIGNED IN with Google!"
+  }
+}

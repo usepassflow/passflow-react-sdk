@@ -1,0 +1,34 @@
+{
+  "opening": {
+    "say": "Before we create an account, let's check that the email address belongs to the new user.",
+    "marked": "[engaged] Before we create an account, let's check that the email address BELONGS to the new user!"
+  },
+  "steps": {
+    "Open the sign-up form": {
+      "say": "We start with the usual sign-up form.",
+      "marked": "[friendly] We start with the usual sign-up form."
+    },
+    "Type the email and password": {
+      "say": "We type the email address of our user, and then a password that follows the rules. But anyone can type an address that isn't theirs.",
+      "marked": "[clear, relaxed] We type the email address of our user, and then a password that follows the rules. [curious, engaged] But anyone can type an address that ISN'T theirs.",
+      "at": [
+        "type",
+        "password"
+      ]
+    },
+    "Sign up and get asked for the emailed code": {
+      "say": "So when we click Sign Up, Passflow doesn't create the account yet. It sends a six-digit code to this address, and we get the page Check your email. The code works once and expires after five minutes.",
+      "marked": "[energetic] So when we click SIGN UP, Passflow doesn't create the account yet. It sends a six-digit code to this address, and we get the page Check your email. [calm, clear] The code works once and expires after five minutes.",
+      "at": "click"
+    },
+    "Type the code, signed in": {
+      "say": "We type the code from the email, and now Passflow creates the account. A person who can't read this mailbox can't finish the sign-up.",
+      "marked": "[confident, engaged] We type the code from the email, and now Passflow CREATES the account. [thoughtful] A person who can't read this mailbox can't finish the sign-up.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "Our user is signed in, and their email address is already verified.",
+    "marked": "[warm] Our user is signed in, and their email address is already VERIFIED!"
+  }
+}

@@ -23,6 +23,7 @@ usecase({
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
       pkce_enabled: false,
       redirect_urls: ['<hosted sign-in page>'],
+      supports_sso: true,
     },
     server: {
       login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>', redirect: '<hosted sign-in page>' } },
@@ -38,7 +39,6 @@ usecase({
           modes: { broker: true },
           issuer: 'https://idp.acme.example',
           upstream_oidc: { client_id: '<okta-client-id>' },
-          app_ids: ['<app-id>'],
         },
       ],
     },

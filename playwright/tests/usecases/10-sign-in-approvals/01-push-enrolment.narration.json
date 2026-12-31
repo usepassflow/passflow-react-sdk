@@ -1,0 +1,25 @@
+{
+  "opening": {
+    "say": "In this video we turn on sign-in approvals in a browser.",
+    "marked": "[friendly, engaged] In this video we turn on sign-in APPROVALS in a browser."
+  },
+  "steps": {
+    "Prerequisite: this browser holds a device key": {
+      "say": "Our user is signed in with a second factor.",
+      "marked": "[friendly] Our user is signed in with a second factor."
+    },
+    "Open the sign-in approvals card": {
+      "say": "Here's the approvals page.",
+      "marked": "[warm] Here's the approvals page."
+    },
+    "Turn on sign-in approvals": {
+      "say": "Now we click Turn on, and this browser can approve sign-ins that start in another one. When the user signs in there, they get a notification here, and type the number from the sign-in screen. The browser signs the answer with its own device key, which it got after the second factor. Use this only on your own device, because approvals stay on after you sign out.",
+      "marked": "[energetic, confident] Now we click Turn on, and this browser can APPROVE sign-ins that start in another one. [engaged, friendly] When the user signs in there, they get a notification HERE, and type the number from the sign-in screen. [clear, calm] The browser signs the answer with its own device key, which it got after the second factor. [serious, calm] Use this only on your own device, because approvals stay on after you sign out.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Sign-in approvals are on, and we can turn them off on the same page.",
+    "marked": "[warm, enthusiastic] Sign-in approvals are ON, and we can turn them off on the same page!"
+  }
+}

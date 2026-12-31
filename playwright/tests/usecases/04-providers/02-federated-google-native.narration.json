@@ -1,0 +1,30 @@
+{
+  "opening": {
+    "say": "Let's sign in with Google without a redirect to Google's page.",
+    "marked": "[engaged] Let's sign in with Google WITHOUT a redirect to Google's page!"
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "Chrome can do this with a standard called FedCM, and Passflow supports it.",
+      "marked": "[friendly, clear] Chrome can do this with a standard called FedCM, and Passflow supports it."
+    },
+    "Choose Google and close the account picker": {
+      "say": "First we click Google, and Chrome opens its account picker over our page. The picker is a part of the browser, so it isn't in this video. Let's say our user closes it by mistake.",
+      "marked": "[energetic] First we click Google, and Chrome opens its account picker OVER our page. [clear, calm] The picker is a part of the browser, so it isn't in this video. [curious] Let's say our user CLOSES it by mistake.",
+      "at": "click"
+    },
+    "Choose Google again and wait for the account picker": {
+      "say": "Now we click Google again, and the picker opens again. This is the default, and you can change it with federatedSignInMode in PassflowProvider. The page waits until our user picks an account.",
+      "marked": "[confident] Now we click Google AGAIN, and the picker opens again. [calm, clear] This is the default, and you can change it with federatedSignInMode in PassflowProvider. [engaged] The page waits until our user picks an account.",
+      "at": "click"
+    },
+    "Pick the account and be signed in": {
+      "say": "The user has picked an account, and Passflow has signed them in. The browser didn't open a Google page, so our user stayed in our app.",
+      "marked": "[enthusiastic] The user has picked an account, and Passflow has SIGNED THEM IN! [friendly, engaged] The browser didn't open a Google page, so our user stayed in our app."
+    }
+  },
+  "closing": {
+    "say": "So we signed in with Google without a redirect, and you don't write any code for the picker.",
+    "marked": "[warm, enthusiastic] So we signed in with Google WITHOUT a redirect, and you don't write any code for the picker!"
+  }
+}

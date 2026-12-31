@@ -1,0 +1,36 @@
+{
+  "opening": {
+    "say": "Let's set up an authenticator app during the sign-in.",
+    "marked": "[friendly, engaged] Let's set up an authenticator app DURING the sign-in."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "Our app requires a second factor, and this user doesn't have one yet.",
+      "marked": "[curious] Our app requires a second factor, and this user doesn't have one YET."
+    },
+    "Sign in with email and password": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. Before the sign-in can finish, Passflow asks the user to set up two-factor authentication.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [engaged] Before the sign-in can finish, Passflow asks the user to set up TWO-FACTOR authentication.",
+      "at": "click"
+    },
+    "Start the setup and scan the QR code": {
+      "say": "So let's click Get Started, and we get a QR code. The user scans it with an authenticator app. Now the app and Passflow share a secret, so both can compute the same code, and it changes every thirty seconds.",
+      "marked": "[energetic] So let's click Get Started, and we get a QR code! [friendly] The user scans it with an authenticator app. [thoughtful, calm] Now the app and Passflow share a secret, so both can compute the same code, and it changes every thirty seconds.",
+      "at": "click"
+    },
+    "Confirm with the first code and get the recovery codes": {
+      "say": "We type the six digits from the app, and then we click Confirm and Enable. With this first code Passflow checks that the app is set up correctly. And we get the recovery codes.",
+      "marked": "[engaged, friendly] We type the six digits from the app, and then we click Confirm and Enable. With this first code Passflow CHECKS that the app is set up correctly. [enthusiastic] And we get the RECOVERY codes!",
+      "at": "click"
+    },
+    "Save the recovery codes and finish the sign-in": {
+      "say": "Each recovery code works once, and we won't see them again. So the user saves them outside the phone, and then we click Continue.",
+      "marked": "[serious, clear] Each recovery code works once, and we won't see them again. [warm, engaged] So the user saves them OUTSIDE the phone, and then we click Continue.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "We're signed in, and the code from the setup finished the sign-in too.",
+    "marked": "[enthusiastic, warm] We're SIGNED IN, and the code from the setup finished the sign-in too!"
+  }
+}

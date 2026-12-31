@@ -1,0 +1,35 @@
+{
+  "opening": {
+    "say": "An approver needs a hardware security key, so let's add one.",
+    "marked": "[friendly, engaged] An approver needs a HARDWARE security key, so let's add one."
+  },
+  "steps": {
+    "Open the bank-lock keys page, already signed in": {
+      "say": "The bank lock holds important changes to a tenant until two people sign.",
+      "marked": "[clear, calm] The bank lock holds important changes to a tenant until two people sign."
+    },
+    "Choose \"Add a key\" and name it": {
+      "say": "First we click Add a key, and type a name for it, for example Desk key. It's good to add a spare key later, because a lost key can't sign.",
+      "marked": "[energetic, friendly] First we click ADD A KEY, and type a name for it, for example Desk key. [engaged] It's good to add a SPARE key later, because a lost key can't sign.",
+      "at": "click"
+    },
+    "Continue, and get asked to touch the key": {
+      "say": "Now we click Continue, and the page asks us to touch the security key. It has to be a hardware key, because Passflow refuses keys that can be copied.",
+      "marked": "[confident, engaged] Now we click Continue, and the page asks us to TOUCH the security key. [thoughtful, calm] It has to be a hardware key, because Passflow refuses keys that can be copied.",
+      "at": "click"
+    },
+    "Touch the key, and see that it was added": {
+      "say": "The user touches the key, and Desk key was added. The key also checks the person, with a PIN or a fingerprint.",
+      "marked": "[enthusiastic] The user touches the key, and Desk key was ADDED! [engaged] The key also checks the person, with a PIN or a fingerprint."
+    },
+    "Choose \"Done\", and see the key in the list": {
+      "say": "Then we click Done, and we see the key in the list. It signs only the changes that the bank lock holds, and never signs the user in.",
+      "marked": "[energetic, friendly] Then we click Done, and we see the key in the LIST. [clear, relaxed] It signs only the changes that the bank lock holds, and never signs the user in.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Our approver has a key now, and the bank lock needs at least two approvers with a key.",
+    "marked": "[warm, friendly] Our approver has a key now, and the bank lock needs at least TWO approvers with a key."
+  }
+}

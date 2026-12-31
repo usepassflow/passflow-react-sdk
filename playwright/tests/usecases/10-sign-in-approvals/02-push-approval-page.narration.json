@@ -1,0 +1,30 @@
+{
+  "opening": {
+    "say": "Our user signs in on another browser, and we approve it here.",
+    "marked": "[friendly, engaged] Our user signs in on another browser, and we APPROVE it here."
+  },
+  "steps": {
+    "Prerequisite: this browser holds a device key": {
+      "say": "This browser has approvals turned on.",
+      "marked": "[clear, calm] This browser has approvals turned on."
+    },
+    "Open the approval page from the notification": {
+      "say": "Here's the request from the notification.",
+      "marked": "[curious] Here's the request from the notification."
+    },
+    "Type the number from the sign-in screen": {
+      "say": "We see the app, the browser, the location and the time, so we can check that this is our sign-in. The notification doesn't show the number, so we look at the sign-in screen and type the six digits.",
+      "marked": "[engaged, friendly] We see the app, the browser, the location and the time, so we can check that this is OUR sign-in. [thoughtful, calm] The notification doesn't show the number, so we look at the sign-in screen and type the six digits.",
+      "at": "type"
+    },
+    "Approve the sign-in": {
+      "say": "If someone else started this sign-in, we'd choose This wasn't me. But it's ours, so let's click Approve. This works even when the user is signed out in this browser, because the browser signs the answer with its own device key.",
+      "marked": "[serious, clear] If someone else started this sign-in, we'd choose This wasn't me. [energetic, confident] But it's OURS, so let's click Approve. [engaged, friendly] This works even when the user is signed OUT in this browser, because the browser signs the answer with its own device key.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "The sign-in is approved, and the user can go back to the other browser.",
+    "marked": "[warm, enthusiastic] The sign-in is APPROVED, and the user can go back to the other browser!"
+  }
+}

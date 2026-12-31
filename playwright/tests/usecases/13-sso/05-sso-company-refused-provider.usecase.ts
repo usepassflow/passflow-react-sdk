@@ -25,7 +25,7 @@ usecase({
   family: 'sso',
   description:
     "An app opens the hosted login. A new person picks Google with an email of a company that has a login of its own. The server refuses the account and sends the person back to the form, which offers the company's login. That login finishes the same request.",
-  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#sign-in-through-an-sso-connection',
+  docs: 'https://docs.usepassflow.com/guides/authentication/sso-domain-proof#what-a-proof-changes',
   config: {
     app: {
       auth_strategies: [
@@ -33,6 +33,7 @@ usecase({
         { type: 'fim', strategy: { fim_type: 'google' } },
       ],
       redirect_urls: [callback],
+      supports_sso: true,
     },
     server: { federated: { google: { key: '<google-client-id>' } } },
     resources: {
@@ -46,7 +47,6 @@ usecase({
           modes: { broker: true },
           issuer: 'https://idp.acme.example',
           upstream_oidc: { client_id: '<okta-client-id>' },
-          app_ids: ['<app-id>'],
         },
       ],
     },

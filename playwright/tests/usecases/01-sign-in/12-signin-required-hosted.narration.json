@@ -1,0 +1,26 @@
+{
+  "still": "The first two steps are redirects, so there is nothing to click or type in them.",
+  "opening": {
+    "say": "Let's look at an app that uses the hosted login, Passflow's own sign-in page.",
+    "marked": "[friendly] Let's look at an app that uses the HOSTED LOGIN, Passflow's own sign-in page."
+  },
+  "steps": {
+    "Open a page of the app signed out": {
+      "say": "Our user opens a page of the app and isn't signed in, so PassflowProvider redirects them to the hosted login. In this video it's a simple page. On the hosted login the user types the password on Passflow's page, so our app never sees it.",
+      "marked": "[engaged] Our user opens a page of the app and isn't signed in, so PassflowProvider redirects them to the HOSTED LOGIN. [clear, calm] In this video it's a simple page. [serious] On the hosted login the user types the password on Passflow's page, so our app NEVER sees it."
+    },
+    "Come back refused": {
+      "say": "The sign-in was refused, and our user is back in the app. They see the message We could not sign you in, and a button to start again.",
+      "marked": "[curious] The sign-in was REFUSED, and our user is back in the app. [serious, clear] They see the message We could not sign you in, and a button to start again."
+    },
+    "Sign in again and get the page": {
+      "say": "So we click Sign in again, and we're redirected to the hosted login for the second time. Now the sign-in works, and our user gets the same page they asked for at the start.",
+      "marked": "[energetic] So we click SIGN IN AGAIN, and we're redirected to the hosted login for the second time. [enthusiastic] Now the sign-in works, and our user gets the same page they asked for at the START!",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So after a refused sign-in, our user can try again and still get the right page.",
+    "marked": "[warm] So after a refused sign-in, our user can try again and STILL get the right page."
+  }
+}

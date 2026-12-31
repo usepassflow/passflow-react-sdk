@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Can a new user sign up without a password? Let's do it with a code from an email.",
+    "marked": "[curious, friendly] Can a new user sign up WITHOUT a password? Let's do it with a code from an email."
+  },
+  "steps": {
+    "Open the sign-up form": {
+      "say": "This form has a button for it.",
+      "marked": "[warm] This form has a button for it."
+    },
+    "Ask for a code by email": {
+      "say": "We leave the password empty, type the email address of our new user, and then click Sign Up with email code. Passflow sends a six-digit code to this address, and we get a page where we can enter it. There's no password here, so our user has nothing to reuse from another site.",
+      "marked": "[clear, relaxed] We leave the password empty, type the email address of our new user, and then click Sign Up with email code. [engaged] Passflow sends a SIX-DIGIT code to this address, and we get a page where we can enter it. [confident] There's no password here, so our user has NOTHING to reuse from another site.",
+      "at": "click"
+    },
+    "Type the code from the email, signed in": {
+      "say": "We type the six digits, and the sign-up finishes on the last one. An email code is as strong as the user's mailbox. So if your app holds money or personal data, add a second factor too.",
+      "marked": "[energetic] We type the six digits, and the sign-up finishes on the LAST one! [friendly, engaged] An email code is as strong as the user's mailbox. [thoughtful, calm] So if your app holds money or personal data, add a second factor too.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "With one code, our user has an account and is signed in.",
+    "marked": "[warm, enthusiastic] With ONE code, our user has an account and is signed in!"
+  }
+}

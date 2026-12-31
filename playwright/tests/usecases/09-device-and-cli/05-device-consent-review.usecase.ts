@@ -10,6 +10,7 @@ usecase({
   id: 'device-consent-review',
   title: 'Device sign-in: review what the sign-in adds',
   surface: 'hosted',
+  ownServer: true,
   family: 'hosted',
   description:
     'A sign-in hook adds a claim that the device page could not show before it knew the user. After the user signs in, the page does not approve at once: it shows the full list and waits for a second Approve.',

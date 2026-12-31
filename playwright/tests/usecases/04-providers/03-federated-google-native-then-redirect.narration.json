@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "In this video our users get two ways to sign in with Google.",
+    "marked": "[friendly, engaged] In this video our users get TWO ways to sign in with Google."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "We start with the account picker of the browser.",
+      "marked": "[curious] We start with the account picker of the browser."
+    },
+    "Choose Google and close the account picker": {
+      "say": "First we click Google, and the browser opens its account picker, which isn't in this video. Our user closes it without choosing an account. Sometimes the browser doesn't show the picker at all, and the Passflow SDK can't see the difference.",
+      "marked": "[engaged] First we click Google, and the browser opens its account picker, which isn't in this video. Our user CLOSES it without choosing an account. [serious, clear] Sometimes the browser doesn't show the picker at all, and the Passflow SDK can't see the difference.",
+      "at": "click"
+    },
+    "Choose Google again and go to Google": {
+      "say": "So we click Google again, and this time Passflow redirects us to Google. For this we set federatedSignInMode to native-then-redirect. By default the second click opens the picker again, so a user who never sees it can't sign in with Google.",
+      "marked": "[energetic, confident] So we click Google AGAIN, and this time Passflow redirects us to Google! For this we set federatedSignInMode to native-then-redirect. [calm, thoughtful] By default the second click opens the picker again, so a user who never sees it can't sign in with Google.",
+      "at": "click"
+    },
+    "Come back signed in": {
+      "say": "Google is simulated in this video, so we click Continue, and we come back to our app.",
+      "marked": "[engaged] Google is simulated in this video, so we click Continue, and we come BACK to our app.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "With the redirect, our user signed in without the account picker.",
+    "marked": "[warm, enthusiastic] With the redirect, our user signed in WITHOUT the account picker!"
+  }
+}

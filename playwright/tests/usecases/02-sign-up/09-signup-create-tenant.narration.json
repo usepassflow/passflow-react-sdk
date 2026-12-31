@@ -1,0 +1,29 @@
+{
+  "opening": {
+    "say": "Let's give a new user their own tenant when they sign up.",
+    "marked": "[engaged] Let's give a new user their OWN tenant when they sign up."
+  },
+  "steps": {
+    "Open the sign-up form": {
+      "say": "For the user, it's the usual sign-up form.",
+      "marked": "[friendly] For the user, it's the usual sign-up form."
+    },
+    "Type the email and password": {
+      "say": "We type the email address of our user, and then a password that follows the rules. The form doesn't ask about a tenant, because we've already set this in the admin panel. There we changed Create tenant on registration to Always.",
+      "marked": "[clear, relaxed] We type the email address of our user, and then a password that follows the rules. [curious, engaged] The form doesn't ask about a tenant, because we've ALREADY set this in the admin panel. There we changed Create tenant on registration to ALWAYS.",
+      "at": [
+        "type",
+        "password"
+      ]
+    },
+    "Sign up without asking for a tenant": {
+      "say": "Now we click Sign Up, and Passflow creates a tenant together with the account. The new user is the owner of this tenant. You can also choose Optional, and then Passflow creates a tenant when the sign-up asks for one.",
+      "marked": "[energetic, confident] Now we click SIGN UP, and Passflow creates a tenant together with the account. The new user is the OWNER of this tenant. [calm, thoughtful] You can also choose Optional, and then Passflow creates a tenant when the sign-up asks for one.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So from the first minute, our user has a tenant of their own.",
+    "marked": "[warm, enthusiastic] So from the FIRST minute, our user has a tenant of their own!"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "Let's sign up with a passkey in an app that also needs a verified email.",
+    "marked": "[engaged] Let's sign up with a passkey in an app that also needs a VERIFIED email."
+  },
+  "steps": {
+    "Open the sign-up form": {
+      "say": "The form has one field, for the email address.",
+      "marked": "[friendly, relaxed] The form has one field, for the email address."
+    },
+    "Press the button without an email": {
+      "say": "What if we skip it and click Sign Up with a Passkey? We get the message Email is required, and there's no passkey yet. Without this requirement, a passkey is enough to sign up.",
+      "marked": "[curious, energetic] What if we skip it and click Sign Up with a PASSKEY? We get the message Email is required, and there's no passkey yet. [calm, clear] Without this requirement, a passkey is enough to sign up.",
+      "at": "click"
+    },
+    "Type the email and create the passkey": {
+      "say": "So we type the email address of our user, and then we click the same button again. The device creates the passkey, and then Passflow sends a code to this address.",
+      "marked": "[friendly, engaged] So we type the email address of our user, and then we click the SAME button again. The device creates the passkey, and then Passflow sends a code to this address.",
+      "at": "click"
+    },
+    "Type the code, signed in": {
+      "say": "We type the six digits from the email, and that finishes the sign-up. The code confirms that this address belongs to our user, and for the next sign-in they use the passkey.",
+      "marked": "[energetic] We type the six digits from the email, and that finishes the sign-up! [thoughtful, clear] The code confirms that this address belongs to our user, and for the next sign-in they use the passkey.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "That's an account with a passkey and a verified email.",
+    "marked": "[warm] That's an account with a PASSKEY and a verified email!"
+  }
+}

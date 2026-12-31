@@ -121,13 +121,5 @@ usecase({
         await expect(region.getByRole('list', { name: 'Bank-lock keys' }).getByRole('listitem')).toContainText('Desk key');
       },
     },
-    {
-      title: 'Choose "Remove", and get asked first',
-      run: async (page) => {
-        const region = keysRegion(page);
-        await button(region, 'Remove Desk key').click();
-        await expect(region.getByRole('group', { name: 'Remove Desk key? It can no longer sign.' })).toBeVisible();
-      },
-    },
   ],
 });

@@ -5,7 +5,7 @@ import { jwt, password, tokens } from '../../email-verification.helpers';
 import { expectAppAt, useGateApp } from '../../sign-in-gate.helpers';
 
 const email = 'mailbox@example.com';
-const inviteToken = jwt({ type: 'invite', email, tenant_name: 'My Workspace', inviter_name: 'Alex Morgan' });
+const inviteToken = jwt({ type: 'invite', email, tenant_name: 'My Workspace', inviter_name: 'Nina' });
 const answer = tokens();
 let registrations: unknown[] = [];
 
@@ -40,7 +40,7 @@ usecase({
       run: async (page) => {
         await page.goto(`/invitation?invite_token=${inviteToken}`);
         await expect(page.getByRole('heading', { name: 'Sign in to join My Workspace.' })).toBeVisible();
-        await expect(page.getByText('Alex Morgan invited you. Signing in accepts the invitation.')).toBeVisible();
+        await expect(page.getByText('Nina invited you. Signing in accepts the invitation.')).toBeVisible();
       },
     },
     {
@@ -48,7 +48,7 @@ usecase({
       run: async (page) => {
         await page.getByRole('link', { name: 'Sign Up' }).click();
         await expect(page.getByRole('heading', { name: 'Create your account to join My Workspace.' })).toBeVisible();
-        await expect(page.getByText('Alex Morgan invited you. Creating your account accepts the invitation.')).toBeVisible();
+        await expect(page.getByText('Nina invited you. Creating your account accepts the invitation.')).toBeVisible();
       },
     },
     {

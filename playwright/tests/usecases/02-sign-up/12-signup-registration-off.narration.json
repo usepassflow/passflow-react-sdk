@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Sometimes you want to close sign-up, so only existing users can sign in.",
+    "marked": "[friendly, engaged] Sometimes you want to CLOSE sign-up, so only existing users can sign in."
+  },
+  "steps": {
+    "Open the sign-in form, which offers no sign-up": {
+      "say": "This is Passflow's hosted login page. Under the form there's usually a link to sign up, but now it's gone.",
+      "marked": "[curious, engaged] This is Passflow's hosted login page. Under the form there's usually a link to sign up, but now it's GONE."
+    },
+    "Open the sign-up page directly": {
+      "say": "What if someone opens the address of the sign-up page? They don't get a form, because Acme Portal is not accepting new registrations. In the admin panel this is one switch, Allow registration, in the Registration settings of the app.",
+      "marked": "[engaged, energetic] What if someone opens the address of the sign-up page? They don't get a form, because Acme Portal is NOT accepting new registrations. [clear, calm] In the admin panel this is one switch, Allow registration, in the Registration settings of the app."
+    },
+    "Go back to sign-in": {
+      "say": "We already have an account, so we click Sign In, and we're back on the sign-in form. And if someone sends a sign-up request without this page, Passflow refuses it too.",
+      "marked": "[confident, friendly] We already have an account, so we click SIGN IN, and we're back on the sign-in form. [thoughtful] And if someone sends a sign-up request without this page, Passflow refuses it too.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Sign-up is closed, and our users sign in as before.",
+    "marked": "[warm] Sign-up is closed, and our users sign in as BEFORE!"
+  },
+  "still": "The flow clicks nothing until its last step: it opens two pages, and each page needs its line."
+}

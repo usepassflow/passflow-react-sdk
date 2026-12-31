@@ -11,6 +11,7 @@ usecase({
   id: 'federated-custom-oidc',
   title: 'Sign in with a custom OIDC provider',
   surface: 'hosted',
+  ownServer: true,
   family: 'federated',
   description:
     'The hosted login sends the user to the OpenID Connect provider that the server is set up with, and signs them in when they come back. A server has one such provider, named oidc in the config. The button says Another account.',

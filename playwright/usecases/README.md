@@ -44,6 +44,7 @@ The address bar in the videos is drawn: it shows the address of the real page wi
 it is, except in the two-factor setup link, so a flow with another secret in its path needs its own rule in `video/address.ts`.
 The hosted use cases film the SDK's demo pages, which mount the flows as the hosted login does; the hosted login's own code is
 not filmed.
+An entry with `ownServer: true` works only on a server of one's own, and its video shows the hosted login at `auth.example.com`.
 
 ### Add narration
 
@@ -189,7 +190,7 @@ Playwright tries the newest route first, so a later route overrides a helper's.
 - Match `url.pathname === '…'`, never the glob `'**/settings'`.
 - Reset the entry's module variables on the first lines, so a second run starts clean.
 - Another app's page is `serveOtherApp(page, address)`: the demo's signed-in page at that app's own address. Check it with
-  `expectAtOtherApp`. For another page of that app, name a demo page as `demoPath` and give its title to the check.
+  `expectAtOtherApp`. When nobody is signed in there, name another demo page as `demoPath`.
 - Only a page that is not ours, such as an identity provider's, is a one-line page. Every other request to another origin
   is aborted.
 - The page a sign-in goes to in the app, `/signed-in`, is the demo's own (`src/dev-signed-in.tsx`). It

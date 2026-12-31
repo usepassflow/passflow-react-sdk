@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Let's sign in through our own OpenID Connect provider, for example Okta, Keycloak or Auth0.",
+    "marked": "[engaged] Let's sign in through our OWN OpenID Connect provider, for example Okta, Keycloak or Auth0."
+  },
+  "steps": {
+    "Open the sign-in page": {
+      "say": "On the hosted login its button says Another account.",
+      "marked": "[friendly] On the hosted login its button says Another account."
+    },
+    "Continue with the provider": {
+      "say": "Now we click Another account, and Passflow redirects us to the provider. In the settings you enter the client ID, the client secret and the discovery URL of the provider. Passflow finds the other addresses in the document at that URL by itself.",
+      "marked": "[energetic] Now we click Another account, and Passflow REDIRECTS us to the provider. [clear, calm] In the settings you enter the client ID, the client secret and the discovery URL of the provider. [confident] Passflow finds the other addresses in the document at that URL BY ITSELF!",
+      "at": "click"
+    },
+    "Come back signed in": {
+      "say": "The provider is simulated here, so we click Continue. Passflow downloads that document when it starts, so at that moment the provider has to be online. If the download fails, Passflow runs without this provider. This provider works only on a Passflow server of your own, because a hosted project can't add it yet.",
+      "marked": "[engaged, friendly] The provider is simulated here, so we click Continue. Passflow downloads that document when it starts, so at that moment the provider has to be online. [curious] If the download fails, Passflow runs WITHOUT this provider. [serious, clear] This provider works only on a Passflow server of your own, because a hosted project can't add it yet.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Now we can sign in with a provider that Passflow has no ready button for.",
+    "marked": "[warm, confident] Now we can sign in with a provider that Passflow has NO ready button for!"
+  }
+}

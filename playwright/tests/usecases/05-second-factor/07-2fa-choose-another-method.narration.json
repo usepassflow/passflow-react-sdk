@@ -1,0 +1,36 @@
+{
+  "opening": {
+    "say": "In this video we change the second factor in the middle of a sign-in.",
+    "marked": "[engaged] In this video we change the second factor in the MIDDLE of a sign-in."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "Our user has a new phone, without the authenticator app.",
+      "marked": "[curious, friendly] Our user has a new phone, without the authenticator app."
+    },
+    "Sign in with email and password": {
+      "say": "We type the email address and the password of our user, and then we click Sign In. Passflow asks for a code from the authenticator app, but our user hasn't set it up on the new phone yet.",
+      "marked": "[energetic, friendly] We type the email address and the password of our user, and then we click Sign In. [calm, thoughtful] Passflow asks for a code from the authenticator app, but our user hasn't set it up on the new phone yet.",
+      "at": "click"
+    },
+    "Open the other ways to sign in": {
+      "say": "So let's click Use another way. Our user can choose an email code, a text message code or a recovery code. If you turn on more than one method in your app, users can still sign in when one of them isn't available.",
+      "marked": "[confident, engaged] So let's click Use ANOTHER way. Our user can choose an email code, a text message code or a recovery code. [clear, calm] If you turn on more than one method in your app, users can still sign in when one of them isn't available.",
+      "at": "click"
+    },
+    "Choose the text message code": {
+      "say": "The phone number is still the same, so we choose Text message code. Passflow sends the message only after that, so users don't get codes they didn't ask for.",
+      "marked": "[engaged, friendly] The phone number is still the SAME, so we choose Text message code. Passflow sends the message only after that, so users don't get codes they didn't ask for.",
+      "at": "choose"
+    },
+    "Type the texted code and finish the sign-in": {
+      "say": "Now we type the six digits, and the sign-in finishes on the last one.",
+      "marked": "[energetic] Now we type the six digits, and the sign-in finishes on the LAST one!",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "So we're signed in with a code from a text message.",
+    "marked": "[warm] So we're SIGNED IN with a code from a text message!"
+  }
+}

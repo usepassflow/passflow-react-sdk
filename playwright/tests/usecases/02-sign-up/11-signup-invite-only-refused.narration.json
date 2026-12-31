@@ -1,0 +1,29 @@
+{
+  "opening": {
+    "say": "What happens when someone signs up for an invite-only app without an invitation?",
+    "marked": "[curious, engaged] What happens when someone signs up for an INVITE-ONLY app without an invitation?"
+  },
+  "steps": {
+    "Open the sign-up form without an invitation": {
+      "say": "They still see the sign-up form.",
+      "marked": "[friendly] They still see the sign-up form."
+    },
+    "Type the email and password": {
+      "say": "We type an email address, and then we choose a password that follows the rules. The form is here because people with an invitation can sign up.",
+      "marked": "[clear, relaxed] We type an email address, and then we choose a password that follows the rules. [engaged] The form is here because people with an invitation CAN sign up.",
+      "at": [
+        "type",
+        "password"
+      ]
+    },
+    "Sign up and get refused": {
+      "say": "But when we click Sign Up, Passflow refuses to create the account. Under the password we see the reason, You need an invitation to create an account here. This is a good setting for an internal tool, or for a product where you choose the customers.",
+      "marked": "[energetic] But when we click SIGN UP, Passflow refuses to create the account. [friendly, confident] Under the password we see the reason, You need an INVITATION to create an account here. [calm, thoughtful] This is a good setting for an internal tool, or for a product where you choose the customers.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So this sign-up is refused, and our app is still open for people with an invitation.",
+    "marked": "[warm] So this sign-up is refused, and our app is still open for people with an INVITATION!"
+  }
+}

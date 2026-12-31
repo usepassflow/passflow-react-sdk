@@ -10,6 +10,7 @@ usecase({
   id: 'hosted-app-discovery',
   title: 'Hosted login with no app id (default app)',
   surface: 'hosted',
+  ownServer: true,
   family: 'hosted',
   description:
     'The sign-in page is opened with no app id on its address. The page asks the server for the default login app and signs the user in to it.',

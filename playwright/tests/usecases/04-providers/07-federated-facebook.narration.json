@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "In this video we try the Facebook button on the hosted login.",
+    "marked": "[curious, friendly] In this video we try the FACEBOOK button on the hosted login!"
+  },
+  "steps": {
+    "Open the sign-in page": {
+      "say": "We start on Passflow's own sign-in page.",
+      "marked": "[warm] We start on Passflow's own sign-in page."
+    },
+    "Continue with Facebook": {
+      "say": "Then we click Facebook, and Passflow redirects the browser to Facebook. Passflow asks for the email address of the user, and for the profile, with the name and the picture.",
+      "marked": "[engaged] Then we click Facebook, and Passflow REDIRECTS the browser to Facebook. [clear, calm] Passflow asks for the email address of the user, and for the profile, with the name and the picture.",
+      "at": "click"
+    },
+    "Come back signed in": {
+      "say": "We don't open the real Facebook in this video, so we click Continue on a simulated page. The user can refuse to share the email address, and some accounts don't have a confirmed one. Passflow still creates the user, but without an email address, so it can't link this account to a user you already have.",
+      "marked": "[energetic] We don't open the real Facebook in this video, so we click Continue on a SIMULATED page. [thoughtful, clear] The user can refuse to share the email address, and some accounts don't have a confirmed one. [confident, engaged] Passflow STILL creates the user, but without an email address, so it can't link this account to a user you already have.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Our user is back on the sign-in page, and Passflow says You're signed in.",
+    "marked": "[warm] Our user is back on the sign-in page, and Passflow says YOU'RE SIGNED IN!"
+  }
+}

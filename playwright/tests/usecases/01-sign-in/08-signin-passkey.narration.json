@@ -1,0 +1,21 @@
+{
+  "opening": {
+    "say": "With a passkey our user signs in and doesn't type anything.",
+    "marked": "[curious, engaged] With a passkey our user signs in and doesn't type ANYTHING!"
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "The form asks for email and password, but our user has a passkey.",
+      "marked": "[friendly] The form asks for email and password, but our user has a passkey."
+    },
+    "Sign in with the passkey": {
+      "say": "So we click Sign In with a Passkey. The device asks our user to confirm with a fingerprint, a face or a PIN. We don't type an email address, because the passkey already tells Passflow who the user is. And it works only on the domain it was made for, so a fake page can't use it.",
+      "marked": "[energetic] So we click Sign In with a PASSKEY. [clear, relaxed] The device asks our user to confirm with a fingerprint, a face or a PIN. [engaged] We don't type an email address, because the passkey already tells Passflow who the user is. [confident] And it works only on the domain it was made for, so a fake page CAN'T use it.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "We're signed in with the strongest sign-in method that Passflow has.",
+    "marked": "[serious, warm] We're signed in with the STRONGEST sign-in method that Passflow has!"
+  }
+}

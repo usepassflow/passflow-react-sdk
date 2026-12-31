@@ -1,0 +1,21 @@
+{
+  "opening": {
+    "say": "What if the sign-in request of an app expires before our user signs in?",
+    "marked": "[curious] What if the sign-in request of an app EXPIRES before our user signs in?"
+  },
+  "steps": {
+    "Open the sign-in page after the request expired": {
+      "say": "A request lasts ten minutes, and this one is over.",
+      "marked": "[engaged] A request lasts TEN minutes, and this one is over."
+    },
+    "Return to the app": {
+      "say": "The page says that the request has expired, and it has one button, back to the app. So we click Return to Acme Portal, and the browser goes back to the app. The app gets an error, login required, together with the state that it sent, so it can start a new sign-in. In our example the app shows Something went wrong, and a Go back button.",
+      "marked": "[calm, clear] The page says that the request has expired, and it has one button, back to the app. [energetic] So we click Return to ACME PORTAL, and the browser goes back to the app! [confident] The app gets an error, login required, together with the state that it sent, so it can start a NEW sign-in. [friendly] In our example the app shows Something went wrong, and a Go back button.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Our user isn't signed in yet, but they're back in the app and can start again.",
+    "marked": "[thoughtful, warm] Our user isn't signed in yet, but they're back in the app and can start again."
+  }
+}

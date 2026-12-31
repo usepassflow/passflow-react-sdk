@@ -29,7 +29,7 @@ usecase({
   family: 'sign-in',
   description:
     'The user asks for a sign-in link on the form in the app. The email opens the sign-in address of the app, also in another browser, where the user approves the sign-in. The first browser is then signed in and shows the page the user asked for.',
-  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#approve-a-sign-in-on-another-browser',
+  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#change-the-links-in-emails',
   config: {
     app,
     props: { PassflowProvider: { signInRequired: true } },

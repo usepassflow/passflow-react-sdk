@@ -1,0 +1,34 @@
+{
+  "opening": {
+    "say": "An OAuth client, a third-party app, wants our data, and we choose what it gets.",
+    "marked": "[engaged, friendly] An OAuth client, a THIRD-PARTY app, wants our data, and we choose what it gets."
+  },
+  "steps": {
+    "Open the link and see what the client asks for": {
+      "say": "Acme CLI asks for our email address and phone number.",
+      "marked": "[curious] Acme CLI asks for our email address and phone number."
+    },
+    "Turn off the phone number": {
+      "say": "We don't want to share the phone number, so we click this switch and turn it off. Under the email address we still see its two claims, so we know exactly what this permission gives to the client.",
+      "marked": "[confident, energetic] We don't want to share the phone number, so we click this switch and turn it OFF. [clear, thoughtful] Under the email address we still see its two claims, so we know exactly what this permission gives to the client.",
+      "at": "click"
+    },
+    "Type the email and password": {
+      "say": "We sign in on the same page, so we type the email address and the password of our user.",
+      "marked": "[friendly, engaged] We sign in on the same page, so we type the email address and the password of our user.",
+      "at": [
+        "email",
+        "password"
+      ]
+    },
+    "Approve": {
+      "say": "Then we click Approve, and the client gets tokens only for the permissions we left on. Passflow shows these switches at every device sign-in, so next time we can choose again. This client works only with a Passflow server of your own, because a hosted project can't register it yet.",
+      "marked": "[energetic] Then we click APPROVE, and the client gets tokens only for the permissions we left on. [friendly] Passflow shows these switches at every device sign-in, so next time we can choose again. [serious, clear] This client works only with a Passflow server of your own, because a hosted project can't register it yet.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Acme CLI can see our email address, but it didn't get the phone number.",
+    "marked": "[warm, enthusiastic] Acme CLI can see our email address, but it DIDN'T get the phone number!"
+  }
+}

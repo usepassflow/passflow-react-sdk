@@ -24,7 +24,7 @@ usecase({
   family: 'sign-in',
   description:
     'The user asks for a sign-in link in one browser and opens it in another. The other browser approves the sign-in, and the first one is signed in.',
-  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#approve-a-sign-in-on-another-browser',
+  docs: 'https://docs.usepassflow.com/guides/authentication/magic-links#how-it-works',
   config: { app, props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } } },
   mocksFrom: ['passwordless-approval.helpers.ts', 'passwordless-device-approval.spec.ts', 'passwordless-waiting.spec.ts'],
   mocks: async (page, config) => {

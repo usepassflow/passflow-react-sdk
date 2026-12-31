@@ -1,0 +1,39 @@
+{
+  "opening": {
+    "say": "What if our user loses the phone with the authenticator app? Let's sign in with a recovery code.",
+    "marked": "[curious, engaged] What if our user LOSES the phone with the authenticator app? Let's sign in with a recovery code."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "First we open the sign-in page.",
+      "marked": "[friendly] First we open the sign-in page."
+    },
+    "Sign in with email and password": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. Passflow asks for the code from the authenticator app, but we don't have this phone anymore.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [curious, engaged] Passflow asks for the code from the authenticator app... but we DON'T have this phone anymore.",
+      "at": "click"
+    },
+    "Choose another way, then the recovery code": {
+      "say": "So we click Use another way, and in the list we choose Recovery code. Our user got these codes when they set up the authenticator app, and saved them outside the phone.",
+      "marked": "[confident, energetic] So we click Use ANOTHER way, and in the list we choose RECOVERY code. [warm, engaged] Our user got these codes when they set up the authenticator app, and saved them OUTSIDE the phone.",
+      "at": [
+        "click",
+        "choose"
+      ]
+    },
+    "Type a saved recovery code": {
+      "say": "We type one of the saved codes. Each code works once, so after this sign-in we can cross it out.",
+      "marked": "[calm, clear] We type one of the saved codes. Each code works ONCE, so after this sign-in we can cross it out.",
+      "at": "type"
+    },
+    "Verify and finish the sign-in": {
+      "say": "Now we click Verify, and Passflow finishes the sign-in.",
+      "marked": "[energetic] Now we click VERIFY, and Passflow finishes the sign-in!",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Our user is signed in without the phone, and they didn't have to contact support.",
+    "marked": "[warm, enthusiastic] Our user is signed in WITHOUT the phone, and they didn't have to contact support!"
+  }
+}

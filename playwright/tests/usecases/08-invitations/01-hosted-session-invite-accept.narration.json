@@ -1,0 +1,21 @@
+{
+  "opening": {
+    "say": "In this video we accept an invitation to a tenant while we're already signed in.",
+    "marked": "[friendly, engaged] In this video we accept an invitation to a tenant while we're ALREADY signed in!"
+  },
+  "steps": {
+    "Open the invitation link, already signed in": {
+      "say": "On this page we see which account will join.",
+      "marked": "[curious] On this page we see which account will join."
+    },
+    "Accept and go to the app": {
+      "say": "A person can have two accounts, so we check the email address first. It's the right one, so we click Accept invitation. Now our user is a member of My Workspace, and Passflow redirects us to the app. It also adds the tenant's ID to the address, so the app knows which tenant to open. After this the invitation is archived, and its link doesn't work anymore.",
+      "marked": "[friendly, curious] A person can have two accounts, so we check the email address first. [energetic, confident] It's the right one, so we click ACCEPT invitation. Now our user is a member of My Workspace, and Passflow redirects us to the app. [clear, calm] It also adds the tenant's ID to the address, so the app knows which tenant to open. [thoughtful] After this the invitation is archived, and its link doesn't work anymore.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So our user has joined the tenant, with the account they already had.",
+    "marked": "[warm, enthusiastic] So our user has JOINED the tenant, with the account they already had!"
+  }
+}

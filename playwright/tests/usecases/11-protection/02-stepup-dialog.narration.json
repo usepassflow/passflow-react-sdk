@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "Let's ask a signed-in user for a second factor before a sensitive action.",
+    "marked": "[engaged] Let's ask a signed-in user for a SECOND factor before a sensitive action."
+  },
+  "steps": {
+    "Prerequisite: the user is signed in to the app": {
+      "say": "Our user is already signed in, with one factor.",
+      "marked": "[friendly, clear] Our user is already signed in, with one factor."
+    },
+    "Start the protected action": {
+      "say": "Now we click Load protected, and our API answers that it needs a stronger sign-in. So the Passflow SDK opens this dialog, Extra verification required. A session can last for weeks, so before this action we check that our user is really at the keyboard.",
+      "marked": "[energetic] Now we click Load protected, and our API answers that it needs a STRONGER sign-in. [curious, engaged] So the Passflow SDK opens this dialog, Extra verification required. [serious, clear] A session can last for weeks, so before this action we check that our user is really at the keyboard.",
+      "at": "click"
+    },
+    "Type the authenticator code": {
+      "say": "We type the six digits from the authenticator app, and we stay in the same session.",
+      "marked": "[friendly] We type the six digits from the authenticator app, and we stay in the SAME session.",
+      "at": "type"
+    },
+    "Confirm and see the action go through": {
+      "say": "Then we click Verify. The SDK gets new tokens from Passflow, with a higher level, and repeats the request to our API. By default the higher level ends after fifteen minutes.",
+      "marked": "[energetic, confident] Then we click Verify. The SDK gets new tokens from Passflow, with a HIGHER level, and repeats the request to our API! [calm, clear] By default the higher level ends after fifteen minutes.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "The action went through, and our user didn't have to sign in again.",
+    "marked": "[warm, enthusiastic] The action WENT THROUGH, and our user didn't have to sign in again!"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "still": "the flow has one step, and it has no click and no typing",
+  "opening": {
+    "say": "This sign-in link should send our user to another site after the sign-in.",
+    "marked": "[engaged, curious] This sign-in link should send our user to ANOTHER site after the sign-in."
+  },
+  "steps": {
+    "Open a link that names another site": {
+      "say": "Passflow refuses this link and shows no form, so our user can't type a password here. This kind of link works only for hosted pages. If you want to bring users back to your app, start the sign-in in the app, with OpenID Connect. Then Passflow redirects them to your app with an authorization code.",
+      "marked": "[serious, calm] Passflow refuses this link and shows no form, so our user can't type a password here. [clear] This kind of link works only for hosted pages. [friendly] If you want to bring users back to your app, start the sign-in IN the app, with OpenID Connect. [confident, energetic] Then Passflow redirects them to your app with an authorization code!"
+    }
+  },
+  "closing": {
+    "say": "So our user stays here, and the page tells them to start from the service.",
+    "marked": "[warm] So our user stays here, and the page tells them to start from the SERVICE."
+  }
+}

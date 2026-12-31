@@ -1,0 +1,39 @@
+{
+  "opening": {
+    "say": "What if our user leaves the sign-in before the second factor?",
+    "marked": "[curious] What if our user LEAVES the sign-in before the second factor?"
+  },
+  "steps": {
+    "Sign in with email and password": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. Passflow asks for the code from the authenticator app.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [engaged] Passflow asks for the code from the authenticator app.",
+      "at": "click"
+    },
+    "Reload the second-factor screen": {
+      "say": "We reloaded the page, and the form is back. The proof that we passed the password step is only in the memory of this tab, and a reload clears it.",
+      "marked": "[surprised, engaged] We reloaded the page, and the form is BACK. [thoughtful, calm] The proof that we passed the password step is only in the memory of this tab, and a reload clears it."
+    },
+    "Sign in again": {
+      "say": "So we type the email address and the password again, and then we click Sign In. Here's the code screen.",
+      "marked": "[friendly] So we type the email address and the password AGAIN, and then we click Sign In. Here's the code screen.",
+      "at": "click"
+    },
+    "Go back in the browser": {
+      "say": "Now we've gone back in the browser, and we see the form again. Another person was signed in here before, and their session doesn't change until the second factor passes.",
+      "marked": "[curious] Now we've gone BACK in the browser, and we see the form again. [engaged] Another person was signed in here before, and their session doesn't change until the second factor passes."
+    },
+    "Go forward to the second factor": {
+      "say": "Then we go forward, and we can still enter the code, because we haven't reloaded the page.",
+      "marked": "[energetic] Then we go FORWARD, and we can still enter the code, because we haven't reloaded the page!"
+    },
+    "Type the code and finish the sign-in": {
+      "say": "So we type the six digits and finish the sign-in.",
+      "marked": "[confident, clear] So we type the six digits and finish the sign-in.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "And only now the session in this browser belongs to our user.",
+    "marked": "[warm, enthusiastic] And only NOW the session in this browser belongs to our user!"
+  }
+}

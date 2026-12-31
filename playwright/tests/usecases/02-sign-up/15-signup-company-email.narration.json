@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "Ann has a work email at Acme, and wants to create an account in our app.",
+    "marked": "[friendly, engaged] Ann has a work email at Acme, and wants to create an account in OUR app."
+  },
+  "steps": {
+    "Open the sign-up form": {
+      "say": "Here's our sign-up form.",
+      "marked": "[warm] Here's our sign-up form."
+    },
+    "Sign up and get refused": {
+      "say": "We type the work email of Ann, then we choose a password, and click Sign Up. Passflow refuses, and the form says, To use this email address, log in through your company. Acme has proved with a DNS record that it owns this email domain, so new accounts come only through its own login.",
+      "marked": "[clear, relaxed] We type the work email of Ann, then we choose a password, and click Sign Up. [curious, engaged] Passflow REFUSES, and the form says, To use this email address, log in through your company. [confident] Acme has PROVED with a DNS record that it owns this email domain, so new accounts come only through its own login.",
+      "at": "click"
+    },
+    "Choose the company login": {
+      "say": "So we click Log in through your company, and Passflow redirects us to Okta. Passflow sends the email address too, so Okta can fill it in.",
+      "marked": "[energetic] So we click Log in through your company, and Passflow redirects us to OKTA. [calm] Passflow sends the email address too, so Okta can fill it in.",
+      "at": "click"
+    },
+    "Come back signed in": {
+      "say": "The Okta page is simulated here, so we click Continue. Passflow creates the account at this first login, if you allow that in the settings of the connection. On a server that you run yourself, only your own Go build can turn the domain check on.",
+      "marked": "[engaged] The Okta page is simulated here, so we click Continue. [confident] Passflow creates the account at this FIRST login, if you allow that in the settings of the connection. [serious, clear] On a server that you run yourself, only your own Go build can turn the domain check on.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Ann's account is ready, and it's connected to the login at Acme.",
+    "marked": "[warm, enthusiastic] Ann's account is ready, and it's connected to the login at ACME!"
+  }
+}

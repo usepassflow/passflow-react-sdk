@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "What happens if another person signs in while our invitation is still open?",
+    "marked": "[curious, engaged] What happens if ANOTHER person signs in while our invitation is still open?"
+  },
+  "steps": {
+    "Open the invitation link, already signed in": {
+      "say": "First we open the invitation, signed in as Maria.",
+      "marked": "[friendly] First we open the invitation, signed in as Maria."
+    },
+    "Sign in as someone else in another tab": {
+      "say": "Now somebody else signs in, in another tab of the same browser. We enter their email address and password, and then we click Sign In. Both tabs use the same session, but the invitation was opened for Maria.",
+      "marked": "[energetic, engaged] Now somebody else signs in, in another tab of the SAME browser. [clear, relaxed] We enter their email address and password, and then we click Sign In. [curious] Both tabs use the same session, but the invitation was opened for Maria.",
+      "at": "click"
+    },
+    "Go back to the invitation and accept it": {
+      "say": "We go back to the first tab and click Accept invitation. Passflow doesn't add anyone to the tenant yet, because it first checks who is signed in now. We see that our sign-in has changed, and the page now has the email address of the new account.",
+      "marked": "[confident] We go back to the first tab and click ACCEPT invitation. [thoughtful, clear] Passflow doesn't add anyone to the tenant yet, because it first checks who is signed in now. [engaged, surprised] We see that our sign-in has CHANGED, and the page now has the email address of the new account.",
+      "at": "click"
+    },
+    "Check the account and accept again": {
+      "say": "We want to join with this account, so we click Accept invitation again. Now it joins the tenant, and Passflow redirects us to the app.",
+      "marked": "[energetic, friendly] We want to join with this account, so we click Accept invitation AGAIN. [calm] Now it joins the tenant, and Passflow redirects us to the app.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So the account that joined is the one we saw on the page.",
+    "marked": "[warm] So the account that joined is the one we SAW on the page!"
+  }
+}

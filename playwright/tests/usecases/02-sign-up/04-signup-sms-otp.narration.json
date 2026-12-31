@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "A phone number is all we need in this video to create an account.",
+    "marked": "[engaged] A PHONE NUMBER is all we need in this video to create an account!"
+  },
+  "steps": {
+    "Open the sign-up form": {
+      "say": "The sign-up form asks for nothing else.",
+      "marked": "[friendly] The sign-up form asks for nothing else."
+    },
+    "Type the phone number": {
+      "say": "We type the phone number of our new user, with the country code. This works on any phone that receives text messages, so there's no app to install.",
+      "marked": "[curious, friendly] We type the phone number of our new user, with the country code. [warm, engaged] This works on ANY phone that receives text messages, so there's no app to install.",
+      "at": "type"
+    },
+    "Ask for a code by text message": {
+      "say": "Then we click Sign Up with SMS code, and Passflow sends a text message with six digits to this number.",
+      "marked": "[clear, relaxed] Then we click Sign Up with SMS code, and Passflow sends a text message with six digits to this number.",
+      "at": "click"
+    },
+    "Type the code from the text message, signed in": {
+      "say": "When we type the code, we show that we have this phone, so the number is verified from the start. But a phone number can move to another person, so let your users choose a passkey too.",
+      "marked": "[energetic, confident] When we type the code, we show that we have this phone, so the number is VERIFIED from the start. [serious, calm] But a phone number can move to another person, so let your users choose a passkey too.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "We have a new account with a verified phone number, and we're signed in.",
+    "marked": "[warm] We have a new account with a VERIFIED phone number, and we're signed in!"
+  }
+}

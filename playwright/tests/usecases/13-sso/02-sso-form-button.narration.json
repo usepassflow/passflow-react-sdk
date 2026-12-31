@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "When one identity provider is for all our users, it gets a button on the sign-in form.",
+    "marked": "[friendly, engaged] When one identity provider is for ALL our users, it gets a button on the sign-in form."
+  },
+  "steps": {
+    "Open the sign-in page": {
+      "say": "Here it's the button Okta, under the password.",
+      "marked": "[curious] Here it's the button Okta, under the password."
+    },
+    "Choose the connection": {
+      "say": "We don't type an email address first. We just click Okta, and Passflow redirects us right away. The name on the button is the display name of the connection, and you choose it yourself. A connection of one company never gets a button here, because its people have their own login page.",
+      "marked": "[energetic] We don't type an email address first. We just click Okta, and Passflow redirects us RIGHT AWAY. [friendly, confident] The name on the button is the display name of the connection, and you choose it YOURSELF. [clear, calm] A connection of one company never gets a button here, because its people have their own login page.",
+      "at": "click"
+    },
+    "Come back signed in": {
+      "say": "This Okta page is simulated, so we click Continue, and we're back on the hosted login, Passflow's own sign-in page. For this button we turn on Supports SSO in the app, and Login page in the connection.",
+      "marked": "[engaged] This Okta page is simulated, so we click Continue, and we're back on the hosted login, Passflow's OWN sign-in page. [calm, clear] For this button we turn on Supports SSO in the app, and Login page in the connection.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "We're signed in, and our users can choose between their password and Okta.",
+    "marked": "[warm, enthusiastic] We're signed in, and our users can choose between their password and OKTA!"
+  }
+}

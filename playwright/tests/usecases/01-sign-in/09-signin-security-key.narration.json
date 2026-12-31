@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "If your customer requires hardware security keys, users can sign in with one.",
+    "marked": "[engaged] If your customer requires HARDWARE security keys, users can sign in with one."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "The button for it isn't active yet.",
+      "marked": "[clear] The button for it isn't active yet."
+    },
+    "Type the email": {
+      "say": "We type the email address first, because a security key doesn't store the account. A passkey does, so it needs no email address.",
+      "marked": "[friendly] We type the email address first, because a security key DOESN'T store the account. [engaged] A passkey does, so it needs no email address.",
+      "at": "type"
+    },
+    "Sign in with the security key": {
+      "say": "Now the button is active, and we click Sign In with a Security Key. The user unlocks the key with its PIN or a fingerprint. A touch alone isn't enough, because here the key is the only factor. By default a security key is only a second factor, so choose Sign-in under Security keys in the admin panel.",
+      "marked": "[energetic] Now the button is active, and we click Sign In with a SECURITY KEY. [clear] The user unlocks the key with its PIN or a fingerprint. [thoughtful] A touch alone isn't enough, because here the key is the only factor. [confident] By default a security key is only a second factor, so choose SIGN-IN under Security keys in the admin panel.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So our user signed in with an email address and a key.",
+    "marked": "[warm, enthusiastic] So our user signed in with an email address and a KEY!"
+  }
+}

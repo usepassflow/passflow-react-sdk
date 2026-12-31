@@ -1,0 +1,34 @@
+{
+  "opening": {
+    "say": "Our new user joins a tenant from an invitation.",
+    "marked": "[warm, engaged] Our new user joins a tenant from an INVITATION!"
+  },
+  "steps": {
+    "Open the invitation link signed out": {
+      "say": "We open the link, and we see that Nina invited us to My Workspace.",
+      "marked": "[curious, friendly] We open the link, and we see that Nina invited us to MY WORKSPACE."
+    },
+    "Go to sign-up": {
+      "say": "We don't have an account yet, so we click Sign Up. The new form shows the same invitation. An invitation brings one person into a tenant, with a group and a role.",
+      "marked": "[friendly, confident] We don't have an account yet, so we click SIGN UP. [clear, calm] The new form shows the same invitation. An invitation brings one person into a tenant, with a group and a role.",
+      "at": "click"
+    },
+    "Type the invited email and a password": {
+      "say": "We type the email address that was invited, and then we choose a password. This invitation is for one email address, so an account with another address can't join.",
+      "marked": "[engaged] We type the email address that was INVITED, and then we choose a password. [thoughtful, clear] This invitation is for one email address, so an account with another address can't join.",
+      "at": [
+        "type",
+        "password"
+      ]
+    },
+    "Sign up and join": {
+      "say": "Let's click Sign Up. We don't need another page to accept the invitation, because we accept it when we create the account.",
+      "marked": "[energetic] Let's click SIGN UP. [friendly, engaged] We don't need another page to accept the invitation, because we accept it when we create the account.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "And we're in the app, as a new member of My Workspace.",
+    "marked": "[warm, enthusiastic] And we're in the app, as a new member of MY WORKSPACE!"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "Our user has nothing to remember in this sign-in, because Passflow sends a code by email.",
+    "marked": "[friendly, engaged] Our user has NOTHING to remember in this sign-in, because Passflow sends a code by email."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "The form has a button for it.",
+      "marked": "[warm] The form has a button for it."
+    },
+    "Ask for a code by email": {
+      "say": "We type only the email address, and leave the password empty. Then we click Sign In with email code. Passflow sends a code with six digits, and it works for five minutes.",
+      "marked": "[energetic] We type only the email address, and leave the password empty. Then we click Sign In with EMAIL CODE. [clear] Passflow sends a code with six digits, and it works for five minutes.",
+      "at": "click"
+    },
+    "Type a wrong code": {
+      "say": "First we type a wrong code, to see what happens. Passflow doesn't accept it, and the page asks us to check the code and try again. After five wrong answers we'd need a new code.",
+      "marked": "[curious] First we type a WRONG code, to see what happens. [engaged] Passflow doesn't accept it, and the page asks us to check the code and try again. After five wrong answers we'd need a new code.",
+      "at": "type"
+    },
+    "Type the code from the email, signed in": {
+      "say": "Now we type the code from the email, and the sign-in finishes on the last digit. Keep in mind that a person who can read this mailbox can sign in too. So if your app holds money or personal data, require a second factor as well.",
+      "marked": "[confident] Now we type the code from the email, and the sign-in finishes on the LAST digit. [serious, thoughtful] Keep in mind that a person who can read this mailbox can sign in too. So if your app holds money or personal data, require a second factor as well.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "Now our user is signed in, with six digits from an email.",
+    "marked": "[warm, enthusiastic] Now our user is SIGNED IN, with six digits from an email!"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "Is a Google account enough to sign in? In our app we also need a second factor.",
+    "marked": "[curious, engaged] Is a Google account enough to sign in? In our app we ALSO need a second factor."
+  },
+  "steps": {
+    "Open the sign-in page": {
+      "say": "Here we have one button, Google.",
+      "marked": "[friendly] Here we have one button, Google."
+    },
+    "Continue with Google": {
+      "say": "So let's click this button, and Passflow redirects the browser to Google. In this video the Google page is simulated. The password of the Google account never reaches Passflow.",
+      "marked": "[energetic] So let's click this button, and Passflow redirects the browser to GOOGLE! [calm, clear] In this video the Google page is simulated. The password of the Google account never reaches Passflow.",
+      "at": "click"
+    },
+    "Come back to the second factor": {
+      "say": "After the Google sign-in we click Continue, and we're back on the hosted login. Now Passflow asks for a code from the authenticator app. A person who takes over the Google account can pass the first step, but they also need this code.",
+      "marked": "[engaged] After the Google sign-in we click Continue, and we're BACK on the hosted login. [curious] Now Passflow asks for a code from the authenticator app. [serious, thoughtful] A person who takes over the Google account can pass the first step, but they also need this code.",
+      "at": "click"
+    },
+    "Type the authenticator code": {
+      "say": "Our user has the authenticator app, so we type the six digits, and that finishes the sign-in.",
+      "marked": "[energetic, confident] Our user has the authenticator app, so we type the six digits, and that FINISHES the sign-in!",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "And we're signed in, with a Google account and a code from the authenticator app.",
+    "marked": "[warm, enthusiastic] And we're signed in, with a Google account AND a code from the authenticator app!"
+  }
+}

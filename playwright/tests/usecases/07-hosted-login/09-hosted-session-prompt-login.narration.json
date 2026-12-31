@@ -1,0 +1,21 @@
+{
+  "opening": {
+    "say": "Sometimes an app needs a fresh sign-in, for example before a sensitive action.",
+    "marked": "[engaged] Sometimes an app needs a FRESH sign-in, for example before a sensitive action."
+  },
+  "steps": {
+    "Open the link with a live session": {
+      "say": "Our user is signed in, but the link has prompt equals login.",
+      "marked": "[friendly] Our user is signed in, but the link has prompt equals login."
+    },
+    "Sign in again": {
+      "say": "So the session alone is not enough, and Passflow shows the form. We enter the email address and the password of our user, and then we click Sign In. It can be the same person or another one, and the new sign-in replaces the old session. With OpenID Connect, your app sends prompt equals login in the authorization request.",
+      "marked": "[curious, confident] So the session alone is NOT enough, and Passflow shows the form. [clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [engaged] It can be the same person or another one, and the new sign-in REPLACES the old session! [thoughtful, clear] With OpenID Connect, your app sends prompt equals login in the authorization request.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "We've proved who we are again, and this browser has a new session.",
+    "marked": "[warm, enthusiastic] We've proved who we are again, and this browser has a NEW session!"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "An app started a sign-in with OpenID Connect, and we're going to finish it.",
+    "marked": "[engaged] An app started a sign-in with OpenID Connect, and we're going to FINISH it."
+  },
+  "steps": {
+    "Open the sign-in page for the request": {
+      "say": "Passflow opened its hosted login for this request.",
+      "marked": "[friendly] Passflow opened its hosted login for this request."
+    },
+    "Sign in with email and password": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. This app requires a second factor, so Passflow also asks for a code from the authenticator app.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [curious, engaged] This app requires a SECOND factor, so Passflow also asks for a code from the authenticator app.",
+      "at": "click"
+    },
+    "Type the authenticator code and return to the app": {
+      "say": "We type the six digits, and Passflow redirects the browser back to the app. With this redirect the app gets an authorization code, which works once, and exchanges it for tokens. It also gets the state that it sent, and the address of the server that issued the code.",
+      "marked": "[energetic] We type the six digits, and Passflow redirects the browser BACK to the app! [calm, thoughtful] With this redirect the app gets an authorization code, which works once, and exchanges it for tokens. [confident] It also gets the state that it sent, and the address of the server that issued the code.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "We're back in the app, and our user is signed in with two factors.",
+    "marked": "[warm, enthusiastic] We're back in the app, and our user is signed in with TWO factors!"
+  }
+}
