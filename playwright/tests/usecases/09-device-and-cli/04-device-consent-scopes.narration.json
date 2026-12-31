@@ -17,7 +17,7 @@
       "say": "We sign in on the same page, so we type the email address and the password of our user.",
       "marked": "[friendly, engaged] We sign in on the same page, so we type the email address and the password of our user.",
       "at": [
-        "email",
+        "type",
         "password"
       ]
     },
