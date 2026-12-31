@@ -3,8 +3,11 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import appSettings from './responses/app-settings-default.json';
 
-export const appOrigin = 'http://localhost:5173';
-export const successUrl = `${appOrigin}/email-verification-complete`;
+/** Where the demo runs. Only the recording of the use cases sets another address. */
+export const appOrigin = process.env.USECASE_ORIGIN || 'http://localhost:5173';
+/** The server of the demo app. The recording builds the demo with the same value. */
+export const apiOrigin = process.env.USECASE_API || 'http://localhost:5432';
+export const successUrl = `${appOrigin}/signed-in`;
 export const prompt = 'We sent a code to a***@example.com.';
 export const password = 'Str0ngPassword!724';
 
@@ -56,7 +59,7 @@ export const codeInput = (page: Page) => page.getByRole('textbox', { name: promp
 
 export const expectSignedIn = async (page: Page, response: ReturnType<typeof tokens>) => {
   await expect(page).toHaveURL((url) =>
-    url.origin === appOrigin && url.pathname === '/email-verification-complete');
+    url.origin === appOrigin && url.pathname === '/signed-in');
   // A use case ends on the demo's page with the SDK's signed-in screen, a spec on the plain page of these helpers.
   const heading = test.info().project.name === 'usecases' ? "You're signed in" : 'Authentication complete';
   await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();

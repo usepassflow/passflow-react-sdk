@@ -87,7 +87,7 @@
   "debug_otp_code_allowed": false,
   "debug_otp_code_for_registration": "",
   "defaults": {
-    "redirect": "http://localhost:5173/email-verification-complete"
+    "redirect": "http://localhost:5173/signed-in"
   },
   "google": {
     "client_id": "client.apps.googleusercontent.com",

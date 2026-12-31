@@ -63,7 +63,7 @@ usecase({
         json: answer,
         headers: {
           'set-cookie': [
-            `${accessCookie}=access; Path=/; Domain=localhost; ${attributes}`,
+            `${accessCookie}=access; Path=/; ${appOrigin.startsWith('https:') ? 'HttpOnly; Secure; SameSite=None' : attributes}`,
             `${refreshCookie}=refresh; Path=/auth; ${attributes}`,
           ].join('\n'),
         },

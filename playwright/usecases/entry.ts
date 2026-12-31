@@ -27,6 +27,7 @@ export const pickServed = (from: Record<string, unknown>): Record<string, unknow
 /** The base /app/settings body serveApp serves; config.app overrides its SERVED_AS_WRITTEN fields. */
 export const SERVED_BASE: Record<string, unknown> = {
   ...appSettingsDefault,
+  login_app_theme: { ...appSettingsDefault.login_app_theme, application_name: 'Acme Portal' },
   active: true,
   pkce_enabled: false,
   force_passwordless_login: false,

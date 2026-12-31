@@ -26,6 +26,78 @@ the folder and file names set that order.
 The servers use port 5173, so only one run at a time per machine. Hosted entries show the SDK at this commit; the hosted
 login ships it with its next SDK update.
 
+## Videos
+
+```sh
+pnpm usecases:video                  # every flow, with voice
+pnpm usecases:video <id>             # one flow
+pnpm usecases:video <id> --no-voice  # no audio needed; without a script the step titles are the captions
+```
+
+It needs Docker or podman. `--workers <n>` films that many flows at a time (default 2). `--audio <dir>` takes the audio from a
+folder, not from the release `narration-audio`.
+
+The files go to `playwright/videos`, which git ignores: `<id>.mp4`, `.srt`, `.vtt`, the poster `.jpg`, and `videos.json` with
+the list. A later run replaces them.
+
+The address bar in the videos is drawn: it shows the address of the real page without its secret values. The path is shown as
+it is, except in the two-factor setup link, so a flow with another secret in its path needs its own rule in `video/address.ts`.
+The hosted use cases film the SDK's demo pages, which mount the flows as the hosted login does; the hosted login's own code is
+not filmed.
+
+### Add narration
+
+1. Write `<nn>-<id>.narration.json` beside the use case. `steps` has every step title, in order.
+
+   ```json
+   {
+     "opening": { "say": "In this video we sign in to an app.", "marked": "[calm] In this video we sign in to an app." },
+     "steps": {
+       "Sign in with email and password": {
+         "say": "We enter the email address and the password of our user, and then we click Sign In.",
+         "marked": "[engaged] We enter the email address and the password of our user, and then we click SIGN IN.",
+         "at": "click"
+       }
+     },
+     "closing": { "say": "And we're signed in.", "marked": "[warm] And we're SIGNED IN!" }
+   }
+   ```
+
+   `say` is the caption. `marked` is the same words for the voice: a direction in brackets at the start, capitals and marks for
+   the tone. `at` is one word of `say` or a list: its words name, in order, the step's clicks on buttons and links, or its
+   typed fields when it clicks none, and each happens on its word.
+
+2. Run `pnpm test:unit`. It checks every script. Three of its checks are of the text:
+   - The opening and the steps before the first one with `at` have at most 25 words, because the picture stands still. A script
+     that needs more says why in `"still": "<reason>"`, beside `opening`.
+   - 27 to 31 % of the words have a calm direction (calm, clear, thoughtful, relaxed or serious).
+   - A line that types before its named click has enough words before it: 7 for one field, 13 for an email and a password.
+3. Make the audio, on a machine with ffmpeg. A run that buys reads `ELEVENLABS_API_KEY=<key>` from the file
+   `~/.config/passflow-docs/elevenlabs.env`:
+
+   ```sh
+   pnpm usecases:voice <id> --dry-run             # the credits, no request to ElevenLabs
+   pnpm usecases:voice <id> --max-credits 5000    # buys no take that could pass the limit
+   ```
+
+   The voice costs about 2.26 credits a character. The command buys two takes, and up to two more only when neither passes. It
+   checks the words, pauses, pitch and loudness of each, and stores the liveliest good one in `playwright/audio` as
+   `<hash>.flac` and `<hash>.json`. The hash is of the marked text and the voice, so a changed text needs new audio. The takes
+   stay in `playwright/audio/takes`, and a second run does not buy them again. Run one command at a time: the limit counts
+   the credits of one run.
+
+4. Listen to it, and film it with `pnpm usecases:video <id> --audio playwright/audio`.
+5. Upload both files: `gh release upload narration-audio playwright/audio/<hash>.flac playwright/audio/<hash>.json`.
+
+### When a video fails
+
+- **"no script" or "no stored audio":** the flow has no narration file, or its text changed after the audio was made. Nothing
+  was filmed.
+- **"the typing before click 1 needs … s; move its word":** `at` names a word that comes too early in the line.
+- **"started … s after its line":** the step takes longer than its line. Make that line longer.
+- **"no take passed":** each take's line says why. Change the marked text there, or delete the folder of the takes to buy new
+  ones.
+
 ## Add a flow
 
 Copy the nearest entry to `playwright/tests/usecases/<nn>-<section>/<nn>-<id>.usecase.ts`, with the next free
@@ -117,10 +189,10 @@ Playwright tries the newest route first, so a later route overrides a helper's.
 - Match `url.pathname === '…'`, never the glob `'**/settings'`.
 - Reset the entry's module variables on the first lines, so a second run starts clean.
 - Another app's page is `serveOtherApp(page, address)`: the demo's signed-in page at that app's own address. Check it with
-  `expectAtOtherApp`. When nobody is signed in there, name another demo page as `demoPath`.
+  `expectAtOtherApp`. For another page of that app, name a demo page as `demoPath` and give its title to the check.
 - Only a page that is not ours, such as an identity provider's, is a one-line page. Every other request to another origin
   is aborted.
-- The page a sign-in goes to in the app, `/email-verification-complete`, is the demo's own (`src/dev-signed-in.tsx`). It
+- The page a sign-in goes to in the app, `/signed-in`, is the demo's own (`src/dev-signed-in.tsx`). It
   shows the SDK's signed-in screen, and `serveApp` lets it through.
 - Never write a text or a screen for the demo. A demo page shows the SDK's components with the SDK's texts, and gives only
   the label of its own action. What only a check reads goes in `VisuallyHidden`.

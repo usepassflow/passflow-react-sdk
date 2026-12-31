@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "In this video we sign in to an app that requires two-factor authentication.",
+    "marked": "[friendly, warm] In this video we sign in to an app that requires TWO-FACTOR authentication!"
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "Here's the sign-in page. Our user has an authenticator app set up.",
+      "marked": "[friendly] Here's the sign-in page. [curious, engaged] Our user has an authenticator app set up."
+    },
+    "Sign in with email and password": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. The password is correct, but we're not signed in yet, because Passflow asks us for the code.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [curious, engaged] The password is CORRECT, but we're not signed in YET, because Passflow asks us for the code.",
+      "at": "click"
+    },
+    "Type the authenticator code and finish the sign-in": {
+      "say": "The code comes from the authenticator app on the user's phone, so a person who only knows the password can't sign in. We type the six digits, and the sign-in finishes on the last one.",
+      "marked": "[confident, energetic] The code comes from the authenticator app on the user's phone, so a person who only knows the password CAN'T sign in. [calm, clear] We type the six digits, and the sign-in finishes on the last one.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "And we're signed in, with a password and a code from the authenticator app.",
+    "marked": "[warm] And we're SIGNED IN, with a password and a code from the authenticator app!"
+  }
+}
