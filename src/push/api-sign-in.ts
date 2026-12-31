@@ -1,4 +1,4 @@
-import type { Passflow, TwoFactorChallengeResponse } from '@passflow/core';
+import type { Passflow, TwoFactorChallengeResponse, TwoFactorVerifyResponseV2 } from '@passflow/core';
 import {
   finishElsewhereMessageFrom,
   invitationErrorMessageFrom,
@@ -43,7 +43,7 @@ export const pushStatus = async (passflow: Passflow, challengeId: string): Promi
 };
 
 export type PushVerifyResult =
-  | { kind: 'signed-in' }
+  | { kind: 'signed-in'; answer: TwoFactorVerifyResponseV2 }
   | { kind: 'denied' }
   | { kind: 'expired' }
   /** The sign-in itself ended: only a new sign-in goes on. `message`: the SDK's text, when none can go on here. */
@@ -55,8 +55,8 @@ export type PushVerifyResult =
 /** Claims the approved push request and finishes the sign-in, as core does for any second factor. Never rejects. */
 export const verifyPushChallenge = async (passflow: Passflow, challengeId: string): Promise<PushVerifyResult> => {
   try {
-    await passflow.twoFactor.verifyV2({ challenge_id: challengeId, method: 'push_webpush' });
-    return { kind: 'signed-in' };
+    const answer = await passflow.twoFactor.verifyV2({ challenge_id: challengeId, method: 'push_webpush' });
+    return { kind: 'signed-in', answer };
   } catch (error) {
     const id = serverErrorIdFrom(error);
     if (id === DENIED_ID) return { kind: 'denied' };

@@ -1,3 +1,4 @@
+import type { TwoFactorVerifyResponse } from '@passflow/core';
 import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen } from '@/components/ui';
 import { withHydration } from '@/hocs/with-hydration';
@@ -17,7 +18,8 @@ import {
 import '@/styles/index.css';
 
 type TwoFactorVerifyFormProps = {
-  onSuccess?: () => void;
+  /** The sign-in is finished. `answer` is what the server answered the code with. */
+  onSuccess?: (answer: TwoFactorVerifyResponse) => void;
   onUseRecovery?: () => void;
   /** Opens the other methods. Its link takes the place of the recovery code one. */
   onUseAnotherWay?: () => void;
@@ -87,7 +89,7 @@ const TwoFactorVerifyFormScreen: FC<TwoFactorVerifyFormProps> = ({
 
   const submit = async (value: string) => {
     const result = await verify(value, completionOptions(trustDevice));
-    if (result) onSuccess?.();
+    if (result) onSuccess?.(result);
     // A key typed over a full code would send it again, so a refused code leaves the boxes.
     else setCode('');
   };
