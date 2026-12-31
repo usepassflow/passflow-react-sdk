@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { listEntry, mergeRows } from './reporter';
+import { listEntry, mergeRows, secondTry } from './reporter';
 
 const file = 'playwright/tests/usecases/05-second-factor/01-2fa-totp.usecase.ts';
 const annotations = [
@@ -39,6 +39,14 @@ describe('listEntry', () => {
       annotations: [...annotations, { type: 'hidden from docs', description: 'not on the docs page of the videos' }],
     };
     expect(listEntry(test, file, 12.34)).toStrictEqual({ ...shared, surface: 'hosted', hiddenFromDocs: true });
+  });
+});
+
+describe('secondTry', () => {
+  it('names the flow and the first line of the error, without its colors', () => {
+    expect(secondTry('2fa-totp', '\x1b[31mError: The click came late\x1b[39m\n    at recorder.ts:186')).toBe(
+      '2fa-totp: needed a second try. The first one: Error: The click came late',
+    );
   });
 });
 

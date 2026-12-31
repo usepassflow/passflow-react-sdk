@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import { version } from '../../../package.json';
 import { runnableFlows } from './narration';
@@ -52,6 +53,10 @@ export const mergeRows = (kept: Video[], row: Video, ids: string[]): Video[] => 
   return ids.flatMap((id) => rows.get(id) ?? []);
 };
 
+/** The line of the log for a flow that passed only on its second try. `first` is the error of the first one. */
+export const secondTry = (id: string, first = 'no error'): string =>
+  `${id}: needed a second try. The first one: ${stripVTControlCharacters(first).split('\n')[0]}`;
+
 /** Keeps videos.json and prints one line per video. Only this process writes the list, whatever the number of workers. */
 export default class VideoReporter implements Reporter {
   printsToStdio() {
@@ -72,5 +77,6 @@ export default class VideoReporter implements Reporter {
     console.log(
       `${video.id}: ${video.seconds} s long, ${framesPerSecond.toFixed(1)} frames a second captured, rendered in ${renderSeconds.toFixed(1)} s`,
     );
+    if (result.retry > 0) console.log(secondTry(video.id, test.results[0]?.error?.message));
   }
 }

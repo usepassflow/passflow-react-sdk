@@ -16,7 +16,7 @@
     "Sign in again": {
       "say": "So we type the email address and the password again, and then we click Sign In. Here's the code screen.",
       "marked": "[friendly] So we type the email address and the password AGAIN, and then we click Sign In. Here's the code screen.",
-      "at": "click"
+      "at": "Sign"
     },
     "Go back in the browser": {
       "say": "Now we've gone back in the browser, and we see the form again. Another person was signed in here before, and their session doesn't change until the second factor passes.",

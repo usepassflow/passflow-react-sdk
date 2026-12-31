@@ -35,7 +35,7 @@ pnpm usecases:video <id> --no-voice  # no audio needed; without a script the ste
 ```
 
 It needs Docker or podman. `--workers <n>` films that many flows at a time (default 2). `--audio <dir>` takes the audio from a
-folder, not from the release `narration-audio`.
+folder, not from the release `narration-audio`. A full recording takes about 2 hours with 2 workers.
 
 The files go to `playwright/videos`, which git ignores: `<id>.mp4`, `.srt`, `.vtt`, the poster `.jpg`, and `videos.json` with
 the list. A later run replaces them.
@@ -97,6 +97,9 @@ An entry with `ownServer: true` works only in self-hosted Passflow, and its vide
 5. Upload both files: `gh release upload narration-audio playwright/audio/<hash>.flac playwright/audio/<hash>.json`.
 
 ### When a video fails
+
+A flow that fails is filmed once more, because a busy machine can make a click late. The log then says "needed a second try" and
+why. A flow that fails twice has a real fault:
 
 - **"no script" or "no stored audio":** the flow has no narration file, or its text changed after the audio was made. Nothing
   was filmed.

@@ -12,8 +12,8 @@
       "say": "First we compare this code with the one in the terminal, so we don't approve someone else's sign-in. It's the same, so we type the email address and the password of our user.",
       "marked": "[serious, clear] First we compare this code with the one in the terminal, so we don't approve someone else's sign-in. [engaged, friendly] It's the SAME, so we type the email address and the password of our user.",
       "at": [
-        "email",
-        "password"
+        "same",
+        "of"
       ]
     },
     "Approve": {

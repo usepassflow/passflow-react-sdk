@@ -11,7 +11,7 @@
     "Sign up and get refused": {
       "say": "We type the work email of Ann, then we choose a password, and click Sign Up. Passflow refuses, and the form says, To use this email address, log in through your company. Acme has proved with a DNS record that it owns this email domain, so new accounts come only through its own login.",
       "marked": "[clear, relaxed] We type the work email of Ann, then we choose a password, and click Sign Up. [curious, engaged] Passflow REFUSES, and the form says, To use this email address, log in through your company. [confident] Acme has PROVED with a DNS record that it owns this email domain, so new accounts come only through its own login.",
-      "at": "click"
+      "at": "Sign"
     },
     "Choose the company login": {
       "say": "So we click Log in through your company, and Passflow redirects us to Okta. Passflow sends the email address too, so Okta can fill it in.",

@@ -11,7 +11,7 @@
     "Sign in with email and password": {
       "say": "Let's enter the email address and the password of our user, and then click Sign In. Passflow asks for the code, and above it there's a switch, Trust this device.",
       "marked": "[clear, relaxed] Let's enter the email address and the password of our user, and then click Sign In. [curious, engaged] Passflow asks for the code, and above it there's a switch, TRUST this device.",
-      "at": "click"
+      "at": "Sign"
     },
     "Turn on \"Trust this device\"": {
       "say": "First we click this switch, because the sign-in finishes on the last digit. On a shared computer we'd leave it off, because the next person there would need only the password.",

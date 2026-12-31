@@ -16,7 +16,8 @@ export default defineConfig({
   grep: new RegExp(`@${USECASE_SURFACE}\\b`),
   fullyParallel: true,
   workers: Number(WORKERS),
-  retries: 0,
+  /* A busy machine can make a click late. The video is written only by a try that passes. */
+  retries: 1,
   /* A flow is filmed in real time and then rendered. */
   timeout: 15 * 60_000,
   reporter: [['list'], ['./reporter.ts']],
