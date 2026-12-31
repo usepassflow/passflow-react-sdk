@@ -11,11 +11,13 @@ let registrations: unknown[] = [];
 
 usecase({
   id: 'signup-invitation-join',
-  title: 'Join a tenant from an invitation',
+  title: 'Sign up from an invitation',
   surface: 'sdk',
   family: 'sign-up',
   description:
     'A person with no account opens an invitation link, then the sign-up, whose form names the tenant. The sign-up carries the invitation, so the new user joins the tenant, and the app opens. An app that does not list this flow sends the link on to the hosted page.',
+  summary: 'A person with no account opens the invitation, signs up on a form that names the tenant, and joins it.',
+  docsSection: 'Tenants',
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations#what-the-user-sees',
   config: {
     app: {

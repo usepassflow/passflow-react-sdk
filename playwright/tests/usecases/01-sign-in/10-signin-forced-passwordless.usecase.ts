@@ -14,6 +14,8 @@ usecase({
   family: 'sign-in',
   description:
     'The form opens with the Passwordless experience switch on: the passkey button, and no email or password field. It is a display setting: the user turns the switch off and signs in with a password.',
+  summary: 'The form opens with only the passkey button, and the user turns the switch off to sign in with a password.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication#force_passwordless_login-is-a-display-setting',
   config: {
     app: {

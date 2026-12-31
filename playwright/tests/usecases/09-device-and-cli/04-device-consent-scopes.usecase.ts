@@ -7,12 +7,14 @@ let sent: Awaited<ReturnType<typeof devicePage>>;
 
 usecase({
   id: 'device-consent-scopes',
-  title: 'Device sign-in: choose what the client gets',
+  title: 'Choose what a command-line client gets',
   surface: 'hosted',
   ownServer: true,
   family: 'hosted',
   description:
     'A command-line client asks for the email address and the phone number. The device page lists the claims each permission gives the client. The user turns off the phone number, signs in and approves, and the client gets only what was left on.',
+  summary: 'The device page lists what the client asks for, and the user turns off the phone number before approving.',
+  docsSection: 'OAuth and OIDC',
   docs: 'https://docs.usepassflow.com/guides/oauth/cli-apps#which-screen-the-user-sees',
   config: {
     app: {

@@ -16,11 +16,13 @@ let verified: unknown[] = [];
 
 usecase({
   id: '2fa-email-code',
-  title: 'Second factor: emailed code',
+  title: 'Second factor: an emailed code',
   surface: 'sdk',
   family: 'second-factor',
   description:
     'After the password, Passflow emails a code to the address the user has verified. The user types it to finish the sign-in. There is nothing to set up first.',
+  summary: 'After the password Passflow emails a code to the verified address, and the user types it.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-email-sms#step-2-what-the-user-sees',
   config: {
     app: {

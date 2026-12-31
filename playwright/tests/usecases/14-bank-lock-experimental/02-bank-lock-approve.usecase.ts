@@ -33,6 +33,9 @@ usecase({
   tags: ['@security-key'],
   description:
     'A tenant holds its most sensitive changes until two approvers sign them. The approver reads the change and its hash, then signs it with a hardware security key.',
+  summary:
+    'An approver opens a held change, checks its hash and signs it with a security key, and the change waits for a second signature.',
+  hiddenFromDocs: true,
   docs: 'https://docs.usepassflow.com/guides/tenants/bank-lock#step-4-approve-a-held-change',
   config: {
     app: { origins: ['<app-origin>'] },

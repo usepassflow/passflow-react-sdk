@@ -20,6 +20,8 @@ usecase({
   family: 'second-factor',
   description:
     'After the password, the page shows a number. The user opens the notification in another browser where approvals are on and types the number there. This page then finishes the sign-in.',
+  summary: 'After the password the page shows a number, and the user types it in the browser where approvals are on.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/push-approval#what-the-user-sees-at-sign-in',
   config: {
     app: {

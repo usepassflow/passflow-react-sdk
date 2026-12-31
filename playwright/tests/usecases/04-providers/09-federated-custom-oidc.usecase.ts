@@ -9,12 +9,14 @@ let starts: FederatedStart[] = [];
 
 usecase({
   id: 'federated-custom-oidc',
-  title: 'Sign in with a custom OIDC provider',
+  title: 'Sign in with your own OpenID Connect provider',
   surface: 'hosted',
   ownServer: true,
   family: 'federated',
   description:
     'The hosted login sends the user to the OpenID Connect provider that the server is set up with, and signs them in when they come back. A server has one such provider, named oidc in the config. The button says Another account.',
+  summary: 'The user chooses Another account, signs in at the provider, and the hosted login finishes the sign-in.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login/custom-oidc#check-that-it-works',
   config: {
     app: {

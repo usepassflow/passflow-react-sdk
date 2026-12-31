@@ -8,10 +8,12 @@ let logins: unknown[] = [];
 
 usecase({
   id: 'signin-username-password',
-  title: 'Sign in with a username and password',
+  title: 'Sign in with a username',
   surface: 'sdk',
   family: 'sign-in',
   description: 'The user types a username, which needs no email or phone number, and a password, and is signed in.',
+  summary: 'The user types a username and a password, with no email or phone number, and is signed in.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/username#how-it-works',
   config: {
     app: {

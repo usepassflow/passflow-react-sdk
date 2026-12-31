@@ -15,11 +15,13 @@ let server: HostedServer;
 
 usecase({
   id: 'hosted-session-invite-sign-in-again',
-  title: 'Hosted session: sign in again after the join',
+  title: 'Sign in again after joining',
   surface: 'hosted',
   family: 'hosted',
   description:
     "A signed-in person accepts an emailed invitation, which also proves the account's unverified email. The server then ends every older session, so the page says they joined and offers a new sign-in.",
+  summary: 'The emailed invitation verifies the address, so Passflow ends older sessions and the page offers a new sign-in.',
+  docsSection: 'Tenants',
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations#what-the-user-sees',
   config: {
     props: HOSTED_SESSION_PROPS,

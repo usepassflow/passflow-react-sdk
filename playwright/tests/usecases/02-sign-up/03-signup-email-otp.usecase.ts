@@ -14,6 +14,8 @@ usecase({
   family: 'sign-up',
   description:
     'A new user types only an email and asks for a code. Passflow emails six digits, and typing them creates the account and signs the user in.',
+  summary: 'A new user types only an email, and the emailed code creates the account and signs the user in.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/email-one-time-code#step-1-turn-on-the-email-code',
   config: {
     app: {

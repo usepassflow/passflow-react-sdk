@@ -14,6 +14,8 @@ usecase({
   surface: 'sdk',
   family: 'sign-in',
   description: 'The user types a phone number, Passflow texts six digits to it, and typing them signs the user in.',
+  summary: 'The user types a phone number and signs in with the six digits Passflow texts to it.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/sms-sign-in#how-it-works',
   config: {
     app: {

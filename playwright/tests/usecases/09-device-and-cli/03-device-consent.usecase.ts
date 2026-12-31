@@ -7,11 +7,13 @@ let sent: Awaited<ReturnType<typeof devicePage>>;
 
 usecase({
   id: 'device-consent',
-  title: 'Device sign-in: confirm the code',
+  title: 'Confirm the device code',
   surface: 'hosted',
   family: 'hosted',
   description:
     'A command-line app shows a code. The user opens the page on another device, checks that the code matches, signs in and approves in one step.',
+  summary: 'The user checks that the code matches, signs in and approves in one step.',
+  docsSection: 'OAuth and OIDC',
   docs: 'https://docs.usepassflow.com/guides/oauth/cli-apps#which-screen-the-user-sees',
   config: {
     app: {

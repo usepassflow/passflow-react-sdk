@@ -21,11 +21,13 @@ let server: HostedServer;
 
 usecase({
   id: 'hosted-session-return-page',
-  title: 'Hosted session: sign in for another hosted page',
+  title: 'Sign in for another hosted page',
   surface: 'hosted',
   family: 'hosted',
   description:
     'A signed-out person opens the hosted page for sign-in approvals. It sends them to the form with its own address in redirectto, and the sign-in opens it again.',
+  summary: 'A signed-out person opens the approvals page, signs in, and comes back to it.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#approve-a-sign-in-on-another-browser',
   config: {
     app: { two_factor_settings: { policy: 'optional', enabled_methods: ['totp', 'push_webpush'] } },

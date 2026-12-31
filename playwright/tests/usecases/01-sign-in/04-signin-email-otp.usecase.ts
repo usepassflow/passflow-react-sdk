@@ -14,6 +14,8 @@ usecase({
   family: 'sign-in',
   description:
     'The user types an email and asks for a code instead of a password. Passflow emails six digits, and typing them signs the user in.',
+  summary: 'The user types an email, asks for a code instead of a password, and types the six digits Passflow emails.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/magic-links#sign-in-with-a-one-time-code',
   config: {
     app: {

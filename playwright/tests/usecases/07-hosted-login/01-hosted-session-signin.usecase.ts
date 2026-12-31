@@ -14,11 +14,13 @@ let server: HostedServer;
 
 usecase({
   id: 'hosted-session-signin',
-  title: 'Hosted session: sign in with no app waiting',
+  title: 'Sign in on the hosted login with no app waiting',
   surface: 'hosted',
   family: 'hosted',
   description:
     'A person opens the hosted login page by itself, so no app waits for them. After the sign-in the page says "You\'re signed in". The server keeps the session in a cookie, and the page gets no tokens.',
+  summary: 'A person opens the hosted login by itself, signs in, and the page says "You\'re signed in".',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#how-it-works',
   config: {
     server: { login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>', scopes: ['openid'] } } },

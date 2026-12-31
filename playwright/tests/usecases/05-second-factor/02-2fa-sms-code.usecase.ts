@@ -16,11 +16,13 @@ let verified: unknown[] = [];
 
 usecase({
   id: '2fa-sms-code',
-  title: 'Second factor: texted code',
+  title: 'Second factor: a texted code',
   surface: 'sdk',
   family: 'second-factor',
   description:
     'After the password, Passflow texts a code to the phone number the user has verified. This app sets its texted codes to four digits, so the form shows four boxes, and the last digit finishes the sign-in. There is nothing to set up first.',
+  summary: 'After the password Passflow texts a code to the verified phone number, and the user types it.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-email-sms#step-2-what-the-user-sees',
   config: {
     app: {

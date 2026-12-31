@@ -7,11 +7,13 @@ let registrations: unknown[] = [];
 
 usecase({
   id: 'signup-invite-only-refused',
-  title: 'Sign-up refused: invite only',
+  title: 'Sign-up refused without an invitation',
   surface: 'sdk',
   family: 'sign-up',
   description:
     'The app takes invited people only. The sign-up form still shows, the server refuses a sign-up with no invitation, and the form says that an invitation is needed.',
+  summary: 'The app takes invited people only, so the form says an invitation is needed.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/registration-policy#close-sign-up-or-make-it-invite-only',
   config: {
     app: {

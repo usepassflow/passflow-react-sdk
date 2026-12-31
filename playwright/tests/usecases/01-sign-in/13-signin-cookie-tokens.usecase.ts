@@ -18,11 +18,13 @@ let reads: Record<string, string>[] = [];
 
 usecase({
   id: 'signin-cookie-tokens',
-  title: 'Sign in to an app that keeps its tokens in cookies',
+  title: 'Sign in to an app that keeps tokens in cookies',
   surface: 'sdk',
   family: 'sign-in',
   description:
     'The form is the usual one, but the server puts the access and refresh tokens in HttpOnly cookies and the page gets only the ID token. After a reload the cookies keep the user signed in. Such an app cannot use the hosted sign-in yet.',
+  summary: 'The user signs in as usual. After a reload, the HttpOnly cookies keep them signed in.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/cookie-token-delivery#how-it-works',
   config: {
     app: {

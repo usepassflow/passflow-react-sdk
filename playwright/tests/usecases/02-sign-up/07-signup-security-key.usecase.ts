@@ -14,6 +14,8 @@ usecase({
   family: 'sign-up',
   description:
     'A new user types an email and creates a credential on a hardware security key, with no password. The key does not say who the user is, so the form asks for the email first.',
+  summary: 'A new user types an email and creates the account on a hardware security key, with no password.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/security-keys#step-4-allow-sign-in-with-a-security-key',
   config: {
     app: {

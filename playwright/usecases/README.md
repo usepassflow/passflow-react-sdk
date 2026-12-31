@@ -40,6 +40,11 @@ folder, not from the release `narration-audio`.
 The files go to `playwright/videos`, which git ignores: `<id>.mp4`, `.srt`, `.vtt`, the poster `.jpg`, and `videos.json` with
 the list. A later run replaces them.
 
+The docs page of the videos is made from `videos.json`. For each flow it holds `id`, `title`, `section` (from the folder name),
+`surface`, `docs`, `summary`, `docsSection` (when the flow has one), `hiddenFromDocs` (true or false) and `seconds`.
+A row changes only when its flow is recorded, so record the flow again after a change of its `title`, `summary`, `docsSection`
+or `hiddenFromDocs`. Rows from before these fields are dropped.
+
 The address bar in the videos is drawn: it shows the address of the real page without its secret values. The path is shown as
 it is, except in the two-factor setup link, so a flow with another secret in its path needs its own rule in `video/address.ts`.
 The hosted use cases film the SDK's demo pages, which mount the flows as the hosted login does; the hosted login's own code is
@@ -110,10 +115,12 @@ let logins: unknown[] = [];
 
 usecase({
   id: 'signin-email-password', // the file name without its number
-  title: 'Sign in with email and password',
+  title: 'Sign in with an email and a password',
   surface: 'sdk', // or 'hosted'
   family: 'sign-in',
   description: 'One line in plain words: what the user does and what happens.',
+  summary: 'The user types an email and a password on the sign-in form and is signed in.',
+  docsSection: 'Authentication', // or hiddenFromDocs: true
   docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works', // the section that describes the flow
   config: {
     app: {
@@ -139,6 +146,14 @@ usecase({
   ],
 });
 ```
+
+- `summary`: one line of plain text that says what the video shows. The docs show it under the video.
+- `docsSection`: the section of the flow on the docs page of the videos. To add a section, add its name to `DOCS_SECTIONS` in
+  `entry.ts`.
+- `hiddenFromDocs: true`: keeps the flow off that page. It then needs no `docsSection`.
+
+A flow with a screen fails `pnpm test:unit` and does not record when it has no `summary`, or when it is shown and has no
+`docsSection`. A `reference` entry has no video and takes none of the three.
 
 | Entry to copy                                   | For                                      |
 | ----------------------------------------------- | ---------------------------------------- |
@@ -190,7 +205,8 @@ Playwright tries the newest route first, so a later route overrides a helper's.
 - Match `url.pathname === '…'`, never the glob `'**/settings'`.
 - Reset the entry's module variables on the first lines, so a second run starts clean.
 - Another app's page is `serveOtherApp(page, address)`: the demo's signed-in page at that app's own address. Check it with
-  `expectAtOtherApp`. When nobody is signed in there, name another demo page as `demoPath`.
+  `expectAtOtherApp`. For any page other than the demo's signed-in page, name it as `demoPath`, also when the user is signed
+  in: `sso-company-page` does.
 - Only a page that is not ours, such as an identity provider's, is a one-line page. Every other request to another origin
   is aborted.
 - The page a sign-in goes to in the app, `/signed-in`, is the demo's own (`src/dev-signed-in.tsx`). It

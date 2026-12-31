@@ -27,11 +27,14 @@ let decisions: { csrf?: string; body: unknown }[] = [];
 
 usecase({
   id: 'hosted-consent',
-  title: "Consent to a client's access",
+  title: 'A client asks for access',
   surface: 'hosted',
   family: 'hosted',
   description:
     'After the sign-in, a client asks for access to the account. The page lists the claims each permission gives the client. The user turns off what they do not want to share and chooses Allow, and the browser returns to the client.',
+  summary:
+    "After the sign-in, the consent screen shows what the client asks for, the user turns off what they don't want to share, and chooses Allow.",
+  docsSection: 'OAuth and OIDC',
   docs: 'https://docs.usepassflow.com/guides/oauth/consent#what-the-user-sees',
   config: {
     app: { oidc_settings: { first_party: false }, redirect_urls: [callback] },

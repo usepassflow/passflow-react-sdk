@@ -25,11 +25,13 @@ let server: HostedServer;
 
 usecase({
   id: 'hosted-session-invite-switch',
-  title: 'Hosted session: take an invitation with another account',
+  title: 'Accept an invitation with another account',
   surface: 'hosted',
   family: 'hosted',
   description:
     'A person opens an invitation while signed in to the wrong account and chooses Switch account. The form keeps the invitation, and the new sign-in accepts it, so the first account does not join.',
+  summary: 'The person chooses Switch account, signs in again, and the new account joins.',
+  docsSection: 'Tenants',
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations#switch-account',
   config: {
     app: { redirect_urls: ['<app-callback>'] },

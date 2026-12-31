@@ -10,11 +10,13 @@ let starts: FederatedStart[] = [];
 
 usecase({
   id: 'federated-google-redirect',
-  title: 'Sign in with Google (redirect)',
+  title: 'Sign in with Google on its own page',
   surface: 'hosted',
   family: 'federated',
   description:
     'In a browser with no account picker, a click on Google leaves the hosted login for Google, in every `federatedSignInMode`. Google sends the user back, and the hosted login signs them in with the tokens the server returns.',
+  summary: 'A click on Google takes the user to Google, and the hosted login signs them in when they come back.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#check-that-it-works',
   config: {
     app: {

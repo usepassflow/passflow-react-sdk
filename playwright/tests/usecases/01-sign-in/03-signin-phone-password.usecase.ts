@@ -9,11 +9,13 @@ let logins: unknown[] = [];
 
 usecase({
   id: 'signin-phone-password',
-  title: 'Sign in with a phone number and password',
+  title: 'Sign in with a phone number and a password',
   surface: 'sdk',
   family: 'sign-in',
   description:
     'The app accepts an email or a phone number. The user switches the form to the phone number, types it with a password and is signed in.',
+  summary: 'The user switches the form from email to phone number, types the number and a password, and is signed in.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/password#step-1-turn-on-the-password-strategy',
   config: {
     app: {

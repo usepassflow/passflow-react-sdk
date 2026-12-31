@@ -18,11 +18,13 @@ let server: HostedServer;
 
 usecase({
   id: 'hosted-session-2fa-left',
-  title: 'Hosted session: leave or reload the second factor',
+  title: 'Leave or reload the second-factor screen',
   surface: 'hosted',
   family: 'hosted',
   description:
     'A person signs in with a password while another session is live, and leaves the second-factor screen. A reload ends the sign-in and shows the form, with prompt=login. Back shows the form too, but Forward returns to the code. The older session never finishes the sign-in.',
+  summary: 'A reload of the code screen ends that sign-in and shows the form again.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#leave-or-reload-the-second-factor-screen',
   config: {
     app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } },

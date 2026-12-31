@@ -14,6 +14,8 @@ usecase({
   family: 'sign-in',
   description:
     'The user chooses the passkey button and types nothing. The browser asks for the passkey (simulated here), and the user is signed in.',
+  summary: 'The user chooses the passkey button, types nothing, and is signed in once the browser checks the passkey.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/passkeys#how-it-works',
   config: {
     app: {

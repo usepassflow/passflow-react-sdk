@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { ReferenceEntry, RunnableEntry, Step, Usecase } from './entry';
-import { assertEntry, DOCS_BASE, pickServed, SERVED_AS_WRITTEN, SERVED_BASE, SERVER_TESTS_BASE } from './entry';
+import { assertEntry, DOCS_BASE, DOCS_SECTIONS, pickServed, SERVED_AS_WRITTEN, SERVED_BASE, SERVER_TESTS_BASE } from './entry';
 
 const docsBase = 'https://docs.usepassflow.com/';
 const serverTestsBase = 'https://github.com/usepassflow/passflow/blob/main/test/ui/tests/';
@@ -16,6 +16,8 @@ function runnable(): RunnableEntry {
     family: 'sign-in',
     surface: 'sdk',
     description: 'Sign in to an existing account with an email address.',
+    summary: 'The user types an email and is signed in.',
+    docsSection: 'Authentication',
     docs: `${docsBase}sign-in#email`,
     config: { app: { auth_strategies: ['email'] } },
     mocksFrom: ['signin.spec.ts'],
@@ -182,6 +184,59 @@ describe('assertEntry', () => {
     const entry = withMetadata(runnable(), { tags: ['@email', 'filter@sign-in'] });
 
     expect(validationMessage(entry)).toMatch(/tag/i);
+  });
+
+  const missingSummary = 'summary is missing: write one plain sentence that says what the video shows';
+  const markup = 'summary must be plain text, without markup';
+
+  test.each([
+    { label: 'is absent', summary: undefined, problem: missingSummary },
+    { label: 'is only whitespace', summary: ' \t ', problem: missingSummary },
+    { label: 'contains a line feed', summary: 'First line.\nSecond line.', problem: 'summary must be one line' },
+    { label: 'contains a carriage return', summary: 'First line.\rSecond line.', problem: 'summary must be one line' },
+    { label: 'contains an HTML tag', summary: 'The user is <b>signed in</b>.', problem: markup },
+    { label: 'contains a backtick', summary: 'The user opens `/signin`.', problem: markup },
+    { label: 'contains a markdown link', summary: 'The user opens [the form](/signin).', problem: markup },
+    { label: 'contains a reference link', summary: 'The user opens [the form][form].', problem: markup },
+    { label: 'contains text in single asterisks', summary: 'The user is *signed in*.', problem: markup },
+    { label: 'contains bold text', summary: 'The user is **signed in**.', problem: markup },
+  ])('rejects a summary that $label', ({ summary, problem }) => {
+    expect(validationMessage(withMetadata(runnable(), { summary }))).toBe(`entry email-sign-in: ${problem}`);
+  });
+
+  test('accepts a summary with quotes and an apostrophe', () => {
+    const entry = { ...runnable(), summary: `The app's page says "You're signed in".` };
+
+    expect(assertEntry(entry)).toBeUndefined();
+  });
+
+  test.each(DOCS_SECTIONS)('accepts the docs section %s', (docsSection) => {
+    expect(assertEntry({ ...runnable(), docsSection })).toBeUndefined();
+  });
+
+  test('rejects a shown flow without a docs section', () => {
+    expect(validationMessage(withMetadata(runnable(), { docsSection: undefined }))).toBe(
+      `entry email-sign-in: docsSection is missing: name the section of the docs page, one of ${DOCS_SECTIONS.join(', ')}`,
+    );
+  });
+
+  test('rejects a docs section that is not on the list', () => {
+    expect(validationMessage(withMetadata(runnable(), { docsSection: 'Sign in' }))).toBe(
+      `entry email-sign-in: docsSection must be one of ${DOCS_SECTIONS.join(', ')}`,
+    );
+  });
+
+  test('accepts a hidden flow without a docs section, but not without a summary', () => {
+    const hidden = withMetadata(runnable(), { docsSection: undefined, hiddenFromDocs: true });
+
+    expect(assertEntry(hidden)).toBeUndefined();
+    expect(validationMessage(withMetadata(hidden, { summary: '' }))).toBe(`entry email-sign-in: ${missingSummary}`);
+  });
+
+  test('asks a reference for no summary and no docs section', () => {
+    const message = validationMessage(withMetadata(reference(), { title: '' }));
+
+    expect(message).toBe('entry hosted-bank-lock: title is empty');
   });
 
   test('rejects a runnable entry with empty mock provenance', () => {

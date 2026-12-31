@@ -10,11 +10,13 @@ let server: Awaited<ReturnType<typeof mockSignInRequests>>;
 
 usecase({
   id: 'hosted-signin-signup-in-app',
-  title: "Hosted sign-in with the app's own sign-up",
+  title: 'Sign in on the hosted login, sign up in the app',
   surface: 'hosted',
   family: 'hosted',
   description:
     "The app shows only the sign-up itself. A signed-out user opens a page of the app and gets the hosted sign-in. Sign Up there opens the app's own form for the same sign-in. After the new account the app shows the page the user asked for.",
+  summary: "Sign Up on the hosted login opens the app's own form, and the new user lands on the page they asked for.",
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#how-it-works',
   config: {
     app: {

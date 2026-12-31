@@ -15,6 +15,8 @@ usecase({
   family: 'sign-up',
   description:
     'A new user types only a phone number. Passflow texts six digits to it, and typing them creates the account and signs the user in.',
+  summary: 'A new user types only a phone number, and the texted code creates the account and signs the user in.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/sms-sign-in#step-1-turn-on-phone-sign-in',
   config: {
     app: {

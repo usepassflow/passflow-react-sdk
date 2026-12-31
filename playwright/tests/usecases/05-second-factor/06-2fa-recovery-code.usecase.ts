@@ -17,11 +17,13 @@ let verified: unknown[] = [];
 
 usecase({
   id: '2fa-recovery-code',
-  title: 'Second factor: recovery code',
+  title: 'Second factor: a recovery code',
   surface: 'sdk',
   family: 'second-factor',
   description:
     'The user has no access to their authenticator app. They choose another way and finish the sign-in with one of their saved recovery codes.',
+  summary: 'A user without the authenticator app chooses another way and signs in with a saved recovery code.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/recovery-codes#what-the-user-sees',
   config: {
     app: {

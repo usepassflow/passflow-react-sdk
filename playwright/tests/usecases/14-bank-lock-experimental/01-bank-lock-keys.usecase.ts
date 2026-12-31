@@ -23,6 +23,8 @@ usecase({
   tags: ['@security-key'],
   description:
     'An approver registers a hardware security key for signing held tenant changes. The key signs those changes only; it never signs the user in.',
+  summary: 'An approver adds a hardware security key, gives it a name, touches it, and sees it in the list of bank-lock keys.',
+  hiddenFromDocs: true,
   docs: 'https://docs.usepassflow.com/guides/tenants/bank-lock#step-2-each-approver-adds-a-bank-lock-key',
   config: {
     app: { origins: ['<app-origin>'] },

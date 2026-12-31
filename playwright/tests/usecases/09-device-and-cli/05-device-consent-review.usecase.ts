@@ -8,12 +8,14 @@ let sent: Awaited<ReturnType<typeof devicePage>>;
 
 usecase({
   id: 'device-consent-review',
-  title: 'Device sign-in: review what the sign-in adds',
+  title: 'Review what a sign-in hook adds',
   surface: 'hosted',
   ownServer: true,
   family: 'hosted',
   description:
     'A sign-in hook adds a claim that the device page could not show before it knew the user. After the user signs in, the page does not approve at once: it shows the full list and waits for a second Approve.',
+  summary: 'After the sign-in the device page lists a claim the hook added and waits for a second Approve.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/sign-in-hooks#step-1-turn-the-hook-on-for-the-app',
   config: {
     app: {

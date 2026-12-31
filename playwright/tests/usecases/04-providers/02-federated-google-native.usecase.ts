@@ -11,11 +11,13 @@ let native: Awaited<ReturnType<typeof setupNative>>;
 
 usecase({
   id: 'federated-google-native',
-  title: 'Sign in with Google without leaving the page (FedCM)',
+  title: "Sign in with Google in the browser's account picker",
   surface: 'sdk',
   family: 'federated',
   description:
     'A click on the Google button opens the account picker of the browser, and the user is signed in with no redirect. After closing the picker, the next click opens it again (`federatedSignInMode` `native`, the default). The picker is part of the browser, so no screenshot shows it.',
+  summary: "A click on Google opens the browser's account picker, and the user is signed in without leaving the page.",
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#let-users-pick-their-account-without-leaving-your-page',
   config: {
     app: { auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }], pkce_enabled: false },

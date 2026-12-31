@@ -26,6 +26,8 @@ usecase({
   family: 'protection',
   description:
     "A signed-in user does something the app's API protects more strongly. The API asks for a second factor, the SDK opens its dialog, and after the code it raises the session and repeats the request.",
+  summary: 'The API asks for a second factor, the SDK opens its dialog, and after the code the request runs again.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/step-up#step-3-turn-on-step-up-in-the-react-sdk',
   config: {
     props: {

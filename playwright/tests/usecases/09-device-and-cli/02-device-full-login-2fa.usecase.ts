@@ -8,11 +8,13 @@ let sent: Awaited<ReturnType<typeof devicePage>>;
 
 usecase({
   id: 'device-full-login-2fa',
-  title: 'Device sign-in: sign in with a second factor',
+  title: 'Sign in a command-line app with a second factor',
   surface: 'hosted',
   family: 'hosted',
   description:
     'The user opens the link of a command-line app, signs in with a password and types the code from an authenticator app. Only then can the user approve the device.',
+  summary: 'The user signs in with a password and an authenticator code before approving the device.',
+  docsSection: 'OAuth and OIDC',
   docs: 'https://docs.usepassflow.com/guides/oauth/cli-apps#which-screen-the-user-sees',
   config: {
     app: {

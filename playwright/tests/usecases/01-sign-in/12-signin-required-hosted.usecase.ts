@@ -8,11 +8,13 @@ let starts: URL[] = [];
 
 usecase({
   id: 'signin-required-hosted',
-  title: 'Open a page of an app that needs a sign-in',
+  title: 'A page that needs a sign-in, with the hosted login',
   surface: 'sdk',
   family: 'sign-in',
   description:
     'The server has every sign-in screen on the hosted login. A signed-out user opens a page deep in it and is sent to the hosted sign-in page. It sends the user back to the app, which shows the page they asked for. After a refused sign-in the user can try again.',
+  summary: 'A signed-out user opens a page deep in the app, signs in on the hosted login, and comes back to that page.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works',
   config: {
     app: { pkce_enabled: true, public_client: true, redirect_urls: ['<app>/'], screens: { hosted_login: true } },

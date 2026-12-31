@@ -8,11 +8,13 @@ let registrations: unknown[] = [];
 
 usecase({
   id: 'signup-passwordless-registration-off',
-  title: 'Sign-up offers passwords only',
+  title: 'Sign-up that offers passwords only',
   surface: 'sdk',
   family: 'sign-up',
   description:
     'The app has passkeys, security keys, email links and SMS codes on, but new accounts need a password. The sign-up form hides every passwordless button, for email and for phone.',
+  summary: 'New accounts need a password, so the sign-up form hides every passwordless button.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/magic-links#step-3-decide-whether-a-new-email-may-register',
   config: {
     app: {

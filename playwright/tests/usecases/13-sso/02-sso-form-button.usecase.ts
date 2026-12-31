@@ -10,11 +10,13 @@ let starts: Record<string, string>[] = [];
 
 usecase({
   id: 'sso-form-button',
-  title: 'SSO: a button on the sign-in form',
+  title: 'An SSO button on the sign-in form',
   surface: 'hosted',
   family: 'sso',
   description:
     'A connection of the whole service is a button on the sign-in form, under the password. One click goes to the identity provider, with no email to type first.',
+  summary: 'A connection of the whole service is a button under the password, and one click goes to the identity provider.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#sign-in-through-an-sso-connection',
   config: {
     app: {

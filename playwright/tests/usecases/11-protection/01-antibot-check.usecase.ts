@@ -25,11 +25,13 @@ let loginChecks: (string | undefined)[] = [];
 
 usecase({
   id: 'antibot-check',
-  title: 'Anti-bot check before signing in',
+  title: 'The anti-bot check at sign-in',
   surface: 'sdk',
   family: 'protection',
   description:
     'On a human-only app the browser solves a small puzzle when the user signs in. The user does nothing: the form says it is checking the browser, then signs the user in.',
+  summary: 'The form says it is checking the browser, solves the check by itself, and signs the user in.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/bot-protection#step-1-make-the-app-human-only',
   config: {
     app: { bot_mode: 'human_only' },

@@ -7,11 +7,13 @@ let sent: Awaited<ReturnType<typeof devicePage>>;
 
 usecase({
   id: 'device-full-login',
-  title: 'Device sign-in: sign in on the phone',
+  title: 'Sign in a command-line app from a phone',
   surface: 'hosted',
   family: 'hosted',
   description:
     'A command-line app shows a code and a link. The user opens the link on a phone and signs in first. A second screen shows the code again, and the user approves the device there.',
+  summary: 'The user opens the link on a phone, signs in, checks the code and approves the device.',
+  docsSection: 'OAuth and OIDC',
   docs: 'https://docs.usepassflow.com/guides/oauth/cli-apps#which-screen-the-user-sees',
   config: {
     app: {

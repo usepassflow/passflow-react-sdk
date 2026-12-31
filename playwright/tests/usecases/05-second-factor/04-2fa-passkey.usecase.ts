@@ -17,12 +17,14 @@ let verified: unknown[] = [];
 
 usecase({
   id: '2fa-passkey',
-  title: 'Second factor: passkey',
+  title: 'Second factor: a passkey',
   surface: 'sdk',
   family: 'second-factor',
   tags: ['@passkey'],
   description:
     'After the password, the user finishes the sign-in with a passkey. The browser prompt opens only when the user presses the button.',
+  summary: 'After the password the user presses the button and finishes the sign-in with a passkey.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-passkey#what-the-user-sees',
   config: {
     app: {

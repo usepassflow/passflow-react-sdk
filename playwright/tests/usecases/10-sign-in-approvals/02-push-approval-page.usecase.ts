@@ -19,6 +19,8 @@ usecase({
   family: 'push',
   description:
     'The user signs in on another browser and opens the notification here. The page shows where the sign-in comes from; the user types the number from the other screen and approves, without being signed in here.',
+  summary: 'The user checks where the sign-in comes from, types the number from the other screen and approves.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/push-approval#step-4-mount-the-approval-page',
   config: {
     app: {

@@ -50,7 +50,12 @@ export function usecase(entry: Usecase): void {
           { type: 'server test', description: entry.serverTest },
           ...(entry.run ? [{ type: 'run it (usepassflow/passflow)', description: entry.run }] : []),
         ]
-      : [{ type: 'mocks from', description: entry.mocksFrom.join(', ') }]),
+      : [
+          { type: 'summary', description: entry.summary },
+          ...(entry.docsSection ? [{ type: 'docs section', description: entry.docsSection }] : []),
+          ...(entry.hiddenFromDocs ? [{ type: 'hidden from docs', description: 'not on the docs page of the videos' }] : []),
+          { type: 'mocks from', description: entry.mocksFrom.join(', ') },
+        ]),
   ];
 
   if (entry.kind === 'reference') {

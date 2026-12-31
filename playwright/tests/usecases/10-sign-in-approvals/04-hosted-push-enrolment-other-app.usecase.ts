@@ -31,11 +31,13 @@ let otherSubscription: string | null = null;
 
 usecase({
   id: 'hosted-push-enrolment-other-app',
-  title: 'Hosted login: turn on approvals in a browser another app registered',
+  title: 'Turn on approvals in a browser another app set up',
   surface: 'hosted',
   family: 'push',
   description:
     'Someone turned approvals on in this browser through another app of the same login page. The card warns that turning them on here stops approvals for anyone else who uses the browser, and the user goes on.',
+  summary: 'The card warns that turning approvals on here stops them for anyone else on this browser.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/push-approval#step-3-add-the-page-that-turns-approvals-on',
   config: {
     app: {

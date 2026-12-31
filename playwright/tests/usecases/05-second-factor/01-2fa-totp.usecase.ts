@@ -16,11 +16,14 @@ let verified: unknown[] = [];
 
 usecase({
   id: '2fa-totp',
-  title: 'Second factor: authenticator code',
+  title: 'Second factor: an authenticator code',
   surface: 'sdk',
   family: 'second-factor',
   description:
     'After the password, the user types the 6-digit code from their authenticator app. The sign-in finishes on the last digit.',
+  summary:
+    'After the password the user types the six-digit code from an authenticator app, and the last digit finishes the sign-in.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-totp#step-3-sign-in-with-the-code',
   config: {
     app: {

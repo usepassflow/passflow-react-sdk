@@ -11,11 +11,13 @@ let codes: { app?: string; body: unknown }[] = [];
 
 usecase({
   id: 'hosted-federated-2fa',
-  title: 'Hosted login: social sign-in then second factor',
+  title: 'Social sign-in, then a second factor',
   surface: 'hosted',
   family: 'hosted',
   description:
     'The user signs in with Google on the hosted login, and the app requires a second factor. Google sends the user back, the page asks for the authenticator code, and the user is signed in.',
+  summary: 'The user signs in with Google on the hosted login, then types the authenticator code the app asks for.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login#how-strong-it-is',
   config: {
     app: {

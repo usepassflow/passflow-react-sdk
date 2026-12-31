@@ -13,6 +13,8 @@ usecase({
   family: 'account',
   description:
     'An owner invites someone to the tenant by email or with a link to send by hand, changes the role of a member and removes one. Removing asks first, and a role change signs the member out. A user of several tenants needs the tenantId prop.',
+  summary: "An owner invites people, changes a member's role and removes a member on the members screen.",
+  docsSection: 'Tenants',
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations',
   config: {
     app: { origins: ['<app-origin>'] },

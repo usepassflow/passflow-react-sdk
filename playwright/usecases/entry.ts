@@ -48,6 +48,10 @@ export type Family =
   | 'account'
   | 'reference';
 
+/** The sections of the docs page of the videos. A new section is one more name here. */
+export const DOCS_SECTIONS = ['Authentication', 'Apps and hosted login', 'OAuth and OIDC', 'Tenants'] as const;
+export type DocsSection = (typeof DOCS_SECTIONS)[number];
+
 export type DocsUrl = `https://docs.usepassflow.com/${string}`;
 
 /** What turns the flow on, as the people who set it write it. Placeholder ids only, never a secret. */
@@ -87,7 +91,7 @@ export type Step = {
 type Common = {
   /** kebab-case, equals the file name without its number and .usecase.ts, unique across the use cases. */
   id: string;
-  /** The test title in the sidebar. */
+  /** The test title in the sidebar. It is also on the video, its poster and the docs page of the videos. */
   title: string;
   family: Family;
   /** One line, plain words, at most 280 characters (UI mode drops newlines and renders no markdown). */
@@ -102,6 +106,12 @@ type Common = {
 export type RunnableEntry = Common & {
   kind?: 'flow';
   surface: Surface;
+  /** One line of plain text: what the video shows. The docs show it under the video. */
+  summary: string;
+  /** The section of the flow on the docs page of the videos. Required unless hiddenFromDocs is set. */
+  docsSection?: DocsSection;
+  /** Keeps the flow off the docs page of the videos. */
+  hiddenFromDocs?: true;
   /** The flow works only on a server of one's own. The address bar of its video shows that server; nothing else reads it. */
   ownServer?: true;
   /** Existing specs and helpers the mocks come from, e.g. ['signin.spec.ts', 'email-verification.helpers.ts']. */
@@ -127,6 +137,7 @@ export type ReferenceEntry = Common & {
 export type Usecase = RunnableEntry | ReferenceEntry;
 
 const DESCRIPTION_LIMIT = 280;
+const MARKUP = /[<>`*]|\]\(|\]\[/;
 // `screens` names the paths of two flows `forgot_password` and `reset_password`.
 const SECRET_KEY = /secret|private_key|api_?key|(?<!forgot_|reset_)password$/i;
 const CREDENTIAL_SHAPES = [/\b(sk|pk)_(live|test)_/, /\beyJ[\w-]+\.[\w-]+\./, /-----BEGIN /];
@@ -181,6 +192,16 @@ export function assertEntry(entry: Usecase): void {
   if (entry.kind === 'reference') {
     check(Boolean(entry.serverTest?.startsWith(SERVER_TESTS_BASE)), `serverTest must be a URL under ${SERVER_TESTS_BASE}`);
   } else {
+    const summary = entry.summary ?? '';
+    check(isFilled(summary), 'summary is missing: write one plain sentence that says what the video shows');
+    check(!/[\r\n]/.test(summary), 'summary must be one line');
+    check(!MARKUP.test(summary), 'summary must be plain text, without markup');
+    const sections = DOCS_SECTIONS.join(', ');
+    if (entry.docsSection) {
+      check(DOCS_SECTIONS.includes(entry.docsSection), `docsSection must be one of ${sections}`);
+    } else {
+      check(Boolean(entry.hiddenFromDocs), `docsSection is missing: name the section of the docs page, one of ${sections}`);
+    }
     check(isFilled(entry.mocksFrom), 'mocksFrom is empty');
     const titles = (entry.steps ?? []).map((step) => step.title);
     check(titles.length > 0, 'steps are empty');

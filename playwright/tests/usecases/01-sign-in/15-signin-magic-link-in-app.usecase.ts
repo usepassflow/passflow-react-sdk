@@ -24,11 +24,13 @@ let otherPage: Page;
 
 usecase({
   id: 'signin-magic-link-in-app',
-  title: "Open the emailed link on the app's own sign-in address",
+  title: "Open the emailed link on the app's own address",
   surface: 'sdk',
   family: 'sign-in',
   description:
     'The user asks for a sign-in link on the form in the app. The email opens the sign-in address of the app, also in another browser, where the user approves the sign-in. The first browser is then signed in and shows the page the user asked for.',
+  summary: 'The link opens the sign-in address of the app, where the user approves, and the first browser goes on.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#change-the-links-in-emails',
   config: {
     app,

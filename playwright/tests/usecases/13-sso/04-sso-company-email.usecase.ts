@@ -12,11 +12,14 @@ let starts: Record<string, string>[] = [];
 
 usecase({
   id: 'sso-company-email',
-  title: 'SSO: the company login, found by email',
+  title: 'Sign in with a company email',
   surface: 'hosted',
   family: 'sso',
   description:
     "A person types an email on the sign-in form. The email's domain belongs to a company with a login of its own, so the form offers it. The company's login gets the email, and the person does not type it twice.",
+  summary:
+    "The user types an email in a domain that a company proved, the form offers the company's login, and the user does not type the email again.",
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#sign-in-through-an-sso-connection',
   config: {
     app: {
