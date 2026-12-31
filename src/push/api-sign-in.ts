@@ -1,5 +1,10 @@
 import type { Passflow, TwoFactorChallengeResponse, TwoFactorVerifyResponseV2 } from '@passflow/core';
-import { invitationErrorMessageFrom, serverErrorIdFrom, serverErrorStatusFrom } from '@/utils/auth-error';
+import {
+  finishElsewhereMessageFrom,
+  invitationErrorMessageFrom,
+  serverErrorIdFrom,
+  serverErrorStatusFrom,
+} from '@/utils/auth-error';
 import { classifyTwoFactorError } from '@/utils/classify-two-factor-error';
 
 const DENIED_ID = 'error.2fa.push.denied';
@@ -41,8 +46,8 @@ export type PushVerifyResult =
   | { kind: 'signed-in'; answer: TwoFactorVerifyResponseV2 }
   | { kind: 'denied' }
   | { kind: 'expired' }
-  /** The sign-in itself ended: only a new sign-in goes on. */
-  | { kind: 'sign-in-over' }
+  /** The sign-in itself ended: only a new sign-in goes on. `message`: the SDK's text, when none can go on here. */
+  | { kind: 'sign-in-over'; message?: string }
   | { kind: 'rate-limited' }
   /** `message`: the SDK's text, when the server refused the invitation. */
   | { kind: 'failed'; message?: string };
@@ -58,7 +63,7 @@ export const verifyPushChallenge = async (passflow: Passflow, challengeId: strin
     if (id === EXPIRED_ID) return { kind: 'expired' };
     const { type } = classifyTwoFactorError(error);
     if (type === 'rate_limited') return { kind: 'rate-limited' };
-    if (type === 'expired') return { kind: 'sign-in-over' };
+    if (type === 'expired') return { kind: 'sign-in-over', message: finishElsewhereMessageFrom(error) ?? undefined };
     return { kind: 'failed', message: invitationErrorMessageFrom(error) ?? undefined };
   }
 };

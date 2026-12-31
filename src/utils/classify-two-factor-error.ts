@@ -7,6 +7,8 @@ import type {
 } from '@/types/two-factor-errors';
 import {
   enrollmentFailureFrom,
+  finishElsewhereMessage,
+  finishElsewhereMessageFrom,
   invitationErrorMessageFrom,
   serverErrorIdFrom,
   setupErrorMessageFrom,
@@ -79,6 +81,7 @@ export function classifyTwoFactorError(error: unknown): TwoFactorError {
     message:
       setupErrorMessageFrom(error) ??
       invitationErrorMessageFrom(error) ??
+      finishElsewhereMessageFrom(error) ??
       ((error as Error | null)?.message || twoFactorTryAgainMessage),
     isRecoverable: type !== 'not_enabled',
   };
@@ -106,7 +109,7 @@ export const isTerminalTwoFactorError = (type: TwoFactorErrorType | undefined): 
 export function getUserFriendlyErrorMessage(error: TwoFactorError): string {
   switch (error.type) {
     case 'expired':
-      return twoFactorSignInOverMessage;
+      return error.message === finishElsewhereMessage ? finishElsewhereMessage : twoFactorSignInOverMessage;
     case 'rate_limited':
       return twoFactorRateLimitedMessage;
     case 'not_enabled':

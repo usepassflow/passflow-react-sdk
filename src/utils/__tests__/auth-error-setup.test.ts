@@ -78,7 +78,7 @@ describe('the error a redirect came back with', () => {
     ['error.registration.email.required', 'An email address is required to sign up.'],
     [
       'error.registration.email.not_verified_by_provider',
-      "Your sign-in provider hasn't verified your email address. Verify it there, then try again.",
+      'Your login provider did not confirm this email address. Sign up with your email address or use another login method.',
     ],
     ['error.invite.email.domain_not_allowed', "Your email domain can't be used for this invitation."],
     ['error.verification.code.rate_limited', 'Too many codes were requested. Wait a few minutes, then try again.'],
