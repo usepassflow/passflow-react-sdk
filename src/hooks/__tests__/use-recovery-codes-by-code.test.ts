@@ -77,6 +77,14 @@ describe('useRecoveryCodesByCode', () => {
     expect(mockPassflow.twoFactor.completeRecoveryCodesByCode).toHaveBeenCalledWith('setup-2', '654321');
   });
 
+  it('an app that is turned off shows the server text, not one about a sign-in', async () => {
+    mockPassflow.twoFactor.startRecoveryCodesByCode.mockRejectedValue(new PassflowError(body('error.app.inactive', 400)));
+    const { result } = renderHook(() => useRecoveryCodesByCode('email_otp'));
+
+    await act(() => result.current.start());
+    expect(result.current).toMatchObject({ phase: 'offer', error: 'Translated diagnostic' });
+  });
+
   it.each(['start', 'complete'] as const)(
     'a step-up refusal on %s asks the user to sign in again, not a crash',
     async (call) => {

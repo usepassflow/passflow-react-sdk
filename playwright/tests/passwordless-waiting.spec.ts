@@ -62,6 +62,7 @@ const failures = [
   ['unavailable', 'Sign-in failed. Start again.'],
   ['exchange-failed', 'Sign-in failed. Start again.'],
   ['invited-elsewhere', 'This invitation is for another email address. Open your invitation link again and use that address.'],
+  ['turned-off', "This sign-in can't be finished here. Go back to the app and start again."],
 ] as const;
 for (const [outcome, message] of failures) {
   test(`REQ-2 REQ-3 wait ${outcome} has exact copy and Start again removes transient keys`, async ({ page }) => {
@@ -80,6 +81,7 @@ for (const [outcome, message] of failures) {
       if (!finish) return route.fulfill({ json: { status: 'pending' } });
       if (outcome === 'unavailable') return reject(route, 'error.auth.passwordless.approval.unavailable');
       if (outcome === 'invited-elsewhere') return reject(route, 'error.api.invite.email.mismatch');
+      if (outcome === 'turned-off') return reject(route, 'error.app.inactive');
       return route.fulfill({
         json: outcome === 'exchange-failed' ? { status: 'approved', code: 'wait-authz-code' } : { status: outcome },
       });

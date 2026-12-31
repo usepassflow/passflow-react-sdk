@@ -132,7 +132,7 @@ const REDIRECT_ERROR_COPY: ReadonlyMap<string, string> = new Map([
   ['error.registration.email.required', 'An email address is required to sign up.'],
   [
     'error.registration.email.not_verified_by_provider',
-    "Your sign-in provider hasn't verified your email address. Verify it there, then try again.",
+    'Your login provider did not confirm this email address. Sign up with your email address or use another login method.',
   ],
   ['error.invite.email.domain_not_allowed', "Your email domain can't be used for this invitation."],
   ['error.verification.code.rate_limited', 'Too many codes were requested. Wait a few minutes, then try again.'],
@@ -226,6 +226,15 @@ const TOKEN_ERROR_IDS: ReadonlySet<unknown> = new Set(['error.api.token.parse.er
 
 const isBrokenInvitation = (id: unknown, isInvited: boolean): boolean => isInvited && TOKEN_ERROR_IDS.has(id);
 
+/** No sign-in can be finished on this page: the app is turned off, or the request belongs to another app. */
+const FINISH_ELSEWHERE_IDS: ReadonlySet<unknown> = new Set(['error.app.inactive', 'error.app.parent.mismatch']);
+
+export const finishElsewhereMessage = "This sign-in can't be finished here. Go back to the app and start again.";
+
+/** {@link finishElsewhereMessage} when no sign-in can be finished on this page, else `null`. */
+export const finishElsewhereMessageFrom = (error: unknown): string | null =>
+  FINISH_ELSEWHERE_IDS.has(serverErrorIdFrom(error)) ? finishElsewhereMessage : null;
+
 /** The app's settings refuse the request: only its administrator can help, so no retry is offered beside this. */
 export const setupErrorMessage = 'This service is not set up correctly. Contact its administrator.';
 
@@ -272,8 +281,8 @@ export const invitationErrorMessageFrom = (error: unknown): string | null =>
  * `{ id, message }`, so it reads a `PassflowError`, a raw axios rejection's body, or a plain object. A setup error
  * always gets its fixed text. A request that Passflow did not answer (no response, or a gateway 502/503/504 without a
  * Passflow body) carries core's service-unavailable id and always gets core's fixed message. A sign-up that needs
- * an invitation, a refused invitation and an address that needs its company login have the SDK's own copy, because the
- * server's text is not written for the end user.
+ * an invitation, a refused invitation, an address that needs its company login and a sign-in that can't be finished on
+ * this page have the SDK's own copy, because the server's text is not written for the end user.
  */
 export const serverMessageFor = (error: unknown): string | null => {
   const setupMessage = setupErrorMessageFrom(error);
@@ -284,8 +293,8 @@ export const serverMessageFor = (error: unknown): string | null => {
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
   if (id === invitationOnlyErrorId) return invitationOnlyMessage;
   if (id === COMPANY_LOGIN_REQUIRED_ERROR_ID) return companyLoginRequiredMessage;
-  const invitationMessage = invitationErrorMessageFrom(error);
-  if (invitationMessage !== null) return invitationMessage;
+  const fixedMessage = invitationErrorMessageFrom(error) ?? finishElsewhereMessageFrom(error);
+  if (fixedMessage !== null) return fixedMessage;
   const message = readField(serverError, 'message');
   if (typeof id !== 'string' || !SERVER_MESSAGE_ERROR_IDS.has(id)) return null;
   if (typeof message !== 'string') return null;
@@ -487,8 +496,8 @@ export const isApprovalMatchError = (error: unknown): boolean =>
  * `error.passwordless.approval` or with status 0. Nothing was decided in either case, so the screen stays.
  */
 export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): ApprovalError => {
-  const setupMessage = setupErrorMessageFrom(error);
-  if (setupMessage !== null) return { message: setupMessage, terminal: true };
+  const finalMessage = setupErrorMessageFrom(error) ?? finishElsewhereMessageFrom(error);
+  if (finalMessage !== null) return { message: finalMessage, terminal: true };
 
   const serverError = readServerError(error);
   const id = readField(serverError, 'id');
@@ -517,10 +526,10 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
 
 /**
  * A failed passwordless completion. A sign-in refused by attack protection and a rate limit show the server's text. A
- * refused invitation, an address that needs its company login and a row that only another device can approve have their own copy. Passflow being
- * unavailable (core's service-unavailable id, on the completion or the exchange) shows core's message: nothing was
- * refused, so the user can try again. A failed exchange that Passflow answered comes after the row was spent, so
- * retrying cannot work (id `error.pkce.exchange`). A raw 429 on the completion itself arrives as id
+ * refused invitation, a sign-in that can't be finished on this page, an address that needs its company login and a row
+ * that only another device can approve have their own copy. Passflow being unavailable (core's service-unavailable id,
+ * on the completion or the exchange) shows core's message: nothing was refused, so the user can try again. A failed
+ * exchange that Passflow answered comes after the row was spent, so retrying cannot work (id `error.pkce.exchange`). A raw 429 on the completion itself arrives as id
  * `error.passwordless.complete`: the code was not refused, so the user can try again. A wrong code the user typed
  * (`isTypedCode`) shows the server's text. After the last allowed wrong code the server ends the request with the same
  * answer, so only the next try says to start again. A wrong code in an opened link cannot be corrected there.
@@ -535,8 +544,8 @@ export const passwordlessCompleteErrorMessage = (error: unknown, isTypedCode = f
   if (refusedMessage !== null) return refusedMessage;
   if (id === COMPANY_LOGIN_REQUIRED_ERROR_ID) return companyLoginRequiredMessage;
 
-  const invitationMessage = invitationErrorMessageFrom(error);
-  if (invitationMessage !== null) return invitationMessage;
+  const fixedMessage = invitationErrorMessageFrom(error) ?? finishElsewhereMessageFrom(error);
+  if (fixedMessage !== null) return fixedMessage;
 
   if (id === 'error.auth.passwordless.approval.unavailable') return approvalUnavailableMessage;
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
@@ -757,7 +766,7 @@ export const enrollmentFailureFrom = (error: unknown): EnrollmentFailure => {
   if (id === 'error.2fa.setup_link.send_failed') return 'send_failed';
   if (status === 501 || id === 'error.not.implemented') return 'unavailable';
   if (id === 'error.2fa.not_enabled' || id === 'error.2fa.storage.error') return 'other';
-  if (OVER_PARENT_IDS.has(id)) return 'over';
+  if (OVER_PARENT_IDS.has(id) || FINISH_ELSEWHERE_IDS.has(id)) return 'over';
   if (status === 401 || id === 'PKCE_VERIFIER_MISSING' || id === 'error.pkce.exchange') return 'over';
   if (OVER_MESSAGES.has(readField(error, 'message'))) return 'over';
   return 'other';
@@ -769,7 +778,7 @@ export const federatedStartFailedMessage = "We couldn't start the sign-in. Try a
 /**
  * The message for a social sign-in start that core could not make: a failed anti-bot check has its one message;
  * Passflow being unavailable shows core's message; a sign-in refused by attack protection shows the server's text;
- * everything else shows the fixed copy.
+ * a sign-in that can't be finished on this page has its own copy; everything else shows the fixed copy.
  */
 export const federatedStartErrorMessage = (error: unknown): string => {
   const setupMessage = setupErrorMessageFrom(error);
@@ -781,7 +790,7 @@ export const federatedStartErrorMessage = (error: unknown): string => {
   const id = serverErrorIdFrom(error);
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
   if (id === SIGN_IN_REFUSED_ERROR_ID) return serverMessageFor(error) ?? federatedStartFailedMessage;
-  return federatedStartFailedMessage;
+  return finishElsewhereMessageFrom(error) ?? federatedStartFailedMessage;
 };
 
 /** The message for an SSO start that core could not make. The server's text for a listed id says why. */

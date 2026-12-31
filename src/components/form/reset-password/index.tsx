@@ -8,7 +8,7 @@ import { PassflowContext, routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAppSettings, useNavigation, usePassflow, useResetPassword, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
-import { freshSignInSearch, routeToSecondFactor, undefinedOnCatch, useUrlParams } from '@/utils';
+import { finishElsewhereMessage, freshSignInSearch, routeToSecondFactor, undefinedOnCatch, useUrlParams } from '@/utils';
 import { logoAlt } from '@/utils/logo-alt';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import '@/styles/index.css';
@@ -129,15 +129,19 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
                 message: error,
                 primaryAction: { label: 'Back to sign in', onClick: backToSignIn },
               }
-            : {
-                kind: 'new-password',
-                passwordPolicy,
-                hint: isContinuation ? 'Choose a password to finish creating your account.' : 'Enter your new password below.',
-                error: isError ? error : null,
-                busy: isLoading,
-                submitLabel: isContinuation ? 'Create account' : 'Save new password',
-                onSubmit: (password) => void savePassword(password),
-              };
+            : isError && error === finishElsewhereMessage
+              ? { kind: 'status', tone: 'error', message: error }
+              : {
+                  kind: 'new-password',
+                  passwordPolicy,
+                  hint: isContinuation
+                    ? 'Choose a password to finish creating your account.'
+                    : 'Enter your new password below.',
+                  error: isError ? error : null,
+                  busy: isLoading,
+                  submitLabel: isContinuation ? 'Create account' : 'Save new password',
+                  onSubmit: (password) => void savePassword(password),
+                };
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 

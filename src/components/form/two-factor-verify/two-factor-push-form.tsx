@@ -76,14 +76,16 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
   const endedType = endedByResend?.type ?? 'invitation_refused';
   const endedMessage = endedByResend?.message ?? (state.kind === 'failed' ? state.message : undefined);
 
+  const overMessage = state.kind === 'sign-in-over' ? (state.message ?? twoFactorSignInOverMessage) : undefined;
+
   // Once per ending, whatever the caller's callback identity does.
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
   useEffect(() => {
-    if (state.kind === 'sign-in-over') onEndedRef.current?.('expired', twoFactorSignInOverMessage);
+    if (overMessage !== undefined) onEndedRef.current?.('expired', overMessage);
     if (state.kind === 'rate-limited') onEndedRef.current?.('rate_limited', twoFactorRateLimitedMessage);
     if (endedMessage !== undefined) onEndedRef.current?.(endedType, endedMessage);
-  }, [state.kind, endedType, endedMessage]);
+  }, [state.kind, overMessage, endedType, endedMessage]);
 
   const handleResend = async () => {
     setResendFailed(false);
@@ -160,7 +162,7 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
         return {
           kind: 'status',
           tone: 'info',
-          message: twoFactorSignInOverMessage,
+          message: state.message ?? twoFactorSignInOverMessage,
           primaryAction: { label: pushSignInAgainLabel, onClick: onBackToSignIn },
           testId: 'two-factor-push-ended',
         };
