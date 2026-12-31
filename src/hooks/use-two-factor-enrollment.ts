@@ -79,8 +79,8 @@ export type UseTwoFactorEnrollmentReturn = {
   finish: () => Promise<void>;
   /** A form or a code send ended the sign-in. `message` is the text for a refused invitation. */
   end: (type: TwoFactorEndedType, message?: string) => void;
-  /** The verify or recovery form finished the sign-in. */
-  complete: () => void;
+  /** A form finished the sign-in, and the server answered it with `answer`. */
+  complete: (answer: unknown) => void;
 };
 
 const screenFor = ({
@@ -303,9 +303,7 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
     // The user went elsewhere from the codes and stays there.
     if (hasLeft.current) return;
     if (answer.login_completed) {
-      const parentAnswer = followParentAnswer(answer, state?.appId);
-      if (parentAnswer === 'refused') setScreen({ kind: 'ended', message: authRedirectErrorMessage });
-      else if (parentAnswer === 'none') complete();
+      complete(answer);
       return;
     }
     // An older server, or a setup that ended elsewhere: the sign-in is still pending. The answer may carry no codes.
@@ -314,9 +312,15 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
     else await verifyHeldCode(code, screen.kind === 'direct' ? screen.data?.totp_digits : undefined);
   };
 
-  const complete = () => {
+  // The page's address need not name the OIDC parent, as after an emailed link, so the answer is followed from here.
+  const complete = (answer: unknown) => {
+    const parentAnswer = followParentAnswer(answer, state?.appId);
+    if (parentAnswer === 'refused') {
+      setScreen({ kind: 'ended', message: authRedirectErrorMessage });
+      return;
+    }
     setScreen({ kind: 'finished' });
-    onFinished?.();
+    if (parentAnswer === 'none') onFinished?.();
   };
 
   const finish = async () => {
@@ -333,8 +337,7 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
   const verifyHeldCode = async (code: string, digits?: number) => {
     updateDirect({ busy: true, error: undefined });
     try {
-      await passflow.verifyTwoFactor(code);
-      complete();
+      complete(await passflow.verifyTwoFactor(code));
     } catch (error) {
       // An older server has spent the held code at the confirm: a common case, so it gets its own screen.
       if (enrollmentFailureFrom(error) === 'wrong_code') {

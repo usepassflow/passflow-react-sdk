@@ -1,3 +1,4 @@
+import type { TwoFactorRecoveryResponse } from '@passflow/core';
 import { type FC, useEffect, useRef, useState } from 'react';
 import { LoginScreen } from '@/components/ui';
 import { useTwoFactorVerify } from '@/hooks';
@@ -19,7 +20,8 @@ import {
 import '@/styles/index.css';
 
 type TwoFactorRecoveryFormProps = {
-  onSuccess?: () => void;
+  /** The sign-in is finished. `answer` is what the server answered it with. */
+  onSuccess?: (answer: TwoFactorRecoveryResponse) => void;
   onBack?: () => void;
   /** Opens the other methods. Its link takes the place of the authenticator code one. */
   onUseAnotherWay?: () => void;
@@ -86,7 +88,7 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
 
   const handleSubmit = async () => {
     const result = await redeemRecoveryCode(code, completionOptions(trustDevice));
-    if (result) onSuccess?.();
+    if (result) onSuccess?.(result);
   };
 
   const locked = isTerminalTwoFactorError(errorType);

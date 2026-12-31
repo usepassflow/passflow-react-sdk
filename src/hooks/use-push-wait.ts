@@ -1,4 +1,4 @@
-import type { TwoFactorChallengeResponse } from '@passflow/core';
+import type { TwoFactorChallengeResponse, TwoFactorVerifyResponseV2 } from '@passflow/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { pushChallengeFields, pushStatus, verifyPushChallenge } from '@/push/api-sign-in';
 import { usePassflow } from './use-passflow';
@@ -31,10 +31,13 @@ const initialState = (challenge: TwoFactorChallengeResponse | null): PushWaitSta
 
 /**
  * Waits for the user to approve the push request of `challenge` on another browser, then finishes the sign-in and calls
- * `onSignedIn`. It reads the request's status 2 s after each answer, and counts down to its expiry. A new challenge (a
- * resend) starts over. A failed read is simply read again at the next tick.
+ * `onSignedIn` with the server's answer. It reads the request's status 2 s after each answer, and counts down to its
+ * expiry. A new challenge (a resend) starts over. A failed read is simply read again at the next tick.
  */
-export const usePushWait = (challenge: TwoFactorChallengeResponse | null, onSignedIn: () => void): UsePushWaitReturn => {
+export const usePushWait = (
+  challenge: TwoFactorChallengeResponse | null,
+  onSignedIn: (answer: TwoFactorVerifyResponseV2) => void,
+): UsePushWaitReturn => {
   const passflow = usePassflow();
   const [state, setState] = useState<PushWaitState>(() => initialState(challenge));
   const onSignedInRef = useRef(onSignedIn);
@@ -95,7 +98,7 @@ export const usePushWait = (challenge: TwoFactorChallengeResponse | null, onSign
         case 'signed-in':
           phase = 'done';
           stopTimers();
-          onSignedInRef.current();
+          onSignedInRef.current(result.answer);
           return;
         case 'denied':
           end({ kind: 'refused' });
