@@ -14,7 +14,7 @@ import {
   VOICE,
   wordsOf,
 } from './narration.ts';
-import { judgeTake, readSound, writeFlac } from './take.mjs';
+import { bestTake, judgeTake, readSound, writeFlac } from './take.mjs';
 
 /* Makes the audio of narration scripts with ElevenLabs, on a machine with the API key and ffmpeg. */
 
@@ -128,26 +128,27 @@ async function buyTake(service, text, folder, number) {
   return { sound, heard: JSON.parse(readFileSync(words, 'utf8')) };
 }
 
-/** Makes the takes of one script and stores the liveliest that passes. Returns false when none does. */
+/** Makes the takes of one script and stores the best that passes. Returns false when none does. */
 async function voiceScript({ id, script, takesFolder }, { service, budget, folder, log }) {
   const words = linesOf(script).flatMap(({ say }) => wordsOf(say));
   mkdirSync(takesFolder, { recursive: true });
   const text = spokenText(script);
-  let best;
+  const passed = [];
   for (const number of [...FIRST, ...LATER]) {
     const isBought = existsSync(path.join(takesFolder, `take-${number}.json`));
-    if (!isBought && ((best && LATER.includes(number)) || !budget.mayBuy(creditsOf(text)))) break;
+    if (!isBought && ((passed.length > 0 && LATER.includes(number)) || !budget.mayBuy(creditsOf(text)))) break;
     const { sound: file, heard } = await buyTake(service, text, takesFolder, number);
     if (!isBought) await budget.count(creditsOf(text));
     const take = judgeTake(readSound(file), words, heard);
     const pitch = take.pitch ? `${take.pitch.hertz} Hz, change ${take.pitch.change.toFixed(2)}` : '';
     log(`${id}: take ${number}: ${take.problems.length === 0 ? `passed, ${pitch}` : take.problems.join('; ')}`);
-    if (take.problems.length === 0 && !(best?.pitch.change >= take.pitch.change)) best = { ...take, number };
+    if (take.problems.length === 0) passed.push({ ...take, number });
   }
   if (!existsSync(path.join(takesFolder, 'take-1.json'))) {
     log(`${id}: no take bought`);
     return false;
   }
+  const best = bestTake(passed);
   if (!best) {
     log(`${id}: no take passed. They are in ${takesFolder}. Change the marked text, or delete the folder to buy new ones.`);
     return false;
@@ -155,7 +156,7 @@ async function voiceScript({ id, script, takesFolder }, { service, budget, folde
   const files = audioFiles(script, folder);
   writeFlac(files.sound, best.samples);
   writeFileSync(files.words, JSON.stringify(words.map((word, index) => ({ word, ...best.times[index] }))));
-  log(`${id}: kept take ${best.number}: ${files.sound}`);
+  log(`${id}: kept take ${best.number}, ${best.pitch.hertz} Hz: ${files.sound}`);
   return true;
 }
 

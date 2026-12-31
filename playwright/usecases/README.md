@@ -87,7 +87,8 @@ An entry with `ownServer: true` works only in self-hosted Passflow, and its vide
    ```
 
    The voice costs about 2.26 credits a character. The command buys two takes, and up to two more only when neither passes. It
-   checks the words, pauses, pitch and loudness of each, and stores the liveliest good one in `playwright/audio` as
+   checks the words, pauses and loudness of each. Of the good ones it stores the liveliest with a middle pitch of 145 to 160 Hz,
+   or else the one closest to that, and prints the pitch. The files are in `playwright/audio` as
    `<hash>.flac` and `<hash>.json`. The hash is of the marked text and the voice, so a changed text needs new audio. The takes
    stay in `playwright/audio/takes`, and a second run does not buy them again. Run one command at a time: the limit counts
    the credits of one run.

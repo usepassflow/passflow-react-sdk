@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { padPauses, RATE, writeFlac } from './take.mjs';
+import { bestTake, judgeTake, padPauses, RATE, writeFlac } from './take.mjs';
 import { budgetOf, creditsOf, main } from './voice.mjs';
 
 const temporary = mkdtempSync(path.join(tmpdir(), 'voice-'));
@@ -38,6 +38,56 @@ describe('padPauses', () => {
     ];
     expect(padPauses(tones(4, [0, 1], [3, 4]), words, times).problems).toEqual([
       'the pause at "One. Two." is 2.00 s, over 1.8 s',
+    ]);
+  });
+});
+
+describe('bestTake', () => {
+  const take = (hertz: number, change: number) => ({ pitch: { hertz, change } });
+
+  it('keeps the liveliest of those inside the pitch range', () => {
+    const [calm, lively] = [take(150, 1), take(160, 2)];
+    expect(bestTake([calm, lively])).toBe(lively);
+    expect(bestTake([lively, calm])).toBe(lively);
+  });
+
+  it('keeps one inside the range before a livelier one outside it', () => {
+    const inside = take(145, 1);
+    expect(bestTake([take(161, 3), inside, take(144, 3)])).toBe(inside);
+  });
+
+  it('keeps the one closest to the range when none is inside', () => {
+    const closest = take(186, 1);
+    expect(bestTake([take(195, 3), closest, take(110, 2)])).toBe(closest);
+  });
+
+  it('keeps nothing when no take passed', () => {
+    expect(bestTake([])).toBeUndefined();
+  });
+});
+
+describe('judgeTake', () => {
+  const words = ['One.', 'Two.'];
+  const heard = [
+    { text: 'One.', start: 0, end: 1 },
+    { text: 'Two.', start: 2.2, end: 3.2 },
+  ];
+  /** The same two tones as the 48 kHz sound, at the rate the pitch is read at. */
+  const low = (hertz: number) =>
+    Int16Array.from({ length: 3.2 * 8000 }, (_, index) =>
+      index < 8000 || index >= 2.2 * 8000 ? 8000 * Math.sin((2 * Math.PI * hertz * index) / 8000) : 0,
+    );
+  const sound = { samples: tones(3.2, [0, 1], [2.2, 3.2]), lufs: -16, peak: -3 };
+
+  it.each([152, 190])('passes a take of %s Hz and says its pitch', (hertz) => {
+    const { problems, pitch } = judgeTake({ ...sound, low: low(hertz) }, words, heard);
+    expect(problems).toEqual([]);
+    expect(Math.abs((pitch?.hertz ?? 0) - hertz)).toBeLessThan(6);
+  });
+
+  it('refuses a take without a readable pitch', () => {
+    expect(judgeTake({ ...sound, low: new Int16Array(3.2 * 8000) }, words, heard).problems).toEqual([
+      'its pitch is not readable',
     ]);
   });
 });
