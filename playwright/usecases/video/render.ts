@@ -52,12 +52,13 @@ const TITLE_SECONDS = 3;
 
 const font = (name: string) =>
   readFileSync(path.join(__dirname, `../../../src/styles/fonts/inter-${name}-opsz-normal.woff2`)).toString('base64');
-/** A word with a hyphen, such as "sign-in", stays on one line. */
-const toHtml = (text: string) =>
+/** A word with a hyphen, such as "sign-in", stays on one line, and "a", "an" and "the" stay with the next word. */
+export const toHtml = (text: string) =>
   text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
-    .replace(/\S+-\S+/g, (word) => `<span style="white-space: nowrap">${word}</span>`);
+    .replace(/\S+-\S+/g, (word) => `<span style="white-space: nowrap">${word}</span>`)
+    .replace(/\b(an?|the) /gi, '$1&nbsp;');
 
 const pictureOf = (body: string) => `<style>
   @font-face { font-family: Inter; font-weight: 100 900; src: url(data:font/woff2;base64,${font('latin')}) }
