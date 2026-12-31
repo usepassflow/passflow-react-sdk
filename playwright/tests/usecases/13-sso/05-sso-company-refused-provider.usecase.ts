@@ -1,6 +1,7 @@
 import { expect } from '../../../fixture';
 import { expectAtOtherApp, serveApp, serveOtherApp, ssoStart, standInPage } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
+import { appOrigin } from '../../email-verification.helpers';
 import { DEFAULT_LOGIN_APP, installDiscovery } from '../../hosted-landing.helpers';
 import { companyConnection, companyLoginButton, companyRequired, companyRequiredText } from '../../sso.helpers';
 import { callback, mockHostedParent, parent } from '../../two-factor-parent.helpers';
@@ -68,7 +69,7 @@ usecase({
         const back = `/hosted/signin?${refusal}`.replaceAll('&', '&amp;');
         return route.fulfill({
           contentType: 'text/html',
-          body: standInPage(`<h1>Google sign-in (simulated)</h1><a href="http://localhost:5173${back}">Continue</a>`),
+          body: standInPage(`<h1>Google sign-in (simulated)</h1><a href="${appOrigin}${back}">Continue</a>`),
         });
       },
     );

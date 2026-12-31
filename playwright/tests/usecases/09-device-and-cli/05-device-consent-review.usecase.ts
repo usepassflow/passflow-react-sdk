@@ -12,7 +12,7 @@ usecase({
   surface: 'hosted',
   family: 'hosted',
   description:
-    "The app's sign-in hook adds a claim that the device page could not show before it knew the user. After the user signs in, the page does not approve at once: it shows the full list and waits for a second Approve.",
+    'A sign-in hook adds a claim that the device page could not show before it knew the user. After the user signs in, the page does not approve at once: it shows the full list and waits for a second Approve.',
   docs: 'https://docs.usepassflow.com/guides/apps/sign-in-hooks#step-1-turn-the-hook-on-for-the-app',
   config: {
     app: {

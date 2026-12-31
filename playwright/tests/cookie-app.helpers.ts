@@ -1,12 +1,12 @@
 import type { Page, Request } from '@playwright/test';
 import { expect } from '../fixture';
-import { appOrigin, jwt, tokens } from './email-verification.helpers';
+import { apiOrigin, appOrigin, jwt, tokens } from './email-verification.helpers';
 import { waitForRequestsSoFar } from './network.helpers';
 import { setupPasswordless } from './passwordless-approval.helpers';
 import { mockRoute } from './push-runtime.helpers';
 import settings from './responses/app-settings-default.json';
 
-export const api = 'http://localhost:5432';
+export const api = apiOrigin;
 export const appId = 'test_app_id';
 export const email = 'mailbox@example.com';
 export const setupText = 'This service is not set up correctly. Contact its administrator.';
