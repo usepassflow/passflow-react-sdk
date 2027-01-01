@@ -189,7 +189,13 @@ export const useTenantMembers = (tenantId: string): UseTenantMembersResult => {
           ...(callback && { callback }),
           send_to_email: email !== '',
         }),
-      (answer) => (email ? { kind: 'invited', email } : { kind: 'link', answer }),
+      (answer) => {
+        if (email) return { kind: 'invited', email };
+        const { link } = answer;
+        // `run` shows this as a failed action: without an email the link is all there is to show.
+        if (!link) throw new Error('The answer carries no invitation link');
+        return { kind: 'link', answer: { ...answer, link } };
+      },
     );
   };
 
