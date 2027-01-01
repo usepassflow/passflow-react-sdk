@@ -57,6 +57,7 @@ import {
 } from '@/context';
 import { antiBotHostFor } from '@/hooks/anti-bot-host';
 import { useAntiBotFor } from '@/hooks/use-anti-bot';
+import { useAppSettings } from '@/hooks/use-app-settings';
 import { useAuth } from '@/hooks/use-auth';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
@@ -87,6 +88,7 @@ import {
   urlCarriesTwoFactorToken,
 } from '@/utils/second-factor';
 import { asksForForm, isEmailedLinkPage, readParentChallengeIdFromURL, urlWithoutParentChallenge } from '@/utils/url-params';
+import { withTimeout } from '@/utils/with-timeout';
 import '@/styles/index.css';
 
 export { readParentChallengeIdFromURL };
@@ -100,12 +102,15 @@ const AnswerRefused: FC = () => (
 );
 
 /** A hosted session the exchange could not step up, with why: the page shows it instead of the sign-in form. */
-const StepUpFailed: FC<{ message: string; testId: string }> = ({ message, testId }) => (
-  <LoginScreen
-    chrome={{ ...useLoginChrome(), title: 'Extra verification required' }}
-    state={{ kind: 'status', tone: 'error', message, testId }}
-  />
-);
+const StepUpFailed: FC<{ message: string; testId: string }> = ({ message, testId }) => {
+  useAppSettings();
+  return (
+    <LoginScreen
+      chrome={{ ...useLoginChrome(), title: 'Extra verification required' }}
+      state={{ kind: 'status', tone: 'error', message, testId }}
+    />
+  );
+};
 
 /** The sign-in request is over: the one button leads back to the app, or to a sign-in without the request. */
 const RequestOver: FC<{ refusedId: RefusedParentId; meta?: ParentChallengeMeta; home?: string; isHomeKnown: boolean }> = ({
@@ -114,6 +119,7 @@ const RequestOver: FC<{ refusedId: RefusedParentId; meta?: ParentChallengeMeta; 
   home,
   isHomeKnown,
 }) => {
+  useAppSettings();
   const chrome = useLoginChrome();
   const [isLeaving, setIsLeaving] = useState(false);
   // The browser's Back after a sign-in opens its form again: the signed-in user goes on to the app.
@@ -373,13 +379,11 @@ const LOGGED_OUT_SCREENS: (FlowScreen | undefined)[] = ['account_recovery', 'res
  * also at a hash route. The person cannot log in, so the live session of another person must not finish their login
  * request. The login after it does.
  */
-const isLoggedOutPage = (screens: ResolvedScreens | undefined): boolean => {
+const isLoggedOutPage = (screens: ResolvedScreens): boolean => {
   if (typeof window === 'undefined') return false;
   const { pathname } = window.location;
   const [own, atHash] = [pathname, readHash().pathname].map((path) => matchScreen(path, detectPrefix(path)));
-  return [(screens && matchAddress(pathname, screens)) ?? own, atHash].some((match) =>
-    LOGGED_OUT_SCREENS.includes(match?.screen),
-  );
+  return [matchAddress(pathname, screens) ?? own, atHash].some((match) => LOGGED_OUT_SCREENS.includes(match?.screen));
 };
 
 /**
@@ -774,6 +778,9 @@ const readBody = async (res: Response): Promise<unknown> => {
   }
 };
 
+/** How long the continuing status waits for one answer: the app id, the parent or the exchange. Then the form shows. */
+const EXCHANGE_ANSWER_LIMIT_MS = 10_000;
+
 /**
  * Exchange-on-mount: when a parent challenge is on the URL, ask
  * /auth/session/exchange whether the hosted session cookie can answer it
@@ -813,7 +820,7 @@ const readBody = async (res: Response): Promise<unknown> => {
  *     - Cancelled or any other failure → when the refusal named `acr_values`
  *       the relying party gets `unmet_authentication_requirements`; when it
  *       named only `max_age`, the form renders so the user can sign in again.
- *   - Any other status, or a network error → the form.
+ *   - Any other status, a network error, or no answer in time → the form.
  *
  * On a page opened with the error of an address that needs its company login there is no exchange: the form shows. With
  * `prompt=login` in the address neither, but a request that is over still says so.
@@ -827,15 +834,15 @@ const useSessionExchangeOnMount = (
   // Read at call time: the provider replaces its instance while the exchange runs, and only the current one steps up.
   currentPassflow: () => Passflow,
   appId: string | undefined,
-  // Read at call time too, as far as they are known by then.
-  currentScreens: () => ResolvedScreens | undefined,
+  // Those of the app's own list: the first render does not know the server's.
+  ownScreens: () => ResolvedScreens,
+  isDiscoveringAppId: boolean,
 ): {
   exchangeState: ExchangeState;
   parentMeta?: ParentChallengeMeta;
   refusedId?: RefusedParentId;
   stepUpFailure?: string;
 } => {
-  const [exchangeState, setExchangeState] = useState<ExchangeState>('idle');
   const [stepUpFailure, setStepUpFailure] = useState<string | undefined>(undefined);
   const [parentMeta, setParentMeta] = useState<ParentChallengeMeta | undefined>(undefined);
   const [refusedId, setRefusedId] = useState<RefusedParentId | undefined>(undefined);
@@ -846,28 +853,43 @@ const useSessionExchangeOnMount = (
     () => new URLSearchParams(addressBarSearch.read()).get('error') === COMPANY_LOGIN_REQUIRED_ERROR_ID,
   );
   // The page before this one asked for the form, such as the account recovery. An emailed link ends the login itself.
+  // The request is read all the same: it may be over.
   const [needsForm] = useState(() => asksForForm() || isEmailedLinkPage());
+  // A landing that owes its second factor finishes that sign-in: the 2FA screen, not an exchange of another session.
+  // Never auto-exchange on the device verification page — that would approve
+  // a device grant with no user_code check (see isDeviceVerificationURL).
+  // Nor on the recovery and the reset, for the life of this page load: the login form after them does not exchange either.
+  const [mayExchange] = useState(
+    () =>
+      parentChallengeId !== undefined &&
+      !landedWithTwoFactorToken &&
+      !needsCompanyLogin &&
+      !isDeviceVerificationURL() &&
+      !isLoggedOutPage(ownScreens()),
+  );
+  // From the first render, so that the form is mounted once, when it is needed: a form that is replaced loses what was typed.
+  const [exchangeState, setExchangeState] = useState<ExchangeState>(mayExchange && !needsForm ? 'exchanging' : 'idle');
 
   useEffect(() => {
-    // A landing that owes its second factor finishes that sign-in: the 2FA screen, not an exchange of another session.
-    if (!parentChallengeId || landedWithTwoFactorToken || needsCompanyLogin || attemptedRef.current) {
+    if (!parentChallengeId || !mayExchange || attemptedRef.current) {
       return;
     }
-    // Never auto-exchange on the device verification page — that would approve
-    // a device grant with no user_code check (see isDeviceVerificationURL).
-    if (isDeviceVerificationURL()) {
-      return;
-    }
-    // For the life of this page load: the login form the person goes to from here does not exchange either.
-    if (isLoggedOutPage(currentScreens())) {
-      attemptedRef.current = true;
-      return;
-    }
+    const showForm = () => setExchangeState('fallback_to_login');
     // Wait until appId has been discovered before attempting the
     // exchange — otherwise the request 400s on "Application ID is
-    // missing from request".
+    // missing from request". Not found, or not in time: the form.
     if (!appId) {
-      return;
+      // An id that comes later starts no exchange: it could replace the form.
+      const giveUp = () => {
+        attemptedRef.current = true;
+        showForm();
+      };
+      if (!isDiscoveringAppId) {
+        giveUp();
+        return;
+      }
+      const timer = setTimeout(giveUp, EXCHANGE_ANSWER_LIMIT_MS);
+      return () => clearTimeout(timer);
     }
     attemptedRef.current = true;
 
@@ -877,7 +899,7 @@ const useSessionExchangeOnMount = (
 
     const send = (antiBotToken?: string): Promise<Response> => {
       const passflow = currentPassflow();
-      return fetch(`${base}/auth/session/exchange`, {
+      const answer = fetch(`${base}/auth/session/exchange`, {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -890,6 +912,7 @@ const useSessionExchangeOnMount = (
         },
         body: JSON.stringify({ parent_challenge_id: parentChallengeId }),
       });
+      return withTimeout(answer, EXCHANGE_ANSWER_LIMIT_MS);
     };
 
     // The exchange can be refused for a missing or failed human check (403 `anti_bot.required` or `anti_bot.failed`),
@@ -929,7 +952,9 @@ const useSessionExchangeOnMount = (
       // `prompt=none`, and the app name for the continuing status.
       // Without it no relying-party answer is possible, but the exchange still
       // decides between leaving and the form.
-      const parent = await readParentRequest(base, parentChallengeId);
+      const parent = await withTimeout(readParentRequest(base, parentChallengeId), EXCHANGE_ANSWER_LIMIT_MS).catch(
+        (): ParentRequest => ({}),
+      );
       const { meta, refusedId }: ParentRequest = parent.refusedId && isChallengeAddress() ? {} : parent;
       setParentMeta(meta);
       if (refusedId) {
@@ -938,7 +963,6 @@ const useSessionExchangeOnMount = (
         return;
       }
 
-      const showForm = () => setExchangeState('fallback_to_login');
       if (needsForm) {
         showForm();
         return;
@@ -947,7 +971,6 @@ const useSessionExchangeOnMount = (
         if (!answerRelyingParty(meta, error)) showForm();
       };
 
-      setExchangeState('exchanging');
       try {
         const res = await exchange(meta?.oidc_prompt_none === true);
         if (res.ok) {
@@ -1017,7 +1040,7 @@ const useSessionExchangeOnMount = (
     };
 
     void run();
-  }, [parentChallengeId, appId]);
+  }, [parentChallengeId, appId, isDiscoveringAppId]);
 
   return { exchangeState, parentMeta, refusedId, stepUpFailure };
 };
@@ -1406,6 +1429,12 @@ const useSecondFactorLanding = (
   };
 };
 
+/** Reads the hosted page's settings while no screen is there to do it: they carry its theme. An app's own page reads none. */
+const AppSettingsReader: FC = () => {
+  useAppSettings();
+  return null;
+};
+
 export const OIDCExchangeContext = React.createContext<OIDCExchangeContextValue>({
   exchangeState: 'idle',
 });
@@ -1524,14 +1553,13 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const passflowRef = useRef<Passflow | undefined>(undefined);
   const currentPassflow = useCallback(() => passflowRef.current as Passflow, []);
   useOIDCInterceptor(parentChallengeId, refuseAnswer, appIdRef, currentPassflow);
-  const screensRef = useRef<ResolvedScreens | undefined>(undefined);
-  const currentScreens = useCallback(() => screensRef.current, []);
   const { exchangeState, parentMeta, refusedId, stepUpFailure } = useSessionExchangeOnMount(
     parentChallengeId,
     landedWithTwoFactorToken,
     currentPassflow,
     state.appId,
-    currentScreens,
+    () => resolveScreens(screens, pathPrefix),
+    state.isDiscoveringAppId === true,
   );
 
   usePageTheme(theme, state.appSettings?.login_app_theme);
@@ -1604,7 +1632,6 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
       (arrival.address !== null && bringsLink(arrival.address.search, new URL(arrival.href).hash)));
   const server = useServerScreens(readsServer, passflow, state.appId, state.isDiscoveringAppId === true, isBff);
   const resolvedScreens = resolveScreens(screens, pathPrefix, server.screens, server.screens && window.location.origin);
-  screensRef.current = resolvedScreens;
   const gate = useSignInGate({
     isOn: isGateOn,
     isRequired: signInRequired,
@@ -1815,7 +1842,9 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   // Render the continuing status while the exchange is in flight or the
   // step-up dialog is open over it. Once it resolves (either via navigation
   // or by falling through), children mount as normal.
-  const showContinuing = exchangeState === 'exchanging' || exchangeState === 'upgrade_required';
+  // Hydration renders what the server rendered, which does not know the address.
+  const hydrated = useHydrated();
+  const showContinuing = hydrated && (exchangeState === 'exchanging' || exchangeState === 'upgrade_required');
   // While the exchange runs no form is mounted, so this is where a check the server asks of it draws. The app's
   // settings are not needed: only a check the server names and the built-in status can appear here. Under
   // `prompt=none` only the built-in status shows; a widget would ask the user for something.
@@ -1862,7 +1891,12 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
                     />,
                   )
                 ) : showContinuing ? (
-                  page(<ContinuingStatus appName={parentMeta?.app_name} antiBot={continuingAntiBot} />)
+                  page(
+                    <>
+                      {isHosted && <AppSettingsReader />}
+                      <ContinuingStatus appName={parentMeta?.app_name} antiBot={continuingAntiBot} />
+                    </>,
+                  )
                 ) : gate ? (
                   <SignInGate
                     gate={gate}

@@ -243,6 +243,7 @@ export function LandingTree({
   flow = true,
   factorPath,
   successRedirect = target,
+  hosted,
   children,
 }: PropsWithChildren<{
   observed: Observed;
@@ -250,6 +251,8 @@ export function LandingTree({
   flow?: boolean;
   factorPath?: string;
   successRedirect?: string | null;
+  /** The page is the hosted login page. */
+  hosted?: true;
 }>) {
   return (
     <PassflowProvider
@@ -260,6 +263,7 @@ export function LandingTree({
         observed.navigations.push(destination);
       }}
       signInRequired={false}
+      hostedSession={hosted}
     >
       <LandingProbe observed={observed} factorPath={factorPath} />
       {flow && <PassflowFlow federatedLanding={mode} redirectUrl={successRedirect ?? undefined} />}

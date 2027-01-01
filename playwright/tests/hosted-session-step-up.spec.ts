@@ -62,7 +62,9 @@ const onHostedLogin = async (
     landings.push(route.request().url());
     await route.fulfill({ contentType: 'text/html', body: '<h1>Relying party</h1>' });
   });
-  await page.goto(`${appOrigin}/hosted/signin?appid=${appId}&parent_challenge_id=${parent}`);
+  // Only Passflow's own login page, which keeps the session in a cookie, reads the settings before its form shows.
+  const mount = options.settingsAfterRefusal ? 'cookie-login' : 'hosted';
+  await page.goto(`${appOrigin}/${mount}/signin?appid=${appId}&parent_challenge_id=${parent}`);
   return { exchanges: () => exchanges, stepUps, landings, releaseSettings };
 };
 

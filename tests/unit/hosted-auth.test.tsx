@@ -22,13 +22,14 @@ describe(scenario('Exchange headers'), () => {
     const path = '/auth/session/exchange';
     const redirect_url = 'https://rp.example/cb?code=answer';
     net.endpoints.set(path, { data: { redirect_url } });
-    const { result } = renderHook(usePassflow, { wrapper: provider({ hostedSession: enabled || undefined, signInRequired: enabled }) });
-    const device = result.current.getDeviceId();
+    render(<p>The form</p>, { wrapper: provider({ hostedSession: enabled || undefined, signInRequired: enabled }) });
     await net.releaseSettings(settings(net));
     await waitFor(() => expect(net.forwards).toEqual([redirect_url]));
     expect(calls(net, path)).toHaveLength(1);
     const [request] = calls(net, path);
     const headers = new Headers(request!.headers);
+    const device = Object.entries({ ...localStorage, ...sessionStorage }).find(([key]) => /passflowDeviceId/i.test(key))?.[1];
+    if (enabled) expect(device).toBeTruthy();
     expect(request!.method.toUpperCase()).toBe('POST');
     expect(headers.get('X-Passflow-CSRF')).toBe(enabled ? '1' : null);
     expect(headers.get('X-Passflow-DeviceID')).toBe(enabled ? device : null);
