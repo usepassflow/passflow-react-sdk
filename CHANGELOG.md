@@ -9,6 +9,7 @@ Needs `@passflow/core` 0.62.0. Account recovery also needs a Passflow server tha
 **Check before you upgrade:**
 
 - **Your app has a page of its own at `/recovery`:** set `accountRecovery: 'disabled'` in `screens` or a `pathPrefix`. Otherwise the provider shows or opens our flow at that address.
+- **Your app has its own login form on another domain than the hosted login page:** give it its own `/recovery` page, or use one `relyingPartyId` for both domains. Otherwise a person who recovers on the hosted page is offered only a password, or a passkey with a warning where no password can be set.
 - **Your app calls `useResetPassword`:** look at `isPasswordChanged`. With a new server `fetch` resolves `false`, with no error, because nobody is signed in.
 
 ### Added

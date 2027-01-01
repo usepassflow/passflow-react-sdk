@@ -1,5 +1,5 @@
 import { UpgradeCancelledError } from '@passflow/core';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { serverMessageFor } from '@/utils/auth-error';
 import { useAppSettings } from './use-app-settings';
 import { usePassflow } from './use-passflow';
@@ -14,6 +14,8 @@ export const useRecoveryCodesOffer = () => {
   const [codes, setCodes] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // State is late for a second press: each call makes new codes, and the first ones would stop working.
+  const inFlight = useRef(false);
 
   const open = async (): Promise<void> => {
     if (!appSettings?.recovery?.methods?.includes('recovery_code')) return;
@@ -27,6 +29,8 @@ export const useRecoveryCodesOffer = () => {
   };
 
   const showCodes = async (): Promise<void> => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -38,6 +42,7 @@ export const useRecoveryCodesOffer = () => {
       if (e instanceof UpgradeCancelledError) return;
       setError(serverMessageFor(e) ?? "We couldn't make your recovery codes. Try again later.");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };

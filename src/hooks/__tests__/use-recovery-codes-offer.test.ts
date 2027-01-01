@@ -59,6 +59,15 @@ describe('useRecoveryCodesOffer', () => {
     expect((await opened()).current.phase).toBe('closed');
   });
 
+  it('makes one set of codes for two presses at once, and another for a later press', async () => {
+    const result = await opened();
+    await act(() => Promise.all([result.current.showCodes(), result.current.showCodes()]));
+    expect(issueRecoveryCodes).toHaveBeenCalledOnce();
+
+    await act(() => result.current.showCodes());
+    expect(issueRecoveryCodes).toHaveBeenCalledTimes(2);
+  });
+
   it('stays on the offer without an error when the person closes the login prompt', async () => {
     issueRecoveryCodes.mockRejectedValue(new UpgradeCancelledError());
     const result = await opened();

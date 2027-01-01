@@ -24,6 +24,7 @@ const states = [
   ['OptionPressed', 'option-pressed', 'Recovery code Enter one of your single-use recovery codes', false],
   ['OptionUnpressed', 'option-unpressed', 'Passkey Confirm with your device', false],
   ['OptionDisabled', 'option-disabled', 'SMS code Enter the code we texted you', true],
+  ['OptionLoading', 'option-loading', 'Email me a code', true],
   ['OptionPressedDisabled', 'option-pressed-disabled', 'Authenticator app Enter the code from your authenticator app', true],
   ['OptionDescribed', 'option-described', 'Passkey Confirm with your device', false],
 ] as const;
@@ -37,6 +38,30 @@ const openDark = async (page: Page, id: string, globals = '') => {
   await page.locator('html.storybook-passflow-dark').waitFor({ state: 'attached' });
   await waitForStoryRendered(page);
 };
+
+test('an option that loads keeps its height and its label in place, with the spinner at the end', async ({ page }) => {
+  await page.goto('http://localhost:6107/iframe.html?id=components-button--all-buttons&viewMode=story');
+  await waitForStoryRendered(page);
+  const option = (name: string) => page.getByRole('region', { name, exact: true }).getByRole('button');
+  const boxes = async (name: string) => {
+    const row = await option(name).boundingBox();
+    const label = await option(name).locator('.passflow-button__option-label').boundingBox();
+    if (!row || !label) throw new Error(`${name} is not drawn`);
+    return { row, label };
+  };
+  const idle = await boxes('Option');
+  const loading = await boxes('OptionLoading');
+  expect(loading.row.height).toBe(idle.row.height);
+  expect(loading.label.x - loading.row.x).toBe(idle.label.x - idle.row.x);
+  const spinner = option('OptionLoading').locator('.passflow-button__spinner');
+  await spinner.evaluate((element) => {
+    element.style.animation = 'none';
+  });
+  const box = await spinner.boundingBox();
+  if (!box) throw new Error('The spinner is not drawn');
+  expect(box.x).toBeGreaterThan(loading.label.x + loading.label.width);
+  expect(box.y + box.height / 2).toBeCloseTo(loading.row.y + loading.row.height / 2, 0);
+});
 
 test('REQ-19 Button · every variant exposes its advertised accessible state', async ({ page }) => {
   await page.goto('http://localhost:6107/iframe.html?id=components-button--all-buttons&viewMode=story');
@@ -57,7 +82,7 @@ test('REQ-19 Button · every variant exposes its advertised accessible state', a
       if (id === 'option-pressed' || id === 'option-pressed-disabled') {
         await expect.soft(button).toHaveAttribute('aria-pressed', 'true');
       }
-      if (id === 'primary-loading' || id === 'dark-loading') {
+      if (id.endsWith('-loading')) {
         await expect.soft(button).toHaveAttribute('aria-busy', 'true');
         await expect.soft(button).toHaveAttribute('aria-disabled', 'true');
         await expect.soft(button).not.toHaveAttribute('disabled');

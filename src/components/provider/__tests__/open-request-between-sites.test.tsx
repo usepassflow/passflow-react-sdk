@@ -1,4 +1,5 @@
 import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appId, writeOidcSlot } from './support/federated-harness';
 import {
@@ -301,6 +302,94 @@ describe('on the hosted page', () => {
     await hosted(`/web/signin${request}`, screens, { recovery: { methods: ['email_code'] } });
     const href = await follow('I have trouble signing in', page.network);
     expect(parts(href ?? window.location.href)).toEqual({ page: target, query: openQuery });
+  });
+
+  describe('the recovery', () => {
+    type Recovery = ReturnType<Sdk['usePassflow']>['recovery'];
+    let recovery: Recovery;
+    const Watched = ({ sdk }: { sdk: Sdk }) => {
+      recovery = sdk.usePassflow().recovery;
+      return <HostedPage sdk={sdk} />;
+    };
+    const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+    const openRecovery = async (base_url: string) => {
+      await open(`/web/recovery${request}#recovery_token=AB12&user_id=u1`, {
+        screens: { ...allInApp, base_url },
+        settings: { pkce_enabled: false },
+        props: () => ({ url: origin, hostedSession: true }),
+        children: (sdk) => <Watched sdk={sdk} />,
+        before: ({ endpoints }) => {
+          // A live session of the hosted page: an exchange would finish the login.
+          endpoints.set('/auth/session/exchange', { data: { redirect_url: 'https://rp.example.com/cb?code=c' } });
+          endpoints.set('/oidc/requests/parent-1', { data: {}, status: 404 });
+        },
+      });
+      await screen.findByText('Enter your recovery token');
+    };
+    const setUp = async (...set_up: ('passkey' | 'password')[]) => {
+      vi.spyOn(recovery, 'verify').mockResolvedValue({ next: 'set_up', expires_in: 600, set_up });
+      await press('Continue');
+      await screen.findByText('Set up a new login');
+    };
+    const finish = async (set_up: 'passkey' | 'password') => {
+      const result = { status: 'recovered' as const, set_up, removed: [] };
+      if (set_up === 'passkey') {
+        vi.spyOn(recovery, 'addPasskey').mockResolvedValue(result);
+        await press('Create a passkey');
+      } else {
+        vi.spyOn(recovery, 'setPassword').mockResolvedValue(result);
+        await press('Set a password');
+        await userEvent.type(await screen.findByLabelText('New password'), 'N3w-Str0ng!Password');
+        await press('Save new password');
+      }
+      await screen.findByText('Your new login is ready');
+    };
+    const warning = /This passkey works on this login page/;
+    const exchanges = () => page.network.requests.filter(({ path }) => path === '/auth/session/exchange');
+    /** The hosted page's own login form, with the open request and no login by itself. */
+    const expectOwnForm = async () => {
+      await form();
+      await wait();
+      expect(address()).toBe(`/web/signin${request}`);
+      expect(page.network.forwards).toEqual([]);
+      expect(exchanges()).toEqual([]);
+    };
+
+    it('sets up only a password for a login form on another domain, and "Log in" opens that form', async () => {
+      await openRecovery(app);
+      await setUp('passkey', 'password');
+      expect(screen.queryByRole('button', { name: 'Create a passkey' })).toBeNull();
+      await finish('password');
+      await press('Log in');
+      expect(await sentTo()).toEqual([{ page: `${app}/signin`, query: openQuery }]);
+      expect(exchanges()).toEqual([]);
+    });
+
+    it('warns about a passkey where no password can be set, and "Log in" opens the form of this page', async () => {
+      await openRecovery(app);
+      await setUp('passkey');
+      expect(screen.getByText(warning)).toBeVisible();
+      await finish('passkey');
+      await press('Log in');
+      await expectOwnForm();
+    });
+
+    it("leaves for the app's form when nothing was set up", async () => {
+      await openRecovery(app);
+      await setUp('passkey');
+      await press('Cancel');
+      expect(await sentTo()).toEqual([{ page: `${app}/signin`, query: openQuery }]);
+    });
+
+    it('offers both, with the passkey first, when the form takes the passkey too', async () => {
+      await openRecovery(origin);
+      await setUp('passkey', 'password');
+      expect(screen.getByRole('button', { name: 'Set a password' })).toBeVisible();
+      expect(screen.queryByText(warning)).toBeNull();
+      await finish('passkey');
+      await press('Log in');
+      expect(await sentTo()).toEqual([{ page: `${origin}/signin`, query: openQuery }]);
+    });
   });
 
   it('the link to a forgotten password at a hash route has the query before the hash', async () => {

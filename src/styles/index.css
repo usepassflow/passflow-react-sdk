@@ -461,6 +461,14 @@ body {
   opacity: 0.5;
 }
 
+/* At the end of the row, so the label stays where it was pressed. */
+.passflow-button--option .passflow-button__spinner {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--passflow-spacing-3);
+  margin-block: auto;
+}
+
 .passflow-button__option-label {
   font-size: var(--passflow-body-2);
   font-weight: var(--passflow-medium);

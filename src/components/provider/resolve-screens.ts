@@ -6,6 +6,7 @@ import {
   type RouteTable,
 } from '@/components/flow/passflow/flow-router';
 import { routes } from '@/context';
+import { readRecoveryLink, recoveryFragment, withoutRecoveryLink } from '@/utils/recovery-link';
 import { type ServerScreens, serverAddressOf } from '@/utils/server-screens';
 import { isValidUrl } from '@/utils/validate-url';
 import type { PassflowScreen, PassflowScreens } from './screens';
@@ -145,7 +146,10 @@ export const resolveScreens = (
 /** The screen or hosted page at an address, or null when the address is the app's. */
 export const matchAddress = (pathname: string, { routes: table }: ResolvedScreens) => matchScreen(pathname, '', table);
 
-/** Where a page that loaded at the hash route of a screen moves: the screen's plain address, with the same query. */
+/**
+ * Where a page that loaded at the hash route of a screen moves: the screen's plain address, with the same query. The
+ * administrator's recovery link stays in the fragment, which reaches no server.
+ */
 export const hashRouteTarget = (
   { pathname, search }: FlowLocation,
   hash: string,
@@ -156,8 +160,13 @@ export const hashRouteTarget = (
     if (flow.kind !== 'screen' || !flow.hashRoute || !address.startsWith(flow.hashRoute)) continue;
     const rest = address.slice(flow.hashRoute.length);
     if (rest && !/^[?&]/.test(rest)) continue;
-    const query = [search.slice(1), rest.slice(1)].filter(Boolean).join('&');
-    return { pathname: flow.path, search: query && `?${query}` };
+    const pairs = [search.slice(1), rest.slice(1)].filter(Boolean).join('&');
+    const query = pairs && `?${pairs}`;
+    return {
+      pathname: flow.path,
+      search: withoutRecoveryLink(query),
+      hash: recoveryFragment(readRecoveryLink(query, '')),
+    };
   }
   return undefined;
 };

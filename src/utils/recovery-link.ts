@@ -14,11 +14,9 @@ const linkIn = (params: string): RecoveryLink | undefined => {
   return userId ? { token, userId } : { token };
 };
 
-/** Reads the link from the query first, else from a plain fragment. The query of a hash route is not a plain fragment. */
-export const readRecoveryLink = (search: string, hash: string): RecoveryLink | undefined => {
-  const fragment = hash.replace(/^#/, '');
-  return linkIn(search) ?? (fragment.startsWith('/') ? undefined : linkIn(fragment));
-};
+/** Reads the link from the query first, else from the fragment: a plain one, or the query of a hash route. */
+export const readRecoveryLink = (search: string, hash: string): RecoveryLink | undefined =>
+  linkIn(search) ?? linkIn(hash.replace(/^#(\/[^?]*\??)?/, ''));
 
 /** The query without the link. Works on the raw text, so every other param keeps its exact encoding. */
 export const withoutRecoveryLink = (search: string): string => {
@@ -27,6 +25,13 @@ export const withoutRecoveryLink = (search: string): string => {
   if (!pairs.some((pair) => nameOf(pair) === tokenParam)) return search;
   const kept = pairs.filter((pair) => ![tokenParam, userParam].includes(nameOf(pair) ?? '')).join('&');
   return kept && `?${kept}`;
+};
+
+/** The page without the link, in its query and in its fragment. A hash route stays. */
+export const pageWithoutRecoveryLink = (page: string): string => {
+  const [, path = '', search = '', route = '', rest = ''] = /^([^?#]*)(\?[^#]*)?(#\/[^?]*)?(.*)$/s.exec(page) ?? [];
+  const fragment = route ? route + withoutRecoveryLink(rest) : linkIn(rest.slice(1)) ? '' : rest;
+  return path + withoutRecoveryLink(search) + fragment;
 };
 
 /** The link as a fragment, for a move to another page: a fragment reaches no server. */

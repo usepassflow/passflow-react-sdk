@@ -215,6 +215,24 @@ const codeOnItsWay = 'If ann@example.com is the verified address of an account, 
 
 export const EmailCode: Story = { args: emailCode(codeOnItsWay) };
 
+/** A new code is on its way: nothing else can start. */
+export const EmailCodeSending: Story = {
+  args: screen('Check your email', {
+    kind: 'email-code',
+    message: codeOnItsWay,
+    length: 8,
+    submitLabel: 'Continue',
+    resend: { label: 'Send a new code', restartKey: 'recovery-1', busy: true, locksStep: true, onResend: handlers.onResend },
+    secondaryAction: { label: 'Back', onClick: handlers.onBack },
+    testId: 'account-recovery-email-code',
+    onSubmit: handlers.onSubmit,
+  }),
+  play: async ({ canvasElement }) => {
+    await userEvent.type(within(canvasElement).getByRole('textbox'), '12345678');
+    await expect(handlers.onSubmit).not.toHaveBeenCalled();
+  },
+};
+
 /** The person typed a phone number or a username. */
 export const EmailCodeUnnamedAddress: Story = {
   args: emailCode('If this account has a verified email address, a code is on its way. It works for 10 minutes.'),
@@ -314,6 +332,18 @@ export const SecondFactorSentCode: Story = {
   }),
 };
 
+/** A new code is on its way: nothing else can start. */
+export const SecondFactorSendingCode: Story = {
+  args: code(secondFactorTitle, {
+    factor: { type: 'sent', digits: 6 },
+    label: 'Code sent to +61*****12',
+    code: '123456',
+    canSubmit: true,
+    resend: { label: 'Send a new code', restartKey: 'challenge-1', busy: true, locksStep: true, onResend: handlers.onResend },
+    secondaryAction: otherFactor,
+  }),
+};
+
 const adminOnly = (message: string): LoginScreenProps =>
   screen('Only an administrator can help', {
     kind: 'status',
@@ -364,7 +394,7 @@ export const SetUp: Story = {
   },
 };
 
-/** The advice opens in place, so the recovery goes on. */
+/** The words of the first step open in place, so the recovery goes on. */
 export const SetUpAdviceOpen: Story = {
   args: setUp(),
   play: async ({ canvasElement }) => {
@@ -373,8 +403,26 @@ export const SetUpAdviceOpen: Story = {
   },
 };
 
+/** An app that fits none of the advice: the words of the first step open all the same. */
+export const SetUpAdviceOpenPlain: Story = {
+  args: setUp({ advice: { passkey: false, password: false, provider: false } }),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'What to do instead' }));
+    await expect(handlers.onCancel).not.toHaveBeenCalled();
+  },
+};
+
 export const SetUpPasskeyOnly: Story = {
   args: setUp({ methods: ['passkey'], advice: { passkey: true, password: false, provider: false } }),
+};
+
+export const SetUpPasswordOnly: Story = {
+  args: setUp({ methods: ['password'], advice: { passkey: false, password: true, provider: false } }),
+};
+
+/** The app has a login form on another domain, and only a passkey can be set up. */
+export const SetUpPasskeyForThisPage: Story = {
+  args: setUp({ methods: ['passkey'], passkeyWorks: 'this-page' }),
 };
 
 /** The browser asks for the passkey. Cancel still works: a prompt can stay open for minutes. */
@@ -509,7 +557,7 @@ export const SaveCodes: Story = {
       onDownload: handlers.onDownload,
       onContinue: handlers.onContinue,
     },
-    { subtitle: 'If you lose your passkey, one of these codes helps you get back in.' },
+    { subtitle: 'Use one if you lose your passkey.' },
   ),
 };
 

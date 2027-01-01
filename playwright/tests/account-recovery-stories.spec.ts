@@ -36,6 +36,10 @@ const isUnder = async (lower: Locator, upper: Locator) => {
   expect(low?.y ?? 0).toBeGreaterThanOrEqual((up?.y ?? Number.NaN) + (up?.height ?? 0));
 };
 
+const firstWords = [
+  "Use this only if you can't log in in any way. All your old logins will stop working.",
+  "Can you still log in another way? Then don't do this.",
+];
 const passkeyAdvice = 'Lost a passkey: log in and remove it in your profile.';
 const passwordAdvice = 'Lost a password: use Forgot password.';
 const providerAdvice = 'A Google or other provider login you no longer trust: ask us to remove it.';
@@ -56,8 +60,7 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
     await title(page, 'Get back into your account');
     await says(
       page,
-      "Use this only if you can't log in in any way. All your old logins will stop working.",
-      "Can you still log in another way? Then don't do this.",
+      ...firstWords,
       passkeyAdvice,
       passwordAdvice,
       providerAdvice,
@@ -114,6 +117,11 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
     );
     await expect(button(page, 'Continue')).toBeDisabled();
   },
+  'email-code-sending': async (page) => {
+    await expect(button(page, 'Sending…')).toBeDisabled();
+    await expect(button(page, 'Continue')).toBeDisabled();
+    await expect(button(page, 'Back')).toBeDisabled();
+  },
   'email-code-unnamed-address': (page) =>
     says(page, 'If this account has a verified email address, a code is on its way. It works for 10 minutes.'),
   'email-code-wrong': (page) => expect(page.getByRole('alert')).toHaveText('That code is wrong or no longer works.'),
@@ -161,6 +169,11 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
     await expect(page.getByRole('textbox', { name: 'Code sent to +61*****12' })).toBeVisible();
     await expect(button(page, 'Use another way')).toBeVisible();
   },
+  'second-factor-sending-code': async (page) => {
+    await expect(button(page, 'Sending…')).toBeDisabled();
+    await expect(button(page, 'Continue')).toBeDisabled();
+    await expect(button(page, 'Use another way')).toBeDisabled();
+  },
   'second-factor-nothing': async (page) => {
     await title(page, 'Only an administrator can help');
     await says(page, "Your account has a second factor, and we can't check it here. Ask an administrator for a recovery token.");
@@ -178,7 +191,7 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
       'Can you still log in another way? Then stop here.',
       'You have 10 minutes.',
     );
-    await saysNot(page, passkeyAdvice);
+    await saysNot(page, ...firstWords, passkeyAdvice);
     await expect(button(page, 'What to do instead')).toHaveAttribute('aria-expanded', 'false');
     await expect(button(page, 'Create a passkey')).toHaveAccessibleDescription(
       'Your fingerprint, face or PIN logs you in. An app with its own login page may ask for its own passkey.',
@@ -187,10 +200,25 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
   },
   'set-up-advice-open': async (page) => {
     await expect(button(page, 'What to do instead')).toHaveAttribute('aria-expanded', 'true');
-    await says(page, passkeyAdvice, passwordAdvice, providerAdvice);
+    await says(page, ...firstWords, passkeyAdvice, passwordAdvice, providerAdvice);
+  },
+  'set-up-advice-open-plain': async (page) => {
+    await says(page, ...firstWords);
+    await saysNot(page, passkeyAdvice, passwordAdvice, providerAdvice);
   },
   'set-up-passkey-only': async (page) => {
     await expect(button(page, 'Create a passkey')).toBeVisible();
+    await expect(button(page, 'Set a password')).toHaveCount(0);
+  },
+  'set-up-password-only': async (page) => {
+    await expect(button(page, 'Set a password')).toBeEnabled();
+    await expect(button(page, 'Create a passkey')).toHaveCount(0);
+    await saysNot(page, 'fingerprint', 'login page');
+  },
+  'set-up-passkey-for-this-page': async (page) => {
+    await expect(button(page, 'Create a passkey')).toHaveAccessibleDescription(
+      'Your fingerprint, face or PIN logs you in. This passkey works on this login page. Another login page of this app may not accept it.',
+    );
     await expect(button(page, 'Set a password')).toHaveCount(0);
   },
   'set-up-busy': async (page) => {
@@ -254,7 +282,10 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
     await says(page, 'If you lose your passkey, one of these codes helps you get back in. Each works once.');
     await isUnder(button(page, 'Not now'), button(page, 'Show my codes'));
   },
-  'save-codes': (page) => expect(page.getByRole('listitem')).toHaveCount(6),
+  'save-codes': async (page) => {
+    await expect(page.getByRole('listitem')).toHaveCount(6);
+    await says(page, 'Use one if you lose your passkey.');
+  },
   'password-changed': async (page) => {
     await title(page, 'Your password is changed');
     await says(page, 'Log in with your new password.');

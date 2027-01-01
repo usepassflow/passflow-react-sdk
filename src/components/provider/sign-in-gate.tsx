@@ -147,7 +147,7 @@ export const SignInGate: FC<SignInGateProps> = ({
     if (mover !== memory || !location || history.read() !== location) return;
     const move = (to: string, search?: string) => gate.navigate({ to, search, replace: true });
     if (hashTarget) {
-      move(hashTarget.pathname, hashTarget.search);
+      move(hashTarget.pathname + (hashTarget.hash ?? ''), hashTarget.search);
       return;
     }
     const match = matchAddress(location.pathname, screens);

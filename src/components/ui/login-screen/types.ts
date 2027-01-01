@@ -163,6 +163,8 @@ export type LoginEmailCodeResend = {
   restartKey?: string;
   /** A resend is in flight. */
   busy?: boolean;
+  /** Nothing else on the step can start during a resend. Default: the person can still go back or send the code they have. */
+  locksStep?: boolean;
   /** Default `Resend code`. */
   label?: string;
   onResend: () => void;
@@ -773,7 +775,9 @@ export type LoginAccountRecoveryView =
   | {
       step: 'set-up';
       methods: readonly LoginAccountRecoveryMethod[];
-      /** What "What to do instead" opens. */
+      /** `this-page`: says that another login page of the app may not accept the passkey. */
+      passkeyWorks?: 'this-page';
+      /** The lines under the words that "What to do instead" opens. */
       advice: LoginAccountRecoveryAdvice;
       minutes: number;
       onPasskey: () => void;

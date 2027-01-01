@@ -5,6 +5,7 @@ import {
   email,
   expectLoginPage,
   expectTitle,
+  loginRequest,
   nameAccount,
   openRecovery,
   owes,
@@ -129,6 +130,48 @@ test('a token typed by hand', async ({ page }) => {
   await press(page, 'Continue');
   await expectTitle(page, 'Set up a new login');
   expect(server.sent[0]?.body).toMatchObject({ method: 'admin_token', email });
+});
+
+test('a typed code is forgotten when its step is left', async ({ page }) => {
+  await openRecovery(page, { verify: [owes({ method: 'totp' }, { method: 'recovery_code' })] });
+  await nameAccount(page);
+  const code = page.getByRole('textbox');
+  await choose(page, 'Use a recovery code');
+  await code.fill('abcd-efgh');
+  await press(page, 'Back');
+  await choose(page, 'Use a recovery code');
+  await expect(code).toHaveValue('');
+  await code.fill('abcd-efgh');
+  await press(page, 'Continue');
+
+  await press(page, 'Authenticator app');
+  await code.fill('123456');
+  await press(page, 'Use another way');
+  await press(page, 'Authenticator app');
+  await expect(code).toHaveValue('');
+});
+
+test('the token of the link comes back with its step, in place of what was typed over it', async ({ page }) => {
+  const server = await openRecovery(
+    page,
+    { verify: [refused('error.recovery.session.ended', 401)] },
+    { search: `${loginRequest}#recovery_token=AB12-CD34` },
+  );
+  const token = page.getByRole('textbox', { name: 'Recovery token' });
+  await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
+  await press(page, 'Continue');
+  await expect(token).toHaveValue('AB12-CD34');
+  await token.fill('typed');
+  await press(page, 'Back');
+  await choose(page, 'I have a token from an administrator');
+  await expect(token).toHaveValue('AB12-CD34');
+  await press(page, 'Continue');
+
+  await press(page, 'Start again');
+  await nameAccount(page);
+  await choose(page, 'I have a token from an administrator');
+  await expect(token).toHaveValue('');
+  expect(server.sent[0]?.body).toMatchObject({ code: 'AB12-CD34' });
 });
 
 test('an administrator is asked', async ({ page }) => {

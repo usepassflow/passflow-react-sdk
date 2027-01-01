@@ -9,7 +9,7 @@ import {
 } from '@passflow/core';
 import { setupErrorMessageFrom } from './auth-error';
 import { getUrlErrors } from './get-url-errors';
-import { readRecoveryLink, recoveryFragment } from './recovery-link';
+import { pageWithoutRecoveryLink, readRecoveryLink, recoveryFragment } from './recovery-link';
 import { fullRedirectUrl } from './redirect-url';
 import { openRequest } from './server-screens';
 import { unescapeAmpersands } from './url-params';
@@ -142,10 +142,13 @@ export const openHostedPage = (passflow: Passflow, page: keyof typeof HOSTED_PAG
   window.location.replace(url.href);
 };
 
-/** Remembers a page of this app, by default this one with its query and fragment, to open after a sign-in in this tab. */
+/**
+ * Remembers a page of this app, by default this one with its query and fragment, to open after a sign-in in this tab.
+ * An administrator's recovery link is a secret, so it is left out.
+ */
 export const rememberReturnPath = (page = window.location.pathname + window.location.search + window.location.hash): void => {
   try {
-    sessionStorage.setItem(returnPathKey, page);
+    sessionStorage.setItem(returnPathKey, pageWithoutRecoveryLink(page));
   } catch {}
 };
 

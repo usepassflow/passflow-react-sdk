@@ -1855,7 +1855,7 @@ No props required.
 
 Component for setting a new password.
 
-A server with account recovery signs nobody in after a reset. The page then says "Your password is changed", and **Log in** opens the login form. After that login the user goes to the address of the reset link. An older server signs the user in, as before. So does every server when the page finishes a sign-up that started from an emailed link.
+A server with account recovery signs nobody in after a reset. The page then says "Your password is changed", and **Log in** opens the login form. After that login the user goes to the address of the reset link, when it happens on the same open page: the address is only in the page's memory. A login on the hosted page or after a reload goes to your default address. An older server signs the user in, as before. So does every server when the page finishes a sign-up that started from an emailed link.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
@@ -1910,6 +1910,7 @@ import { AccountRecovery } from '@passflow/react';
 - **A second factor** of the account is asked for too. A passkey or a security key does not count here.
 - **The person has 10 minutes** after the first proof. A reload starts again.
 - **The login request** in the address stays, so the login after the recovery ends where the person wanted to go.
+- **Your app has its own login form and people recover on the hosted login page:** a passkey made there works on your form only when its `relyingPartyId` is your form's host or a parent domain of it. Otherwise the hosted page offers only a password. Where no password can be set, it offers the passkey, says that another login page may not accept it, and **Log in** opens the hosted page's own form. To offer a passkey for your form, give your app its own `/recovery` page, or use one `relyingPartyId` for both domains.
 - On a `human_only` app the [human check](#bot-mode-and-webmcp-tools) covers the emailed code and the request to the administrator.
 
 `AccountRecoveryForm` is the same without the error page around it. For a page of your own design, use [useAccountRecovery](#useaccountrecovery).
@@ -2286,7 +2287,7 @@ const { phase, busy, error, identify, chooseProof, submitProof, createPasskey, s
 
 | Kind | Show | Go on with |
 |------|------|------------|
-| `who` | A field for the email, phone or username | `identify({ email })`, which sends nothing |
+| `who` | A field for the email, phone or username | `identify({ email })`. It sends nothing, except after `askAdmin()`: then it sends the request to the administrator |
 | `how` | The ways in the app's `recovery.methods`, and the administrator's token | `chooseProof(proof)` |
 | `email-code` | A field for `codeLength` digits, and `minutes` | `submitProof(code)`, `resendEmailCode()` |
 | `recovery-code`, `token` | A field. `token` has the one of the link | `submitProof(code)` |

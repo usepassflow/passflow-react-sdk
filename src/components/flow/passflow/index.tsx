@@ -5,7 +5,6 @@ import { TwoFactorSetupFlow } from '@/components/flow/two-factor-setup';
 import { TwoFactorSetupMagicLinkFlow } from '@/components/flow/two-factor-setup-magic-link';
 import { TwoFactorVerifyFlow } from '@/components/flow/two-factor-verify';
 import {
-  AccountRecovery,
   ForgotPassword,
   ForgotPasswordSuccess,
   InvitationJoin,
@@ -30,6 +29,7 @@ import {
 } from '@/context';
 import '@/styles/index.css';
 import { ErrorComponent } from '@/components/error';
+import { FlowAccountRecovery } from '@/components/form/account-recovery/account-recovery';
 import { LandingFailedScreen, SessionErrorScreen, SessionLoadingScreen } from '@/components/form/hosted-session';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { SsoLogin } from '@/components/form/sso-login';
@@ -53,7 +53,7 @@ import { cleanPageAddress, flowAddress, signInAddress } from '@/utils/flow-exit'
 import { ssoOpenUrl } from '@/utils/hosted-target';
 import { plainReturnEnd } from '@/utils/invitation-return';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
-import { hostedLink, linkAddress, serverScreensOf } from '@/utils/server-screens';
+import { hostedLink, isPasskeyForHostedFormOnly, linkAddress, serverScreensOf } from '@/utils/server-screens';
 import { isEmailedLink, readParentChallengeIdFromURL } from '@/utils/url-params';
 import { isValidUrl } from '@/utils/validate-url';
 import { flowOf, matchAddress, type ResolvedScreens } from '../../provider/resolve-screens';
@@ -368,6 +368,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
     forgot_password: hostedLink(server, 'forgotPassword', paths.forgot_password, appId),
     account_recovery: hostedLink(server, 'accountRecovery', paths.account_recovery, appId),
   };
+  const passkeySignInPath = isPasskeyForHostedFormOnly(appScreens, relyingPartyId) ? paths.signin : undefined;
   const [hostedFlow] = useState<HostedFlow | undefined>(() => {
     if (!hosted?.pageSession) return undefined;
     const place = placeNow();
@@ -441,6 +442,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
             match={match}
             paths={paths}
             links={links}
+            passkeySignInPath={passkeySignInPath}
             redirectUrl={redirectUrl}
             federatedDisplayMode={federatedDisplayMode}
             federatedLanding={federatedLanding}
@@ -462,6 +464,8 @@ type FlowScreenViewProps = Pick<
   match: FlowMatch;
   paths: FlowPaths;
   links: FlowLinks;
+  /** The login form of this page, when the app's own may not accept a passkey made here. */
+  passkeySignInPath?: string;
 };
 
 /** The screen a matched path names, wired to the flow's other screens. */
@@ -470,6 +474,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
   match,
   paths,
   links,
+  passkeySignInPath,
   redirectUrl,
   federatedDisplayMode,
   federatedLanding,
@@ -552,7 +557,9 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
         <ResetPassword redirectUrl={redirectUrl} twoFactorVerifyPath={paths.two_factor_verify} signInPath={paths.signin} />
       );
     case 'account_recovery':
-      return <AccountRecovery relyingPartyId={relyingPartyId} signInPath={links.signin} />;
+      return (
+        <FlowAccountRecovery relyingPartyId={relyingPartyId} signInPath={links.signin} passkeySignInPath={passkeySignInPath} />
+      );
     case 'invitation':
       return <InvitationJoin redirectUrl={redirectUrl} signInPath={paths.signin} signUpPath={paths.signup} />;
     case 'two_factor_verify':

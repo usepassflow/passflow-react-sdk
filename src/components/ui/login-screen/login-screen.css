@@ -660,7 +660,7 @@
   color: var(--passflow-text-color);
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-medium);
-  line-height: 1.5;
+  line-height: var(--passflow-caption-line-height);
   text-align: center;
 }
 
@@ -703,14 +703,6 @@
   flex-direction: column;
   gap: var(--passflow-spacing-2);
   list-style: none;
-}
-
-/* At the end of the row, so the label stays where it was pressed. */
-.passflow-login-screen-recovery-options .passflow-button__spinner {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: var(--passflow-spacing-3);
-  margin-block: auto;
 }
 
 /* Focus lands here only to be read out: nothing to act on, so no ring. */

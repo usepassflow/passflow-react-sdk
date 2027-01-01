@@ -11,9 +11,9 @@ import { useAppSettings } from '@/hooks/use-app-settings';
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { freshSignInSearch } from '@/utils';
-import { readRecoveryLink, withoutRecoveryLink } from '@/utils/recovery-link';
+import { pageWithoutRecoveryLink, readRecoveryLink, withoutRecoveryLink } from '@/utils/recovery-link';
 import { withSignInWhenSsoOnly } from '../sso-only';
-import { type AccountRecoveryContext, getAccountRecoveryScreen } from './screen-state';
+import { type AccountRecoveryContext, getAccountRecoveryScreen, withKnownFactors } from './screen-state';
 
 import '@/styles/index.css';
 
@@ -21,6 +21,14 @@ export type AccountRecoveryFormProps = {
   /** Default: this page's host name. */
   relyingPartyId?: string;
   signInPath?: string;
+};
+
+type FlowProps = AccountRecoveryFormProps & {
+  /**
+   * The login form of this page, when the one at `signInPath` may not accept a passkey made here. Then a passkey is
+   * offered only where no password can be set, and the login after it is here.
+   */
+  passkeySignInPath?: string;
 };
 
 /** The steps with a request that the anti-bot check covers. */
@@ -35,16 +43,18 @@ const useRecoveryLink = () => {
     const search = searchSource.read();
     const rest = withoutRecoveryLink(search);
     if (rest !== search) searchSource.write(rest, { replace: true });
-    if (!readRecoveryLink('', window.location.hash)) return;
-    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    // Where the forms do not read it: a fragment, or the hash route of the app's own router.
+    const page = window.location.pathname + window.location.search + window.location.hash;
+    const kept = pageWithoutRecoveryLink(page);
+    if (kept === page) return;
+    window.history.replaceState(window.history.state, '', kept);
     announceUrlChange();
   }, [searchSource]);
 
   // A link opened on this page changes only the fragment: load the page again, so the link is read.
   useEffect(() => {
     const openLink = () => {
-      const { hash } = window.location;
-      if (readRecoveryLink(hash.split('?')[1] ?? '', hash)) window.location.reload();
+      if (readRecoveryLink('', window.location.hash)) window.location.reload();
     };
     window.addEventListener('hashchange', openLink);
     return () => window.removeEventListener('hashchange', openLink);
@@ -53,11 +63,11 @@ const useRecoveryLink = () => {
   return link;
 };
 
-/** Changes when another code is asked for, so a typed one is not kept for it. */
+/** Changes when another code is asked for, and when a step is left. */
 const codeStepOf = (phase: AccountRecoveryPhase): string =>
   phase.kind === 'second-factor-code' ? `${phase.factor.method} ${phase.sent?.challenge_id}` : phase.kind;
 
-const AccountRecoveryScreen: FC<AccountRecoveryFormProps> = ({ relyingPartyId, signInPath = routes.signin.path }) => {
+const AccountRecoveryScreen: FC<FlowProps> = ({ relyingPartyId, signInPath = routes.signin.path, passkeySignInPath }) => {
   const link = useRecoveryLink();
   const recovery = useAccountRecovery({ relyingPartyId, link });
   const { appSettings, passwordPolicy, isError, error } = useAppSettings();
@@ -65,17 +75,20 @@ const AccountRecoveryScreen: FC<AccountRecoveryFormProps> = ({ relyingPartyId, s
   const chrome = useLoginChrome();
   const searchSource = useSearchSource();
   const { gate } = useContext(NavigationContext);
-  const leaveStep = useLeaveStep(signInPath);
   const [field, setField] = useState<AccountRecoveryContext['field']>();
   const [picked, setPicked] = useState<AccountRecoveryContext['picked']>();
   const [typed, setTyped] = useState({ step: '', code: '' });
 
+  const phase = withKnownFactors(recovery.phase);
+  const addedPasskey = phase.kind === 'done' && phase.result.set_up === 'passkey';
+  const leaveStep = useLeaveStep(addedPasskey && passkeySignInPath ? passkeySignInPath : signInPath);
+
+  // A typed code is forgotten with its step. The token of the link is back each time its step opens.
+  const step = codeStepOf(phase);
+  if (typed.step !== step) setTyped({ step, code: phase.kind === 'token' ? (phase.token ?? '') : '' });
+
   if (isError) throw new Error(error);
   if (!appSettings) return null;
-
-  const { phase } = recovery;
-  const step = codeStepOf(phase);
-  const linkCode = phase.kind === 'token' ? (phase.token ?? '') : '';
 
   const goToLogin = () => {
     recovery.cancel();
@@ -84,17 +97,21 @@ const AccountRecoveryScreen: FC<AccountRecoveryFormProps> = ({ relyingPartyId, s
     leaveStep(freshSignInSearch(searchSource.read()));
   };
 
-  const { title, subtitle, state } = getAccountRecoveryScreen(recovery, {
-    appSettings,
-    passwordPolicy,
-    code: typed.step === step ? typed.code : linkCode,
-    onCodeChange: (code) => setTyped({ step, code }),
-    field,
-    onField: setField,
-    picked,
-    onPick: setPicked,
-    onLeave: goToLogin,
-  });
+  const { title, subtitle, state } = getAccountRecoveryScreen(
+    { ...recovery, phase },
+    {
+      appSettings,
+      passwordPolicy,
+      code: typed.code,
+      onCodeChange: (code) => setTyped({ step, code }),
+      field,
+      onField: setField,
+      picked,
+      onPick: setPicked,
+      onLeave: goToLogin,
+      isPasskeyForThisPageOnly: passkeySignInPath !== undefined,
+    },
+  );
 
   return (
     <LoginScreen
@@ -107,6 +124,9 @@ const AccountRecoveryScreen: FC<AccountRecoveryFormProps> = ({ relyingPartyId, s
 
 const Guarded = withSignInWhenSsoOnly(AccountRecoveryScreen);
 
-export const AccountRecoveryForm = withHydration(Guarded);
+export const AccountRecoveryForm: FC<AccountRecoveryFormProps> = withHydration(Guarded);
 
-export const AccountRecovery = withError(Guarded, ErrorComponent);
+/** The page in our own flow. */
+export const FlowAccountRecovery = withError(Guarded, ErrorComponent);
+
+export const AccountRecovery: FC<AccountRecoveryFormProps> = FlowAccountRecovery;

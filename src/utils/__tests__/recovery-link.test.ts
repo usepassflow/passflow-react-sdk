@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readRecoveryLink, recoveryFragment, withoutRecoveryLink } from '../recovery-link';
+import { pageWithoutRecoveryLink, readRecoveryLink, recoveryFragment, withoutRecoveryLink } from '../recovery-link';
 
 describe('readRecoveryLink', () => {
   it('reads the token and the user id of a plain fragment', () => {
@@ -25,6 +25,10 @@ describe('readRecoveryLink', () => {
     expect(readRecoveryLink(search, hash)).toEqual({ token: 't', userId: 'u1' });
   });
 
+  it('reads the query of a hash route', () => {
+    expect(readRecoveryLink('', '#/recovery?app_id=a&recovery_token=t&user_id=u1')).toEqual({ token: 't', userId: 'u1' });
+  });
+
   it('leaves the user id out when the link has none', () => {
     expect(readRecoveryLink('', '#recovery_token=t')).toEqual({ token: 't' });
     expect(readRecoveryLink('', '#recovery_token=t&user_id=')).toEqual({ token: 't' });
@@ -35,7 +39,7 @@ describe('readRecoveryLink', () => {
     ['an empty token', '?recovery_token=&user_id=u1', '#recovery_token='],
     ['a user id alone', '?user_id=u1', '#user_id=u1'],
     ['the fragment of a sign-in', '', '#access_token=a&refresh_token=r'],
-    ['a hash route', '', '#/recovery?app_id=a&recovery_token=t'],
+    ['a hash route without a token', '', '#/recovery?user_id=u1'],
   ])('finds no link in %s', (_name, search, hash) => {
     expect(readRecoveryLink(search, hash)).toBeUndefined();
   });
@@ -56,6 +60,22 @@ describe('withoutRecoveryLink', () => {
 
   it.each(['', '?app_id=a&user_id=u1'])('does not change a query without a token: "%s"', (search) => {
     expect(withoutRecoveryLink(search)).toBe(search);
+  });
+});
+
+describe('pageWithoutRecoveryLink', () => {
+  it.each([
+    ['the query', '/a?x=1&recovery_token=t&user_id=u1#top', '/a?x=1#top'],
+    ['a plain fragment', '/a?x=1#recovery_token=t&user_id=u1', '/a?x=1'],
+    ['a hash route, which stays', '/a?x=1#/recovery?recovery_token=t&user_id=u1&y=a%20b', '/a?x=1#/recovery?y=a%20b'],
+    ['a hash route with nothing else', '/#/recovery?recovery_token=t', '/#/recovery'],
+    ['every place at once', '/a?recovery_token=t#recovery_token=t', '/a'],
+  ])('takes the link out of %s', (_place, page, rest) => {
+    expect(pageWithoutRecoveryLink(page)).toBe(rest);
+  });
+
+  it.each(['/a?x=1&user_id=u1#top', '/#/team?user_id=u1', '/'])('leaves %s as it is', (page) => {
+    expect(pageWithoutRecoveryLink(page)).toBe(page);
   });
 });
 

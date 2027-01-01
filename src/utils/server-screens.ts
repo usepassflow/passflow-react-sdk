@@ -45,6 +45,21 @@ export const serverAddressOf = (server: ServerScreens, flow: ScreenFlow): string
   return path && `${(server.base_url ?? '').replace(/\/+$/, '')}${path}`;
 };
 
+/**
+ * Whether a passkey made on the hosted page may not work on the app's own login form: that form is on a host the
+ * passkey's relying party id does not cover, or on one this page cannot know. `server` is undefined off the hosted page.
+ */
+export const isPasskeyForHostedFormOnly = (server: ServerScreens | undefined, relyingPartyId: string): boolean => {
+  const form = server && serverAddressOf(server, 'signIn');
+  if (!form) return false;
+  try {
+    const { hostname } = new URL(form);
+    return hostname !== relyingPartyId && !hostname.endsWith(`.${relyingPartyId}`);
+  } catch {
+    return true;
+  }
+};
+
 /** What a move between the app and the hosted page takes along: the open sign-in request and nothing else of the query. */
 export const openRequest = (appId?: string): Record<string, string> => {
   const request = readParentChallengeIdFromURL();

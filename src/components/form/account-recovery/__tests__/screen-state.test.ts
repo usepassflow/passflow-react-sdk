@@ -1,7 +1,12 @@
-import type { AccountRecoveryResult, AppSettings, AuthStrategies } from '@passflow/core';
+import type { AccountRecoveryResult, AccountRecoverySecondFactor, AppSettings, AuthStrategies } from '@passflow/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { AccountRecoveryPhase, UseAccountRecoveryResult } from '@/hooks/use-account-recovery';
-import { type AccountRecoveryContext, accountRecoveryIdentifier, getAccountRecoveryScreen } from '../screen-state';
+import {
+  type AccountRecoveryContext,
+  accountRecoveryIdentifier,
+  getAccountRecoveryScreen,
+  withKnownFactors,
+} from '../screen-state';
 
 const internal = (identity: string, challenge = 'password') =>
   ({ type: 'internal', strategy: { identity, challenge, transport: 'none' } }) as AuthStrategies;
@@ -131,6 +136,11 @@ describe('how to prove it', () => {
     expect(stateOf({ kind: 'how' }, {}, { appSettings: none }).view.options).toEqual(['admin_token']);
   });
 
+  it('leaves out a way this version does not know', () => {
+    const appSettings = settings([passkey], ['video_call', 'email_code']);
+    expect(stateOf({ kind: 'how' }, {}, { appSettings }).view.options).toEqual(['email_code', 'admin_token']);
+  });
+
   it('marks the pressed way only while it is sent', () => {
     expect(stateOf({ kind: 'how' }, { busy: 'check' }, { picked: 'email_code' }).view.busyOption).toBe('email_code');
     expect(stateOf({ kind: 'how' }, {}, { picked: 'email_code' }).view.busyOption).toBeUndefined();
@@ -147,9 +157,12 @@ describe('how to prove it', () => {
     );
   });
 
-  it('locks the code while it is checked, and only the resend while a new one is sent', () => {
+  it('locks the code while it is checked, and every button while a new one is sent', () => {
     expect(stateOf(emailCode, { busy: 'check' })).toMatchObject({ busy: true, resend: { busy: false } });
-    expect(stateOf(emailCode, { busy: 'send' })).toMatchObject({ busy: false, resend: { busy: true } });
+    expect(stateOf(emailCode, { busy: 'send' })).toMatchObject({
+      busy: false,
+      resend: { busy: true, locksStep: true },
+    });
   });
 });
 
@@ -195,12 +208,42 @@ describe('the second factor', () => {
     expect(recovery.chooseFactor).toHaveBeenCalledWith({ method: 'recovery_code' });
   });
 
+  it('leaves out a factor this version does not know, and with none left only an administrator can help', () => {
+    const unknown = { method: 'voice_call' } as unknown as AccountRecoverySecondFactor;
+    expect(withKnownFactors({ kind: 'second-factor', factors: [unknown, sms] })).toEqual({
+      kind: 'second-factor',
+      factors: [sms],
+    });
+    expect(withKnownFactors({ kind: 'second-factor', factors: [unknown] })).toEqual({
+      kind: 'admin-only',
+      reason: 'no-factor',
+    });
+    expect(withKnownFactors(emailCode)).toBe(emailCode);
+  });
+
   it('offers to ask an administrator only where the app takes requests', () => {
     const phase: AccountRecoveryPhase = { kind: 'admin-only', reason: 'no-factor' };
     expect(stateOf(phase).primaryAction.label).toBe('Ask an administrator');
     const withoutRequests = stateOf(phase, {}, { appSettings: settings([passkey], ['email_code']) });
     expect(withoutRequests.primaryAction).toBeUndefined();
     expect(withoutRequests.secondaryAction.label).toBe('Back to login');
+  });
+});
+
+describe('the set-up on a login page whose passkey the app may not accept', () => {
+  const setUp = (methods: ('passkey' | 'password')[], isPasskeyForThisPageOnly?: boolean) =>
+    stateOf({ kind: 'set-up', methods, minutes: 10 }, {}, { isPasskeyForThisPageOnly }).view;
+
+  it('offers only the password when there is one', () => {
+    expect(setUp(['passkey', 'password'], true)).toMatchObject({ methods: ['password'] });
+  });
+
+  it('offers a passkey with a warning when there is no password', () => {
+    expect(setUp(['passkey'], true)).toMatchObject({ methods: ['passkey'], passkeyWorks: 'this-page' });
+  });
+
+  it('offers both elsewhere, with no warning', () => {
+    expect(setUp(['passkey', 'password'])).toMatchObject({ methods: ['passkey', 'password'], passkeyWorks: undefined });
   });
 });
 

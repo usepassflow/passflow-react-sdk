@@ -15,7 +15,7 @@ import type {
   LoginTwoFactorMethodId,
 } from '@/components/ui/login-screen';
 import { providerLabel } from '@/components/ui/providers-box/provider-label';
-import type { UseAccountRecoveryResult } from '@/hooks/use-account-recovery';
+import type { AccountRecoveryPhase, UseAccountRecoveryResult } from '@/hooks/use-account-recovery';
 import { type AuthMethods, emailRegex, getAuthMethods, twoFactorResendLabel } from '@/utils';
 
 export type AccountRecoveryContext = {
@@ -32,6 +32,8 @@ export type AccountRecoveryContext = {
   onPick: (picked: LoginAccountRecoveryOption | LoginTwoFactorMethodId) => void;
   /** Goes to the login page. */
   onLeave: () => void;
+  /** The app's own login form may not accept a passkey made on this page. */
+  isPasskeyForThisPageOnly?: boolean;
 };
 
 export type AccountRecoveryScreenState = { title: string; subtitle?: string; state: LoginScreenState };
@@ -86,17 +88,28 @@ const factorLabelOf = ({ method, sent_to }: AccountRecoverySecondFactor): string
   return method === 'email_otp' ? 'Email a code' : 'Recovery code';
 };
 
+const KNOWN_METHODS: string[] = ['email_code', 'recovery_code', 'admin_request'];
+const KNOWN_FACTORS: string[] = ['totp', 'sms_otp', 'email_otp', 'recovery_code'];
+
+/** The phase without the factors a newer server may add. With none left, only an administrator can help. */
+export const withKnownFactors = (phase: AccountRecoveryPhase): AccountRecoveryPhase => {
+  if (phase.kind !== 'second-factor') return phase;
+  const factors = phase.factors.filter(({ method }) => KNOWN_FACTORS.includes(method));
+  return factors.length > 0 ? { ...phase, factors } : { kind: 'admin-only', reason: 'no-factor' };
+};
+
 /** The words and the state of the screen for a step of the recovery. */
 export const getAccountRecoveryScreen = (
   recovery: UseAccountRecoveryResult,
-  { appSettings, passwordPolicy, code, onCodeChange, field, onField, picked, onPick, onLeave }: AccountRecoveryContext,
+  context: AccountRecoveryContext,
 ): AccountRecoveryScreenState => {
+  const { appSettings, passwordPolicy, code, onCodeChange, field, onField, picked, onPick, onLeave } = context;
   const { phase, who, error } = recovery;
   const busy = recovery.busy !== null;
   const isChecking = recovery.busy === 'check';
   const isSending = recovery.busy === 'send';
   const methods = getAuthMethods(appSettings.auth_strategies);
-  const offered = appSettings.recovery?.methods ?? [];
+  const offered = (appSettings.recovery?.methods ?? []).filter((method) => KNOWN_METHODS.includes(method));
   const backToLogin = { label: 'Back to login', onClick: onLeave };
   const logIn = { label: 'Log in', onClick: onLeave };
   const startAgain = { label: 'Start again', onClick: recovery.startAgain };
@@ -176,6 +189,7 @@ export const getAccountRecoveryScreen = (
             label: twoFactorResendLabel,
             restartKey: phase.recoveryId,
             busy: isSending,
+            locksStep: true,
             onResend: () => void recovery.resendEmailCode(),
           },
           secondaryAction: back,
@@ -247,6 +261,7 @@ export const getAccountRecoveryScreen = (
               label: twoFactorResendLabel,
               restartKey: sent.challenge_id,
               busy: isSending,
+              locksStep: true,
               onResend: () => void recovery.resendFactorCode(),
             },
           }),
@@ -282,12 +297,15 @@ export const getAccountRecoveryScreen = (
           testId: 'account-recovery-admin-only',
         },
       };
-    case 'set-up':
+    case 'set-up': {
+      const warns = context.isPasskeyForThisPageOnly === true;
+      const passwordOnly = warns && phase.methods.includes('password');
       return {
         title: 'Set up a new login',
         state: ownStep({
           step: 'set-up',
-          methods: phase.methods,
+          methods: passwordOnly ? ['password'] : phase.methods,
+          passkeyWorks: warns && !passwordOnly ? 'this-page' : undefined,
           advice: adviceOf(methods),
           minutes: phase.minutes,
           onPasskey: () => void recovery.createPasskey(),
@@ -295,6 +313,7 @@ export const getAccountRecoveryScreen = (
           onCancel: onLeave,
         }),
       };
+    }
     case 'password':
       return {
         title: 'Set a password',

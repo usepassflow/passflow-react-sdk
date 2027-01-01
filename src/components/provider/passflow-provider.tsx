@@ -365,6 +365,14 @@ const bootParentChallengeId = readParentChallengeIdFromURL();
 const isDeviceVerificationURL = (): boolean => typeof window !== 'undefined' && isDevicePagePath(window.location.pathname);
 
 /**
+ * The account recovery, at its address under any prefix or at its hash route. The person cannot log in, so the live
+ * session of another person must not finish their login request. The login after the recovery does.
+ */
+const isAccountRecoveryURL = (): boolean =>
+  typeof window !== 'undefined' &&
+  [window.location.pathname, window.location.hash.replace(/\?.*$/, '')].some((path) => /\/recovery\/*$/.test(path));
+
+/**
  * Set once the OIDC interceptor has started following a server-issued
  * `redirect_url`. Module-level on purpose: it is read by the credential forms,
  * which are siblings of the provider rather than children of a context it could
@@ -833,6 +841,11 @@ const useSessionExchangeOnMount = (
     // Never auto-exchange on the device verification page — that would approve
     // a device grant with no user_code check (see isDeviceVerificationURL).
     if (isDeviceVerificationURL()) {
+      return;
+    }
+    // For the life of this page load: the login form the person goes to from here does not exchange either.
+    if (isAccountRecoveryURL()) {
+      attemptedRef.current = true;
       return;
     }
     // Wait until appId has been discovered before attempting the

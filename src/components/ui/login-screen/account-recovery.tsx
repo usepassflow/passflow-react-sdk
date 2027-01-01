@@ -48,15 +48,22 @@ const checkIdentity = (field: LoginAccountRecoveryField, typed: string): { probl
   return phoneNumber ? { value: phoneNumber } : { problem: 'Invalid phone number' };
 };
 
-const AdviceList: FC<{ advice: LoginAccountRecoveryAdvice; id?: string }> = ({ advice, id }) => (
-  <ul id={id} className='passflow-login-screen-recovery-advice'>
+const AdviceList: FC<{ advice: LoginAccountRecoveryAdvice }> = ({ advice }) => (
+  <ul className='passflow-login-screen-recovery-advice'>
     {advice.passkey ? <li>Lost a passkey: log in and remove it in your profile.</li> : null}
     {advice.password ? <li>Lost a password: use Forgot password.</li> : null}
     {advice.provider ? <li>A Google or other provider login you no longer trust: ask us to remove it.</li> : null}
   </ul>
 );
 
-const hasAdvice = (advice: LoginAccountRecoveryAdvice) => advice.passkey || advice.password || advice.provider;
+/** The words of the first step. The set-up step opens the same ones. */
+const FirstWords: FC<{ advice: LoginAccountRecoveryAdvice; id?: string }> = ({ advice, id }) => (
+  <div id={id} className='passflow-login-screen-recovery-text'>
+    <p>Use this only if you can't log in in any way. All your old logins will stop working.</p>
+    <p>Can you still log in another way? Then don't do this.</p>
+    {advice.passkey || advice.password || advice.provider ? <AdviceList advice={advice} /> : null}
+  </div>
+);
 
 /** A step opens on its text, so it is read before the buttons under it. */
 const useFocusOnOpen = () => {
@@ -135,11 +142,7 @@ const WhoStep: FC<StepProps<'who'>> = ({ view, busy = false, error, testId }) =>
   return (
     <form className='passflow-form' data-testid={testId} aria-busy={busy} noValidate onSubmit={submit}>
       <LoginCard>
-        <div className='passflow-login-screen-recovery-text'>
-          <p>Use this only if you can't log in in any way. All your old logins will stop working.</p>
-          <p>Can you still log in another way? Then don't do this.</p>
-          {hasAdvice(advice) ? <AdviceList advice={advice} /> : null}
-        </div>
+        <FirstWords advice={advice} />
         <IdentityField
           key={field}
           id={fieldId}
@@ -210,7 +213,7 @@ const HowStep: FC<StepProps<'how'>> = ({ view, busy = false, error, testId }) =>
 };
 
 const SetUpStep: FC<StepProps<'set-up'>> = ({ view, busy = false, error, testId }) => {
-  const { methods, advice, minutes, onPasskey, onPassword, onCancel } = view;
+  const { methods, passkeyWorks, advice, minutes, onPasskey, onPassword, onCancel } = view;
   const textRef = useFocusOnOpen();
   const adviceId = useId();
   const passkeyHintId = useId();
@@ -228,20 +231,18 @@ const SetUpStep: FC<StepProps<'set-up'>> = ({ view, busy = false, error, testId 
           <p>Codes to your verified email or phone go on working where the app offers them.</p>
           <p>
             Can you still log in another way? Then stop here.{' '}
-            {hasAdvice(advice) ? (
-              <Button
-                size='small'
-                variant='link'
-                type='button'
-                aria-expanded={adviceOpen}
-                aria-controls={adviceOpen ? adviceId : undefined}
-                onClick={() => setAdviceOpen(!adviceOpen)}
-              >
-                What to do instead
-              </Button>
-            ) : null}
+            <Button
+              size='small'
+              variant='link'
+              type='button'
+              aria-expanded={adviceOpen}
+              aria-controls={adviceOpen ? adviceId : undefined}
+              onClick={() => setAdviceOpen(!adviceOpen)}
+            >
+              What to do instead
+            </Button>
           </p>
-          {adviceOpen ? <AdviceList id={adviceId} advice={advice} /> : null}
+          {adviceOpen ? <FirstWords id={adviceId} advice={advice} /> : null}
         </div>
         <LoginAlert message={error} layout='banner' />
       </LoginCard>
@@ -250,7 +251,10 @@ const SetUpStep: FC<StepProps<'set-up'>> = ({ view, busy = false, error, testId 
           <>
             <LoginPasskeyButton label='Create a passkey' loading={busy} aria-describedby={passkeyHintId} onClick={onPasskey} />
             <p id={passkeyHintId} className='passflow-login-screen-hint'>
-              Your fingerprint, face or PIN logs you in. An app with its own login page may ask for its own passkey.
+              Your fingerprint, face or PIN logs you in.{' '}
+              {passkeyWorks === 'this-page'
+                ? 'This passkey works on this login page. Another login page of this app may not accept it.'
+                : 'An app with its own login page may ask for its own passkey.'}
             </p>
           </>
         ) : null}

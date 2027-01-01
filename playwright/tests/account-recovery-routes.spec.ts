@@ -24,6 +24,17 @@ const watch = async (page: Page) => {
     sent.push(route.request().postDataJSON());
     return route.fulfill({ headers: corsHeaders, json: { next: 'admin' } });
   });
+  await page.addInitScript(() => {
+    const addresses: string[] = [];
+    Object.assign(window, { addresses });
+    for (const name of ['pushState', 'replaceState'] as const) {
+      const move = history[name];
+      history[name] = function (this: History, ...args) {
+        move.apply(this, args);
+        addresses.push(window.location.search);
+      };
+    }
+  });
   const logged: string[] = [];
   page.on('console', (message) => logged.push(message.text()));
   return { sent, logged };
@@ -41,6 +52,10 @@ const expectTokenTaken = async (page: Page, { sent, logged }: Awaited<ReturnType
   await expect(tokenStep(page)).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveValue(token);
   await expect(page).not.toHaveURL(/recovery_token|user_id/);
+  // Every query the page ever had, not only the last one.
+  const queries = await page.evaluate(() => (window as unknown as { addresses: string[] }).addresses);
+  expect(queries.length).toBeGreaterThan(0);
+  expect(queries.filter((query) => /recovery_token|user_id/.test(query))).toEqual([]);
   await waitForRequestsSoFar(page, api);
   expect(sent).toEqual([]);
   expect(logged.filter((text) => text.includes(token))).toEqual([]);
@@ -69,6 +84,42 @@ test('the page opens for a signed-in person', async ({ page }) => {
   await page.goto('/recovery');
   await expect(firstStep(page)).toBeVisible();
   await expect(page).toHaveURL(`${appOrigin}/recovery`);
+});
+
+test('after a recovery "Log in" shows the login form, also with an older session still stored', async ({ page }) => {
+  await install(page, { recovery });
+  await signedIn(page);
+  const answers: Record<string, unknown> = {
+    '/auth/recovery/verify': { next: 'set_up', expires_in: 600, set_up: ['password'], recovery_session: 'session' },
+    '/auth/recovery/password': { status: 'recovered', set_up: 'password', removed: [] },
+  };
+  await page.route(
+    (url) => url.pathname in answers,
+    (route) =>
+      route.request().method() === 'OPTIONS'
+        ? route.fulfill({ status: 204, headers: corsHeaders })
+        : route.fulfill({ headers: corsHeaders, json: answers[new URL(route.request().url()).pathname] }),
+  );
+  await page.goto(`/recovery#${link}`);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Set a password' }).click();
+  await page.getByLabel('New password', { exact: true }).fill('N3w-Str0ng!Password');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(signInForm(page)).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === '/signin');
+});
+
+test('after a password reset too', async ({ page }) => {
+  await install(page);
+  await signedIn(page);
+  await page.route('**/auth/password/change', (route) => route.fulfill({ json: { status: 'password_changed' } }));
+  await page.goto('/password/reset?token=reset-token');
+  await page.locator('#password').fill('N3w-Str0ng!Password');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(signInForm(page)).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === '/signin');
 });
 
 test.describe("the administrator's link leaves the address and waits for Continue", () => {
