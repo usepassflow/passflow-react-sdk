@@ -159,6 +159,8 @@ const signedIn = {
     'remove a passkey': [click('Actions for Laptop'), click(/^Remove/)],
     'rename a security key': [click('Actions for Stick'), click(/^Rename/), click('Save')],
     'remove a security key': [click('Actions for Stick'), click(/^Remove/)],
+    'open the recovery codes': [click('Get recovery codes')],
+    'get recovery codes': [click('Get recovery codes'), click('Show my codes')],
   }),
   PushEnrolment: component(
     <pkg.PushEnrolment serviceWorkerUrl='/worker.js' />,
@@ -409,6 +411,7 @@ const otherKinds = {
     'FieldText',
     'Icon',
     'KeyList',
+    'KeyListAction',
     'KeyListStack',
     'Link',
     'LoginAccountHint',
@@ -505,9 +508,9 @@ const answers: Record<string, Reply> = {
   '/user/passkey': { data: [key('laptop', 'Laptop')] },
   '/user/webauthn': { data: [key('stick', 'Stick')] },
   '/user/sessions': { data: { sessions: [{ id: 'session-z', current: false }] } },
-  '/user/2fa/status': { data: { enabled: false } },
+  '/user/2fa/status': { data: { enabled: false, recovery_codes_remaining: 0 } },
   '/user/2fa/setup/begin': { data: { secret: 'JBSWY3DP', qr_code: '', otpauth_url: 'otpauth://totp/x?secret=JBSWY3DP' } },
-  '/v2/user/2fa/setup/start': { data: { setup_id: 'setup', code_sent_to: 'r***' } },
+  '/v2/user/2fa/setup/start': { data: { setup_id: 'setup', code_sent_to: 'r***', recovery_codes: ['A1B2C3D4'] } },
   '/v2/user/2fa/trusted-devices': { data: { devices: [device] } },
   '/v2/user/2fa/preferred-method': { data: { preferred_method: 'totp' } },
   '/v2/user/2fa/methods': {
@@ -529,7 +532,7 @@ const settle = () =>
 async function openTab(row: SignedIn) {
   const net = page({
     path: `/web/account?invite_token=${invitation}`,
-    settings: { push: { webpush_vapid_public_key: 'AQID' } },
+    settings: { push: { webpush_vapid_public_key: 'AQID' }, recovery: { methods: ['recovery_code'] } },
     provider: { deviceKey: row.deviceKey ?? false, upgrade: { renderDialog: recordDialog } },
   });
   const refresh_challenge = 'A'.repeat(43);
