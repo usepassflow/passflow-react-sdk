@@ -252,18 +252,25 @@ test.describe('LoginButton in a cookie app whose sign-out or sign-in is refused'
   };
 
   const serverText = 'Do not expose server diagnostics';
-  const refusals: [string, (route: Route) => Promise<void>, string][] = [
-    ['a 500', (route) => route.fulfill({ status: 500, json: errorBody('error.internal', serverText, 500, '/auth/logout') }), failed],
-    ['no network', (route) => route.abort(), failed],
+  // The number: logout requests before the second click. Core sends one that got no answer once more, in the background.
+  const refusals: [string, (route: Route) => Promise<void>, string, number][] = [
+    [
+      'a 500',
+      (route) => route.fulfill({ status: 500, json: errorBody('error.internal', serverText, 500, '/auth/logout') }),
+      failed,
+      1,
+    ],
+    ['no network', (route) => route.abort(), failed, 2],
     [
       'an origin that is not allowed',
       (route) =>
         route.fulfill({ status: 403, json: errorBody('error.api.origin.not.allowed', serverText, 403, '/auth/logout') }),
       'This service is not set up correctly. Contact its administrator.',
+      1,
     ],
   ];
 
-  for (const [name, refuse, text] of refusals) {
+  for (const [name, refuse, text, sentBefore] of refusals) {
     test(`${name}: shows the error and keeps the user signed in, and the next click clears it`, async ({ page }) => {
       let release: () => void = () => undefined;
       const held = new Promise<void>((resolve) => {
@@ -273,6 +280,7 @@ test.describe('LoginButton in a cookie app whose sign-out or sign-in is refused'
       await page.route('**/auth/logout', async (route) => {
         requests += 1;
         if (requests === 1) return refuse(route);
+        if (requests <= sentBefore) return route.abort();
         await held;
         return route.fulfill({ status: 204 });
       });
@@ -285,6 +293,7 @@ test.describe('LoginButton in a cookie app whose sign-out or sign-in is refused'
       await expect(page.getByRole('alert')).toHaveText(text);
       await expect(button).toBeEnabled();
       await expect(page.getByText(serverText)).toHaveCount(0);
+      await expect.poll(() => requests).toBe(sentBefore);
 
       await button.click();
       await expect(button).toBeDisabled();
@@ -292,7 +301,7 @@ test.describe('LoginButton in a cookie app whose sign-out or sign-in is refused'
 
       release();
       await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
-      expect(requests).toBe(2);
+      expect(requests).toBe(sentBefore + 1);
     });
   }
 

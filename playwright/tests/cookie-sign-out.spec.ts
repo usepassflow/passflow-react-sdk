@@ -87,18 +87,21 @@ function checkForm(request: Request, index: number) {
   expect(fields.getAll('csrf_token')).toEqual([`one-use-${index}`]);
 }
 
-async function checkLogout(calls: Request[], redirect?: string) {
-  expect(calls).toHaveLength(1);
-  const request = calls[0]!;
-  expect(request.method()).toBe('POST');
-  await expectSession(request);
-  const body = request.postData() ? request.postDataJSON() : {};
-  if (redirect) expect(body).toMatchObject({ post_logout_redirect_uri: redirect });
-  else expect(body).not.toHaveProperty('post_logout_redirect_uri');
+async function checkLogout(calls: Request[], count = 1, redirect?: string) {
+  await expect.poll(() => calls.length).toBe(count);
+  for (const request of calls) {
+    expect(request.method()).toBe('POST');
+    await expectSession(request);
+    const body = request.postData() ? request.postDataJSON() : {};
+    if (redirect) expect(body).toMatchObject({ post_logout_redirect_uri: redirect });
+    else expect(body).not.toHaveProperty('post_logout_redirect_uri');
+  }
 }
 
 for (const failure of ['500', 'offline', 'unlisted origin'] as const) {
   const copy = failure === 'unlisted origin' ? setupText : generic;
+  // Core sends a logout that got no answer once more, in the background.
+  const sentByClick = failure === 'offline' ? 2 : 1;
   for (const view of ['button', 'child'] as const) {
     test(`LoginButton ${view} keeps the account after ${failure} and clears the error on the next click`, async ({ page }) => {
       const { calls } = await server(page, { failure });
@@ -116,7 +119,7 @@ for (const failure of ['500', 'offline', 'unlisted origin'] as const) {
       await expect(active(page)).toBeVisible();
       await expect(page.getByText(/^Events: .*signout:/)).toHaveCount(0);
       await expect(account(page)).toBeEnabled();
-      await checkLogout(calls);
+      await checkLogout(calls, sentByClick);
 
       const release = await hold(page, logout);
       try {
@@ -130,7 +133,7 @@ for (const failure of ['500', 'offline', 'unlisted origin'] as const) {
       }
       await expect(button(page, 'Sign in')).toBeEnabled();
       await expect(page.getByText('No active session')).toBeVisible();
-      expect(calls).toHaveLength(2);
+      expect(calls).toHaveLength(sentByClick + 1);
     });
   }
 
@@ -148,7 +151,7 @@ for (const failure of ['500', 'offline', 'unlisted origin'] as const) {
     await expect(confirm(page)).toBeEnabled();
     await waitForRequestsSoFar(page);
     await expect(page).toHaveURL(before);
-    await checkLogout(api.calls);
+    await checkLogout(api.calls, sentByClick);
     expect(api.forms).toHaveLength(0);
     expect(api.order).not.toContain('/user/logout');
   });
@@ -196,7 +199,7 @@ for (const withSaml of [true, false]) {
       release();
     }
     await expect(page).toHaveURL(withSaml ? saml : destination);
-    await checkLogout(log.calls, withSaml ? returnTo : undefined);
+    await checkLogout(log.calls, 1, withSaml ? returnTo : undefined);
     expect(log.order.filter((path) => path !== info)).toEqual([logout, end]);
     checkForm(log.forms[0]!, log.reads.length - 1);
   });

@@ -88,6 +88,9 @@ export const emailSharedUnverifiedErrorId = 'error.api.login.email_shared_unveri
 export const emailSharedUnverifiedResetMessage =
   'More than one account uses this email address. Choose Forgot password to confirm it is yours.';
 
+/** A signed-in person with an unverified email accepts an invitation. */
+export const inviteEmailUnverifiedErrorId = 'error.api.invite.email.unverified';
+
 /** The server refused a request over its limit, before it read it. */
 const rateLimitedErrorId = 'error.api.rate_limited';
 const rateLimitedMessage = 'Too many requests. Try again later.';
@@ -215,6 +218,10 @@ const INVITATION_COPY: ReadonlyMap<unknown, string> = new Map([
     'error.api.invite.email.mismatch',
     'This invitation is for another email address. Open your invitation link again and use that address.',
   ],
+  [
+    inviteEmailUnverifiedErrorId,
+    "Your email address isn't verified yet. To accept this invitation, switch accounts and log in again.",
+  ],
   ['error.api.invite.archived', invitationLinkErrorMessage],
   ['error.api.invite.expired', 'This invitation has expired. Ask for a new one.'],
   ['error.invalid.invite.token.bad.invitee', invitationLinkErrorMessage],
@@ -224,7 +231,7 @@ const INVITATION_COPY: ReadonlyMap<unknown, string> = new Map([
 /** The server sends these for any token: they mean the invitation only when the sign-in started from one. */
 const TOKEN_ERROR_IDS: ReadonlySet<unknown> = new Set(['error.api.token.parse.error', 'error.token.invalid.error']);
 
-const isBrokenInvitation = (id: unknown, isInvited: boolean): boolean => isInvited && TOKEN_ERROR_IDS.has(id);
+export const isBrokenInvitation = (id: unknown, isInvited: boolean): boolean => isInvited && TOKEN_ERROR_IDS.has(id);
 
 /** No sign-in can be finished on this page: the app is turned off, or the request belongs to another app. */
 const FINISH_ELSEWHERE_IDS: ReadonlySet<unknown> = new Set(['error.app.inactive', 'error.app.parent.mismatch']);
