@@ -1,6 +1,7 @@
 import type { Passflow, PassflowUserPasskey } from '@passflow/core';
 import { useState } from 'react';
 import { setupErrorMessageFrom } from '@/utils/auth-error';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
@@ -119,7 +120,7 @@ export const useUserWebAuthnKeys = (kind: WebAuthnKeyKind, onFirstAdded?: () => 
       await call();
       setList(await calls.list());
     } catch (e) {
-      fail(action, e);
+      if (!isUpgradeFailure(e)) fail(action, e);
     } finally {
       setIsBusy(false);
     }

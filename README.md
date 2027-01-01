@@ -1169,7 +1169,7 @@ When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired
 
 ### Step-up
 
-The step-up dialog is always on for Passflow's own API. It needs no prop, and no prop turns it off. When the Passflow server answers a call with a step-up challenge (a 401 or 403 that asks for a stronger or more recent sign-in), `PassflowProvider` opens the dialog, and the call is sent once more after the user verifies. When no challenge arrives, nothing happens. A call the user does not confirm rejects with one of core's `Upgrade…Error` classes, for example `UpgradeCancelledError`.
+The step-up dialog is always on for Passflow's own API. It needs no prop, and no prop turns it off. When the Passflow server answers a call with a step-up challenge (a 401 or 403 that asks for a stronger or more recent sign-in), `PassflowProvider` opens the dialog, and the call is sent once more after the user verifies. When no challenge arrives, nothing happens. A call the user does not confirm rejects with one of core's `Upgrade…Error` classes, for example `UpgradeCancelledError`. The SDK's own forms and hooks show no error for an action that ends this way: the dialog said why.
 
 `upgrade={true}` and `upgrade={false}` are deprecated and ignored. An `upgrade` options object still configures the dialog.
 

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import {
   USER_RECOVERY_STEP_UP_REQUIRED_ERROR_ID,
   type UserRecoveryBypassCode,
@@ -106,6 +107,7 @@ export const useUserRecovery = ({ userId, client, appId, onStepUpRequired }: Use
         return;
       } catch (error) {
         if (shown.current !== user) return;
+        if (isUpgradeFailure(error)) return show({ kind: 'confirm', action });
         if (!isStepUpRequired(error)) {
           show({ kind: 'failed', action, error });
           return;

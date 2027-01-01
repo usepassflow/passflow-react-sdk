@@ -1,6 +1,7 @@
 import type { PassflowUserSession } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import { setupErrorMessageFrom } from '@/utils/auth-error';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
@@ -70,7 +71,7 @@ export const useSessions: UseSessionsProps = () => {
         setData((sessions) => sessions.filter((session) => session.id !== sessionId));
         return true;
       } catch (e) {
-        fail(e);
+        if (!isUpgradeFailure(e)) fail(e);
         return false;
       } finally {
         setIsLoading(false);
@@ -86,7 +87,7 @@ export const useSessions: UseSessionsProps = () => {
       setData((sessions) => sessions.filter((session) => session.current));
       return revoked;
     } catch (e) {
-      fail(e);
+      if (!isUpgradeFailure(e)) fail(e);
       return null;
     } finally {
       setIsLoading(false);

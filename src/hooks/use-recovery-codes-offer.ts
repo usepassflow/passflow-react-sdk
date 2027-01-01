@@ -1,6 +1,6 @@
-import { UpgradeCancelledError } from '@passflow/core';
 import { useRef, useState } from 'react';
 import { serverMessageFor } from '@/utils/auth-error';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { useAppSettings } from './use-app-settings';
 import { usePassflow } from './use-passflow';
 
@@ -38,8 +38,7 @@ export const useRecoveryCodesOffer = () => {
       setCodes(recovery_codes);
       setPhase('codes');
     } catch (e) {
-      // A login prompt the person closed is no failure.
-      if (e instanceof UpgradeCancelledError) return;
+      if (isUpgradeFailure(e)) return;
       setError(serverMessageFor(e) ?? "We couldn't make your recovery codes. Try again later.");
     } finally {
       inFlight.current = false;

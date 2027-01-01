@@ -1,6 +1,7 @@
 import type { TwoFactorRegenerateResponse } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import { setupErrorMessageFrom } from '@/utils/auth-error';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { usePassflow } from './use-passflow';
 
 export type UseTwoFactorManageProps = () => {
@@ -32,6 +33,7 @@ export const useTwoFactorManage: UseTwoFactorManageProps = () => {
         await passflow.disableTwoFactor(code);
         return true;
       } catch (e) {
+        if (isUpgradeFailure(e)) return false;
         setIsError(true);
         setError(setupErrorMessageFrom(e) ?? (e as Error).message);
         return false;
@@ -52,6 +54,7 @@ export const useTwoFactorManage: UseTwoFactorManageProps = () => {
         setRecoveryCodes(response.recovery_codes);
         return response;
       } catch (e) {
+        if (isUpgradeFailure(e)) return null;
         setIsError(true);
         setError(setupErrorMessageFrom(e) ?? (e as Error).message);
         return null;

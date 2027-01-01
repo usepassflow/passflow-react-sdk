@@ -10,6 +10,7 @@ import {
   serverErrorStatusFrom,
 } from '@/utils/auth-error';
 import { lacksSession } from '@/utils/lacks-session';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { membershipChanged } from './use-membership';
 import { usePassflow } from './use-passflow';
 
@@ -55,6 +56,7 @@ export const useJoinInvite: UseJoinInviteProps = () => {
         membershipChanged(passflow);
         return answer;
       } catch (error) {
+        if (isUpgradeFailure(error)) return null;
         console.error('[passflow] accepting invitation failed', error);
         setIsError(true);
         setErrorMessage((passflow.hostedSession && refusalFrom(error)) || invitationJoinErrorFrom(error));

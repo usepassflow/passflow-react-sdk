@@ -2,6 +2,7 @@ import type { TwoFactorTrustedDevice } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import { turnOffDevicePush } from '@/push/api-enrolment';
 import { serverErrorStatusFrom, setupErrorMessageFrom } from '@/utils/auth-error';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
@@ -93,7 +94,7 @@ export const useTrustedDevices: UseTrustedDevicesProps = () => {
         setData((devices) => devices.filter((device) => device.id !== deviceId));
         return true;
       } catch (e) {
-        setRevokeError(e);
+        if (!isUpgradeFailure(e)) setRevokeError(e);
         return false;
       }
     },
@@ -126,7 +127,7 @@ export const useTrustedDevices: UseTrustedDevicesProps = () => {
         await passflow.revokeTrustedDevice(device.id);
       } catch (e) {
         if (serverErrorStatusFrom(e) !== 404) {
-          setRevokeError(e);
+          if (!isUpgradeFailure(e)) setRevokeError(e);
           failed = true;
           break;
         }
@@ -153,7 +154,7 @@ export const useTrustedDevices: UseTrustedDevicesProps = () => {
         );
         return true;
       } catch (e) {
-        setRevokeError(e);
+        if (!isUpgradeFailure(e)) setRevokeError(e);
         return false;
       } finally {
         setTurningOffPushId(null);

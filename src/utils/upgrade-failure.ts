@@ -12,7 +12,10 @@ import {
 export const sessionChangeOf = (error: unknown): UpgradeSessionChangedError | undefined =>
   [error, (error as { cause?: unknown } | null)?.cause].find((e) => e instanceof UpgradeSessionChangedError);
 
-/** A step-up that core ran for a call and that ended without the call's answer: closed by the user, or failed. */
+/**
+ * A step-up that core ran for a call and that ended without the call's answer: closed by the user, or failed. Its dialog
+ * said all there is to say, so the form behind it shows no error.
+ */
 export const isUpgradeFailure = (error: unknown): boolean =>
   error instanceof UpgradeCancelledError ||
   error instanceof UpgradeInsufficientError ||

@@ -34,6 +34,7 @@ Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server tha
 
 - **A reset whose login a sign-in hook refuses says "Your password is changed"** and that the person can't log in right now, with **Log in**. Before, the form stayed open with a used link. `useResetPassword` returns `isSignInRefused`.
 - **Enter sends the forgotten-password form**, as on the login form.
+- **When a step-up ends without a verification, the form behind its dialog shows no error** and can be used again. Before, it said "Upgrade authentication was cancelled" or, for example, "Could not add the key." The same holds for the SDK's hooks.
 - **The reset page and the login-code page log less when a link is invalid.**
 - **A recovery code can be typed or pasted with dashes or spaces at every field that asks for one.** The step-up dialog cut a long one. New codes show, copy and download in groups of four, such as `ABCD-EFGH-JKMN-PQRS`.
 - **After a new password that was saved, a refusal for too many requests no longer speaks of a verification code** when none was being sent.

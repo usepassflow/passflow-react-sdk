@@ -1,6 +1,7 @@
 import type { TwoFactorMethod } from '@passflow/core';
 import { useCallback, useMemo, useState } from 'react';
 import { setupErrorMessageFrom } from '@/utils/auth-error';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 import { useTwoFactorMethods } from './use-two-factor-methods';
@@ -71,7 +72,7 @@ export const useTwoFactorPreferredMethod: UseTwoFactorPreferredMethodProps = () 
       setPreferredState(await write());
       return true;
     } catch (e) {
-      setSaveError(e);
+      if (!isUpgradeFailure(e)) setSaveError(e);
       return false;
     } finally {
       setIsSaving(false);

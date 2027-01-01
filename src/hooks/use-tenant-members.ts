@@ -8,6 +8,7 @@ import {
 import { useCallback, useRef, useState } from 'react';
 import { serverErrorIdFrom } from '@/utils/auth-error';
 import { roleNamesOf, rootGroupIdOf, rootMembersOf } from '@/utils/tenant-members';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 import { usePassflow } from './use-passflow';
 
@@ -173,7 +174,8 @@ export const useTenantMembers = (tenantId: string): UseTenantMembersResult => {
       if (visit.current !== current) return;
       await read({ kind: 'ready', done: isBankLockHeld(answer) ? { kind: 'held' } : done(answer) });
     } catch (error) {
-      if (visit.current === current) await read({ kind: 'ready', failure: failureFrom(error) });
+      const failure = isUpgradeFailure(error) ? undefined : failureFrom(error);
+      if (visit.current === current) await read({ kind: 'ready', failure });
     }
   };
 
