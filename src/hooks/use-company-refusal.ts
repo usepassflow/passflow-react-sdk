@@ -5,6 +5,7 @@ import { PassflowContext, useSearchSource } from '@/context';
 import type { AuthUiError } from '@/types';
 import { authRedirectErrorFrom, getUrlErrors, withoutRedirectErrors } from '@/utils';
 import { cleanPageAddress } from '@/utils/flow-exit';
+import { readParentChallengeIdFromURL } from '@/utils/url-params';
 
 /**
  * The error of a sign-in the server refused because the address needs its company login, when this page was opened with
@@ -26,7 +27,7 @@ export const useCompanyRefusal = (): AuthUiError | null => {
     // session of another account would end the visit.
     const params = new URLSearchParams(withoutRedirectErrors(searchSource.read()));
     params.delete('iss');
-    if (hosted?.pageSession) params.set('prompt', 'login');
+    if (hosted?.pageSession || readParentChallengeIdFromURL()) params.set('prompt', 'login');
     searchSource.write(withQuestionMark(params.toString()), { replace: true });
     // A flow with a hash or memory history leaves the error in the page's address. The flow writes in a microtask too.
     queueMicrotask(() => {

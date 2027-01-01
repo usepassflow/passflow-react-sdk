@@ -158,7 +158,7 @@ test('an opened approval link of a request that is over still asks for the appro
   await expect(button(page, 'Sign in')).toBeEnabled();
   await waitForRequestsSoFar(page);
   await expect(screen(page)).toHaveCount(0);
-  expect(server.exchanges).toBe(1);
+  expect(server.exchanges).toBe(0);
   expect(landings).toEqual([]);
 });
 

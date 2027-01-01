@@ -1,6 +1,7 @@
 import { isValidJWTFormat, type Passflow, parseToken } from '@passflow/core';
 import type { NavigateFunction } from '@/context';
 import { undefinedOnCatch } from './undefined-on-catch';
+import { isEmailedLink, readParentChallengeIdFromURL } from './url-params';
 
 const without = (search: string, names: string[]): string => {
   const params = new URLSearchParams(search);
@@ -47,7 +48,10 @@ export const routeToSecondFactor = (
   search = '',
 ): boolean => {
   if (!passflow.isTwoFactorVerificationRequired()) return false;
-  navigate({ to: twoFactorVerifyPath, search: signInSearch(search) || undefined });
+  const kept = new URLSearchParams(signInSearch(search));
+  // The link is gone from the address then: after a reload a live session of another person must not finish its request.
+  if (isEmailedLink(search) && readParentChallengeIdFromURL()) kept.set('prompt', 'login');
+  navigate({ to: twoFactorVerifyPath, search: kept.toString() || undefined });
   return true;
 };
 

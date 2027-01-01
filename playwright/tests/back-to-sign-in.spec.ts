@@ -151,7 +151,7 @@ for (const withParent of [false, true]) {
     await page.goto(address('/invitation', { ...keep, ...identity, ...attempt, ...bad, ...errors }));
     await expect(back(page)).toBeVisible();
     await back(page).click();
-    if (withParent) await expectSignIn(page, mount, { ...keep, ...identity }, { ...bad, ...errors, ...attempt });
+    if (withParent) await expectSignIn(page, mount, { ...keep, ...identity, prompt: 'login' }, { ...bad, ...errors, ...attempt });
     else await expectSignIn(page, mount, { ...keep, prompt: 'login' }, { ...bad, ...errors, ...attempt, ...identity });
     traffic.noSubmissions();
   });

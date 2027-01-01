@@ -133,7 +133,7 @@ describe('session exchange under an OIDC parent', () => {
       const view = renderLanding({ observed: makeObserved() }, strict);
       await releaseSettings();
       await view.findByText('To use this email address, log in through your company.');
-      await waitFor(() => expect(window.location.search).toBe(`?appid=${appId}&parent_challenge_id=parent-1`));
+      await waitFor(() => expect(window.location.search).toBe(`?appid=${appId}&parent_challenge_id=parent-1&prompt=login`));
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(exchanges()).toEqual([]);

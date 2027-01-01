@@ -288,6 +288,55 @@ describe('an emailed login link, opened where another person is signed in', () =
   });
 });
 
+describe('an emailed login link whose account has a second factor', () => {
+  const own = 'https://rp.example.com/cb?code=own';
+  const toSecondFactor = async (parent = '&parent_challenge_id=parent-1') => {
+    await open(`/signin?app_id=${appId}&challenge_id=link-1&otp=123456${parent}`, {
+      screens: allInApp,
+      before: (network) => {
+        anotherPerson(network);
+        const owed = { requires_2fa: true, tfa_token: jwt({ type: 'tfa' }), challenge_id: 'factor-1', totp_digits: 6 };
+        network.endpoints.set('/auth/passwordless/complete', { data: owed });
+        network.endpoints.set('/auth/2fa/enrollment', { data: { enrollment: 'verify', totp_digits: 6 } });
+        network.endpoints.set('/v2/auth/2fa/challenge', {
+          data: { challenge_id: 'factor-2', method: 'totp', suggested_method: 'totp', alternative_methods: [], totp_digits: 6 },
+        });
+        network.endpoints.set('/auth/2fa/verify', { data: { redirect_url: own } });
+      },
+    });
+    await waitFor(() => expect(window.location.pathname).toBe('/two-factor-verify'));
+  };
+
+  it.each([false, true])('ends the login with that factor, also after a reload (%s)', async (reloads) => {
+    await toSecondFactor();
+    if (reloads) await page.reload();
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Verification code' }), '123456');
+    await waitFor(() => expect(page.network.forwards).toEqual([own]));
+    expect(exchanges()).toEqual([]);
+  });
+
+  it('with no request has nothing added to its address', async () => {
+    await toSecondFactor('');
+    expect(window.location.search).toBe(`?app_id=${appId}`);
+  });
+});
+
+it.each(['/recovery', '/password/reset'])('%s with settings that cannot be read: its way out opens the form', async (path) => {
+  await open(path + request, {
+    status: 500,
+    props: () => ({ signInRequired: false }),
+    children: ({ PassflowFlow }) => <PassflowFlow />,
+    before: anotherPerson,
+  });
+  await press('Go back');
+  const [left] = await sentTo();
+  expect(left).toEqual({ page: `${origin}/signin`, query: { ...openQuery, prompt: 'login' } });
+  await page.reload(page.network.forwards[0]);
+  await wait();
+  expect(exchanges()).toEqual([]);
+  expect(page.network.forwards).toEqual([]);
+});
+
 describe('the way out of a page in the app, with the login form on the hosted page', () => {
   const inApp = { screens: without('sign_in'), props: () => ({ screens: {} }), before: anotherPerson };
   const loadHostedPage = (search: string, path = '/web/signin') =>

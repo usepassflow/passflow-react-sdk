@@ -54,6 +54,14 @@ describe('the sign-in address of the flow', () => {
     expect(searchFor('?error=e&message=m&code=c&otp=1&token=t&state=s&email=a', true)).toEqual({ state: 's', prompt: 'login' });
   });
 
+  it.each([
+    ['an open request', '?parent_challenge_id=parent-1', { state: 's', prompt: 'login' }],
+    ['no request', '', { state: 's' }],
+  ])('with %s', (_name, page, expected) => {
+    at(`/recovery${page}`);
+    expect(searchFor('?error=e&state=s')).toEqual(expected);
+  });
+
   it('keeps an invitation only when it can be read', () => {
     const invitation = token({ type: 'invite' });
     expect(searchFor(`?invite_token=${invitation}`)).toEqual({ invite_token: invitation });

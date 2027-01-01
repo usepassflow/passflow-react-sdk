@@ -822,8 +822,9 @@ const EXCHANGE_ANSWER_LIMIT_MS = 10_000;
  *       named only `max_age`, the form renders so the user can sign in again.
  *   - Any other status, a network error, or no answer in time → the form.
  *
- * On a page opened with the error of an address that needs its company login there is no exchange: the form shows. With
- * `prompt=login` in the address neither, but a request that is over still says so.
+ * There is no exchange on the account recovery and the password reset, nor at the form after them in the same page load,
+ * nor on a page opened with the error of an address that needs its company login. With `prompt=login` in the address or
+ * an emailed link neither, but a request that is over still says so.
  *
  * An error for the relying party needs the parent's `redirect_uri`; without
  * it the form renders instead.

@@ -29,6 +29,10 @@ describe('readRecoveryLink', () => {
     expect(readRecoveryLink('', '#/recovery?app_id=a&recovery_token=t&user_id=u1')).toEqual({ token: 't', userId: 'u1' });
   });
 
+  it('reads the query of a hash route with no slash', () => {
+    expect(readRecoveryLink('', '#recovery?recovery_token=t&user_id=u1')).toEqual({ token: 't', userId: 'u1' });
+  });
+
   it('leaves the user id out when the link has none', () => {
     expect(readRecoveryLink('', '#recovery_token=t')).toEqual({ token: 't' });
     expect(readRecoveryLink('', '#recovery_token=t&user_id=')).toEqual({ token: 't' });
@@ -69,12 +73,13 @@ describe('pageWithoutRecoveryLink', () => {
     ['a plain fragment', '/a?x=1#recovery_token=t&user_id=u1', '/a?x=1'],
     ['a hash route, which stays', '/a?x=1#/recovery?recovery_token=t&user_id=u1&y=a%20b', '/a?x=1#/recovery?y=a%20b'],
     ['a hash route with nothing else', '/#/recovery?recovery_token=t', '/#/recovery'],
+    ['a hash route with no slash', '/a#recovery?recovery_token=t&user_id=u1&y=1', '/a#recovery?y=1'],
     ['every place at once', '/a?recovery_token=t#recovery_token=t', '/a'],
   ])('takes the link out of %s', (_place, page, rest) => {
     expect(pageWithoutRecoveryLink(page)).toBe(rest);
   });
 
-  it.each(['/a?x=1&user_id=u1#top', '/#/team?user_id=u1', '/'])('leaves %s as it is', (page) => {
+  it.each(['/a?x=1&user_id=u1#top', '/#/team?user_id=u1', '/#team?user_id=u1', '/'])('leaves %s as it is', (page) => {
     expect(pageWithoutRecoveryLink(page)).toBe(page);
   });
 });
