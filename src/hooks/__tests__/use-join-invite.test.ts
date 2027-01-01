@@ -61,7 +61,7 @@ describe('useJoinInvite', () => {
     consoleError.mockRestore();
   });
 
-  it('with a hosted session, shows the SDK text for an unverified email or an unreadable invitation, else the server message', async () => {
+  it('with a hosted session, shows the SDK text for an unverified email or an unreadable invitation, else the server message of a 400 or 403', async () => {
     vi.mocked(usePassflow).mockReturnValue({ ...mockPassflow, hostedSession: {} } as unknown as ReturnType<typeof usePassflow>);
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { result } = renderHook(() => useJoinInvite());
@@ -77,6 +77,7 @@ describe('useJoinInvite', () => {
       ['error.invite.email.domain_not_allowed', 403, domainMessage, domainMessage],
       ['error.api.token.parse.error', 400, 'Invalid token', 'This invitation link is invalid or has expired.'],
       ['error.token.invalid.error', 400, 'Invalid token', 'This invitation link is invalid or has expired.'],
+      ['error.token.invalid.error', 401, 'Invalid token', "We couldn't accept this invitation. Try again."],
     ] as const) {
       mockPassflow.joinInvitation.mockRejectedValue(new PassflowError({ id, message, status, location: '', time: '' }));
       await act(async () => {
