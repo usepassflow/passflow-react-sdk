@@ -61,21 +61,24 @@ describe('useJoinInvite', () => {
     consoleError.mockRestore();
   });
 
-  it('shows the SDK text for an unverified email with a hosted session, and the server message for any other refusal', async () => {
+  it('with a hosted session, shows the SDK text for an unverified email or an unreadable invitation, else the server message', async () => {
     vi.mocked(usePassflow).mockReturnValue({ ...mockPassflow, hostedSession: {} } as unknown as ReturnType<typeof usePassflow>);
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { result } = renderHook(() => useJoinInvite());
     const domainMessage = 'Votre adresse ne peut pas rejoindre ce domaine.';
 
-    for (const [id, message, shown] of [
+    for (const [id, status, message, shown] of [
       [
         'error.api.invite.email.unverified',
+        403,
         'Server text',
         "Your email address isn't verified yet. To accept this invitation, switch accounts and log in again.",
       ],
-      ['error.invite.email.domain_not_allowed', domainMessage, domainMessage],
+      ['error.invite.email.domain_not_allowed', 403, domainMessage, domainMessage],
+      ['error.api.token.parse.error', 400, 'Invalid token', 'This invitation link is invalid or has expired.'],
+      ['error.token.invalid.error', 400, 'Invalid token', 'This invitation link is invalid or has expired.'],
     ] as const) {
-      mockPassflow.joinInvitation.mockRejectedValue(new PassflowError({ id, message, status: 403, location: '', time: '' }));
+      mockPassflow.joinInvitation.mockRejectedValue(new PassflowError({ id, message, status, location: '', time: '' }));
       await act(async () => {
         expect(await result.current.fetch('invite-token')).toBeNull();
       });

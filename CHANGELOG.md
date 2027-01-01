@@ -13,6 +13,7 @@ Needs `@passflow/core` 0.61.2.
 ### Fixed
 
 - **A signed-in person whose email address is not verified sees how to accept an invitation** (`error.api.invite.email.unverified`): "Your email address isn't verified yet. To accept this invitation, switch accounts and log in again." The hosted login page shows this text too, in place of the server's message.
+- **On the hosted login page, an invitation the server cannot read shows "This invitation link is invalid or has expired."** Before, it showed the server's technical message.
 - **`logout()` finishes on the server also in WebKit, the engine of Safari, when the page navigates right after it.** A logout request that gets no answer is sent once more. This comes with core 0.61.1.
 
 ## [0.73.4] - 2027-01-01

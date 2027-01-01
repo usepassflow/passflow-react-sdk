@@ -231,7 +231,7 @@ const INVITATION_COPY: ReadonlyMap<unknown, string> = new Map([
 /** The server sends these for any token: they mean the invitation only when the sign-in started from one. */
 const TOKEN_ERROR_IDS: ReadonlySet<unknown> = new Set(['error.api.token.parse.error', 'error.token.invalid.error']);
 
-const isBrokenInvitation = (id: unknown, isInvited: boolean): boolean => isInvited && TOKEN_ERROR_IDS.has(id);
+export const isBrokenInvitation = (id: unknown, isInvited: boolean): boolean => isInvited && TOKEN_ERROR_IDS.has(id);
 
 /** No sign-in can be finished on this page: the app is turned off, or the request belongs to another app. */
 const FINISH_ELSEWHERE_IDS: ReadonlySet<unknown> = new Set(['error.app.inactive', 'error.app.parent.mismatch']);
