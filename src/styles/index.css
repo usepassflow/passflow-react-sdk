@@ -72,6 +72,7 @@ body {
   --passflow-caption: 12px;
   /* Line height of caption text that wraps: scope descriptions, claim lists. */
   --passflow-caption-line-height: 1.5;
+  --passflow-body-line-height: 1.5;
 
   --passflow-normal: 400;
   --passflow-medium: 500;

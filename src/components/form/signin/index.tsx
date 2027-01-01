@@ -69,6 +69,7 @@ import {
   emailSharedUnverifiedResetMessage,
 } from '@/utils/auth-error';
 import { logoAlt } from '@/utils/logo-alt';
+import { recoveryMethodsOf } from '@/utils/recovery-methods';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import { ssoOf } from '@/utils/sso';
 import { useEmailCodeScreen } from './use-email-code-screen';
@@ -638,7 +639,7 @@ const SignInFormScreen: FC<TSignIn> = ({
           },
         }),
         ...(accountRecoveryPath !== null &&
-          appSettings?.recovery?.methods.length && {
+          recoveryMethodsOf(appSettings).length > 0 && {
             recovery: { to: accountRecoveryPath, search: withoutRedirectErrors(searchSource.read()) },
           }),
         ...(signUpLink && { footer: { prompt: "Don't have an account?", label: 'Sign Up', ...signUpLink } }),

@@ -17,6 +17,7 @@ import type {
 import { providerLabel } from '@/components/ui/providers-box/provider-label';
 import type { AccountRecoveryPhase, UseAccountRecoveryResult } from '@/hooks/use-account-recovery';
 import { type AuthMethods, emailRegex, getAuthMethods, twoFactorResendLabel } from '@/utils';
+import { recoveryMethodsOf } from '@/utils/recovery-methods';
 
 export type AccountRecoveryContext = {
   appSettings: AppSettings;
@@ -88,7 +89,6 @@ const factorLabelOf = ({ method, sent_to }: AccountRecoverySecondFactor): string
   return method === 'email_otp' ? 'Email a code' : 'Recovery code';
 };
 
-const KNOWN_METHODS: string[] = ['email_code', 'recovery_code', 'admin_request'];
 const KNOWN_FACTORS: string[] = ['totp', 'sms_otp', 'email_otp', 'recovery_code'];
 
 /** The phase without the factors a newer server may add. With none left, only an administrator can help. */
@@ -109,7 +109,7 @@ export const getAccountRecoveryScreen = (
   const isChecking = recovery.busy === 'check';
   const isSending = recovery.busy === 'send';
   const methods = getAuthMethods(appSettings.auth_strategies);
-  const offered = (appSettings.recovery?.methods ?? []).filter((method) => KNOWN_METHODS.includes(method));
+  const offered = recoveryMethodsOf(appSettings);
   const backToLogin = { label: 'Back to login', onClick: onLeave };
   const logIn = { label: 'Log in', onClick: onLeave };
   const startAgain = { label: 'Start again', onClick: recovery.startAgain };

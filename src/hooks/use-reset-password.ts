@@ -16,7 +16,7 @@ import { usePassflow } from './use-passflow';
 export type UseResetPasswordProps = () => {
   /**
    * Saves the new password. Pass the reset link's `token` when you have it: without it core looks for `?token=` in
-   * the address bar, which a hash or memory router does not keep. Resolves `true` for a session, `false` on an error
+   * the address bar, which a hash or memory router does not keep. Resolves `true` for a session, `false` on an error,
    * when the server asks for an emailed code first (`emailCode` then holds the step), or when it only changed the
    * password (`isPasswordChanged`).
    */

@@ -8,6 +8,7 @@ describe('isPasskeyForHostedFormOnly', () => {
     ['not on the hosted page, or an older server', undefined, 'id.example.com', false],
     ['an app that logs in on the hosted page', app(undefined, 'https://app.example.com'), 'id.example.com', false],
     ['the same host', app('/signin', 'https://id.example.com'), 'id.example.com', false],
+    ['the same host in capitals', app('/signin', 'https://id.example.com'), 'ID.Example.com', false],
     ['a shared parent domain', app('/signin', 'https://app.example.com'), 'example.com', false],
     ['a form at a hash route of the same host', app('/#/signin', 'https://example.com'), 'example.com', false],
     ['a sibling host', app('/signin', 'https://app.example.com'), 'id.example.com', true],

@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { appId, writeOidcSlot } from './support/federated-harness';
+import { appId, type Network, writeOidcSlot } from './support/federated-harness';
 import {
   address,
   allInApp,
@@ -21,6 +21,8 @@ import {
 } from './support/server-screens';
 
 // A sign-in that has started stays the same one while the user moves between the app and the hosted page.
+
+type Sdk = Parameters<NonNullable<NonNullable<Parameters<typeof openPage>[1]>['children']>>[0];
 
 let page: Page;
 const open = async (path: string, options: Parameters<typeof openPage>[1]) => {
@@ -91,6 +93,53 @@ describe('from the app to the hosted page', () => {
   it("a sign-up that the app's own list sends there keeps the request too", async () => {
     await open(`/signin${request}`, { screens: allInApp, props: () => ({ screens: { signUp: 'redirect' } }) });
     expect(parts(await follow('Sign Up', page.network))).toEqual({ page: `${passflowUrl}/web/signup`, query: openQuery });
+  });
+});
+
+describe('a page for a person who cannot log in, at an address the app chose', () => {
+  const live = ({ endpoints }: Network) => {
+    endpoints.set('/auth/session/exchange', { data: { redirect_url: 'https://rp.example.com/cb?code=c' } });
+    endpoints.set('/oidc/requests/parent-1', { data: {}, status: 404 });
+  };
+  const exchanges = () => page.network.requests.filter(({ path }) => path === '/auth/session/exchange');
+  const none = async () => {
+    await wait();
+    expect(exchanges()).toEqual([]);
+    expect(page.network.forwards).toEqual([]);
+  };
+  const inCode = (sdk: Sdk) => ({
+    screens: {
+      ...sdk.passflowScreens,
+      accountRecovery: { component: sdk.AccountRecovery, route: '/get-back' },
+      resetPassword: { component: sdk.ResetPassword, route: '/new-password' },
+    },
+  });
+
+  it.each([
+    ['at its route', `/get-back${request}`, { screens: allInApp, props: inCode }],
+    [
+      'at /recovery under a path',
+      `/app/recovery${request}`,
+      { screens: { ...allInApp, base_url: `${origin}/app` }, props: () => ({ screens: {} }) },
+    ],
+  ])('the recovery %s starts no exchange, nor does the login form after it', async (_where, path, options) => {
+    await open(path, { ...options, before: live });
+    await screen.findByText('Get back into your account');
+    await none();
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to login' }));
+    await form();
+    await none();
+  });
+
+  it('the password reset at its route starts no exchange', async () => {
+    await open(`/new-password${request}&token=t`, { screens: allInApp, props: inCode, before: live });
+    await screen.findByLabelText('New password');
+    await none();
+  });
+
+  it('the login form still exchanges', async () => {
+    await open(`/signin${request}`, { screens: allInApp, props: inCode, before: live });
+    await waitFor(() => expect(exchanges()).toHaveLength(1));
   });
 });
 
@@ -228,7 +277,6 @@ describe('from one screen of the app to another', () => {
   });
 });
 
-type Sdk = Parameters<NonNullable<NonNullable<Parameters<typeof openPage>[1]>['children']>>[0];
 const HostedPage = ({ sdk }: { sdk: Sdk }) => (
   <>
     <sdk.PassflowFlow pathPrefix='/web' />
@@ -345,14 +393,29 @@ describe('on the hosted page', () => {
       await screen.findByText('Your new login is ready');
     };
     const warning = /This passkey works on this login page/;
+    const formQuery = { ...openQuery, prompt: 'login' };
     const exchanges = () => page.network.requests.filter(({ path }) => path === '/auth/session/exchange');
     /** The hosted page's own login form, with the open request and no login by itself. */
     const expectOwnForm = async () => {
       await form();
       await wait();
-      expect(address()).toBe(`/web/signin${request}`);
+      expect(address()).toBe(`/web/signin${request}&prompt=login`);
       expect(page.network.forwards).toEqual([]);
       expect(exchanges()).toEqual([]);
+    };
+
+    /** The page load the browser was sent to: the form of the app, with the live session of the hosted page still there. */
+    const expectFormOfTheApp = async () => {
+      const { search } = new URL(page.network.forwards[0] ?? '');
+      const inApp = { props: () => ({ url: origin, screens: {} }) };
+      await page.reload(`/app/signin${search}`, inApp);
+      await form();
+      await wait();
+      expect(page.network.forwards).toEqual([]);
+      expect(exchanges()).toEqual([]);
+      // Without prompt=login the same page load ends the request with that session.
+      await page.reload(`/app/signin${request}`, inApp);
+      await waitFor(() => expect(exchanges()).toHaveLength(1));
     };
 
     it('sets up only a password for a login form on another domain, and "Log in" opens that form', async () => {
@@ -361,8 +424,9 @@ describe('on the hosted page', () => {
       expect(screen.queryByRole('button', { name: 'Create a passkey' })).toBeNull();
       await finish('password');
       await press('Log in');
-      expect(await sentTo()).toEqual([{ page: `${app}/signin`, query: openQuery }]);
+      expect(await sentTo()).toEqual([{ page: `${app}/signin`, query: formQuery }]);
       expect(exchanges()).toEqual([]);
+      await expectFormOfTheApp();
     });
 
     it('warns about a passkey where no password can be set, and "Log in" opens the form of this page', async () => {
@@ -378,7 +442,7 @@ describe('on the hosted page', () => {
       await openRecovery(app);
       await setUp('passkey');
       await press('Cancel');
-      expect(await sentTo()).toEqual([{ page: `${app}/signin`, query: openQuery }]);
+      expect(await sentTo()).toEqual([{ page: `${app}/signin`, query: formQuery }]);
     });
 
     it('offers both, with the passkey first, when the form takes the passkey too', async () => {
@@ -388,7 +452,7 @@ describe('on the hosted page', () => {
       expect(screen.queryByText(warning)).toBeNull();
       await finish('passkey');
       await press('Log in');
-      expect(await sentTo()).toEqual([{ page: `${origin}/signin`, query: openQuery }]);
+      expect(await sentTo()).toEqual([{ page: `${origin}/signin`, query: formQuery }]);
     });
   });
 

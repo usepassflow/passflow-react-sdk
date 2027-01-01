@@ -46,11 +46,11 @@ const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve
 
 async function openPage(
   parentAnswer: HttpReply | undefined,
-  { pathname = '/web/signin', magicLink = false, passkey = false, challenge = '' } = {},
+  { pathname = '/web/signin', magicLink = false, passkey = false, challenge = '', query = '' } = {},
 ) {
   const active = installLandingEnvironment({
     pathname,
-    search: `?appid=${appId}${parentAnswer ? '&parent_challenge_id=parent-1' : ''}&keep=a%20b%2fc${challenge}`,
+    search: `?appid=${appId}${parentAnswer ? '&parent_challenge_id=parent-1' : ''}&keep=a%20b%2fc${challenge}${query}`,
   });
   network = active;
   if (parentAnswer) active.endpoints.set(parentPath, parentAnswer);
@@ -90,6 +90,11 @@ const press = (name: string | RegExp) => userEvent.click(screen.getByRole('butto
 describe('a page opened with a sign-in request that is over', () => {
   const returnMessage = 'This sign-in request has expired. Go back to the service to sign in.';
   const answer = { redirect_uri: callback, state, issuer };
+
+  it('says so also with prompt=login in the address', async () => {
+    const active = await openPage(over(expiredId, answer), { query: '&prompt=login' });
+    await expectRequestOver(active, returnMessage, 'Return to the service');
+  });
 
   it.each([
     ['a named app', { app_name: 'Acme Portal' }, 'Return to Acme Portal'],

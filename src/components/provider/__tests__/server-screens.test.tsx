@@ -201,6 +201,10 @@ describe('the link to the recovery on the sign-in', () => {
 
   it.each([
     ['the server offers no way', { screens: allInApp, settings: { recovery: { methods: [] } } }],
+    [
+      'the server offers only a way this version does not know',
+      { screens: allInApp, settings: { recovery: { methods: ['carrier_pigeon'] } } },
+    ],
     ['the server does not know it', { screens: allInApp }],
     ['it has no page', { screens: { ...without('recovery'), hosted_login: false }, settings }],
     [

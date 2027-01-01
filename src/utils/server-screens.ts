@@ -54,7 +54,8 @@ export const isPasskeyForHostedFormOnly = (server: ServerScreens | undefined, re
   if (!form) return false;
   try {
     const { hostname } = new URL(form);
-    return hostname !== relyingPartyId && !hostname.endsWith(`.${relyingPartyId}`);
+    const domain = relyingPartyId.toLowerCase();
+    return hostname !== domain && !hostname.endsWith(`.${domain}`);
   } catch {
     return true;
   }
@@ -88,11 +89,17 @@ export const hostedLink = (
   return `${page}${page.includes('?') ? '&' : '?'}${query}${method}${hash.join('')}`;
 };
 
-/** The address a link opens. One from `hostedLink` has its whole query already, except the method. */
+/**
+ * The address a link opens. One from `hostedLink` has its whole query already, except the method and `prompt=login`, with
+ * which the page shows its form also to a live session.
+ */
 export const linkAddress = (to: string, search = ''): string => {
   if (isValidUrl(to) && to.includes('?')) {
-    const method = encodeURIComponent(new URLSearchParams(search).get('default_method') ?? '');
-    return to.replace(/default_method=(?=#|$)/, () => `default_method=${method}`);
+    const query = new URLSearchParams(search);
+    const method = encodeURIComponent(query.get('default_method') ?? '');
+    const prompt = query.get('prompt') === 'login' ? '&prompt=login' : '';
+    const [page = '', ...hash] = to.replace(/default_method=(?=#|$)/, () => `default_method=${method}`).split(/(?=#)/);
+    return `${page}${prompt}${hash.join('')}`;
   }
   return search ? `${to}${search.startsWith('?') ? search : `?${search}`}` : to;
 };

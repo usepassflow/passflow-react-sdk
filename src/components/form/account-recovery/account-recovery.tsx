@@ -10,7 +10,7 @@ import { useAntiBot } from '@/hooks/use-anti-bot';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
-import { freshSignInSearch } from '@/utils';
+import { freshSignInSearch, readParentChallengeIdFromURL, withPromptLogin } from '@/utils';
 import { pageWithoutRecoveryLink, readRecoveryLink, withoutRecoveryLink } from '@/utils/recovery-link';
 import { withSignInWhenSsoOnly } from '../sso-only';
 import { type AccountRecoveryContext, getAccountRecoveryScreen, withKnownFactors } from './screen-state';
@@ -94,7 +94,9 @@ const AccountRecoveryScreen: FC<FlowProps> = ({ relyingPartyId, signInPath = rou
     recovery.cancel();
     // A session from before the recovery must not skip the form.
     gate?.signInAgain();
-    leaveStep(freshSignInSearch(searchSource.read()));
+    const search = freshSignInSearch(searchSource.read());
+    // Nor may a live session finish the open request, when the form is a new page load.
+    leaveStep(readParentChallengeIdFromURL() ? withPromptLogin(search) : search);
   };
 
   const { title, subtitle, state } = getAccountRecoveryScreen(

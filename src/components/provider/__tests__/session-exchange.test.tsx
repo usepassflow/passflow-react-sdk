@@ -89,22 +89,29 @@ describe('session exchange under an OIDC parent', () => {
     expect(network.forwards).toEqual([]);
   });
 
-  it.each(['/web/recovery', '/web/recovery/', '/recovery'])(
-    'never exchanges on the recovery page at %s, nor at the login form after it',
-    async (pathname) => {
-      network = installLandingEnvironment({ pathname, search: `?appid=${appId}&parent_challenge_id=parent-1` });
-      network.endpoints.set('/oidc/requests/parent-1', { data: {}, status: 404 });
-      network.endpoints.set('/auth/session/exchange', { data: { redirect_url: destination } });
-      const view = renderLanding({ observed: makeObserved(), flow: false });
-      await network.releaseSettings();
-      window.history.replaceState(null, '', `/web/signin${window.location.search}`);
-      view.rerender(<LandingTree observed={makeObserved()} flow={false} />);
-      await new Promise((resolve) => setTimeout(resolve, 50));
+  it.each([
+    '/web/recovery',
+    '/web/recovery/',
+    '/recovery',
+    '/web/password/reset',
+    '/password/reset/',
+    '/web#/recovery',
+    '/web#/password/reset?token=t',
+  ])('never exchanges at %s, nor at the login form after it', async (path) => {
+    const [pathname = '', hash = ''] = path.split(/(?=#)/);
+    network = installLandingEnvironment({ pathname, search: `?appid=${appId}&parent_challenge_id=parent-1` });
+    window.history.replaceState(null, '', window.location.search + hash);
+    network.endpoints.set('/oidc/requests/parent-1', { data: {}, status: 404 });
+    network.endpoints.set('/auth/session/exchange', { data: { redirect_url: destination } });
+    const view = renderLanding({ observed: makeObserved(), flow: false });
+    await network.releaseSettings();
+    window.history.replaceState(null, '', `/web/signin${window.location.search}`);
+    view.rerender(<LandingTree observed={makeObserved()} flow={false} />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
-      expect(network.requests.filter((request) => request.path === '/auth/session/exchange')).toEqual([]);
-      expect(network.forwards).toEqual([]);
-    },
-  );
+    expect(network.requests.filter((request) => request.path === '/auth/session/exchange')).toEqual([]);
+    expect(network.forwards).toEqual([]);
+  });
 
   describe('on a page opened with a refused sign-in', () => {
     const open = (error: string) => {

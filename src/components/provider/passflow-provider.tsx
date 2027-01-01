@@ -16,10 +16,11 @@ import {
   registerFetchMiddleware,
 } from '@passflow/core';
 import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { detectPrefix, type FlowScreen, matchScreen } from '@/components/flow/passflow/flow-router';
 import { SessionLoadingView } from '@/components/form/hosted-session';
 import { bringsLink } from '@/components/provider/gate-decision';
 import { HostedSignIn } from '@/components/provider/hosted-sign-in';
-import { resolveScreens } from '@/components/provider/resolve-screens';
+import { matchAddress, type ResolvedScreens, resolveScreens } from '@/components/provider/resolve-screens';
 import type { PassflowScreens } from '@/components/provider/screens';
 import { SignInGate } from '@/components/provider/sign-in-gate';
 import { UpgradeProvider, type UpgradeProviderProps } from '@/components/provider/upgrade-provider';
@@ -364,13 +365,22 @@ const bootParentChallengeId = readParentChallengeIdFromURL();
  */
 const isDeviceVerificationURL = (): boolean => typeof window !== 'undefined' && isDevicePagePath(window.location.pathname);
 
+/** Nobody is logged in by these screens. */
+const LOGGED_OUT_SCREENS: (FlowScreen | undefined)[] = ['account_recovery', 'reset_password'];
+
 /**
- * The account recovery, at its address under any prefix or at its hash route. The person cannot log in, so the live
- * session of another person must not finish their login request. The login after the recovery does.
+ * The account recovery or the password reset: at its address in `screens`, or at the flow's own path under any prefix,
+ * also at a hash route. The person cannot log in, so the live session of another person must not finish their login
+ * request. The login after it does.
  */
-const isAccountRecoveryURL = (): boolean =>
-  typeof window !== 'undefined' &&
-  [window.location.pathname, window.location.hash.replace(/\?.*$/, '')].some((path) => /\/recovery\/*$/.test(path));
+const isLoggedOutPage = (screens: ResolvedScreens | undefined): boolean => {
+  if (typeof window === 'undefined') return false;
+  const { pathname, hash } = window.location;
+  return [
+    screens && matchAddress(pathname, screens),
+    ...[pathname, hash.slice(1).replace(/\?.*$/, '')].map((path) => matchScreen(path, detectPrefix(path))),
+  ].some((match) => LOGGED_OUT_SCREENS.includes(match?.screen));
+};
 
 /**
  * Set once the OIDC interceptor has started following a server-issued
@@ -805,7 +815,8 @@ const readBody = async (res: Response): Promise<unknown> => {
  *       named only `max_age`, the form renders so the user can sign in again.
  *   - Any other status, or a network error → the form.
  *
- * On a page opened with the error of an address that needs its company login there is no exchange: the form shows.
+ * On a page opened with the error of an address that needs its company login there is no exchange: the form shows. With
+ * `prompt=login` in the address neither, but a request that is over still says so.
  *
  * An error for the relying party needs the parent's `redirect_uri`; without
  * it the form renders instead.
@@ -816,6 +827,8 @@ const useSessionExchangeOnMount = (
   // Read at call time: the provider replaces its instance while the exchange runs, and only the current one steps up.
   currentPassflow: () => Passflow,
   appId: string | undefined,
+  // Read at call time too, as far as they are known by then.
+  currentScreens: () => ResolvedScreens | undefined,
 ): {
   exchangeState: ExchangeState;
   parentMeta?: ParentChallengeMeta;
@@ -832,6 +845,8 @@ const useSessionExchangeOnMount = (
   const [needsCompanyLogin] = useState(
     () => new URLSearchParams(addressBarSearch.read()).get('error') === COMPANY_LOGIN_REQUIRED_ERROR_ID,
   );
+  // The page before this one asked for the form, such as the account recovery.
+  const [asksForForm] = useState(() => new URLSearchParams(addressBarSearch.read()).get('prompt') === 'login');
 
   useEffect(() => {
     // A landing that owes its second factor finishes that sign-in: the 2FA screen, not an exchange of another session.
@@ -844,7 +859,7 @@ const useSessionExchangeOnMount = (
       return;
     }
     // For the life of this page load: the login form the person goes to from here does not exchange either.
-    if (isAccountRecoveryURL()) {
+    if (isLoggedOutPage(currentScreens())) {
       attemptedRef.current = true;
       return;
     }
@@ -924,6 +939,10 @@ const useSessionExchangeOnMount = (
       }
 
       const showForm = () => setExchangeState('fallback_to_login');
+      if (asksForForm) {
+        showForm();
+        return;
+      }
       const answerOrShowForm = (error: RelyingPartyError) => {
         if (!answerRelyingParty(meta, error)) showForm();
       };
@@ -1505,11 +1524,14 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
   const passflowRef = useRef<Passflow | undefined>(undefined);
   const currentPassflow = useCallback(() => passflowRef.current as Passflow, []);
   useOIDCInterceptor(parentChallengeId, refuseAnswer, appIdRef, currentPassflow);
+  const screensRef = useRef<ResolvedScreens | undefined>(undefined);
+  const currentScreens = useCallback(() => screensRef.current, []);
   const { exchangeState, parentMeta, refusedId, stepUpFailure } = useSessionExchangeOnMount(
     parentChallengeId,
     landedWithTwoFactorToken,
     currentPassflow,
     state.appId,
+    currentScreens,
   );
 
   usePageTheme(theme, state.appSettings?.login_app_theme);
@@ -1582,6 +1604,7 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
       (arrival.address !== null && bringsLink(arrival.address.search, new URL(arrival.href).hash)));
   const server = useServerScreens(readsServer, passflow, state.appId, state.isDiscoveringAppId === true, isBff);
   const resolvedScreens = resolveScreens(screens, pathPrefix, server.screens, server.screens && window.location.origin);
+  screensRef.current = resolvedScreens;
   const gate = useSignInGate({
     isOn: isGateOn,
     isRequired: signInRequired,
