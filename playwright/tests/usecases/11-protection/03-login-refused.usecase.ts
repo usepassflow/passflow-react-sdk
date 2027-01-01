@@ -22,7 +22,7 @@ usecase({
   config: {
     app: {
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
-      login_gate_refusal_text: explanation,
+      login_gate: { refusal_text: explanation },
     },
     props: { PassflowFlow: { pathPrefix: '/web' } },
     account: "is not allowed by the app's login gate",

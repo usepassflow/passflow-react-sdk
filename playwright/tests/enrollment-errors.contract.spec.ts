@@ -1,5 +1,5 @@
 import { expect, test } from '../fixture';
-import { appOrigin } from './email-verification.helpers';
+import { appOrigin, errorBody } from './email-verification.helpers';
 import { chooseRecoveryMethod, onState, overCopy, rateCopy, screen, signInToFactor, unavailableCopy } from './enrollment-contract.helpers';
 import {
   begin, endpoint, enterSetupCode, failure, finish, genericCopy, land, noSetupLink,
@@ -68,6 +68,23 @@ test('TEST-X4 REQ-11 begin 501 shows unavailable with a way back, not an automat
   expect(http.count(paths.begin)).toBe(1);
   await page.getByRole('button', { name: 'Back to sign in', exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
+});
+
+test('REQ-3 a refusal at authenticator setup confirmation stays on the setup form', async ({ page }) => {
+  const message = 'Ask your team to add you to this app.';
+  const http = await runtime(page, 'direct');
+  await endpoint(page, paths.confirm, [{
+    status: 403,
+    json: errorBody('error.api.login_gate.refused', message, 403, paths.confirm),
+  }]);
+
+  await land(page, 'direct');
+  await begin(page);
+  await enterSetupCode(page);
+  await expect(page.getByRole('alert')).toHaveText(message);
+  await expect(screen(page, 'setup-code').getByRole('textbox')).toBeVisible();
+  expect(http.count(paths.confirm)).toBe(1);
+  expect(http.count(paths.verify)).toBe(0);
 });
 
 // Independent test per operation and each terminal id: no shared data or serial ordering.

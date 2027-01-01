@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { pushChallengeFields, pushStatus, verifyPushChallenge } from '../api-sign-in';
 
 const core = (twoFactor: object) => ({ twoFactor }) as Passflow;
-const rejects = (status: number, id: string) => async () => {
-  throw new PassflowError({ id, message: 'Not for display', status, time: '', location: '' });
-};
+const rejects =
+  (status: number, id: string, message = 'Not for display') =>
+  async () => {
+    throw new PassflowError({ id, message, status, time: '', location: '' });
+  };
 describe('sign-in responses', () => {
   it('accepts exactly six digits including leading zero and a positive whole duration', () => {
     const fields = (number_match: unknown, expires_in_seconds: unknown) =>
@@ -68,6 +70,15 @@ describe('sign-in responses', () => {
   ] as const)('verify %i %s becomes %s', async (status, id, kind) => {
     expect(await verifyPushChallenge(core({ verifyV2: rejects(status, id) }), 'c1')).toEqual({ kind });
   });
+  it.each(['error.api.login_gate.refused', 'error.api.hook.denied'])(
+    'REQ-3 an approved push refused by %s returns the app explanation',
+    async (id) => {
+      const message = 'Ask your team to add you to this app.';
+      const pf = core({ verifyV2: rejects(403, id, message) });
+      expect(await verifyPushChallenge(pf, 'c1')).toEqual({ kind: 'failed', message });
+    },
+  );
+
   it.each([
     [400, 'error.app.inactive'],
     [403, 'error.app.parent.mismatch'],

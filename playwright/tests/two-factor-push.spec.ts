@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
-import { expectSignedIn, stopClock, tokens } from './email-verification.helpers';
+import { errorBody, expectSignedIn, stopClock, tokens } from './email-verification.helpers';
 import { factorChallenge, factorPaths, overCopy } from './enrollment-contract.helpers';
 import { type Answer, err, factorBoundary, mockRoute, startPushLogin } from './push-runtime.helpers';
 import { invitationRefusal, invited, signInWithoutInvitation } from './refused-invitation.helpers';
@@ -80,6 +80,23 @@ test('a verify that does not succeed after approval shows the failed state, and 
   expect(polls).toHaveLength(1);
   expect(verifies).toHaveLength(2);
 });
+test('REQ-3 an approved push refused by the app explains why and offers no retry', async ({ page }) => {
+  const message = 'Ask your team to add you to this app.';
+  await setup(page, [approved]);
+  const verifies = await mockRoute(page, factorPaths.passkey, 'POST', () => ({
+    status: 403,
+    json: errorBody('error.api.login_gate.refused', message, 403, factorPaths.passkey),
+  }));
+
+  await startPushLogin(page);
+  await expect(page.getByRole('alert')).toHaveText(message);
+  await expect(page.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/push/signin');
+  await expect(page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible();
+  expect(verifies).toHaveLength(1);
+});
+
 test('an approved push with a refused invitation ends the sign-in, and the next one goes without it', async ({ page }) => {
   await setup(page, [approved]);
   await mockRoute(page, factorPaths.passkey, 'POST', () => invitationRefusal as Answer);

@@ -6,7 +6,7 @@ import {
   apiOrigin, appOrigin, errorBody, password, setupEmailFlow, submitCredentials,
 } from './email-verification.helpers';
 import { factorPaths } from './enrollment-contract.helpers';
-import { complete, start, stubFedCM } from './google-native.helpers';
+import { complete, start, stubFedCM, waitForNativeReady } from './google-native.helpers';
 import { signedJwt, signedTokens } from './hosted-landing.helpers';
 import {
   address, app as hostedApp, expectFactor, expectForm, factor, formSelector, invite, mockHosted, submit, watchFor,
@@ -117,7 +117,7 @@ function observeCopy(page: Page, copies: string[]) {
 test('REQ-5 REQ-6 REQ-14 hosted redirect waits for app copy and clears it on the next sign-in', async ({ page }) => {
   await mockHosted(page);
   const literal = '<b>Ask your team to add you to this app.</b>';
-  await observeCopy(page, [queryCopy, defaultGate]);
+  await observeCopy(page, [queryCopy, defaultGate, literal]);
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route((url) => url.pathname === '/app/settings', async (route) => {
@@ -139,35 +139,52 @@ test('REQ-5 REQ-6 REQ-14 hosted redirect waits for app copy and clears it on the
 
   await expect(text(page, literal)).toBeVisible();
   await expectForm(page);
-  expect(await page.evaluate(() => document.documentElement.dataset.observedRefusalCopy ?? '[]')).toBe('[]');
+  // Seeing the app's text proves the observer ran; it must not have seen either of the other messages.
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.observedRefusalCopy))
+    .toBe(JSON.stringify([literal]));
   await submit(page);
   await expect(page.getByRole('alert')).toHaveText(serverCopy);
   await expect(text(page, literal)).toHaveCount(0);
   expect(posts).toHaveLength(1);
 });
 
-for (const { label, setting, failed } of [
-  { label: 'blank', setting: '  ', failed: false },
-  { label: 'not a string', setting: 123, failed: false },
-  { label: 'unavailable', setting: undefined, failed: true },
+for (const { label, setting, failed, flow = '/signin', error = gateId, expected = defaultGate } of [
+  { label: 'a blank settings message', setting: '  ' },
+  { label: 'a settings message that is not a string', setting: 123 },
+  { label: 'unavailable settings after a gate refusal', failed: true },
+  { label: 'unavailable settings after a hook refusal', failed: true, error: hookId, expected: defaultHook },
+  { label: 'a gate refusal on sign-up', flow: '/signup', setting: serverCopy, expected: serverCopy },
 ]) {
-  test(`REQ-5 REQ-6 hosted redirect shows default copy when app settings text is ${label}`, async ({ page }) => {
+  test(`REQ-5 REQ-6 hosted redirect shows the right copy for ${label}`, async ({ page }) => {
     await mockHosted(page);
-    await page.route((url) => url.pathname === '/app/settings', (route) => failed
-      ? route.fulfill({ status: 403, json: errorBody('error.api.forbidden', 'Settings could not be read.', 403, '/app/settings') })
-      : route.fulfill({ json: {
-        ...appSettings, id: hostedApp, active: true, pkce_enabled: false, force_passwordless_login: false,
-        login_gate_refusal_text: setting,
-      } }));
+    await page.route((url) => url.pathname === '/app/settings', (route) => {
+      if (failed) {
+        return route.fulfill({
+          status: 403,
+          json: errorBody('error.api.forbidden', 'Settings could not be read.', 403, '/app/settings'),
+        });
+      }
+      return route.fulfill({
+        json: {
+          ...appSettings,
+          id: hostedApp,
+          active: true,
+          pkce_enabled: false,
+          force_passwordless_login: false,
+          login_gate_refusal_text: setting,
+        },
+      });
+    });
 
-    await page.goto(address('/signin', { error: gateId, message: queryCopy }));
-    await expect(text(page, defaultGate)).toBeVisible();
+    await page.goto(address(flow, { error, message: queryCopy }));
+    await expect(text(page, expected)).toBeVisible();
     await expect(text(page, queryCopy)).toHaveCount(0);
     if (failed) {
       await expect(page.getByRole('button', { name: 'Go back', exact: true })).toBeEnabled();
       await expect(page.getByLabel('Email', { exact: true })).toHaveCount(0);
     } else {
       await expectForm(page);
+      if (flow === '/signup') await expect(page.getByRole('button', { name: 'Sign Up', exact: true })).toBeVisible();
     }
   });
 }
@@ -217,6 +234,7 @@ for (const [error, expected] of [[gateId, serverCopy], [hookId, defaultHook]] as
     if (error === hookId) await expect(text(page, serverCopy)).toHaveCount(0);
     await expect(text(page, queryCopy)).toHaveCount(0);
     await expect(google).toBeEnabled();
+    await waitForNativeReady(page);
     await waitForRequestsSoFar(page, apiOrigin);
     expect(await pickerCalls()).toEqual([]);
 
@@ -353,7 +371,7 @@ test('REQ-12 existing behavior: a 503 refresh keeps the session and a later refr
   await expect.poll(async () => (await storedTokens(page)).slice(0, 2), { timeout: 15_000 }).toEqual([
     next.access_token, next.refresh_token,
   ]);
-  await expect(membersRegion(page).getByRole('list', { name: 'Members', exact: true })).toBeVisible();
+  await expect(membersRegion(page).getByRole('list', { name: /^Members \(\d+\)$/ })).toBeVisible();
   await expect(page).toHaveURL(appOrigin + membersPath);
   await noLogin();
 });

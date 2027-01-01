@@ -665,6 +665,7 @@ describe('useDeviceVerify', () => {
 
     for (const step of ['authenticate', 'second-factor'] as const) {
       it.each([
+        [403, 'login_gate_refused', 'access_denied', 'operator detail'],
         [403, 'hook_denied', 'access_denied', 'operator detail'],
         // Existing behavior: a 503 never shows the operator detail.
         [
@@ -695,7 +696,7 @@ describe('useDeviceVerify', () => {
           } finally {
             vi.useRealTimers();
           }
-          expect(result.current.error?.message).toBe(expected);
+          expect(result.current.error).toMatchObject({ type: status === 403 ? reason : 'generic', message: expected });
           expect(bodies('authenticate')).toHaveLength(1);
           expect(bodies('second-factor')).toHaveLength(step === 'second-factor' ? 1 : 0);
           expect(bodies('approve')).toEqual([]);
