@@ -17,8 +17,9 @@ usecase({
   surface: 'sdk',
   family: 'sign-up',
   description:
-    'The app offers only passkeys and requires a verified email. The form asks for the email address before the passkey, and the user is signed in after typing the emailed code.',
-  summary: 'The form asks for the email before the passkey, and the user is signed in after typing the emailed code.',
+    'The app offers only passkeys and admits only people with an email from its domain. The form asks for the email address before the passkey, and the user is signed in after typing the emailed code.',
+  summary:
+    'The app admits only people with an email from its domain, so the form asks for the email before the passkey, and the user types the emailed code.',
   docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/passkeys#step-3-open-the-login-screen-from-your-app',
   config: {
@@ -26,7 +27,7 @@ usecase({
       auth_strategies: [{ type: 'passkey', strategy: {} }],
       registration_allowed: true,
       passwordless_registration_allowed: true,
-      registration_requires_verified_email: true,
+      registration_email_domains: ['example.com'],
     },
     props: { PassflowProvider: { signInRequired: false }, PassflowFlow: { pathPrefix: '/web' } },
   },
