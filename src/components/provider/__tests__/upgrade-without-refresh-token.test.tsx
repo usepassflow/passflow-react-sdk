@@ -157,51 +157,98 @@ it("a challenge that asks only for a recent login opens the app's own sign-in", 
 });
 
 const secondsAgo = (seconds: number) => Math.floor(Date.now() / 1000) - seconds;
+/** Passflow's own answer to adding a passkey with an old login: it names no level. */
+const recentLogin = { error: 'upgrade_required', max_age: 600, available_factors: ['passkey'], sign_in_required: false };
 const levelTwo = { error: 'upgrade_required', acr_values: '2', available_factors: ['totp'] };
+const withPasskey = 'Your last login is not enough for this. Log in with your passkey.';
+const withTotp = 'Your last login is not enough for this. Log in with your authenticator app.';
 
-// The app's own sign-in is not told the level, so one that asks for no second factor would be opened again and again.
+// These logins are not told a level, so the same one could be opened again and again without a word.
 it.each([
-  ['a login inside the max_age', { acr: '1', auth_time: secondsAgo(300) }, { ...levelTwo, max_age: 600 }],
-  ['a login inside a long max_age', { acr: '1', auth_time: secondsAgo(1800) }, { ...levelTwo, max_age: 3600 }],
-  ['a login a minute ago and a max_age of seconds', { acr: '1', auth_time: secondsAgo(60) }, { ...levelTwo, max_age: 5 }],
-  ['a login a minute ago and no max_age', { acr: '1', auth_time: secondsAgo(60) }, levelTwo],
-  ['a login a minute ago with no level', { acr: undefined, auth_time: secondsAgo(60) }, { ...levelTwo, max_age: 600 }],
-])(
-  "below the level after %s, the app's onSignInRequired is not called and the dialog says why",
-  async (_case, claims, challenge) => {
-    const onSignInRequired = vi.fn();
-    const { seen } = openPage({ props: { onSignInRequired }, claims, challenge });
+  ['the handler', 'onSignInRequired', { acr: '1', iat: secondsAgo(60) }, recentLogin, withPasskey, {}],
+  ['the sign-in screen', 'signIn', { acr: '1', iat: secondsAgo(60) }, recentLogin, withPasskey, {}],
+  [
+    'the handler, after a company login',
+    'onSignInRequired',
+    { iat: secondsAgo(60), auth_time: secondsAgo(9000) },
+    recentLogin,
+    withPasskey,
+    {},
+  ],
+  [
+    'the handler, with a level',
+    'onSignInRequired',
+    { acr: '1', iat: secondsAgo(60) },
+    levelTwo,
+    withTotp,
+    { acrValues: '2', level: 2 },
+  ],
+] as const)(
+  'a recent login that was not enough: the panel says what helps, and its button opens %s',
+  async (_case, prop, claims, challenge, message, required) => {
+    const open = vi.fn();
+    const { network, seen } = openPage({ props: { [prop]: open }, claims, challenge });
     await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
     expect(seen.dialog?.open).toBe(false);
-    for (const _press of [1, 2]) {
+    for (const press of [1, 2]) {
       act(() => void fetch('/api/orders'));
-      await waitFor(() => expect(seen.dialog?.state).toMatchObject({ kind: 'unavailable', detail: setupErrorMessage }));
-      expect(seen.dialog?.open).toBe(true);
-      act(() => seen.upgrade?.dismiss());
+      await waitFor(() => expect(seen.dialog?.state).toMatchObject({ kind: 'insufficient', message, required }));
+      expect(open).toHaveBeenCalledTimes(press - 1);
+      const { state } = seen.dialog ?? {};
+      act(() => void (state?.kind === 'insufficient' && state.onSignIn?.()));
+      expect(open).toHaveBeenCalledTimes(press);
+      expect(seen.dialog?.open).toBe(false);
     }
-    expect(onSignInRequired).not.toHaveBeenCalled();
+    expect(network.forwards).toEqual([]);
   },
 );
 
 it.each([
-  ['the login is older than the max_age', { acr: '1', auth_time: secondsAgo(700) }, { ...levelTwo, max_age: 600 }],
-  ['the login is old and there is no max_age', { acr: '1', auth_time: secondsAgo(700) }, levelTwo],
-  ['the level is reached and only the login is old', { acr: '2', auth_time: secondsAgo(700) }, { ...levelTwo, max_age: 600 }],
-  ['the token does not say when the login was', { acr: '1' }, { ...levelTwo, max_age: 600 }],
+  [['passkey', 'totp'], 'Your last login is not enough for this. Log in with your passkey or authenticator app.'],
+  [['recovery_codes'], 'Your last login is not enough for this. Log in with your second factor.'],
+])('the panel names the factors on offer: %s', async (available_factors, message) => {
+  const { seen } = openPage({
+    props: { onSignInRequired: vi.fn() },
+    claims: { iat: secondsAgo(60) },
+    challenge: { ...recentLogin, available_factors },
+  });
+  act(() => void fetch('/api/orders'));
+  await waitFor(() => expect(seen.dialog?.state).toMatchObject({ kind: 'insufficient', message }));
+});
+
+it.each([
+  ['the login is older than the max_age', { acr: '1', iat: secondsAgo(700) }, recentLogin],
+  ['the login is old and there is no max_age', { acr: '1', iat: secondsAgo(700) }, levelTwo],
   [
-    'only a recent login is asked for',
-    { acr: '1', auth_time: secondsAgo(60) },
-    { ...levelTwo, acr_values: undefined, max_age: 30 },
+    'the level is reached and only the login is old',
+    { acr: '2', iat: secondsAgo(60), auth_time: secondsAgo(700) },
+    { ...levelTwo, max_age: 600 },
   ],
-])("the app's onSignInRequired is called when %s", async (_case, claims, challenge) => {
+  ['the token does not say when it was made', { acr: '1' }, recentLogin],
+])("the app's onSignInRequired is called at once when %s", async (_case, claims, challenge) => {
   const onSignInRequired = vi.fn();
   openPage({ props: { onSignInRequired }, claims, challenge });
   act(() => void fetch('/api/orders'));
   await waitFor(() => expect(onSignInRequired).toHaveBeenCalledOnce());
 });
 
-it('the hosted sign-in starts also right after a login below the level, because it asks for the level', async () => {
-  const { network } = openPage({ claims: { acr: '1', auth_time: secondsAgo(60) } });
+it('elevate() says insufficient after a recent login that was not enough', async () => {
+  const { seen } = openPage({
+    props: { onSignInRequired: vi.fn() },
+    claims: { acr: '1', iat: secondsAgo(60) },
+    methods: { registered_methods: [{ method: 'totp', reaches_acr_max: '2' }], total_count: 1 },
+  });
+  let result: unknown;
+  await act(async () => {
+    result = await seen.upgrade?.elevate({ acrValues: '2' });
+  });
+  const bars = { obtained: { acrValues: '1', level: 1 }, required: { acrValues: '2', level: 2 } };
+  expect(result).toEqual({ status: 'insufficient', ...bars });
+  expect(seen.upgrade?.state).toEqual({ status: 'insufficient', ...bars });
+});
+
+it('the hosted sign-in starts also right after a login below the level, because it asks for the level of the challenge', async () => {
+  const { network } = openPage({ claims: { acr: '1', iat: secondsAgo(60) } });
   act(() => void fetch('/api/orders'));
   await waitFor(() => expect(network.forwards).toHaveLength(1));
 });

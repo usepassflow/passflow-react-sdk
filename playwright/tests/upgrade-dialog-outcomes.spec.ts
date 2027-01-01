@@ -163,30 +163,38 @@ for (const flow of [true, false]) {
   });
 }
 
-test("an app's own sign-in that asks for no second factor is opened once, then the dialog says why", async ({ page }) => {
-  const now = Math.floor(Date.now() / 1000);
-  await signedInOnStepUp(page, [levelTwo], { own: true, refresh: false, claims: { acr: '1', auth_time: now - 3600 } });
-  await loadProtected(page);
-  await expect(page).toHaveURL((url) => url.pathname === '/step-up/auth/signin');
+/** Passflow's own answer to adding a passkey with an old login: it names no level. */
+const recentLogin = challenge({ max_age: 600, available_factors: ['passkey'], sign_in_required: false });
 
-  // The person logged in with the password only and is back on the page.
-  await page.addInitScript(
-    (access) => localStorage.setItem('access', access),
-    jwt({ type: 'access', aud: [appId], scopes: ['openid'], acr: '1', auth_time: now }),
-  );
-  await page.goto(`${appOrigin}/step-up?own`);
-  await expect(page.getByRole('button', { name: 'Load protected' })).toBeVisible();
-  await expect(dialog(page)).toHaveCount(0);
+for (const own of [true, false]) {
+  test(`after a login that was not enough the dialog says what helps, ${own ? 'onSignInRequired' : 'own sign-in route'}`, async ({
+    page,
+  }) => {
+    const now = Math.floor(Date.now() / 1000);
+    await signedInOnStepUp(page, [recentLogin], { own, refresh: false, claims: { acr: '1', iat: now - 3600 } });
+    await loadProtected(page);
+    await expect(page).toHaveURL((url) => url.pathname === '/step-up/auth/signin');
 
-  await loadProtected(page);
-  await expect(dialog(page).getByText('Verification is unavailable', { exact: true })).toBeVisible();
-  await expect(
-    dialog(page).getByText('This service is not set up correctly. Contact its administrator.', { exact: true }),
-  ).toBeVisible();
-  await dialog(page).getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(page).toHaveURL((url) => url.pathname === '/step-up');
-});
+    // The person logged in with the password only and is back on the page.
+    await page.addInitScript(
+      (access) => localStorage.setItem('access', access),
+      jwt({ type: 'access', aud: [appId], scopes: ['openid'], acr: '1', iat: now }),
+    );
+    await page.goto(`${appOrigin}/step-up${own ? '?own' : ''}`);
+    await expect(page.getByRole('button', { name: 'Load protected' })).toBeVisible();
+    await expect(dialog(page)).toHaveCount(0);
+
+    await loadProtected(page);
+    await expect(
+      dialog(page).getByText('Your last login is not enough for this. Log in with your passkey.', { exact: true }),
+    ).toBeVisible();
+    await expect(dialog(page).getByTestId('upgrade-dialog-bars')).toHaveCount(0);
+    await expect(page).toHaveURL((url) => url.pathname === '/step-up');
+
+    await dialog(page).getByRole('button', { name: 'Sign in again', exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/step-up/auth/signin');
+  });
+}
 
 test('with no refresh token in an app that is not set up for the hosted sign-in, the dialog says so', async ({ page }) => {
   await signedInOnStepUp(page, [levelTwo], { refresh: false });

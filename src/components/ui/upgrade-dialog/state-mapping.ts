@@ -130,6 +130,14 @@ const CHALLENGE_REASON = 'This action needs extra verification';
 /** The user holds no method that reaches what the action asks for. */
 export const UPGRADE_NO_FACTOR_MESSAGE = 'To continue, set up a second factor for your account first.';
 
+const LOGIN_FACTOR_NAMES: Partial<Record<UpgradeFactorType, string>> = { passkey: 'passkey', totp: 'authenticator app' };
+
+/** The person has just logged in, and the action needs more. Names the factors on offer that a login can ask for. */
+export const loginNotEnoughMessage = (offered: readonly UpgradeFactorType[]): string => {
+  const names = offered.flatMap((type) => LOGIN_FACTOR_NAMES[type] ?? []);
+  return `Your last login is not enough for this. Log in with your ${names.join(' or ') || 'second factor'}.`;
+};
+
 /** Token-exchange mode, and the redirect to the hosted sign-in did not start. */
 export const UPGRADE_REDIRECT_FAILED_DETAIL = "The sign-in page for extra verification can't be opened.";
 
@@ -339,6 +347,7 @@ const PROMPT_FAILURE_OUTCOMES: Readonly<Record<string, UpgradeDialogErrorKind>> 
   UpgradeUnavailableError: 'unavailable',
   UpgradeFactorsUnavailableError: 'transport',
   UpgradeSignInRequiredError: 'sign-in-required',
+  UpgradeInsufficientError: 'insufficient',
 });
 
 /** The failure the prompt rejected with, when `record` is the cancellation that carries one. */
@@ -528,7 +537,8 @@ const terminalFromError = (input: ToDialogStateInput, error: unknown): UpgradeDi
         onDismiss: handlers.onDismiss,
       };
     case 'insufficient': {
-      const record = readRecord(error);
+      const thrown = readRecord(error);
+      const record = thrown && (promptFailureOf(thrown) ?? thrown);
       return {
         kind: 'insufficient',
         message: errorMessage(error, 'Verified, but not enough for this action'),

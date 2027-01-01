@@ -71,6 +71,7 @@ import {
   type UpgradeFactor,
   type UpgradeFactorType,
   type UpgradeFlightSummary,
+  UpgradeInsufficientError,
   type UpgradePromptHandler,
   type UpgradePromptResult,
   type UpgradeReplayInfo,
@@ -98,6 +99,7 @@ import type {
 } from '@/components/ui/upgrade-dialog';
 import {
   dialogOutcomeFromError,
+  loginNotEnoughMessage,
   readAssuranceBar,
   toDialogState,
   UpgradeDialog,
@@ -116,7 +118,6 @@ import {
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { usePassflow } from '@/hooks/use-passflow';
 import { isPushEnrolmentUrl } from '@/push/api-enrolment';
-import { setupErrorMessage } from '@/utils/auth-error';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
 import { hasCookieSessionEnded } from '@/utils/session-ended';
 import { registerUpgradeAuthInstance, upgradeAuthInstance } from '@/utils/upgrade-auth';
@@ -165,7 +166,8 @@ export type UpgradeProviderProps = {
    * insufficient one. Called once, with the dialog closed; nothing is retried. Default:
    * `startHostedSignIn(passflow, { maxAge: 0 })`; when it cannot start, the dialog says so. `PassflowProvider` opens the
    * app's own sign-in first, if there is one, but not for a page with no refresh token whose challenge names a level:
-   * that goes to the hosted sign-in, which asks for the level.
+   * that goes to the hosted sign-in, which asks for the level. Without a refresh token, a login that has just been made
+   * and was not enough is not followed by another one at once: the dialog says what helps, and its "Sign in again" calls this.
    */
   onSignInRequired?: () => void;
   /**
@@ -214,8 +216,9 @@ const errorStateOf = (error: Error): UpgradeSettledState => {
     case 'insufficient':
       return {
         status: 'insufficient',
-        obtained: readAssuranceBar((error as { obtained?: unknown }).obtained) ?? {},
-        required: readAssuranceBar((error as { required?: unknown }).required) ?? {},
+        // One the prompt reported is the `cause` of a cancellation.
+        obtained: readAssuranceBar(((error.cause ?? error) as { obtained?: unknown }).obtained) ?? {},
+        required: readAssuranceBar(((error.cause ?? error) as { required?: unknown }).required) ?? {},
       };
     case 'exhausted':
       return { status: 'error', kind: 'exhausted', error };
@@ -339,10 +342,18 @@ const replaySignature = (replay?: ReplayPolicy): string => {
 
 const RECENT_LOGIN_SECONDS = 600;
 
-/** A recent login left the session below the level, so the same login again cannot meet the challenge. A missing `acr` is no level. */
-const hasLoginFallenShort = (token: Token | undefined, { acrValues, maxAge = 0 }: UpgradeChallenge): boolean => {
-  if (token?.auth_time === undefined || Number(token.acr ?? 0) >= (requiredAcrLevel(acrValues) ?? 0)) return false;
-  return Date.now() / 1000 - token.auth_time <= Math.max(maxAge, RECENT_LOGIN_SECONDS);
+/**
+ * The person has just logged in and the server still asks: what that login did not meet, else undefined. `iat` is the time
+ * of the login, because a page with no refresh token gets a new access token only from one.
+ */
+const loginShortfall = (token: Token | undefined, { acrValues, maxAge }: UpgradeChallenge) => {
+  if (!token?.iat || Date.now() / 1000 - token.iat > (maxAge ?? RECENT_LOGIN_SECONDS)) return undefined;
+  const required = requiredAcrLevel(acrValues);
+  if (required !== undefined && Number(token.acr ?? 0) >= required) return undefined;
+  return {
+    obtained: token.acr ? { acrValues: token.acr, level: Number(token.acr) } : {},
+    required: required === undefined ? {} : { acrValues, level: required },
+  };
 };
 
 export const UpgradeProvider: FC<UpgradeProviderProps> = ({
@@ -628,11 +639,17 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
         const open = (canRefresh = true) => {
           const show = (offered: readonly UpgradeFactor[]) => {
             if (canRefresh || offered.length === 0) return openPrompt(request, offered);
-            // The app's handler is not told the level, so it could open the same login again and again.
-            if (hasOwnHandlerRef.current && hasLoginFallenShort(passflow.getParsedTokens()?.access_token, request.challenge)) {
-              return failPrompt(new UpgradeUnavailableError(setupErrorMessage));
+            const { acrValues } = request.challenge;
+            // Only the hosted sign-in can be told a level. Any other login could end the same way again, so the person
+            // is told first what helps.
+            const shortfall =
+              (hasOwnHandlerRef.current || !acrValues) &&
+              loginShortfall(passflow.getParsedTokens()?.access_token, request.challenge);
+            if (shortfall) {
+              const message = loginNotEnoughMessage(offered.map((factor) => factor.type));
+              return failPrompt(new UpgradeInsufficientError(shortfall.obtained, shortfall.required, message));
             }
-            signInLevelRef.current = request.challenge.acrValues;
+            signInLevelRef.current = acrValues;
             failPrompt(new UpgradeSignInRequiredError());
           };
           if (narrow) showHeld(request.factors, request.challenge, show);
