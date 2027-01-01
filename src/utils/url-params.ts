@@ -35,6 +35,13 @@ export const parentChallengeIdOf = (search: string): string | undefined => {
   return value || undefined;
 };
 
+/** Whether the page's address asks for the sign-in form with `prompt=login`, in its own query or in that of a hash route. */
+export const asksForForm = (): boolean =>
+  typeof window !== 'undefined' &&
+  [window.location.search, window.location.hash.replace(/^[^?]*/, '')].some(
+    (query) => new URLSearchParams(query).get('prompt') === 'login',
+  );
+
 const isParentChallengePair = (pair: string): boolean =>
   Array.from(new URLSearchParams(pair).keys())[0]?.toLowerCase() === 'parent_challenge_id';
 

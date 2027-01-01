@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appId, jwt, type Network, writeOidcSlot } from './support/federated-harness';
 import {
@@ -137,6 +138,15 @@ describe('a page for a person who cannot log in, at an address the app chose', (
     await none();
   });
 
+  it('a login form at the default path of the password reset still exchanges', async () => {
+    const props = (sdk: Sdk) => {
+      const { screens } = inCode(sdk);
+      return { screens: { ...screens, signIn: { component: sdk.SignIn, route: '/password/reset' } } };
+    };
+    await open(`/password/reset${request}`, { screens: allInApp, props, before: live });
+    await waitFor(() => expect(exchanges()).toHaveLength(1));
+  });
+
   it('the login form still exchanges', async () => {
     await open(`/signin${request}`, { screens: allInApp, props: inCode, before: live });
     await waitFor(() => expect(exchanges()).toHaveLength(1));
@@ -170,21 +180,62 @@ describe('the recovery on the hosted page', () => {
   });
 });
 
+/** Another person is signed in on the hosted page: an exchange would finish the login as that person. */
+const anotherPerson = ({ endpoints }: Network) => {
+  endpoints.set('/auth/session/exchange', { data: { redirect_url: 'https://rp.example.com/cb?code=c' } });
+  endpoints.set('/oidc/requests/parent-1', { data: {}, status: 404 });
+  endpoints.set('/auth/password/change', { data: { status: 'password_changed' } });
+};
+const exchanges = () => page.network.requests.filter(({ path }) => path === '/auth/session/exchange');
+const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+
+type Recovery = ReturnType<Sdk['usePassflow']>['recovery'];
+let recovery: Recovery | undefined;
+const WithRecovery = ({ sdk, children }: { sdk: Sdk; children: ReactNode }) => {
+  recovery = sdk.usePassflow().recovery;
+  return children;
+};
+/** From the administrator's link to the way out, with a new password. */
+const recoverAndLogIn = async () => {
+  await screen.findByText('Enter your recovery token');
+  if (!recovery) throw new Error('The page has not read the instance');
+  vi.spyOn(recovery, 'verify').mockResolvedValue({ next: 'set_up', expires_in: 600, set_up: ['password'] });
+  vi.spyOn(recovery, 'setPassword').mockResolvedValue({ status: 'recovered', set_up: 'password', removed: [] });
+  await press('Continue');
+  await press('Set a password');
+  await userEvent.type(await screen.findByLabelText('New password'), 'N3w-Str0ng!Password');
+  await press('Save new password');
+  await press('Log in');
+};
+
+it('the login form after a recovery in a hash flow starts no exchange, also after a reload', async () => {
+  await open(`/${request}#/recovery?recovery_token=AB12&user_id=u1`, {
+    screens: allInApp,
+    props: () => ({ signInRequired: false }),
+    children: (sdk) => (
+      <WithRecovery sdk={sdk}>
+        <sdk.PassflowFlow routerType='hash' />
+      </WithRecovery>
+    ),
+    before: anotherPerson,
+  });
+  await recoverAndLogIn();
+  await form();
+  const left = address();
+  expect(left).toBe(`/${request}#/signin?prompt=login`);
+  await page.reload(left);
+  await form();
+  await wait();
+  expect(exchanges()).toEqual([]);
+  expect(page.network.forwards).toEqual([]);
+  await page.reload(left.replace('?prompt=login', ''));
+  await waitFor(() => expect(exchanges()).toHaveLength(1));
+});
+
 describe('the way out of a page in the app, with the login form on the hosted page', () => {
-  const inApp = {
-    screens: without('sign_in'),
-    props: () => ({ screens: {} }),
-    before: ({ endpoints }: Network) => {
-      // Another person is signed in on the hosted page: an exchange would finish the login as that person.
-      endpoints.set('/auth/session/exchange', { data: { redirect_url: 'https://rp.example.com/cb?code=c' } });
-      endpoints.set('/oidc/requests/parent-1', { data: {}, status: 404 });
-      endpoints.set('/auth/password/change', { data: { status: 'password_changed' } });
-    },
-  };
-  const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
-  const exchanges = () => page.network.requests.filter(({ path }) => path === '/auth/session/exchange');
-  const loadHostedPage = (search: string) =>
-    page.reload(`/web/signin${search}`, {
+  const inApp = { screens: without('sign_in'), props: () => ({ screens: {} }), before: anotherPerson };
+  const loadHostedPage = (search: string, path = '/web/signin') =>
+    page.reload(path + search, {
       props: () => ({ url: origin, hostedSession: true }),
       children: (sdk) => <HostedPage sdk={sdk} />,
     });
@@ -208,24 +259,22 @@ describe('the way out of a page in the app, with the login form on the hosted pa
   });
 
   it('so does "Log in" after the recovery', async () => {
-    let recovery: ReturnType<Sdk['usePassflow']>['recovery'] | undefined;
-    const Recovery = ({ sdk }: { sdk: Sdk }) => {
-      recovery = sdk.usePassflow().recovery;
-      return <sdk.AccountRecovery signInPath='/signin' />;
-    };
     await open(`/recovery${request}#recovery_token=AB12&user_id=u1`, {
       ...inApp,
-      props: (sdk) => ({ screens: { accountRecovery: { component: () => <Recovery sdk={sdk} /> }, signIn: 'redirect' } }),
+      props: (sdk) => ({
+        screens: {
+          accountRecovery: {
+            component: () => (
+              <WithRecovery sdk={sdk}>
+                <sdk.AccountRecovery signInPath='/signin' />
+              </WithRecovery>
+            ),
+          },
+          signIn: 'redirect',
+        },
+      }),
     });
-    await screen.findByText('Enter your recovery token');
-    if (!recovery) throw new Error('The page has not read the instance');
-    vi.spyOn(recovery, 'verify').mockResolvedValue({ next: 'set_up', expires_in: 600, set_up: ['password'] });
-    vi.spyOn(recovery, 'setPassword').mockResolvedValue({ status: 'recovered', set_up: 'password', removed: [] });
-    await press('Continue');
-    await press('Set a password');
-    await userEvent.type(await screen.findByLabelText('New password'), 'N3w-Str0ng!Password');
-    await press('Save new password');
-    await press('Log in');
+    await recoverAndLogIn();
     await expectHostedForm();
   });
 
@@ -236,6 +285,23 @@ describe('the way out of a page in the app, with the login form on the hosted pa
     await press('Save new password');
     await press('Log in');
     await expectHostedForm();
+  });
+
+  it.each([
+    ['Sign Up', '/web/signup', {}],
+    ['Forgot Password?', '/web/forgot-password', { ...method, ...home }],
+  ])('"%s" on the login form of the app keeps what the way out asked for', async (name, to, added) => {
+    await open(`/signin${request}&prompt=login`, { ...inApp, screens: without('sign_up', 'forgot_password') });
+    const href = (await follow(name, page.network)) ?? '';
+    expect(parts(href)).toEqual({ page: passflowUrl + to, query: { ...openQuery, prompt: 'login', ...added } });
+    await loadHostedPage(new URL(href).search, to);
+    await screen.findByText('Settings read');
+    await waitFor(() => expect(document.querySelector('input')).not.toBeNull());
+    await wait();
+    expect(exchanges()).toEqual([]);
+    expect(page.network.forwards).toEqual([]);
+    await loadHostedPage(request, to);
+    await waitFor(() => expect(exchanges()).toHaveLength(1));
   });
 
   it('an ordinary move to the login form there does not ask for the form', async () => {

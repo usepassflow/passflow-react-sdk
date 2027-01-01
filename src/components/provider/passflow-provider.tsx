@@ -86,7 +86,7 @@ import {
   urlCarriesOwnReturn,
   urlCarriesTwoFactorToken,
 } from '@/utils/second-factor';
-import { readParentChallengeIdFromURL, urlWithoutParentChallenge } from '@/utils/url-params';
+import { asksForForm, readParentChallengeIdFromURL, urlWithoutParentChallenge } from '@/utils/url-params';
 import '@/styles/index.css';
 
 export { readParentChallengeIdFromURL };
@@ -376,10 +376,10 @@ const LOGGED_OUT_SCREENS: (FlowScreen | undefined)[] = ['account_recovery', 'res
 const isLoggedOutPage = (screens: ResolvedScreens | undefined): boolean => {
   if (typeof window === 'undefined') return false;
   const { pathname, hash } = window.location;
-  return [
-    screens && matchAddress(pathname, screens),
-    ...[pathname, hash.slice(1).replace(/\?.*$/, '')].map((path) => matchScreen(path, detectPrefix(path))),
-  ].some((match) => LOGGED_OUT_SCREENS.includes(match?.screen));
+  const [own, atHash] = [pathname, hash.slice(1).replace(/\?.*$/, '')].map((path) => matchScreen(path, detectPrefix(path)));
+  return [(screens && matchAddress(pathname, screens)) ?? own, atHash].some((match) =>
+    LOGGED_OUT_SCREENS.includes(match?.screen),
+  );
 };
 
 /**
@@ -846,7 +846,7 @@ const useSessionExchangeOnMount = (
     () => new URLSearchParams(addressBarSearch.read()).get('error') === COMPANY_LOGIN_REQUIRED_ERROR_ID,
   );
   // The page before this one asked for the form, such as the account recovery.
-  const [asksForForm] = useState(() => new URLSearchParams(addressBarSearch.read()).get('prompt') === 'login');
+  const [needsForm] = useState(asksForForm);
 
   useEffect(() => {
     // A landing that owes its second factor finishes that sign-in: the 2FA screen, not an exchange of another session.
@@ -939,7 +939,7 @@ const useSessionExchangeOnMount = (
       }
 
       const showForm = () => setExchangeState('fallback_to_login');
-      if (asksForForm) {
+      if (needsForm) {
         showForm();
         return;
       }

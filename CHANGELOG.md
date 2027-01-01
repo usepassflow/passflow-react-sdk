@@ -22,7 +22,7 @@ Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server tha
 ### Changed
 
 - **A password reset signs nobody in**, with a server that has account recovery. The page says "Your password is changed", and the person logs in with the new password. Then they go where the reset link leads. A sign-up that goes on from an emailed link still ends signed in.
-- **`prompt=login` in the address also keeps a live session from finishing an open sign-in request** (`parent_challenge_id`): the login form shows. Links from the hosted login page to your app keep it.
+- **`prompt=login` in the address also keeps a live session from finishing an open sign-in request** (`parent_challenge_id`): the login form shows. Links between the hosted login page and your app keep it.
 - **`useResetPassword` returns `isPasswordChanged`.**
 - **`PassflowScreenProps` has `accountRecoveryPath`**, the address of the recovery page or `null`. Code that builds these props by hand must add it.
 
