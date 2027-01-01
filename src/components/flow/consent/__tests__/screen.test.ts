@@ -114,8 +114,8 @@ describe('getConsentLoginScreenProps', () => {
     const unnamed = { ...info, app_name: '  ' };
 
     expect(consentState(consent({ info: unnamed })).screen.chrome).toMatchObject({
-      title: 'Allow acme-notes-client to access your account?',
-      customLogoAlt: 'acme-notes-client logo',
+      title: 'Allow this app to access your account?',
+      customLogoAlt: 'Service logo',
     });
     expect(getConsentLoginScreenProps(consent({ status: 'redirecting', info: unnamed }))?.chrome.subtitle).toBe(
       'Returning you to the service.',
@@ -144,12 +144,16 @@ describe('getConsentLoginScreenProps', () => {
     expect(consentState(consent({ info: older })).screen.chrome.account).toBeUndefined();
   });
 
-  it('falls back to the client id when the app has no name, and omits an empty logo', () => {
-    const { screen, state } = consentState(consent({ info: { ...info, app_name: '', app_logo_url: '' } }));
+  it.each([
+    ['notes.acme.example', 'Allow notes.acme.example to access your account?', 'notes.acme.example'],
+    [undefined, 'Allow this app to access your account?', 'This app'],
+  ])('names an app without a name by its host %s, never by the client id, and omits an empty logo', (host, title, name) => {
+    const unnamed = { ...info, app_name: '', app_logo_url: '', client_host: host };
+    const { screen, state } = consentState(consent({ info: unnamed }));
 
-    expect(screen.chrome.title).toBe('Allow acme-notes-client to access your account?');
+    expect(screen.chrome.title).toBe(title);
     expect(screen.chrome.customLogo).toBeUndefined();
-    expect(state.appName).toBe('acme-notes-client');
+    expect(state.appName).toBe(name);
   });
 
   it('maps each listed scope with its label, description and granted flag, as switches when nothing is required', () => {
@@ -553,7 +557,7 @@ describe('a server response for a pasted URL client', () => {
       {
         code: 'brand_lookalike',
         severity: 'high',
-        message: 'This client looks like Claude, but claude-login.example.com does not belong to it.',
+        message: 'This app looks like Claude, but claude-login.example.com does not belong to it.',
       },
       {
         code: 'localhost_redirect',
@@ -563,7 +567,7 @@ describe('a server response for a pasted URL client', () => {
       {
         code: 'unverified_client',
         severity: 'info',
-        message: 'This client is not verified. Check that you know its address before you allow it.',
+        message: 'This app is not verified. Check that you know its address before you allow it.',
       },
     ],
   };
@@ -596,7 +600,7 @@ describe('a server response for a pasted URL client', () => {
     ]);
   });
 
-  it('shows a first-party app as before', () => {
+  it('shows a request of a Passflow app as before', () => {
     const state = stateOf({
       ...response,
       first_party: true,

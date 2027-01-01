@@ -17,19 +17,26 @@ usecase({
   docsSection: 'OAuth and OIDC',
   docs: 'https://docs.usepassflow.com/guides/oauth/cli-apps#which-screen-the-user-sees',
   config: {
+    // The Passflow app the person logs in with, which is the default login app. The OAuth app only asks.
     app: {
-      type: 'cli',
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
-      cli_settings: { allow_qr_device_code: true },
-      oidc_settings: { first_party: false },
     },
-    resources: { device_authorization: { scope: 'openid email phone' } },
+    server: { login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>' } } },
+    resources: {
+      oauth_app: {
+        type: 'cli',
+        cli_settings: { allow_qr_device_code: true },
+        oidc_settings: { first_party: false },
+      },
+      device_authorization: { scope: 'openid email phone' },
+    },
     url: '<server>/oidc/device?user_code=<code>',
   },
   mocksFrom: ['device-claims-flow.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
     sent = await devicePage(page, {
       mode: 'consent',
+      app_id: 'acme-portal',
       scopes: ['openid', 'email', 'phone'],
       scope_metadata: [
         OPENID_SCOPE,
@@ -48,7 +55,7 @@ usecase({
       title: 'Open the link and see what the client asks for',
       run: async (page) => {
         await page.goto(`/oidc/device?user_code=${DEVICE_CODE}`);
-        await expect(page.getByRole('heading', { name: 'Approve sign-in to Acme CLI' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Approve Acme CLI', exact: true })).toBeVisible();
         await expect(page.getByText(DEVICE_CODE, { exact: true })).toBeVisible();
         // openid is required, so it has no switch.
         await expect(page.getByRole('switch')).toHaveCount(2);
@@ -82,7 +89,7 @@ usecase({
       title: 'Approve',
       run: async (page) => {
         await page.getByRole('button', { name: 'Approve', exact: true }).click();
-        await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'You approved Acme CLI' })).toBeVisible();
         expect(sent.signIns).toEqual([
           { csrf: 'device-csrf', method: 'password', email: 'mailbox@example.com', password, user_code: DEVICE_CODE },
         ]);

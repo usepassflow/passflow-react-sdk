@@ -43,7 +43,7 @@ usecase({
         await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
         await page.getByLabel('Password', { exact: true }).fill(password);
         await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-        await expect(page.getByRole('heading', { name: 'Approve sign-in to Acme CLI' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Approve Acme CLI', exact: true })).toBeVisible();
         await expect(page.getByText(DEVICE_CODE, { exact: true })).toBeVisible();
         expect(sent.signIns).toEqual([
           { csrf: 'device-csrf', method: 'password', email: 'mailbox@example.com', password, user_code: DEVICE_CODE },
@@ -55,7 +55,7 @@ usecase({
       title: 'Check the code and approve the device',
       run: async (page) => {
         await page.getByRole('button', { name: 'Approve this device', exact: true }).click();
-        await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'You approved Acme CLI' })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
         expect(sent.approvals).toEqual([
           { csrf: 'device-csrf', approval_ticket: 'approval-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },

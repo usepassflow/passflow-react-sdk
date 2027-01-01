@@ -73,7 +73,7 @@ usecase({
       title: 'Type the authenticator code',
       run: async (page) => {
         await page.getByLabel('Authenticator code').pressSequentially('123456');
-        await expect(page.getByRole('heading', { name: 'Approve sign-in to Acme CLI' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Approve Acme CLI', exact: true })).toBeVisible();
         await expect(page.getByText(DEVICE_CODE, { exact: true })).toBeVisible();
         expect(secondFactors).toEqual([
           {
@@ -91,7 +91,7 @@ usecase({
       title: 'Check the code and approve the device',
       run: async (page) => {
         await page.getByRole('button', { name: 'Approve this device', exact: true }).click();
-        await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'You approved Acme CLI' })).toBeVisible();
         await expect(page.getByText('You can close this page.')).toBeVisible();
         expect(sent.approvals).toEqual([
           { csrf: 'device-csrf', approval_ticket: 'both-factors-ticket', granted_scopes: ['openid'], user_code: DEVICE_CODE },

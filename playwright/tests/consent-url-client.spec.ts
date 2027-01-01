@@ -164,7 +164,7 @@ for (const known of [true, false]) {
       await expect(warning).toHaveText(`Message for ${codes[index]?.[0]}.`);
     }
     await expect(page.getByTestId('consent-verified')).toHaveCount(0);
-    await expect(page.getByText('Verified client')).toHaveCount(0);
+    await expect(page.getByText('Verified app')).toHaveCount(0);
     const host = page.getByTestId('consent-client-host');
     expect(await typography(host)).toEqual(await typography(title(page)));
 
@@ -204,11 +204,11 @@ for (const known of [true, false]) {
 test('without an address on the screen, the owner line says which address it means', async ({ page }) => {
   await page.route('**/oidc/requests/abc', (route) => route.fulfill({ json: { ...consentRequest, known_as: 'Acme' } }));
   await openStory(page, 'flows-consentflow--default', '&consent_challenge_id=abc');
-  await expect(page.getByTestId('consent-known-client')).toHaveText('Callback address belongs to Acme');
+  await expect(page.getByTestId('consent-known-client')).toHaveText("The address you'll be sent to belongs to Acme");
   await expect(page.getByTestId('consent-redirect-host')).toHaveCount(0);
 
   await openStory(page, 'components-loginscreen-consent-client--known-client-without-address');
-  await expect(page.getByTestId('consent-known-client')).toHaveText('Callback address belongs to Acme');
+  await expect(page.getByTestId('consent-known-client')).toHaveText("The address you'll be sent to belongs to Acme");
   await expectAccessible(page);
 });
 
@@ -224,13 +224,13 @@ test('the badge names a loopback redirect, and a dynamic client has a prominent 
   await page.setViewportSize({ width: 390, height: 844 });
   await openStory(page, 'components-loginscreen-consent-client--verified');
   const badge = page.getByTestId('consent-verified');
-  await expect(badge).toHaveText('Verified client');
+  await expect(badge).toHaveText('Verified app');
   const hostSize = Number.parseFloat((await typography(page.getByTestId('consent-client-host'))).fontSize);
   expect(hostSize).toBeLessThan(Number.parseFloat((await typography(title(page))).fontSize));
   await expectAccessible(page);
 
   await switchStory(page, 'components-loginscreen-consent-client--verified-loopback');
-  await expect(badge).toHaveText('Verified client, sending access to an app on this computer');
+  await expect(badge).toHaveText('Verified app, sending access to this computer');
   await expect(page.getByTestId('consent-redirect-host')).toHaveText('localhost');
 
   await switchStory(page, 'components-loginscreen-consent-client--unverified-dynamic');
@@ -261,12 +261,12 @@ test('a device approval lists its resources and scopes before the approval', asy
   const resources = page.getByTestId('access-resources');
   await expect(resources.getByText('Sample', { exact: true })).toBeVisible();
   await expect(resources.getByText('http://localhost:8090/mcp', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('access-scope-offline_access')).toHaveText(/^Offline accessStay signed in/);
+  await expect(page.getByTestId('access-scope-offline_access')).toHaveText(/^Stay connectedKeep access/);
   await expect(page.getByTestId('access-scope-mcp')).toHaveText('mcp');
   await expect(page.getByTestId('access-scope-openid')).toBeVisible();
   await expect(page.getByTestId('access-scope-openid').getByRole('switch')).toHaveCount(0);
   await expect(page.getByRole('switch')).toHaveCount(3);
-  for (const name of ['See your email address', 'Offline access', 'mcp']) {
+  for (const name of ['See your email address', 'Stay connected', 'mcp']) {
     await expect(page.getByRole('switch', { name, exact: true })).toBeChecked();
   }
   await expectStacked([page.getByTestId('access-scopes'), page.getByRole('button', { name: 'Approve', exact: true })]);

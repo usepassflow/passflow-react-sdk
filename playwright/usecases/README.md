@@ -183,8 +183,8 @@ Then run `pnpm usecases:run '\d-<id>\.usecase'` twice, look at every screenshot,
 
 `config` is what an admin, the server operator or the app developer writes, never what an endpoint answers:
 
-- `app`: app fields by their server names. `server`: YAML settings. `resources`: other objects, such as IdP
-  connections or a provider's own settings.
+- `app`: fields of the Passflow app that people log in with, by their server names. `server`: YAML settings. `resources`:
+  other objects, such as an OAuth app that asks for access (`oauth_app`), IdP connections or a provider's own settings.
 - `props`: React props, matching the demo page the entry opens (`src/dev-*.tsx`).
 - `url`: where the flow starts. `account`: a condition no setting controls.
 

@@ -65,6 +65,12 @@ const deviceChoices = (device: UseDeviceVerifyProps, busy: boolean): LoginScopeC
   };
 };
 
+/** A passkey logs the person in to the Passflow app that asked. In the other modes an OAuth app can ask, and gets access. */
+const doneTitle = (info: DeviceVerifyInfo | null): string => {
+  if (info?.mode === 'passkey') return info.app_name ? `You're signed in to ${info.app_name}` : "You're signed in";
+  return info?.app_name ? `You approved ${info.app_name}` : 'Request approved';
+};
+
 /** What approving gives the app: the resources by name, and the scope choices with their claims. */
 const deviceAccess = (device: UseDeviceVerifyProps, info: DeviceVerifyInfo, busy: boolean) => ({
   resources: usable(info.resources, readResource),
@@ -98,7 +104,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
   if (device.status === 'done') {
     return {
       chrome: {
-        title: device.info?.app_name ? `You're signed in to ${device.info.app_name}` : "You're signed in",
+        title: doneTitle(device.info),
         subtitle: 'Go back to your terminal.',
       },
       state: {
@@ -114,7 +120,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
     const error = device.error ?? deviceErrorOfType('mode_disabled');
     return {
       chrome: {
-        title: 'Sign-in stopped',
+        title: 'Request stopped',
       },
       state: {
         kind: 'status',
@@ -129,7 +135,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
     const error = device.error ?? deviceErrorOfType('generic');
     return {
       chrome: {
-        title: 'Sign-in stopped',
+        title: 'Request stopped',
       },
       state: {
         kind: 'status',
@@ -173,7 +179,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
     if (authenticated) {
       return {
         chrome: {
-          title: `Approve sign-in to ${device.info.app_name}`,
+          title: `Approve ${device.info.app_name}`,
           titleTestId: 'device-consent-app-name',
           subtitle: 'Approve only if this code matches your terminal.',
         },
@@ -223,7 +229,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
   if (device.awaitsApproval) {
     return {
       chrome: {
-        title: `Approve sign-in to ${device.info.app_name}`,
+        title: `Approve ${device.info.app_name}`,
         titleTestId: 'device-consent-app-name',
         subtitle: `Review what ${device.info.app_name} will receive, then approve.`,
       },
@@ -271,7 +277,7 @@ export const getDeviceLoginScreenProps = (device: UseDeviceVerifyProps): LoginSc
 
   return {
     chrome: {
-      title: `Approve sign-in to ${device.info.app_name}`,
+      title: `Approve ${device.info.app_name}`,
       titleTestId: 'device-consent-app-name',
       subtitle: 'Continue only if this code matches your terminal.',
       variant: 'sign-in',

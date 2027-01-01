@@ -580,7 +580,7 @@ export const newPasswordUnavailableMessage = "We couldn't save your password. Tr
 export const passwordSavedRateLimitedMessage =
   'Your password was saved, but we cannot send a verification code right now. Wait a few minutes, then sign in with your new password.';
 
-/** The password was changed for a client that registered itself: the answer has no tokens, and the user signs in from the app. */
+/** An older server saved the password but started no session, because an OAuth app had asked for the login. */
 export const passwordSavedSignInAgainErrorId = 'error.reset.password_saved.sign_in_again';
 export const passwordSavedSignInAgainMessage =
   'Your new password is saved. Go back to the service and sign in with your new password.';

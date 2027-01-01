@@ -50,7 +50,7 @@ describe('SignOutFlow', () => {
     ["the info's app over the URL's", '?app_id=url-app', 'ready', { app_id: 'field-app' }, 'field-app'],
     ["the info's app without one in the URL", '', 'ready', { app_id: 'field-app' }, 'field-app'],
     ["no app when the info says so, over the URL's", '?app_id=url-app', 'ready', { app_id: '' }, ''],
-    ["the URL's app when the info has no field", '?app_id=url-app&client_id=third-party', 'ready', {}, 'url-app'],
+    ["the URL's app when the info has no field", '?app_id=url-app&client_id=oauth-app', 'ready', {}, 'url-app'],
   ])('asks for the look of %s', (_name, search, status, fields, expected) => {
     window.history.replaceState(null, '', `/web/signout${search}`);
     signOut.mockReturnValue({ status, info: fields && { csrf_token: 'csrf-1', ...fields }, error: null });
@@ -62,7 +62,7 @@ describe('SignOutFlow', () => {
   });
 
   it("asks for no app's look without a field in the info or an app in the URL", () => {
-    window.history.replaceState(null, '', '/web/signout?client_id=third-party');
+    window.history.replaceState(null, '', '/web/signout?client_id=oauth-app');
     signOut.mockReturnValue({ status: 'ready', info: { csrf_token: 'csrf-1' }, error: null });
 
     render(<SignOutFlow />);

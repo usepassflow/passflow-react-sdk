@@ -340,7 +340,7 @@ export const OPENID_SCOPE = {
   required: true,
 };
 
-/** The claims a scope releases to a third-party app, as the server lists them for the consent and device pages. */
+/** The claims a scope releases to an OAuth app, as the server lists them for the consent and device pages. */
 export const scopeClaims = (scope: string, names: string[]) =>
   names.map((name) => ({ entry: `claim:${name}`, name, kind: 'scope', scope }));
 
@@ -359,8 +359,8 @@ export async function devicePosts(page: Page, path: string, json: unknown): Prom
 
 /**
  * The device page of "Acme CLI"; `deviceInfo` sets the mode and overrides the rest of the answer, and `signIn` is what
- * the sign-in there answers. The default is a first-party app that asks for `openid` alone: the server lists claims only
- * for a third-party app. Only the right code finds the request. Returns the sign-ins and the approvals sent. The shapes
+ * the sign-in there answers. The default is a Passflow app that asks for `openid` alone: the server lists claims only
+ * for an OAuth app. Only the right code finds the request. Returns the sign-ins and the approvals sent. The shapes
  * are the hook's
  * (src/hooks/use-device-verify.ts).
  */

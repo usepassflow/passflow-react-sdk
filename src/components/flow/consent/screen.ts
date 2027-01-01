@@ -103,7 +103,8 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
   const info = consent.info;
   if (!info) return null;
 
-  const appName = info.app_name?.trim() || info.client_id;
+  // Never the client ID: for some apps it is a whole URL.
+  const knownName = info.app_name?.trim() || info.client_host;
   const busy = consent.status === 'working';
   const { claims, grantedScopes } = consent;
   const resources = usable(info.resources, readConsentResource(grantedScopes, claims, requiredResourceScopes(info)));
@@ -114,17 +115,17 @@ export const getConsentLoginScreenProps = (consent: UseConsentProps): LoginScree
 
   return {
     chrome: {
-      title: `Allow ${appName} to access your account?`,
+      title: `Allow ${knownName || 'this app'} to access your account?`,
       subtitle: 'Choose what this service may use, then allow or deny.',
       // The app's own logo replaces the Passflow mark, which is what makes this
       // read as "THIS app is asking" rather than a generic Passflow screen.
       customLogo: info.app_logo_url || undefined,
-      customLogoAlt: logoAlt(appName),
+      customLogoAlt: logoAlt(knownName),
       account: isText(info.account) ? { prompt: 'Signed in as', hint: info.account } : undefined,
     },
     state: {
       kind: 'consent',
-      appName,
+      appName: knownName || 'This app',
       clientHost: info.client_host || undefined,
       redirectHost: info.redirect_host || undefined,
       prominentHost: prominentHost(info),

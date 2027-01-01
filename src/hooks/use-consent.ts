@@ -119,7 +119,7 @@ export type UseConsentProps = {
   error: ConsentError | null;
   /** Metadata for a scope, falling back to the bare scope string. */
   scopeMetadata: (scope: string) => ConsentScopeMetadata;
-  /** The claim disclosures the server staged, read with readClaims. [] when none (first-party apps). */
+  /** The claim disclosures the server staged, read with readClaims. [] when there are none, as when a Passflow app asked. */
   claims: ClaimDisclosure[];
   /** No requested scope is on. Allow is disabled while true. */
   noScopeOn: boolean;

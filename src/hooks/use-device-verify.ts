@@ -32,9 +32,10 @@ import { usePassflow } from './use-passflow';
  * Mode 3 skips the tap entirely, which it earns by using an origin-bound
  * passkey; see the note on confirmWithPasskey.
  *
- * When the app requires a second factor, the first ticket cannot approve: the
- * server refuses it. The page asks for the factor (`/oidc/device/second-factor`)
- * and approves with the ticket that answers, which records both.
+ * When the Passflow app the person logs in with requires a second factor, the
+ * first ticket cannot approve: the server refuses it. The page asks for the
+ * factor (`/oidc/device/second-factor`) and approves with the ticket that
+ * answers, which records both.
  */
 
 /** The UI the server resolved for this challenge. A closed set — the client does not choose. */
@@ -45,6 +46,7 @@ export type DeviceVerifyInfo = {
   mode: DeviceUIMode;
   /** Absent for `passkey` mode, by design — see device_page.go. */
   user_code?: string;
+  /** The app that asked for the code. */
   app_name: string;
   /** What approving gives access to; older servers send none. */
   resources?: ConsentResource[] | null;
@@ -57,12 +59,21 @@ export type DeviceVerifyInfo = {
     password: boolean;
     passkey: boolean;
   };
-  /** Whether the app lets only humans sign in, and the check it asks for then; older servers send neither. */
+  /**
+   * Whether the Passflow app the person logs in with lets only humans sign in, and the check it asks for then; older
+   * servers send neither.
+   */
   bot_mode?: AppSettings['bot_mode'];
   anti_bot?: AntiBotSettings;
-  /** The public values of the browser risk providers the app has on; absent when none is on. */
+  /**
+   * The public values of the browser risk providers that the Passflow app the person logs in with has on; absent when
+   * none is on.
+   */
   attack_protection?: AttackProtectionSettings;
-  /** The app the code belongs to; the page loads under it, so its security policy is that app's. */
+  /**
+   * The Passflow app the person logs in with. The page loads under it, so its security policy is that app's. It can
+   * differ from the app that asked for the code.
+   */
   app_id?: string;
   /** The claims the token will carry, before sign-in (a preview). Read with readClaims. */
   claims?: ClaimDisclosure[] | null;
@@ -101,7 +112,7 @@ export type DeviceVerifyStatus =
   | 'ready'
   /** A call is in flight. */
   | 'working'
-  /** A first factor proven; the app wants a second before anything can be approved. */
+  /** A first factor proven; the Passflow app the person logs in with wants a second before anything can be approved. */
   | 'second_factor'
   /** Identity proven, ticket held, not yet approved. */
   | 'signed_in'
@@ -183,7 +194,7 @@ type DeviceSignInAnswer = {
   email?: string;
   /** Read by nothing; typed for completeness. */
   device_mode?: DeviceUIMode;
-  /** The app requires a second factor; this ticket cannot approve until one is given. */
+  /** The Passflow app the person logs in with requires a second factor; this ticket cannot approve until one is given. */
   second_factor_required?: boolean;
   second_factor_methods?: string[];
   /** The length of the authenticator code, sent when the second factor includes `totp`. */
@@ -225,7 +236,7 @@ const addressAppId = (): string => {
   return first('appid') || first('app_id');
 };
 
-/** This page under the code's app, keeping the code, so a human check's script is allowed to load. */
+/** This page under the login app of this code, keeping the code, so a human check's script is allowed to load. */
 const addressForApp = (appId: string, code: string): string => {
   const url = new URL(window.location.href);
   for (const key of [...url.searchParams.keys()]) if (isAppIdName(key)) url.searchParams.delete(key);
@@ -279,9 +290,9 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
   const ticketRef = useRef<string | null>(null);
 
   /**
-   * The first-factor ticket, while the app still wants a second. Kept apart
-   * from ticketRef because it cannot approve, so isAuthenticated must not
-   * claim a sign-in the approval would refuse.
+   * The first-factor ticket, while the Passflow app the person logs in with
+   * still wants a second. Kept apart from ticketRef because it cannot approve,
+   * so isAuthenticated must not claim a sign-in the approval would refuse.
    */
   const firstFactorTicketRef = useRef<string | null>(null);
   /** Whether the act that asked for the second factor was an approval. */
@@ -332,10 +343,10 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
   );
 
   /**
-   * The human check a sign-in must carry, as its header. The page has no app settings of its own: an app that only
-   * lets humans sign in names its bot mode and check in the info. A check the server's refusal named (`forced`) is
-   * run whatever the bot mode. A check that cannot give a value is the server's `anti_bot_failed`, so it reads the
-   * same as one the server refused.
+   * The human check a sign-in must carry, as its header. The page has no app settings of its own: when the
+   * Passflow app the person logs in with only lets humans sign in, the info names its bot mode and check. A check the
+   * server's refusal named (`forced`) is run whatever the bot mode. A check that cannot give a value is the server's
+   * `anti_bot_failed`, so it reads the same as one the server refused.
    */
   const passflow = usePassflow();
   const botMode = info?.bot_mode;
@@ -419,7 +430,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
       const data = await parseDeviceResponse<DeviceVerifyInfo>(res);
       if (!activeRef.current) return;
       // The server sets the page's security policy from the app the address names. Under another app, or none, a
-      // human check's script is refused, so the page loads again under the code's app.
+      // human check's script is refused, so the page loads again under the login app of this code.
       if (data.app_id && data.app_id !== addressAppId()) {
         window.location.replace(addressForApp(data.app_id, code));
         return;

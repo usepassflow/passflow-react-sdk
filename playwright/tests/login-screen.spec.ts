@@ -594,7 +594,7 @@ test.describe('LoginScreen Storybook catalog', () => {
 
   test('device states identify the requesting app and use actionable runtime copy', async ({ page }) => {
     await openStory(page, 'components-loginscreen--device-consent');
-    await expect(page.getByRole('heading', { name: 'Approve sign-in to Passflow CLI' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Approve Passflow CLI', exact: true })).toBeVisible();
     await expect(page.getByText('To Passflow by Madappgang')).toHaveCount(0);
 
     await openStory(page, 'components-loginscreen--device-passkey-unsupported');
@@ -746,7 +746,7 @@ test.describe('LoginScreen Storybook catalog', () => {
     for (const id of signedIn) {
       await test.step(id, async () => {
         await openStory(page, id);
-        await expect(page.getByRole('heading', { name: 'Approve sign-in to Passflow CLI' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Approve Passflow CLI', exact: true })).toBeVisible();
         await expect.soft(page.getByText('Approve only if this code matches your terminal.', { exact: true })).toBeVisible();
         await expect(page.getByText('WDJB-MJHT')).toBeVisible();
         await expect(page.getByText(/Signed in as jack@example.com/)).toBeVisible();
@@ -768,7 +768,7 @@ test.describe('LoginScreen Storybook catalog', () => {
 });
 
 test.describe('Consent screen', () => {
-  const scopeLabels = ['Verify your identity', 'View your profile', 'View your email address', 'Stay signed in'];
+  const scopeLabels = ['Verify your identity', 'View your profile', 'View your email address', 'Stay connected'];
 
   test('names the requesting app and lists every scope as granted', async ({ page }) => {
     await openStory(page, 'components-loginscreen--consent-default');
@@ -834,7 +834,7 @@ test.describe('Consent screen', () => {
     // The third row: with a shared input id every label resolved to the FIRST input.
     await page.getByText('View your email address').click();
     await expect(page.getByRole('switch', { name: 'View your email address' })).not.toBeChecked();
-    for (const label of ['Verify your identity', 'View your profile', 'Stay signed in']) {
+    for (const label of ['Verify your identity', 'View your profile', 'Stay connected']) {
       await expect(page.getByRole('switch', { name: label })).toBeChecked();
     }
 

@@ -101,7 +101,7 @@ export const LoginConsent: FC<LoginConsentState> = ({
             <div className='passflow-login-screen-success'>
               <Icon size='small' id='check' type='general' className='icon-success' decorative />
               <span className='passflow-login-screen-success-text' data-testid='consent-verified'>
-                {redirectLoopback ? 'Verified client, sending access to an app on this computer' : 'Verified client'}
+                {redirectLoopback ? 'Verified app, sending access to this computer' : 'Verified app'}
               </span>
             </div>
           ) : null}
@@ -138,7 +138,7 @@ export const LoginConsent: FC<LoginConsentState> = ({
 
         {knownAs ? (
           <p className='passflow-login-screen-hint passflow-consent-known-client' data-testid='consent-known-client'>
-            {redirectHost ? 'This address' : 'Callback address'} belongs to {knownAs}
+            {redirectHost ? 'This address' : "The address you'll be sent to"} belongs to {knownAs}
           </p>
         ) : null}
 

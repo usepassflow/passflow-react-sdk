@@ -25,7 +25,7 @@ usecase({
         { type: 'passkey', strategy: {} },
       ],
       cli_settings: { allow_qr_passkey: true },
-      // A third-party app gets the consent mode instead: its approval must show the scopes and the claims.
+      // An OAuth app gets the consent mode instead: its approval must show the scopes and the claims.
       oidc_settings: { first_party: true },
     },
     url: '<server>/oidc/device',

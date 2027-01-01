@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 
-test('"Sign-in stopped" is ready for Enter: Try again has the focus and opens the code form', async ({ page }) => {
+test('"Request stopped" is ready for Enter: Try again has the focus and opens the code form', async ({ page }) => {
   await page.route('**/settings', (route) =>
     route.fulfill({ path: path.join(__dirname, './responses/passflow-settings.json') }),
   );
@@ -14,7 +14,7 @@ test('"Sign-in stopped" is ready for Enter: Try again has the focus and opens th
   );
 
   await page.goto('http://localhost:5173/device?user_code=WDJB-MJHT');
-  await expect(page.getByRole('heading', { name: 'Sign-in stopped' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Request stopped' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeFocused();
 
   await page.keyboard.press('Enter');
@@ -38,7 +38,7 @@ const openDevice = async (page: Page, methods: { password: boolean; passkey: boo
 
 const expectTurnedOff = async (page: Page) => {
   await expect(page.getByTestId('device-mode-disabled')).toContainText('This sign-in method is turned off. Sign in another way.');
-  await expect(page.getByRole('heading', { name: 'Sign-in stopped' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Request stopped' })).toBeVisible();
   await expect(page.getByRole('button')).toHaveCount(0);
   await expect(page.getByRole('textbox')).toHaveCount(0);
 };
@@ -70,7 +70,7 @@ test('a password that is turned off leaves the passkey on the page', async ({ pa
   await expect(page.getByText('This sign-in method is turned off. Sign in another way.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve with a Passkey', exact: true })).toBeEnabled();
   await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Sign-in stopped' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Request stopped' })).toHaveCount(0);
 });
 
 test('a code for an app with no way to sign in here stops the page', async ({ page }) => {

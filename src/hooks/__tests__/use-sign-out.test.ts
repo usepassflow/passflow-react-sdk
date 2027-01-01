@@ -125,7 +125,7 @@ describe('useSignOut', () => {
       ['carries null', { app_id: null }, ''],
       ['carries an object', { app_id: { id: 'field-app' } }, ''],
     ])('takes app_id from an answer that %s', async (_name, fields, expected) => {
-      stubLocation('?app_id=login-app&client_id=third-party');
+      stubLocation('?app_id=login-app&client_id=oauth-app');
       const { result } = await mountReady({ ...info, ...fields });
 
       expect(result.current.info?.app_id).toBe(expected);
@@ -196,18 +196,18 @@ describe('useSignOut', () => {
     });
 
     it('sends client_id and never app_id, to the info and to the confirm', async () => {
-      stubLocation('?app_id=login-app&client_id=third-party');
+      stubLocation('?app_id=login-app&client_id=oauth-app');
       const { result } = await mountReady({ ...info, app_id: 'field-app' });
       fetchMock.mockResolvedValueOnce(reply({ redirect_url: 'https://acme.test/bye' }));
 
       await act(async () => result.current.confirm());
 
-      expect(call(0).url).toBe('/oidc/end_session/info?client_id=third-party');
+      expect(call(0).url).toBe('/oidc/end_session/info?client_id=oauth-app');
       expect(posts()[0]?.url).toBe('/oidc/end_session');
       expect(Object.fromEntries(formOf(posts()[0]?.init ?? {}))).toEqual({
         confirm: '1',
         csrf_token: 'csrf-1',
-        client_id: 'third-party',
+        client_id: 'oauth-app',
       });
     });
 
@@ -685,7 +685,7 @@ describe('useSignOut', () => {
     });
 
     it("opens app_id's sign-in page when there is no history, whatever client_id says", async () => {
-      stubLocation('?app_id=login-app&client_id=third-party');
+      stubLocation('?app_id=login-app&client_id=oauth-app');
       stubHistory(1);
       const { result } = await mountReady();
 
@@ -696,7 +696,7 @@ describe('useSignOut', () => {
     });
 
     it("opens the URL's app_id when the info names another app", async () => {
-      stubLocation('?app_id=login-app&client_id=third-party');
+      stubLocation('?app_id=login-app&client_id=oauth-app');
       stubHistory(1);
       const { result } = await mountReady({ ...info, app_id: 'field-app' });
 
@@ -715,7 +715,7 @@ describe('useSignOut', () => {
       expect(window.location.href).toBe('/web/signin?app_id=a%26b%3Dc');
     });
 
-    it.each(['', '?client_id=third-party'])('opens the plain sign-in page without app_id, at "%s"', async (search) => {
+    it.each(['', '?client_id=oauth-app'])('opens the plain sign-in page without app_id, at "%s"', async (search) => {
       stubLocation(search);
       stubHistory(1);
       const { result } = await mountReady();
@@ -727,7 +727,7 @@ describe('useSignOut', () => {
     });
 
     it('works from the info-failed state too', async () => {
-      stubLocation('?app_id=login-app&client_id=third-party');
+      stubLocation('?app_id=login-app&client_id=oauth-app');
       stubHistory(1);
       fetchMock.mockResolvedValueOnce(reply({}, 500));
       const { result } = renderHook(() => useSignOut());
