@@ -20,6 +20,7 @@ export {
   authRedirectErrorMessage,
   emailCodeErrorMessage,
   emailSharedUnverifiedErrorId,
+  failedFieldsOf,
   finishElsewhereMessage,
   finishElsewhereMessageFrom,
   invitationErrorMessageFrom,

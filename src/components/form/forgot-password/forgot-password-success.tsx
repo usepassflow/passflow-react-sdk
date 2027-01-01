@@ -6,7 +6,7 @@ import { useAntiBot, useAppSettings, useForgotPassword } from '@/hooks';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import '@/styles/index.css';
 import type { PassflowSendPasswordResetEmailPayload } from '@passflow/core';
-import { useUrlParams, verificationLinkErrorMessage } from '@/utils';
+import { failedFieldsOf, useUrlParams, verificationLinkErrorMessage } from '@/utils';
 
 const searchParamsForgotPasswordSuccessSchema = Yup.object().shape({
   identity: Yup.string().oneOf(['email', 'phone', 'username']).required(),
@@ -31,8 +31,7 @@ const ForgotPasswordSuccessScreen = () => {
   try {
     searchParamsForgotPasswordSuccessSchema.validateSync(params, { abortEarly: false });
   } catch (error) {
-    const fields = (error as Yup.ValidationError).inner?.map(({ path }) => path);
-    console.error('[passflow] invalid password-reset confirmation link', fields);
+    console.error('[passflow] invalid password-reset confirmation link', failedFieldsOf(error));
     throw new Error(verificationLinkErrorMessage);
   }
 

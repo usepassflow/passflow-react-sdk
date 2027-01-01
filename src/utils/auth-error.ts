@@ -14,6 +14,7 @@ import {
   SSO_CONNECTION_REQUIRED_ERROR_ID,
   SSO_EMAIL_TAKEN_ERROR_ID,
 } from '@passflow/core';
+import type { ValidationError } from 'yup';
 import type { AuthFlow, AuthOperation, AuthUiError } from '@/types';
 
 const AUTH_ERROR_COPY: Record<AuthFlow, Record<AuthOperation, AuthUiError>> = {
@@ -68,6 +69,9 @@ export const authRedirectErrorMessage =
 
 export const verificationLinkErrorMessage =
   'This verification link is invalid or incomplete. Request a new link or code and try again.';
+
+/** The names of the fields that failed a check of the address, for the console. */
+export const failedFieldsOf = (error: unknown) => (error as ValidationError).inner?.map(({ path }) => path);
 
 export const invitationLinkErrorMessage = 'This invitation link is invalid or has expired.';
 
