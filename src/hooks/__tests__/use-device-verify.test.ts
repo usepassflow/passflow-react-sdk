@@ -818,15 +818,15 @@ describe('useDeviceVerify', () => {
 
     beforeEach(() => replace.mockReset());
 
-    it('reloads with the code’s app id when the address names another app or none', async () => {
+    it('reloads with the login app’s id when the address names another app or none', async () => {
       at('?user_code=WDJB-MJHT&AppId=other-app');
-      fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), app_id: 'code-app' }));
+      fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), app_id: 'login-app' }));
       const { result } = renderHook(() => useDeviceVerify());
 
       await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
       const url = new URL(replace.mock.calls[0][0] as string);
       expect(url.pathname).toBe('/oidc/device');
-      expect(url.searchParams.get('app_id')).toBe('code-app');
+      expect(url.searchParams.get('app_id')).toBe('login-app');
       expect(url.searchParams.get('user_code')).toBe('WDJB-MJHT');
       expect([...url.searchParams.keys()].filter((key) => key.toLowerCase() === 'appid')).toEqual([]);
       expect(result.current.status).toBe('loading');
@@ -836,7 +836,7 @@ describe('useDeviceVerify', () => {
       at('');
       const { result } = renderHook(() => useDeviceVerify());
       await waitFor(() => expect(result.current.status).toBe('code_entry'));
-      fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), app_id: 'code-app' }));
+      fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), app_id: 'login-app' }));
 
       act(() => result.current.submitCode('WDJB-MJHT'));
 
@@ -844,9 +844,9 @@ describe('useDeviceVerify', () => {
       expect(new URL(replace.mock.calls[0][0] as string).searchParams.get('user_code')).toBe('WDJB-MJHT');
     });
 
-    it('stays when the address already names the code’s app', async () => {
-      at('?user_code=WDJB-MJHT&app_id=code-app');
-      fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), app_id: 'code-app' }));
+    it('stays when the address already names the login app', async () => {
+      at('?user_code=WDJB-MJHT&app_id=login-app');
+      fetchMock.mockResolvedValueOnce(reply({ ...info('full_login'), app_id: 'login-app' }));
       const { result } = renderHook(() => useDeviceVerify());
 
       await waitFor(() => expect(result.current.status).toBe('ready'));

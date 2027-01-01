@@ -1174,7 +1174,7 @@ const consentScopes: LoginConsentState['scopes'] = [
   },
   { scope: 'profile', label: 'View your profile', description: 'Your name and profile picture.', granted: true },
   { scope: 'email', label: 'View your email address', description: 'The email address on your account.', granted: true },
-  { scope: 'offline_access', label: 'Stay signed in', granted: true },
+  { scope: 'offline_access', label: 'Stay connected', granted: true },
 ];
 
 const consent = (overrides: Partial<LoginConsentState> = {}): LoginConsentState => ({

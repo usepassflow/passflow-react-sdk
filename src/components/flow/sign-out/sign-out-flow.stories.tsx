@@ -75,7 +75,7 @@ const serve =
 
 const readyInfo: SignOutInfo = { csrf_token: 'csrf-story', app_name: 'Acme Notes', account: 'alex@example.com' };
 
-/** A first-party app with a signed-in account. Sign out shows the error a refused sign-out gets. */
+/** A Passflow app, with a signed-in account. Sign out shows the error a refused sign-out gets. */
 export const Ready: Story = {
   beforeEach: serve({ body: readyInfo }),
 };

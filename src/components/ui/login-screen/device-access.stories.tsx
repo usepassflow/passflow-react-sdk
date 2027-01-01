@@ -63,9 +63,16 @@ const claim = (entry: string, label: string): LoginClaim => ({ entry, label });
 
 const openid: LoginConsentScope = {
   scope: 'openid',
-  label: 'Sign in',
-  description: 'Confirm your identity',
+  label: 'Confirm who you are',
+  description: "Lets the service know it's you",
   required: true,
+  granted: true,
+};
+
+const stayConnected: LoginConsentScope = {
+  scope: 'offline_access',
+  label: 'Stay connected',
+  description: "Keep access when you're not using it, until you remove it",
   granted: true,
 };
 
@@ -77,7 +84,7 @@ const scopes: LoginConsentScope[] = [
     granted: true,
     claims: [claim('claim:email', 'email'), claim('claim:email_verified', 'email_verified')],
   },
-  { scope: 'offline_access', label: 'Offline access', description: 'Stay signed in', granted: true },
+  stayConnected,
   { scope: 'mcp', label: 'mcp', granted: true },
 ];
 
@@ -184,7 +191,7 @@ export const UnseenClaimsReview: Story = {
           granted: true,
           claims: [claim('claim:email', 'email'), claim('claim:email_verified', 'email_verified')],
         },
-        { scope: 'offline_access', label: 'Offline access', description: 'Stay signed in', granted: true },
+        stayConnected,
       ],
       receives: [claim('claim:customer_plan', 'Your subscription plan')],
     }),
@@ -221,8 +228,8 @@ export const OneTapNoScopeOn: Story = {
   args: oneTap(choices({ scopes: allOff, noScopeOn: true })),
 };
 
-/** A first-party app: switches and no claim section. Focus opens on the signed-in line. */
-export const FirstPartyNoClaims: Story = {
+/** A Passflow app: switches and no claim section. Focus opens on the signed-in line. */
+export const PassflowAppNoClaims: Story = {
   args: approval(
     choices({
       scopes: scopes.map(({ claims: _claims, ...item }) => item),

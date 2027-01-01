@@ -37,8 +37,10 @@ usecase({
   docsSection: 'OAuth and OIDC',
   docs: 'https://docs.usepassflow.com/guides/oauth/consent#what-the-user-sees',
   config: {
-    app: { oidc_settings: { first_party: false }, redirect_urls: [callback] },
-    url: `<server>/oidc/authorize?client_id=<app-id>&redirect_uri=${callback}&response_type=code&scope=openid%20email%20profile&state=<state>&code_challenge=<generated-challenge>&code_challenge_method=S256`,
+    // The person logs in with the default login app, a Passflow app. The OAuth app only asks.
+    server: { login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>' } } },
+    resources: { oauth_app: { oidc_settings: { first_party: false }, redirect_urls: [callback] } },
+    url: `<server>/oidc/authorize?client_id=<oauth-app-id>&redirect_uri=${callback}&response_type=code&scope=openid%20email%20profile&state=<state>&code_challenge=<generated-challenge>&code_challenge_method=S256`,
     account: 'is signed in and has not allowed this client these scopes before',
   },
   mocksFrom: ['consent-claims-flow.spec.ts'],

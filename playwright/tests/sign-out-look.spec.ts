@@ -5,7 +5,7 @@ import { auditStory, waitForStoryRendered } from './storybook.helpers';
 const storybookUrl = 'http://localhost:6107';
 const bye = 'https://acme.test/bye';
 // The app whose look the screen wears is not the app that asked for the sign-out.
-const appQuery = '&app_id=login-app&client_id=third-party';
+const appQuery = '&app_id=login-app&client_id=oauth-app';
 
 const logo =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='red'/%3E%3C/svg%3E";
@@ -233,7 +233,7 @@ for (const { name, query, info, appSettings, requests } of [
   { name: 'settings never answer', query: appQuery, info: signOutInfo, appSettings: never, requests: ['login-app'] },
   {
     name: 'there is no app_id',
-    query: '&client_id=third-party',
+    query: '&client_id=oauth-app',
     info: signOutInfo,
     appSettings: themed('light'),
     requests: [],
@@ -273,7 +273,7 @@ test('ui_locales=fr keeps the English screen', async ({ page, context }) => {
 
 for (const { name, query, target } of [
   { name: "app_id's sign-in page", query: appQuery, target: '/web/signin?app_id=login-app' },
-  { name: 'the plain sign-in page without app_id', query: '&client_id=third-party', target: '/web/signin' },
+  { name: 'the plain sign-in page without app_id', query: '&client_id=oauth-app', target: '/web/signin' },
 ]) {
   test(`Cancel with no history opens ${name}`, async ({ page, context }) => {
     await mockServer(context, { info: signOutInfoFor('field-app') });

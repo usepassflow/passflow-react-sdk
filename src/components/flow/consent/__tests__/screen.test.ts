@@ -553,7 +553,7 @@ describe('a server response for a pasted URL client', () => {
       {
         code: 'brand_lookalike',
         severity: 'high',
-        message: 'This client looks like Claude, but claude-login.example.com does not belong to it.',
+        message: 'This app looks like Claude, but claude-login.example.com does not belong to it.',
       },
       {
         code: 'localhost_redirect',
@@ -563,7 +563,7 @@ describe('a server response for a pasted URL client', () => {
       {
         code: 'unverified_client',
         severity: 'info',
-        message: 'This client is not verified. Check that you know its address before you allow it.',
+        message: 'This app is not verified. Check that you know its address before you allow it.',
       },
     ],
   };
@@ -596,7 +596,7 @@ describe('a server response for a pasted URL client', () => {
     ]);
   });
 
-  it('shows a first-party app as before', () => {
+  it('shows a request of a Passflow app as before', () => {
     const state = stateOf({
       ...response,
       first_party: true,

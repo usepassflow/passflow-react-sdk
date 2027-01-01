@@ -61,7 +61,7 @@ describe('useSignOutLook', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    openAt('?app_id=url-app&client_id=third-party');
+    openAt('?app_id=url-app&client_id=oauth-app');
     prefersDark(false);
   });
 

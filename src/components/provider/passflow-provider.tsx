@@ -353,8 +353,8 @@ export const ENROLLMENT_CONFIRM_PATTERN = /\/auth\/2fa\/setup\/confirm\b/;
 // read stays primary (a consumer could mount the SDK long after boot,
 // on a different URL); this is the fallback that makes the OIDC opt-in
 // immune to mount-vs-navigation timing. Observed in the field: the
-// OIDF conformance login intermittently proceeded as a plain
-// first-party login (tokens in the response, no redirect_url) because
+// OIDF conformance login intermittently proceeded as a
+// login without the OIDC request (tokens in the response, no redirect_url) because
 // the whole OIDC layer keyed off a single mount-time read.
 const bootParentChallengeId = readParentChallengeIdFromURL();
 
@@ -480,8 +480,8 @@ export const followParentAnswer = (answer: unknown, appId?: string): ParentAnswe
  *
  * Implementation note: previously this hook lived in the bundled
  * login-app at `login-app/src/App.tsx::useAuthFlowInterceptor`.
- * Moved into the SDK so any Passflow consumer that mounts
- * `<PassflowProvider>` gets full OIDC RP integration automatically.
+ * Moved into the SDK so any page that mounts `<PassflowProvider>`
+ * can be the login page for a request at `/oidc/authorize`.
  */
 const useOIDCInterceptor = (
   parentChallengeId: string | undefined,

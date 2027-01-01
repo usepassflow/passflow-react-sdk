@@ -79,7 +79,7 @@ for (const [name, fields] of [
 }
 
 test('turning off email keeps the API disclosure but omits the scope', async ({ page }) => {
-  await openFlow(page, 'third-party-claims');
+  await openFlow(page, 'o-auth-app-claims');
   await expect(page.getByText('email_verified', { exact: true })).toBeVisible();
   await page.getByText('See your email address', { exact: true }).click();
   await expect(page.getByText('email_verified', { exact: true })).toBeHidden();

@@ -768,7 +768,7 @@ test.describe('LoginScreen Storybook catalog', () => {
 });
 
 test.describe('Consent screen', () => {
-  const scopeLabels = ['Verify your identity', 'View your profile', 'View your email address', 'Stay signed in'];
+  const scopeLabels = ['Verify your identity', 'View your profile', 'View your email address', 'Stay connected'];
 
   test('names the requesting app and lists every scope as granted', async ({ page }) => {
     await openStory(page, 'components-loginscreen--consent-default');
@@ -834,7 +834,7 @@ test.describe('Consent screen', () => {
     // The third row: with a shared input id every label resolved to the FIRST input.
     await page.getByText('View your email address').click();
     await expect(page.getByRole('switch', { name: 'View your email address' })).not.toBeChecked();
-    for (const label of ['Verify your identity', 'View your profile', 'Stay signed in']) {
+    for (const label of ['Verify your identity', 'View your profile', 'Stay connected']) {
       await expect(page.getByRole('switch', { name: label })).toBeChecked();
     }
 

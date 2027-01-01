@@ -18,17 +18,23 @@ usecase({
   docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/sign-in-hooks#step-1-turn-the-hook-on-for-the-app',
   config: {
+    // The Passflow app the person logs in with, which is the default login app. The OAuth app only asks.
     app: {
-      type: 'cli',
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
-      cli_settings: { allow_qr_device_code: true },
-      oidc_settings: { first_party: false },
-      sign_in_hooks: { url: 'https://hooks.example.com/passflow', enabled: ['token_claims'] },
     },
-    resources: { device_authorization: { scope: 'openid email' } },
+    server: { login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>' } } },
+    resources: {
+      oauth_app: {
+        type: 'cli',
+        cli_settings: { allow_qr_device_code: true },
+        oidc_settings: { first_party: false },
+        sign_in_hooks: { url: 'https://hooks.example.com/passflow', enabled: ['token_claims'] },
+      },
+      device_authorization: { scope: 'openid email' },
+    },
     url: '<server>/oidc/device?user_code=<code>',
     account:
-      'gets the claim "plan" from the hook, described as "Your subscription plan"; the app has a generated hook secret, which the server requires before it turns an event on',
+      'gets the claim "plan" from the hook, described as "Your subscription plan"; the OAuth app has a generated hook secret, which the server requires before it turns an event on',
   },
   mocksFrom: ['device-claims-flow.spec.ts', 'email-verification.helpers.ts'],
   mocks: async (page, config) => {
@@ -36,6 +42,7 @@ usecase({
       page,
       {
         mode: 'consent',
+        app_id: 'acme-portal',
         scopes: ['openid', 'email'],
         scope_metadata: [OPENID_SCOPE, { scope: 'email', label: 'See your email address', description: '', required: false }],
         claims: emailClaims,

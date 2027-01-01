@@ -27,7 +27,10 @@ export type UseResetPasswordProps = () => {
    * the text to show.
    */
   isPasswordSaved: boolean;
-  /** With `isPasswordSaved`: the user signs in from the app they came from, so a link to this page's sign-in is wrong. */
+  /**
+   * With `isPasswordSaved`: show no link to this page's sign-in. Only with Passflow server v0.185.0 to v0.211.x. Always
+   * `false` with a later server.
+   */
   isSignInFromApp: boolean;
   reset: () => void;
   /** The emailed-code step a password change may answer with. No resend: the reset link is spent. */

@@ -48,9 +48,9 @@ export type DeviceErrorType =
   | 'code_already_approved'
   /** RFC 8628 §5.1 budget spent. */
   | 'too_many_attempts'
-  /** The app owner has this sign-in mode switched off. Renders the refusal. */
+  /** This sign-in mode is switched off. Renders the refusal. */
   | 'mode_disabled'
-  /** The requesting app is gone, or its sign-in method is not configured. */
+  /** The app that asked is gone, or the Passflow app that people log in with cannot be used. */
   | 'app_unavailable'
   /** Wrong email or password. */
   | 'bad_credentials'

@@ -261,12 +261,12 @@ test('a device approval lists its resources and scopes before the approval', asy
   const resources = page.getByTestId('access-resources');
   await expect(resources.getByText('Sample', { exact: true })).toBeVisible();
   await expect(resources.getByText('http://localhost:8090/mcp', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('access-scope-offline_access')).toHaveText(/^Offline accessStay signed in/);
+  await expect(page.getByTestId('access-scope-offline_access')).toHaveText(/^Stay connectedKeep access/);
   await expect(page.getByTestId('access-scope-mcp')).toHaveText('mcp');
   await expect(page.getByTestId('access-scope-openid')).toBeVisible();
   await expect(page.getByTestId('access-scope-openid').getByRole('switch')).toHaveCount(0);
   await expect(page.getByRole('switch')).toHaveCount(3);
-  for (const name of ['See your email address', 'Offline access', 'mcp']) {
+  for (const name of ['See your email address', 'Stay connected', 'mcp']) {
     await expect(page.getByRole('switch', { name, exact: true })).toBeChecked();
   }
   await expectStacked([page.getByTestId('access-scopes'), page.getByRole('button', { name: 'Approve', exact: true })]);

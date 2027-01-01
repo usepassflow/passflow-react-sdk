@@ -176,10 +176,11 @@ export const OldServer: Story = {
 };
 
 /**
- * A third-party app with claims: each claim is listed under the scope that releases it,
+ * An OAuth app with claims: each claim is listed under the scope that releases it,
  * the rest under "This service will receive". Allow's error names the scopes Allow would have granted.
  */
-export const ThirdPartyClaims: Story = {
+export const OAuthAppClaims: Story = {
+  name: 'OAuth App Claims',
   beforeEach: serve({
     ...base,
     client_id: 'notes-app',

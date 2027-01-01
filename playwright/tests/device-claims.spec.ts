@@ -70,7 +70,7 @@ test('a stopped tap focuses the review message without a live announcement', asy
   await expect(page.getByTestId('access-scope-email').getByRole('listitem')).toHaveText(['email', 'email_verified']);
   await expect(page.getByRole('switch')).toHaveCount(1);
   await checkPhone(page);
-  await page.getByText('Offline access', { exact: true }).click();
+  await page.getByText('Stay connected', { exact: true }).click();
   await expect(receives(page)).toBeVisible();
   await expect(approve(page)).toBeEnabled();
 });
@@ -122,8 +122,8 @@ test('an empty selection locks both shortcuts but accepts credentials', async ({
   }
 });
 
-test('first-party approval focuses identity and omits both claim lists', async ({ page }) => {
-  await openStory(page, 'first-party-no-claims');
+test('approval for a Passflow app focuses identity and omits both claim lists', async ({ page }) => {
+  await openStory(page, 'passflow-app-no-claims');
   await expectReviewFocus(page, /Signed in as\s*jack@example\.com/i);
   await expect(email(page)).toBeChecked();
   await expect(page.getByTestId('access-scope-email').getByRole('list')).toHaveCount(0);

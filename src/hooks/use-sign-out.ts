@@ -13,7 +13,8 @@ import { isSafeTarget } from '@/utils/safe-target';
  *
  * `client_id`, `post_logout_redirect_uri` and `state` come from this page's query string and are passed through
  * untouched, so the server, not the page, decides whether the redirect is allowed. `app_id` there
- * names the app whose sign-in page Cancel opens when there is no page to go back to; `client_id` may be another app.
+ * names the Passflow app whose sign-in page Cancel opens when there is no page to go back to. `client_id` can name an
+ * OAuth app, which has no login page.
  *
  * Given `passflow`, a sign-out that succeeds also ends the refresh token that client holds (`POST /user/logout`) and
  * deletes its stored tokens before the browser leaves. A failed revoke still deletes them and still redirects.
@@ -28,11 +29,11 @@ import { isSafeTarget } from '@/utils/safe-target';
 /** What GET /oidc/end_session/info answers. */
 export type SignOutInfo = {
   csrf_token: string;
-  /** Only for a first-party app. */
+  /** Only when `client_id` names a Passflow app. */
   app_name?: string;
   /** The email, username or phone of the signed-in user, when there is one. */
   account?: string;
-  /** The app whose look the screen takes: empty when there is none, undefined when the answer has no such field. */
+  /** The Passflow app whose look the screen takes: empty when there is none, undefined when the answer has no such field. */
   app_id?: string;
 };
 

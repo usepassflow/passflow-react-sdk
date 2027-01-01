@@ -189,7 +189,7 @@ pnpm test:container second-factor-screens -u
    - `button-contract.spec.ts`: all buttons on one page. The dark options are the **… Dark** stories of `Components/Button` in `pnpm storybook`
    - `bank-lock-request.spec.ts`: a locked change in every state, the hash before signing, the veto, withdraw and reject questions (light and dark)
    - `bank-lock-keys.spec.ts`: the bank-lock keys list, and each step of adding and removing a key (light and dark)
-   - `consent-url-client.spec.ts` (light). Looks wrong on purpose: a client names itself with HTML, and the screen shows it as plain text
+   - `consent-url-client.spec.ts` (light). Looks wrong on purpose: an OAuth app names itself with HTML, and the screen shows it as plain text
    - Also wrong on purpose: states with an error, a locked or limited code, and very long names. Look only at whether the message and layout hold
    - For a screen without a dark test, switch the theme in `pnpm storybook`.
 3. They write "checked by &lt;name&gt;" with the date and the version in the release pull request, and it is merged.
@@ -519,12 +519,13 @@ Leave `scopes` out and `@passflow/core` asks for its `DEFAULT_SCOPES`: `openid o
 
 The server refuses `id`, `access:*`, `claim:*` and `2fa_setup` (400). `openid` gives the ID token, and the ID token is where `useUser()` reads `email` and `phone` and where `useMembership()` finds the tenants. In the sign-in forms a server-configured list is sent as it is: without `openid` there is no ID token. A hosted sign-in always asks for `openid`. On JSON-body token delivery the user still signs in, with no email, phone or ID-token membership. On cookie or BFF delivery core does not count the session as signed in without an ID token, so such an app needs `openid` in whichever list applies. See [Cookie apps](#cookie-apps).
 
-### Built-in OIDC RP integration
+### Requests from `/oidc/authorize`
 
-`<PassflowProvider>` is also a full OIDC relying-party SDK out of the
-box. When a `parent_challenge_id` query parameter is present on the
-host page's URL (typical of a Passflow OP redirect to the login UI),
-the provider:
+`<PassflowProvider>` also makes your page the login page for a request
+at `/oidc/authorize`. A Passflow app or an OAuth app sent the request.
+The person logs in here with the Passflow app, and the browser goes
+back to the app that asked. When a `parent_challenge_id` query
+parameter is on the page's URL, the provider:
 
 1. **Installs an interceptor** on `window.fetch` and
    `XMLHttpRequest.prototype.{open,send}` that injects
@@ -695,7 +696,7 @@ export const LoginPage = () => (
 );
 ```
 
-**Where a sign-in ends.** A sign-in that an app started goes back to that app. For any other sign-in, the first of these that applies decides:
+**Where a sign-in ends.** A sign-in for a request that a Passflow app or an OAuth app sent goes back to the one that asked. For any other sign-in, the first of these that applies decides:
 
 1. The address in an invitation or a password reset, once the server has accepted it. The server checks an address on another origin again before the page opens it.
 2. `redirectto` in the URL, else `redirectUrl`. It must be one of your own pages: this origin, under the flow's mount prefix (`/web` here), with no `%` or `//` in the path. For any other address the person sees "Start the sign-in from the service" in place of the form. Give the login page a mount prefix, such as `/web`. Mounted at the root, every path of the origin counts as one of your own pages and is an allowed target.
@@ -1156,7 +1157,7 @@ When the server asks for a step-up, `UserRecovery` first calls `onStepUpRequired
 - A user who must set up an authenticator app at sign-in types one code. It confirms the setup and finishes the sign-in: the recovery codes show, and **Continue** goes on. An older server cannot finish the sign-in with that code and always asks for a second one after the recovery codes. When the setup is saved and the sign-in then fails, the codes still show, and **Continue** asks the user to sign in again.
 - On the hosted page the session exists already while the recovery codes show, so a user who leaves or reloads the page there is signed in. In your app nobody is signed in before **Continue**: a user who leaves the codes has saved the setup and signs in again.
 - In a [cookie app](#cookie-apps) the browser is signed in as soon as the code is accepted. The codes stay on the screen until the user leaves them, and `useAuth().isSignedIn` turns true a moment after that. **Continue**, Back and a link in the app all leave the user signed in, and so does a reload. A closed tab can be opened again, signed in. Every way but **Continue** can lose codes that were not saved: they are not shown again. `passflow.isAuthenticated()` is true already while the codes show, so choose between your sign-in page and your app by `useAuth().isSignedIn`. With `PassflowFlow` on routes of your own, let the sign-in route send a signed-in user on to the app, as in [Guards](#screens). A guarded page that opens from the codes, by Back or a link, can still find nobody signed in: its guard then sends the user to the sign-in, and the user ends on your home page, signed in, not on the guarded page. After **Continue** the asked page opens.
-- When an app started the sign-in on your project's own login page, the user has two minutes to save the recovery codes with a server up to v0.196.0, and up to ten minutes with a later one. After that the setup is saved and the user signs in again.
+- For a sign-in that a Passflow app or an OAuth app asked for, on your project's own login page, the user has two minutes to save the recovery codes with a server up to v0.196.0, and up to ten minutes with a later one. After that the setup is saved and the user signs in again.
 - A setup link an administrator sent to replace a lost authenticator opens on **Set Up a New Authenticator**, also for a user who is signed in and already has one. Pressing **Get Started** uses the link and replaces the old authenticator: from then on only the new one works.
 - Inside a `PassflowProvider` whose app settings are loaded, the two-factor setup and sign-in screens show the app's logo, apply its custom CSS and follow its powered-by setting. They do not load the settings themselves.
 
@@ -1203,7 +1204,7 @@ When the user verifies and the repeated call then fails for another reason, such
 <PassflowProvider {...config} upgrade={{ interceptFetch: true, onSignInRequired: () => router.navigate('/login') }}>
 ```
 
-While it finishes a sign-in that an app started, the hosted login page never calls `onSignInRequired`. It shows the sign-in form for sign-in required and insufficient, and puts the unsatisfiable and rate-limited messages on the page in place of the form.
+While it finishes a sign-in that a Passflow app or an OAuth app asked for, the hosted login page never calls `onSignInRequired`. It shows the sign-in form for sign-in required and insufficient, and puts the unsatisfiable and rate-limited messages on the page in place of the form.
 
 ### Sign-in approvals (push)
 
@@ -1347,7 +1348,7 @@ Nothing to add. `TwoFactorVerifyFlow` and `PassflowFlow` show the number with a 
 
 The consent page (`ConsentFlow`, `useConsent`) and the device approval page (`DeviceVerifyFlow`, `useDeviceVerify`) show each requested scope with the claims it releases, and the person turns whole scopes on or off. A scope left off is not in the token, and UserInfo returns nothing for it. The pages need Passflow server v0.182.0 or later, which sends `claims` and applies `granted_scopes` on the device approve. An older server is not detected and not supported.
 
-When the server (v0.185.0 or later) sends `known_as` for an unverified client, the consent page says in grey, under the redirect address, "This address belongs to <product>". It says nothing about the name that the client gives itself, and it does not mean that the client is verified.
+When the server (v0.185.0 or later) sends `known_as` for an unverified OAuth app, the consent page says in grey, under the redirect address, "This address belongs to <product>". It says nothing about the name that the OAuth app gives itself, and it does not mean that the OAuth app is verified.
 
 Each claim arrives as a `ClaimDisclosure`, exported from the package:
 
@@ -1374,7 +1375,7 @@ Where a claim is listed:
 - An access list's `tenants` claim says which tenants the app gets with the scopes that are on: "Only these tenants: <id>, <id>" when only `tenant:<id>` scopes are on, else "All your tenants", so turning off the last tenant scope widens it to all.
 - The same claim can be listed twice, under its scope and under "This service will receive". No claim has its own switch.
 
-**Allow** and **Approve** both send `granted_scopes`: the scopes left on, in requested order. Claims are never sent. A page with no claims (`[]` or missing, as for first-party apps) has no claim lists and no "This service will receive" section; the scope switches are still there.
+**Allow** and **Approve** both send `granted_scopes`: the scopes left on, in requested order. Claims are never sent. A page with no claims (`[]` or missing, as when a Passflow app asked) has no claim lists and no "This service will receive" section; the scope switches are still there.
 
 In consent and full-login modes the device page has a switch per requested scope; every scope starts on and a required scope cannot be turned off. After sign-in, the server's `required_scopes` decides which scopes are required. With every scope off, **Allow** and **Approve** are disabled with "Turn on at least one permission to continue." The full-login **Sign In** stays enabled: signing in approves nothing, and the approval screen after it applies the rule.
 
@@ -2140,7 +2141,7 @@ const { fetch, isLoading, isError, error, isPasswordSaved, isSignInFromApp } = u
 | isError | `boolean` | Error state |
 | error | `string` | Error message |
 | isPasswordSaved | `boolean` | The password was saved, but the user is not signed in |
-| isSignInFromApp | `boolean` | With `isPasswordSaved`: the user signs in from the app they came from, so show no link to your sign-in page |
+| isSignInFromApp | `boolean` | With `isPasswordSaved`: show no link to your sign-in page. Only with Passflow server v0.185.0 to v0.211.x. Always `false` with a later server |
 
 When `isPasswordSaved` is true, `fetch` resolved `false` and `error` says what to do next, for example go back to the service and sign in with the new password. Show that text and do not ask for the password again.
 
