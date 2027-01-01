@@ -126,6 +126,20 @@ describe('a page that an authorize request opened mounts its form once', () => {
     await pass(200);
     expectForm();
   });
+
+  it('and keeps it when the app id comes after that', async () => {
+    const show = open({ withAppId: false });
+    const answer = deferred<HttpReply>();
+    network.endpoints.set('/settings', answer.promise);
+    show();
+    await pass(11_000);
+    expectForm();
+
+    answer.resolve({ data: { login_app: { app_id: appId } } });
+    await pass(0);
+    expect(sent(exchangePath)).toEqual([]);
+    expectForm();
+  });
 });
 
 it.each([true, false])('an app without an authorize request shows its page at once (app id given: %s)', async (withAppId) => {

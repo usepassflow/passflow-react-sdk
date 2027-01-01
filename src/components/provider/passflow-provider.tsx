@@ -851,11 +851,16 @@ const useSessionExchangeOnMount = (
     // exchange — otherwise the request 400s on "Application ID is
     // missing from request". Not found, or not in time: the form.
     if (!appId) {
-      if (!isDiscoveringAppId) {
+      // An id that comes later starts no exchange: it could replace the form.
+      const giveUp = () => {
+        attemptedRef.current = true;
         showForm();
+      };
+      if (!isDiscoveringAppId) {
+        giveUp();
         return;
       }
-      const timer = setTimeout(showForm, EXCHANGE_ANSWER_LIMIT_MS);
+      const timer = setTimeout(giveUp, EXCHANGE_ANSWER_LIMIT_MS);
       return () => clearTimeout(timer);
     }
     attemptedRef.current = true;
