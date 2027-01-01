@@ -16,6 +16,7 @@ Needs `@passflow/core` 0.61.2.
 - **On the hosted login page, an invitation the server cannot read shows "This invitation link is invalid or has expired."** Before, it showed the server's technical message. An invitation that names no inviter shows the same text.
 - **An invitation the server could not check because of a fault of its own no longer shows as invalid or expired.** The join now asks to try again.
 - **`logout()` finishes on the server also in WebKit, the engine of Safari, when the page navigates right after it.** A logout request that gets no answer is sent once more. This comes with core 0.61.1.
+- **The form of the hosted login page no longer disappears and comes back empty while the page opens.** When an app's login request opened the page, the page showed the form, then "Continuing…", then a new form without what the person had typed. It now shows "Continuing…" first, and the form once, when it is needed. If Passflow does not answer one of these requests within 10 seconds, the page goes on without that answer.
 - **The members screen shows its error text, and no empty link, when the server's answer to an invitation without an email has no link.**
 
 ## [0.73.4] - 2027-01-01

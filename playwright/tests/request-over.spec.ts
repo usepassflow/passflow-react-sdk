@@ -203,3 +203,25 @@ test('"Start again" in a waiting tab ends on the form when the server does not n
   await expect(screen(page)).toHaveCount(0);
   expect(server.reads).toBe(2);
 });
+
+test('the form appears once, after the request was read, and keeps what is typed', async ({ page }) => {
+  await serve(page, { status: 200, json: { request_id: parent } });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**/oidc/requests/${parent}`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto(`${appOrigin}/hosted/signin?appid=request-over-app&parent_challenge_id=${parent}`);
+
+  await expect(page.getByRole('status')).toHaveText('Continuing…');
+  await expect(emailField(page)).toHaveCount(0);
+
+  const exchanged = page.waitForResponse('**/auth/session/exchange');
+  release();
+  await emailField(page).fill('person@example.com');
+  await exchanged;
+  await expect(emailField(page)).toHaveValue('person@example.com');
+});
