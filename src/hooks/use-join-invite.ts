@@ -4,6 +4,7 @@ import { invitationJoinErrorFrom } from '@/utils';
 import {
   invitationLinkErrorMessage,
   inviteEmailUnverifiedErrorId,
+  inviteWithoutInviterErrorId,
   isBrokenInvitation,
   serverErrorIdFrom,
   serverErrorStatusFrom,
@@ -19,7 +20,8 @@ const refusalFrom = (error: unknown): string => {
   if (id === inviteEmailUnverifiedErrorId) return '';
   const status = serverErrorStatusFrom(error);
   // The only token the server reads here is the invitation.
-  if (status === 400 && isBrokenInvitation(id, true)) return invitationLinkErrorMessage;
+  const isUnusable = isBrokenInvitation(id, true) || id === inviteWithoutInviterErrorId;
+  if (status === 400 && isUnusable) return invitationLinkErrorMessage;
   return status === 400 || status === 403 ? (error as Error).message.trim() : '';
 };
 

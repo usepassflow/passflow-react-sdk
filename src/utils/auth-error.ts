@@ -209,6 +209,9 @@ const FINAL_FOR_INVITED_IDS: ReadonlySet<string> = new Set([
   SIGN_IN_REFUSED_ERROR_ID,
 ]);
 
+/** With 400 the invitation names no inviter and never works. With 500 the server could not read the inviter. */
+export const inviteWithoutInviterErrorId = 'error.invalid.invite.token.bad.invitee';
+
 /**
  * A refused invitation, in the address or in an API answer. Apart from the table above: the server's own text for these
  * is for operators, so the SDK's text is always shown.
@@ -224,7 +227,7 @@ const INVITATION_COPY: ReadonlyMap<unknown, string> = new Map([
   ],
   ['error.api.invite.archived', invitationLinkErrorMessage],
   ['error.api.invite.expired', 'This invitation has expired. Ask for a new one.'],
-  ['error.invalid.invite.token.bad.invitee', invitationLinkErrorMessage],
+  [inviteWithoutInviterErrorId, invitationLinkErrorMessage],
   ['error.api.invite.user.already.has.role', 'You already belong to this workspace. Open the service and sign in there.'],
 ]);
 
@@ -279,9 +282,9 @@ export const setupErrorMessageFrom = (error: unknown): string | null =>
     ? setupErrorMessage
     : null;
 
-/** The SDK's text when the server refused the invitation of a sign-up or sign-in, else `null`. */
+/** The SDK's text when the server refused the invitation, else `null`. A 5xx refuses nothing: the server could not read it. */
 export const invitationErrorMessageFrom = (error: unknown): string | null =>
-  INVITATION_COPY.get(readField(readServerError(error), 'id')) ?? null;
+  Number(serverErrorStatusFrom(error)) >= 500 ? null : (INVITATION_COPY.get(serverErrorIdFrom(error)) ?? null);
 
 /**
  * The server's own message for an allow-listed error id, trimmed; `null` for anything else. Duck-typed on
