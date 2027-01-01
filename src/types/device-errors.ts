@@ -17,6 +17,9 @@
  *
  * — a Chrome/CDP internal, about a spec feature, in the middle of a sign-in.
  *
+ * One exception: `login_gate_refused` and `hook_denied`. Their `error_description`
+ * is a sentence the app's admin wrote for this person, so it is shown as plain text.
+ *
  * The technical string is not thrown away; it is just demoted. It rides along
  * in `detail`, which the UI logs to the console and may offer behind a
  * "details" affordance, and which the server also has in its own logs. Diagnosis
@@ -62,6 +65,10 @@ export type DeviceErrorType =
   | 'missing_second_factor'
   /** The account is blocked. */
   | 'account_blocked'
+  /** The app's own rules refuse this person. Comes with the admin's text. */
+  | 'login_gate_refused'
+  /** The app's sign-in hook refused this person. Comes with the admin's text. */
+  | 'hook_denied'
   /** The passkey ceremony did not complete: cancelled, timed out, or none found. */
   | 'passkey_failed'
   /** This browser/authenticator cannot do this passkey sign-in at all. */
@@ -82,7 +89,8 @@ export type DeviceError = {
   type: DeviceErrorType;
   /**
    * Plain, human, safe to render. Written by us, for this screen. Never
-   * interpolated from an exception or a server description.
+   * interpolated from an exception or a server description, except for the two
+   * refusals that carry the admin's text (see the rule above).
    */
   message: string;
   /**

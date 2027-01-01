@@ -3,6 +3,7 @@ import { jwt } from './email-verification.helpers';
 import {
   appOrigin,
   beginMagicLink,
+  errorBody,
   expectWaitingWithoutCode as expectWaiting,
   expiresAt,
   MATCH_CODE,
@@ -60,6 +61,7 @@ const failures = [
   ['expired', 'This link expired. Start again.'],
   ['completed', 'This sign-in was already used. Start again.'],
   ['unavailable', 'Sign-in failed. Start again.'],
+  ['app-refused', 'Ask your team to add you to this app.'],
   ['exchange-failed', 'Sign-in failed. Start again.'],
   ['invited-elsewhere', 'This invitation is for another email address. Open your invitation link again and use that address.'],
   ['turned-off', "This sign-in can't be finished here. Go back to the app and start again."],
@@ -80,6 +82,12 @@ for (const [outcome, message] of failures) {
       expect(body).not.toHaveProperty('parent_challenge_id');
       if (!finish) return route.fulfill({ json: { status: 'pending' } });
       if (outcome === 'unavailable') return reject(route, 'error.auth.passwordless.approval.unavailable');
+      if (outcome === 'app-refused') {
+        return route.fulfill({
+          status: 403,
+          json: errorBody('error.api.login_gate.refused', message, 403, '/auth/passwordless/status'),
+        });
+      }
       if (outcome === 'invited-elsewhere') return reject(route, 'error.api.invite.email.mismatch');
       if (outcome === 'turned-off') return reject(route, 'error.app.inactive');
       return route.fulfill({

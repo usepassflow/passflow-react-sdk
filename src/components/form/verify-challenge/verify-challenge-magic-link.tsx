@@ -22,6 +22,7 @@ import {
   signInSearch,
   useUrlParams,
 } from '@/utils';
+import { appRefusalMessageFrom } from '@/utils/auth-error';
 
 const WAIT_FAILURE_MESSAGES = {
   denied: passwordlessWaitDeniedMessage,
@@ -144,6 +145,7 @@ const MagicLinkWaiting: FC<MagicLinkWaitingProps> = ({ challengeId, signInPath, 
           setupErrorMessageFrom(error) ??
             invitationErrorMessageFrom(error) ??
             finishElsewhereMessageFrom(error) ??
+            appRefusalMessageFrom(error) ??
             passwordlessSignInFailedMessage,
         );
       }

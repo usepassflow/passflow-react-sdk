@@ -6,6 +6,7 @@ import type {
   TwoFactorRefusedChallenge,
 } from '@/types/two-factor-errors';
 import {
+  appRefusalMessageFrom,
   enrollmentFailureFrom,
   finishElsewhereMessage,
   finishElsewhereMessageFrom,
@@ -82,6 +83,7 @@ export function classifyTwoFactorError(error: unknown): TwoFactorError {
       setupErrorMessageFrom(error) ??
       invitationErrorMessageFrom(error) ??
       finishElsewhereMessageFrom(error) ??
+      appRefusalMessageFrom(error) ??
       ((error as Error | null)?.message || twoFactorTryAgainMessage),
     isRecoverable: type !== 'not_enabled',
   };

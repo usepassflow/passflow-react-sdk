@@ -2,6 +2,12 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## Unreleased
+
+### Added
+
+- **The forms show why an app refused a login or a sign-up** (`error.api.login_gate.refused`, `error.api.hook.denied`): the server's text, or "You don't have access to this app." and "This sign-in was refused." This includes the second factor and the device page. After a social or SSO login the page shows the app's own text from its settings, never the text in the address.
+
 ## [0.73.5] - 2027-01-01
 
 Needs `@passflow/core` 0.61.2.

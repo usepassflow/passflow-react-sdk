@@ -231,6 +231,24 @@ const INVITATION_COPY: ReadonlyMap<unknown, string> = new Map([
   ['error.api.invite.user.already.has.role', 'You already belong to this workspace. Open the service and sign in there.'],
 ]);
 
+export const loginGateRefusedMessage = "You don't have access to this app.";
+export const hookDeniedMessage = 'This sign-in was refused.';
+
+/** Refusals by the app's own rules, with our text for a refusal that came without one. */
+const APP_REFUSAL_COPY: ReadonlyMap<unknown, string> = new Map([
+  ['error.api.login_gate.refused', loginGateRefusedMessage],
+  ['error.api.hook.denied', hookDeniedMessage],
+]);
+
+/** The text an admin of the app wrote for the refused person, or ours when there is none. `null` for any other error. */
+export const appRefusalMessageFrom = (error: unknown): string | null => {
+  const serverError = readServerError(error);
+  const own = APP_REFUSAL_COPY.get(readField(serverError, 'id'));
+  if (own === undefined) return null;
+  const message = readField(serverError, 'message');
+  return (typeof message === 'string' && message.trim()) || own;
+};
+
 /** The server sends these for any token: they mean the invitation only when the sign-in started from one. */
 const TOKEN_ERROR_IDS: ReadonlySet<unknown> = new Set(['error.api.token.parse.error', 'error.token.invalid.error']);
 
@@ -292,7 +310,8 @@ export const invitationErrorMessageFrom = (error: unknown): string | null =>
  * always gets its fixed text. A request that Passflow did not answer (no response, or a gateway 502/503/504 without a
  * Passflow body) carries core's service-unavailable id and always gets core's fixed message. A sign-up that needs
  * an invitation, a refused invitation, an address that needs its company login and a sign-in that can't be finished on
- * this page have the SDK's own copy, because the server's text is not written for the end user.
+ * this page have the SDK's own copy, because the server's text is not written for the end user. A refusal by the app's
+ * own rules always has a text, see {@link appRefusalMessageFrom}.
  */
 export const serverMessageFor = (error: unknown): string | null => {
   const setupMessage = setupErrorMessageFrom(error);
@@ -303,7 +322,7 @@ export const serverMessageFor = (error: unknown): string | null => {
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
   if (id === invitationOnlyErrorId) return invitationOnlyMessage;
   if (id === COMPANY_LOGIN_REQUIRED_ERROR_ID) return companyLoginRequiredMessage;
-  const fixedMessage = invitationErrorMessageFrom(error) ?? finishElsewhereMessageFrom(error);
+  const fixedMessage = invitationErrorMessageFrom(error) ?? finishElsewhereMessageFrom(error) ?? appRefusalMessageFrom(error);
   if (fixedMessage !== null) return fixedMessage;
   const message = readField(serverError, 'message');
   if (typeof id !== 'string' || !SERVER_MESSAGE_ERROR_IDS.has(id)) return null;
@@ -535,14 +554,15 @@ export const approvalErrorFrom = (error: unknown, attemptsLeft?: number): Approv
 };
 
 /**
- * A failed passwordless completion. A sign-in refused by attack protection and a rate limit show the server's text. A
- * refused invitation, a sign-in that can't be finished on this page, an address that needs its company login and a row
- * that only another device can approve have their own copy. Passflow being unavailable (core's service-unavailable id,
- * on the completion or the exchange) shows core's message: nothing was refused, so the user can try again. A failed
- * exchange that Passflow answered comes after the row was spent, so retrying cannot work (id `error.pkce.exchange`). A raw 429 on the completion itself arrives as id
- * `error.passwordless.complete`: the code was not refused, so the user can try again. A wrong code the user typed
- * (`isTypedCode`) shows the server's text. After the last allowed wrong code the server ends the request with the same
- * answer, so only the next try says to start again. A wrong code in an opened link cannot be corrected there.
+ * A failed passwordless completion. A sign-in refused by attack protection or by the app, and a rate limit, show the
+ * server's text. A refused invitation, a sign-in that can't be finished on this page, an address that needs its company
+ * login and a row that only another device can approve have their own copy. Passflow being unavailable (core's
+ * service-unavailable id, on the completion or the exchange) shows core's message: nothing was refused, so the user can
+ * try again. A failed exchange that Passflow answered comes after the row was spent, so retrying cannot work (id
+ * `error.pkce.exchange`). A raw 429 on the completion itself arrives as id `error.passwordless.complete`: the code was
+ * not refused, so the user can try again. A wrong code the user typed (`isTypedCode`) shows the server's text. After the
+ * last allowed wrong code the server ends the request with the same answer, so only the next try says to start again. A
+ * wrong code in an opened link cannot be corrected there.
  */
 export const passwordlessCompleteErrorMessage = (error: unknown, isTypedCode = false): string => {
   const setupMessage = setupErrorMessageFrom(error);
@@ -554,7 +574,7 @@ export const passwordlessCompleteErrorMessage = (error: unknown, isTypedCode = f
   if (refusedMessage !== null) return refusedMessage;
   if (id === COMPANY_LOGIN_REQUIRED_ERROR_ID) return companyLoginRequiredMessage;
 
-  const fixedMessage = invitationErrorMessageFrom(error) ?? finishElsewhereMessageFrom(error);
+  const fixedMessage = invitationErrorMessageFrom(error) ?? finishElsewhereMessageFrom(error) ?? appRefusalMessageFrom(error);
   if (fixedMessage !== null) return fixedMessage;
 
   if (id === 'error.auth.passwordless.approval.unavailable') return approvalUnavailableMessage;
@@ -787,8 +807,8 @@ export const federatedStartFailedMessage = "We couldn't start the sign-in. Try a
 
 /**
  * The message for a social sign-in start that core could not make: a failed anti-bot check has its one message;
- * Passflow being unavailable shows core's message; a sign-in refused by attack protection shows the server's text;
- * a sign-in that can't be finished on this page has its own copy; everything else shows the fixed copy.
+ * Passflow being unavailable shows core's message; a sign-in refused by attack protection or by the app shows the
+ * server's text; a sign-in that can't be finished on this page has its own copy; everything else shows the fixed copy.
  */
 export const federatedStartErrorMessage = (error: unknown): string => {
   const setupMessage = setupErrorMessageFrom(error);
@@ -800,7 +820,7 @@ export const federatedStartErrorMessage = (error: unknown): string => {
   const id = serverErrorIdFrom(error);
   if (id === SERVICE_UNAVAILABLE_ERROR_ID) return SERVICE_UNAVAILABLE_MESSAGE;
   if (id === SIGN_IN_REFUSED_ERROR_ID) return serverMessageFor(error) ?? federatedStartFailedMessage;
-  return finishElsewhereMessageFrom(error) ?? federatedStartFailedMessage;
+  return finishElsewhereMessageFrom(error) ?? appRefusalMessageFrom(error) ?? federatedStartFailedMessage;
 };
 
 /** The message for an SSO start that core could not make. The server's text for a listed id says why. */

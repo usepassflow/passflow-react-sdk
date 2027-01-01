@@ -3,14 +3,8 @@ import type { DeviceErrorType } from '@/types/device-errors';
 import { classifyDeviceError, DeviceApiError, deviceErrorOfType } from '@/utils/classify-device-error';
 
 /**
- * The contract: a user never reads a string we did not write for them.
- *
- * These tests are mostly not about mapping tables. They are about that one
- * sentence, which is easy to state, easy to agree with, and — as the screen this
- * replaced proved — extremely easy to break by writing `err.message` in a JSX
- * expression at 5pm. So the important tests here are the adversarial ones at the
- * bottom: throw the nastiest technical strings we have ever actually seen at the
- * classifier and assert none of them survives into `message`.
+ * Only login_gate_refused and hook_denied can show a server description.
+ * Other reasons and browser failures use SDK copy, not technical diagnostics.
  */
 
 /** The real string a real user saw on the old screen. The regression that started this. */
@@ -97,14 +91,23 @@ describe('classifyDeviceError — server reasons', () => {
     }
   });
 
-  it('never shows the server error_description, even when it is friendly', () => {
-    // The server's copy happens to be decent in places. It is still not shown:
-    // "sometimes forward the server's string" is a rule nobody can enforce, and
-    // it is exactly how "csrf token missing or invalid" reaches a phone.
+  it('keeps the SDK copy for a bad password even when the server description is friendly', () => {
+    // Existing behavior: only gate and hook refusals can show a server description.
     const result = classifyDeviceError(apiError('bad_credentials', "That email or password isn't right."));
     expect(result.message).toBe('Wrong email or password.');
     // The server's copy is kept apart, in the detail.
     expect(result.detail).toContain("That email or password isn't right.");
+  });
+
+  // An omitted error_description reaches the classifier as an empty string.
+  it.each([
+    ['login_gate_refused', '  ', "You don't have access to this app."],
+    ['login_gate_refused', '', "You don't have access to this app."],
+    ['hook_denied', '  ', 'This sign-in was refused.'],
+    ['hook_denied', '', 'This sign-in was refused.'],
+  ] as const)('REQ-9 %s with description %j is terminal and uses the default text', (reason, description, message) => {
+    const error = apiError(reason, description, 'access_denied', 403);
+    expect(classifyDeviceError(error)).toMatchObject({ type: reason, message, isRecoverable: false });
   });
 
   it('falls back to generic for operator-facing failures', () => {

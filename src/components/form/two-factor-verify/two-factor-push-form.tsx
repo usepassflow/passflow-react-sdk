@@ -37,8 +37,8 @@ export type TwoFactorPushFormProps = {
   /** Opens the other methods. Absent shows no link. */
   onUseAnotherWay?: () => void;
   /**
-   * The server ended the sign-in, locked it for too many attempts, or refused its invitation. `message` is the text for
-   * the user. The form still shows why when this is not handled.
+   * The server ended the sign-in, locked it for too many attempts, or refused its invitation. A refusal by the app also
+   * comes as `invitation_refused`. `message` is the text for the user. The form still shows why when this is not handled.
    */
   onEnded?: (type: TwoFactorEndedType, message: string) => void;
   /**
@@ -73,7 +73,7 @@ export const TwoFactorPushForm: FC<TwoFactorPushFormProps> = ({
   // A resend that ended the sign-in, for the challenge it was asked for: a new challenge starts clean.
   const [resendEnd, setResendEnd] = useState<{ challengeId?: string; type: TwoFactorEndedType; message: string }>();
   const endedByResend = resendEnd?.challengeId === challenge?.challenge_id ? resendEnd : undefined;
-  // No retry can succeed: a resend ended the sign-in, or the verify was refused for the invitation.
+  // No retry can succeed: a resend ended the sign-in, or the verify was refused for the invitation or by the app.
   const endedType = endedByResend?.type ?? 'invitation_refused';
   const endedMessage = endedByResend?.message ?? (state.kind === 'failed' ? state.message : undefined);
 
