@@ -144,7 +144,7 @@ test.describe('recovery codes', () => {
     await add(page).click();
     await expect(offer(page)).toBeVisible();
     await expect(page.getByText(
-      'If you lose your passkey, one of these codes helps you get back in. Each works once.', { exact: true },
+      "If you can't log in, one of these codes helps you get back in. Each works once.", { exact: true },
     )).toBeVisible();
     expect(issued).toHaveLength(0);
 
@@ -251,6 +251,34 @@ test.describe('recovery codes', () => {
       expect(issued[0]?.postDataJSON()).toEqual({ method: 'recovery_codes' });
     });
   }
+
+  test('the button reads the codes again: made meanwhile, they are named, and with an authenticator app no page opens', async ({ page }) => {
+    await open(page, { held: 1 });
+    await expect(button(page, 'Get recovery codes')).toBeVisible();
+    const now = { enabled: false, recovery_codes_remaining: 8 };
+    await mockRoute(page, '/user/2fa/status', 'GET', () => ({ json: { ...now, policy: 'optional' } }));
+    await button(page, 'Get recovery codes').click();
+    await expect(page.getByText('You get new codes. The 8 codes you have left stop working at once.', { exact: true })).toBeVisible();
+    await button(page, 'Not now').click();
+
+    now.enabled = true;
+    await button(page, 'Replace recovery codes').click();
+    await expect(page.getByTestId('recovery-codes')).toHaveCount(0);
+    await expect(page.getByText('Key 0', { exact: true })).toBeVisible();
+  });
+
+  test('without a passkey the section shows only with codes left', async ({ page }) => {
+    const { status } = await open(page);
+    await expect.poll(() => status.length).toBe(1);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('recovery-codes')).toHaveCount(0);
+
+    await mockRoute(page, '/user/2fa/status', 'GET', () => ({
+      json: { enabled: false, policy: 'optional', recovery_codes_remaining: 3 },
+    }));
+    await page.reload();
+    await expect(button(page, 'Replace recovery codes')).toBeVisible();
+  });
 
   for (const [name, options] of [
     ['the app does not take codes', { methods: ['email_code'] }],

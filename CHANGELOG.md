@@ -8,7 +8,7 @@ Needs the same `@passflow/core` as 0.74.0.
 
 ### Added
 
-- **`Passkey` has a button for recovery codes**, when the app takes them for account recovery. It says how many codes the person has left. **Get recovery codes** shows with none left, **Replace recovery codes** with some left. Before the new codes are made, the page says that the old ones stop working at once. The offer after a first passkey stays. New `KeyListAction` is the section it uses.
+- **`Passkey` has a button for recovery codes**, when the app takes them for account recovery. It says how many codes the person has left. **Get recovery codes** shows with a passkey and no codes left, **Replace recovery codes** with some left. Before the new codes are made, the page says that the old ones stop working at once. The button reads the number again before the page opens. The offer after a first passkey stays. New `KeyListAction` is the section it uses.
 - **The page says when the person may have to log in again for the codes.** This is for a page with no refresh token. After that login the same page opens, and the button works at once. `${origin}/`, or the address your hosted sign-in uses, must be a registered redirect URL, as for every step-up that opens a login.
 
 ### Changed

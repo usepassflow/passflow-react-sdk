@@ -2238,8 +2238,8 @@ It returns the members of `useUserPasskeys`, with `createUserSecurityKey`, `edit
 
 When the app takes recovery codes for [account recovery](#accountrecovery), `Passkey` has a section for them:
 
-- **Get recovery codes** shows when the person has none left. The same page opens by itself after a person adds their first passkey. **Show my codes** makes the codes and shows them once. **Not now** goes back to the list.
-- **Replace recovery codes** shows when some are left, with their number. The next page says that the old codes stop working at once. **Replace my codes** makes the new ones.
+- **Get recovery codes** shows when the person has a passkey and no codes left. The same page opens by itself after a person adds their first passkey. **Show my codes** makes the codes and shows them once. **Not now** goes back to the list.
+- **Replace recovery codes** shows when some are left, with their number, also without a passkey. A press reads the number again. The next page says that the old codes stop working at once. **Replace my codes** makes the new ones.
 
 New codes need a login of the last 10 minutes with a second factor or a passkey. Otherwise the [step-up](#step-up) asks for it. On a page with no refresh token that is a new login: the page says so before, and after the login the same page opens and the person presses the button again. That login is on the hosted page, unless the app's settings on the server name your own sign-in screen. On the hosted page a passkey of your app's own domain does not work. An app with PKCE off avoids it with `offline` in its [scopes](#scopes).
 

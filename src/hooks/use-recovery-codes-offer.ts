@@ -64,14 +64,18 @@ export const useRecoveryCodesOffer = () => {
   const needsLogin = (read: CodesStatus): boolean => read.stepsUpByLogin && !isLoginEnough(passflow);
   const canGetCodes = (read: CodesStatus): boolean => canLogInAgain || !needsLogin(read);
 
-  const open = (): void => setPhase('offer');
-
-  const openAfterFirstPasskey = async (): Promise<void> => {
+  /** Reads the status again: the offer names the codes that stop working. */
+  const openWhen = async (isWanted: (read: CodesStatus) => boolean): Promise<void> => {
     const read = await readStatus();
     setStatus(read);
-    // New codes replace the old ones, so a person who has some left is not asked.
-    if (read?.left === 0 && canGetCodes(read)) open();
+    // A second press must not take codes off the screen.
+    if (read && isWanted(read) && canGetCodes(read)) setPhase((now) => (now === 'closed' ? 'offer' : now));
   };
+
+  const open = (): Promise<void> => openWhen(() => true);
+
+  // New codes replace the old ones, so a person who has some left is not asked.
+  const openAfterFirstPasskey = (): Promise<void> => openWhen(({ left }) => left === 0);
 
   const showCodes = async (): Promise<void> => {
     if (inFlight.current) return;

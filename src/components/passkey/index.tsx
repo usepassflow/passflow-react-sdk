@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import { type FC, useState } from 'react';
 import { KeyListAction, KeyListStack, LoginScreen } from '@/components/ui';
 import { useAppSettings } from '@/hooks';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
@@ -24,7 +24,7 @@ const codesCopy = (left: number) =>
         text: "You have no recovery codes. One helps you get back in when you can't log in.",
         action: 'Get recovery codes',
         title: CODES_TITLE,
-        message: 'If you lose your passkey, one of these codes helps you get back in. Each works once.',
+        message: "If you can't log in, one of these codes helps you get back in. Each works once.",
         confirm: 'Show my codes',
       }
     : {
@@ -44,13 +44,14 @@ export const Passkey: FC<PasskeyProps> = ({ relyingPartyId, relaingPartyId }) =>
   const { appSettings } = useAppSettings();
   const appChrome = useLoginChrome();
   const offer = useRecoveryCodesOffer();
+  const [hasPasskey, setHasPasskey] = useState(false);
   // Only once settings are known, so an app with security keys off never shows the section or reads its list.
   const showSecurityKeys = appSettings !== null && canManageSecurityKeys(appSettings);
   const rpId = relyingPartyId ?? relaingPartyId ?? window.location.hostname;
 
   if (offer.phase === 'codes') {
     const { state } = getTwoFactorRecoveryCodesScreen({ codes: offer.codes, busy: false, onContinue: offer.close });
-    const chrome = { ...appChrome, title: CODES_TITLE, subtitle: 'Use one if you lose your passkey.' };
+    const chrome = { ...appChrome, title: CODES_TITLE, subtitle: "Use one if you can't log in." };
     return <LoginScreen chrome={chrome} state={state} />;
   }
 
@@ -76,7 +77,8 @@ export const Passkey: FC<PasskeyProps> = ({ relyingPartyId, relaingPartyId }) =>
     );
   }
 
-  const codes = offer.codesLeft === null ? null : codesCopy(offer.codesLeft);
+  // Without a passkey there are no first codes yet: the first passkey brings the offer.
+  const codes = offer.codesLeft === null || (offer.codesLeft === 0 && !hasPasskey) ? null : codesCopy(offer.codesLeft);
   return (
     <Wrapper title={showSecurityKeys ? 'Passkeys and security keys' : 'Passkeys'} {...appChrome}>
       <KeyListStack>
@@ -84,6 +86,7 @@ export const Passkey: FC<PasskeyProps> = ({ relyingPartyId, relaingPartyId }) =>
           kind='passkey'
           relyingPartyId={rpId}
           withHeading={showSecurityKeys}
+          onListed={setHasPasskey}
           onFirstAdded={() => void offer.openAfterFirstPasskey()}
         />
         {showSecurityKeys ? <KeySection kind='security-key' relyingPartyId={rpId} withHeading /> : null}
@@ -92,7 +95,7 @@ export const Passkey: FC<PasskeyProps> = ({ relyingPartyId, relaingPartyId }) =>
             heading='Recovery codes'
             text={codes.text}
             actionLabel={codes.action}
-            onAction={offer.open}
+            onAction={() => void offer.open()}
             testId='recovery-codes'
           />
         ) : null}

@@ -116,7 +116,7 @@ describe('the button of useRecoveryCodesOffer', () => {
     const result = await mounted();
     expect(result.current).toMatchObject({ codesLeft: 3, mayLogInAgain: false });
 
-    act(() => result.current.open());
+    await act(() => result.current.open());
     expect(result.current.phase).toBe('offer');
     expect(issueRecoveryCodes).not.toHaveBeenCalled();
     await act(() => result.current.showCodes());
@@ -134,6 +134,26 @@ describe('the button of useRecoveryCodesOffer', () => {
   ])('has no count, so no button, when %s', async (_case, arrange) => {
     arrange();
     expect((await mounted()).current.codesLeft).toBeNull();
+  });
+
+  it('opens with the codes that exist at the press', async () => {
+    const result = await mounted();
+    getTwoFactorStatus.mockResolvedValue({ enabled: false, recovery_codes_remaining: 8 });
+    await act(() => result.current.open());
+    expect(result.current).toMatchObject({ phase: 'offer', codesLeft: 8 });
+  });
+
+  it.each([
+    [
+      'an authenticator app was added',
+      () => getTwoFactorStatus.mockResolvedValue({ enabled: true, recovery_codes_remaining: 8 }),
+    ],
+    ['the status cannot be read', () => getTwoFactorStatus.mockRejectedValue(new Error('Network error'))],
+  ])('opens nothing and has no count when at the press %s', async (_case, arrange) => {
+    const result = await mounted();
+    arrange();
+    await act(() => result.current.open());
+    expect(result.current).toMatchObject({ phase: 'closed', codesLeft: null });
   });
 
   it('makes no offer to a person with an authenticator app, also with no codes left', async () => {

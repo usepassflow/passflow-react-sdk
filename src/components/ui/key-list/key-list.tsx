@@ -253,7 +253,7 @@ export const KeyListAction: FC<KeyListActionProps> = ({ heading, text, actionLab
       <h3 id={headingId} className='passflow-key-list__heading'>
         {heading}
       </h3>
-      <p className='passflow-key-list__empty'>{text}</p>
+      <p className='passflow-key-list__text'>{text}</p>
       <Button size='big' variant='outlined' type='button' onClick={onAction}>
         {actionLabel}
       </Button>

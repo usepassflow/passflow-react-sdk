@@ -292,12 +292,12 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
   },
   'save-codes-offer': async (page) => {
     await title(page, 'Save your recovery codes');
-    await says(page, 'If you lose your passkey, one of these codes helps you get back in. Each works once.');
+    await says(page, "If you can't log in, one of these codes helps you get back in. Each works once.");
     await isUnder(button(page, 'Not now'), button(page, 'Show my codes'));
   },
   'save-codes': async (page) => {
     await expect(page.getByRole('listitem')).toHaveCount(6);
-    await says(page, 'Use one if you lose your passkey.');
+    await says(page, "Use one if you can't log in.");
   },
   'password-changed': async (page) => {
     await title(page, 'Your password is changed');
