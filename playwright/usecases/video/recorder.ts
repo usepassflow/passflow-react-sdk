@@ -122,12 +122,13 @@ function watchContext(context: BrowserContext): void {
 const AROUND = 40;
 
 /**
- * What the window shows now. The box is the content of the page without its empty margins. The hidden input of a code
- * field is wider than the field, so it does not count.
+ * What the window shows now. The box is the content of the page, or of the dialog open over it, without its empty margins.
+ * The hidden input of a code field is wider than the field, so it does not count.
  */
 async function stillOf(page: Page): Promise<Still> {
   const at = now();
-  const boxes = await page.locator('main :not(:has(*)):not([data-input-otp])').evaluateAll((elements) =>
+  const content = (await page.getByRole('dialog').count()) > 0 ? page.getByRole('dialog') : page.locator('main');
+  const boxes = await content.locator(':not(:has(*)):not([data-input-otp])').evaluateAll((elements) =>
     elements.flatMap((element) => {
       const { left, top, right, bottom } = element.getBoundingClientRect();
       // Text for screen readers only is one pixel large.
