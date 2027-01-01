@@ -2,6 +2,18 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.73.6] - 2027-01-02
+
+Needs the same `@passflow/core` as 0.73.5.
+
+### Fixed
+
+- **A person who cannot be asked for the second factor in place is sent to log in again.** This is for a page that holds the tokens and has no refresh token, for example when a person adds a passkey more than 10 minutes after the login. Your app's own sign-in opens, and then the same page. When the action names a level (`acr_values`), the hosted sign-in opens instead and asks for that level. Before, the dialog said "Verification is unavailable". It still says so when the hosted sign-in is needed and the app is not set up for it.
+- **When the login just made was not enough, the dialog says what helps**, for example after a password login of a person whose second factor is a passkey: "Your last login is not enough for this. Log in with your passkey." **Sign in again** opens the login. Nothing opens by itself.
+
+  **If your app passes `upgrade.onSignInRequired`**, it is now called in these cases too, and your sign-in must ask for the second factor.
+- **The dialog also says so when the hosted sign-in cannot start for another reason**, for example when the app's settings cannot be read: "The sign-in page for extra verification can't be opened." Before, the person saw nothing.
+
 ## [0.73.5] - 2027-01-01
 
 Needs `@passflow/core` 0.61.2.

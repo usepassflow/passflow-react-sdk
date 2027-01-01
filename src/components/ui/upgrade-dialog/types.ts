@@ -163,6 +163,8 @@ export type UpgradeDialogSuccessState = {
  * This state must never read as success — it is the honest
  * "elevated to AAL2; this action requires AAL3" message.
  *
+ * Also a login that has just been made and was not enough. Its levels may be unknown (`{}`): then none are shown.
+ *
  * `onSignIn` adds a "Sign in again" action: a fresh sign-in is the one way left to reach the bar.
  */
 export type UpgradeDialogInsufficientState = {

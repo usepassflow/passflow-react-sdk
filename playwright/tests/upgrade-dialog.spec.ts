@@ -33,6 +33,7 @@ const stories = [
   ['Insufficient', 'insufficient'],
   ['InsufficientSignInAgain', 'insufficient-sign-in-again'],
   ['InsufficientFreshness', 'insufficient-freshness'],
+  ['LoginNotEnough', 'login-not-enough'],
   ['Cancelled', 'cancelled'],
   ['TransportFailureRetryable', 'transport-failure-retryable'],
   ['TransportFailureFinal', 'transport-failure-final'],
@@ -139,6 +140,16 @@ test.describe('REQ-FR5 UpgradeDialog public story states', () => {
     await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   });
 
+  test('LoginNotEnough · says what helps, with Sign in again and no empty levels', async ({ page }) => {
+    await openStory(page, 'login-not-enough');
+    await expect(
+      page.getByText('Your last login is not enough for this. Log in with your passkey or authenticator app.', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId('upgrade-dialog-bars')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Sign in again', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+  });
+
   test('RateLimited · names the wait and asks for no code', async ({ page }) => {
     await openStory(page, 'rate-limited');
     await expect(page.getByText('Too many attempts. Try again in 30 seconds.', { exact: true })).toBeVisible();
@@ -208,9 +219,7 @@ test.describe('REQ-FR5 UpgradeDialog public story states', () => {
     await openStory(page, 'step-up-redirect-unavailable');
     const shown = page.getByRole('dialog');
     await expect(shown.getByText('Verification is unavailable', { exact: true })).toBeVisible();
-    await expect(
-      shown.getByText("The sign-in page for extra verification can't be opened.", { exact: true }),
-    ).toBeVisible();
+    await expect(shown.getByText("The sign-in page for extra verification can't be opened.", { exact: true })).toBeVisible();
     await expect(shown.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
     await expect(shown.getByTestId('upgrade-dialog-continue')).toHaveCount(0);
     await expect(shown.getByRole('link')).toHaveCount(0);

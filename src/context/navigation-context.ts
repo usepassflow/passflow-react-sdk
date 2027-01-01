@@ -62,9 +62,9 @@ export type NavigationContextType = {
     goToSignIn?: () => void;
     /**
      * Remembers this page and goes to the hosted sign-in page. Set only when signed-out users go there. `maxAge: 0` asks
-     * that page for a new login.
+     * that page for a new login, `acrValues` for its level.
      */
-    startHosted?: (fresh?: { maxAge: 0 }) => Promise<void>;
+    startHosted?: (fresh?: { maxAge: 0; acrValues?: string }) => Promise<void>;
   };
 };
 

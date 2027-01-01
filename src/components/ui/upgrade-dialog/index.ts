@@ -16,6 +16,7 @@ export {
   DEFAULT_FACTOR_LABELS,
   describeAssuranceBar,
   dialogOutcomeFromError,
+  loginNotEnoughMessage,
   readAssuranceBar,
   toDialogFactors,
   toDialogState,
