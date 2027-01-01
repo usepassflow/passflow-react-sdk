@@ -2,6 +2,7 @@
 // the Playwright checks of the in-app step-up dialog in a real browser. It mounts a PassflowFlow under /step-up/auth, so
 // the app has its own sign-in route; `?flow=0` leaves the flow out, and a sign-in that a step-up requires then goes through the hosted login.
 // `?plain` leaves out the SDK's page frame, which loads the login theme: the page is then as unthemed as an app's own.
+// `?own` gives the app a sign-in of its own (`upgrade.onSignInRequired`), which opens /step-up/auth/signin.
 // `?bff=1` runs it in token-exchange (BFF) mode, where the step-up continues on the hosted sign-in; `?landing=<url>` is
 // where that step-up comes back to (`upgrade.stepUpRedirectUrl`). `?url=<passflow url>` and `?app=<app id>` point it at
 // another Passflow server.
@@ -17,6 +18,7 @@ import { SignedInScreen } from './dev-signed-in';
 const params = new URLSearchParams(window.location.search);
 const withFlow = params.get('flow') !== '0';
 const plain = params.has('plain');
+const ownSignIn = params.has('own') ? () => window.location.assign('/step-up/auth/signin') : undefined;
 const bff = params.get('bff') === '1';
 const landing = params.get('landing') ?? undefined;
 const passflowUrl = params.get('url') ?? window.location.origin;
@@ -80,7 +82,7 @@ export const StepUpApp = () => (
     url={passflowUrl}
     appId={appId}
     backend='/api'
-    upgrade={{ interceptFetch: true, stepUpRedirectUrl: landing }}
+    upgrade={{ interceptFetch: true, stepUpRedirectUrl: landing, onSignInRequired: ownSignIn }}
     tokenExchange={bff ? { enabled: true, callbackUrl: '/api/auth/callback' } : undefined}
     parseQueryParams={false}
     signInRequired={false}

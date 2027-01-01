@@ -62,6 +62,7 @@ import {
   type RegisteredTwoFactorMethod,
   type ReplayPolicy,
   requiredAcrLevel,
+  type Token,
   TokenDeliveryMode,
   type UpgradeChallenge,
   type UpgradeCodeSent,
@@ -115,6 +116,7 @@ import {
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { usePassflow } from '@/hooks/use-passflow';
 import { isPushEnrolmentUrl } from '@/push/api-enrolment';
+import { setupErrorMessage } from '@/utils/auth-error';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
 import { hasCookieSessionEnded } from '@/utils/session-ended';
 import { registerUpgradeAuthInstance, upgradeAuthInstance } from '@/utils/upgrade-auth';
@@ -335,6 +337,14 @@ const replaySignature = (replay?: ReplayPolicy): string => {
   return `limits:${replay.maxBodyBytes ?? ''}:${replay.allowStreamingBody ?? ''}`;
 };
 
+const RECENT_LOGIN_SECONDS = 600;
+
+/** A recent login left the session below the level, so the same login again cannot meet the challenge. A missing `acr` is no level. */
+const hasLoginFallenShort = (token: Token | undefined, { acrValues, maxAge = 0 }: UpgradeChallenge): boolean => {
+  if (token?.auth_time === undefined || Number(token.acr ?? 0) >= (requiredAcrLevel(acrValues) ?? 0)) return false;
+  return Date.now() / 1000 - token.auth_time <= Math.max(maxAge, RECENT_LOGIN_SECONDS);
+};
+
 export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   children,
   enabled = true,
@@ -432,6 +442,8 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
     else if (signIn && !acrValues) signIn();
     else signInHosted(acrValues);
   };
+  const hasOwnHandlerRef = useRef(false);
+  hasOwnHandlerRef.current = onSignInRequired !== undefined;
   const failuresRef = useRef(failures);
   failuresRef.current = failures;
   const stepUpRedirectRef = useRef(stepUpRedirectUrl);
@@ -616,6 +628,10 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
         const open = (canRefresh = true) => {
           const show = (offered: readonly UpgradeFactor[]) => {
             if (canRefresh || offered.length === 0) return openPrompt(request, offered);
+            // The app's handler is not told the level, so it could open the same login again and again.
+            if (hasOwnHandlerRef.current && hasLoginFallenShort(passflow.getParsedTokens()?.access_token, request.challenge)) {
+              return failPrompt(new UpgradeUnavailableError(setupErrorMessage));
+            }
             signInLevelRef.current = request.challenge.acrValues;
             failPrompt(new UpgradeSignInRequiredError());
           };

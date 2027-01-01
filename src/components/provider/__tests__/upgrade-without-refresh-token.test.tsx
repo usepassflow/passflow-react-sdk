@@ -22,12 +22,14 @@ type Options = {
   settings?: Record<string, unknown>;
   methods?: unknown;
   props?: Partial<UpgradeProviderProps>;
+  /** Claims of the access token. */
+  claims?: Record<string, unknown>;
 };
 
 type FailedStart = { settings?: null; blocksStorage?: boolean };
 
 /** An app page at /account whose session is at level 1, and whose API asks for a step-up. */
-const openPage = ({ mode = 'json_body', hasRefresh = false, challenge, settings, methods, props }: Options = {}) => {
+const openPage = ({ mode = 'json_body', hasRefresh = false, challenge, settings, methods, props, claims }: Options = {}) => {
   const network = installLandingEnvironment({ pathname: '/account', search: '?tab=keys' });
   disposers.push(() => network.restore());
   const { refresh_token, id_token } = authTokens();
@@ -35,7 +37,7 @@ const openPage = ({ mode = 'json_body', hasRefresh = false, challenge, settings,
     localStorage.setItem(`passflow_id_token:${appId}`, id_token);
     localStorage.setItem(`passflow_delivery_mode:${appId}`, 'cookie');
   } else {
-    localStorage.setItem('access', jwt({ type: 'access', scopes: ['openid', 'email'], acr: '1' }));
+    localStorage.setItem('access', jwt({ type: 'access', scopes: ['openid', 'email'], acr: '1', ...claims }));
     localStorage.setItem('id_token', id_token);
     if (hasRefresh) localStorage.setItem('refresh', refresh_token);
   }
@@ -152,6 +154,56 @@ it("a challenge that asks only for a recent login opens the app's own sign-in", 
   act(() => void fetch('/api/orders'));
   await waitFor(() => expect(signIn).toHaveBeenCalledOnce());
   expect(network.forwards).toEqual([]);
+});
+
+const secondsAgo = (seconds: number) => Math.floor(Date.now() / 1000) - seconds;
+const levelTwo = { error: 'upgrade_required', acr_values: '2', available_factors: ['totp'] };
+
+// The app's own sign-in is not told the level, so one that asks for no second factor would be opened again and again.
+it.each([
+  ['a login inside the max_age', { acr: '1', auth_time: secondsAgo(300) }, { ...levelTwo, max_age: 600 }],
+  ['a login inside a long max_age', { acr: '1', auth_time: secondsAgo(1800) }, { ...levelTwo, max_age: 3600 }],
+  ['a login a minute ago and a max_age of seconds', { acr: '1', auth_time: secondsAgo(60) }, { ...levelTwo, max_age: 5 }],
+  ['a login a minute ago and no max_age', { acr: '1', auth_time: secondsAgo(60) }, levelTwo],
+  ['a login a minute ago with no level', { acr: undefined, auth_time: secondsAgo(60) }, { ...levelTwo, max_age: 600 }],
+])(
+  "below the level after %s, the app's onSignInRequired is not called and the dialog says why",
+  async (_case, claims, challenge) => {
+    const onSignInRequired = vi.fn();
+    const { seen } = openPage({ props: { onSignInRequired }, claims, challenge });
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+    expect(seen.dialog?.open).toBe(false);
+    for (const _press of [1, 2]) {
+      act(() => void fetch('/api/orders'));
+      await waitFor(() => expect(seen.dialog?.state).toMatchObject({ kind: 'unavailable', detail: setupErrorMessage }));
+      expect(seen.dialog?.open).toBe(true);
+      act(() => seen.upgrade?.dismiss());
+    }
+    expect(onSignInRequired).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  ['the login is older than the max_age', { acr: '1', auth_time: secondsAgo(700) }, { ...levelTwo, max_age: 600 }],
+  ['the login is old and there is no max_age', { acr: '1', auth_time: secondsAgo(700) }, levelTwo],
+  ['the level is reached and only the login is old', { acr: '2', auth_time: secondsAgo(700) }, { ...levelTwo, max_age: 600 }],
+  ['the token does not say when the login was', { acr: '1' }, { ...levelTwo, max_age: 600 }],
+  [
+    'only a recent login is asked for',
+    { acr: '1', auth_time: secondsAgo(60) },
+    { ...levelTwo, acr_values: undefined, max_age: 30 },
+  ],
+])("the app's onSignInRequired is called when %s", async (_case, claims, challenge) => {
+  const onSignInRequired = vi.fn();
+  openPage({ props: { onSignInRequired }, claims, challenge });
+  act(() => void fetch('/api/orders'));
+  await waitFor(() => expect(onSignInRequired).toHaveBeenCalledOnce());
+});
+
+it('the hosted sign-in starts also right after a login below the level, because it asks for the level', async () => {
+  const { network } = openPage({ claims: { acr: '1', auth_time: secondsAgo(60) } });
+  act(() => void fetch('/api/orders'));
+  await waitFor(() => expect(network.forwards).toHaveLength(1));
 });
 
 it('a person who holds no second factor is told to set one up, and no login starts', async () => {
