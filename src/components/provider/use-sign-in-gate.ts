@@ -252,7 +252,7 @@ export const useSignInGate = ({
     const isInApp = target.origin === origin && !(screen && isStep(screen, target.searchParams));
     const home = isInApp ? target.pathname + target.search + target.hash : '/';
     const homeAddress = target.href;
-    const start = async (flow: HostedPageFlow, isAutomatic = false) => {
+    const start = async (flow: HostedPageFlow, isAutomatic = false, fresh?: { maxAge: 0 }) => {
       const isOnScreen = matchAddress(history.read().pathname, screens) !== null;
       // A new start would drop a request that is open already: the hosted page gets that one. An ordinary page of the app
       // has none, whatever its query says.
@@ -267,6 +267,7 @@ export const useSignInGate = ({
         ...(flow === 'signUp' && { prompt: 'create' as const }),
         // The user is asked for the credentials again.
         ...(memory.current.asksAgain && { maxAge: 0 }),
+        ...fresh,
         ...(!canSessionAnswer && carried),
       };
       // The browser's Back must not stop at an address that starts a sign-in by itself.
@@ -373,9 +374,9 @@ export const useSignInGate = ({
         signInAgain,
         goToSignIn: isSignInHosted ? undefined : goToSignIn,
         startHosted: isSignInHosted
-          ? () => {
+          ? (fresh) => {
               rememberPage();
-              return start('signIn');
+              return start('signIn', false, fresh);
             }
           : undefined,
       },

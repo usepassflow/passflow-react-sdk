@@ -2,6 +2,13 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.73.4] - 2027-01-01
+
+Needs the same `@passflow/core` as 0.73.3.
+
+### Fixed
+
+- **A step-up that needs a new login asks the hosted login page for one** (`max_age=0`), also in token-exchange mode. "Sign in again" in the step-up dialog does the same.
 ## [0.73.3] - 2026-12-31
 
 Needs the same `@passflow/core` as 0.73.2.
