@@ -134,6 +134,19 @@ it.each(actions)('%s: any other failure still shows', async (_name, useAction) =
   expect((await press(useAction)).error).toBeTruthy();
 });
 
+// No dialog opens there for a session that changed.
+it.each(actions.filter(([name]) => ['begin two-factor setup', 'confirm two-factor setup', 'join a tenant'].includes(name)))(
+  '%s: on the hosted login page a session that changed still shows',
+  async (_name, useAction) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    Object.assign(usePassflow(), { hostedSession: {} });
+    failure = new UpgradeSessionChangedError();
+    expect((await press(useAction)).error).toBeTruthy();
+    failure = new UpgradeCancelledError(failure);
+    expect((await press(useAction)).error).toBeTruthy();
+  },
+);
+
 it('a recovery action of an operator goes back to its question', async () => {
   failure = new UpgradeCancelledError();
   const { result } = renderHook(() => useUserRecovery({ userId: 'u', client: recoveryClient, appId: 'a' }));

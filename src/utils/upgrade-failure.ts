@@ -14,13 +14,15 @@ export const sessionChangeOf = (error: unknown): UpgradeSessionChangedError | un
 
 /**
  * A step-up that core ran for a call and that ended without the call's answer: closed by the user, or failed. Its dialog
- * said all there is to say, so the form behind it shows no error.
+ * said all there is to say, so the form behind it shows no error. With `isHosted` a session change is left out: on the
+ * hosted login page no dialog tells it.
  */
-export const isUpgradeFailure = (error: unknown): boolean =>
-  error instanceof UpgradeCancelledError ||
-  error instanceof UpgradeInsufficientError ||
-  error instanceof UpgradeUnsatisfiableError ||
-  error instanceof UpgradeSignInRequiredError ||
-  error instanceof UpgradeUnavailableError ||
-  error instanceof UpgradeSessionChangedError ||
-  isUpgradeTransportError(error);
+export const isUpgradeFailure = (error: unknown, isHosted = false): boolean =>
+  !(isHosted && sessionChangeOf(error)) &&
+  (error instanceof UpgradeCancelledError ||
+    error instanceof UpgradeInsufficientError ||
+    error instanceof UpgradeUnsatisfiableError ||
+    error instanceof UpgradeSignInRequiredError ||
+    error instanceof UpgradeUnavailableError ||
+    error instanceof UpgradeSessionChangedError ||
+    isUpgradeTransportError(error));

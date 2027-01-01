@@ -323,7 +323,11 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
   const turnOff = useCallback(
     (deviceId?: string) => {
       const fail = (next: Extract<PushEnrolmentStatus, { kind: 'enrolled' | 'device-limit' }>) => (error: unknown) =>
-        setStatus(isUpgradeFailure(error) ? next : { ...next, error: pushEnrolmentErrors.turnOffFailed });
+        setStatus(
+          isUpgradeFailure(error, passflow.hostedSession !== undefined)
+            ? next
+            : { ...next, error: pushEnrolmentErrors.turnOffFailed },
+        );
       if (deviceId === undefined) {
         void turnOffHere().catch(fail({ kind: 'enrolled' }));
         return;
@@ -332,7 +336,7 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
       const { browsers } = status;
       void turnOffThere(deviceId, browsers).catch(fail({ kind: 'device-limit', browsers }));
     },
-    [status, turnOffHere, turnOffThere],
+    [passflow, status, turnOffHere, turnOffThere],
   );
 
   return { status, turnOn, turnOff };

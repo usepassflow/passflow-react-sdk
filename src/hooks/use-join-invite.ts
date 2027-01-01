@@ -56,7 +56,7 @@ export const useJoinInvite: UseJoinInviteProps = () => {
         membershipChanged(passflow);
         return answer;
       } catch (error) {
-        if (isUpgradeFailure(error)) return null;
+        if (isUpgradeFailure(error, passflow.hostedSession !== undefined)) return null;
         console.error('[passflow] accepting invitation failed', error);
         setIsError(true);
         setErrorMessage((passflow.hostedSession && refusalFrom(error)) || invitationJoinErrorFrom(error));

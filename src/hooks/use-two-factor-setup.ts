@@ -99,7 +99,7 @@ export const useTwoFactorSetup: UseTwoFactorSetupProps = () => {
       setStep('setup');
       return response;
     } catch (e) {
-      if (isUpgradeFailure(e)) return null;
+      if (isUpgradeFailure(e, passflow.hostedSession !== undefined)) return null;
       setIsError(true);
       setError(setupErrorMessage(e));
       return null;
@@ -120,7 +120,7 @@ export const useTwoFactorSetup: UseTwoFactorSetupProps = () => {
         setStep('complete');
         return response;
       } catch (e) {
-        if (isUpgradeFailure(e)) return null;
+        if (isUpgradeFailure(e, passflow.hostedSession !== undefined)) return null;
         setIsError(true);
         setError(setupErrorMessage(e));
         return null;
