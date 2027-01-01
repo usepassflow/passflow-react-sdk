@@ -121,6 +121,7 @@ test('sign-in required on an app with no sign-in route of its own goes to the ho
   await loadProtected(page);
 
   await expect(page).toHaveURL((url) => url.pathname === '/oidc/authorize' && url.searchParams.get('client_id') === appId);
+  expect(new URL(page.url()).searchParams.get('max_age')).toBe('0');
 });
 
 test('sign-in required in a cookie app with no sign-in route of its own says that the app is not set up', async ({ page }) => {
