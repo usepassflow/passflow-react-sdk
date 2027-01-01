@@ -78,6 +78,8 @@ describe('useJoinInvite', () => {
       ['error.api.token.parse.error', 400, 'Invalid token', 'This invitation link is invalid or has expired.'],
       ['error.token.invalid.error', 400, 'Invalid token', 'This invitation link is invalid or has expired.'],
       ['error.token.invalid.error', 401, 'Invalid token', "We couldn't accept this invitation. Try again."],
+      ['error.invalid.invite.token.bad.invitee', 400, 'No inviter', 'This invitation link is invalid or has expired.'],
+      ['error.invalid.invite.token.bad.invitee', 500, 'Server error', "We couldn't accept this invitation. Try again."],
     ] as const) {
       mockPassflow.joinInvitation.mockRejectedValue(new PassflowError({ id, message, status, location: '', time: '' }));
       await act(async () => {
