@@ -4,7 +4,7 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ## [0.74.0] - 2027-01-01
 
-Needs `@passflow/core` 0.62.0. Account recovery also needs a Passflow server that has it. With an older server the sign-in form has no link to it, and a password reset signs the user in as before.
+Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server that has it. With an older server the sign-in form has no link to it, and a password reset signs the user in as before.
 
 **Check before you upgrade:**
 

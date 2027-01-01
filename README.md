@@ -1892,7 +1892,7 @@ Component for accepting invitations and joining organizations.
 
 For a person who cannot log in. They prove who they are, set up one new passkey or password, and go to the login page. All their old logins stop working. A recovery logs nobody in.
 
-Since 0.74.0, with `@passflow/core` 0.62.0 or later and a Passflow server that has account recovery. With `screens` or `PassflowFlow` there is nothing to add: the page is at `/recovery`. On a route of your own:
+Since 0.74.0, with `@passflow/core` 0.63.0 or later and a Passflow server that has account recovery. With `screens` or `PassflowFlow` there is nothing to add: the page is at `/recovery`. On a route of your own:
 
 ```tsx
 import { AccountRecovery } from '@passflow/react';
