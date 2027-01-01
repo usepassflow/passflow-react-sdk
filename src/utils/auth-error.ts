@@ -14,6 +14,7 @@ import {
   SSO_CONNECTION_REQUIRED_ERROR_ID,
   SSO_EMAIL_TAKEN_ERROR_ID,
 } from '@passflow/core';
+import type { ValidationError } from 'yup';
 import type { AuthFlow, AuthOperation, AuthUiError } from '@/types';
 
 const AUTH_ERROR_COPY: Record<AuthFlow, Record<AuthOperation, AuthUiError>> = {
@@ -68,6 +69,9 @@ export const authRedirectErrorMessage =
 
 export const verificationLinkErrorMessage =
   'This verification link is invalid or incomplete. Request a new link or code and try again.';
+
+/** The names of the fields that failed a check of the address, for the console. */
+export const failedFieldsOf = (error: unknown) => (error as ValidationError).inner?.map(({ path }) => path);
 
 export const invitationLinkErrorMessage = 'This invitation link is invalid or has expired.';
 
@@ -579,17 +583,26 @@ export const continuationInvitationMessage =
 export const newPasswordUnavailableMessage = "We couldn't save your password. Try again.";
 export const passwordSavedRateLimitedMessage =
   'Your password was saved, but we cannot send a verification code right now. Wait a few minutes, then sign in with your new password.';
+const passwordSavedWaitMessage = 'Your password was saved. Wait a few minutes, then log in with your new password.';
 
 /** The password was changed for a client that registered itself: the answer has no tokens, and the user signs in from the app. */
 export const passwordSavedSignInAgainErrorId = 'error.reset.password_saved.sign_in_again';
 export const passwordSavedSignInAgainMessage =
   'Your new password is saved. Go back to the service and sign in with your new password.';
 
+/** The server saved the new password and refused the login that follows. It sends the same ids when it refused a sign-up. */
+export const isSignInRefusedAfterReset = (error: unknown): boolean => {
+  const id = serverErrorIdFrom(error);
+  return id === 'error.api.hook.denied' || id === 'error.api.hook.unavailable' || id === 'error.api.login_gate.refused';
+};
+export const signInRefusedAfterResetMessage = "You can't log in to this app right now. Ask its administrator.";
+
 /**
  * An error from `/auth/password/change` that comes after the password was already changed, so the screen must not ask
- * for it again: a 429 refused only the emailed code that should follow, and {@link passwordSavedSignInAgainErrorId}
+ * for it again: a 429 refused only what should follow, such as the emailed code, and {@link passwordSavedSignInAgainErrorId}
  * asks for a new sign-in. That one is told by its id: any other 403 is a refused link. The limit on requests is a 429 too,
- * but it refuses the request before the password is read.
+ * but it refuses the request before the password is read. {@link isSignInRefusedAfterReset} is
+ * not among them: what it means depends on the link.
  */
 export const isPasswordSavedError = (error: unknown): boolean => {
   const serverError = readServerError(error);
@@ -610,7 +623,10 @@ export const isPasswordSavedError = (error: unknown): boolean => {
  */
 export const newPasswordErrorMessage = (error: unknown): string => {
   if (serverErrorIdFrom(error) === passwordSavedSignInAgainErrorId) return passwordSavedSignInAgainMessage;
-  if (isPasswordSavedError(error)) return passwordSavedRateLimitedMessage;
+  if (isPasswordSavedError(error)) {
+    const isCodeRefused = serverErrorIdFrom(error) === 'error.verification.code.rate_limited';
+    return isCodeRefused ? passwordSavedRateLimitedMessage : passwordSavedWaitMessage;
+  }
   if (serverErrorIdFrom(error) === invitationOnlyErrorId) return continuationInvitationMessage;
   const serverMessage = resetNotOfferedMessageFrom(error) ?? serverMessageFor(error);
   if (serverMessage !== null) return serverMessage;
@@ -653,7 +669,7 @@ export const twoFactorSetupSmsQuotaMessage = "You've reached this month's limit 
 export const twoFactorSmsQuotaMessage =
   "You've reached this month's limit of text messages. Use another way to sign in, or try again next month.";
 /** The words for a wait, in whole minutes from two minutes on. */
-const waitFor = (seconds: number): string => {
+export const waitFor = (seconds: number): string => {
   if (seconds < 120) return seconds === 1 ? '1 second' : `${seconds} seconds`;
   return `${Math.ceil(seconds / 60)} minutes`;
 };

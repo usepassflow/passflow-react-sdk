@@ -1,6 +1,7 @@
 import { PassflowError } from '@passflow/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterPasswordReset } from '@/utils/after-password-reset';
 import { useResetPassword } from '../use-reset-password';
 
 // Mock the usePassflow hook
@@ -46,6 +47,38 @@ describe('useResetPassword', () => {
       // Navigation/cancellation of the screen is exercised in Playwright, not via private hook state.
     });
   }
+
+  it('reports a password that was only changed, signs nobody in and keeps the address for the next login', async () => {
+    afterPasswordReset.current = undefined;
+    const redirect_url = 'https://app.example.com/after';
+    mockPassflow.resetPassword.mockResolvedValue({ status: 'password_changed', redirect_url });
+    const { result } = renderHook(() => useResetPassword());
+    expect(result.current.isPasswordChanged).toBe(false);
+
+    let completed: boolean | undefined;
+    await act(async () => {
+      completed = await result.current.fetch('Str0ngPassword!724');
+    });
+
+    expect(completed).toBe(false);
+    expect(result.current).toMatchObject({ isPasswordChanged: true, isError: false, error: '', isLoading: false });
+    expect(result.current.isPasswordSaved).toBe(false);
+    expect(afterPasswordReset.current).toBe(redirect_url);
+
+    act(() => result.current.reset());
+    expect(result.current.isPasswordChanged).toBe(false);
+  });
+
+  it('forgets the address of an earlier reset when the new one names none', async () => {
+    afterPasswordReset.current = 'https://app.example.com/old';
+    mockPassflow.resetPassword.mockResolvedValue({ status: 'password_changed' });
+    const { result } = renderHook(() => useResetPassword());
+    await act(async () => {
+      await result.current.fetch('Str0ngPassword!724');
+    });
+    expect(result.current.isPasswordChanged).toBe(true);
+    expect(afterPasswordReset.current).toBeUndefined();
+  });
 
   it('should successfully reset password', async () => {
     mockPassflow.resetPassword.mockResolvedValue(undefined);
@@ -228,6 +261,56 @@ describe('useResetPassword', () => {
       expect(result.current.isSignInFromApp).toBe(false);
       expect(result.current.isError).toBe(false);
       expect(result.current.error).toBe('');
+    });
+
+    describe('a login that is refused after the reset', () => {
+      const reset = async (id: string, message: string, claims: object, status = 403, inAddress = false) => {
+        const token = `x.${btoa(JSON.stringify({ type: 'password_reset', ...claims }))}.x`;
+        window.history.replaceState(null, '', inAddress ? `/web/password/reset?token=${token}` : '/');
+        mockPassflow.resetPassword.mockRejectedValue(new PassflowError({ id, message, status, location: '', time: '' }));
+        const { result } = renderHook(() => useResetPassword());
+        await act(() => result.current.fetch('Str0ngPassword!724', inAddress ? undefined : token));
+        window.history.replaceState(null, '', '/');
+        return result.current;
+      };
+
+      for (const [id, status] of [
+        ['error.api.hook.denied', 403],
+        ['error.api.hook.unavailable', 503],
+        ['error.api.login_gate.refused', 403],
+      ] as const) {
+        for (const inAddress of [false, true]) {
+          it(`${id} says the password is saved, in our words and not the server's (token in the address: ${inAddress})`, async () => {
+            expect(await reset(id, 'Ask your manager for access.', {}, status, inAddress)).toMatchObject({
+              isPasswordSaved: true,
+              isSignInRefused: true,
+              isSignInFromApp: false,
+              isPasswordChanged: false,
+              isError: true,
+              error: "You can't log in to this app right now. Ask its administrator.",
+            });
+          });
+
+          it(`${id} says nothing of the kind on a link that continues a sign-up (token in the address: ${inAddress})`, async () => {
+            const claims = { registration_continuation: 'mailbox' };
+            expect(await reset(id, 'Ask your manager for access.', claims, status, inAddress)).toMatchObject({
+              isPasswordSaved: false,
+              isSignInRefused: false,
+              error:
+                status === 503
+                  ? "We couldn't save your password. Try again."
+                  : 'This link is invalid or has expired. Request a new one.',
+            });
+          });
+        }
+      }
+
+      it('a token that holds no object fails like any other', async () => {
+        mockPassflow.resetPassword.mockRejectedValue(new Error('x'));
+        const { result } = renderHook(() => useResetPassword());
+        await act(() => result.current.fetch('Str0ngPassword!724', `x.${btoa('null')}.x`));
+        expect(result.current).toMatchObject({ isLoading: false, isError: true, isPasswordSaved: false });
+      });
     });
 
     it('does not report the password as saved for another error id', async () => {

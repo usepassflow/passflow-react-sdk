@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import { AntiBotCheck } from '../anti-bot';
+import { LoginAccountRecovery } from './account-recovery';
 import { LoginCodeEntry } from './code-entry';
 import { LoginConsent } from './consent';
 import { LoginCredentials } from './credentials';
@@ -31,6 +32,8 @@ export const LoginScreen: FC<LoginScreenProps> = ({ chrome, state, antiBot }) =>
   const title = state.kind === 'general-error' ? chrome.title || generalErrorTitle : chrome.title;
   const content = (() => {
     switch (state.kind) {
+      case 'account-recovery':
+        return <LoginAccountRecovery {...state} />;
       case 'credentials':
         return <LoginCredentials {...state} />;
       case 'code-entry':

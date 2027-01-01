@@ -29,6 +29,7 @@ import {
 } from '@/context';
 import '@/styles/index.css';
 import { ErrorComponent } from '@/components/error';
+import { FlowAccountRecovery } from '@/components/form/account-recovery/account-recovery';
 import { LandingFailedScreen, SessionErrorScreen, SessionLoadingScreen } from '@/components/form/hosted-session';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { SsoLogin } from '@/components/form/sso-login';
@@ -52,7 +53,7 @@ import { cleanPageAddress, flowAddress, signInAddress } from '@/utils/flow-exit'
 import { ssoOpenUrl } from '@/utils/hosted-target';
 import { plainReturnEnd } from '@/utils/invitation-return';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
-import { hostedLink, linkAddress, serverScreensOf } from '@/utils/server-screens';
+import { hostedLink, isPasskeyForHostedFormOnly, linkAddress, serverScreensOf } from '@/utils/server-screens';
 import { isEmailedLink, readParentChallengeIdFromURL } from '@/utils/url-params';
 import { isValidUrl } from '@/utils/validate-url';
 import { flowOf, matchAddress, type ResolvedScreens } from '../../provider/resolve-screens';
@@ -258,11 +259,11 @@ type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMod
   };
 
 /** Null: that flow is disabled or has no page, and no screen links to it. */
-type FlowPaths = Record<Exclude<FlowScreen, 'signup' | 'forgot_password' | 'sso_login'>, string> &
-  Record<'signup' | 'forgot_password', string | null>;
+type FlowPaths = Record<Exclude<FlowScreen, 'signup' | 'forgot_password' | 'account_recovery' | 'sso_login'>, string> &
+  Record<'signup' | 'forgot_password' | 'account_recovery', string | null>;
 
-/** Where the visible links between the sign-in, the sign-up and the forgotten password lead. */
-type FlowLinks = Pick<FlowPaths, 'signin' | 'signup' | 'forgot_password'>;
+/** Where the visible links between the sign-in, the sign-up, the forgotten password and the account recovery lead. */
+type FlowLinks = Pick<FlowPaths, 'signin' | 'signup' | 'forgot_password' | 'account_recovery'>;
 
 const PassflowRoutes: FC<PassflowRoutesProps> = ({
   screens,
@@ -292,12 +293,18 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   const context = useContext(PassflowContext);
   const hosted = context?.hosted;
   const [ssoPath] = useState(() => (hosted?.pageSession && !screens ? ssoPathOf(location, prefix) : undefined));
-  const linkTo = (flow: 'signUp' | 'forgotPassword') => {
+  const linkTo = (flow: 'signUp' | 'forgotPassword' | 'accountRecovery') => {
     const target = screens?.flows[flow];
     return target && (target.kind === 'screen' || target.kind === 'redirect') ? target.path : null;
   };
   const listedPaths: FlowPaths = screens
-    ? { ...defaultPaths, ...screens.routes, signup: linkTo('signUp'), forgot_password: linkTo('forgotPassword') }
+    ? {
+        ...defaultPaths,
+        ...screens.routes,
+        signup: linkTo('signUp'),
+        forgot_password: linkTo('forgotPassword'),
+        account_recovery: linkTo('accountRecovery'),
+      }
     : defaultPaths;
   const paths: FlowPaths = ssoPath ? { ...listedPaths, signin: ssoPath } : listedPaths;
 
@@ -359,7 +366,9 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
     signin: hostedLink(server, 'signIn', paths.signin, appId) ?? paths.signin,
     signup: hostedLink(server, 'signUp', paths.signup, appId),
     forgot_password: hostedLink(server, 'forgotPassword', paths.forgot_password, appId),
+    account_recovery: hostedLink(server, 'accountRecovery', paths.account_recovery, appId),
   };
+  const passkeySignInPath = isPasskeyForHostedFormOnly(appScreens, relyingPartyId) ? paths.signin : undefined;
   const [hostedFlow] = useState<HostedFlow | undefined>(() => {
     if (!hosted?.pageSession) return undefined;
     const place = placeNow();
@@ -433,6 +442,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
             match={match}
             paths={paths}
             links={links}
+            passkeySignInPath={passkeySignInPath}
             redirectUrl={redirectUrl}
             federatedDisplayMode={federatedDisplayMode}
             federatedLanding={federatedLanding}
@@ -454,6 +464,8 @@ type FlowScreenViewProps = Pick<
   match: FlowMatch;
   paths: FlowPaths;
   links: FlowLinks;
+  /** The login form of this page, when the app's own may not accept a passkey made here. */
+  passkeySignInPath?: string;
 };
 
 /** The screen a matched path names, wired to the flow's other screens. */
@@ -462,6 +474,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
   match,
   paths,
   links,
+  passkeySignInPath,
   redirectUrl,
   federatedDisplayMode,
   federatedLanding,
@@ -478,6 +491,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
       signUpPath: paths.signup,
       forgotPasswordPath: paths.forgot_password,
       forgotPasswordSuccessPath: paths.forgot_password_success,
+      accountRecoveryPath: paths.account_recovery,
       verifyOTPPath: paths.verify_otp,
       verifyMagicLinkPath: paths.verify_magic_link,
       twoFactorVerifyPath: paths.two_factor_verify,
@@ -494,6 +508,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
           federatedLanding={federatedLanding}
           signUpPath={links.signup}
           forgotPasswordPath={links.forgot_password}
+          accountRecoveryPath={links.account_recovery}
           verifyMagicLinkPath={paths.verify_magic_link}
           verifyOTPPath={paths.verify_otp}
           twoFactorVerifyPath={paths.two_factor_verify}
@@ -540,6 +555,10 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
     case 'reset_password':
       return (
         <ResetPassword redirectUrl={redirectUrl} twoFactorVerifyPath={paths.two_factor_verify} signInPath={paths.signin} />
+      );
+    case 'account_recovery':
+      return (
+        <FlowAccountRecovery relyingPartyId={relyingPartyId} signInPath={links.signin} passkeySignInPath={passkeySignInPath} />
       );
     case 'invitation':
       return <InvitationJoin redirectUrl={redirectUrl} signInPath={paths.signin} signUpPath={paths.signup} />;

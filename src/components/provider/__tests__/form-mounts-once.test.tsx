@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PassflowProvider } from '@/components/provider/passflow-provider';
+import type { PassflowScreens } from '@/components/provider/screens';
 import { appId, deferred, type HttpReply, installLandingEnvironment, type Network } from './support/federated-harness';
 
 const parentPath = '/oidc/requests/parent-1';
@@ -19,8 +20,15 @@ const Form = () => {
   return <input aria-label='Email' />;
 };
 
-const open = ({ withAppId = true, search = '?parent_challenge_id=parent-1' } = {}) => {
-  network = installLandingEnvironment({ pathname: '/web/signin', search });
+const open = ({
+  withAppId = true,
+  path = '/web/signin',
+  search = '?parent_challenge_id=parent-1',
+  hash = '',
+  screens = undefined as PassflowScreens | undefined,
+} = {}) => {
+  network = installLandingEnvironment({ pathname: path, search });
+  if (hash) window.history.replaceState(null, '', path + search + hash);
   network.endpoints.set('/app/settings', { data: network.settingsData });
   network.endpoints.set(parentPath, parent);
   network.endpoints.set(exchangePath, refused);
@@ -30,7 +38,8 @@ const open = ({ withAppId = true, search = '?parent_challenge_id=parent-1' } = {
         appId={withAppId ? appId : undefined}
         url='https://auth.example.com'
         signInRequired={false}
-        hostedSession={search !== '' || undefined}
+        hostedSession={(search !== '' && !screens) || undefined}
+        screens={screens}
       >
         <Form />
       </PassflowProvider>,
@@ -139,6 +148,34 @@ describe('a page that an authorize request opened mounts its form once', () => {
     await pass(0);
     expect(sent(exchangePath)).toEqual([]);
     expectForm();
+  });
+});
+
+describe('a page that never ends the request with a live session mounts once, with no continuing status', () => {
+  const request = '?parent_challenge_id=parent-1';
+  const expectNoExchange = async () => {
+    await pass(11_000);
+    expectForm();
+    expect(sent(exchangePath)).toEqual([]);
+  };
+
+  it.each([
+    ['the recovery', { path: '/web/recovery' }],
+    ['the password reset', { path: '/web/password/reset' }],
+    ['the recovery at a hash route', { path: '/web', hash: '#/recovery' }],
+    ['the login form with prompt=login', { search: `${request}&prompt=login` }],
+    ['the login form with prompt=login at a hash route', { path: '/web', hash: '#/signin?prompt=login' }],
+    ['an emailed link', { search: `${request}&app_id=${appId}&challenge_id=link-1&otp=123456` }],
+  ])('%s, at once', async (_name, page) => {
+    open(page)();
+    expectForm();
+    await expectNoExchange();
+  });
+
+  it('the recovery at a route of the app', async () => {
+    open({ path: '/get-back', screens: { accountRecovery: { component: Form, route: '/get-back' } } })();
+    expect(screen.queryByText(/Continuing/)).toBeNull();
+    await expectNoExchange();
   });
 });
 

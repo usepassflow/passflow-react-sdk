@@ -1,4 +1,5 @@
 import type { FlowLocation, FlowMatch } from '@/components/flow/passflow/flow-router';
+import { readRecoveryLink } from '@/utils/recovery-link';
 import { isEmailedLink, parentChallengeIdOf, unescapeAmpersands } from '@/utils/url-params';
 import { flowOf, type HostedPageFlow, isAppPage, matchAddress, type ResolvedScreens } from './resolve-screens';
 
@@ -113,12 +114,18 @@ export const bringsConnection = (search: string): boolean => {
   return Boolean(query.get('connection')) && !query.get('error');
 };
 
+/** prompt=login always shows the login form, also to a person who is signed in. */
+export const promptsLogin = (search: string): boolean => new URLSearchParams(search).get('prompt') === 'login';
+
 /** The address, or a hash route in it, has what an emailed link or a sign-in request brings. */
 export const bringsLink = (search: string, hash: string): boolean => {
   const address = `${search}&${hash.replace(/^[^?&]*[?&]?/, '')}`;
   const query = new URLSearchParams(unescapeAmpersands(address));
   return (
-    parentChallengeIdOf(address) !== undefined || ['token', 'invite_token', 'challenge_id'].some((name) => query.has(name))
+    parentChallengeIdOf(address) !== undefined ||
+    ['token', 'invite_token', 'challenge_id', 'recovery_token'].some((name) => query.has(name)) ||
+    // A plain fragment, whose first param the address above leaves out.
+    readRecoveryLink('', hash) !== undefined
   );
 };
 
@@ -158,6 +165,7 @@ export const decideGate = (input: GateInput): GateDecision => {
   const isHome = pathname === pathOf(home);
   if (input.signedInHere && answer === 'flow' && !isHome) return 'flow';
   if (match.screen === 'two_factor_verify' && input.owesSecondFactor) return 'flow';
+  if (promptsLogin(search) && !input.signedInHere) return opened(match);
   const canAccept = hasInvitation && screens.flows.invitation.kind !== 'disabled';
   if (isForm && canAccept && input.isFirstAddress) return 'invitation';
   return isHome ? 'app' : 'asked-page';

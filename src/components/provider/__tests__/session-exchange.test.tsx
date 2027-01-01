@@ -1,7 +1,15 @@
 import { ANTI_BOT_HEADER_KEY, Passflow } from '@passflow/core';
 import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { appId, installLandingEnvironment, jwt, makeObserved, type Network, renderLanding } from './support/federated-harness';
+import {
+  appId,
+  installLandingEnvironment,
+  jwt,
+  LandingTree,
+  makeObserved,
+  type Network,
+  renderLanding,
+} from './support/federated-harness';
 
 let network: Network | undefined;
 afterEach(() => {
@@ -81,6 +89,32 @@ describe('session exchange under an OIDC parent', () => {
     expect(network.forwards).toEqual([]);
   });
 
+  it.each([
+    '/web/recovery',
+    '/web/recovery/',
+    '/recovery',
+    '/web/password/reset',
+    '/password/reset/',
+    '/web#/recovery',
+    '/web#/password/reset?token=t',
+    '/web#recovery',
+    '/web#password/reset?token=t',
+  ])('never exchanges at %s, nor at the login form after it', async (path) => {
+    const [pathname = '', hash = ''] = path.split(/(?=#)/);
+    network = installLandingEnvironment({ pathname, search: `?appid=${appId}&parent_challenge_id=parent-1` });
+    window.history.replaceState(null, '', window.location.search + hash);
+    network.endpoints.set('/oidc/requests/parent-1', { data: {}, status: 404 });
+    network.endpoints.set('/auth/session/exchange', { data: { redirect_url: destination } });
+    const view = renderLanding({ observed: makeObserved(), flow: false });
+    await network.releaseSettings();
+    window.history.replaceState(null, '', `/web/signin${window.location.search}`);
+    view.rerender(<LandingTree observed={makeObserved()} flow={false} />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(network.requests.filter((request) => request.path === '/auth/session/exchange')).toEqual([]);
+    expect(network.forwards).toEqual([]);
+  });
+
   describe('on a page opened with a refused sign-in', () => {
     const open = (error: string) => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -99,7 +133,7 @@ describe('session exchange under an OIDC parent', () => {
       const view = renderLanding({ observed: makeObserved() }, strict);
       await releaseSettings();
       await view.findByText('To use this email address, log in through your company.');
-      await waitFor(() => expect(window.location.search).toBe(`?appid=${appId}&parent_challenge_id=parent-1`));
+      await waitFor(() => expect(window.location.search).toBe(`?appid=${appId}&parent_challenge_id=parent-1&prompt=login`));
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(exchanges()).toEqual([]);

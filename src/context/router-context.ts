@@ -17,6 +17,9 @@ export const routes = {
   forgot_password_success: {
     path: '/forgot-password/success',
   },
+  account_recovery: {
+    path: '/recovery',
+  },
   reset_password: {
     path: '/password/reset',
   },

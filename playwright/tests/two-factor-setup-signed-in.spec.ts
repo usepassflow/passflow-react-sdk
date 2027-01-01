@@ -110,6 +110,64 @@ test('enrolment under the optional policy runs start, QR, code and recovery code
   expect(calls.filter((path) => !reads.includes(path))).toEqual([paths.begin, paths.confirm]);
 });
 
+test('a step-up that ends in its dialog leaves the set-up as it was, and it can be pressed again', async ({ page }) => {
+  await signedIn(page);
+  const challenge = (body: Record<string, unknown>) => ({ status: 403, json: { error: 'upgrade_required', ...body } });
+  const replies: Reply[] = [
+    // Nothing on the account can answer: the dialog says so.
+    challenge({ acr_values: '3', available_factors: [], sign_in_required: false }),
+    // The person closes the dialog.
+    challenge({ acr_values: '2', available_factors: ['totp'], totp_digits: 6 }),
+    // With no refresh token, the login just made was not enough.
+    challenge({ max_age: 600, available_factors: ['passkey'], sign_in_required: false }),
+    { status: 500, json: { error: { id: 'error.unexpected', message: 'boom', status: 500 } } },
+    ok(setupData()),
+  ];
+  await userApi(page, { status: notEnrolled, begin: (index) => replies[index] as Reply });
+  await page.goto(accountUrl);
+  const dialog = page.getByTestId('upgrade-dialog');
+  const getStarted = page.getByRole('button', { name: 'Get Started', exact: true });
+  const alerts = page.getByRole('alert');
+
+  await getStarted.click();
+  await expect(dialog.getByText("Extra security isn't set up", { exact: true })).toBeVisible();
+  await expect(page.getByText(/was cancelled|Upgrade auth/i)).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(alerts).toHaveCount(0);
+
+  await getStarted.click();
+  await dialog.getByTestId('upgrade-dialog-cancel').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(getStarted).toBeEnabled();
+  await expect(alerts).toHaveCount(0);
+
+  await page.addInitScript(
+    (access) => {
+      window.localStorage.setItem('access', access);
+      window.localStorage.removeItem('refresh');
+    },
+    jwt({ type: 'access', aud: ['test_app_id'], email: 'user@example.com', acr: '1', iat: Math.floor(Date.now() / 1000) }),
+  );
+  await page.reload();
+  await getStarted.click();
+  await expect(
+    dialog.getByText('Your last login is not enough for this. Log in with your passkey.', { exact: true }),
+  ).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Sign in again', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(getStarted).toBeEnabled();
+  await expect(alerts).toHaveCount(0);
+
+  // A failure of the set-up itself still shows.
+  await getStarted.click();
+  await expect(alerts).toBeVisible();
+
+  await getStarted.click();
+  await expect(page.getByRole('img', { name: '2FA QR Code', exact: true })).toBeVisible();
+});
+
 test('an app with recovery codes off goes from the code straight to the enrolled state', async ({ page }) => {
   await signedIn(page);
   await userApi(page, {

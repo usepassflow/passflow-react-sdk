@@ -1,7 +1,7 @@
 import { SERVICE_UNAVAILABLE_ERROR_ID } from '@passflow/core';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
-import { HostedFlowContext, InAppAddressContext, NavigationContext, PassflowContext, routes } from '@/context';
+import { HostedFlowContext, InAppAddressContext, NavigationContext, PassflowContext, routes, useSearchSource } from '@/context';
 import {
   getUrlWithTokens,
   type HostedPlace,
@@ -15,6 +15,7 @@ import {
   type TargetVerdict,
   withJoinedTenant,
 } from '@/utils';
+import { afterPasswordReset } from '@/utils/after-password-reset';
 import { forgetUsedInvitation } from '@/utils/used-invitation';
 import { useNavigation } from './use-navigation';
 import { usePassflow } from './use-passflow';
@@ -56,6 +57,10 @@ export type SignInEnding =
  *
  * While the provider asks for the sign-in itself, the page the user asked for goes before every other target.
  *
+ * The first sign-in after a password reset goes where the reset link leads, as to a requested address: after the page the
+ * user asked for, before the page's own target. With a `hostedSession` only when nothing else names an address. Never
+ * after an invitation.
+ *
  * The end takes the place of the last screen in the history: that address can hold a used token, which the page would
  * send again on Back. With a `hostedSession` the last screen stays. An invitation the sign-in used leaves the history
  * with the page, whatever screens held it (`forgetUsedInvitation`).
@@ -75,6 +80,7 @@ export const useSignInEnding = () => {
   const hosted = context?.hosted;
   const flow = useContext(HostedFlowContext);
   const inAppAddress = useContext(InAppAddressContext);
+  const searchSource = useSearchSource();
   const { navigate, signInPath } = useNavigation();
   const { gate } = useContext(NavigationContext);
   // `confirming` shows as `checking`: the sign-in is done and its session is not confirmed yet.
@@ -164,10 +170,17 @@ export const useSignInEnding = () => {
     await handOver(withJoinedTenant(address, tenantId));
   };
 
-  const finishHosted = async (requested: IssuedAddress | undefined) => {
+  const takeAfterReset = (joined: boolean): string | undefined => {
+    const address = afterPasswordReset.current;
+    afterPasswordReset.current = undefined;
+    return joined || new URLSearchParams(searchSource.read()).has('invite_token') ? undefined : address;
+  };
+
+  const finishHosted = async (requested: IssuedAddress | undefined, afterReset: string | undefined) => {
     const kept = hosted?.issuedAddress.current;
     if (hosted) hosted.issuedAddress.current = undefined;
-    const { address, tenantId, isInferred } = requested ?? kept ?? {};
+    const { address: given, tenantId, isInferred } = requested ?? kept ?? {};
+    const address = given || (flow && flow.target.kind !== 'none' ? undefined : afterReset);
     hasJoined.current = isJoin.current || (tenantId !== undefined && !isInferred);
 
     let verdict: TargetVerdict = { kind: 'none' };
@@ -218,20 +231,22 @@ export const useSignInEnding = () => {
     isJoin.current = joined;
     // An OIDC parent's redirect is already under way: a second navigation would break it.
     if (hasFollowedOIDCRedirect()) return;
+    const afterReset = takeAfterReset(joined);
     if (passflow.hostedSession) {
-      await finishHosted(issued ? { address: requested || undefined, tenantId: joinedTenantId } : undefined);
+      await finishHosted(issued ? { address: requested || undefined, tenantId: joinedTenantId } : undefined, afterReset);
       return;
     }
-    const target = gate?.takeAskedPage() ?? (requested || appDefault);
+    const asked = afterReset || requested;
+    const target = gate?.takeAskedPage() ?? (asked || appDefault);
     if (!target || isSignInPage(target, latestSignInPath.current)) {
       setEnding('signed-in');
     } else if (inAppAddress && inAppPath(target) === inAppAddress.path) {
       await replaceWith(inAppAddress.path);
     } else if (isSameOriginPath(target)) {
       await replaceWith(target);
-    } else if (requested) {
-      lastEnding.current = { target: requested, checked: true };
-      await leaveFor(requested);
+    } else if (asked) {
+      lastEnding.current = { target: asked, checked: true };
+      await leaveFor(asked);
     } else {
       lastEnding.current = { target, checked: false };
       await handOver(target);

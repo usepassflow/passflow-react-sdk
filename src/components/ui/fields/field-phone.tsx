@@ -244,6 +244,8 @@ export const FieldPhone: FC<TFieldPhone> = ({
             value={filterValue}
             onChange={(event) => setFilterValue(event.target.value)}
             onKeyDown={(event) => {
+              // The search is no field of the form around it: Enter must not submit that.
+              if (event.key === 'Enter') event.preventDefault();
               if (event.key === 'Escape') handleClose(true);
               if (event.key === 'ArrowDown') {
                 event.preventDefault();

@@ -101,6 +101,8 @@ export type LoginCredentialsState = {
     getSearch?: (method: DefaultMethod | null) => string;
   };
   footer?: LoginScreenLink;
+  /** Present: the link "I have trouble signing in" shows under `footer`. */
+  recovery?: { to: string; search?: string };
   onPassword?: (values: LoginCredentialsValues) => void;
   onPasswordless?: (values: LoginCredentialsValues) => void;
   /**
@@ -161,6 +163,8 @@ export type LoginEmailCodeResend = {
   restartKey?: string;
   /** A resend is in flight. */
   busy?: boolean;
+  /** Nothing else on the step can start during a resend. Default: the person can still go back or send the code they have. */
+  locksStep?: boolean;
   /** Default `Resend code`. */
   label?: string;
   onResend: () => void;
@@ -224,6 +228,8 @@ export type LoginNewPasswordState = {
   busy?: boolean;
   /** Default `Save new password`. */
   submitLabel?: string;
+  /** The way back. */
+  secondaryAction?: LoginScreenAction;
   testId?: string;
   onSubmit: (password: string) => void;
 };
@@ -397,6 +403,8 @@ export type LoginTwoFactorMethodsState = {
   /** The method being switched to: its button shows a spinner, and every button and `secondaryAction` are locked. */
   busyId?: LoginTwoFactorMethodId;
   error?: string | null;
+  /** A line under the list, such as why a factor is not in it. */
+  note?: string;
   /** The way back. */
   secondaryAction?: LoginScreenAction;
   testId?: string;
@@ -731,7 +739,80 @@ export type LoginPushApprovalLoadingState = {
 
 export type LoginPushApprovalState = LoginPushApprovalFormState | LoginPushApprovalLoadingState;
 
+/** What a person can try before a recovery. Each is shown only when it fits the app. */
+export type LoginAccountRecoveryAdvice = { passkey: boolean; password: boolean; provider: boolean };
+
+export type LoginAccountRecoveryField = 'email' | 'phone' | 'username' | 'email_or_username';
+
+/** A first proof. `admin_request` asks an administrator, `admin_token` takes the token one gave. */
+export type LoginAccountRecoveryOption = 'email_code' | 'recovery_code' | 'admin_request' | 'admin_token';
+
+export type LoginAccountRecoveryMethod = 'passkey' | 'password';
+
+/** A removed login of the app itself. */
+export type LoginAccountRecoveryOwnLogin = 'passkey' | 'security_key' | 'password';
+
+/** A removed provider login. Without a name the line says "A provider login". */
+export type LoginAccountRecoveryProvider = { name?: string };
+
+/** One step of an account recovery. The component owns the fixed words. */
+export type LoginAccountRecoveryView =
+  | {
+      step: 'who';
+      advice: LoginAccountRecoveryAdvice;
+      field: LoginAccountRecoveryField;
+      /** Links such as "Use a phone number", for an app that names no login of its own. */
+      otherFields?: readonly LoginAccountRecoveryField[];
+      onField?: (field: LoginAccountRecoveryField) => void;
+      onSubmit: (value: string) => void;
+      onBackToLogin: () => void;
+    }
+  | {
+      step: 'how';
+      options: readonly LoginAccountRecoveryOption[];
+      /** The option being started: its button shows a spinner, and every button is locked. */
+      busyOption?: LoginAccountRecoveryOption;
+      onSelect: (option: LoginAccountRecoveryOption) => void;
+      onBack: () => void;
+    }
+  | {
+      step: 'set-up';
+      methods: readonly LoginAccountRecoveryMethod[];
+      /** `this-page`: says that another login page of the app may not accept the passkey. */
+      passkeyWorks?: 'this-page';
+      /** The lines under the words that "What to do instead" opens. */
+      advice: LoginAccountRecoveryAdvice;
+      minutes: number;
+      onPasskey: () => void;
+      onPassword: () => void;
+      onCancel: () => void;
+    }
+  | {
+      step: 'done';
+      setUp: LoginAccountRecoveryMethod;
+      /** Each kind once. With no provider either, no old login is named. */
+      removedLogins: readonly LoginAccountRecoveryOwnLogin[];
+      /** Each once, named after the others, with a line of its own. Empty: no provider login was removed. */
+      removedProviders: readonly LoginAccountRecoveryProvider[];
+      /** Recovery codes left. Absent: no line about them. */
+      codesLeft?: number;
+      /** No recovery code is left, and the next login asks for the authenticator app. */
+      needsAuthenticator: boolean;
+      onLogIn: () => void;
+    };
+
+/** The own steps of an account recovery. Its code, second-factor, password and notice steps use the other states. */
+export type LoginAccountRecoveryState = {
+  kind: 'account-recovery';
+  view: LoginAccountRecoveryView;
+  /** A request is in flight: every field and action is locked, but not Cancel of the set-up step. */
+  busy?: boolean;
+  error?: string | null;
+  testId?: string;
+};
+
 export type LoginScreenState =
+  | LoginAccountRecoveryState
   | LoginCredentialsState
   | LoginCodeEntryState
   | LoginEmailCodeState

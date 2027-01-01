@@ -8,7 +8,7 @@ import { VerifyChallengeOTPManual } from './verify-challenge-otp-manual';
 import { VerifyChallengeOTPRedirect } from './verify-challenge-otp-redirect';
 
 import '@/styles/index.css';
-import { useUrlParams, verificationLinkErrorMessage } from '@/utils';
+import { failedFieldsOf, useUrlParams, verificationLinkErrorMessage } from '@/utils';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 
 type TVerifyChallengeOTP = RedirectUrlProps & {
@@ -79,7 +79,7 @@ const VerifyChallengeOTPScreen: FC<TVerifyChallengeOTP> = ({
     try {
       redirectSearchParamsVerifyChallengeOtpSchema.validateSync(redirectParams, { abortEarly: false });
     } catch (error) {
-      console.error('[passflow] invalid passwordless verification redirect', error);
+      console.error('[passflow] invalid passwordless verification redirect', failedFieldsOf(error));
       throw new Error(verificationLinkErrorMessage);
     }
 
@@ -101,7 +101,7 @@ const VerifyChallengeOTPScreen: FC<TVerifyChallengeOTP> = ({
   try {
     searchParamsVerifyChallengeOtpSchema.validateSync(params, { abortEarly: false });
   } catch (error) {
-    console.error('[passflow] invalid passwordless verification link', error);
+    console.error('[passflow] invalid passwordless verification link', failedFieldsOf(error));
     throw new Error(verificationLinkErrorMessage);
   }
 

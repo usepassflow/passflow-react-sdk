@@ -39,6 +39,7 @@ export const FLOW_SCREENS = [
   'forgot_password',
   'forgot_password_success',
   'reset_password',
+  'account_recovery',
   'invitation',
   'two_factor_verify',
   'two_factor_setup',
@@ -212,7 +213,8 @@ export const createBrowserHistory = (): FlowHistory => ({
   },
 });
 
-const readHash = (): FlowLocation => {
+/** The location in the fragment. Its leading slash may be missing. */
+export const readHash = (): FlowLocation => {
   const raw = window.location.hash.replace(/^#/, '') || '/';
   const queryAt = raw.indexOf('?');
   const pathname = queryAt >= 0 ? raw.slice(0, queryAt) : raw;

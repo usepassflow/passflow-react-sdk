@@ -6,6 +6,7 @@ import {
   twoFactorRateLimitedMessage,
   twoFactorWrongCodeMessage,
 } from '@/utils/auth-error';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { useHydrated } from './use-hydrated';
 import { usePassflow } from './use-passflow';
 
@@ -98,6 +99,7 @@ export const useTwoFactorSetup: UseTwoFactorSetupProps = () => {
       setStep('setup');
       return response;
     } catch (e) {
+      if (isUpgradeFailure(e, passflow.hostedSession !== undefined)) return null;
       setIsError(true);
       setError(setupErrorMessage(e));
       return null;
@@ -118,6 +120,7 @@ export const useTwoFactorSetup: UseTwoFactorSetupProps = () => {
         setStep('complete');
         return response;
       } catch (e) {
+        if (isUpgradeFailure(e, passflow.hostedSession !== undefined)) return null;
         setIsError(true);
         setError(setupErrorMessage(e));
         return null;

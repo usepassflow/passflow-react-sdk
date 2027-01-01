@@ -35,7 +35,7 @@ export type AssuranceBar = {
  * characters for every factor, which silently truncated a recovery code: the
  * server issues those from `services/totp/recovery.go` at
  * `DefaultRecoveryCodeLength` (12) and validates a configured length anywhere
- * in 10..16 (`model/two_factor.go`), from an alphanumeric charset. A six-digit
+ * in 10..16 (`model/two_factor.go`), dashes not counted, from an alphanumeric charset. A six-digit
  * numeric keypad is wrong for that answer on every axis — length, charset and
  * autofill — so all three travel together with the factor instead of being
  * restated at the input.
@@ -58,7 +58,7 @@ export type UpgradeFactorCodeContract =
   | {
       /** Absent reads as `'text'`, so a contract written before `entry` existed keeps its text field. */
       entry?: 'text';
-      /** The longest answer the server can accept for this factor. */
+      /** The longest answer the field takes, with the dashes or spaces of a recovery code. */
       maxLength: number;
       /** A numeric code gets the numeric keypad; a recovery code is alphanumeric. */
       inputMode: 'numeric' | 'text';

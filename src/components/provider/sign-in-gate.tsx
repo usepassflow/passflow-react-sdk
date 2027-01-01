@@ -11,7 +11,7 @@ import { usePassflow } from '@/hooks/use-passflow';
 import { forgetReturnPath, hasSignedOutHere, rememberReturnPath } from '@/utils/hosted-sign-in';
 import { recoveryCodesShown } from '@/utils/recovery-codes-shown';
 import { parentChallengeIdOf } from '@/utils/url-params';
-import { bringsConnection, bringsLink, decideGate, type GateDecision } from './gate-decision';
+import { bringsConnection, bringsLink, decideGate, type GateDecision, promptsLogin } from './gate-decision';
 import { HostedSignIn } from './hosted-sign-in';
 import { flowOf, hashRouteTarget, matchAddress, type ResolvedScreens } from './resolve-screens';
 import { errorsOf, type SignInGateState } from './use-sign-in-gate';
@@ -84,6 +84,7 @@ export const SignInGate: FC<SignInGateProps> = ({
   useEffect(() => {
     if (mustReadIssuer) gate.readIssuer();
   }, [mustReadIssuer, gate]);
+  const signedInHere = location !== null && location === memory.current.signedInAt;
   let decision: GateDecision | undefined;
   if (!gate.isRequired && isPageOfApp && !isEnding) decision = 'app';
   // Any other page of the app does not wait for the server's screens when the user is signed in.
@@ -98,7 +99,7 @@ export const SignInGate: FC<SignInGateProps> = ({
       cameBack,
       isFirstAddress: location === gate.firstAddress,
       hasSignedOut: memory.current.hasSignedOut,
-      signedInHere: location === memory.current.signedInAt,
+      signedInHere,
       asksAgain: memory.current.asksAgain,
       owesSecondFactor: passflow.isTwoFactorVerificationRequired() || recoveryCodesShown.current,
       canAskServer:
@@ -147,10 +148,18 @@ export const SignInGate: FC<SignInGateProps> = ({
     if (mover !== memory || !location || history.read() !== location) return;
     const move = (to: string, search?: string) => gate.navigate({ to, search, replace: true });
     if (hashTarget) {
-      move(hashTarget.pathname, hashTarget.search);
+      move(hashTarget.pathname + (hashTarget.hash ?? ''), hashTarget.search);
       return;
     }
     const match = matchAddress(location.pathname, screens);
+    if (match && signedInHere && promptsLogin(location.search)) {
+      // The login is done: neither a reload nor the app on this address may turn into the form again.
+      const query = new URLSearchParams(location.search);
+      query.delete('prompt');
+      move(location.pathname + window.location.hash, query.toString());
+      memory.current.signedInAt = history.read();
+      return;
+    }
     // The form takes `connection` and its `iss` out of the address and starts SSO: the server is not asked on top of that.
     if (decision === 'flow' && match?.screen === 'signin' && bringsConnection(location.search)) gate.hasStarted.current = true;
     if (decision === 'no-page' && match) {
@@ -174,7 +183,7 @@ export const SignInGate: FC<SignInGateProps> = ({
       move(gate.signInPath, decision === 'sign-in' && gate.cameBack ? errorsOf(location) : gate.connectionSearch());
     } else if (decision === 'asked-page') move(gate.context.takeAskedPage() ?? gate.home);
     else if (decision === 'invitation' && gate.invitationPath) move(gate.invitationPath, location.search);
-  }, [decision, location, gate, cameBack, memory, hashTarget?.pathname]);
+  }, [decision, location, signedInHere, gate, cameBack, memory, hashTarget?.pathname]);
 
   const isApp = decision === 'app';
   const appView = useRef<'never' | 'shown' | 'left'>('never');

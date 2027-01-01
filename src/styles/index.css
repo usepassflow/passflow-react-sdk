@@ -72,6 +72,7 @@ body {
   --passflow-caption: 12px;
   /* Line height of caption text that wraps: scope descriptions, claim lists. */
   --passflow-caption-line-height: 1.5;
+  --passflow-body-line-height: 1.5;
 
   --passflow-normal: 400;
   --passflow-medium: 500;
@@ -459,6 +460,14 @@ body {
   background-color: var(--passflow-card-color);
   border-color: var(--passflow-input-border-color);
   opacity: 0.5;
+}
+
+/* At the end of the row, so the label stays where it was pressed. */
+.passflow-button--option .passflow-button__spinner {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--passflow-spacing-3);
+  margin-block: auto;
 }
 
 .passflow-button__option-label {

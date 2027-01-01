@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { TwoFactorError } from '@/types/two-factor-errors';
 import { twoFactorTryAgainMessage } from '@/utils/auth-error';
 import { classifyTwoFactorError } from '@/utils/classify-two-factor-error';
+import { withoutSpaces } from '@/utils/recovery-code';
 import { usePassflow } from './use-passflow';
 
 /** A second factor the sign-in screen can take. */
@@ -176,10 +177,11 @@ export const useTwoFactorChallenge = ({ relyingPartyId }: UseTwoFactorChallengeO
       clearError();
 
       try {
+        const method = selectedMethod || challenge.method;
         const result = await passflow.twoFactor.verifyV2({
           challenge_id: challenge.challenge_id,
-          method: selectedMethod || challenge.method,
-          response,
+          method,
+          response: method === 'recovery_codes' ? withoutSpaces(response) : response,
           trust_device: trustDevice,
         });
         return result;

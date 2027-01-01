@@ -3,7 +3,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { cn, passwordValidation } from '@/utils';
 import { Button } from '../button';
 import { FieldPassword } from '../fields/field-password';
-import { LoginAlert, LoginProgress } from './shared';
+import { LoginAlert, LoginProgress, LoginSecondaryAction } from './shared';
 import type { LoginNewPasswordState } from './types';
 
 type NewPasswordValues = { password: string };
@@ -24,6 +24,7 @@ export const LoginNewPassword: FC<LoginNewPasswordState> = ({
   error,
   busy = false,
   submitLabel = 'Save new password',
+  secondaryAction,
   testId,
   onSubmit,
 }) => {
@@ -99,6 +100,7 @@ export const LoginNewPassword: FC<LoginNewPasswordState> = ({
       >
         {busy ? 'Saving…' : submitLabel}
       </Button>
+      {secondaryAction ? <LoginSecondaryAction action={secondaryAction} disabled={busy} /> : null}
     </form>
   );
 };

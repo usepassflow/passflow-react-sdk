@@ -1,5 +1,5 @@
 import { expect } from '../../../fixture';
-import { serveApp } from '../../../usecases/mocks';
+import { answerPosts, serveApp, signInWithPassword } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
 import { expectSignedIn, jwt, password, tokens } from '../../email-verification.helpers';
 
@@ -13,8 +13,8 @@ usecase({
   surface: 'sdk',
   family: 'password',
   description:
-    'The user opens the reset link from the email and types a new password that meets the listed rules. Saving it signs the user in. An app that does not list this flow sends the link on to the hosted page.',
-  summary: 'The user opens the emailed link, types a new password that meets the listed rules, and is signed in.',
+    'The user opens the reset link from the email and types a new password that meets the listed rules. The server confirms the new password, and the user logs in with it. An app that does not list this flow sends the link on to the hosted page.',
+  summary: 'The user opens the emailed link, types a new password that meets the listed rules, and logs in with it.',
   docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/reset-password#what-the-user-sees',
   config: {
@@ -33,9 +33,10 @@ usecase({
       (url) => url.pathname === '/auth/password/change',
       (route) => {
         changes.push({ authorization: route.request().headers().authorization, body: route.request().postDataJSON() });
-        return route.fulfill({ json: answer });
+        return route.fulfill({ json: { status: 'password_changed' } });
       },
     );
+    await answerPosts(page, '/auth/login', answer);
     await serveApp(page, config.app);
   },
   steps: [
@@ -55,11 +56,20 @@ usecase({
       },
     },
     {
-      title: 'Save the new password, signed in',
+      title: 'Save the new password',
       run: async (page) => {
         await page.getByRole('button', { name: 'Save new password', exact: true }).click();
-        await expectSignedIn(page, answer);
+        await expect(page.getByRole('heading', { name: 'Your password is changed' })).toBeVisible();
         expect(changes).toEqual([{ authorization: `Bearer ${resetToken}`, body: expect.objectContaining({ password }) }]);
+        expect(await page.evaluate(() => localStorage.getItem('access'))).toBeNull();
+      },
+    },
+    {
+      title: 'Log in with the new password',
+      run: async (page) => {
+        await page.getByRole('button', { name: 'Log in', exact: true }).click();
+        await signInWithPassword(page);
+        await expectSignedIn(page, answer);
       },
     },
   ],

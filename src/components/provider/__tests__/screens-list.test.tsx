@@ -131,6 +131,7 @@ it('a screen of the app gets the addresses, and null for a flow that is disabled
     signUpPath: null,
     forgotPasswordPath: '/auth/forgot-password',
     forgotPasswordSuccessPath: '/auth/forgot-password/success',
+    accountRecoveryPath: '/auth/recovery',
     verifyOTPPath: '/auth/verify-challenge-otp',
     verifyMagicLinkPath: '/auth/verify-challenge-magic-link',
     twoFactorVerifyPath: '/auth/two-factor-verify',
@@ -163,6 +164,7 @@ describe('a link to a hosted flow is forwarded, with nothing but its token', () 
   it.each([
     ['/password/reset?token=a%2Bb&redirect_url=https://evil.example', `${hosted}/password/reset?token=a%2Bb&appId=${appId}`],
     ['/invitation?utm=1&amp;invite_token=t&x=2', `${hosted}/invitation?invite_token=t&appId=${appId}`],
+    ['/recovery?email=a@example.com', `${hosted}/recovery?appid=${appId}`],
     ['/signin?invite_token=t', `${hosted}/invitation?invite_token=t&appId=${appId}`],
     [
       '/forgot-password?email=a@example.com',

@@ -16,6 +16,7 @@ import {
   twoFactorUseAnotherWayPrompt,
   twoFactorWrongRecoveryCodeMessage,
 } from '@/utils';
+import { withoutSpaces } from '@/utils/recovery-code';
 
 import '@/styles/index.css';
 
@@ -82,8 +83,7 @@ export const TwoFactorRecoveryForm: FC<TwoFactorRecoveryFormProps> = ({
 
   const handleCodeChange = (value: string) => {
     reset();
-    // Normalize: uppercase and remove spaces
-    setCode(value.toUpperCase().replace(/\s/g, ''));
+    setCode(withoutSpaces(value.toUpperCase()));
   };
 
   const handleSubmit = async () => {

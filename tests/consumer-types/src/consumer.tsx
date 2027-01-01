@@ -3,6 +3,10 @@
 // import silently resolves to `any`, so a leg cannot pass vacuously.
 // No router is installed in any leg: the package must not need one.
 import {
+  AccountRecovery,
+  AccountRecoveryForm,
+  type AccountRecoveryFormProps,
+  type AccountRecoveryPhase,
   type BankLockFailure,
   BankLockKeysPage,
   type BankLockKeysScreenInput,
@@ -49,12 +53,15 @@ import {
   TwoFactorSetupFlow,
   TwoFactorSetupMagicLinkFlow,
   TwoFactorVerifyFlow,
+  type UseAccountRecoveryResult,
   type UseBankLockRequestResult,
+  useAccountRecovery,
   useAuth,
   useLogout,
   useMembership,
   type UserMembership,
   usePassflowStore,
+  useResetPassword,
   type UseTenantMembersResult,
   useTenantMembers,
   useUser,
@@ -108,6 +115,12 @@ export type Canaries = [
   ExpectFalse<IsAny<TenantMembersProps>>,
   ExpectFalse<IsAny<TenantMembersViewState>>,
   ExpectFalse<IsAny<UseTenantMembersResult['phase']>>,
+  ExpectFalse<IsAny<typeof AccountRecovery>>,
+  ExpectFalse<IsAny<typeof AccountRecoveryForm>>,
+  ExpectFalse<IsAny<AccountRecoveryFormProps>>,
+  ExpectFalse<IsAny<typeof useAccountRecovery>>,
+  ExpectFalse<IsAny<UseAccountRecoveryResult>>,
+  ExpectFalse<IsAny<AccountRecoveryPhase>>,
 ];
 
 const flowProps: PassflowProps = { pathPrefix: '/web', routerType: 'memory' };
@@ -178,6 +191,11 @@ export function App(): ReactElement {
       <BankLockRequestPage tenantId='tenant-1' />
       <BankLockKeysPage />
       <BankLockKeysPage backHref='/locked-changes/request-1' />
+      <AccountRecovery />
+      <AccountRecoveryForm relyingPartyId='example.com' signInPath='/auth/signin' />
+      <SignIn accountRecoveryPath={null} />
+      {/* @ts-expect-error signInPath is a string */}
+      <AccountRecoveryForm signInPath={null} />
       <TenantMembersPage tenantId='tenant-1' />
       <TenantMembers tenantId='tenant-1' title='Acme' invitationUrl='https://app.example.com/invitation' />
       <TenantMembers />
@@ -193,6 +211,27 @@ const OwnSignUp = ({ signInPath, forgotPasswordPath }: PassflowScreenProps) => (
 
 const WrappedSignUp = (props: PassflowScreenProps) => <SignUp {...props} />;
 export const wrappedScreens = { ...passflowScreens, signUp: { component: WrappedSignUp } } satisfies PassflowScreens;
+
+export const noRecovery: PassflowScreens = { accountRecovery: 'disabled' };
+export const recoveryLink = ({ accountRecoveryPath }: PassflowScreenProps): string => {
+  // @ts-expect-error the path is null when the flow is disabled or has no page
+  const notNull: string = accountRecoveryPath;
+  void notNull;
+  return accountRecoveryPath ?? '/help';
+};
+
+// The steps of a recovery page of the app's own, and the end of a password reset that signs nobody in.
+export function useRecoveryStep(): string {
+  const { phase, cancel } = useAccountRecovery({ link: { token: 'token' } });
+  const { isPasswordChanged } = useResetPassword();
+  // @ts-expect-error isPasswordChanged is a boolean
+  const notAString: string = isPasswordChanged;
+  void notAString;
+  if (phase.kind === 'ended' && phase.finishUnknown) cancel();
+  // @ts-expect-error kind is a closed union
+  if (phase.kind === 'signed-in') return '';
+  return phase.kind;
+}
 
 const OwnButton = ({ variant, loading, disabled, ...props }: PassflowButtonProps) => (
   <button data-variant={variant} disabled={disabled || loading} {...props} />

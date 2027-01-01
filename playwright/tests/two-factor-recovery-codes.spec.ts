@@ -61,6 +61,33 @@ test('Recovery codes · Download saves the codes as a text file', async ({ page 
   expect(rest.filter(Boolean)).toEqual(codes);
 });
 
+for (const width of [320, 390, 1280]) {
+  test(`Recovery codes · the longest code stays on one line at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openStory(page, 'TwoFactorLongRecoveryCodes');
+    await expect(page.getByRole('listitem').first()).toHaveText('ABCD-EFGH-JKMN-PQRS');
+    const shown = await page.locator('.passflow-2fa-recovery-code').evaluateAll((codes) =>
+      codes.map((code) => {
+        const text = document.createRange();
+        text.selectNodeContents(code);
+        return { lines: text.getClientRects().length, overflows: code.scrollWidth > code.clientWidth };
+      }),
+    );
+    expect(shown).toEqual(Array(4).fill({ lines: 1, overflows: false }));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
+
+test('Authenticator setup · the long key wraps inside its card at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto(`${storybook}/iframe.html?id=components-loginscreen--two-factor-setup-code-empty-qr&viewMode=story`);
+  await waitForStoryRendered(page);
+  const key = page.locator('.passflow-2fa-secret-code');
+  await expect(key).toHaveText(/^\w{32}$/);
+  expect(await key.evaluate((code) => code.scrollWidth <= code.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 const cases: [string, Theme][] = [
   ...['TwoFactorRecoveryCodes', 'TwoFactorRecoveryCodesBusy', 'TwoFactorRecoveryCodesError'].flatMap((story) =>
     (['Light', 'Dark'] as const).map((theme): [string, Theme] => [story, theme]),

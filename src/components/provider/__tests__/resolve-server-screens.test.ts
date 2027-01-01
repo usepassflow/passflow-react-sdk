@@ -14,6 +14,7 @@ const paths = {
   reset_password: '/new-password',
   invitation: '/invited',
   push_approval: '/approve',
+  recovery: '/get-back',
 };
 const serverOf = (screens: Record<string, unknown>) => serverScreensOf({ screens });
 const full = serverOf({ hosted_login: true, base_url: `${origin}/app`, ...paths });
@@ -27,6 +28,7 @@ const flows = [
   ['forgotPassword', '/forgotten', '/forgot-password'],
   ['resetPassword', '/new-password', '/password/reset'],
   ['invitation', '/invited', '/invitation'],
+  ['accountRecovery', '/get-back', '/recovery'],
 ] as const;
 
 describe.each(flows)('%s', (flow, path, byDefault) => {
@@ -134,6 +136,14 @@ describe('the next steps of a sign-in', () => {
     expect(at('/app/forgot-password/success', resolved)).toBeDefined();
     expect(at('/forgot-password/success', resolved)).toBeUndefined();
   });
+});
+
+it('with only the recovery in the app, it is under the path of the server and no step of a sign-in is served', () => {
+  const server = serverOf({ hosted_login: true, base_url: `${origin}/app`, recovery: paths.recovery });
+  const resolved = resolveScreens(undefined, undefined, server);
+  expect(at('/app/get-back', resolved)).toBe('account_recovery');
+  expect(at('/app/signin', resolved)).toBe('signin');
+  expect(at('/app/two-factor-verify', resolved)).toBeUndefined();
 });
 
 describe('base_url', () => {

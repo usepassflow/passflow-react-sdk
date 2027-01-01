@@ -256,6 +256,15 @@ export const OptionDisabled: Story = {
   },
 };
 
+/** The press of this row is in flight: the spinner is at the end, so the label stays where it was pressed. */
+export const OptionLoading: Story = {
+  args: { variant: 'option', children: 'Email me a code', loading: true },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Email me a code' }));
+    await expect(args.onClick).not.toHaveBeenCalled();
+  },
+};
+
 /** Pressed and disabled at once — the current choice while an answer is in flight. */
 export const OptionPressedDisabled: Story = {
   args: {
@@ -343,6 +352,7 @@ const variants = {
   OptionPressed,
   OptionUnpressed,
   OptionDisabled,
+  OptionLoading,
   OptionPressedDisabled,
   OptionDescribed,
 };

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { useUserPasskeys, useUserSecurityKeys } from '@/hooks';
 import { createMockPassflow } from '@/test/utils/test-passflow';
 import { usePassflow } from '../use-passflow';
+import { useUserWebAuthnKeys } from '../use-user-passkeys';
 
 vi.mock('../use-passflow', () => ({ usePassflow: vi.fn() }));
 
@@ -153,5 +154,53 @@ describe('security key list read on a server without security keys', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.isUnavailable).toBe(false);
     expect(result.current.failedAction).toBe('list');
+  });
+});
+
+describe('the first key of a kind', () => {
+  const open = async () => {
+    const onFirstAdded = vi.fn();
+    const { result } = renderHook(() => useUserWebAuthnKeys('passkey', onFirstAdded));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const add = () => act(() => result.current.createUserPasskey('example.com'));
+    return { onFirstAdded, add };
+  };
+
+  it('is reported once, and not for the next one', async () => {
+    const { passkeys } = setup();
+    passkeys.list.mockResolvedValueOnce([]);
+    const { onFirstAdded, add } = await open();
+    await add();
+    expect(onFirstAdded).toHaveBeenCalledTimes(1);
+    await add();
+    expect(onFirstAdded).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not reported when the person has a key already', async () => {
+    setup();
+    const { onFirstAdded, add } = await open();
+    await add();
+    expect(onFirstAdded).not.toHaveBeenCalled();
+  });
+
+  it('is not reported when the list could not be read, also after a failed add', async () => {
+    const { passkeys } = setup();
+    passkeys.list.mockRejectedValueOnce(new Error('Network error'));
+    passkeys.add.mockRejectedValueOnce(new Error('Prompt closed'));
+    const { onFirstAdded, add } = await open();
+    await add();
+    await add();
+    expect(onFirstAdded).not.toHaveBeenCalled();
+  });
+
+  it('is not reported when the add fails, and is when the next try works', async () => {
+    const { passkeys } = setup();
+    passkeys.list.mockResolvedValueOnce([]);
+    passkeys.add.mockRejectedValueOnce(new Error('Prompt closed'));
+    const { onFirstAdded, add } = await open();
+    await add();
+    expect(onFirstAdded).not.toHaveBeenCalled();
+    await add();
+    expect(onFirstAdded).toHaveBeenCalledTimes(1);
   });
 });

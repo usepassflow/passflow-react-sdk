@@ -51,7 +51,7 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
   });
 
   const {
-    getValues,
+    handleSubmit,
     control,
     formState: { errors, isValid },
   } = useForm({
@@ -83,8 +83,7 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
   const { fetch, error, isError, isLoading } = useForgotPassword();
   const antiBot = useAntiBot(appSettings);
 
-  const onSubmitHanlder = async () => {
-    const values = getValues();
+  const send = handleSubmit(async (values) => {
     // Only the field on screen is sent: the URL may prefill the other one, which the user never sees.
     const usesPhone = defaultMethod === 'phone';
     const isEmail = !usesPhone && values.email_or_username.match(emailRegex);
@@ -110,7 +109,7 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
       });
       navigate({ to: forgotPasswordSuccessPath, search: newParams });
     }
-  };
+  });
 
   // An app with SSO only has no such form.
   if (!appSettings) return null;
@@ -139,7 +138,7 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
   return (
     <Wrapper title='Forgot password?' subtitle={currentSubtitle} className='passflow-forgot-password-wrapper' {...chrome}>
       <span className='passflow-form-subscriptions'>{currentSubscriptions}</span>
-      <form onSubmit={(e) => e.preventDefault()} className='passflow-form'>
+      <form onSubmit={send} className='passflow-form'>
         {showPasswordChangeNotice && <LoginAlert tone='info' message={passwordChangeRequiredMessage} />}
         <div className='passflow-form-container'>
           <div className='passflow-form-field'>
@@ -208,11 +207,9 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
           <Button
             size='big'
             variant='primary'
-            type='button'
+            type='submit'
             disabled={!isValid || isLoading}
             className='passflow-button-send-reset-password'
-            // eslint-disable-next-line @typescript-eslint/no-misused-promises
-            onClick={onSubmitHanlder}
           >
             Send reset instructions
           </Button>

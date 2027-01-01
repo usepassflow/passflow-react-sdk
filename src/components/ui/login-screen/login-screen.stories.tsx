@@ -2155,6 +2155,13 @@ export const TwoFactorRecoveryCodes: Story = {
   },
 };
 
+/** The longest codes a server issues. On a narrow screen they stand under each other. */
+export const TwoFactorLongRecoveryCodes: Story = {
+  args: recoveryCodes({
+    codes: ['ABCDEFGHJKMNPQRS', 'TUVWXYZ23456789A', 'BCDEFGHJKMNPQRST', 'UVWXYZ23456789AB'],
+  }),
+};
+
 /** The sign-in is finishing: Continue is locked, and the codes can still be copied or downloaded. */
 export const TwoFactorRecoveryCodesBusy: Story = {
   args: recoveryCodes({ busy: true }),

@@ -1,0 +1,46 @@
+{
+  "opening": {
+    "say": "Our user lost the phone with the only passkey, and can't log in.",
+    "marked": "[friendly, engaged] Our user LOST the phone with the only passkey, and can't log in."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "This app takes only passkeys.",
+      "marked": "[warm] This app takes ONLY passkeys."
+    },
+    "Choose I have trouble signing in": {
+      "say": "So we click I have trouble signing in. This way is only for a person who can't log in in any way, because the old passkeys, the password and logins with Google stop working at the end.",
+      "marked": "[energetic] So we click I have TROUBLE signing in. [serious, clear] This way is only for a person who can't log in in any way, because the old passkeys, the password and logins with Google stop working at the end.",
+      "at": "click"
+    },
+    "Type the email": {
+      "say": "We type the email address of the account, and then we click Continue.",
+      "marked": "[friendly] We type the email address of the account, and then we click CONTINUE.",
+      "at": "click"
+    },
+    "Ask for a code by email": {
+      "say": "Now we click Email me a code. We'd see the same page for an address without an account, so a stranger can't use it to find users.",
+      "marked": "[energetic, confident] Now we click EMAIL ME A CODE. [engaged] We'd see the same page for an address without an account, so a stranger can't use it to find users.",
+      "at": "click"
+    },
+    "Type the code from the email": {
+      "say": "We type the eight digits, and the page goes on at the last one. We have ten minutes to set up the new login, and nothing is changed before that.",
+      "marked": "[confident] We type the eight digits, and the page goes on at the LAST one. [thoughtful, calm] We have ten minutes to set up the new login, and nothing is changed before that.",
+      "at": "type"
+    },
+    "Create a passkey": {
+      "say": "We click Create a passkey, and the user confirms on the new phone with a fingerprint, a face or a PIN. Now the lost passkey doesn't work anymore, and every device is logged out.",
+      "marked": "[energetic, friendly] We click CREATE A PASSKEY, and the user confirms on the new phone with a fingerprint, a face or a PIN. [clear] Now the lost passkey DOESN'T work anymore, and every device is logged out.",
+      "at": "click"
+    },
+    "Log in with the new passkey": {
+      "say": "Nobody is logged in yet, so we click Log in. Then we click Sign In with a Passkey, and the user confirms with the new one.",
+      "marked": "[curious] Nobody is logged in YET, so we click Log in. [confident] Then we click Sign In with a PASSKEY, and the user confirms with the new one.",
+      "at": ["click", "click"]
+    }
+  },
+  "closing": {
+    "say": "And our user is back in the account, with a new passkey.",
+    "marked": "[warm, enthusiastic] And our user is BACK in the account, with a new passkey!"
+  }
+}

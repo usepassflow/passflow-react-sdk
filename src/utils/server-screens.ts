@@ -14,6 +14,7 @@ export type ServerScreens = {
   forgot_password?: string;
   reset_password?: string;
   invitation?: string;
+  recovery?: string;
   /** Has no hosted page: without a path it is not served. */
   push_approval?: string;
 };
@@ -24,6 +25,7 @@ const PATHS = {
   forgotPassword: 'forgot_password',
   resetPassword: 'reset_password',
   invitation: 'invitation',
+  accountRecovery: 'recovery',
   pushApproval: 'push_approval',
 } as const satisfies Record<ScreenFlow, keyof ServerScreens>;
 
@@ -43,10 +45,29 @@ export const serverAddressOf = (server: ServerScreens, flow: ScreenFlow): string
   return path && `${(server.base_url ?? '').replace(/\/+$/, '')}${path}`;
 };
 
-/** What a move between the app and the hosted page takes along: the open sign-in request and nothing else of the query. */
-export const openRequest = (appId?: string): Record<string, string> => {
+/**
+ * Whether a passkey made on the hosted page may not work on the app's own login form: that form is on a host the
+ * passkey's relying party id does not cover, or on one this page cannot know. `server` is undefined off the hosted page.
+ */
+export const isPasskeyForHostedFormOnly = (server: ServerScreens | undefined, relyingPartyId: string): boolean => {
+  const form = server && serverAddressOf(server, 'signIn');
+  if (!form) return false;
+  try {
+    const { hostname } = new URL(form);
+    const domain = relyingPartyId.toLowerCase();
+    return hostname !== domain && !hostname.endsWith(`.${domain}`);
+  } catch {
+    return true;
+  }
+};
+
+/**
+ * What a move between the app and the hosted page takes along: the open sign-in request and nothing else of the query.
+ * With `asksForForm` the page shows its form also to a live session.
+ */
+export const openRequest = (appId?: string, asksForForm = false): Record<string, string> => {
   const request = readParentChallengeIdFromURL();
-  return { appid: appId ?? '', ...(request && { parent_challenge_id: request }) };
+  return { appid: appId ?? '', ...(request && { parent_challenge_id: request }), ...(asksForForm && { prompt: 'login' }) };
 };
 
 /**
@@ -55,7 +76,7 @@ export const openRequest = (appId?: string): Record<string, string> => {
  */
 export const hostedLink = (
   server: ServerScreens | undefined,
-  flow: 'signIn' | 'signUp' | 'forgotPassword',
+  flow: 'signIn' | 'signUp' | 'forgotPassword' | 'accountRecovery',
   own: string | null,
   appId?: string,
 ): string | null => {
@@ -71,11 +92,17 @@ export const hostedLink = (
   return `${page}${page.includes('?') ? '&' : '?'}${query}${method}${hash.join('')}`;
 };
 
-/** The address a link opens. One from `hostedLink` has its whole query already, except the method. */
+/**
+ * The address a link opens. One from `hostedLink` has its whole query already, except the method and `prompt=login`, with
+ * which the page shows its form also to a live session.
+ */
 export const linkAddress = (to: string, search = ''): string => {
   if (isValidUrl(to) && to.includes('?')) {
-    const method = encodeURIComponent(new URLSearchParams(search).get('default_method') ?? '');
-    return to.replace(/default_method=(?=#|$)/, () => `default_method=${method}`);
+    const query = new URLSearchParams(search);
+    const method = encodeURIComponent(query.get('default_method') ?? '');
+    const prompt = query.get('prompt') === 'login' ? '&prompt=login' : '';
+    const [page = '', ...hash] = to.replace(/default_method=(?=#|$)/, () => `default_method=${method}`).split(/(?=#)/);
+    return `${page}${prompt}${hash.join('')}`;
   }
   return search ? `${to}${search.startsWith('?') ? search : `?${search}`}` : to;
 };

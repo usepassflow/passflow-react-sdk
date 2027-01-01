@@ -230,10 +230,9 @@ const TOTP_CODE_CONTRACT: UpgradeFactorCodeContract = Object.freeze({
  *
  * `recovery_codes` is the reason this table exists. The server generates them
  * at `DefaultRecoveryCodeLength` (12) from a 32-character alphanumeric charset,
- * 8 codes by default, and accepts a configured length anywhere in 10..16, so the cap is the server's
- * MAXIMUM — capping at the default would reject a valid code on a deployment
- * that raised it, and capping at six (the old single hardcoded number) rejected
- * every code on every deployment. A shorter configured code simply types
+ * 8 codes by default, and accepts a configured length anywhere in 10..16. People type it with its dashes or
+ * with spaces, so the cap is 24: the longest code in groups of four has 19 characters. Capping at six (the old
+ * single hardcoded number) rejected every code on every deployment. A shorter configured code simply types
  * shorter; a cap can only ever do harm by being too small.
  *
  * `null` means the factor collects nothing typed: its proof comes from the
@@ -251,7 +250,7 @@ export const UPGRADE_FACTOR_CODE_CONTRACTS: Readonly<{
   sms_otp: OTP_CODE_CONTRACT,
   recovery_codes: Object.freeze({
     entry: 'text',
-    maxLength: 16,
+    maxLength: 24,
     inputMode: 'text',
     autoComplete: 'off',
     autoCapitalize: 'characters',

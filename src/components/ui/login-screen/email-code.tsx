@@ -129,8 +129,10 @@ export const LoginEmailCode: FC<LoginEmailCodeState> = ({
     wasBusy.current = busy;
   }, [busy]);
 
+  const locked = busy || Boolean(resend?.locksStep && resend.busy);
+
   const submit = (value: string) => {
-    if (busy || value.length !== length) return;
+    if (locked || value.length !== length) return;
     onSubmit(value);
   };
 
@@ -165,7 +167,7 @@ export const LoginEmailCode: FC<LoginEmailCodeState> = ({
       </div>
       {busy ? <LoginProgress message='Checking the code…' /> : null}
       <LoginActionStack>
-        <Button size='big' variant='primary' type='submit' disabled={busy || code.length !== length}>
+        <Button size='big' variant='primary' type='submit' disabled={locked || code.length !== length}>
           {busy ? 'Verifying…' : submitLabel}
         </Button>
         {resend ? (
@@ -180,7 +182,7 @@ export const LoginEmailCode: FC<LoginEmailCodeState> = ({
           />
         ) : null}
         {secondaryAction ? (
-          <Button size='big' variant='clean' type='button' disabled={busy} onClick={secondaryAction.onClick}>
+          <Button size='big' variant='clean' type='button' disabled={locked} onClick={secondaryAction.onClick}>
             {secondaryAction.label}
           </Button>
         ) : null}

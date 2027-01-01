@@ -9,9 +9,10 @@ import {
 } from '@passflow/core';
 import { setupErrorMessageFrom } from './auth-error';
 import { getUrlErrors } from './get-url-errors';
+import { pageWithoutRecoveryLink, readRecoveryLink, recoveryFragment } from './recovery-link';
 import { fullRedirectUrl } from './redirect-url';
 import { openRequest } from './server-screens';
-import { unescapeAmpersands } from './url-params';
+import { asksForForm, unescapeAmpersands } from './url-params';
 
 const returnPathKey = 'passflow_return_to';
 const signedOutKey = (appId = '') => `passflow_signed_out_${appId}`;
@@ -100,6 +101,7 @@ const HOSTED_PAGES = {
   signIn: { path: '/web' },
   signUp: { path: '/web/signup' },
   forgotPassword: { path: '/web/forgot-password' },
+  accountRecovery: { path: '/web/recovery' },
   resetPassword: { path: '/web/password/reset', token: 'token' },
   invitation: { path: '/web/invitation', token: 'invite_token' },
 } as const;
@@ -113,21 +115,25 @@ const companyRefusal = (): Record<string, string> => {
 
 /**
  * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the open request,
- * the refusal of an address that needs its company login and the page's own token or method go along, never the rest of
- * the query.
+ * the refusal of an address that needs its company login, a `prompt=login` that is there already and the page's own token or
+ * method go along, never the rest of the query. The recovery needs no `prompt=login`: its page never ends the request.
  */
 export const openHostedPage = (passflow: Passflow, page: keyof typeof HOSTED_PAGES, redirectUrl: string): void => {
   const url = new URL(`${passflow.url.replace(/\/+$/, '')}${HOSTED_PAGES[page].path}`);
   if (page === 'signIn' || page === 'signUp') {
-    url.search = new URLSearchParams({ ...openRequest(passflow.appId), ...companyRefusal() }).toString();
+    url.search = new URLSearchParams({ ...openRequest(passflow.appId, asksForForm()), ...companyRefusal() }).toString();
   } else if (page === 'forgotPassword') {
     // The sign-in form names the method in the address. Older hosted pages show an error without it.
     const method = new URLSearchParams(window.location.search).get('default_method');
     url.search = new URLSearchParams({
-      ...openRequest(passflow.appId),
+      ...openRequest(passflow.appId, asksForForm()),
       redirectto: redirectUrl,
       ...(method && { default_method: method }),
     }).toString();
+  } else if (page === 'accountRecovery') {
+    url.search = new URLSearchParams(openRequest(passflow.appId)).toString();
+    // The token stays in the fragment, which reaches no server.
+    url.hash = recoveryFragment(readRecoveryLink(window.location.search, window.location.hash));
   } else {
     const { token } = HOSTED_PAGES[page];
     const value = new URLSearchParams(unescapeAmpersands(window.location.search)).get(token) ?? '';
@@ -136,10 +142,13 @@ export const openHostedPage = (passflow: Passflow, page: keyof typeof HOSTED_PAG
   window.location.replace(url.href);
 };
 
-/** Remembers a page of this app, by default this one with its query and fragment, to open after a sign-in in this tab. */
+/**
+ * Remembers a page of this app, by default this one with its query and fragment, to open after a sign-in in this tab.
+ * An administrator's recovery link is a secret, so it is left out.
+ */
 export const rememberReturnPath = (page = window.location.pathname + window.location.search + window.location.hash): void => {
   try {
-    sessionStorage.setItem(returnPathKey, page);
+    sessionStorage.setItem(returnPathKey, pageWithoutRecoveryLink(page));
   } catch {}
 };
 

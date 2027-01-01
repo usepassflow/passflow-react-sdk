@@ -660,11 +660,53 @@
   color: var(--passflow-text-color);
   font-size: var(--passflow-caption);
   font-weight: var(--passflow-medium);
-  line-height: 1.5;
+  line-height: var(--passflow-caption-line-height);
   text-align: center;
 }
 
+/* The text of an account recovery: lines from the card's left edge. */
+.passflow-login-screen-recovery-text {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-3);
+  color: var(--passflow-text-color);
+  font-size: var(--passflow-body-2);
+  font-weight: var(--passflow-normal);
+  line-height: var(--passflow-body-line-height);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.passflow-login-screen-recovery-text p {
+  margin: 0;
+}
+
+.passflow-login-screen-recovery-text strong {
+  font-weight: var(--passflow-bold);
+}
+
+.passflow-login-screen-recovery-advice {
+  margin: 0;
+  padding: 0 0 0 var(--passflow-spacing-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-1);
+  list-style: disc;
+}
+
+.passflow-login-screen-recovery-options {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--passflow-spacing-2);
+  list-style: none;
+}
+
 /* Focus lands here only to be read out: nothing to act on, so no ring. */
+.passflow-login-screen-recovery-text:focus,
 .passflow-login-screen-note:focus,
 .passflow-login-screen-success:focus {
   outline: none;
@@ -720,6 +762,10 @@
   user-select: all;
 }
 
+.passflow-2fa-recovery-code {
+  white-space: nowrap;
+}
+
 .passflow-2fa-notice {
   width: 100%;
   display: flex;
@@ -748,9 +794,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--passflow-spacing-2);
+}
+
+/* Two codes in a row, or one where two do not fit. */
+.passflow-2fa-recovery-codes > li {
+  flex: 1 0 calc(50% - var(--passflow-spacing-2));
 }
 
 /* Waiting for a push approval: the instruction, the number to type on the other browser, and its countdown. */

@@ -1,4 +1,4 @@
-import { PassflowError, type TwoFactorTrustedDevice } from '@passflow/core';
+import { PassflowError, type TwoFactorTrustedDevice, UpgradeCancelledError, UpgradeSessionChangedError } from '@passflow/core';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pushEnrolmentErrors } from '@/push/messages/enrolment';
@@ -95,6 +95,7 @@ describe('usePushEnrolment turning approvals off', () => {
   });
   afterEach(() => {
     cleanup();
+    Reflect.deleteProperty(harness.pf, 'hostedSession');
     vi.unstubAllGlobals();
   });
 
@@ -178,6 +179,38 @@ describe('usePushEnrolment turning approvals off', () => {
     act(() => result.current.turnOff());
     await waitFor(() => expect(result.current.status).toEqual({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed }));
     expect(unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the write', () => harness.pf.removeTrustedDevicePush.mockRejectedValue(new UpgradeCancelledError())],
+    [
+      'the list',
+      () => harness.pf.getTrustedDevices.mockResolvedValueOnce([here]).mockRejectedValue(new UpgradeCancelledError()),
+    ],
+  ])('stays on without an error when a step-up ended before %s', async (_name, arrange) => {
+    arrange();
+    const { result } = await enrolledHook();
+
+    act(() => result.current.turnOff());
+    await waitFor(() => expect(result.current.status).toEqual({ kind: 'enrolled' }));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(result.current.status).toEqual({ kind: 'enrolled' });
+  });
+
+  // No dialog opens there for a session that changed.
+  it('says so on the hosted login page when the session changed during the step-up', async () => {
+    const state = { status: 'signed-in', session: { sub: 'ann' } };
+    const answer = { push: { webpush_vapid_public_key: 'AQID' }, devices: [here] };
+    Object.assign(harness.pf, {
+      hostedSession: { state, refresh: async () => state, fetch: async () => Response.json(answer) },
+      subscribe: vi.fn(),
+      unsubscribe: vi.fn(),
+    });
+    harness.pf.removeTrustedDevicePush.mockRejectedValue(new UpgradeSessionChangedError());
+    const { result } = await enrolledHook();
+
+    act(() => result.current.turnOff());
+    await waitFor(() => expect(result.current.status).toEqual({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed }));
   });
 
   describe('with a subscription made through another app', () => {

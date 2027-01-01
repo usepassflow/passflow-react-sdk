@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import { PushApprovalFlow } from '@/components/flow/push-approval';
-import { ForgotPassword, InvitationJoin, ResetPassword, SignIn, SignUp } from '@/components/form';
+import { AccountRecovery, ForgotPassword, InvitationJoin, ResetPassword, SignIn, SignUp } from '@/components/form';
 
 /**
  * What every screen component gets. A null path: that flow is disabled, show no link. A router's own `<Link>` to a path
@@ -15,6 +15,7 @@ export type PassflowScreenProps = {
   signUpPath: string | null;
   forgotPasswordPath: string | null;
   forgotPasswordSuccessPath: string;
+  accountRecoveryPath: string | null;
   verifyOTPPath: string;
   verifyMagicLinkPath: string;
   twoFactorVerifyPath: string;
@@ -44,6 +45,8 @@ export type PassflowScreens = {
   forgotPassword?: PassflowScreen | 'redirect' | 'disabled';
   resetPassword?: PassflowScreen | 'redirect' | 'disabled';
   invitation?: PassflowScreen | 'redirect' | 'disabled';
+  /** For a person who cannot log in. Our sign-in links to it when the app's settings on the server offer a way. */
+  accountRecovery?: PassflowScreen | 'redirect' | 'disabled';
   /** Its component gets no props: approving is no part of a sign-in on this page. */
   pushApproval?: { component: FC; route?: PassflowScreen['route'] } | 'disabled';
 };
@@ -55,5 +58,6 @@ export const passflowScreens = {
   forgotPassword: { component: ForgotPassword },
   resetPassword: { component: ResetPassword },
   invitation: { component: InvitationJoin },
+  accountRecovery: { component: AccountRecovery },
   pushApproval: { component: PushApprovalFlow },
 } satisfies PassflowScreens;

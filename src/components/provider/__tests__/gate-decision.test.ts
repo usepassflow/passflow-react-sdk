@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { serverScreensOf } from '@/utils/server-screens';
-import { decideGate, type GateInput } from '../gate-decision';
+import { bringsLink, decideGate, type GateInput } from '../gate-decision';
 import { resolveScreens } from '../resolve-screens';
 import type { PassflowScreens } from '../screens';
 
@@ -12,6 +12,7 @@ const all = {
   resetPassword: ours,
   invitation: ours,
   pushApproval: ours,
+  accountRecovery: ours,
 } satisfies PassflowScreens;
 
 type Input = Partial<Omit<GateInput, 'screens'>> & {
@@ -55,6 +56,8 @@ const links = [
   '/two-factor-setup',
   '/two-factor-setup-magic-link/abc',
   '/push-approval?challenge_id=c',
+  '/recovery',
+  '/recovery#recovery_token=t&user_id=u',
   '/verify-challenge-otp?otp=1&challenge_id=c&app_id=a',
   '/verify-challenge-otp?type=passwordless&flow=approval&challenge_id=c',
 ];
@@ -105,6 +108,7 @@ describe('signed out', () => {
     expect(decide('/signup', { screens })).toEqual({ hosted: 'signUp' });
     expect(decide('/forgot-password', { screens })).toEqual({ hosted: 'forgotPassword' });
     expect(decide('/password/reset?token=t', { screens })).toEqual({ hosted: 'resetPassword' });
+    expect(decide('/recovery', { screens })).toEqual({ hosted: 'accountRecovery' });
     expect(decide('/invitation?invite_token=t', { screens })).toEqual({ hosted: 'invitation' });
     expect(decide('/signin?invite_token=t', { screens })).toEqual({ hosted: 'invitation' });
     expect(decide('/push-approval?challenge_id=c', { screens })).toBe('sign-in-and-remember');
@@ -216,6 +220,21 @@ describe('signed in', () => {
     expect(decide(path, { isSignedIn, asksAgain: true })).toBe('flow');
   });
 
+  const asking = (path: string) => `${path}${path.includes('?') ? '&' : '?'}prompt=login`;
+
+  it.each(steps)('%s stays with prompt=login', (path) => {
+    expect(decide(asking(path), { isSignedIn })).toBe('flow');
+    expect(decide(asking(path), { isSignedIn, signedInHere: true })).toBe('flow');
+    expect(decide(asking(path), { isSignedIn, owesSecondFactor: true })).toBe('flow');
+  });
+
+  it('prompt=login holds on the home page until the login there, and never on a page of the app', () => {
+    const screens = { ...all, signIn: { ...ours, route: '/' as const } };
+    expect(decide('/?prompt=login', { screens, isSignedIn })).toBe('flow');
+    expect(decide('/?prompt=login', { screens, isSignedIn, signedInHere: true })).toBe('app');
+    expect(decide('/notes?prompt=login', { isSignedIn })).toBe('app');
+  });
+
   it('the second-factor screen stays while the factor is owed', () => {
     expect(decide('/two-factor-verify', { isSignedIn, owesSecondFactor: true })).toBe('flow');
     expect(decide('/signin', { isSignedIn, owesSecondFactor: true })).toBe('asked-page');
@@ -245,12 +264,32 @@ describe('signed in, with a hosted sign-in', () => {
     expect(decide('/signin', input)).toBe('asked-page');
     expect(decide('/signin', { ...input, signedInHere: true })).toBe('asked-page');
     expect(decide('/signin', { ...input, asksAgain: true })).toEqual({ hosted: 'signIn' });
+    expect(decide('/signin?prompt=login', input)).toEqual({ hosted: 'signIn' });
+    expect(decide('/signin?prompt=login', { ...input, signedInHere: true })).toBe('asked-page');
   });
 
   it('an emailed link is still forwarded', () => {
     expect(decide('/invitation?invite_token=t', input)).toEqual({ hosted: 'invitation' });
     expect(decide('/password/reset?token=t', input)).toEqual({ hosted: 'resetPassword' });
+    expect(decide('/recovery#recovery_token=t&user_id=u', input)).toEqual({ hosted: 'accountRecovery' });
   });
+});
+
+it('a disabled recovery is a page of the app', () => {
+  const screens = { ...all, accountRecovery: 'disabled' } as const;
+  expect(decide('/recovery', { screens, isRequired: false })).toBe('app');
+  expect(decide('/recovery', { screens, isSignedIn: true })).toBe('app');
+});
+
+describe('bringsLink finds the recovery token', () => {
+  it.each([
+    ['in a fragment', '', '#recovery_token=t&user_id=u'],
+    ['in a fragment with the account first', '', '#user_id=u&recovery_token=t'],
+    ['in the query', '?recovery_token=t&user_id=u', ''],
+    ['in the query of a hash route', '', '#/recovery?recovery_token=t&user_id=u'],
+  ])('%s', (_, search, hash) => expect(bringsLink(search, hash)).toBe(true));
+
+  it('and nothing in an account alone', () => expect(bringsLink('', '#user_id=u')).toBe(false));
 });
 
 describe('when no sign-in is required', () => {

@@ -29,7 +29,7 @@ afterEach(() => window.history.replaceState(null, '', '/'));
 it('reads the refusal once and takes only its values out of the address', async () => {
   const { result, rerender } = await open(`${kept}&${refused}&connection=conn-9&iss=https%3A%2F%2Fauth.example.com`);
   expect(result.current).toEqual({ message, scope: 'form', connectionId: 'conn-1' });
-  expect(window.location.search).toBe(`?${kept}`);
+  expect(window.location.search).toBe(`?${kept}&prompt=login`);
   rerender();
   expect(result.current?.message).toBe(message);
 });

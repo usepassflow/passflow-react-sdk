@@ -29,6 +29,19 @@ describe('the remembered page', () => {
     expect(takeReturnPath()).toBeUndefined();
   });
 
+  it.each([
+    ['/recovery?keep=1&recovery_token=t&user_id=u1', '/recovery?keep=1'],
+    ['/recovery#recovery_token=t&user_id=u1', '/recovery'],
+    ['/#/recovery?recovery_token=t&user_id=u1', '/#/recovery'],
+  ])("has no administrator's link: %s", (page, kept) => {
+    window.history.replaceState(null, '', page);
+    rememberReturnPath();
+    expect(sessionStorage.getItem(returnKey)).toBe(kept);
+
+    rememberReturnPath(page);
+    expect(sessionStorage.getItem(returnKey)).toBe(kept);
+  });
+
   it('can be forgotten', () => {
     rememberReturnPath();
     forgetReturnPath();

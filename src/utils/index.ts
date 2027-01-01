@@ -20,6 +20,7 @@ export {
   authRedirectErrorMessage,
   emailCodeErrorMessage,
   emailSharedUnverifiedErrorId,
+  failedFieldsOf,
   finishElsewhereMessage,
   finishElsewhereMessageFrom,
   invitationErrorMessageFrom,
@@ -28,6 +29,7 @@ export {
   invitationNotJoinedMessage,
   isApprovalMatchError,
   isPasswordSavedError,
+  isSignInRefusedAfterReset,
   newPasswordErrorMessage,
   passwordChangeRequiredErrorId,
   passwordChangeRequiredMessage,
@@ -45,6 +47,7 @@ export {
   serverMessageFor,
   setupErrorMessage,
   setupErrorMessageFrom,
+  signInRefusedAfterResetMessage,
   twoFactorAdminCodeNoTrustMessage,
   twoFactorBackToSignInLabel,
   twoFactorCodeExpiredMessage,
@@ -104,7 +107,13 @@ export { type AuthMethods, getAuthMethods, getSignUpStrategies, isSignUpClosed }
 export { getIdentityLabel, getPasswordlessData, getValidationErrorsLabel } from './get-form-labels';
 export { getUrlErrors } from './get-url-errors';
 export { getUrlWithTokens, type TokenUrlFormat } from './get-url-with-tokens';
-export { type HostedEntry, type HostedEntryInput, hostedEntry, leaveSearch, withPromptLogin } from './hosted-entry';
+export {
+  type HostedEntry,
+  type HostedEntryInput,
+  hostedEntry,
+  leaveSearch,
+  withPromptLogin,
+} from './hosted-entry';
 export { startHostedSignIn, takeReturnPath } from './hosted-sign-in';
 export {
   type HostedPlace,

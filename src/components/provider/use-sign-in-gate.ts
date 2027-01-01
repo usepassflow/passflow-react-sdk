@@ -20,7 +20,7 @@ import {
 } from '@/utils/hosted-sign-in';
 import { hasStoredHostedStart } from '@/utils/second-factor';
 import { readParentChallengeIdFromURL } from '@/utils/url-params';
-import { hasConnectionAndIss, isStep } from './gate-decision';
+import { hasConnectionAndIss, isStep, promptsLogin } from './gate-decision';
 import { type HostedPageFlow, isAppPage, matchAddress, type ResolvedScreens } from './resolve-screens';
 
 /** What happened to the session on this page load, as far as the address alone does not tell. */
@@ -259,14 +259,15 @@ export const useSignInGate = ({
       const isRequestOpen = isOnScreen && readParentChallengeIdFromURL() !== undefined;
       if (isRequestOpen || (flow !== 'signIn' && flow !== 'signUp')) return openHostedPage(passflow, flow, homeAddress);
       const carried = isAutomatic && flow === 'signIn' ? connectionQuery() : undefined;
-      // After a sign-out in this tab the request asks for the credentials again, which the session of a login at the server
-      // may not answer.
-      const canSessionAnswer = hasConnectionAndIss(searched) && !hasSignedOutHere(passflow.appId);
+      const isPrompted = isOnScreen && promptsLogin(history.read().search);
+      // After a sign-out in this tab, or with prompt=login, the request asks for the credentials again, which the session
+      // of a login at the server may not answer.
+      const canSessionAnswer = hasConnectionAndIss(searched) && !isPrompted && !hasSignedOutHere(passflow.appId);
       const options = {
         redirectUrl: homeAddress,
         ...(flow === 'signUp' && { prompt: 'create' as const }),
         // The user is asked for the credentials again.
-        ...(memory.current.asksAgain && { maxAge: 0 }),
+        ...((memory.current.asksAgain || isPrompted) && { maxAge: 0 }),
         ...fresh,
         ...(!canSessionAnswer && carried),
       };
@@ -313,7 +314,7 @@ export const useSignInGate = ({
         hasStarted.current = true;
         isAskingServer.current = true;
         try {
-          await start(flow);
+          await start(flow, true);
         } catch {
           isAskingServer.current = false;
           render();

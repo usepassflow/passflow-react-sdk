@@ -330,6 +330,18 @@ describe('useTwoFactorChallenge', () => {
     expect(result.current.challenge).toEqual(initial);
   });
 
+  it('sends a recovery code without spaces, and any other answer as it is', async () => {
+    mockPassflow.twoFactor.verifyV2.mockResolvedValue(verified);
+    const recoveryCode = await startWith(challenge({ method: 'recovery_codes' }));
+    await act(() => recoveryCode.current.verify(' ABCD EFGH-JKMN PQRS'));
+    expect(mockPassflow.twoFactor.verifyV2).toHaveBeenLastCalledWith(
+      expect.objectContaining({ response: 'ABCDEFGH-JKMNPQRS' }),
+    );
+    const totp = await startWith(challenge());
+    await act(() => totp.current.verify('{"a": 1}'));
+    expect(mockPassflow.twoFactor.verifyV2).toHaveBeenLastCalledWith(expect.objectContaining({ response: '{"a": 1}' }));
+  });
+
   it('verify still returns the result for a code answer', async () => {
     const result = await startWith(challenge());
     mockPassflow.twoFactor.verify.mockResolvedValue(verified);

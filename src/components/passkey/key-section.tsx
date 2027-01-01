@@ -46,13 +46,15 @@ type KeySectionProps = {
   relyingPartyId?: string;
   /** Shows the section's heading. Off when the page title already names the only list. */
   withHeading: boolean;
+  /** The person had no key of this kind and added one. */
+  onFirstAdded?: () => void;
 };
 
 /** One kind of key: reads and changes it through the shared hook and maps the result to `KeyList`. */
-export const KeySection: FC<KeySectionProps> = ({ kind, relyingPartyId, withHeading }) => {
+export const KeySection: FC<KeySectionProps> = ({ kind, relyingPartyId, withHeading, onFirstAdded }) => {
   const text = copy[kind];
   const { data, createUserPasskey, editUserPasskey, deleteUserPasskey, isLoading, isBusy, failedAction, isUnavailable } =
-    useUserWebAuthnKeys(kind);
+    useUserWebAuthnKeys(kind, onFirstAdded);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const rows = data.map((key) => toRow(key, text.fallbackName));
   const renaming = rows.find((row) => row.id === renamingId);

@@ -4,13 +4,21 @@ import * as Yup from 'yup';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
 import { LoginScreen, type LoginScreenChrome, type LoginScreenState } from '@/components/ui';
-import { PassflowContext, routes, useSearchSource } from '@/context';
+import { NavigationContext, PassflowContext, routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAppSettings, useNavigation, usePassflow, useResetPassword, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
-import { finishElsewhereMessage, freshSignInSearch, routeToSecondFactor, undefinedOnCatch, useUrlParams } from '@/utils';
+import {
+  finishElsewhereMessage,
+  leaveSearch,
+  routeToSecondFactor,
+  undefinedOnCatch,
+  useUrlParams,
+  withPromptLogin,
+} from '@/utils';
 import { logoAlt } from '@/utils/logo-alt';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
+import { readParentChallengeIdFromURL } from '@/utils/url-params';
 import '@/styles/index.css';
 
 const searchParamsResetPasswordSchema = Yup.object().shape({
@@ -39,8 +47,10 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 }) => {
   const redirectUrl = redirectUrlOf(names);
   const passflow = usePassflow();
-  const { fetch, error, isError, isLoading, isPasswordSaved, isSignInFromApp, emailCode } = useResetPassword();
+  const { fetch, error, isError, isLoading, isPasswordChanged, isPasswordSaved, isSignInFromApp, isSignInRefused, emailCode } =
+    useResetPassword();
   const { navigate } = useNavigation();
+  const { gate } = useContext(NavigationContext);
   const { ending, retry, finishSignIn } = useSignInEnding();
   const searchSource = useSearchSource();
   const leaveStep = useLeaveStep(signInPath);
@@ -66,7 +76,10 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 
   // A user with 2FA is signed in only once the second factor passes; an OIDC parent's redirect wins over ours.
   const completeSignIn = async (answerRedirectUrl?: string) => {
-    if (routeToSecondFactor(passflow, navigate, twoFactorVerifyPath, searchSource.read())) return;
+    const search = searchSource.read();
+    // The reset token leaves the address here: after a reload the live session of another person must not finish the request.
+    const kept = readParentChallengeIdFromURL() ? withPromptLogin(search) : search;
+    if (routeToSecondFactor(passflow, navigate, twoFactorVerifyPath, kept)) return;
     if (hasFollowedOIDCRedirect()) return;
     await finishSignIn(answerRedirectUrl ?? resetTokenData?.redirect_url ?? redirectUrl, appSettings?.defaults?.redirect);
   };
@@ -87,7 +100,13 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 
   const backToSignIn = () => {
     emailCode.cancel();
-    leaveStep(freshSignInSearch(searchSource.read()));
+    leaveStep(leaveSearch(searchSource.read()));
+  };
+
+  const logIn = () => {
+    // A session from before the reset must not skip the form.
+    gate?.signInAgain();
+    backToSignIn();
   };
 
   const chrome: LoginScreenChrome = {
@@ -103,56 +122,66 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
   const { step } = emailCode;
 
   const state: LoginScreenState =
-    step.kind === 'code'
+    isPasswordChanged || isSignInRefused
       ? {
-          // No resend: the reset link is spent once the password is saved.
-          kind: 'email-code',
-          message: step.message,
-          error: emailCode.error,
-          busy: emailCode.isVerifying,
-          secondaryAction: { label: 'Back to sign in', onClick: backToSignIn },
-          onSubmit: (code) => void verifyEmailCode(code),
+          kind: 'status',
+          ...(isSignInRefused
+            ? { tone: 'info', infoIcon: 'info', message: error }
+            : { tone: 'success', message: 'Log in with your new password.' }),
+          primaryAction: { label: 'Log in', onClick: logIn },
         }
-      : step.kind === 'link'
+      : step.kind === 'code'
         ? {
-            kind: 'status',
-            tone: 'info',
+            // No resend: the reset link is spent once the password is saved.
+            kind: 'email-code',
             message: step.message,
-            primaryAction: { label: 'Back to sign in', onClick: backToSignIn },
+            error: emailCode.error,
+            busy: emailCode.isVerifying,
+            secondaryAction: { label: 'Back to sign in', onClick: backToSignIn },
+            onSubmit: (code) => void verifyEmailCode(code),
           }
-        : isSignInFromApp
-          ? { kind: 'status', tone: 'success', message: error }
-          : isPasswordSaved
-            ? {
-                kind: 'status',
-                tone: 'info',
-                message: error,
-                primaryAction: { label: 'Back to sign in', onClick: backToSignIn },
-              }
-            : isError && error === finishElsewhereMessage
-              ? { kind: 'status', tone: 'error', message: error }
-              : {
-                  kind: 'new-password',
-                  passwordPolicy,
-                  hint: isContinuation
-                    ? 'Choose a password to finish creating your account.'
-                    : 'Enter your new password below.',
-                  error: isError ? error : null,
-                  busy: isLoading,
-                  submitLabel: isContinuation ? 'Create account' : 'Save new password',
-                  onSubmit: (password) => void savePassword(password),
-                };
+        : step.kind === 'link'
+          ? {
+              kind: 'status',
+              tone: 'info',
+              message: step.message,
+              primaryAction: { label: 'Back to sign in', onClick: backToSignIn },
+            }
+          : isSignInFromApp
+            ? { kind: 'status', tone: 'success', message: error }
+            : isPasswordSaved
+              ? {
+                  kind: 'status',
+                  tone: 'info',
+                  message: error,
+                  primaryAction: { label: 'Back to sign in', onClick: backToSignIn },
+                }
+              : isError && error === finishElsewhereMessage
+                ? { kind: 'status', tone: 'error', message: error }
+                : {
+                    kind: 'new-password',
+                    passwordPolicy,
+                    hint: isContinuation
+                      ? 'Choose a password to finish creating your account.'
+                      : 'Enter your new password below.',
+                    error: isError ? error : null,
+                    busy: isLoading,
+                    submitLabel: isContinuation ? 'Create account' : 'Save new password',
+                    onSubmit: (password) => void savePassword(password),
+                  };
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
   const heading: Pick<LoginScreenChrome, 'title' | 'subtitle'> =
-    step.kind === 'code'
-      ? { title: 'Verify your email', subtitle: 'Enter the code to finish signing in' }
-      : step.kind === 'link'
-        ? { title: 'Check your email', subtitle: undefined }
-        : isPasswordSaved
-          ? { title: 'Password saved', subtitle: undefined }
-          : { title: chrome.title, subtitle: chrome.subtitle };
+    isPasswordChanged || isSignInRefused
+      ? { title: 'Your password is changed', subtitle: undefined }
+      : step.kind === 'code'
+        ? { title: 'Verify your email', subtitle: 'Enter the code to finish signing in' }
+        : step.kind === 'link'
+          ? { title: 'Check your email', subtitle: undefined }
+          : isPasswordSaved
+            ? { title: 'Password saved', subtitle: undefined }
+            : { title: chrome.title, subtitle: chrome.subtitle };
 
   return <LoginScreen chrome={{ ...chrome, ...heading }} state={state} />;
 };

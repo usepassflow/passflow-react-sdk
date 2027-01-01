@@ -2,6 +2,43 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.74.0] - 2027-01-02
+
+Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server that has it. With an older server the sign-in form has no link to it.
+
+**Check before you upgrade:**
+
+- **Your app has a page of its own at `/recovery`:** set `accountRecovery: 'disabled'` in `screens` or a `pathPrefix`. Otherwise the provider shows or opens our flow at that address.
+- **Your app has its own login form on another domain than the hosted login page:** give it its own `/recovery` page, or use one `relyingPartyId` for both domains. Otherwise a person who recovers on the hosted page is offered only a password, or a passkey with a warning where no password can be set.
+- **Your app has `SignIn` on a route of its own and no `/recovery` page:** the form links to `/recovery` as soon as account recovery is on in the app's settings. Add the page, or set `accountRecoveryPath={null}` for no link.
+- **Your app calls `useResetPassword`:** look at `isPasswordChanged`. When the server only confirms the new password, `fetch` resolves `false`, with no error, because nobody is signed in: say that the password is changed and send the person to your login form. With `isSignInRefused` the password is changed too: show `error` and do not ask for the password again. Apps that use the SDK's own pages change nothing.
+
+### Added
+
+- **A person who cannot log in can get back into their account.** The sign-in form has the link "I have trouble signing in" when the app's settings offer a way. The person proves who they are with an emailed code, a saved recovery code or a token from an administrator, and with a second factor if the account has one. Then they set up one new passkey or password. The old passkeys, security keys and password, and logins with a provider, stop working, and the person logs in with the new one. Codes and links to a verified email or phone go on working where the app offers them.
+- **`AccountRecovery`, `AccountRecoveryForm` and `useAccountRecovery`**, for a route or a page of your own. `screens` takes `accountRecovery`, `PassflowFlow` has the page at `<prefix>/recovery`, and `SignIn` takes `accountRecoveryPath`.
+- **`Passkey` offers recovery codes after a person's first passkey**, when the app takes them for account recovery and the person has none left. Showing them asks for a recent login.
+- **`LoginScreen`:** the state `account-recovery`. The credentials state takes `recovery`, `two-factor-methods` takes `note`, and `new-password` takes `secondaryAction`.
+
+### Changed
+
+- **A password reset takes both answers of the server.** When the server only confirms the new password, the page says "Your password is changed", and the person logs in with it. Then they go where the reset link leads. When the answer holds a login, the SDK finishes that login as before, so people see no difference until your Passflow server changes its answer.
+- **`prompt=login` in the address also keeps a live session from finishing an open sign-in request** (`parent_challenge_id`): the login form shows. Links between the hosted login page and your app keep it.
+- **`prompt=login` in the address of a sign-in screen in your app always shows the login form**, also to a signed-in person. Before, the app opened. A sign-in that starts at the server then asks for the credentials again.
+- **After a password reset, Log in always shows the login form**, also after a reload and with another session still in the browser. The same holds after a recovery.
+- **An emailed login link with an open sign-in request ends the login with the link.** A live session in the browser no longer finishes that request first.
+- **`useResetPassword` returns `isPasswordChanged`.**
+- **`PassflowScreenProps` has `accountRecoveryPath`**, the address of the recovery page or `null`. Code that builds these props by hand must add it.
+
+### Fixed
+
+- **A reset whose login a sign-in hook refuses says "Your password is changed"** and that the person can't log in right now, with **Log in**. Before, the form stayed open with a used link. `useResetPassword` returns `isSignInRefused`.
+- **Enter sends the forgotten-password form**, as on the login form.
+- **When a step-up ends without a verification, the form behind its dialog shows no error** and can be used again. Before, it said "Upgrade authentication was cancelled" or, for example, "Could not add the key." The same holds for the SDK's hooks.
+- **The reset page and the login-code page log less when a link is invalid.**
+- **A recovery code can be typed or pasted with dashes or spaces at every field that asks for one.** The step-up dialog cut a long one. New codes show, copy and download in groups of four, such as `ABCD-EFGH-JKMN-PQRS`.
+- **After a new password that was saved, a refusal for too many requests no longer speaks of a verification code** when none was being sent.
+
 ## [0.73.7] - 2027-01-02
 
 Needs the same `@passflow/core` as 0.73.6.

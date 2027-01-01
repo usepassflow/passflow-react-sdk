@@ -15,6 +15,7 @@ import { pushEnrolmentErrors } from '@/push/messages/enrolment';
 import { serverErrorStatusFrom, setupErrorMessage, setupErrorMessageFrom } from '@/utils/auth-error';
 import { checkPerson, personChangedMessage } from '@/utils/same-person';
 import { hasCookieSessionEnded } from '@/utils/session-ended';
+import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { usePassflow } from './use-passflow';
 import { useShownTo } from './use-shown-to';
 import { useUpgrade } from './use-upgrade';
@@ -94,6 +95,7 @@ const removePush = async (passflow: ReturnType<typeof usePassflow>, deviceId: st
     await turnOffDevicePush(passflow, deviceId);
     return true;
   } catch (error) {
+    if (isUpgradeFailure(error)) throw error;
     return serverErrorStatusFrom(error) === 404;
   }
 };
@@ -294,9 +296,12 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
       return refusal !== undefined;
     };
     if (await isRefused()) return;
-    const devices = await passflow.getTrustedDevices().catch(() => undefined);
+    let failure: unknown;
+    const devices = await passflow.getTrustedDevices().catch((error: unknown) => {
+      failure = error;
+    });
     if (await isRefused()) return;
-    if (!devices) return setStatus({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed });
+    if (!devices) throw failure;
     const current = devices.find((device) => device.current);
     if (current?.push_approval && !(await removePush(passflow, current.id))) {
       return setStatus({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed });
@@ -317,18 +322,21 @@ export const usePushEnrolment = (serviceWorkerUrl: string, serviceWorkerScope?: 
 
   const turnOff = useCallback(
     (deviceId?: string) => {
-      const fail = (next: PushEnrolmentStatus) => () => setStatus(next);
+      const fail = (next: Extract<PushEnrolmentStatus, { kind: 'enrolled' | 'device-limit' }>) => (error: unknown) =>
+        setStatus(
+          isUpgradeFailure(error, passflow.hostedSession !== undefined)
+            ? next
+            : { ...next, error: pushEnrolmentErrors.turnOffFailed },
+        );
       if (deviceId === undefined) {
-        void turnOffHere().catch(fail({ kind: 'enrolled', error: pushEnrolmentErrors.turnOffFailed }));
+        void turnOffHere().catch(fail({ kind: 'enrolled' }));
         return;
       }
       if (status.kind !== 'device-limit') return;
       const { browsers } = status;
-      void turnOffThere(deviceId, browsers).catch(
-        fail({ kind: 'device-limit', browsers, error: pushEnrolmentErrors.turnOffFailed }),
-      );
+      void turnOffThere(deviceId, browsers).catch(fail({ kind: 'device-limit', browsers }));
     },
-    [status, turnOffHere, turnOffThere],
+    [passflow, status, turnOffHere, turnOffThere],
   );
 
   return { status, turnOn, turnOff };

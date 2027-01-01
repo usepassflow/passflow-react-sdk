@@ -208,8 +208,9 @@ describe('useDeviceVerify', () => {
     expect(result.current.status).toBe('second_factor');
 
     fetchMock.mockResolvedValueOnce(reply({ approval_ticket: 'both-factors-ticket' }));
-    await act(() => result.current.submitSecondFactor('recovery_codes', 'ABCD-EFGH-IJKL'));
+    await act(() => result.current.submitSecondFactor('recovery_codes', 'ABCD EFGH-IJKL '));
 
+    expect(post(2).body).toMatchObject({ code: 'ABCDEFGH-IJKL' });
     expect(result.current.status).toBe('signed_in');
     expect(result.current.isAuthenticated).toBe(true);
     expect(result.current.isSecondFactorPending).toBe(false);

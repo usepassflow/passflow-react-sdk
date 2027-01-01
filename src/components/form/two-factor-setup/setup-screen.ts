@@ -1,5 +1,6 @@
 import type { TwoFactorCodeMethod, TwoFactorSetupResponse } from '@passflow/core';
 import type { LoginScreenAction, LoginScreenProps } from '@/components/ui';
+import { groupRecoveryCode } from '@/utils/recovery-code';
 
 const DEFAULT_DIGITS = 6;
 
@@ -151,24 +152,27 @@ export const getTwoFactorRecoveryCodesScreen = ({
   busy,
   error,
   onContinue,
-}: RecoveryCodesScreenProps): LoginScreenProps => ({
-  chrome: {
-    title: 'Save Your Recovery Codes',
-    subtitle: recoveryCodesFor(via),
-  },
-  state: {
-    kind: 'two-factor-recovery-codes',
-    warning: "Save these codes. Each works once, and you won't see them again.",
-    codes,
-    copyLabel: 'Copy',
-    downloadLabel: 'Download',
-    continueLabel: 'Continue',
-    busyLabel: 'Finishing sign-in…',
-    busy,
-    error,
-    testId: 'two-factor-recovery-codes',
-    onCopy: () => void navigator.clipboard.writeText(codes.join('\n')),
-    onDownload: () => downloadRecoveryCodes(codes),
-    onContinue,
-  },
-});
+}: RecoveryCodesScreenProps): LoginScreenProps => {
+  const shown = codes.map(groupRecoveryCode);
+  return {
+    chrome: {
+      title: 'Save Your Recovery Codes',
+      subtitle: recoveryCodesFor(via),
+    },
+    state: {
+      kind: 'two-factor-recovery-codes',
+      warning: "Save these codes. Each works once, and you won't see them again.",
+      codes: shown,
+      copyLabel: 'Copy',
+      downloadLabel: 'Download',
+      continueLabel: 'Continue',
+      busyLabel: 'Finishing sign-in…',
+      busy,
+      error,
+      testId: 'two-factor-recovery-codes',
+      onCopy: () => void navigator.clipboard.writeText(shown.join('\n')),
+      onDownload: () => downloadRecoveryCodes(shown),
+      onContinue,
+    },
+  };
+};

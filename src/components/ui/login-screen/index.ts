@@ -3,6 +3,14 @@ export { LoginScreen } from './login-screen';
 export { LoginAlert } from './shared';
 export type {
   LoginAccessScope,
+  LoginAccountRecoveryAdvice,
+  LoginAccountRecoveryField,
+  LoginAccountRecoveryMethod,
+  LoginAccountRecoveryOption,
+  LoginAccountRecoveryOwnLogin,
+  LoginAccountRecoveryProvider,
+  LoginAccountRecoveryState,
+  LoginAccountRecoveryView,
   LoginClaim,
   LoginCodeEntryState,
   LoginConsentResource,

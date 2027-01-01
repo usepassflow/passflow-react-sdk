@@ -71,12 +71,13 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeProps> = ({
   const alertId = `${inputId}-alert`;
   const inputRef = useFocusAfterBusy(busy);
   const disabled = busy || locked;
+  const waits = busy || Boolean(resend?.locksStep && resend.busy);
   const isError = alert?.tone === 'error';
   const describedBy = [note ? noteId : null, alert ? alertId : null].filter(Boolean).join(' ') || undefined;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (canSubmit && !disabled) onSubmit();
+    if (canSubmit && !disabled && !waits) onSubmit();
   };
 
   return (
@@ -129,7 +130,7 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeProps> = ({
       </div>
       {locked ? null : (
         <LoginActionStack width={actionWidth}>
-          <Button size='big' variant='primary' type='submit' disabled={busy || !canSubmit}>
+          <Button size='big' variant='primary' type='submit' disabled={waits || !canSubmit}>
             {busy ? busyLabel : submitLabel}
           </Button>
           {resend && factor.type === 'sent' ? (
@@ -137,8 +138,8 @@ export const LoginTwoFactorCode: FC<LoginTwoFactorCodeProps> = ({
           ) : null}
         </LoginActionStack>
       )}
-      {alternate && !locked ? <LoginTwoFactorAlternate {...alternate} disabled={busy} /> : null}
-      {secondaryAction ? <LoginSecondaryAction action={secondaryAction} disabled={busy} /> : null}
+      {alternate && !locked ? <LoginTwoFactorAlternate {...alternate} disabled={waits} /> : null}
+      {secondaryAction ? <LoginSecondaryAction action={secondaryAction} disabled={waits} /> : null}
     </form>
   );
 };

@@ -7,6 +7,7 @@ import { classifyDeviceError, DeviceApiError } from '@/utils';
 import { type ClaimDisclosure, readClaims, releasedEntries } from '@/utils/claim-disclosure';
 import { devicePageBase } from '@/utils/device-page';
 import { isText } from '@/utils/is-text';
+import { withoutSpaces } from '@/utils/recovery-code';
 import { riskIdHeaders, warmRiskAgents } from '@/utils/risk-ids';
 import { usePassflow } from './use-passflow';
 
@@ -715,7 +716,7 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
         const res = await post<DeviceSignInAnswer>(DEVICE_ENDPOINTS.secondFactor, {
           approval_ticket: firstFactorTicketRef.current,
           method,
-          code,
+          code: withoutSpaces(code),
         });
         ticketRef.current = res.approval_ticket;
         firstFactorTicketRef.current = null;
