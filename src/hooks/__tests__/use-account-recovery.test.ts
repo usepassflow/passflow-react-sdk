@@ -251,13 +251,17 @@ describe('the new login', () => {
     expect(result.current.phase).toEqual({ kind: 'ended', finishUnknown: false });
   });
 
-  const again = "The passkey wasn't created. Try again";
+  const again = "The passkey wasn't saved. Try again";
   it.each([
     ['error.otp.expired', 'That took too long. Try again.', 'That took too long. Try again.'],
     ['error.otp.already.used', `${again} or set a password.`, `${again}.`],
     ['error.passkey.assertion.invalid', `${again} or set a password.`, `${again}.`],
     ['error.passkey.invalid.strategy', `${again} or set a password.`, `${again}.`],
-    ['error.request.challenge.unsupported.by.app', `${again} or set a password.`, `${again}.`],
+    [
+      'error.request.challenge.unsupported.by.app',
+      "A passkey can't be set up on this page. Set a password.",
+      "A passkey can't be set up on this page. Contact the service.",
+    ],
     [
       'error.passkey.rp.not.allowed.for.app',
       "A passkey can't be set up on this page. Set a password.",

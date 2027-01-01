@@ -29,7 +29,7 @@ const RECOVERY_COPY: ReadonlyMap<unknown, string> = new Map([
   ],
   [
     TWO_FACTOR_SMS_QUOTA_EXCEEDED_ERROR_ID,
-    "You've reached this month's limit of text messages. Use another way, or try again next month.",
+    "You've reached this month's limit of text messages. Use another way if you have one, or contact the service.",
   ],
   ['password.reject.compromised', 'This password was found in a data breach. Choose another one.'],
 ]);
@@ -62,24 +62,29 @@ export const accountRecoveryFailureFrom = (error: unknown): AccountRecoveryFailu
 export const hasNoAnswer = (error: unknown): boolean =>
   serverErrorIdFrom(error) === SERVICE_UNAVAILABLE_ERROR_ID || serverErrorStatusFrom(error) === 0;
 
-export const passkeyNotCreatedMessage = (offersPassword: boolean): string =>
-  `The passkey wasn't created. Try again${offersPassword ? ' or set a password' : ''}.`;
+export const passkeyNotCreatedMessage = (offersPassword: boolean, what = 'created'): string =>
+  `The passkey wasn't ${what}. Try again${offersPassword ? ' or set a password' : ''}.`;
 
-/** The passkey was not saved, and a new one can be. */
+/** The passkey was not saved, and a new one can be. The device may have made it. */
 const PASSKEY_AGAIN_IDS: ReadonlySet<unknown> = new Set([
-  // Without an id it is the browser's own error, such as a closed prompt.
-  undefined,
   'error.otp.already.used',
   'error.passkey.assertion.invalid',
   'error.passkey.invalid.strategy',
+]);
+
+/** Another try gets the same answer. */
+const NO_PASSKEY_HERE_IDS: ReadonlySet<unknown> = new Set([
+  'error.passkey.rp.not.allowed.for.app',
   'error.request.challenge.unsupported.by.app',
 ]);
 
 /** The text for a passkey that was refused or not made, else `undefined`. The recovery goes on. */
 export const passkeyRefusedMessage = (error: unknown, offersPassword: boolean): string | undefined => {
   const id = serverErrorIdFrom(error);
-  if (PASSKEY_AGAIN_IDS.has(id)) return passkeyNotCreatedMessage(offersPassword);
+  // Without an id it is the browser's own error, such as a closed prompt.
+  if (id === undefined) return passkeyNotCreatedMessage(offersPassword);
+  if (PASSKEY_AGAIN_IDS.has(id)) return passkeyNotCreatedMessage(offersPassword, 'saved');
   if (id === 'error.otp.expired') return 'That took too long. Try again.';
-  if (id !== 'error.passkey.rp.not.allowed.for.app') return undefined;
+  if (!NO_PASSKEY_HERE_IDS.has(id)) return undefined;
   return `A passkey can't be set up on this page. ${offersPassword ? 'Set a password.' : 'Contact the service.'}`;
 };

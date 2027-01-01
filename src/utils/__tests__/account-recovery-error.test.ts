@@ -42,7 +42,7 @@ describe('accountRecoveryFailureFrom', () => {
         location: '',
         time: '',
       }),
-      "You've reached this month's limit of text messages. Use another way, or try again next month.",
+      "You've reached this month's limit of text messages. Use another way if you have one, or contact the service.",
     ],
     ['a failed anti-bot check', refusal('error.api.anti_bot.failed', 403), 'We could not confirm you are human. Try again.'],
     [
