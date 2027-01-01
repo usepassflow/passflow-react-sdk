@@ -8,6 +8,7 @@ import {
 import { importCastle } from './import-castle';
 import { importUrl } from './import-url';
 import { forgetScriptLoad, loadScriptOnce } from './load-script';
+import { withTimeout } from './with-timeout';
 
 /** The longest a sign-in waits for one provider's id. Past it the request goes without that id. */
 export const RISK_ID_TIMEOUT_MS = 3_000;
@@ -36,21 +37,6 @@ export const forgetRiskAgents = () => {
   castleAgents.clear();
   forgetScriptLoad(STYTCH_SCRIPT_KEY);
 };
-
-const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> =>
-  new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('The risk provider did not answer in time')), ms);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error: unknown) => {
-        clearTimeout(timer);
-        reject(error);
-      },
-    );
-  });
 
 /** The agent for one public key and region, loaded once per page. A failed load is forgotten. */
 const fingerprintAgent = (publicKey: string, region: string): Promise<FingerprintAgent> => {
