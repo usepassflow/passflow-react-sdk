@@ -1,3 +1,4 @@
+import { PassflowError } from '@passflow/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useJoinInvite } from '../use-join-invite';
@@ -57,6 +58,29 @@ describe('useJoinInvite', () => {
     expect(result.current.isError).toBe(true);
     expect(result.current.error).toBe("We couldn't accept this invitation. Try again.");
     expect(result.current.error).not.toContain('invalid claims');
+    consoleError.mockRestore();
+  });
+
+  it('shows the SDK text for an unverified email with a hosted session, and the server message for any other refusal', async () => {
+    vi.mocked(usePassflow).mockReturnValue({ ...mockPassflow, hostedSession: {} } as unknown as ReturnType<typeof usePassflow>);
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result } = renderHook(() => useJoinInvite());
+    const domainMessage = 'Votre adresse ne peut pas rejoindre ce domaine.';
+
+    for (const [id, message, shown] of [
+      [
+        'error.api.invite.email.unverified',
+        'Server text',
+        "Your email address isn't verified yet. To accept this invitation, switch accounts and log in again.",
+      ],
+      ['error.invite.email.domain_not_allowed', domainMessage, domainMessage],
+    ] as const) {
+      mockPassflow.joinInvitation.mockRejectedValue(new PassflowError({ id, message, status: 403, location: '', time: '' }));
+      await act(async () => {
+        expect(await result.current.fetch('invite-token')).toBeNull();
+      });
+      expect(result.current.error).toBe(shown);
+    }
     consoleError.mockRestore();
   });
 

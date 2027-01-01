@@ -1,13 +1,15 @@
 import type { PassflowAuthorizationResponse } from '@passflow/core';
 import { useCallback, useState } from 'react';
 import { invitationJoinErrorFrom } from '@/utils';
-import { serverErrorStatusFrom } from '@/utils/auth-error';
+import { inviteEmailUnverifiedErrorId, serverErrorIdFrom, serverErrorStatusFrom } from '@/utils/auth-error';
 import { lacksSession } from '@/utils/lacks-session';
 import { membershipChanged } from './use-membership';
 import { usePassflow } from './use-passflow';
 
-/** With a hosted session a refused join says why in the server's own words, which the server localizes. */
+/** With a hosted session a refused join says why in the server's own words, which the server localizes; an unverified email gets the SDK's. */
 const refusalFrom = (error: unknown): string => {
+  // This page has the Switch account button, and the server cannot know it.
+  if (serverErrorIdFrom(error) === inviteEmailUnverifiedErrorId) return '';
   const status = serverErrorStatusFrom(error);
   return status === 400 || status === 403 ? (error as Error).message.trim() : '';
 };
