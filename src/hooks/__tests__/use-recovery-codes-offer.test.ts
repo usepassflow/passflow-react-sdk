@@ -1,6 +1,8 @@
-import { PassflowError, UpgradeCancelledError } from '@passflow/core';
+import { PassflowError, TokenDeliveryMode, UpgradeCancelledError } from '@passflow/core';
 import { act, renderHook } from '@testing-library/react';
+import { createElement, type PropsWithChildren } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { INERT_UPGRADE_CONTEXT, UpgradeContext } from '@/context/upgrade-context';
 import { useRecoveryCodesOffer } from '../use-recovery-codes-offer';
 
 vi.mock('../use-passflow', () => ({ usePassflow: vi.fn() }));
@@ -11,22 +13,42 @@ import { usePassflow } from '../use-passflow';
 
 const getTwoFactorStatus = vi.fn();
 const issueRecoveryCodes = vi.fn();
-const settings = (recovery?: { methods: string[] }) =>
-  vi.mocked(useAppSettings).mockReturnValue({ appSettings: { recovery } } as unknown as ReturnType<typeof useAppSettings>);
+const getDeliveryMode = vi.fn();
+const getTokens = vi.fn();
+const getParsedTokens = vi.fn();
+const settings = (recovery?: { methods: string[] }, more = {}) =>
+  vi
+    .mocked(useAppSettings)
+    .mockReturnValue({ appSettings: { recovery, ...more } } as unknown as ReturnType<typeof useAppSettings>);
+const secondsAgo = (seconds: number) => Math.floor(Date.now() / 1000) - seconds;
+/** A page with no refresh token, whose access token has these claims. */
+const loggedIn = (access_token: Record<string, unknown>) => {
+  getTokens.mockResolvedValue({ access_token: 'access' });
+  getParsedTokens.mockReturnValue({ access_token });
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
-  const passflow = { getTwoFactorStatus, twoFactor: { issueRecoveryCodes } };
+  const twoFactor = { issueRecoveryCodes };
+  const passflow = { getTwoFactorStatus, twoFactor, getDeliveryMode, getTokens, getParsedTokens };
   vi.mocked(usePassflow).mockReturnValue(passflow as unknown as ReturnType<typeof usePassflow>);
   settings({ methods: ['recovery_code'] });
-  getTwoFactorStatus.mockResolvedValue({ recovery_codes_remaining: 0 });
+  getDeliveryMode.mockReturnValue(TokenDeliveryMode.JsonBody);
+  getTokens.mockResolvedValue({ access_token: 'access', refresh_token: 'refresh' });
+  getTwoFactorStatus.mockResolvedValue({ enabled: false, recovery_codes_remaining: 0 });
   issueRecoveryCodes.mockResolvedValue({ confirmed: true, recovery_codes: ['A', 'B'] });
 });
 
-const opened = async () => {
-  const { result } = renderHook(() => useRecoveryCodesOffer());
+const mounted = async (wrapper?: (props: PropsWithChildren) => React.ReactNode) => {
+  const { result } = renderHook(() => useRecoveryCodesOffer(), { wrapper });
+  await act(async () => undefined);
   expect(result.current.phase).toBe('closed');
-  await act(() => result.current.open());
+  return result;
+};
+
+const opened = async () => {
+  const result = await mounted();
+  await act(() => result.current.openAfterFirstPasskey());
   return result;
 };
 
@@ -44,7 +66,7 @@ describe('useRecoveryCodesOffer', () => {
   });
 
   it('makes no offer to a person who has codes left: new ones would replace them', async () => {
-    getTwoFactorStatus.mockResolvedValue({ recovery_codes_remaining: 3 });
+    getTwoFactorStatus.mockResolvedValue({ enabled: false, recovery_codes_remaining: 3 });
     expect((await opened()).current.phase).toBe('closed');
   });
 
@@ -85,5 +107,80 @@ describe('useRecoveryCodesOffer', () => {
 
     await act(() => result.current.showCodes());
     expect(result.current).toMatchObject({ phase: 'codes', error: null });
+  });
+});
+
+describe('the button of useRecoveryCodesOffer', () => {
+  it('says how many codes are left, opens the offer, and counts the new codes at the end', async () => {
+    getTwoFactorStatus.mockResolvedValue({ enabled: false, recovery_codes_remaining: 3 });
+    const result = await mounted();
+    expect(result.current).toMatchObject({ codesLeft: 3, mayLogInAgain: false });
+
+    act(() => result.current.open());
+    expect(result.current.phase).toBe('offer');
+    expect(issueRecoveryCodes).not.toHaveBeenCalled();
+    await act(() => result.current.showCodes());
+    act(() => result.current.close());
+    expect(result.current).toMatchObject({ phase: 'closed', codesLeft: 2 });
+  });
+
+  it.each([
+    ['the app does not take codes', () => settings({ methods: ['email_code'] })],
+    ['the status cannot be read', () => getTwoFactorStatus.mockRejectedValue(new Error('Network error'))],
+    [
+      'the person has an authenticator app',
+      () => getTwoFactorStatus.mockResolvedValue({ enabled: true, recovery_codes_remaining: 8 }),
+    ],
+  ])('has no count, so no button, when %s', async (_case, arrange) => {
+    arrange();
+    expect((await mounted()).current.codesLeft).toBeNull();
+  });
+
+  it('makes no offer to a person with an authenticator app, also with no codes left', async () => {
+    getTwoFactorStatus.mockResolvedValue({ enabled: true, recovery_codes_remaining: 0 });
+    expect((await opened()).current.phase).toBe('closed');
+  });
+
+  const atLevel2 = { acr: '2', iat: secondsAgo(60) };
+  it.each([
+    ['recent, at level 2', atLevel2, false],
+    ['recent, at level 1', { ...atLevel2, acr: '1' }, true],
+    ['at level 2, but old', { acr: '2', iat: secondsAgo(700) }, true],
+    ['at level 2, with a new token of an old login', { ...atLevel2, auth_time: secondsAgo(700) }, true],
+  ])('with no refresh token and a login %s, it knows if a login may come first', async (_case, login, expected) => {
+    loggedIn(login);
+    expect((await mounted()).current).toMatchObject({ codesLeft: 0, mayLogInAgain: expected });
+  });
+
+  it('says nothing about a login where the page does not hold the tokens', async () => {
+    getDeliveryMode.mockReturnValue(TokenDeliveryMode.Cookie);
+    getTokens.mockResolvedValue(undefined);
+    expect((await mounted()).current).toMatchObject({ codesLeft: 0, mayLogInAgain: false });
+  });
+
+  describe('in an app with a client secret, which cannot start a login', () => {
+    beforeEach(() => settings({ methods: ['recovery_code'] }, { public_client: false }));
+
+    it('shows nothing when a login would have to come first', async () => {
+      loggedIn({ acr: '1', iat: secondsAgo(60) });
+      const result = await opened();
+      expect(result.current).toMatchObject({ phase: 'closed', codesLeft: null });
+    });
+
+    it('works after a recent login at level 2', async () => {
+      loggedIn(atLevel2);
+      expect((await opened()).current).toMatchObject({ phase: 'offer', codesLeft: 0 });
+    });
+
+    it('works with a refresh token', async () => {
+      expect((await opened()).current).toMatchObject({ phase: 'offer', codesLeft: 0 });
+    });
+
+    it('works when the app opens its own login', async () => {
+      loggedIn({ acr: '1', iat: secondsAgo(60) });
+      const value = { ...INERT_UPGRADE_CONTEXT, hasOwnSignIn: true };
+      const result = await mounted(({ children }) => createElement(UpgradeContext.Provider, { value }, children));
+      expect(result.current).toMatchObject({ codesLeft: 0, mayLogInAgain: true });
+    });
   });
 });

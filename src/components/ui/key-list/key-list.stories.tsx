@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, within } from 'storybook/test';
-import { KeyList, type KeyListProps, type KeyListRename, type KeyListRow, KeyListStack } from './key-list';
+import { KeyList, KeyListAction, type KeyListProps, type KeyListRename, type KeyListRow, KeyListStack } from './key-list';
 
 const onAdd = fn();
 const onRename = fn();
 const onRemove = fn();
 const onSave = fn();
 const onCancel = fn();
+const onAction = fn();
 
 const passkeys: readonly KeyListRow[] = [
   { id: 'p1', name: 'MacBook Touch ID', created: 'Created December 3, 2026', lastUsed: 'Last used December 5, 2026' },
@@ -64,7 +65,7 @@ const meta = {
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
   beforeEach: () => {
-    for (const mock of [onAdd, onRename, onRemove, onSave, onCancel]) mock.mockClear();
+    for (const mock of [onAdd, onRename, onRemove, onSave, onCancel, onAction]) mock.mockClear();
   },
 } satisfies Meta<typeof KeyList>;
 
@@ -175,6 +176,28 @@ export const LoadError: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent('Could not load your keys. Try again later.');
     await expect(canvas.queryByText('No security keys yet.')).toBeNull();
+  },
+};
+
+/** The person's recovery codes under their passkeys. */
+export const WithRecoveryCodes: Story = {
+  args: passkeyList(),
+  render: (args) => (
+    <KeyListStack>
+      <KeyList {...args} />
+      <KeyListAction
+        heading='Recovery codes'
+        text='You have 3 recovery codes left.'
+        actionLabel='Replace recovery codes'
+        onAction={onAction}
+      />
+    </KeyListStack>
+  ),
+  play: async ({ canvasElement }) => {
+    const section = within(within(canvasElement).getByRole('region', { name: 'Recovery codes' }));
+    await expect(section.getByText('You have 3 recovery codes left.')).toBeVisible();
+    await userEvent.click(section.getByRole('button', { name: 'Replace recovery codes' }));
+    await expect(onAction).toHaveBeenCalledTimes(1);
   },
 };
 

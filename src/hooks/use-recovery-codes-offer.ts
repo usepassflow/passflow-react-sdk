@@ -1,31 +1,76 @@
-import { useRef, useState } from 'react';
+import { type Passflow, TokenDeliveryMode } from '@passflow/core';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { UpgradeContext } from '@/context/upgrade-context';
 import { serverMessageFor } from '@/utils/auth-error';
+import { refusesHostedSignIn } from '@/utils/server-screens';
 import { isUpgradeFailure } from '@/utils/upgrade-failure';
 import { useAppSettings } from './use-app-settings';
 import { usePassflow } from './use-passflow';
 
 export type RecoveryCodesOfferPhase = 'closed' | 'offer' | 'codes';
 
-/** Offers recovery codes to a person who just added their first passkey. The codes are shown once and kept nowhere. */
+type CodesStatus = {
+  left: number;
+  /** The page holds the tokens and has no refresh token, so a step-up is a new login. */
+  stepsUpByLogin: boolean;
+};
+
+const REQUIRED_LEVEL = 2;
+const RECENT_LOGIN_SECONDS = 600;
+
+/** The server makes codes only after a login of the last 10 minutes at level 2. */
+const isLoginEnough = (passflow: Passflow): boolean => {
+  const token = passflow.getParsedTokens()?.access_token;
+  const loggedInAt = token?.auth_time ?? token?.iat ?? 0;
+  return Number(token?.acr ?? 0) >= REQUIRED_LEVEL && Date.now() / 1000 - loggedInAt <= RECENT_LOGIN_SECONDS;
+};
+
+/**
+ * Recovery codes for a signed-in person: offered after their first passkey, and on request. The codes are shown once and
+ * kept nowhere.
+ */
 export const useRecoveryCodesOffer = () => {
   const passflow = usePassflow();
   const { appSettings } = useAppSettings();
+  const hasOwnSignIn = useContext(UpgradeContext)?.hasOwnSignIn ?? false;
+  const [status, setStatus] = useState<CodesStatus | null>(null);
   const [phase, setPhase] = useState<RecoveryCodesOfferPhase>('closed');
   const [codes, setCodes] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // State is late for a second press: each call makes new codes, and the first ones would stop working.
   const inFlight = useRef(false);
+  const takesCodes = appSettings?.recovery?.methods?.includes('recovery_code') ?? false;
+  const canLogInAgain = hasOwnSignIn || !refusesHostedSignIn(appSettings ?? undefined, false);
 
-  const open = async (): Promise<void> => {
-    if (!appSettings?.recovery?.methods?.includes('recovery_code')) return;
+  /** Null when the person can get no codes here, or when that cannot be read. */
+  const readStatus = useCallback(async (): Promise<CodesStatus | null> => {
+    if (!takesCodes) return null;
     try {
-      // New codes replace the old ones, so a person who has some left is not asked.
-      const { recovery_codes_remaining } = await passflow.getTwoFactorStatus();
-      if (recovery_codes_remaining === 0) setPhase('offer');
+      const { enabled, recovery_codes_remaining } = await passflow.getTwoFactorStatus();
+      // With an authenticator app, new codes need a code from it.
+      if (enabled) return null;
+      const tokens = passflow.getDeliveryMode() === TokenDeliveryMode.JsonBody ? await passflow.getTokens(false) : undefined;
+      return { left: recovery_codes_remaining, stepsUpByLogin: tokens !== undefined && !tokens.refresh_token };
     } catch {
-      // No offer: the passkey itself is saved.
+      return null;
     }
+  }, [passflow, takesCodes]);
+
+  useEffect(() => {
+    void readStatus().then(setStatus);
+  }, [readStatus]);
+
+  const needsLogin = (read: CodesStatus): boolean => read.stepsUpByLogin && !isLoginEnough(passflow);
+  const canGetCodes = (read: CodesStatus): boolean => canLogInAgain || !needsLogin(read);
+
+  const open = (): void => setPhase('offer');
+
+  const openAfterFirstPasskey = async (): Promise<void> => {
+    const read = await readStatus();
+    setStatus(read);
+    // New codes replace the old ones, so a person who has some left is not asked.
+    if (read?.left === 0 && canGetCodes(read)) open();
   };
 
   const showCodes = async (): Promise<void> => {
@@ -36,6 +81,7 @@ export const useRecoveryCodesOffer = () => {
     try {
       const { recovery_codes } = await passflow.twoFactor.issueRecoveryCodes();
       setCodes(recovery_codes);
+      setStatus((read) => read && { ...read, left: recovery_codes.length });
       setPhase('codes');
     } catch (e) {
       if (isUpgradeFailure(e)) return;
@@ -52,5 +98,18 @@ export const useRecoveryCodesOffer = () => {
     setError(null);
   };
 
-  return { phase, codes, busy, error, open, showCodes, close };
+  return {
+    phase,
+    codes,
+    /** How many codes the person has. Null: there is nothing to offer. An open offer keeps it. */
+    codesLeft: status && (phase !== 'closed' || canGetCodes(status)) ? status.left : null,
+    /** The page knows that the codes may ask for a new login, which leaves the page. */
+    mayLogInAgain: status !== null && needsLogin(status),
+    busy,
+    error,
+    open,
+    openAfterFirstPasskey,
+    showCodes,
+    close,
+  };
 };

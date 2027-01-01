@@ -26,6 +26,10 @@ const keyStories: Record<string, (p: Page) => Promise<void>> = {
     await expect(p.getByRole('listitem')).toHaveCount(1);
   },
   'load-error': (p) => expect(p.getByRole('alert')).toHaveText('Could not load your keys. Try again later.'),
+  'with-recovery-codes': async (p) => {
+    await expect(p.getByRole('region', { name: 'Recovery codes' }).getByText('You have 3 recovery codes left.')).toBeVisible();
+    await expect(p.getByRole('button', { name: 'Replace recovery codes' })).toBeEnabled();
+  },
   renaming: (p) => expect(p.getByRole('dialog', { name: 'Rename security key' }).getByRole('textbox', { name: 'Name' })).toBeVisible(),
   'renaming-empty': (p) => expect(p.getByRole('dialog').getByRole('button', { name: 'Save' })).toBeDisabled(),
 };

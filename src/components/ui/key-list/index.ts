@@ -1,5 +1,7 @@
 export {
   KeyList,
+  KeyListAction,
+  type KeyListActionProps,
   type KeyListLabels,
   type KeyListProps,
   type KeyListRename,

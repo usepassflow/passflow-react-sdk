@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { KeyListStack, LoginScreen } from '@/components/ui';
+import { KeyListAction, KeyListStack, LoginScreen } from '@/components/ui';
 import { useAppSettings } from '@/hooks';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
 import { useRecoveryCodesOffer } from '@/hooks/use-recovery-codes-offer';
@@ -17,9 +17,28 @@ export type PasskeyProps = {
 
 const CODES_TITLE = 'Save your recovery codes';
 
+/** What the button for the codes says, and the page it opens. */
+const codesCopy = (left: number) =>
+  left === 0
+    ? {
+        text: "You have no recovery codes. One helps you get back in when you can't log in.",
+        action: 'Get recovery codes',
+        title: CODES_TITLE,
+        message: 'If you lose your passkey, one of these codes helps you get back in. Each works once.',
+        confirm: 'Show my codes',
+      }
+    : {
+        text: `You have ${left} recovery ${left === 1 ? 'code' : 'codes'} left.`,
+        action: 'Replace recovery codes',
+        title: 'Replace your recovery codes',
+        message: `You get new codes. The ${left === 1 ? 'code you have left stops' : `${left} codes you have left stop`} working at once.`,
+        confirm: 'Replace my codes',
+      };
+
 /**
  * The signed-in user's passkeys and, unless the app turned security keys off, their security keys: each listed with
- * rename and remove, and a button to add one. After a first passkey it offers recovery codes, where the app takes them.
+ * rename and remove, and a button to add one. Where the app takes recovery codes, a button gets or replaces them, and a
+ * first passkey brings the offer by itself.
  */
 export const Passkey: FC<PasskeyProps> = ({ relyingPartyId, relaingPartyId }) => {
   const { appSettings } = useAppSettings();
@@ -36,16 +55,20 @@ export const Passkey: FC<PasskeyProps> = ({ relyingPartyId, relaingPartyId }) =>
   }
 
   if (offer.phase === 'offer') {
+    const copy = codesCopy(offer.codesLeft ?? 0);
     return (
       <LoginScreen
-        chrome={{ ...appChrome, title: CODES_TITLE }}
+        chrome={{ ...appChrome, title: copy.title }}
         state={{
           kind: 'status',
           tone: 'info',
           infoIcon: 'info',
-          message: 'If you lose your passkey, one of these codes helps you get back in. Each works once.',
+          message: copy.message,
+          detail: offer.mayLogInAgain
+            ? 'You may have to log in again first. Then come back to this page and ask for the codes again.'
+            : undefined,
           error: offer.error,
-          primaryAction: { label: 'Show my codes', busy: offer.busy, onClick: () => void offer.showCodes() },
+          primaryAction: { label: copy.confirm, busy: offer.busy, onClick: () => void offer.showCodes() },
           secondaryAction: { label: 'Not now', onClick: offer.close },
           testId: 'recovery-codes-offer',
         }}
@@ -53,6 +76,7 @@ export const Passkey: FC<PasskeyProps> = ({ relyingPartyId, relaingPartyId }) =>
     );
   }
 
+  const codes = offer.codesLeft === null ? null : codesCopy(offer.codesLeft);
   return (
     <Wrapper title={showSecurityKeys ? 'Passkeys and security keys' : 'Passkeys'} {...appChrome}>
       <KeyListStack>
@@ -60,9 +84,18 @@ export const Passkey: FC<PasskeyProps> = ({ relyingPartyId, relaingPartyId }) =>
           kind='passkey'
           relyingPartyId={rpId}
           withHeading={showSecurityKeys}
-          onFirstAdded={() => void offer.open()}
+          onFirstAdded={() => void offer.openAfterFirstPasskey()}
         />
         {showSecurityKeys ? <KeySection kind='security-key' relyingPartyId={rpId} withHeading /> : null}
+        {codes ? (
+          <KeyListAction
+            heading='Recovery codes'
+            text={codes.text}
+            actionLabel={codes.action}
+            onAction={offer.open}
+            testId='recovery-codes'
+          />
+        ) : null}
       </KeyListStack>
     </Wrapper>
   );
