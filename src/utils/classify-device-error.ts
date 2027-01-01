@@ -1,5 +1,6 @@
 import type { AntiBotSettings } from '@passflow/core';
 import type { DeviceError, DeviceErrorType } from '@/types/device-errors';
+import { hookDeniedMessage, loginGateRefusedMessage } from './auth-error';
 
 /**
  * Turns anything that can go wrong on the device verification page into a
@@ -12,7 +13,8 @@ import type { DeviceError, DeviceErrorType } from '@/types/device-errors';
 
 /**
  * The user-facing copy. One entry per {@link DeviceErrorType}, and this table IS
- * the contract — nothing else in the flow may produce a user-visible sentence.
+ * the contract — nothing else in the flow may produce a user-visible sentence,
+ * except the admin's text of an {@link APP_REFUSALS} refusal.
  *
  * Voice notes, since these are the words on the screen where someone authorizes
  * a shell:
@@ -37,6 +39,9 @@ const DEVICE_ERROR_COPY: Record<DeviceErrorType, string> = {
   second_factor_invalid: 'Wrong code. Try again.',
   missing_second_factor: 'Enter the code to continue.',
   account_blocked: 'This account is blocked. Contact customer support.',
+  // Shown only when the refusal came without the admin's text.
+  login_gate_refused: loginGateRefusedMessage,
+  hook_denied: hookDeniedMessage,
   // Names no cause: the browser reports "cancelled", "timed out" and "no passkey
   // here" identically (by design — it must not become an oracle for which
   // accounts live on a device), and the server's rejection lands here too, so
@@ -49,6 +54,9 @@ const DEVICE_ERROR_COPY: Record<DeviceErrorType, string> = {
   offline: "We couldn't reach the server. Check your connection and try again.",
   generic: 'Something went wrong on our end. Refresh the page and try again.',
 };
+
+/** Refusals whose `error_description` is a text the app's admin wrote for the person. */
+const APP_REFUSALS: ReadonlySet<DeviceErrorType> = new Set<DeviceErrorType>(['login_gate_refused', 'hook_denied']);
 
 /** Failures the user can plausibly clear by acting on this page. */
 const RECOVERABLE: ReadonlySet<DeviceErrorType> = new Set<DeviceErrorType>([
@@ -72,7 +80,8 @@ const RECOVERABLE: ReadonlySet<DeviceErrorType> = new Set<DeviceErrorType>([
  * see the deviceReason* / deviceLookupError.Code constants in
  * src/web/oidc/device_page.go and device_verify.go. A sign-in method the app does
  * not list is refused with the message id /auth/login uses, from src/l. The
- * `error_description` is for operators and never reaches the screen.
+ * `error_description` is for operators and never reaches the screen, except for
+ * {@link APP_REFUSALS}.
  *
  * Anything absent from this table — `csrf token missing or invalid`,
  * `cross-origin request refused`, `invalid JSON body`, `auth flow manager is not
@@ -98,6 +107,8 @@ const REASON_TO_TYPE: Record<string, DeviceErrorType> = {
   second_factor_invalid: 'second_factor_invalid',
   missing_second_factor: 'missing_second_factor',
   blocked: 'account_blocked',
+  login_gate_refused: 'login_gate_refused',
+  hook_denied: 'hook_denied',
   passkey_failed: 'passkey_failed',
   anti_bot_required: 'human_check_failed',
   anti_bot_failed: 'human_check_failed',
@@ -157,6 +168,8 @@ export class DeviceApiError extends Error {
   readonly reason: string;
   /** The OAuth2 error code (`invalid_request`, `unauthorized_client`, ...). */
   readonly code: string;
+  /** The server's `error_description`, empty when it sent none. */
+  readonly description: string;
   /** HTTP status. */
   readonly status: number;
   /** The human check a refusal for a missing or failed check names, which the request can be sent again with. */
@@ -164,11 +177,13 @@ export class DeviceApiError extends Error {
 
   constructor(params: { reason: string; code: string; status: number; description: string; antiBot?: AntiBotSettings }) {
     // The Error message is the OPERATOR's string — it goes to the console and to
-    // `detail`, never to the screen. classifyDeviceError picks the user's words.
+    // `detail`, never to the screen. classifyDeviceError picks the user's words, and
+    // reads `description` only for a refusal with the admin's text.
     super(params.description || params.code || `device request failed (${params.status})`);
     this.name = 'DeviceApiError';
     this.reason = params.reason;
     this.code = params.code;
+    this.description = params.description;
     this.status = params.status;
     this.antiBot = params.antiBot;
   }
@@ -190,14 +205,15 @@ const isDOMExceptionLike = (err: unknown): err is { name: string; message: strin
  * Order matters: the server's own reason wins when we have one (it knows more
  * than we can infer), then WebAuthn's message text, then WebAuthn's name, then
  * the network, then a safe default. Every path ends in copy from
- * DEVICE_ERROR_COPY — there is deliberately no branch that forwards a raw
- * string to `message`.
+ * DEVICE_ERROR_COPY. Only an APP_REFUSALS refusal forwards the server's string
+ * to `message`, because the app's admin wrote it for the person.
  */
 export function classifyDeviceError(err: unknown): DeviceError {
   // 1. The server told us exactly what happened.
   if (err instanceof DeviceApiError) {
     const type = REASON_TO_TYPE[err.reason] ?? 'generic';
-    return build(type, `${err.code}${err.reason ? `/${err.reason}` : ''}: ${err.message}`);
+    const classified = build(type, `${err.code}${err.reason ? `/${err.reason}` : ''}: ${err.message}`);
+    return APP_REFUSALS.has(type) ? { ...classified, message: err.description.trim() || classified.message } : classified;
   }
 
   if (isDOMExceptionLike(err)) {

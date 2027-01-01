@@ -454,12 +454,12 @@ export const useDeviceVerify = (): UseDeviceVerifyProps => {
    *
    * This is the ONLY place a failure becomes user-visible, which is what makes
    * "no technical string reaches the screen" checkable rather than aspirational.
+   * A refusal by the app carries the admin's own text, which is meant for the user.
    */
   const fail = useCallback(
     (err: unknown, terminal: DeviceVerifyStatus | null = null) => {
       const classified = classifyDeviceError(err);
-      // The detail the user must never read, kept exactly where a developer will
-      // look for it first.
+      // The technical detail, kept exactly where a developer will look for it first.
       if (classified.detail) {
         console.error('[passflow] device verification:', classified.detail, err);
       }

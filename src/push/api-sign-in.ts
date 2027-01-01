@@ -1,5 +1,6 @@
 import type { Passflow, TwoFactorChallengeResponse, TwoFactorVerifyResponseV2 } from '@passflow/core';
 import {
+  appRefusalMessageFrom,
   finishElsewhereMessageFrom,
   invitationErrorMessageFrom,
   serverErrorIdFrom,
@@ -49,7 +50,7 @@ export type PushVerifyResult =
   /** The sign-in itself ended: only a new sign-in goes on. `message`: the SDK's text, when none can go on here. */
   | { kind: 'sign-in-over'; message?: string }
   | { kind: 'rate-limited' }
-  /** `message`: the SDK's text, when the server refused the invitation. */
+  /** `message`: why no retry can succeed, when the server refused the invitation or the app refused the person. */
   | { kind: 'failed'; message?: string };
 
 /** Claims the approved push request and finishes the sign-in, as core does for any second factor. Never rejects. */
@@ -64,7 +65,7 @@ export const verifyPushChallenge = async (passflow: Passflow, challengeId: strin
     const { type } = classifyTwoFactorError(error);
     if (type === 'rate_limited') return { kind: 'rate-limited' };
     if (type === 'expired') return { kind: 'sign-in-over', message: finishElsewhereMessageFrom(error) ?? undefined };
-    return { kind: 'failed', message: invitationErrorMessageFrom(error) ?? undefined };
+    return { kind: 'failed', message: invitationErrorMessageFrom(error) ?? appRefusalMessageFrom(error) ?? undefined };
   }
 };
 

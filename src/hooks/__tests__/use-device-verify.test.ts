@@ -665,34 +665,42 @@ describe('useDeviceVerify', () => {
 
     for (const step of ['authenticate', 'second-factor'] as const) {
       it.each([
-        [403, 'hook_denied', 'access_denied'],
-        [503, 'hook_unavailable', 'temporarily_unavailable'],
-      ] as const)(`${step} %i %s shows a generic error without retry or approval`, async (status, reason, error) => {
-        vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        const { result, bodies, respond, tap, factor } = await start();
-        if (step === 'second-factor') respond(owesSecondFactor);
-        respond(
-          Response.json(
-            { reason, error, error_description: 'operator detail' },
-            { status, headers: status === 503 ? { 'Retry-After': '1' } : {} },
-          ),
-        );
-        vi.useFakeTimers();
-        try {
-          await tap();
-          if (step === 'second-factor') await factor();
-          await act(async () => {
-            await vi.advanceTimersByTimeAsync(2000);
-          });
-        } finally {
-          vi.useRealTimers();
-        }
-        expect(result.current.error?.type).toBe('generic');
-        expect(result.current.error?.message).toBe(deviceErrorOfType('generic').message);
-        expect(bodies('authenticate')).toHaveLength(1);
-        expect(bodies('second-factor')).toHaveLength(step === 'second-factor' ? 1 : 0);
-        expect(bodies('approve')).toEqual([]);
-      });
+        [403, 'hook_denied', 'access_denied', 'operator detail'],
+        // Existing behavior: a 503 never shows the operator detail.
+        [
+          503,
+          'hook_unavailable',
+          'temporarily_unavailable',
+          'Something went wrong on our end. Refresh the page and try again.',
+        ],
+      ] as const)(
+        `REQ-9 REQ-10: ${step} %i %s shows the right error without retry or approval`,
+        async (status, reason, error, expected) => {
+          vi.spyOn(console, 'error').mockImplementation(() => undefined);
+          const { result, bodies, respond, tap, factor } = await start();
+          if (step === 'second-factor') respond(owesSecondFactor);
+          respond(
+            Response.json(
+              { reason, error, error_description: 'operator detail' },
+              { status, headers: status === 503 ? { 'Retry-After': '1' } : {} },
+            ),
+          );
+          vi.useFakeTimers();
+          try {
+            await tap();
+            if (step === 'second-factor') await factor();
+            await act(async () => {
+              await vi.advanceTimersByTimeAsync(2000);
+            });
+          } finally {
+            vi.useRealTimers();
+          }
+          expect(result.current.error?.message).toBe(expected);
+          expect(bodies('authenticate')).toHaveLength(1);
+          expect(bodies('second-factor')).toHaveLength(step === 'second-factor' ? 1 : 0);
+          expect(bodies('approve')).toEqual([]);
+        },
+      );
     }
 
     it('resets scope choices and review for a new code', async () => {

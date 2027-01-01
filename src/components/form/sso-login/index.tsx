@@ -12,6 +12,7 @@ import { useSsoLoginPage } from '@/hooks/use-sso-login-page';
 import { useSsoStart } from '@/hooks/use-sso-start';
 import { authRedirectErrorFrom, getUrlErrors, hostedLandingUrl, passwordlessSignInFailedMessage } from '@/utils';
 import { ssoLoginPageNotFoundMessage } from '@/utils/auth-error';
+import { withLoginGateText } from '@/utils/login-gate-text';
 import { useEmailCodeScreen } from '../signin/use-email-code-screen';
 import { useSignInCompletion } from '../signin/use-sign-in-completion';
 
@@ -42,7 +43,8 @@ const SsoLoginScreen: FC<SsoLoginProps> = ({ connectionId, twoFactorVerifyPath }
   const refusal = useCompanyRefusal();
   const { error: urlError } = getUrlErrors();
   const failedMessage = hasFailedLanding ? passwordlessSignInFailedMessage : null;
-  const returnError = refusal?.message ?? (urlError ? authRedirectErrorFrom(urlError) : failedMessage);
+  const returnError =
+    refusal?.message ?? (urlError ? withLoginGateText(authRedirectErrorFrom(urlError), appSettings) : failedMessage);
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 

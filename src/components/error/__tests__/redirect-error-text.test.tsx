@@ -48,6 +48,9 @@ const messages = [
     'error.api.login.email_shared_unverified',
     'More than one account uses this email address. Sign in with a link sent to your email.',
   ],
+  // REQ-5 REQ-6
+  ['error.api.login_gate.refused', "You don't have access to this app."],
+  ['error.api.hook.denied', 'This sign-in was refused.'],
   ['error.api.sign_in.refused', "We couldn't sign you in. Contact support."],
   ['error.service.unavailable', 'Passflow is temporarily unavailable. Please try again in a moment.'],
   ['error.api.app.cookie.requires.pkce', setupText],

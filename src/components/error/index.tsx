@@ -2,7 +2,9 @@ import { type FC, useContext } from 'react';
 import { LoginScreen } from '@/components/ui';
 import { FlowExitContext, InAppAddressContext } from '@/context';
 import { useAppSettings, useNavigation } from '@/hooks';
-import { inAppPath, isSameOriginPath } from '@/utils';
+import { getUrlErrors, inAppPath, isSameOriginPath } from '@/utils';
+import { appRefusalMessageFrom } from '@/utils/auth-error';
+import { withLoginGateText } from '@/utils/login-gate-text';
 import { logoAlt } from '@/utils/logo-alt';
 
 export type TError = {
@@ -14,7 +16,7 @@ const defaultErrorMessage = 'Something went wrong';
 
 export const ErrorComponent: FC<TError> = ({ error = defaultErrorMessage, goBackRedirectTo }) => {
   const { navigate } = useNavigation();
-  const { currentStyles, loginAppTheme } = useAppSettings();
+  const { appSettings, currentStyles, isError, loginAppTheme } = useAppSettings();
 
   const inAppAddress = useContext(InAppAddressContext);
   const leaveFlowError = useContext(FlowExitContext);
@@ -25,6 +27,11 @@ export const ErrorComponent: FC<TError> = ({ error = defaultErrorMessage, goBack
     const target = inAppAddress && inAppPath(goBackRedirectTo) === inAppAddress.path ? inAppAddress.path : goBackRedirectTo;
     navigate({ to: isSameOriginPath(target) ? target : '/' });
   };
+
+  // Without settings a form throws their error: a refusal in the address still counts, by its id, never its message.
+  const refusal = isError ? appRefusalMessageFrom({ id: getUrlErrors().error }) : null;
+  const message = refusal ?? (isError ? error : withLoginGateText(error, appSettings));
+  if (message === null) return null;
 
   return (
     <LoginScreen
@@ -37,7 +44,7 @@ export const ErrorComponent: FC<TError> = ({ error = defaultErrorMessage, goBack
       }}
       state={{
         kind: 'general-error',
-        message: error,
+        message,
         onAction: leaveFlowError ?? handleGoBack,
       }}
     />

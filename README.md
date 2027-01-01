@@ -1473,7 +1473,7 @@ https://app.example.com/reports?connection=okta-1&iss=https://auth.example.com
 - **What it costs:** an SSO start from your app's own form opens no shared session for the server's other apps; the server's `/oidc/authorize` with `connection=<connection id>` is the way that also signs the person in to them.
 - **When the app's sign-in is on the hosted page**, "starts SSO" means that `connection` goes along with the request to the server. The server then sends the browser to that provider, also when the person has a session there. A click on "Sign in again" after a failure does not take `connection` along.
 
-**A refused sign-in** comes back with an error id in the address, such as `error=error.sso.unavailable`. The screen shows our own text for that id, or a general one. It never shows the `message` from the address, because anybody can write one into a link.
+**A refused sign-in** comes back with an error id in the address, such as `error=error.sso.unavailable`. The screen shows our own text for that id, or a general one. It never shows the `message` from the address, because anybody can write one into a link. When the app's login gate refused the person (`error.api.login_gate.refused`), the screen shows the app's own refusal text from its settings, if it has one.
 
 **A company can own an email domain on the server.** A new account with an address of that domain is then created only through the company's login. The forms of an app with SSO on do this:
 

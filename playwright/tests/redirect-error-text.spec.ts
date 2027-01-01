@@ -78,6 +78,9 @@ const redirects = [
     'error.api.login.email_shared_unverified',
     'More than one account uses this email address. Sign in with a link sent to your email.',
   ],
+  // REQ-5 REQ-6 REQ-14
+  ['error.api.login_gate.refused', "You don't have access to this app."],
+  ['error.api.hook.denied', 'This sign-in was refused.'],
   ['error.api.sign_in.refused', "We couldn't sign you in. Contact support."],
   ['error.service.unavailable', 'Passflow is temporarily unavailable. Please try again in a moment.'],
   ['error.api.app.cookie.requires.pkce', setupText],
@@ -108,8 +111,8 @@ for (const [error, copy] of redirects) {
     await expect(page.getByText(copy, { exact: true })).toBeVisible();
     await expect(page.getByText(marker)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.dataset.unsafeRedirectText)).toBeUndefined();
-    if (copy === setupText) {
-      await noRetry(page);
+    if (copy === setupText) await noRetry(page);
+    if (copy === setupText || error === 'error.api.login_gate.refused' || error === 'error.api.hook.denied') {
       await expect(page.getByRole('button', { name: 'Go back', exact: true })).toBeEnabled();
     }
   });

@@ -15,7 +15,7 @@ export type PushWaitState =
   /** `message`: the SDK's text, when no sign-in can go on here. */
   | { kind: 'sign-in-over'; message?: string }
   | { kind: 'rate-limited' }
-  /** `message`: the SDK's text, when the server refused the invitation. */
+  /** `message`: why no retry can succeed, when the server refused the invitation or the app refused the person. */
   | { kind: 'failed'; message?: string };
 
 export type UsePushWaitReturn = {

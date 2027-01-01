@@ -11,6 +11,7 @@ import { followParentAnswer } from '@/components/provider/passflow-provider';
 import { PassflowContext } from '@/context';
 import type { TwoFactorEndedType } from '@/types/two-factor-errors';
 import {
+  appRefusalMessageFrom,
   authRedirectErrorMessage,
   enrollmentFailureFrom,
   finishElsewhereMessage,
@@ -168,7 +169,7 @@ export const useTwoFactorEnrollment = ({ onFinished }: UseTwoFactorEnrollmentPro
     } else if (invitationMessage !== null) {
       endRefusedInvitation(invitationMessage);
     } else {
-      stay(twoFactorTryAgainMessage);
+      stay(appRefusalMessageFrom(error) ?? twoFactorTryAgainMessage);
     }
   };
 

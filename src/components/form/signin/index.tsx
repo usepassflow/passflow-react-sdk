@@ -62,12 +62,14 @@ import {
   signInAnswer,
 } from '@/utils/agent-tools';
 import {
+  appRefusalMessageFrom,
   companyAskErrors,
   companyLoginAddressMessage,
   companyOfferBeforeCodeMessage,
   companyOfferMessage,
   emailSharedUnverifiedResetMessage,
 } from '@/utils/auth-error';
+import { withLoginGateText } from '@/utils/login-gate-text';
 import { logoAlt } from '@/utils/logo-alt';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import { ssoOf } from '@/utils/sso';
@@ -467,7 +469,9 @@ const SignInFormScreen: FC<TSignIn> = ({
   const failedStart: AuthUiError | null = providerStart.error
     ? { message: providerStart.error, scope: 'form', connectionId: providerStart.connectionId }
     : null;
-  const shownError = company.startable(failedStart ?? startError ?? (isError ? error : null));
+  const startMessage = startError && withLoginGateText(startError.message, appSettings);
+  const shownStart = startError && startMessage ? { ...startError, message: startMessage } : null;
+  const shownError = company.startable(failedStart ?? shownStart ?? (isError ? error : null));
   useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
   const shown = ending === 'none' && emailCodeScreen === null && !isStartingFromAddress;
@@ -526,7 +530,8 @@ const SignInFormScreen: FC<TSignIn> = ({
   });
 
   // After a refusal it would offer the refused account again.
-  useGooglePageOpen(google, shown && !isOnly && !refusal, handleGoogleResult);
+  const isRefusedReturn = Boolean(refusal) || appRefusalMessageFrom({ id: errorUrl }) !== null;
+  useGooglePageOpen(google, shown && !isOnly && !isRefusedReturn, handleGoogleResult);
 
   // The application name set in the admin panel's Login Appearance.
   const appName = loginAppTheme?.application_name?.trim();

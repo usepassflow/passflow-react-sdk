@@ -70,6 +70,7 @@ import {
   signInAnswer,
 } from '@/utils/agent-tools';
 import { companyAskErrors, companyOfferBeforeCodeMessage } from '@/utils/auth-error';
+import { withLoginGateText } from '@/utils/login-gate-text';
 import { logoAlt } from '@/utils/logo-alt';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import { withSignInWhenSsoOnly } from '../sso-only';
@@ -396,7 +397,9 @@ const SignUpFormScreen: FC<TSignUp> = ({
   const failedStart: AuthUiError | null = providerStart.error
     ? { message: providerStart.error, scope: 'form', connectionId: providerStart.connectionId }
     : null;
-  const shownError = company.startable(failedStart ?? startError ?? (isError ? error : null));
+  const startMessage = startError && withLoginGateText(startError.message, appSettings);
+  const shownStart = startError && startMessage ? { ...startError, message: startMessage } : null;
+  const shownError = company.startable(failedStart ?? shownStart ?? (isError ? error : null));
   const companyConnectionId = (failedStart ? undefined : company.offer?.connectionId) ?? shownError?.connectionId;
   useReloadWhenRequestIsOver(shownError?.startAgain === true);
 
