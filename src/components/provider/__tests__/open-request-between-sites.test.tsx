@@ -232,6 +232,62 @@ it('the login form after a recovery in a hash flow starts no exchange, also afte
   await waitFor(() => expect(exchanges()).toHaveLength(1));
 });
 
+describe('an emailed login link, opened where another person is signed in', () => {
+  const link = `?app_id=${appId}&challenge_id=link-1&otp=123456`;
+  const parent = '&parent_challenge_id=parent-1';
+  const info = '/auth/passwordless/approval/info';
+  const own = 'https://rp.example.com/cb?code=own';
+  const openLink = (path: string, answer: { data: unknown; status?: number }, options = {}) =>
+    open(path, {
+      screens: allInApp,
+      ...options,
+      before: (network) => {
+        anotherPerson(network);
+        network.endpoints.set('/auth/passwordless/complete', answer);
+        network.endpoints.set(info, new Promise(() => undefined));
+      },
+    });
+  const hashFlow = {
+    props: () => ({ signInRequired: false }),
+    children: (sdk: Sdk) => <sdk.PassflowFlow routerType='hash' />,
+  };
+
+  it.each([
+    ['in the app', `/signin${link}${parent}`, {}],
+    ['in a hash flow', `/${request}#/verify-challenge-otp${link}`, hashFlow],
+  ])('%s ends the login of its own person', async (_where, path, options) => {
+    await openLink(path, { data: { redirect_url: own } }, options);
+    await waitFor(() => expect(page.network.forwards).not.toEqual([]));
+    await wait();
+    expect(page.network.forwards).toEqual([own]);
+    expect(exchanges()).toEqual([]);
+  });
+
+  it('with flow=approval asks its own person', async () => {
+    await openLink(`/signin${link}${parent}&flow=approval`, { data: {} });
+    await waitFor(() => expect(page.network.requests.map(({ path }) => path)).toContain(info));
+    await wait();
+    expect(page.network.forwards).toEqual([]);
+    expect(exchanges()).toEqual([]);
+  });
+
+  it('when it has expired, its way out opens the form', async () => {
+    const error = { id: 'error.auth.challenge.expired', message: 'x', status: 400 };
+    await openLink(`/signin${link}${parent}`, { status: 400, data: { error } });
+    await press('Go back');
+    const [left] = await sentTo();
+    expect(left).toEqual({
+      page: `${origin}/signin`,
+      query: { app_id: appId, parent_challenge_id: 'parent-1', prompt: 'login' },
+    });
+    await page.reload(page.network.forwards[0]);
+    await form();
+    await wait();
+    expect(exchanges()).toEqual([]);
+    expect(page.network.forwards).toEqual([]);
+  });
+});
+
 describe('the way out of a page in the app, with the login form on the hosted page', () => {
   const inApp = { screens: without('sign_in'), props: () => ({ screens: {} }), before: anotherPerson };
   const loadHostedPage = (search: string, path = '/web/signin') =>

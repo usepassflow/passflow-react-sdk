@@ -213,7 +213,8 @@ export const createBrowserHistory = (): FlowHistory => ({
   },
 });
 
-const readHash = (): FlowLocation => {
+/** The location in the fragment. Its leading slash may be missing. */
+export const readHash = (): FlowLocation => {
   const raw = window.location.hash.replace(/^#/, '') || '/';
   const queryAt = raw.indexOf('?');
   const pathname = queryAt >= 0 ? raw.slice(0, queryAt) : raw;

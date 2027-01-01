@@ -16,7 +16,7 @@ import {
   registerFetchMiddleware,
 } from '@passflow/core';
 import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { detectPrefix, type FlowScreen, matchScreen } from '@/components/flow/passflow/flow-router';
+import { detectPrefix, type FlowScreen, matchScreen, readHash } from '@/components/flow/passflow/flow-router';
 import { SessionLoadingView } from '@/components/form/hosted-session';
 import { bringsLink } from '@/components/provider/gate-decision';
 import { HostedSignIn } from '@/components/provider/hosted-sign-in';
@@ -86,7 +86,7 @@ import {
   urlCarriesOwnReturn,
   urlCarriesTwoFactorToken,
 } from '@/utils/second-factor';
-import { asksForForm, readParentChallengeIdFromURL, urlWithoutParentChallenge } from '@/utils/url-params';
+import { asksForForm, isEmailedLinkPage, readParentChallengeIdFromURL, urlWithoutParentChallenge } from '@/utils/url-params';
 import '@/styles/index.css';
 
 export { readParentChallengeIdFromURL };
@@ -375,8 +375,8 @@ const LOGGED_OUT_SCREENS: (FlowScreen | undefined)[] = ['account_recovery', 'res
  */
 const isLoggedOutPage = (screens: ResolvedScreens | undefined): boolean => {
   if (typeof window === 'undefined') return false;
-  const { pathname, hash } = window.location;
-  const [own, atHash] = [pathname, hash.slice(1).replace(/\?.*$/, '')].map((path) => matchScreen(path, detectPrefix(path)));
+  const { pathname } = window.location;
+  const [own, atHash] = [pathname, readHash().pathname].map((path) => matchScreen(path, detectPrefix(path)));
   return [(screens && matchAddress(pathname, screens)) ?? own, atHash].some((match) =>
     LOGGED_OUT_SCREENS.includes(match?.screen),
   );
@@ -845,8 +845,8 @@ const useSessionExchangeOnMount = (
   const [needsCompanyLogin] = useState(
     () => new URLSearchParams(addressBarSearch.read()).get('error') === COMPANY_LOGIN_REQUIRED_ERROR_ID,
   );
-  // The page before this one asked for the form, such as the account recovery.
-  const [needsForm] = useState(asksForForm);
+  // The page before this one asked for the form, such as the account recovery. An emailed link ends the login itself.
+  const [needsForm] = useState(() => asksForForm() || isEmailedLinkPage());
 
   useEffect(() => {
     // A landing that owes its second factor finishes that sign-in: the 2FA screen, not an exchange of another session.

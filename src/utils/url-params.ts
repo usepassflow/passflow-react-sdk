@@ -35,12 +35,12 @@ export const parentChallengeIdOf = (search: string): string | undefined => {
   return value || undefined;
 };
 
+/** The query of the page, and that of a hash route. */
+const pageQueries = (): string[] =>
+  typeof window === 'undefined' ? [] : [window.location.search, window.location.hash.replace(/^[^?]*/, '')];
+
 /** Whether the page's address asks for the sign-in form with `prompt=login`, in its own query or in that of a hash route. */
-export const asksForForm = (): boolean =>
-  typeof window !== 'undefined' &&
-  [window.location.search, window.location.hash.replace(/^[^?]*/, '')].some(
-    (query) => new URLSearchParams(query).get('prompt') === 'login',
-  );
+export const asksForForm = (): boolean => pageQueries().some((query) => new URLSearchParams(query).get('prompt') === 'login');
 
 const isParentChallengePair = (pair: string): boolean =>
   Array.from(new URLSearchParams(pair).keys())[0]?.toLowerCase() === 'parent_challenge_id';
@@ -68,6 +68,9 @@ export const isEmailedLink = (search: string): boolean => {
   const query = new URLSearchParams(unescapeAmpersands(search));
   return Boolean(query.get('app_id') && query.get('challenge_id') && query.get('otp'));
 };
+
+/** Whether the page was opened with such a link, also at a hash route. */
+export const isEmailedLinkPage = (): boolean => pageQueries().some(isEmailedLink);
 
 /**
  * Get URL parameters. Inside PassflowFlow they come from the flow's location; outside it, from the

@@ -9,9 +9,10 @@ import {
   withQuestionMark,
 } from '@/components/flow/passflow/flow-router';
 import { getUrlErrors } from './get-url-errors';
-import { leaveSearch } from './hosted-entry';
+import { leaveSearch, withPromptLogin } from './hosted-entry';
 import { signInSearch, withoutRedirectErrors } from './second-factor';
 import { undefinedOnCatch } from './undefined-on-catch';
+import { isEmailedLink, readParentChallengeIdFromURL } from './url-params';
 
 /** A `redirectto` that carries an error itself would bring the error screen back. */
 const withoutFailedTarget = (search: string): string => {
@@ -47,7 +48,10 @@ export const signInAddress = (
   signInPath?: string,
 ): FlowLocation => {
   const prefix = pathPrefix === undefined ? detectPrefix(pathname) : normalizePrefix(pathPrefix);
-  const fresh = judgesSession ? leaveSearch(search) : signInSearch(search);
+  // A live session of another person must not finish the request of an emailed link that failed.
+  const isLinkOfRequest = isEmailedLink(search) && readParentChallengeIdFromURL() !== undefined;
+  const kept = isLinkOfRequest ? withPromptLogin(signInSearch(search)) : signInSearch(search);
+  const fresh = judgesSession ? leaveSearch(search) : kept;
   return {
     pathname: signInPath ?? screenPath('signin', prefix),
     search: withQuestionMark(withoutFailedTarget(withoutUnreadableInvitation(fresh))),

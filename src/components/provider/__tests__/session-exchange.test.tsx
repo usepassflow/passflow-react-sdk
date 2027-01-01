@@ -97,6 +97,8 @@ describe('session exchange under an OIDC parent', () => {
     '/password/reset/',
     '/web#/recovery',
     '/web#/password/reset?token=t',
+    '/web#recovery',
+    '/web#password/reset?token=t',
   ])('never exchanges at %s, nor at the login form after it', async (path) => {
     const [pathname = '', hash = ''] = path.split(/(?=#)/);
     network = installLandingEnvironment({ pathname, search: `?appid=${appId}&parent_challenge_id=parent-1` });
