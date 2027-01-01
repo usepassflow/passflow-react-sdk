@@ -1,0 +1,34 @@
+{
+  "opening": {
+    "say": "We can sign in without a password, if we get a magic link by email.",
+    "marked": "[friendly] We can sign in WITHOUT a password, if we get a magic link by email."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "We start with the sign-in form of our app.",
+      "marked": "[warm] We start with the sign-in form of our app."
+    },
+    "Ask for a sign-in link": {
+      "say": "We type the email address, and then we click Sign In with email link. The page tells us to check the email, and waits until we approve the sign-in.",
+      "marked": "[energetic] We type the email address, and then we click Sign In with EMAIL LINK. [engaged] The page tells us to check the email, and waits until we approve the sign-in.",
+      "at": "click"
+    },
+    "Open the link from the email in a new tab": {
+      "say": "We open the link in a new tab, and we're not signed in yet. Mail scanners open links before the user does, so opening the link isn't enough to sign in. On this page we see the app, the browser, the location and the time of the request.",
+      "marked": "[curious] We open the link in a new tab, and we're NOT signed in yet. [thoughtful, clear] Mail scanners open links before the user does, so opening the link isn't enough to sign in. [engaged] On this page we see the app, the browser, the location and the time of the request."
+    },
+    "Approve the sign-in": {
+      "say": "This is our own request, so we click Sign in. If we didn't start this sign-in, we'd choose This wasn't me.",
+      "marked": "[confident] This is our own request, so we click SIGN IN. [serious] If we didn't start this sign-in, we'd choose This wasn't me.",
+      "at": "click"
+    },
+    "Return to the first tab, signed in": {
+      "say": "The first tab is signed in now, because this tab asked for the link. A link works for thirty minutes, and a code from an email only for five.",
+      "marked": "[enthusiastic] The first tab is signed in now, because this tab ASKED for the link! [calm] A link works for thirty minutes, and a code from an email only for five."
+    }
+  },
+  "closing": {
+    "say": "And that's a sign-in without a password.",
+    "marked": "[warm] And that's a sign-in WITHOUT a password!"
+  }
+}

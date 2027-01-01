@@ -1,0 +1,52 @@
+{
+  "opening": {
+    "say": "On this page we invite people to a tenant, change a role and remove a member.",
+    "marked": "[friendly, engaged] On this page we INVITE people to a tenant, change a role and remove a member."
+  },
+  "steps": {
+    "Open the members page, already signed in": {
+      "say": "We're the owner of a tenant called Acme.",
+      "marked": "[friendly] We're the owner of a tenant called Acme."
+    },
+    "Invite someone by email": {
+      "say": "We type the email address of a new colleague, choose the role admin, and click Invite. Passflow sends the invitation by email, and only the account with this address can join.",
+      "marked": "[energetic, friendly] We type the email address of a new colleague, choose the role admin, and click INVITE. [clear, calm] Passflow sends the invitation by email, and only the account with this address can join.",
+      "at": [
+        "choose",
+        "click"
+      ]
+    },
+    "Get a link for someone without an email": {
+      "say": "And if we don't have the email address? We leave the field empty, click Invite, and get a link that we can send ourselves. The first person who signs in with this link joins the tenant, so we send it only to our colleague.",
+      "marked": "[curious, engaged] And if we don't have the email address? We leave the field empty, click Invite, and get a LINK that we can send ourselves. [serious, calm] The first person who signs in with this link joins the tenant, so we send it only to our colleague.",
+      "at": "click"
+    },
+    "Open the role change of a member": {
+      "say": "Now Sam needs another role, so we click Change role. The new role replaces the roles that Sam has now.",
+      "marked": "[engaged, friendly] Now Sam needs another role, so we click CHANGE ROLE. [clear, calm] The new role replaces the roles that Sam has now.",
+      "at": "click"
+    },
+    "Give the new role": {
+      "say": "So we choose admin, and then we click Change role. Sam will have to sign in again.",
+      "marked": "[confident, energetic] So we choose admin, and then we click Change role. Sam will have to sign in AGAIN.",
+      "at": [
+        "choose",
+        "click"
+      ]
+    },
+    "Ask to remove a member": {
+      "say": "Grace is leaving the team, so next to this name we click Remove. Passflow asks us first, because Grace loses access at once.",
+      "marked": "[friendly] Grace is leaving the team, so next to this name we click REMOVE. [thoughtful, calm] Passflow asks us first, because Grace loses access at once.",
+      "at": "click"
+    },
+    "Confirm the removal": {
+      "say": "Now we click Remove, and Grace isn't in the list anymore. We can invite Grace again later.",
+      "marked": "[confident] Now we click REMOVE, and Grace isn't in the list anymore. We can invite Grace again later.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "And you don't have to build this page, because it's a ready React component.",
+    "marked": "[warm, enthusiastic] And you don't have to build this page, because it's a READY React component!"
+  }
+}

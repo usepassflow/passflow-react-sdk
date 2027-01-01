@@ -78,9 +78,9 @@ export async function serveOtherApp(page: Page, address: string, demoPath = new 
   return visits;
 }
 
-/** The browser is at the other app's `address`, on the page of `serveOtherApp` with this title: the signed-in page, or another. */
-export async function expectAtOtherApp(page: Page, address: string, title: string | RegExp = SIGNED_IN): Promise<void> {
-  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+/** The browser is at the other app's `address`, on the signed-in page of `serveOtherApp`. */
+export async function expectAtOtherApp(page: Page, address: string): Promise<void> {
+  await expect(page.getByRole('heading', { name: SIGNED_IN, level: 1 })).toBeVisible();
   await expect(page).toHaveURL(address);
 }
 

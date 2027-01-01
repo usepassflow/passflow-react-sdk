@@ -10,11 +10,13 @@ let http: Awaited<ReturnType<typeof runtime>>;
 
 usecase({
   id: 'enrol-direct',
-  title: 'Set up the authenticator app during sign-in',
+  title: 'Set up an authenticator app during sign-in',
   surface: 'sdk',
   family: 'enrolment',
   description:
     'The app requires a second factor and the user has none. The sign-in shows a QR code, checks the first code, shows the recovery codes and then signs the user in.',
+  summary: 'The app needs a second factor, so the sign-in shows a QR code, checks the first code and shows the recovery codes.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-totp#step-2-add-the-authenticator-app-setup',
   config: {
     app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } },

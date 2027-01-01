@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Our app has its own sign-in page, and there we sign in with Google.",
+    "marked": "[warm, engaged] Our app has its OWN sign-in page, and there we sign in with Google!"
+  },
+  "steps": {
+    "Open the app signed out": {
+      "say": "We're signed out, so we see the sign-in form.",
+      "marked": "[friendly] We're signed out, so we see the sign-in form."
+    },
+    "Continue with Google": {
+      "say": "Now we click Google, and Passflow redirects us there right away, because we set federatedSignInMode to redirect. The account picker in Chrome works only on pages that you added in the Google Cloud console. With the redirect, you don't have to add them.",
+      "marked": "[energetic] Now we click Google, and Passflow redirects us there RIGHT AWAY, because we set federatedSignInMode to redirect. [clear, calm] The account picker in Chrome works only on pages that you added in the Google Cloud console. [confident] With the redirect, you DON'T have to add them.",
+      "at": "click"
+    },
+    "Come back to the app signed in": {
+      "say": "On this simulated page we click Continue, and we come back to the same page of our app. This page is in the redirect URLs of our app, because Passflow returns users only to the addresses in this list. And now we see the email address of our user on the page.",
+      "marked": "[engaged] On this simulated page we click Continue, and we come back to the SAME page of our app. [calm, clear] This page is in the redirect URLs of our app, because Passflow returns users only to the addresses in this list. [curious, friendly] And now we see the email address of our user on the page.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So we started in our app, and we're signed in on the same page.",
+    "marked": "[enthusiastic] So we started in our app, and we're SIGNED IN on the same page!"
+  }
+}

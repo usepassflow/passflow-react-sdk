@@ -14,6 +14,8 @@ usecase({
   family: 'sign-in',
   description:
     'The user types an email, because a security key does not say who holds it, and chooses the security key button. The browser asks for the key (simulated here), and the user is signed in.',
+  summary: 'The user types an email first, so Passflow knows whose security key to ask for, then signs in with the key.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/security-keys#step-4-allow-sign-in-with-a-security-key',
   config: {
     app: {

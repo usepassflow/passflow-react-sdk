@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "This command-line app requires a second factor, so let's sign in with both.",
+    "marked": "[engaged, confident] This command-line app requires a SECOND factor, so let's sign in with both."
+  },
+  "steps": {
+    "Open the link from the terminal": {
+      "say": "We've opened the link, and the code matches our terminal.",
+      "marked": "[friendly] We've opened the link, and the code matches our terminal."
+    },
+    "Sign in with email and password": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. The password is correct, but Passflow also asks for a code from the authenticator app.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [curious, engaged] The password is correct, but Passflow ALSO asks for a code from the authenticator app.",
+      "at": "click"
+    },
+    "Type the authenticator code": {
+      "say": "We type the six digits, and after the last one we get the approval screen. If our user has lost the phone, they can choose Use recovery code and type one of the saved codes.",
+      "marked": "[energetic] We type the six digits, and after the LAST one we get the approval screen. [thoughtful, calm] If our user has lost the phone, they can choose Use recovery code and type one of the saved codes.",
+      "at": "type"
+    },
+    "Check the code and approve the device": {
+      "say": "We see the code from the terminal again, and it's the same one, so we click Approve this device. The app gets its tokens only after this approval.",
+      "marked": "[engaged, friendly] We see the code from the terminal again, and it's the same one, so we click APPROVE this device. The app gets its tokens only AFTER this approval.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Acme CLI is approved, and our user needed both factors for it.",
+    "marked": "[warm, enthusiastic] Acme CLI is approved, and our user needed BOTH factors for it!"
+  }
+}

@@ -11,11 +11,13 @@ let validations: unknown[] = [];
 
 usecase({
   id: 'signup-email-verification',
-  title: 'Prove the email with a code at sign-up',
+  title: 'Verify the email at sign-up',
   surface: 'sdk',
   family: 'sign-up',
   description:
     'The app requires a verified email. After the sign-up form the server emails a six-digit code, and the account is created only when the user types it.',
+  summary: 'After the sign-up form the user types the code Passflow emails, and only then is the account created.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/email-verification#what-the-user-sees',
   config: {
     app: {

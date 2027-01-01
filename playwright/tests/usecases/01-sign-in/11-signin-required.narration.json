@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Our user opens a link to a note, but they're not signed in.",
+    "marked": "[curious, friendly] Our user opens a link to a note, but they're NOT signed in."
+  },
+  "steps": {
+    "Open a page of the app signed out": {
+      "say": "PassflowProvider handles the sign-in for us, so we get the form.",
+      "marked": "[clear] PassflowProvider handles the sign-in for us, so we get the form."
+    },
+    "Sign in and get the page": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. Now our user gets the page they asked for, and we can see its address in the browser.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [enthusiastic] Now our user gets the page they ASKED for, and we can see its address in the browser.",
+      "at": "click"
+    },
+    "Sign out": {
+      "say": "Then we click the button with the email address, and this signs our user out. The session on the Passflow server ends too, so the form asks for the email address and the password again. And the page is hidden until the next sign-in.",
+      "marked": "[energetic] Then we click the button with the email address, and this signs our user OUT. [engaged] The session on the Passflow server ends too, so the form asks for the email address and the password again. [calm] And the page is hidden until the next sign-in.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So this page opens only for signed-in users, and we didn't write a route or a check for it.",
+    "marked": "[warm, confident] So this page opens only for SIGNED-IN users, and we didn't write a route or a check for it!"
+  }
+}

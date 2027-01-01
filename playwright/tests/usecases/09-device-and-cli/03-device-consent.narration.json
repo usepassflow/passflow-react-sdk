@@ -1,0 +1,29 @@
+{
+  "opening": {
+    "say": "With this command-line app, we sign in and approve it with one button.",
+    "marked": "[friendly, engaged] With this command-line app, we sign in and approve it with ONE button."
+  },
+  "steps": {
+    "Open the link from the terminal": {
+      "say": "We open its link from the terminal, for example on a phone.",
+      "marked": "[curious] We open its link from the terminal, for example on a phone."
+    },
+    "Check the code and type the email and password": {
+      "say": "First we compare this code with the one in the terminal, so we don't approve someone else's sign-in. It's the same, so we type the email address and the password of our user.",
+      "marked": "[serious, clear] First we compare this code with the one in the terminal, so we don't approve someone else's sign-in. [engaged, friendly] It's the SAME, so we type the email address and the password of our user.",
+      "at": [
+        "same",
+        "of"
+      ]
+    },
+    "Approve": {
+      "say": "Now we click Approve, and this signs our user in and approves the app. In the meantime, the app asks Passflow every few seconds if we've approved it. So it gets the tokens by itself, and we don't have to copy anything back to the terminal.",
+      "marked": "[energetic, confident] Now we click APPROVE, and this signs our user in and approves the app. [clear, calm] In the meantime, the app asks Passflow every few seconds if we've approved it. [engaged] So it gets the tokens by ITSELF, and we don't have to copy anything back to the terminal.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "We can close this page and go back to the terminal.",
+    "marked": "[warm] We can close this page and go BACK to the terminal!"
+  }
+}

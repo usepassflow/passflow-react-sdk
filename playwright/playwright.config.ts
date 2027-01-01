@@ -57,8 +57,10 @@ export default defineConfig({
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
   /* Tests share no state: every backend call is mocked per page and both web servers
-   * only serve static content. CI runs one worker per vCPU of its 4-vCPU runner. */
-  workers: process.env.CI ? 4 : undefined,
+   * only serve static content. Four is one worker per vCPU of the CI runner. Left out, Playwright takes half the
+   * processors of the host, also in a container that may use fewer: 20 workers on 8 processors missed their timeouts
+   * and came close to the container's limit of 2048 threads, where Chromium's tabs crash. */
+  workers: 4,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: 'html',
   /* The one place that says how pictures are compared: no pixel may differ. Playwright itself never counts pixels it

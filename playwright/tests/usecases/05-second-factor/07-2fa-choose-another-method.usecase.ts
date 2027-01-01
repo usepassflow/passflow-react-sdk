@@ -17,11 +17,13 @@ let verified: unknown[] = [];
 
 usecase({
   id: '2fa-choose-another-method',
-  title: 'Second factor: choose another method',
+  title: 'Choose another second factor',
   surface: 'sdk',
   family: 'second-factor',
   description:
     'The sign-in asks for the authenticator code first. The user opens the list of other ways, asks for a text message instead, and finishes with the texted code.',
+  summary: 'The user opens the list of other ways, asks for a text message, and finishes with the texted code.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#choose-another-second-factor',
   config: {
     app: {

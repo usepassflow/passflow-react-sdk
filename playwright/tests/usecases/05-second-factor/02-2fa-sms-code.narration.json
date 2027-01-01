@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "In this video the second factor is a code that Passflow sends in a text message.",
+    "marked": "[friendly, engaged] In this video the second factor is a code that Passflow sends in a TEXT MESSAGE."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "This is the sign-in page of our app.",
+      "marked": "[warm] This is the sign-in page of our app."
+    },
+    "Sign in with email and password": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. Now Passflow sends a code to the user's verified phone number. On the page we see the last digits of the number, so we know which phone to check.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [curious, engaged] Now Passflow sends a code to the user's VERIFIED phone number. [thoughtful, clear] On the page we see the last digits of the number, so we know which phone to check.",
+      "at": "click"
+    },
+    "Type the texted code and finish the sign-in": {
+      "say": "The user didn't have to set up anything, because the verified phone number is enough. A code can have from four to eight digits, and our app uses four. We type them, and the sign-in finishes on the last one.",
+      "marked": "[confident, energetic] The user DIDN'T have to set up anything, because the verified phone number is enough! [engaged] A code can have from four to eight digits, and our app uses FOUR. We type them, and the sign-in finishes on the last one.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "Now we're signed in, and for this we needed both the password and the phone.",
+    "marked": "[warm, enthusiastic] Now we're SIGNED IN, and for this we needed both the password and the phone!"
+  }
+}

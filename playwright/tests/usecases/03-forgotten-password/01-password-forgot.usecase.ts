@@ -12,6 +12,8 @@ usecase({
   family: 'password',
   description:
     'The user chooses Forgot Password? on the sign-in form and types an email. The next screen says a link was sent and offers to send it again. An app that does not list this flow opens the hosted page with the same steps.',
+  summary: 'The user chooses Forgot Password?, types an email, and can send the link again from the next screen.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/reset-password#what-the-user-sees',
   config: {
     app: {

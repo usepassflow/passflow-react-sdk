@@ -14,11 +14,13 @@ let server: HostedServer;
 
 usecase({
   id: 'hosted-session-prompt-login',
-  title: 'Hosted session: ask for a new sign-in (prompt=login)',
+  title: 'Ask a signed-in user to sign in again',
   surface: 'hosted',
   family: 'hosted',
   description:
     'The link has prompt=login, so the page shows the form to a person who is already signed in. The new sign-in, of the same person or another one, replaces the session.',
+  summary: 'The link asks for a fresh sign-in, so the hosted login shows the form even to a signed-in user.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/single-sign-on#step-4-ask-for-a-fresh-or-stronger-sign-in-when-you-need-one',
   config: {
     props: HOSTED_SESSION_PROPS,

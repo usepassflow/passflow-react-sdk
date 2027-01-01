@@ -8,11 +8,13 @@ let http: Awaited<ReturnType<typeof runtime>>;
 
 usecase({
   id: 'enrol-email-link',
-  title: 'Get a second-factor setup link by email during sign-in',
+  title: 'Get a setup link by email during sign-in',
   surface: 'sdk',
   family: 'enrolment',
   description:
     'The app requires a second factor, and the user has none but has a verified email. The sign-in emails a setup link and asks the user to sign in again after the setup.',
+  summary: 'The app needs a second factor, so the sign-in emails the user a link to set one up.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/reference/api/two-factor#post-auth2faenrollmentemail-link',
   config: {
     app: { two_factor_settings: { policy: 'required', enabled_methods: ['totp'] } },

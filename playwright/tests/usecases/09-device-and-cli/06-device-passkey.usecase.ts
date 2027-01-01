@@ -8,12 +8,14 @@ let prompts: unknown[] = [];
 
 usecase({
   id: 'device-passkey',
-  title: 'Device sign-in: approve with a passkey',
+  title: 'Approve a device with a passkey',
   surface: 'hosted',
   family: 'hosted',
   tags: ['@passkey'],
   description:
     "The user opens the device page and types the code from the terminal. The browser's passkey prompt opens at once, and the passkey signs the user in and approves the device with no other tap.",
+  summary: 'After the code the passkey prompt opens at once, and the passkey signs the user in and approves the device.',
+  docsSection: 'OAuth and OIDC',
   docs: 'https://docs.usepassflow.com/guides/oauth/cli-apps#sign-in-with-the-device-grant',
   config: {
     app: {

@@ -7,11 +7,14 @@ let server: HostedServer;
 
 usecase({
   id: 'hosted-session-refused-target',
-  title: 'Hosted session: a link to a foreign address is refused',
+  title: 'A sign-in link to a foreign address',
   surface: 'hosted',
   family: 'hosted',
   description:
     'A sign-in link names an address outside the hosted login in redirectto. The page shows no form and tells the person to start from the app.',
+  summary:
+    'The link names an address outside the hosted login, so the page shows no form and sends the person back to the app.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#a-sign-in-link-with-redirectto',
   config: {
     props: HOSTED_SESSION_PROPS,

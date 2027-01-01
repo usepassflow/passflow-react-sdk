@@ -1,0 +1,34 @@
+{
+  "opening": {
+    "say": "We can set the sign-in link in an email to open our own app.",
+    "marked": "[engaged] We can set the sign-in link in an email to open OUR OWN app."
+  },
+  "steps": {
+    "Open a page of the app signed out": {
+      "say": "Our user isn't signed in, so we see the form first.",
+      "marked": "[calm] Our user isn't signed in, so we see the form first."
+    },
+    "Ask for a sign-in link": {
+      "say": "We type the email address of our user, and then we click Sign In with email link. By default this link opens a page on the Passflow server. But our app has its own sign-in address, so the link opens there.",
+      "marked": "[energetic] We type the email address of our user, and then we click Sign In with EMAIL LINK. [clear, relaxed] By default this link opens a page on the Passflow server. [confident] But our app has its OWN sign-in address, so the link opens there.",
+      "at": "click"
+    },
+    "Open the link in another browser": {
+      "say": "We open the link in another browser. It's a page of our app, and we see the browser, the location and the time of the request.",
+      "marked": "[curious] We open the link in ANOTHER browser. [engaged] It's a page of our app, and we see the browser, the location and the time of the request."
+    },
+    "Approve in the other browser": {
+      "say": "The request is ours, so we click Sign in, and this approves the sign-in in the first browser. We don't need this tab anymore, so we can close it.",
+      "marked": "[confident] The request is ours, so we click SIGN IN, and this approves the sign-in in the first browser. [calm] We don't need this tab anymore, so we can close it.",
+      "at": "click"
+    },
+    "Return to the first browser, signed in": {
+      "say": "The first browser is signed in, and we see the page our user asked for at the beginning. The other browser isn't signed in, because it only approved the request.",
+      "marked": "[enthusiastic] The first browser is SIGNED IN, and we see the page our user asked for at the beginning! [thoughtful] The other browser isn't signed in, because it only approved the request."
+    }
+  },
+  "closing": {
+    "say": "So the sign-in form and the link from the email are both in our app.",
+    "marked": "[warm] So the sign-in form and the link from the email are both in OUR APP!"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "still": "the flow has one step, and it has no click and no typing",
+  "opening": {
+    "say": "What does our user see when they open the sign-in page a second time?",
+    "marked": "[curious] What does our user see when they open the sign-in page a SECOND time?"
+  },
+  "steps": {
+    "Open the sign-in page with a live session": {
+      "say": "There's no form, because our user has already signed in on the hosted login in this browser. When the page opens, it first asks Passflow about the session. The browser sends the session cookie with this request, and the page doesn't need a token for it. The session is still live, so the page says You're signed in, and we can close it. If you want to show the form anyway, add prompt equals login to the address.",
+      "marked": "[engaged, energetic] There's NO form, because our user has already signed in on the hosted login in this browser! [calm, clear] When the page opens, it first asks Passflow about the session. The browser sends the session cookie with this request, and the page doesn't need a token for it. [friendly] The session is still live, so the page says You're SIGNED IN, and we can close it. [engaged] If you want to show the form anyway, add prompt equals login to the address."
+    }
+  },
+  "closing": {
+    "say": "So while the session is live, our user doesn't have to type the password again.",
+    "marked": "[warm, confident] So while the session is live, our user DOESN'T have to type the password again!"
+  }
+}

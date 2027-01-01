@@ -17,11 +17,13 @@ let requests: LinkRequest[] = [];
 
 usecase({
   id: 'enrol-setup-link',
-  title: 'Set up the authenticator app from an emailed link',
+  title: 'Set up the authenticator app from the emailed link',
   surface: 'sdk',
   family: 'enrolment',
   description:
     'The user opens the setup link from the email. The link allows only the setup: the page shows the QR code, checks the first code and shows the recovery codes. Continue leads to the sign-in form, signed out.',
+  summary: 'The link opens the setup only: the QR code, the first code and the recovery codes, then the sign-in form.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/reference/sdks/react#usetwofactorsetupmagiclink',
   config: {
     app,

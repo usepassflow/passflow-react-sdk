@@ -8,11 +8,13 @@ let registrations: unknown[] = [];
 
 usecase({
   id: 'signup-password',
-  title: 'Sign up with email and password',
+  title: 'Sign up with an email and a password',
   surface: 'sdk',
   family: 'sign-up',
   description:
     'A new user types an email and a password on the embedded sign-up form. The form lists the password rules. The account is created and the user is signed in.',
+  summary: 'A new user types an email and a password that meets the listed rules, and the account is created.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/sign-up#how-it-works',
   config: {
     app: {

@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "This app is for one company, and its people sign in with Microsoft.",
+    "marked": "[engaged] This app is for ONE company, and its people sign in with Microsoft."
+  },
+  "steps": {
+    "Open the sign-in page": {
+      "say": "Here's the hosted login, with the Microsoft button.",
+      "marked": "[friendly] Here's the hosted login, with the Microsoft button."
+    },
+    "Continue with Microsoft": {
+      "say": "First we click Microsoft, and Passflow redirects us to the Microsoft sign-in. Without a limit, any Microsoft account can sign in, also a personal one. So in the settings of our app we added the Entra directory of our company.",
+      "marked": "[energetic] First we click Microsoft, and Passflow REDIRECTS us to the Microsoft sign-in. [serious, clear] Without a limit, any Microsoft account can sign in, also a personal one. [confident] So in the settings of our app we added the Entra DIRECTORY of our company.",
+      "at": "click"
+    },
+    "Come back signed in": {
+      "say": "This Microsoft page is simulated, so we click Continue. Passflow checks the directory of the account before it looks for the user. It isn't in this video, but if the account is from another directory, Passflow refuses it and doesn't create a user.",
+      "marked": "[friendly, engaged] This Microsoft page is simulated, so we click Continue. Passflow checks the directory of the account BEFORE it looks for the user. [calm, clear] It isn't in this video, but if the account is from another directory, Passflow refuses it and doesn't create a user.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So our user is signed in, with an account from Microsoft.",
+    "marked": "[enthusiastic, warm] So our user is SIGNED IN, with an account from Microsoft!"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Our app has its own sign-up form, but Passflow hosts the sign-in.",
+    "marked": "[friendly, engaged] Our app has its OWN sign-up form, but Passflow hosts the sign-in."
+  },
+  "steps": {
+    "Open a page of the app signed out": {
+      "say": "Our user opened the notes page of the app signed out.",
+      "marked": "[curious] Our user opened the notes page of the app signed out."
+    },
+    "Choose Sign Up": {
+      "say": "They don't have an account yet, so we click Sign Up. Now we're back in our app, and this form is a page of the app. In the settings of the app we saved the address of this page, and the sign-in stays on the hosted login.",
+      "marked": "[engaged] They don't have an account yet, so we click SIGN UP. [confident] Now we're back in our app, and this form is a page of the app! [calm, clear] In the settings of the app we saved the address of this page, and the sign-in stays on the hosted login.",
+      "at": "click"
+    },
+    "Create the account and get the page": {
+      "say": "We enter the email address and a new password for our user, and then we click Sign Up. The sign-up finishes the same sign-in request, so our user doesn't have to sign in after it. And the app opens the notes page that they asked for.",
+      "marked": "[clear, relaxed] We enter the email address and a new password for our user, and then we click Sign Up. [energetic] The sign-up finishes the SAME sign-in request, so our user doesn't have to sign in after it. [enthusiastic] And the app opens the NOTES page that they asked for!",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So our user has a new account, and they're signed in to our app.",
+    "marked": "[warm] So our user has a NEW account, and they're signed in to our app!"
+  }
+}

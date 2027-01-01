@@ -1,0 +1,29 @@
+{
+  "opening": {
+    "say": "Let's open the hosted login without an app ID, and see which app we get.",
+    "marked": "[curious, engaged] Let's open the hosted login WITHOUT an app ID, and see which app we get."
+  },
+  "steps": {
+    "Open the sign-in page with no app id": {
+      "say": "The page asks Passflow for the default login app.",
+      "marked": "[friendly] The page asks Passflow for the DEFAULT login app."
+    },
+    "Type the email and password": {
+      "say": "Under the title we see Acme Portal, the name of this app. First we type the email address of our user, and then, in the field below, we type the password.",
+      "marked": "[engaged] Under the title we see Acme Portal, the name of this app. [clear, relaxed] First we type the email address of our user, and then, in the field below, we type the password.",
+      "at": [
+        "type",
+        "type"
+      ]
+    },
+    "Sign in to the default app": {
+      "say": "Now we click Sign In, and we're signed in to the default app. In self-hosted Passflow, you choose the default app in the server settings. When the address has an app ID, the page uses that app.",
+      "marked": "[energetic] Now we click SIGN IN, and we're signed in to the default app! [calm, clear] In self-hosted Passflow, you choose the default app in the server settings. [friendly] When the address has an app ID, the page uses THAT app.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So this sign-in works without an app ID in the address, because Passflow has a default login app.",
+    "marked": "[warm, confident] So this sign-in works WITHOUT an app ID in the address, because Passflow has a default login app!"
+  }
+}

@@ -11,11 +11,13 @@ let hostedPages: URL[] = [];
 
 usecase({
   id: 'signin-in-app-signup-hosted',
-  title: 'Sign up on the hosted page of an app with its own sign-in',
+  title: 'Sign-in in the app, sign-up on the hosted login',
   surface: 'sdk',
   family: 'sign-in',
   description:
     'The server has every flow in the app but the sign-up, which has no path and so is on the hosted page. A signed-out user gets the sign-in in the app, chooses Sign Up, creates the account on the hosted page and comes back signed in.',
+  summary: 'The app shows its own sign-in form, and Sign Up takes the user to the hosted login to create the account.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works',
   config: {
     app: {

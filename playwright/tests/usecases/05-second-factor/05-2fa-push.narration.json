@@ -1,0 +1,29 @@
+{
+  "opening": {
+    "say": "In this video we sign in, and our user approves it in another browser.",
+    "marked": "[engaged, friendly] In this video we sign in, and our user approves it in ANOTHER BROWSER."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "Our user has turned on approvals in that browser.",
+      "marked": "[curious] Our user has turned on approvals in that browser."
+    },
+    "Sign in with email and password": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. Passflow sends a notification to the other browser, and on this page we get a six-digit number.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [energetic, engaged] Passflow sends a notification to the other browser, and on this page we get a SIX-DIGIT number!",
+      "at": "click"
+    },
+    "Wait for the approval": {
+      "say": "In the other browser, which isn't in this video, the user opens the notification and types this number. The notification itself doesn't show the number, so it's hard to approve someone else's sign-in by mistake. We have less than two minutes for this.",
+      "marked": "[friendly, confident] In the other browser, which isn't in this video, the user opens the notification and types THIS number. [thoughtful, calm] The notification itself doesn't show the number, so it's hard to approve someone else's sign-in by mistake. [engaged] We have less than TWO minutes for this."
+    },
+    "Finish the sign-in after the other browser approves": {
+      "say": "The user has approved the sign-in, so this page finishes it by itself.",
+      "marked": "[enthusiastic] The user has APPROVED the sign-in, so this page finishes it by itself!"
+    }
+  },
+  "closing": {
+    "say": "So we're signed in, and the other browser was our second factor.",
+    "marked": "[warm, confident] So we're SIGNED IN, and the other browser was our second factor!"
+  }
+}

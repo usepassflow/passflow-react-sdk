@@ -21,11 +21,13 @@ let expectNoForm: () => Promise<void>;
 
 usecase({
   id: 'hosted-session-already-signed-in',
-  title: 'Hosted session: already signed in on arrival',
+  title: 'Open the hosted login when already signed in',
   surface: 'hosted',
   family: 'hosted',
   description:
     'A person who signed in on the hosted login earlier opens the sign-in page again. The page asks the server about the session cookie and says "You\'re signed in" without showing the form.',
+  summary: 'The page finds the session and says "You\'re signed in" without showing the form.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#a-visitor-who-is-already-signed-in',
   config: {
     props: HOSTED_SESSION_PROPS,

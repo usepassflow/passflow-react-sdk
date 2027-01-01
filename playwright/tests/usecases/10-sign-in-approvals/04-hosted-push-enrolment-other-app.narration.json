@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Two people use this browser, and now the second one turns on approvals too.",
+    "marked": "[friendly, engaged] TWO people use this browser, and now the second one turns on approvals too."
+  },
+  "steps": {
+    "Prerequisite: sign in up to the second factor": {
+      "say": "The first one did it through another app.",
+      "marked": "[curious] The first one did it through ANOTHER app."
+    },
+    "Type the authenticator code and read the warning on the card": {
+      "say": "We type the six digits from the authenticator app, and on the page we see a warning. If we turn approvals on here, they stop for anyone else who uses this browser. The browser has one push subscription for the hosted login, and it's made with the key of one app. So approvals through another app need a new one.",
+      "marked": "[energetic, friendly] We type the six digits from the authenticator app, and on the page we see a WARNING. [serious, calm] If we turn approvals on here, they stop for anyone else who uses this browser. [engaged] The browser has ONE push subscription for the hosted login, and it's made with the key of one app. So approvals through another app need a new one.",
+      "at": "type"
+    },
+    "Turn on sign-in approvals anyway": {
+      "say": "Our user wants approvals here anyway, so we click Turn on. Now the first person doesn't get sign-in requests in this browser anymore. If both people used the same app, both would keep their approvals.",
+      "marked": "[confident, energetic] Our user wants approvals here ANYWAY, so we click Turn on. [clear, calm] Now the first person doesn't get sign-in requests in this browser anymore. If both people used the same app, both would keep their approvals.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Approvals are on for the second person, and the page warned them first.",
+    "marked": "[warm, friendly] Approvals are ON for the second person, and the page warned them first."
+  }
+}

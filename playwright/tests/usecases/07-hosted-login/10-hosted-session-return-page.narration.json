@@ -1,0 +1,21 @@
+{
+  "opening": {
+    "say": "Our user wants to approve sign-ins from this browser, so let's sign in.",
+    "marked": "[friendly, engaged] Our user wants to APPROVE sign-ins from this browser, so let's sign in."
+  },
+  "steps": {
+    "Open the approvals page signed out and get the form": {
+      "say": "They opened the approvals page signed out, and got the form.",
+      "marked": "[curious] They opened the approvals page SIGNED OUT, and got the form."
+    },
+    "Sign in and land on the approvals page": {
+      "say": "We type the email address and the password of our user, and then we click Sign In. Passflow opens the page that our user asked for, Sign-in approvals. The address of this page was in the link to the form, so Passflow could open it after the sign-in. It works only for hosted pages, and a link to another site is refused. Here our user can click Turn on, and then approve sign-ins in this browser.",
+      "marked": "[energetic] We type the email address and the password of our user, and then we click SIGN IN. [enthusiastic] Passflow opens the page that our user asked for, Sign-in approvals! [calm, clear] The address of this page was in the link to the form, so Passflow could open it after the sign-in. [serious, clear] It works only for hosted pages, and a link to another site is refused. [engaged] Here our user can click Turn on, and then approve sign-ins in THIS browser.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "After one sign-in, our user is on the approvals page.",
+    "marked": "[warm] After one sign-in, our user is on the APPROVALS page!"
+  }
+}

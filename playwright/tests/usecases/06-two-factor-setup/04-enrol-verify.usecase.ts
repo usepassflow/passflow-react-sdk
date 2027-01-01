@@ -10,11 +10,13 @@ let http: Awaited<ReturnType<typeof runtime>>;
 
 usecase({
   id: 'enrol-verify',
-  title: 'Two-factor sign-in when the user already has an authenticator',
+  title: 'Sign in when the authenticator app is already set up',
   surface: 'sdk',
   family: 'enrolment',
   description:
     'After the password the server says the user already has a second factor. The form asks for the authenticator code at once and offers no setup.',
+  summary: 'After the password the form asks for the authenticator code at once and offers no setup.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/two-factor-totp#step-3-sign-in-with-the-code',
   config: {
     app: { two_factor_settings: { policy: 'optional', enabled_methods: ['totp'] } },

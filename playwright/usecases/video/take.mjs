@@ -5,7 +5,7 @@ import { compareWords, gainOf, readLoudness, VOICE } from './narration.ts';
 export const RATE = 48_000;
 /** The rate the pitch is read at. */
 const LOW_RATE = 8_000;
-/** Every video keeps this middle pitch, so all of them sound alike. */
+/** The middle pitch every video aims at, so that they sound alike. A take outside it is still good: see `bestTake`. */
 const PITCH = { min: 145, max: 160 };
 /** How many dB too quiet a take may stay in the video. */
 const QUIETEST = 1;
@@ -143,6 +143,13 @@ export function pitchOf(low, words, times) {
   return { hertz: Math.round(100 * 2 ** (median(voiced) / 12)), change };
 }
 
+/** How many Hz a pitch is outside the range, 0 inside it. */
+const outside = ({ hertz }) => Math.max(PITCH.min - hertz, hertz - PITCH.max, 0);
+
+/** The take to keep of those that passed: the liveliest inside the pitch range, or else the closest to it. */
+export const bestTake = (takes) =>
+  [...takes].sort((a, b) => outside(a.pitch) - outside(b.pitch) || b.pitch.change - a.pitch.change)[0];
+
 /** Checks one take: its words, then its pauses, pitch and loudness. `words` are those of the script, `heard` those of the recognition. */
 export function judgeTake({ samples, low, lufs, peak }, words, heard) {
   const { differences, times } = compareWords(words, heard);
@@ -151,9 +158,7 @@ export function judgeTake({ samples, low, lufs, peak }, words, heard) {
   const padded = padPauses(samples, words, times);
   const pitch = pitchOf(low, words, times);
   const problems = [...padded.problems];
-  if (pitch.hertz < PITCH.min || pitch.hertz > PITCH.max) {
-    problems.push(`the middle pitch is ${pitch.hertz} Hz, not ${PITCH.min} to ${PITCH.max} Hz`);
-  }
+  if (pitch.hertz === 0) problems.push('its pitch is not readable');
   const { short } = gainOf({ lufs, peak });
   if (short > QUIETEST) problems.push(`one high peak keeps it ${short.toFixed(1)} dB too quiet`);
   return { problems, pitch, samples: padded.samples, times: padded.times };

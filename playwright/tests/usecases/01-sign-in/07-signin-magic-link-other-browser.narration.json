@@ -1,0 +1,34 @@
+{
+  "opening": {
+    "say": "Let's start a sign-in here, and approve it in another browser.",
+    "marked": "[engaged] Let's start a sign-in here, and approve it in ANOTHER browser."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "Our user can read email on the phone, for example.",
+      "marked": "[friendly] Our user can read email on the phone, for example."
+    },
+    "Ask for a sign-in link": {
+      "say": "We enter the email address, and then we click Sign In with email link. Now this browser waits for the approval, and we can open the link on any device we have.",
+      "marked": "[energetic] We enter the email address, and then we click Sign In with EMAIL LINK. [clear, relaxed] Now this browser waits for the approval, and we can open the link on any device we have.",
+      "at": "click"
+    },
+    "Open the link in another browser": {
+      "say": "This is the other browser, with the page from the link. We can see which browser asked for the sign-in, where and when, so our user can check that it's really their own request.",
+      "marked": "[curious] This is the OTHER browser, with the page from the link. [thoughtful, clear] We can see which browser asked for the sign-in, where and when, so our user can check that it's really their own request."
+    },
+    "Approve in the other browser": {
+      "say": "It's our request, so we click Sign in. The sign-in is approved, and the page tells us to return to the first tab.",
+      "marked": "[confident] It's our request, so we click SIGN IN. [engaged] The sign-in is approved, and the page tells us to return to the first tab.",
+      "at": "click"
+    },
+    "Return to the first browser, signed in": {
+      "say": "And the first browser is signed in. Passflow signs in only the browser that asked for the link, and the other browser only approves it.",
+      "marked": "[enthusiastic] And the first browser is SIGNED IN! [friendly] Passflow signs in only the browser that asked for the link, and the other browser only approves it."
+    }
+  },
+  "closing": {
+    "say": "So we can start on a laptop and approve on a phone.",
+    "marked": "[warm] So we can start on a laptop and approve on a PHONE!"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Our app can send a setup link for the second factor by email, so let's ask for one.",
+    "marked": "[friendly, engaged] Our app can send a setup link for the second factor by EMAIL, so let's ask for one."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "This user has a verified email address.",
+      "marked": "[friendly] This user has a verified email address."
+    },
+    "Sign in with email and password": {
+      "say": "We type the email address and the password of our user, and then we click Sign In. Our app requires a second factor, and this user doesn't have one. So Passflow offers to send a setup link by email. A person who only knows the password can't set up their own authenticator app, because the link goes to the user's mailbox.",
+      "marked": "[energetic, friendly] We type the email address and the password of our user, and then we click Sign In. [curious, engaged] Our app REQUIRES a second factor, and this user doesn't have one. So Passflow offers to send a setup link by email. [thoughtful, calm] A person who only knows the password can't set up their own authenticator app, because the link goes to the user's mailbox.",
+      "at": "click"
+    },
+    "Ask for the setup link": {
+      "say": "So let's click Email me a setup link. The page asks the user to check their email. The link is only for the setup, so after it the user signs in again.",
+      "marked": "[confident, energetic] So let's click EMAIL me a setup link. [engaged] The page asks the user to check their email. [clear, calm] The link is only for the setup, so after it the user signs in again.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "We're not signed in yet, and the next step is in the user's mailbox.",
+    "marked": "[warm, friendly] We're not signed in YET, and the next step is in the user's mailbox."
+  }
+}

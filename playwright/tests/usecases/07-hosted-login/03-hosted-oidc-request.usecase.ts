@@ -11,11 +11,13 @@ let codes: unknown[] = [];
 
 usecase({
   id: 'hosted-oidc-request',
-  title: 'Hosted login finishes an OIDC sign-in request',
+  title: 'Finish an OpenID Connect sign-in on the hosted login',
   surface: 'hosted',
   family: 'hosted',
   description:
     'An app starts an OpenID Connect sign-in and the server opens the hosted login for it. The user signs in with a password and an authenticator code, and the browser goes back to the app with a one-time code, its state and the server that issued them.',
+  summary: 'The user signs in with a password and an authenticator code, and the browser goes back to the app with a code.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/reference/api/two-factor#a-sign-in-that-finishes-an-oidc-request',
   config: {
     app: {

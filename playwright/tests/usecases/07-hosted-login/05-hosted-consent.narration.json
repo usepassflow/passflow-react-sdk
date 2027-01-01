@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Let's decide what an OAuth client, a third-party app, gets from our user's account.",
+    "marked": "[engaged, curious] Let's decide what an OAuth client, a THIRD-PARTY app, gets from our user's account."
+  },
+  "steps": {
+    "See what the client asks for": {
+      "say": "This client is Ledger Sync, and our user has signed in.",
+      "marked": "[friendly] This client is Ledger Sync, and our user has signed in."
+    },
+    "Turn off the name and picture": {
+      "say": "Under each permission we see the claims that the client asks for, like the email address or the birthdate. We don't want to share the name and the picture, so we click this switch and turn it off. The claims under it are gone too.",
+      "marked": "[clear, calm] Under each permission we see the claims that the client asks for, like the email address or the birthdate. [engaged] We don't want to share the name and the picture, so we click this switch and turn it OFF. [curious] The claims under it are gone too!",
+      "at": "click"
+    },
+    "Allow and return to the client": {
+      "say": "Now we click Allow, and Passflow redirects the browser back to Ledger Sync. The permission we turned off isn't in the tokens, and the next request for it shows this page again. If we choose Deny, the client gets an error and no authorization code.",
+      "marked": "[energetic] Now we click ALLOW, and Passflow redirects the browser back to Ledger Sync! [serious, calm] The permission we turned off isn't in the tokens, and the next request for it shows this page again. [friendly] If we choose Deny, the client gets an error and no authorization code.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So our user shared the email address with Ledger Sync, but not the name and the picture.",
+    "marked": "[warm] So our user shared the email address with Ledger Sync, but NOT the name and the picture."
+  }
+}

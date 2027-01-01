@@ -11,11 +11,13 @@ let starts: FederatedStart[] = [];
 
 usecase({
   id: 'federated-google-native-then-redirect',
-  title: 'Sign in with Google: the account picker first, then the redirect',
+  title: 'Google: the account picker first, then the redirect',
   surface: 'sdk',
   family: 'federated',
   description:
     'With `federatedSignInMode` `native-then-redirect`, a click on Google opens the account picker of the browser. If the user closes it, the next click goes to Google instead. The picker is part of the browser, so no screenshot shows it.',
+  summary: "The user closes the account picker, and the next click on Google goes to Google's own page.",
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login/google#when-the-picker-fails',
   config: {
     app: { auth_strategies: [{ type: 'fim', strategy: { fim_type: 'google' } }], pkce_enabled: false },

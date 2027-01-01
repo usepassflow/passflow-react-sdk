@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "A company can put one link on its intranet, and its people sign in from there.",
+    "marked": "[friendly, engaged] A company can put ONE link on its intranet, and its people sign in from there."
+  },
+  "steps": {
+    "Open the company's page": {
+      "say": "This is the page of Acme, with one button.",
+      "marked": "[curious] This is the page of Acme, with ONE button."
+    },
+    "Continue to the identity provider": {
+      "say": "Now we click Continue with Okta, and Passflow redirects us to the identity provider of Acme. The normal sign-in form never shows the connection of one company, so Acme needs an address of its own. You copy it from the page of the connection in the admin panel.",
+      "marked": "[energetic] Now we click Continue with Okta, and Passflow redirects us to the identity provider of ACME. [clear, calm] The normal sign-in form never shows the connection of one company, so Acme needs an address of its own. [friendly] You copy it from the page of the connection in the admin panel.",
+      "at": "click"
+    },
+    "Come back and get the app": {
+      "say": "Okta is simulated here, so we click Continue, and Passflow opens our app. For this you save a Login start address in the settings of the app. If you leave it empty, people stay on Passflow's page, and it only says that they're signed in.",
+      "marked": "[engaged] Okta is simulated here, so we click Continue, and Passflow opens OUR APP. [confident] For this you save a Login start address in the settings of the app. [thoughtful, clear] If you leave it empty, people stay on Passflow's page, and it only says that they're signed in.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So Acme shares one link, and its people get to our app with their work accounts.",
+    "marked": "[warm, enthusiastic] So Acme shares ONE link, and its people get to our app with their work accounts!"
+  }
+}

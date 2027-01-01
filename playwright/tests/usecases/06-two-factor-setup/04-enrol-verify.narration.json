@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "What does a user see if they already have an authenticator app? Let's sign in.",
+    "marked": "[curious, engaged] What does a user see if they ALREADY have an authenticator app? Let's sign in."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "We start on the sign-in page.",
+      "marked": "[friendly] We start on the sign-in page."
+    },
+    "Sign in with email and password": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. The user already has an authenticator app, so Passflow asks for the code right away and doesn't offer the setup. A user without a second factor would be signed in now, because in this app it's optional.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [engaged, confident] The user already has an authenticator app, so Passflow asks for the code RIGHT AWAY and doesn't offer the setup. [curious] A user without a second factor would be signed in now, because in this app it's OPTIONAL.",
+      "at": "click"
+    },
+    "Type the authenticator code": {
+      "say": "We take the code from the authenticator app and type the six digits. Passflow accepts each code once, so a code that was already used doesn't work again.",
+      "marked": "[energetic, friendly] We take the code from the authenticator app and type the SIX digits. [thoughtful, calm] Passflow accepts each code once, so a code that was already used doesn't work again.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "Our user is signed in, with the second factor that they set up before.",
+    "marked": "[warm, enthusiastic] Our user is SIGNED IN, with the second factor that they set up before!"
+  }
+}

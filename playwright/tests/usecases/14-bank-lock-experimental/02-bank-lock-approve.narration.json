@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Someone wants to delete a tenant, and we're one of the approvers.",
+    "marked": "[curious, engaged] Someone wants to DELETE a tenant, and we're one of the approvers."
+  },
+  "steps": {
+    "Open the held change, already signed in": {
+      "say": "The bank lock holds this change until two approvers sign it.",
+      "marked": "[clear, calm] The bank lock holds this change until two approvers sign it."
+    },
+    "Choose to sign and check the hash": {
+      "say": "We read what will change and who asked for it, and then we click Sign with security key. Before we sign, the page asks us to check the hash of this change. With the bank lock, one stolen admin account can't delete the tenant alone.",
+      "marked": "[engaged, friendly] We read what will change and who asked for it, and then we click SIGN WITH SECURITY KEY. Before we sign, the page asks us to check the hash of this change. [serious, calm] With the bank lock, one stolen admin account can't delete the tenant alone.",
+      "at": "click"
+    },
+    "Sign with the security key": {
+      "say": "Now we click Use security key, and the user touches the key. The page says Signed, and it waits for the second signature. This one has to come from another approver with another key, and within five minutes. After that Passflow waits one more hour before it deletes the tenant.",
+      "marked": "[energetic, confident] Now we click USE SECURITY KEY, and the user touches the key. The page says Signed, and it waits for the SECOND signature. [clear, calm] This one has to come from another approver with another key, and within five minutes. [curious] After that Passflow waits one more hour before it deletes the tenant.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "We gave the first of the two signatures, and the tenant isn't deleted yet.",
+    "marked": "[warm, confident] We gave the FIRST of the two signatures, and the tenant isn't deleted yet."
+  }
+}

@@ -11,6 +11,8 @@ usecase({
   family: 'sign-up',
   description:
     'The app accepts no new registrations. The sign-in form has no Sign Up link, and the sign-up page says so and leads back to sign-in. The server also refuses any sign-up sent to it, which is not shown.',
+  summary: 'The sign-in form has no Sign Up link, and the sign-up page says the app takes no new accounts.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/sign-up#step-1-turn-on-allow-registration',
   config: {
     app: {

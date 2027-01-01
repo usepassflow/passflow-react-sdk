@@ -1,0 +1,25 @@
+{
+  "opening": {
+    "say": "Let's sign in to an app that checks the browser first.",
+    "marked": "[friendly, engaged] Let's sign in to an app that CHECKS THE BROWSER first."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "We made this app human-only, so it has an anti-bot check.",
+      "marked": "[warm] We made this app human-only, so it has an anti-bot check."
+    },
+    "Sign in while the browser is checked": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. The page says Checking your browser, and the browser solves a small puzzle. Our user doesn't do anything. Attackers test a lot of stolen passwords, so they need each request to be cheap. The puzzle costs processor time, and it gets harder for an address that sends many attempts.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [curious, engaged] The page says Checking your browser, and the browser solves a small PUZZLE. Our user doesn't do anything. [energetic] Attackers test a lot of stolen passwords, so they need each request to be CHEAP. The puzzle costs processor time, and it gets harder for an address that sends many attempts.",
+      "at": "click"
+    },
+    "Pass the check and get signed in": {
+      "say": "The puzzle is solved, and we're signed in. The check doesn't prove that a person is there, so use a second factor or passkeys too.",
+      "marked": "[enthusiastic] The puzzle is SOLVED, and we're signed in! [thoughtful, clear] The check doesn't prove that a person is there, so use a second factor or passkeys too."
+    }
+  },
+  "closing": {
+    "say": "We passed the check without an extra step for our user.",
+    "marked": "[warm, confident] We passed the check WITHOUT an extra step for our user!"
+  }
+}

@@ -1,11 +1,10 @@
-import { grace, tenantFixture, userFixture } from '../../../../src/test/tenant-members-fixtures';
 import { expect } from '../../../fixture';
-import { expectAtOtherApp, OPENID_SCOPE, scopeClaims, serveApp, serveOtherApp } from '../../../usecases/mocks';
+import { OPENID_SCOPE, scopeClaims, serveApp, standInPage } from '../../../usecases/mocks';
 import { usecase } from '../../../usecases/runner';
-import { me, rootGroupId, tenantServer } from '../../tenant-members.helpers';
-import { callback } from '../../two-factor-parent.helpers';
 
 const consentId = 'consent-row';
+/** An address of the client, which is not the app of the other flows. */
+const callback = 'https://ledger-sync.example.com/callback';
 const returned = `${callback}?code=rp-code&state=rp-state&iss=${encodeURIComponent('https://auth.example.com')}`;
 /** What `profile` releases when the app has no claim list of its own (the server's src/claims/catalogue.go). */
 const profileClaims = [
@@ -24,29 +23,27 @@ const profileClaims = [
   'zoneinfo',
   'updated_at',
 ];
-/** The members page of the client. It knows the email address of the user, and not the name. */
-const tenant = tenantFixture({
-  users_in_groups: { [rootGroupId]: [userFixture(me, ['owner'], { email: 'mailbox@example.com' }), grace] },
-});
 let decisions: { csrf?: string; body: unknown }[] = [];
 
 usecase({
   id: 'hosted-consent',
-  title: "Consent to a client's access",
+  title: 'A client asks for access',
   surface: 'hosted',
   family: 'hosted',
   description:
     'After the sign-in, a client asks for access to the account. The page lists the claims each permission gives the client. The user turns off what they do not want to share and chooses Allow, and the browser returns to the client.',
+  summary:
+    "After the sign-in, the consent screen shows what the client asks for, the user turns off what they don't want to share, and chooses Allow.",
+  docsSection: 'OAuth and OIDC',
   docs: 'https://docs.usepassflow.com/guides/oauth/consent#what-the-user-sees',
   config: {
     app: { oidc_settings: { first_party: false }, redirect_urls: [callback] },
     url: `<server>/oidc/authorize?client_id=<app-id>&redirect_uri=${callback}&response_type=code&scope=openid%20email%20profile&state=<state>&code_challenge=<generated-challenge>&code_challenge_method=S256`,
     account: 'is signed in and has not allowed this client these scopes before',
   },
-  mocksFrom: ['consent-claims-flow.spec.ts', 'two-factor-parent.helpers.ts', 'tenant-members.helpers.ts'],
+  mocksFrom: ['consent-claims-flow.spec.ts'],
   mocks: async (page, config) => {
     decisions = [];
-    await tenantServer(page, { tenants: [tenant], invitations: [] });
     await page.route(
       (url) => url.pathname === `/oidc/requests/${consentId}`,
       (route) =>
@@ -85,7 +82,12 @@ usecase({
         return route.fulfill({ json: { kind: 'redirect', url: returned } });
       },
     );
-    await serveOtherApp(page, callback, '/tenant-members');
+    await page.route(returned, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: standInPage('<h1>Ledger Sync</h1><p>Connected as mailbox@example.com</p>'),
+      }),
+    );
     await serveApp(page, config.app);
   },
   steps: [
@@ -114,8 +116,8 @@ usecase({
       title: 'Allow and return to the client',
       run: async (page) => {
         await page.getByRole('button', { name: 'Allow', exact: true }).click();
-        await expectAtOtherApp(page, returned, 'Members');
-        await expect(page.getByRole('list', { name: 'Members' })).toContainText('mailbox@example.com');
+        await expect(page.getByText('Connected as mailbox@example.com', { exact: true })).toBeVisible();
+        await expect(page).toHaveURL(returned);
         expect(decisions).toEqual([{ csrf: 'consent-csrf', body: { granted_scopes: ['openid', 'email'] } }]);
       },
     },

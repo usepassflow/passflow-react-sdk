@@ -20,11 +20,13 @@ let enrolments: PushEnrolment[] = [];
 
 usecase({
   id: 'hosted-push-enrolment',
-  title: 'Hosted login: turn on sign-in approvals',
+  title: 'Turn on sign-in approvals on the hosted login',
   surface: 'hosted',
   family: 'push',
   description:
     'The hosted page that turns on sign-in approvals. A signed-out user signs in with a second factor first, comes back to the page and turns approvals on in this browser.',
+  summary: 'A signed-out user signs in with a second factor first, then turns approvals on in this browser.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/push-approval#step-3-add-the-page-that-turns-approvals-on',
   config: {
     app: {

@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Let's sign in with a password and a code that Passflow sends by email.",
+    "marked": "[warm, engaged] Let's sign in with a password and a code that Passflow sends by EMAIL!"
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "We start on the sign-in page of our app.",
+      "marked": "[friendly] We start on the sign-in page of our app."
+    },
+    "Sign in with email and password": {
+      "say": "We type the email address and the password of our user, and then we click Sign In. Our app requires a second factor, so Passflow sends a code to the email address that this user has verified. So a person who has the password also needs access to this mailbox.",
+      "marked": "[energetic] We type the email address and the password of our user, and then we click Sign In. [engaged, curious] Our app requires a SECOND factor, so Passflow sends a code to the email address that this user has verified. [serious, clear] So a person who has the password also needs access to this mailbox.",
+      "at": "click"
+    },
+    "Type the emailed code and finish the sign-in": {
+      "say": "The code works once, and it expires in a few minutes. We type the six digits, and that finishes the sign-in. Codes by email and text message are the weakest second factor, so you can also turn on an authenticator app or a passkey.",
+      "marked": "[engaged, energetic] The code works ONCE, and it expires in a few minutes. We type the six digits, and that finishes the sign-in! [calm, thoughtful] Codes by email and text message are the weakest second factor, so you can also turn on an authenticator app or a passkey.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "So our user is signed in, with a password and a code from their email.",
+    "marked": "[warm] So our user is SIGNED IN, with a password and a code from their email!"
+  }
+}

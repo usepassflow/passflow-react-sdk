@@ -5,17 +5,19 @@ import { jwt, password, tokens } from '../../email-verification.helpers';
 import { expectAppAt, useGateApp } from '../../sign-in-gate.helpers';
 
 const email = 'mailbox@example.com';
-const inviteToken = jwt({ type: 'invite', email, tenant_name: 'My Workspace', inviter_name: 'Alex Morgan' });
+const inviteToken = jwt({ type: 'invite', email, tenant_name: 'My Workspace', inviter_name: 'Nina' });
 const answer = tokens();
 let registrations: unknown[] = [];
 
 usecase({
   id: 'signup-invitation-join',
-  title: 'Join a tenant from an invitation',
+  title: 'Sign up from an invitation',
   surface: 'sdk',
   family: 'sign-up',
   description:
     'A person with no account opens an invitation link, then the sign-up, whose form names the tenant. The sign-up carries the invitation, so the new user joins the tenant, and the app opens. An app that does not list this flow sends the link on to the hosted page.',
+  summary: 'A person with no account opens the invitation, signs up on a form that names the tenant, and joins it.',
+  docsSection: 'Tenants',
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations#what-the-user-sees',
   config: {
     app: {
@@ -40,7 +42,7 @@ usecase({
       run: async (page) => {
         await page.goto(`/invitation?invite_token=${inviteToken}`);
         await expect(page.getByRole('heading', { name: 'Sign in to join My Workspace.' })).toBeVisible();
-        await expect(page.getByText('Alex Morgan invited you. Signing in accepts the invitation.')).toBeVisible();
+        await expect(page.getByText('Nina invited you. Signing in accepts the invitation.')).toBeVisible();
       },
     },
     {
@@ -48,7 +50,7 @@ usecase({
       run: async (page) => {
         await page.getByRole('link', { name: 'Sign Up' }).click();
         await expect(page.getByRole('heading', { name: 'Create your account to join My Workspace.' })).toBeVisible();
-        await expect(page.getByText('Alex Morgan invited you. Creating your account accepts the invitation.')).toBeVisible();
+        await expect(page.getByText('Nina invited you. Creating your account accepts the invitation.')).toBeVisible();
       },
     },
     {

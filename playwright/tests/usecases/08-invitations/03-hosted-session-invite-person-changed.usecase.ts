@@ -27,11 +27,13 @@ let server: HostedServer;
 
 usecase({
   id: 'hosted-session-invite-person-changed',
-  title: 'Hosted session: the person changed before the join',
+  title: 'Someone else signed in before the join',
   surface: 'hosted',
   family: 'hosted',
   description:
     'While an invitation is open, someone else signs in in another tab. Accept invitation checks the session first, joins nobody and names the account signed in now. Accept invitation then joins that account.',
+  summary: 'Another account signed in meanwhile, so the page adds nobody to the tenant and shows who is signed in now.',
+  docsSection: 'Tenants',
   docs: 'https://docs.usepassflow.com/guides/tenants/invitations#the-signed-in-person-changed',
   config: {
     app: { redirect_urls: ['<app-callback>'] },

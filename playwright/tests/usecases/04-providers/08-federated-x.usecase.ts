@@ -11,9 +11,12 @@ usecase({
   id: 'federated-x',
   title: 'Sign in with X',
   surface: 'hosted',
+  ownServer: true,
   family: 'federated',
   description:
     'The hosted login sends the user to X and signs them in when they come back. In the config the provider is named twitter.',
+  summary: 'The hosted login sends the user to X and signs them in when they come back.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login/x#check-that-it-works',
   config: {
     app: {

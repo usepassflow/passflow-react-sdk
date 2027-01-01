@@ -46,6 +46,7 @@ const LEAD = 0.5;
 /** The film being made. The browser of one worker runs one use case at a time. */
 type Film = {
   surface: string;
+  ownServer?: true;
   started: number;
   /** Second of the film at which the video starts. */
   begin?: number;
@@ -88,8 +89,8 @@ function noteAddress(): void {
   const front = pages.at(-1);
   // A new window is empty until its page comes.
   if (film && front && front.url() !== 'about:blank') {
-    const { surface } = film;
-    const { host, rest } = shownAddress(front.url(), surface);
+    const { surface, ownServer } = film;
+    const { host, rest } = shownAddress(front.url(), surface, ownServer);
     const open = front.context().pages();
     const tabs = open.map((page) => shownAddress(page.url(), surface).tab);
     film.addresses.push({ at: now(), host, rest, tabs, front: open.indexOf(front) });
@@ -361,8 +362,16 @@ export async function startFilm(entry: RunnableEntry, page: Page, info: TestInfo
   const clicks: Click[] = [];
   /** The screen at the end of each step. */
   const ends: Still[] = [];
-  let endsSignedIn = false;
-  film = { surface: entry.surface, started: camera.start, visible: false, moves: [], clicks, addresses: [] };
+  let endsOutside = false;
+  film = {
+    surface: entry.surface,
+    ownServer: entry.ownServer,
+    started: camera.start,
+    visible: false,
+    moves: [],
+    clicks,
+    addresses: [],
+  };
   pages = [];
   watchBrowser(page);
 
@@ -404,15 +413,16 @@ export async function startFilm(entry: RunnableEntry, page: Page, info: TestInfo
       }
       await until(begin + slotAt(index + 1).end);
       ends.push(await stillOf(shown));
-      endsSignedIn = await shown
+      endsOutside = await shown
         .getByRole('heading', { name: /^You're signed in/ })
+        .or(shown.getByText(/^Connected as /))
         .first()
         .isVisible();
     },
     /** Ends the film and makes the files of the video. */
     finish: async (): Promise<void> => {
-      // Many flows end on the same signed-in page, which says nothing about the flow.
-      const still = film?.typed ?? (endsSignedIn ? ends.at(-2) : undefined) ?? ends.at(-1);
+      // Many flows end on the same signed-in page, or on a client's, which says nothing about the flow.
+      const still = film?.typed ?? (endsOutside ? ends.at(-2) : undefined) ?? ends.at(-1);
       const { begin = 0, addresses = [] } = film ?? {};
       film = undefined;
       const filmed = (Date.now() - camera.start) / 1000;

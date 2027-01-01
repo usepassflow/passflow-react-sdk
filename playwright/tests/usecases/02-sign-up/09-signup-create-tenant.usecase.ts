@@ -8,11 +8,13 @@ let registrations: { create_tenant?: boolean }[] = [];
 
 usecase({
   id: 'signup-create-tenant',
-  title: 'Sign up: the app gives every new user their own tenant',
+  title: 'A tenant of their own for every new user',
   surface: 'sdk',
   family: 'sign-up',
   description:
     'With this setting the server creates a tenant for every new user, who becomes its owner. Nothing on the screen changes, and the sign-up request does not ask for a tenant.',
+  summary: 'The sign-up looks the same, and Passflow makes each new user the owner of a new tenant.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/registration-policy#give-each-new-user-a-tenant-of-their-own',
   config: {
     app: {

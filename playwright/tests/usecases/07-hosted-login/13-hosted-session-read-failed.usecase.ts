@@ -13,11 +13,13 @@ let server: HostedServer;
 
 usecase({
   id: 'hosted-session-read-failed',
-  title: 'Hosted session: the session cannot be checked',
+  title: 'The session cannot be checked',
   surface: 'hosted',
   family: 'hosted',
   description:
     'The server fails while the page checks the session. The page shows the message with Try again and no form, because nobody knows yet whether the person is signed in.',
+  summary: 'The page shows a message with Try again and no form, because it does not know yet who is signed in.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#a-session-the-page-could-not-read',
   config: {
     props: HOSTED_SESSION_PROPS,

@@ -20,12 +20,15 @@ let landings: Awaited<ReturnType<typeof serveOtherApp>> = [];
 
 usecase({
   id: 'sso-company-refused-provider',
-  title: 'SSO: Google is refused, the company login finishes',
+  title: 'Google refused for a company email',
   surface: 'hosted',
   family: 'sso',
   description:
     "An app opens the hosted login. A new person picks Google with an email of a company that has a login of its own. The server refuses the account and sends the person back to the form, which offers the company's login. That login finishes the same request.",
-  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#sign-in-through-an-sso-connection',
+  summary:
+    "A new user picks Google with a company email, Passflow refuses the account, and the company's login on the same form finishes the sign-in.",
+  docsSection: 'Authentication',
+  docs: 'https://docs.usepassflow.com/guides/authentication/sso-domain-proof#what-a-proof-changes',
   config: {
     app: {
       auth_strategies: [
@@ -33,6 +36,7 @@ usecase({
         { type: 'fim', strategy: { fim_type: 'google' } },
       ],
       redirect_urls: [callback],
+      supports_sso: true,
     },
     server: { federated: { google: { key: '<google-client-id>' } } },
     resources: {
@@ -46,7 +50,6 @@ usecase({
           modes: { broker: true },
           issuer: 'https://idp.acme.example',
           upstream_oidc: { client_id: '<okta-client-id>' },
-          app_ids: ['<app-id>'],
         },
       ],
     },

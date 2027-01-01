@@ -1,0 +1,36 @@
+{
+  "opening": {
+    "say": "For this sign-in we need a phone, because the code comes in a text message.",
+    "marked": "[engaged] For this sign-in we need a PHONE, because the code comes in a text message."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "Our app has only this method, so there's no password.",
+      "marked": "[friendly] Our app has only this method, so there's no password."
+    },
+    "Type the phone number": {
+      "say": "We type the phone number of our user, with the country code. This works on any phone that receives text messages, and the user doesn't install an app.",
+      "marked": "[clear, relaxed] We type the phone number of our user, with the country code. [warm] This works on ANY phone that receives text messages, and the user doesn't install an app.",
+      "at": "type"
+    },
+    "Ask for a code by text message": {
+      "say": "Now let's click Sign In with SMS code. Passflow texts six digits to this number, and we have five minutes to type them.",
+      "marked": "[energetic] Now let's click Sign In with SMS CODE. Passflow texts six digits to this number, and we have five minutes to type them.",
+      "at": "click"
+    },
+    "Type a wrong code": {
+      "say": "If we type a wrong code, we get an error and we can try again. After five wrong answers this code is gone, and we ask for a new one.",
+      "marked": "[curious] If we type a WRONG code, we get an error and we can try again. [calm] After five wrong answers this code is gone, and we ask for a new one.",
+      "at": "type"
+    },
+    "Type the code from the text message, signed in": {
+      "say": "Then we type the right code, and this also verifies the phone number. A text message is a weak method, because a phone number can be moved to another SIM card. So offer a passkey too, or a password with two-factor authentication.",
+      "marked": "[confident] Then we type the RIGHT code, and this also verifies the phone number. [serious, clear] A text message is a weak method, because a phone number can be moved to another SIM card. [confident] So offer a passkey too, or a password with two-factor authentication.",
+      "at": "type"
+    }
+  },
+  "closing": {
+    "say": "And we're signed in, with a verified phone number.",
+    "marked": "[enthusiastic, warm] And we're SIGNED IN, with a verified phone number!"
+  }
+}

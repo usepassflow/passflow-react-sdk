@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Why do we sometimes approve an OAuth client, a third-party app, twice?",
+    "marked": "[curious, engaged] Why do we sometimes approve an OAuth client, a third-party app, TWICE?"
+  },
+  "steps": {
+    "Open the link from the terminal": {
+      "say": "On this page, Acme CLI asks for our email address.",
+      "marked": "[friendly] On this page, Acme CLI asks for our email address."
+    },
+    "Sign in with Approve, and see the added claim": {
+      "say": "We enter the email address and the password of our user, and then we click Approve. We're signed in, but the client isn't approved yet, because there's something new in the list, our subscription plan. A sign-in hook added it. This is an endpoint of our own that can add claims to the tokens. When we first opened the link, Passflow couldn't show this claim, because it didn't know yet who the user was.",
+      "marked": "[friendly] We enter the email address and the password of our user, and then we click Approve. [surprised, engaged] We're signed in, but the client ISN'T approved yet, because there's something new in the list, our subscription plan. [clear] A sign-in hook added it. [confident, energetic] This is an endpoint of our OWN that can add claims to the tokens. [thoughtful, clear] When we first opened the link, Passflow couldn't show this claim, because it didn't know yet who the user was.",
+      "at": "click"
+    },
+    "Check the list and approve the device": {
+      "say": "Now we've seen the full list, so we click Approve this device. When the sign-in adds nothing new, one click is enough. This client works only with self-hosted Passflow, because you can't register it in Passflow Cloud yet.",
+      "marked": "[energetic, friendly] Now we've seen the FULL list, so we click Approve this device. When the sign-in adds nothing new, one click is enough. [serious, clear] This client works only with self-hosted Passflow, because you can't register it in Passflow Cloud yet.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "This way our user has seen everything before the client gets its tokens.",
+    "marked": "[warm] This way our user has seen EVERYTHING before the client gets its tokens!"
+  }
+}

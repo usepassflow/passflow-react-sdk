@@ -11,17 +11,22 @@ let starts: Record<string, string>[] = [];
 
 usecase({
   id: 'sso-connection-link',
-  title: "SSO: the server opens the app after a company's sign-in",
+  title: "Open the app after the company's sign-in",
   surface: 'sdk',
   family: 'sso',
   description:
     "After a sign-in on a company's page the server opens the app with `connection=` and `iss=` in the address. The app asks the server, which knows the person already: no form and no second code. `connection=` alone, on the address of the sign-in form, starts SSO instead.",
-  docs: 'https://docs.usepassflow.com/guides/apps/hosted-login#sign-in-through-an-sso-connection',
+  summary:
+    "The app starts its usual sign-in, and Passflow answers from the session the company's page made, with no form and no second code.",
+  docsSection: 'Authentication',
+  docs: 'https://docs.usepassflow.com/guides/authentication/sso-company-login-page#open-your-app-after-the-sign-in',
   config: {
     app: {
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
       pkce_enabled: true,
       redirect_urls: ['<app>/'],
+      supports_sso: true,
+      initiate_login_uri: '<app>/notes?id=7',
     },
     resources: {
       idp_connections: [
@@ -34,7 +39,6 @@ usecase({
           modes: { broker: true },
           issuer: 'https://idp.acme.example',
           upstream_oidc: { client_id: '<okta-client-id>' },
-          app_ids: ['<app-id>'],
         },
       ],
     },

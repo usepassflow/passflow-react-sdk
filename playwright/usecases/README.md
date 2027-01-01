@@ -35,15 +35,21 @@ pnpm usecases:video <id> --no-voice  # no audio needed; without a script the ste
 ```
 
 It needs Docker or podman. `--workers <n>` films that many flows at a time (default 2). `--audio <dir>` takes the audio from a
-folder, not from the release `narration-audio`.
+folder, not from the release `narration-audio`. A full recording takes about 2 hours with 2 workers.
 
 The files go to `playwright/videos`, which git ignores: `<id>.mp4`, `.srt`, `.vtt`, the poster `.jpg`, and `videos.json` with
 the list. A later run replaces them.
+
+The docs page of the videos is made from `videos.json`. For each flow it holds `id`, `title`, `section` (from the folder name),
+`surface`, `docs`, `summary`, `docsSection` (when the flow has one), `hiddenFromDocs` (true or false) and `seconds`.
+A row changes only when its flow is recorded, so record the flow again after a change of its `title`, `summary`, `docsSection`
+or `hiddenFromDocs`. Rows from before these fields are dropped.
 
 The address bar in the videos is drawn: it shows the address of the real page without its secret values. The path is shown as
 it is, except in the two-factor setup link, so a flow with another secret in its path needs its own rule in `video/address.ts`.
 The hosted use cases film the SDK's demo pages, which mount the flows as the hosted login does; the hosted login's own code is
 not filmed.
+An entry with `ownServer: true` works only in self-hosted Passflow, and its video shows the hosted login at `auth.example.com`.
 
 ### Add narration
 
@@ -81,7 +87,8 @@ not filmed.
    ```
 
    The voice costs about 2.26 credits a character. The command buys two takes, and up to two more only when neither passes. It
-   checks the words, pauses, pitch and loudness of each, and stores the liveliest good one in `playwright/audio` as
+   checks the words, pauses and loudness of each. Of the good ones it stores the liveliest with a middle pitch of 145 to 160 Hz,
+   or else the one closest to that, and prints the pitch. The files are in `playwright/audio` as
    `<hash>.flac` and `<hash>.json`. The hash is of the marked text and the voice, so a changed text needs new audio. The takes
    stay in `playwright/audio/takes`, and a second run does not buy them again. Run one command at a time: the limit counts
    the credits of one run.
@@ -90,6 +97,9 @@ not filmed.
 5. Upload both files: `gh release upload narration-audio playwright/audio/<hash>.flac playwright/audio/<hash>.json`.
 
 ### When a video fails
+
+A flow that fails is filmed once more, because a busy machine can make a click late. The log then says "needed a second try" and
+why. A flow that fails twice has a real fault:
 
 - **"no script" or "no stored audio":** the flow has no narration file, or its text changed after the audio was made. Nothing
   was filmed.
@@ -109,10 +119,12 @@ let logins: unknown[] = [];
 
 usecase({
   id: 'signin-email-password', // the file name without its number
-  title: 'Sign in with email and password',
+  title: 'Sign in with an email and a password',
   surface: 'sdk', // or 'hosted'
   family: 'sign-in',
   description: 'One line in plain words: what the user does and what happens.',
+  summary: 'The user types an email and a password on the sign-in form and is signed in.',
+  docsSection: 'Authentication', // or hiddenFromDocs: true
   docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works', // the section that describes the flow
   config: {
     app: {
@@ -138,6 +150,14 @@ usecase({
   ],
 });
 ```
+
+- `summary`: one line of plain text that says what the video shows. The docs show it under the video.
+- `docsSection`: the section of the flow on the docs page of the videos. To add a section, add its name to `DOCS_SECTIONS` in
+  `entry.ts`.
+- `hiddenFromDocs: true`: keeps the flow off that page. It then needs no `docsSection`.
+
+A flow with a screen fails `pnpm test:unit` and does not record when it has no `summary`, or when it is shown and has no
+`docsSection`. A `reference` entry has no video and takes none of the three.
 
 | Entry to copy                                   | For                                      |
 | ----------------------------------------------- | ---------------------------------------- |
@@ -189,7 +209,8 @@ Playwright tries the newest route first, so a later route overrides a helper's.
 - Match `url.pathname === '…'`, never the glob `'**/settings'`.
 - Reset the entry's module variables on the first lines, so a second run starts clean.
 - Another app's page is `serveOtherApp(page, address)`: the demo's signed-in page at that app's own address. Check it with
-  `expectAtOtherApp`. For another page of that app, name a demo page as `demoPath` and give its title to the check.
+  `expectAtOtherApp`. For any page other than the demo's signed-in page, name it as `demoPath`, also when the user is signed
+  in: `sso-company-page` does.
 - Only a page that is not ours, such as an identity provider's, is a one-line page. Every other request to another origin
   is aborted.
 - The page a sign-in goes to in the app, `/signed-in`, is the demo's own (`src/dev-signed-in.tsx`). It

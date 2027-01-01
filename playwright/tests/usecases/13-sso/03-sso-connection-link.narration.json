@@ -1,0 +1,17 @@
+{
+  "still": "the flow has one step, and it has no click and no typing",
+  "opening": {
+    "say": "Someone from Acme has just signed in on the company's page, and now Passflow opens our app.",
+    "marked": "[friendly, engaged] Someone from Acme has just signed in on the company's page, and now Passflow opens OUR APP."
+  },
+  "steps": {
+    "Get the app after the company's sign-in": {
+      "say": "We get the page of the app at once, with no sign-in form. Passflow adds the connection and its own issuer to the address, and the SDK checks this issuer. Then the SDK sends a normal sign-in request, and Passflow answers it from the session of the company's page. So the person doesn't have to go to the identity provider again, and doesn't have to enter a second code. An app that keeps its tokens in cookies can't use this session, so there the browser visits the provider twice.",
+      "marked": "[enthusiastic] We get the page of the app AT ONCE, with no sign-in form. [clear, calm] Passflow adds the connection and its own issuer to the address, and the SDK checks this issuer. [confident] Then the SDK sends a normal sign-in request, and Passflow answers it from the session of the company's page. [engaged] So the person doesn't have to go to the identity provider AGAIN, and doesn't have to enter a second code. [thoughtful, clear] An app that keeps its tokens in cookies can't use this session, so there the browser visits the provider twice."
+    }
+  },
+  "closing": {
+    "say": "One sign-in on the company's page was enough, and the person is in the app.",
+    "marked": "[warm, enthusiastic] One sign-in on the company's page was enough, and the person is IN THE APP!"
+  }
+}

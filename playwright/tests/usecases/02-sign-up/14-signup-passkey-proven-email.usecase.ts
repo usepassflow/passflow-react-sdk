@@ -13,11 +13,13 @@ let validations: unknown[] = [];
 
 usecase({
   id: 'signup-passkey-proven-email',
-  title: 'Sign up with a passkey and prove the email',
+  title: 'Sign up with a passkey and a verified email',
   surface: 'sdk',
   family: 'sign-up',
   description:
     'The app offers only passkeys and requires a verified email. The form asks for the email address before the passkey, and the user is signed in after typing the emailed code.',
+  summary: 'The form asks for the email before the passkey, and the user is signed in after typing the emailed code.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/passkeys#step-3-open-the-login-screen-from-your-app',
   config: {
     app: {

@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "The hosted login has a ready page for sign-in approvals, so let's use it.",
+    "marked": "[friendly, engaged] The hosted login has a READY page for sign-in approvals, so let's use it."
+  },
+  "steps": {
+    "Open the page signed out": {
+      "say": "We're signed out, so Passflow first shows the sign-in page.",
+      "marked": "[clear, calm] We're signed out, so Passflow first shows the sign-in page."
+    },
+    "Sign in with email and password": {
+      "say": "We enter the email address and the password of our user, and then we click Sign In. Passflow asks for the code from the authenticator app. The browser needs a device key to approve sign-ins, and it gets this key after the second factor.",
+      "marked": "[clear, relaxed] We enter the email address and the password of our user, and then we click Sign In. [engaged, friendly] Passflow asks for the code from the authenticator app. The browser needs a device key to approve sign-ins, and it gets this key after the SECOND factor.",
+      "at": "click"
+    },
+    "Type the authenticator code and come back": {
+      "say": "We type the six digits, and we're back on the page for approvals. It's a part of the hosted login, so you don't have to write any code for it.",
+      "marked": "[energetic, friendly] We type the six digits, and we're BACK on the page for approvals. It's a part of the hosted login, so you don't have to write any code for it.",
+      "at": "type"
+    },
+    "Turn on sign-in approvals": {
+      "say": "Now let's click Turn on. The browser has to allow notifications for this, because the sign-in requests come as notifications.",
+      "marked": "[confident, energetic] Now let's click TURN ON. [thoughtful, calm] The browser has to allow notifications for this, because the sign-in requests come as notifications.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "From this browser our user can approve sign-ins to every app on this Passflow server that uses push approval.",
+    "marked": "[warm, enthusiastic] From this browser our user can approve sign-ins to EVERY app on this Passflow server that uses push approval!"
+  }
+}

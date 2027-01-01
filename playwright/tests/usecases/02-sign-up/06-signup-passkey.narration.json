@@ -1,0 +1,21 @@
+{
+  "opening": {
+    "say": "We're going to create an account with a passkey, and we won't type anything.",
+    "marked": "[engaged, friendly] We're going to create an account with a PASSKEY, and we won't type anything!"
+  },
+  "steps": {
+    "Open the sign-up form": {
+      "say": "We can leave the email and password empty.",
+      "marked": "[curious, calm] We can leave the email and password empty."
+    },
+    "Create the passkey, signed in": {
+      "say": "We click Sign Up with a Passkey, and the user confirms on the device with a fingerprint, a face or a PIN. The private key stays on the user's device, and Passflow stores the public key. A stolen copy of that key can't sign anyone in. The browser uses a passkey only on the site it was made for, so our user can't use it on a fake page, even by mistake.",
+      "marked": "[energetic, friendly] We click Sign Up with a PASSKEY, and the user confirms on the device with a fingerprint, a face or a PIN. [clear, calm] The private key stays on the user's device, and Passflow stores the public key. A stolen copy of that key can't sign anyone in. [confident, engaged] The browser uses a passkey only on the site it was made for, so our user CAN'T use it on a fake page, even by mistake.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Next time, our user signs in with the same passkey.",
+    "marked": "[warm, enthusiastic] Next time, our user signs in with the SAME passkey!"
+  }
+}

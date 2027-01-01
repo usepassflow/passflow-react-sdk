@@ -1,0 +1,31 @@
+{
+  "opening": {
+    "say": "What if a user doesn't know that their company has its own login?",
+    "marked": "[curious, engaged] What if a user doesn't know that their company has its OWN login?"
+  },
+  "steps": {
+    "Open the sign-in page": {
+      "say": "They open the usual sign-in page.",
+      "marked": "[clear] They open the usual sign-in page."
+    },
+    "Type the email and press Sign In": {
+      "say": "We type the work email, we leave the password empty, and then we click Sign In. Now the form says, You can log in through your company, and we get a button for it. Passflow looks only at the domain of the email, and Acme has proved that this domain belongs to them.",
+      "marked": "[engaged] We type the work email, we leave the password empty, and then we click Sign In. [surprised, engaged] Now the form says, You can log in through your COMPANY, and we get a button for it. [confident, clear] Passflow looks only at the domain of the email, and Acme has PROVED that this domain belongs to them.",
+      "at": "click"
+    },
+    "Choose the company login": {
+      "say": "Let's click this button, and Passflow redirects us to the login of Acme, at Okta. Passflow sends the email address too, so our user doesn't have to type it twice.",
+      "marked": "[energetic] Let's click this button, and Passflow redirects us to the login of ACME, at Okta. [friendly] Passflow sends the email address too, so our user doesn't have to type it twice.",
+      "at": "click"
+    },
+    "Come back signed in": {
+      "say": "The page of Okta is simulated, so we click Continue, and we're signed in. In self-hosted Passflow, only your own Go build can turn on this domain check.",
+      "marked": "[engaged] The page of Okta is simulated, so we click Continue, and we're signed in. [serious, clear] In self-hosted Passflow, only your own Go build can turn on this domain check.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Our user typed one email address, and Passflow found the right login.",
+    "marked": "[warm, enthusiastic] Our user typed ONE email address, and Passflow found the right login!"
+  }
+}

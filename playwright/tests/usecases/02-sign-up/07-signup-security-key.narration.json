@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Let's sign up with a hardware security key and no password.",
+    "marked": "[friendly, engaged] Let's sign up with a hardware SECURITY KEY and no password."
+  },
+  "steps": {
+    "Open the sign-up form": {
+      "say": "Our form has a button for it, below the passkey button.",
+      "marked": "[warm] Our form has a button for it, below the passkey button."
+    },
+    "Type the email": {
+      "say": "But first we type the email address of our user. A passkey stores the account on the device, but a security key doesn't. So Passflow asks for the email address to find the user.",
+      "marked": "[curious, engaged] But first we type the EMAIL ADDRESS of our user. [clear, calm] A passkey stores the account on the device, but a security key doesn't. So Passflow asks for the email address to find the user.",
+      "at": "type"
+    },
+    "Create the credential on the security key, signed in": {
+      "say": "Now we click Sign Up with a Security Key, and the user unlocks the key with a PIN or a fingerprint. A touch isn't enough here, because the key is the only factor. By default, security keys are a second factor. To use them like this, set Security keys to Sign-in in your app.",
+      "marked": "[energetic, confident] Now we click Sign Up with a SECURITY KEY, and the user unlocks the key with a PIN or a fingerprint. [thoughtful] A touch isn't enough here, because the key is the only factor. [friendly, engaged] By default, security keys are a second factor. To use them like this, set Security keys to SIGN-IN in your app.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Now the key replaces the password, and our user is signed in with it.",
+    "marked": "[warm, enthusiastic] Now the KEY replaces the password, and our user is signed in with it!"
+  }
+}

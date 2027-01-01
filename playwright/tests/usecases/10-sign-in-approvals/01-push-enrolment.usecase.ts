@@ -21,11 +21,13 @@ let enrolments: PushEnrolment[] = [];
 
 usecase({
   id: 'push-enrolment',
-  title: 'Turn on sign-in approvals for this browser',
+  title: 'Turn on sign-in approvals in your app',
   surface: 'sdk',
   family: 'push',
   description:
     "The app's own page shows the sign-in approvals card. The signed-in user turns approvals on, and this browser can then approve sign-ins started in another one.",
+  summary: "The signed-in user turns approvals on in the card on the app's own page.",
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/push-approval#step-3-add-the-page-that-turns-approvals-on',
   config: {
     app: {

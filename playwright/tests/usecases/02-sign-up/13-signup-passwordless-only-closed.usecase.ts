@@ -4,11 +4,13 @@ import { usecase } from '../../../usecases/runner';
 
 usecase({
   id: 'signup-passwordless-only-closed',
-  title: 'Sign-up closed: no password on a passwordless app',
+  title: 'No way left to sign up',
   surface: 'sdk',
   family: 'sign-up',
   description:
     'The app signs users in with passkeys and email links only, and new accounts may not be passwordless. No way to sign up is left, so the sign-in form has no Sign Up link and the sign-up page says that the app is not accepting new registrations.',
+  summary: 'The app signs users in without passwords but new accounts need one, so the form has no Sign Up link.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/magic-links#step-3-decide-whether-a-new-email-may-register',
   config: {
     app: {

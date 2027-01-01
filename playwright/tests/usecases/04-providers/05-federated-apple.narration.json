@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Let's sign in with an Apple account on Passflow's hosted login.",
+    "marked": "[friendly] Let's sign in with an APPLE account on Passflow's hosted login!"
+  },
+  "steps": {
+    "Open the sign-in page": {
+      "say": "The page has one button, Apple.",
+      "marked": "[warm] The page has one button, Apple."
+    },
+    "Continue with Apple": {
+      "say": "So let's click it, and Passflow redirects us to Apple. Some users don't want to share their email address, and Apple lets them hide it. Then Passflow gets a relay address from Apple, and saves it for this user.",
+      "marked": "[engaged] So let's click it, and Passflow redirects us to APPLE. [calm, clear] Some users don't want to share their email address, and Apple lets them hide it. [curious, engaged] Then Passflow gets a RELAY address from Apple, and saves it for this user.",
+      "at": "click"
+    },
+    "Come back signed in": {
+      "say": "The Apple page is simulated here, so we click Continue. Later the user can take back the consent at Apple, and Apple can tell Passflow about it. Then Passflow removes the link to the Apple account and ends the sessions of this user.",
+      "marked": "[energetic] The Apple page is simulated here, so we click Continue. [thoughtful, clear] Later the user can take back the consent at Apple, and Apple can tell Passflow about it. [confident] Then Passflow REMOVES the link to the Apple account and ends the sessions of this user.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Now our user is signed in with Apple.",
+    "marked": "[warm] Now our user is SIGNED IN with Apple!"
+  }
+}

@@ -11,16 +11,20 @@ let starts: Record<string, string>[] = [];
 
 usecase({
   id: 'signup-company-email',
-  title: "Sign-up refused: the company's login is needed",
+  title: 'Sign up with a company email',
   surface: 'sdk',
   family: 'sign-up',
   description:
     "The email's domain belongs to a company with a login of its own, so the server makes a new account only through that login. The sign-up form says so and has a button for it, and the account is made there.",
-  docs: 'https://docs.usepassflow.com/guides/authentication/sign-up#how-it-works',
+  summary:
+    "The email is in a domain that a company proved, so the sign-up form offers the company's login instead of a password, and the account is made there.",
+  docsSection: 'Authentication',
+  docs: 'https://docs.usepassflow.com/guides/authentication/sso-domain-proof#what-a-proof-changes',
   config: {
     app: {
       auth_strategies: [{ type: 'internal', strategy: { identity: 'email', challenge: 'password', transport: 'none' } }],
       registration_allowed: true,
+      supports_sso: true,
     },
     resources: {
       idp_connections: [
@@ -33,7 +37,6 @@ usecase({
           modes: { broker: true },
           issuer: 'https://idp.acme.example',
           upstream_oidc: { client_id: '<okta-client-id>' },
-          app_ids: ['<app-id>'],
         },
       ],
     },

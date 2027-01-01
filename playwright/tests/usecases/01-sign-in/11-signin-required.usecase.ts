@@ -17,11 +17,13 @@ let server: Awaited<ReturnType<typeof mockSignInRequests>>;
 
 usecase({
   id: 'signin-required',
-  title: 'Open a page of an app that shows the sign-in itself',
+  title: 'A page that needs a sign-in, with the form in the app',
   surface: 'sdk',
   family: 'sign-in',
   description:
     'A signed-out user opens a page deep in the app. The server has the sign-in in the app, so the provider asks the server first and then shows the form, with no route or guard in the app. After it comes the asked page. After a sign-out the form asks for the credentials again.',
+  summary: 'A signed-out user opens a page deep in the app, signs in on the form the app shows, and lands on that page.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/password#how-it-works',
   config: {
     app: {

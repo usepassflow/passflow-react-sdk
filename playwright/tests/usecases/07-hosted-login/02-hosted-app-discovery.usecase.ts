@@ -8,11 +8,14 @@ let logins: unknown[] = [];
 
 usecase({
   id: 'hosted-app-discovery',
-  title: 'Hosted login with no app id (default app)',
+  title: 'Open the hosted login without an app id',
   surface: 'hosted',
+  ownServer: true,
   family: 'hosted',
   description:
     'The sign-in page is opened with no app id on its address. The page asks the server for the default login app and signs the user in to it.',
+  summary: 'The page asks Passflow for the default login app and signs the user in to it.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/reference/configuration/settings#login_web_app',
   config: {
     server: { login_web_app: { storage: { type: 'default' }, default: { app_id: '<app-id>', scopes: ['openid'] } } },

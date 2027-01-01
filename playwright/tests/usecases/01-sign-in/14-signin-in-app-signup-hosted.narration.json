@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "In this app the sign-in is our own, but the sign-up is on Passflow's page.",
+    "marked": "[friendly] In this app the sign-in is our own, but the SIGN-UP is on Passflow's page."
+  },
+  "steps": {
+    "Open a page of the app signed out": {
+      "say": "Our user opens a page and isn't signed in.",
+      "marked": "[calm] Our user opens a page and isn't signed in."
+    },
+    "Choose Sign Up": {
+      "say": "They don't have an account yet, so we click Sign Up. We didn't set an address for the sign-up in our app, so Passflow opens the hosted login. It's Passflow's own sign-in page, at demo.passflow.cloud.",
+      "marked": "[energetic] They don't have an account yet, so we click SIGN UP. [thoughtful, clear] We didn't set an address for the sign-up in our app, so Passflow opens the hosted login. It's Passflow's own sign-in page, at demo.passflow.cloud.",
+      "at": "click"
+    },
+    "Create the account and come back signed in": {
+      "say": "We enter an email address and a password for the new account. The form checks the password rules while we type, and then we click Sign Up. Passflow creates the account, and our user is redirected back to the app, to the page they opened first.",
+      "marked": "[engaged] We enter an email address and a password for the new account. The form checks the password rules while we type, and then we click SIGN UP. [enthusiastic] Passflow creates the account, and our user is redirected BACK to the app, to the page they opened first.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So our new user has an account, and is already signed in to the app.",
+    "marked": "[warm] So our new user has an account, and is already SIGNED IN to the app!"
+  }
+}

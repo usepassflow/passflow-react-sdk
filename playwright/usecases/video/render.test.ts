@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { type Address, barsOf } from './render';
+import { type Address, barsOf, toHtml } from './render';
 
 const page = (at: number, rest: string, tabs = ['Acme Portal'], front = 0): Address => ({
   at,
@@ -10,6 +10,18 @@ const page = (at: number, rest: string, tabs = ['Acme Portal'], front = 0): Addr
   front,
 });
 const times = (list: Address[]) => list.map(({ at, rest }) => [at, rest]);
+
+describe('toHtml', () => {
+  it('keeps an article with the next word, also before a word with a hyphen', () => {
+    expect(toHtml('A page that needs a sign-in, with the form in an app')).toBe(
+      'A&nbsp;page that needs a&nbsp;<span style="white-space: nowrap">sign-in,</span> with the&nbsp;form in an&nbsp;app',
+    );
+  });
+
+  it('leaves a word that only ends like an article', () => {
+    expect(toHtml('Scan data, then breathe')).toBe('Scan data, then breathe');
+  });
+});
 
 describe('barsOf', () => {
   it('counts from the start of the video and drops what is over before it', () => {

@@ -14,6 +14,8 @@ usecase({
   family: 'federated',
   description:
     'The hosted login sends the user to Apple. Apple sends them back, and the hosted login signs them in with the tokens the server returns.',
+  summary: 'The hosted login sends the user to Apple and signs them in when Apple sends them back.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/social-login/apple#check-that-it-works',
   config: {
     app: {

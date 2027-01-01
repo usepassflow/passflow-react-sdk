@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Let's accept an invitation with another account, not the one we're signed in with.",
+    "marked": "[engaged, friendly] Let's accept an invitation with ANOTHER account, not the one we're signed in with!"
+  },
+  "steps": {
+    "Open the invitation link, already signed in": {
+      "say": "At the moment we're signed in as Maria.",
+      "marked": "[curious] At the moment we're signed in as Maria."
+    },
+    "Choose Switch account": {
+      "say": "If we accepted now, Maria's account would join, so we click Switch account. We get the sign-in form, and in the heading we still see My Workspace, so we haven't lost the invitation.",
+      "marked": "[thoughtful, clear] If we accepted now, Maria's account would join, so we click Switch account. [warm, engaged] We get the sign-in form, and in the heading we STILL see My Workspace, so we haven't lost the invitation.",
+      "at": "click"
+    },
+    "Sign in with the other account and go to the app": {
+      "say": "We enter the email address and the password of the other account, and then we click Sign In. This sign-in also accepts the invitation, so we don't need to click anything else. Maria's account doesn't join the tenant.",
+      "marked": "[clear, relaxed] We enter the email address and the password of the other account, and then we click Sign In. [energetic] This sign-in ALSO accepts the invitation, so we don't need to click anything else. [friendly] Maria's account DOESN'T join the tenant.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "The other account is now a member of My Workspace, and Passflow has redirected us to the app.",
+    "marked": "[warm, enthusiastic] The OTHER account is now a member of My Workspace, and Passflow has redirected us to the app!"
+  }
+}

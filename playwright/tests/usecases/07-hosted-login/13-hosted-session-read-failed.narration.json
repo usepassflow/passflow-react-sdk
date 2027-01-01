@@ -1,0 +1,21 @@
+{
+  "opening": {
+    "say": "The server can fail while the sign-in page checks the session of our user.",
+    "marked": "[engaged] The server can FAIL while the sign-in page checks the session of our user."
+  },
+  "steps": {
+    "Open the sign-in page while the server fails": {
+      "say": "Then we see this error, with a Try again button.",
+      "marked": "[curious] Then we see this error, with a Try again button."
+    },
+    "Try again when the server is back": {
+      "say": "There's no form yet, because our user may already be signed in, and the page couldn't check it. Now the server works again, so we click Try again, and the page asks for the session once more. Our user signed in earlier, and the session is still live, so the page says You're signed in. Without a live session, we'd get the sign-in form here.",
+      "marked": "[calm, thoughtful] There's no form yet, because our user may already be signed in, and the page couldn't check it. [energetic] Now the server works again, so we click TRY AGAIN, and the page asks for the session once more! [friendly] Our user signed in earlier, and the session is still live, so the page says You're SIGNED IN. [clear, relaxed] Without a live session, we'd get the sign-in form here.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "So our user is still signed in, and one click was enough.",
+    "marked": "[warm, confident] So our user is STILL signed in, and one click was enough!"
+  }
+}

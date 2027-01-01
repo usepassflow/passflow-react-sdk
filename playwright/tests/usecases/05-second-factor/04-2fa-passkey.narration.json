@@ -1,0 +1,26 @@
+{
+  "opening": {
+    "say": "Let's use a passkey as the second factor, after the password.",
+    "marked": "[curious, friendly] Let's use a PASSKEY as the second factor, after the password."
+  },
+  "steps": {
+    "Open the sign-in form": {
+      "say": "Our user already has a passkey for this app.",
+      "marked": "[warm] Our user already has a passkey for this app."
+    },
+    "Sign in with email and password": {
+      "say": "Let's enter the email address and the password of our user, and then click Sign In. A password can be stolen or typed into a fake page. So our app also asks for the passkey.",
+      "marked": "[engaged] Let's enter the email address and the password of our user, and then click Sign In. [serious, clear] A password can be stolen or typed into a fake page. [confident] So our app ALSO asks for the passkey.",
+      "at": "Sign"
+    },
+    "Use the passkey and finish the sign-in": {
+      "say": "A passkey works only on the site it was created for, so a fake page can't use it. The user confirms it with a fingerprint, a face or the PIN of the device, and there's no code to type. Let's click Use your passkey, and finish the sign-in.",
+      "marked": "[energetic, confident] A passkey works ONLY on the site it was created for, so a fake page can't use it! [calm, clear] The user confirms it with a fingerprint, a face or the PIN of the device, and there's no code to type. [friendly, engaged] Let's click Use your PASSKEY, and finish the sign-in.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "We're signed in with two factors, the password and the passkey.",
+    "marked": "[enthusiastic, warm] We're signed in with TWO factors, the password and the passkey!"
+  }
+}

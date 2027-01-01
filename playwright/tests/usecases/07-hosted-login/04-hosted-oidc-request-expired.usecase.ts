@@ -10,11 +10,13 @@ let landings: Awaited<ReturnType<typeof serveOtherApp>> = [];
 
 usecase({
   id: 'hosted-oidc-request-expired',
-  title: 'Hosted login: the OIDC sign-in request expired',
+  title: 'A sign-in request that expired',
   surface: 'hosted',
   family: 'hosted',
   description:
     'An app starts an OpenID Connect sign-in, and the user opens or reloads the hosted login after the request expired. The page says so and has one button back to the app, which gets login_required with its state and can start a new sign-in.',
+  summary: 'The page says the request expired and has one button that takes the user back to the app.',
+  docsSection: 'Apps and hosted login',
   docs: 'https://docs.usepassflow.com/guides/apps/login-page#how-it-works',
   config: {
     app: {

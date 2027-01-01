@@ -14,6 +14,8 @@ usecase({
   family: 'sign-up',
   description:
     'A new user creates a passkey on the device and is signed in to the new account. The form needs no email and no password for it.',
+  summary: 'A new user creates a passkey on the device and is signed in, with no email and no password.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/passkeys#step-3-open-the-login-screen-from-your-app',
   config: {
     app: {

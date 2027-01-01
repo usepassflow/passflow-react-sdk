@@ -13,11 +13,13 @@ let revocations: unknown[] = [];
 
 usecase({
   id: 'hosted-sign-out',
-  title: 'Sign out of the hosted login',
+  title: 'Sign out on the hosted login',
   surface: 'hosted',
   family: 'hosted',
   description:
     'An app sends the user to the hosted sign-out page, which names the app and the account. The user confirms, the session ends, the stored tokens are deleted, and the browser goes to the address the app named, here its own sign-in page.',
+  summary: 'The sign-out page names the app and the account, and after the user confirms, the session ends.',
+  docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/sign-out#end-the-hosted-session',
   config: {
     app: { redirect_urls: ['<app sign-in page>'], oidc_settings: { first_party: true } },

@@ -1,0 +1,25 @@
+{
+  "opening": {
+    "say": "We're going to sign our user out of the hosted login.",
+    "marked": "[friendly] We're going to sign our user OUT of the hosted login."
+  },
+  "steps": {
+    "Prerequisite: sign in on the hosted login": {
+      "say": "Our user is signed in here.",
+      "marked": "[warm] Our user is signed in here."
+    },
+    "Open the sign-out page": {
+      "say": "The app opened the sign-out page for them.",
+      "marked": "[engaged] The app opened the SIGN-OUT page for them."
+    },
+    "Confirm the sign-out": {
+      "say": "The app didn't send an ID token of our user, so Passflow asks first, and shows the name of the app and the account. Without this question, another site could sign your users out with a link. So we click Sign out, the session ends, and the tokens are deleted from this browser. Then Passflow redirects the browser to the address that the app asked for, here the sign-in page.",
+      "marked": "[engaged, curious] The app didn't send an ID token of our user, so Passflow ASKS first, and shows the name of the app and the account. [serious, clear] Without this question, another site could sign your users out with a link. [energetic] So we click SIGN OUT, the session ends, and the tokens are deleted from this browser! [clear, calm] Then Passflow redirects the browser to the address that the app asked for, here the sign-in page.",
+      "at": "click"
+    }
+  },
+  "closing": {
+    "say": "Our user is signed out, and the next sign-in starts from the form.",
+    "marked": "[warm, confident] Our user is signed OUT, and the next sign-in starts from the form!"
+  }
+}
