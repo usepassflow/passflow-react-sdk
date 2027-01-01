@@ -251,6 +251,50 @@ describe('the new login', () => {
     expect(result.current.phase).toEqual({ kind: 'ended', finishUnknown: false });
   });
 
+  const again = "The passkey wasn't created. Try again";
+  it.each([
+    ['error.otp.expired', 'That took too long. Try again.', 'That took too long. Try again.'],
+    ['error.otp.already.used', `${again} or set a password.`, `${again}.`],
+    ['error.passkey.assertion.invalid', `${again} or set a password.`, `${again}.`],
+    ['error.passkey.invalid.strategy', `${again} or set a password.`, `${again}.`],
+    ['error.request.challenge.unsupported.by.app', `${again} or set a password.`, `${again}.`],
+    [
+      'error.passkey.rp.not.allowed.for.app',
+      "A passkey can't be set up on this page. Set a password.",
+      "A passkey can't be set up on this page. Contact the service.",
+    ],
+    ...['error.recovery.passkey_not_verified'].map((id) => {
+      const text = 'This passkey did not check that it is you. Create one that asks for your fingerprint, face or PIN.';
+      return [id, text, text] as const;
+    }),
+  ] as const)('stays when the server refuses the passkey, and the next one is taken: %s', async (id, withPassword, alone) => {
+    for (const [methods, text] of [
+      [['passkey', 'password'], withPassword],
+      [['passkey'], alone],
+    ] as const) {
+      const { result } = open();
+      await prove(result, { next: 'set_up', expires_in: 600, set_up: [...methods] });
+      recovery.addPasskey.mockRejectedValueOnce(refusal(id, 400)).mockResolvedValueOnce({ ...recovered, set_up: 'passkey' });
+      await act(() => result.current.createPasskey());
+      expect(result.current).toMatchObject({ phase: { kind: 'set-up', methods }, error: text, busy: null });
+      await act(() => result.current.createPasskey());
+      expect(result.current).toMatchObject({ phase: { kind: 'done' }, error: null });
+    }
+  });
+
+  it('stays at the password when a rule refuses it', async () => {
+    const { result } = open();
+    await prove(result, setUp);
+    act(() => result.current.openPassword());
+    recovery.setPassword.mockRejectedValueOnce(refusal('password.reject.compromised', 400));
+    await act(() => result.current.setPassword('new password'));
+    expect(result.current).toMatchObject({
+      phase: { kind: 'password' },
+      error: 'This password was found in a data breach. Choose another one.',
+      busy: null,
+    });
+  });
+
   it('goes back from the password to the same set-up step', async () => {
     const { result } = open();
     await prove(result, setUp);
@@ -294,7 +338,8 @@ describe('a finish that got no answer', () => {
   });
 
   it.each([
-    ['a refused password', refusal('error.password.weak', 400)],
+    ['a refused password', refusal('password.length.policy', 400)],
+    ['checks the server could not make', refusal('error.rate_limit.unavailable', 503)],
     ['a passkey that checked nobody', refusal('error.recovery.passkey_not_verified', 400)],
   ])('is not one the server refused: %s', async (_name, error) => {
     const { result } = open();

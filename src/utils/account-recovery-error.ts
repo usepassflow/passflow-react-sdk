@@ -4,9 +4,8 @@ import {
   ACCOUNT_RECOVERY_PASSKEY_NOT_VERIFIED_ERROR_ID,
   ACCOUNT_RECOVERY_PROOF_INVALID_ERROR_ID,
   ACCOUNT_RECOVERY_SESSION_ENDED_ERROR_ID,
-  PassflowSendLimitError,
-  PassflowSmsQuotaExceededError,
   SERVICE_UNAVAILABLE_ERROR_ID,
+  TWO_FACTOR_SMS_QUOTA_EXCEEDED_ERROR_ID,
 } from '@passflow/core';
 import {
   antiBotErrorMessageFrom,
@@ -15,8 +14,6 @@ import {
   serverErrorIdFrom,
   serverErrorStatusFrom,
   serverMessageFor,
-  twoFactorSendLimitedMessage,
-  twoFactorSetupSmsQuotaMessage,
   waitFor,
 } from './auth-error';
 
@@ -30,6 +27,11 @@ const RECOVERY_COPY: ReadonlyMap<unknown, string> = new Map([
     ACCOUNT_RECOVERY_PASSKEY_NOT_VERIFIED_ERROR_ID,
     'This passkey did not check that it is you. Create one that asks for your fingerprint, face or PIN.',
   ],
+  [
+    TWO_FACTOR_SMS_QUOTA_EXCEEDED_ERROR_ID,
+    "You've reached this month's limit of text messages. Use another way, or try again next month.",
+  ],
+  ['password.reject.compromised', 'This password was found in a data breach. Choose another one.'],
 ]);
 
 const tooManyTriesMessage = (error: unknown): string => {
@@ -38,10 +40,10 @@ const tooManyTriesMessage = (error: unknown): string => {
 };
 
 const messageFor = (error: unknown): string => {
-  const known = RECOVERY_COPY.get(serverErrorIdFrom(error)) ?? antiBotErrorMessageFrom(error);
+  const id = serverErrorIdFrom(error);
+  const known = RECOVERY_COPY.get(id) ?? antiBotErrorMessageFrom(error);
   if (known) return known;
-  if (error instanceof PassflowSmsQuotaExceededError) return twoFactorSetupSmsQuotaMessage;
-  if (error instanceof PassflowSendLimitError) return twoFactorSendLimitedMessage(error.retryAfter);
+  if (String(id).startsWith('password.')) return "This password doesn't meet the rules. Choose another one.";
   const status = serverErrorStatusFrom(error);
   if (status === 429) return tooManyTriesMessage(error);
   if (status === 0) return approvalConnectionMessage;
@@ -62,3 +64,22 @@ export const hasNoAnswer = (error: unknown): boolean =>
 
 export const passkeyNotCreatedMessage = (offersPassword: boolean): string =>
   `The passkey wasn't created. Try again${offersPassword ? ' or set a password' : ''}.`;
+
+/** The passkey was not saved, and a new one can be. */
+const PASSKEY_AGAIN_IDS: ReadonlySet<unknown> = new Set([
+  // Without an id it is the browser's own error, such as a closed prompt.
+  undefined,
+  'error.otp.already.used',
+  'error.passkey.assertion.invalid',
+  'error.passkey.invalid.strategy',
+  'error.request.challenge.unsupported.by.app',
+]);
+
+/** The text for a passkey that was refused or not made, else `undefined`. The recovery goes on. */
+export const passkeyRefusedMessage = (error: unknown, offersPassword: boolean): string | undefined => {
+  const id = serverErrorIdFrom(error);
+  if (PASSKEY_AGAIN_IDS.has(id)) return passkeyNotCreatedMessage(offersPassword);
+  if (id === 'error.otp.expired') return 'That took too long. Try again.';
+  if (id !== 'error.passkey.rp.not.allowed.for.app') return undefined;
+  return `A passkey can't be set up on this page. ${offersPassword ? 'Set a password.' : 'Contact the service.'}`;
+};

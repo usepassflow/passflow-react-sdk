@@ -1,9 +1,4 @@
-import {
-  PassflowError,
-  PassflowSendLimitError,
-  PassflowSmsQuotaExceededError,
-  SERVICE_UNAVAILABLE_MESSAGE,
-} from '@passflow/core';
+import { PassflowError, PassflowSmsQuotaExceededError, SERVICE_UNAVAILABLE_MESSAGE } from '@passflow/core';
 import { describe, expect, it } from 'vitest';
 import { accountRecoveryFailureFrom, hasNoAnswer, passkeyNotCreatedMessage } from '../account-recovery-error';
 
@@ -39,14 +34,6 @@ describe('accountRecoveryFailureFrom', () => {
     ['a limit of a proxy', limited('error.recovery.failed'), 'Too many tries. Try again later.'],
     ['unavailable checks', refusal('error.rate_limit.unavailable', 503), 'Something went wrong. Try again later.'],
     [
-      'too many sent codes',
-      new PassflowSendLimitError(
-        { id: 'error.2fa.rate_limit_exceeded', status: 429, message: raw, location: '', time: '' },
-        300,
-      ),
-      'Too many codes were sent. Try again in 5 minutes.',
-    ],
-    [
       'no texts left',
       new PassflowSmsQuotaExceededError({
         id: 'error.2fa.sms.quota.exceeded',
@@ -55,7 +42,7 @@ describe('accountRecoveryFailureFrom', () => {
         location: '',
         time: '',
       }),
-      "You've reached this month's limit of text messages. Try again next month.",
+      "You've reached this month's limit of text messages. Use another way, or try again next month.",
     ],
     ['a failed anti-bot check', refusal('error.api.anti_bot.failed', 403), 'We could not confirm you are human. Try again.'],
     [
@@ -65,6 +52,19 @@ describe('accountRecoveryFailureFrom', () => {
     ],
     ['no connection', refusal('error.service.unavailable', 0), 'Check your connection and try again.'],
     ['a gateway answer', refusal('error.service.unavailable', 503), SERVICE_UNAVAILABLE_MESSAGE],
+    [
+      'a password from a data breach',
+      refusal('password.reject.compromised', 400),
+      'This password was found in a data breach. Choose another one.',
+    ],
+    [
+      'a password against a rule',
+      refusal('password.length.policy', 400),
+      "This password doesn't meet the rules. Choose another one.",
+    ],
+    ['an app that may not ask', refusal('error.api.app.third_party.native_api', 403), 'Something went wrong. Try again later.'],
+    ['an empty login', refusal('error.login.data.empty', 400), 'Something went wrong. Try again later.'],
+    ['an expired code', refusal('error.otp.expired', 400, 'The code has expired.'), 'The code has expired.'],
     ['anything else', refusal('error.something.new', 400), 'Something went wrong. Try again later.'],
     ['an error of no known shape', new Error(raw), 'Something went wrong. Try again later.'],
   ])('has its own text for %s', (_name, error, text) => {
@@ -77,7 +77,8 @@ describe('hasNoAnswer', () => {
     ['no connection', refusal('error.service.unavailable', 0), true],
     ['a gateway answer', refusal('error.service.unavailable', 502), true],
     ['a timeout', refusal('error.recovery.failed', 0), true],
-    ['a refused password', refusal('error.password.weak', 400), false],
+    ['a refused password', refusal('password.length.policy', 400), false],
+    ['checks the server could not make', refusal('error.rate_limit.unavailable', 503), false],
     ['an ended session', refusal('error.recovery.session.ended', 401), false],
     ['a closed passkey prompt', new DOMException('closed', 'NotAllowedError'), false],
   ])('%s', (_name, error, expected) => {

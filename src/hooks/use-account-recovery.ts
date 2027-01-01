@@ -12,9 +12,8 @@ import {
   type AccountRecoveryFailure,
   accountRecoveryFailureFrom,
   hasNoAnswer,
-  passkeyNotCreatedMessage,
+  passkeyRefusedMessage,
 } from '@/utils/account-recovery-error';
-import { serverErrorIdFrom } from '@/utils/auth-error';
 import { usePassflow } from './use-passflow';
 
 /** Whose login is recovered. Only an administrator's link names a user id. */
@@ -257,9 +256,9 @@ export const useAccountRecovery = ({ relyingPartyId, link }: UseAccountRecoveryO
       () => passflow.recovery.addPasskey({ relyingPartyId }),
       finish,
       (e) => {
-        // Without an id it is the browser's own error, such as a closed prompt.
-        if (serverErrorIdFrom(e) !== undefined) failFinish(e);
-        else setError(passkeyNotCreatedMessage(setUpPhase.current?.methods.includes('password') ?? false));
+        const refused = passkeyRefusedMessage(e, setUpPhase.current?.methods.includes('password') ?? false);
+        if (refused) setError(refused);
+        else failFinish(e);
       },
     );
 
