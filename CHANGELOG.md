@@ -2,6 +2,19 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.76.0] - 2027-01-02
+
+Needs the same `@passflow/core` as 0.74.0.
+
+### Added
+
+- **`Passkey` has a button for recovery codes**, when the app takes them for account recovery. It says how many codes the person has left. **Get recovery codes** shows with none left, **Replace recovery codes** with some left. Before the new codes are made, the page says that the old ones stop working at once. The offer after a first passkey stays. New `KeyListAction` is the section it uses.
+- **The page says when the person may have to log in again for the codes.** This is for a page with no refresh token. After that login the same page opens, and the button works at once. `${origin}/`, or the address your hosted sign-in uses, must be a registered redirect URL, as for every step-up that opens a login.
+
+### Changed
+
+- **`Passkey` does not offer codes that the person cannot get:** to a person with an authenticator app, and in an app with a client secret when a new login must come first and there is no refresh token. An app that passes `upgrade.onSignInRequired` opens its own login, so it keeps the offer.
+
 ## [0.74.0] - 2027-01-02
 
 Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server that has it. With an older server the sign-in form has no link to it.
