@@ -279,6 +279,16 @@ export const TokenFromLink: Story = {
   }),
 };
 
+export const TokenRefused: Story = {
+  args: code('Enter your recovery token', {
+    factor: { type: 'recovery' },
+    label: 'Recovery token',
+    code: 'ABCD-EFGH-JKMN-PQRS',
+    canSubmit: true,
+    alert: { message: 'That token is wrong or no longer works. Ask your administrator for a new one.', tone: 'error' },
+  }),
+};
+
 export const Asked: Story = {
   args: screen('We told the administrator', {
     kind: 'status',

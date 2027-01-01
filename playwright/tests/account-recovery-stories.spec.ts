@@ -140,6 +140,10 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
     await expect(page.getByRole('textbox', { name: 'Recovery token' })).toHaveValue('ABCD-EFGH-JKMN-PQRS');
     await expect(button(page, 'Continue')).toBeEnabled();
   },
+  'token-refused': (page) =>
+    expect(page.getByRole('alert')).toHaveText(
+      'That token is wrong or no longer works. Ask your administrator for a new one.',
+    ),
   asked: async (page) => {
     await title(page, 'We told the administrator');
     await says(
@@ -261,13 +265,8 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
       'An Apple login with your verified email address can connect again in an app that allows it.',
       'A provider login with your verified email address can connect again in an app that allows it.',
     ),
-  'done-codes-left': (page) =>
-    says(
-      page,
-      'You have 6 recovery codes left. Replace them after you log in. Whoever has the old ones could use them.',
-    ),
-  'done-one-code-left': (page) =>
-    says(page, 'You have 1 recovery code left. Replace it after you log in. Whoever has the old one could use it.'),
+  'done-codes-left': (page) => says(page, 'You have 6 recovery codes left.'),
+  'done-one-code-left': (page) => says(page, 'You have 1 recovery code left.'),
   'done-no-codes': (page) =>
     says(
       page,

@@ -213,7 +213,13 @@ export const useAccountRecovery = ({ relyingPartyId, link }: UseAccountRecoveryO
     else if (phase.kind === 'recovery-code' && identifier) proof = { method: 'recovery_code', code, ...identifier };
     else if (phase.kind === 'token' && who) proof = { method: 'admin_token', code, ...who };
     const sent = proof;
-    if (sent) await call('check', () => passflow.recovery.verify(sent), goOn);
+    if (!sent) return;
+    await call(
+      'check',
+      () => passflow.recovery.verify(sent),
+      goOn,
+      (e) => fail(accountRecoveryFailureFrom(e, sent.method === 'admin_token')),
+    );
   };
 
   const sendFactorCode = async (factors: AccountRecoverySecondFactor[], factor: AccountRecoverySecondFactor) => {

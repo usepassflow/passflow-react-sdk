@@ -323,9 +323,7 @@ test('REQ-11 passkey recovery shows Google and six codes, then returns to login 
     exactText(page, 'A Google login with your verified email address can connect again in an app that allows it.'),
   ).toBeVisible();
   await expect(exactText(page, anotherAppCopy)).toBeVisible();
-  await expect(
-    exactText(page, 'You have 6 recovery codes left. Replace them after you log in. Whoever has the old ones could use them.'),
-  ).toBeVisible();
+  await expect(exactText(page, 'You have 6 recovery codes left.')).toBeVisible();
   expect(net.paths()).toEqual(['verify', 'passkey/start', 'passkey/complete']);
   await action(page, 'Log in').click();
   await expectLoginPage(page);
@@ -380,7 +378,7 @@ test('REQ-12 uses singular code wording and the generic name for an unknown prov
   await expect(
     exactText(page, 'A provider login with your verified email address can connect again in an app that allows it.'),
   ).toBeVisible();
-  await expect(page.getByText(/You have 1 recovery code left\./)).toBeVisible();
+  await expect(exactText(page, 'You have 1 recovery code left.')).toBeVisible();
 });
 
 test('REQ-13 a definitive ended response shows the ordinary expiration copy and restarts recovery', async ({ page }) => {

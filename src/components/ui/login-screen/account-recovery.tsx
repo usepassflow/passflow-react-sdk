@@ -290,10 +290,7 @@ const OWN_LOGINS: Record<LoginAccountRecoveryOwnLogin, string> = {
 const providerLine = ({ name = 'provider' }: LoginAccountRecoveryProvider) =>
   `${/^[aeiou]/i.test(name) ? 'An' : 'A'} ${name} login with your verified email address can connect again in an app that allows it.`;
 
-const codesLeftLine = (left: number) =>
-  left === 1
-    ? 'You have 1 recovery code left. Replace it after you log in. Whoever has the old one could use it.'
-    : `You have ${left} recovery codes left. Replace them after you log in. Whoever has the old ones could use them.`;
+const codesLeftLine = (left: number) => `You have ${left} recovery ${left === 1 ? 'code' : 'codes'} left.`;
 
 const DoneStep: FC<StepProps<'done'>> = ({ view, error, testId }) => {
   const { setUp, removedLogins, removedProviders, codesLeft, needsAuthenticator, onLogIn } = view;

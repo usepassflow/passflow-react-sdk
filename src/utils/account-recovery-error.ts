@@ -53,9 +53,12 @@ const messageFor = (error: unknown): string => {
   return serverMessageFor(error) ?? approvalUnknownErrorMessage;
 };
 
-/** What a failed recovery call means for the page. The server's raw text is never shown. */
-export const accountRecoveryFailureFrom = (error: unknown): AccountRecoveryFailure => {
+/** What a failed recovery call means for the page. The server's raw text is never shown. `isToken`: it sent an administrator's token. */
+export const accountRecoveryFailureFrom = (error: unknown, isToken = false): AccountRecoveryFailure => {
   const id = serverErrorIdFrom(error);
+  if (isToken && id === ACCOUNT_RECOVERY_PROOF_INVALID_ERROR_ID) {
+    return { kind: 'message', text: 'That token is wrong or no longer works. Ask your administrator for a new one.' };
+  }
   if (id === ACCOUNT_RECOVERY_SESSION_ENDED_ERROR_ID) return { kind: 'ended' };
   if (id === ACCOUNT_RECOVERY_INCOMPLETE_ERROR_ID) return { kind: 'incomplete' };
   return { kind: 'message', text: messageFor(error) };

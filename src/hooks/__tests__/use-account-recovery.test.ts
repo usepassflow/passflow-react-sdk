@@ -115,6 +115,14 @@ describe('the first proof', () => {
     expect(result.current.phase).toEqual({ kind: 'who' });
   });
 
+  it('sends the person to the administrator for a new token when theirs is refused', async () => {
+    const { result } = open({ link: { token: 'TOKEN', userId: 'u1' } });
+    recovery.verify.mockRejectedValueOnce(refusal('error.recovery.proof.invalid', 401));
+    await act(() => result.current.submitProof('TOKEN'));
+    expect(result.current.phase).toEqual({ kind: 'token', token: 'TOKEN' });
+    expect(result.current.error).toBe('That token is wrong or no longer works. Ask your administrator for a new one.');
+  });
+
   it('takes one call at a time', async () => {
     const { result } = open();
     toHow(result);
