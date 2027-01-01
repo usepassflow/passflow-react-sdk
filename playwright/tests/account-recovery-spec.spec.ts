@@ -379,8 +379,8 @@ test('REQ-13 a definitive ended response shows the ordinary expiration copy and 
 
   await submitRecoveryPassword(page);
 
-  await expectTitle(page, 'Your time is over');
-  await expect(exactText(page, 'For your safety you have 10 minutes. Nothing was changed.')).toBeVisible();
+  await expectTitle(page, 'This recovery has ended');
+  await expect(exactText(page, 'Start again to get back into your account.')).toBeVisible();
   await action(page, 'Start again').click();
   await expectTitle(page, whoTitle);
   await expect(page.getByRole('textbox', { name: 'Email', exact: true })).toHaveValue('');
@@ -465,8 +465,8 @@ for (const passwordOffered of [true, false]) {
         exactText(
           page,
           passwordOffered
-            ? "The passkey wasn't created. Try again or set a password."
-            : "The passkey wasn't created. Try again.",
+            ? "The passkey wasn't created. It needs your fingerprint, face or PIN. Try again or set a password."
+            : "The passkey wasn't created. It needs your fingerprint, face or PIN. Try again, or use another device.",
         ),
       ).toBeVisible();
       expect(net.paths()).toEqual(['verify', 'passkey/start']);

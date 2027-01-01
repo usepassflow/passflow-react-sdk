@@ -100,8 +100,24 @@ test("lists exactly the server's factors, in its order, with the first selected"
   await expect(factors.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog(page).getByTestId('upgrade-dialog-factor-passkey')).toHaveCount(0);
   // The recovery-code field, not the authenticator one.
-  await expect(dialog(page).getByTestId('upgrade-dialog-code')).toHaveAttribute('maxlength', '16');
+  await expect(dialog(page).getByTestId('upgrade-dialog-code')).toHaveAttribute('maxlength', '24');
 });
+
+for (const [name, pasted, arrives] of [
+  ['dashes arrives whole', 'ABCD-EFGH-JKMN-PQRS', 'ABCD-EFGH-JKMN-PQRS'],
+  ['spaces arrives without them', 'ABCD EFGH JKMN PQRS', 'ABCDEFGHJKMNPQRS'],
+] as const) {
+  test(`a recovery code pasted with ${name}`, async ({ page }) => {
+    await signedInOnStepUp(page, [challenge({ acr_values: '2', available_factors: ['recovery_codes'] })]);
+    const bodies = await commitReplies(page, () => ({ status: 401, json: { error: { id: 'x', message: 'x', status: 401 } } }));
+    await loadProtected(page);
+    const code = dialog(page).getByTestId('upgrade-dialog-code');
+    await code.focus();
+    await page.evaluate((text) => document.execCommand('insertText', false, text), pasted);
+    await dialog(page).getByRole('button', { name: 'Verify', exact: true }).click();
+    await expect.poll(() => JSON.stringify(bodies)).toContain(`"${arrives}"`);
+  });
+}
 
 test('sign-in required closes the dialog and goes to the app sign-in route, with no retry', async ({ page }) => {
   const api = await signedInOnStepUp(page, [signInAgain]);

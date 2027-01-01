@@ -321,6 +321,8 @@ The server publishes the setting as `screens` in `GET /app/settings`:
 
 **The sign-in in your app asks the server first.** This needs the server's setting: with `signInRequired={false}` and a list in your code, the form shows at once and shares no session. When the server has the sign-in or the sign-up on the page that opens, the provider goes through the server's `/oidc/authorize` before it shows the form. When the server has a session, it answers at once and no form shows. Else the form shows. This happens at most once for each page load, and not after a sign-out in the open page. After a sign-out, the next sign-in in that tab asks for the credentials again. The way through the server drops the other query parameters of the form's address, such as `plan` in `/signup?plan=pro`. A [cookie app](#cookie-apps), an app with a client secret and a page without `https` show the form at once and share no session. An invited person's first sign-in on your app's form starts no shared session either. When the way through the server gets no answer, because the network failed or the user left the form and opened the sign-in again in the same tab, the form shows and the sign-in works, but it starts no shared session. That tab does not ask the server again until a later start is answered.
 
+**`prompt=login` always shows the login form**, also to a signed-in person: add it to the address of a sign-in screen, such as `/signin?prompt=login`. A sign-in that starts at the server then asks for the credentials again.
+
 **A sign-in that has started stays the same one** when the user moves between your app and the hosted page, for example from the sign-in in your app to a hosted sign-up. A sign-up under a request that this tab did not start ends on the sign-in form.
 
 **Your code can override the server's setting**, flow by flow, with `screens`. A flow that is not in the list stays as the server has it. With `signInRequired={false}` a list is [the whole list](#sign-in-required), and a flow that is not in it is on the hosted page.
@@ -712,9 +714,9 @@ A [company's sign-in page](#single-sign-on-sso), `/web/sso/<connection id>`, doe
 
 <a id="joined_tenant_id"></a>**`joined_tenant_id`.** When a person accepts an invitation, the hosted login opens the invitation's address with `joined_tenant_id=<tenant id>` added: the tenant they have just joined. It comes only after an accepted invitation, and not when the tenant is unknown or the invitation names more than one. In your app, treat it as a hint. Anyone can write it into a link, and the person who accepted the invitation can be another person than the one signed in to your app. So start your app's own sign-in first, and open that tenant only if the signed-in person belongs to it. If a social or SSO sign-in with an invitation comes back with an error, the sign-in form shows the reason, or says that the person has not joined yet. It also asks them to open the invitation link again where that can help. After an invitation without a `redirect_url` the form does not know about the invitation, so an error without a text of its own shows the general text.
 
-**Links to the app's own screens.** When the app's [setting on the server](#screens) has the sign-in, the sign-up or the forgotten password in the app, the visible links between them on this page open the app's screen, and the open sign-in goes along. With no open sign-in and a `redirectto` that names another page of the hosted login, such as `/web/push-enrolment`, the links stay here. Nothing else leaves this page: its routes, "Start again", the invitation and the password reset keep their own addresses. When the server asks for a new password and the forgotten password is in the app, the app's form opens empty and does not say why.
+**Links to the app's own screens.** When the app's [setting on the server](#screens) has the sign-in, the sign-up, the forgotten password or the account recovery in the app, the visible links to them on this page open the app's screen, and the open sign-in goes along. With no open sign-in and a `redirectto` that names another page of the hosted login, such as `/web/push-enrolment`, the links stay here. Nothing else leaves this page: its routes, "Start again", the invitation and the password reset keep their own addresses. When the server asks for a new password and the forgotten password is in the app, the app's form opens empty and does not say why.
 
-**`prompt=login`.** A signed-in person who opens the sign-in page goes straight to the end above, or to the invitation when the URL carries one. Add `prompt=login` to the URL to show the form anyway. With an open sign-in request (`parent_challenge_id`) it also keeps a live session from finishing that request. It does not override an address that is not allowed ("Start the sign-in from the service") or a sign-in that is just coming back to this page. The flow adds it itself when a sign-in fails on its way back or someone leaves an unfinished step, so that an older session does not finish that sign-in.
+**`prompt=login`.** A signed-in person who opens the sign-in page goes straight to the end above, or to the invitation when the URL carries one. Add `prompt=login` to the URL to show the form anyway. With an open sign-in request (`parent_challenge_id`) it also keeps a live session from finishing that request. It does not override an address that is not allowed ("Start the sign-in from the service") or a sign-in that is just coming back to this page. The flow adds it itself when a sign-in fails on its way back or someone leaves an unfinished step, and after a recovery or a password reset, so that an older session does not finish that sign-in.
 
 **Pages of your own.** `PassflowFlow` waits for the session where it needs to. Your own pages, such as bank lock and push enrolment, must wait themselves, as `WithSession` does:
 
@@ -1855,7 +1857,7 @@ No props required.
 
 Component for setting a new password.
 
-The server's answer decides what comes next. When the server only confirms the new password, nobody is signed in: the page says "Your password is changed", and **Log in** opens the login form. After that login the user goes to the address of the reset link, when it happens on the same open page: the address is only in the page's memory. A login on the hosted page or after a reload goes to your default address. When the answer holds a login, the page finishes it, with the emailed code or the second factor it still needs. A sign-up that started from an emailed link ends this way.
+The server's answer decides what comes next. When the server only confirms the new password, nobody is signed in: the page says "Your password is changed", and **Log in** always shows the login form, also after a reload. When a sign-in hook or the login gate refuses the login that follows the reset, the same page shows the text of the refusal. After that login the user goes to the address of the reset link, when it happens on the same open page: the address is only in the page's memory. That also holds for a reset and a login on the hosted page, when its address names no other page to end at. After a reload, or when only the login is on the hosted page, the user goes to your default address. When the answer holds a login, the page finishes it, with the emailed code or the second factor it still needs. A sign-up that started from an emailed link ends this way.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
@@ -1909,7 +1911,8 @@ import { AccountRecovery } from '@passflow/react';
 - **A token from an administrator** works always, also when the app offers no way. The administrator's link opens the page with `#recovery_token=…&user_id=…`. The page takes both out of the address at once and sends nothing before the person presses **Continue**.
 - **A second factor** of the account is asked for too. A passkey or a security key does not count here.
 - **The person has 10 minutes** after the first proof. A reload starts again.
-- **The login request** in the address stays, so the login after the recovery ends where the person wanted to go. The live session of another person does not finish it from this page. When the address of your recovery page does not end in `/recovery`, or that of your password reset page in `/password/reset`, name it as `route` in [`screens`](#screens) too, not only on the server.
+- **Log in** always shows the login form, also after a reload and with another session still in the browser.
+- **The login request** in the address stays, so the login after the recovery ends where the person wanted to go. The live session of another person does not finish it. When the address of your recovery page does not end in `/recovery`, or that of your password reset page in `/password/reset`, name it as `route` in [`screens`](#screens) too, not only on the server.
 - **Your app has its own login form and people recover on the hosted login page:** a passkey made there works on your form only when its `relyingPartyId` is your form's host or a parent domain of it. Otherwise the hosted page offers only a password. Where no password can be set, it offers the passkey, says that another login page may not accept it, and **Log in** opens the hosted page's own form. To offer a passkey for your form, give your app its own `/recovery` page, or use one `relyingPartyId` for both domains.
 - On a `human_only` app the [human check](#bot-mode-and-webmcp-tools) covers the emailed code and the request to the administrator.
 
@@ -2163,7 +2166,7 @@ const { available, autoAvailable, pending, isPending, signIn, autoSignIn, cancel
 Hook for resetting user password.
 
 ```typescript
-const { fetch, isLoading, isError, error, isPasswordChanged, isPasswordSaved, isSignInFromApp } = useResetPassword();
+const { fetch, isLoading, isError, error, isPasswordChanged, isPasswordSaved, isSignInFromApp, isSignInRefused } = useResetPassword();
 ```
 
 **Returns:**
@@ -2177,6 +2180,7 @@ const { fetch, isLoading, isError, error, isPasswordChanged, isPasswordSaved, is
 | isPasswordChanged | `boolean` | The password was changed and nobody is signed in |
 | isPasswordSaved | `boolean` | The password was saved, but the user is not signed in |
 | isSignInFromApp | `boolean` | With `isPasswordSaved`: the user signs in from the app they came from, so show no link to your sign-in page |
+| isSignInRefused | `boolean` | With `isPasswordSaved`: a sign-in hook or the login gate refused the login after the reset, and `error` is its text |
 
 `fetch` resolves `true` only when there is a session. When `isPasswordChanged` is true, it resolved `false` and there is no error: show your login page.
 
@@ -2298,7 +2302,7 @@ const { phase, busy, error, identify, chooseProof, submitProof, createPasskey, s
 | `set-up` | The new logins in `methods`, and `minutes` | `createPasskey()`, `openPassword()` |
 | `password` | A field for the new password | `setPassword(password)` |
 | `done` | The `result`: what was set up and what was removed | Your login page |
-| `ended` | The time is over. With `finishUnknown` the new login may be saved, because its request got no answer: ask the person to try it first | `startAgain()` |
+| `ended` | The recovery has ended. With `finishUnknown` the new login may be saved, because its request got no answer: ask the person to try it first | `startAgain()` |
 | `incomplete` | The new login is saved, but an old one may still work | Your login page |
 
 **Also returned:**
@@ -2306,7 +2310,8 @@ const { phase, busy, error, identify, chooseProof, submitProof, createPasskey, s
 | Property | Type | Description |
 |----------|------|-------------|
 | who | `AccountRecoveryWho \| null` | Whose login is recovered |
-| busy | `'check' \| 'send' \| 'passkey' \| null` | The call in flight. A second call does nothing until it ends |
+| newLogin | `'passkey' \| 'password' \| null` | The new login that is saved, or may be because its request got no answer |
+| busy | `'check' \| 'send' \| 'passkey' \| null` | The call in flight. A second call does nothing until it ends. Offer no way out of `set-up` and `password` meanwhile: the new login may be saved |
 | error | `string \| null` | The text to show. The step stays |
 | back | `() => void` | Goes one step back, where there is one |
 | startAgain | `() => void` | Forgets the recovery and shows the first step |

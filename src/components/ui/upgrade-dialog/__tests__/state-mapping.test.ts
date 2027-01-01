@@ -58,7 +58,7 @@ describe('step-up code contracts', () => {
   });
 
   it('asks for a recovery code in a text field', () => {
-    expect(codeContract('recovery_codes', 8)).toMatchObject({ entry: 'text', maxLength: 16 });
+    expect(codeContract('recovery_codes', 8)).toMatchObject({ entry: 'text', maxLength: 24 });
   });
 
   it('takes the authenticator digit count from the challenge', () => {
@@ -82,8 +82,8 @@ describe('step-up code contracts', () => {
     }
   });
 
-  it('caps a recovery code at the server maximum of sixteen', () => {
-    expect(codeLength('recovery_codes')).toBe(16);
+  it('takes the longest recovery code with its dashes, and more', () => {
+    expect(codeLength('recovery_codes')).toBe(24);
   });
 });
 

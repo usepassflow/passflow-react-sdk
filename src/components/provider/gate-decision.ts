@@ -114,6 +114,9 @@ export const bringsConnection = (search: string): boolean => {
   return Boolean(query.get('connection')) && !query.get('error');
 };
 
+/** prompt=login always shows the login form, also to a person who is signed in. */
+export const promptsLogin = (search: string): boolean => new URLSearchParams(search).get('prompt') === 'login';
+
 /** The address, or a hash route in it, has what an emailed link or a sign-in request brings. */
 export const bringsLink = (search: string, hash: string): boolean => {
   const address = `${search}&${hash.replace(/^[^?&]*[?&]?/, '')}`;
@@ -162,6 +165,7 @@ export const decideGate = (input: GateInput): GateDecision => {
   const isHome = pathname === pathOf(home);
   if (input.signedInHere && answer === 'flow' && !isHome) return 'flow';
   if (match.screen === 'two_factor_verify' && input.owesSecondFactor) return 'flow';
+  if (promptsLogin(search) && !input.signedInHere) return opened(match);
   const canAccept = hasInvitation && screens.flows.invitation.kind !== 'disabled';
   if (isForm && canAccept && input.isFirstAddress) return 'invitation';
   return isHome ? 'app' : 'asked-page';

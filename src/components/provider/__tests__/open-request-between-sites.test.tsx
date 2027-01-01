@@ -691,6 +691,26 @@ describe('on the hosted page', () => {
       await expectOwnForm();
     });
 
+    it.each([
+      ['an old login may still work', ['error.recovery.incomplete'], 'Your new login is saved'],
+      [
+        'the finish got no answer',
+        ['error.service.unavailable', 'error.recovery.session.ended'],
+        "We can't tell if your new login was saved",
+      ],
+    ])('"Log in" opens the form of this page after a passkey when %s', async (_name, refusals, title) => {
+      await openRecovery(app);
+      await setUp('passkey');
+      const add = vi.spyOn(recovery, 'addPasskey');
+      for (const id of refusals) {
+        add.mockRejectedValueOnce(Object.assign(new Error('x'), { id, status: 503 }));
+        await press('Create a passkey');
+      }
+      await screen.findByText(title);
+      await press('Log in');
+      await expectOwnForm();
+    });
+
     it("leaves for the app's form when nothing was set up", async () => {
       await openRecovery(app);
       await setUp('passkey');

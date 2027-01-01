@@ -586,16 +586,24 @@ export const passwordSavedSignInAgainErrorId = 'error.reset.password_saved.sign_
 export const passwordSavedSignInAgainMessage =
   'Your new password is saved. Go back to the service and sign in with your new password.';
 
+/** A hook or the login gate refused the login that follows a reset. The text is the customer's. */
+export const isSignInRefusedAfterReset = (error: unknown): boolean => {
+  const id = serverErrorIdFrom(error);
+  return id === 'error.api.hook.denied' || id === 'error.api.login_gate.refused';
+};
+
 /**
  * An error from `/auth/password/change` that comes after the password was already changed, so the screen must not ask
  * for it again: a 429 refused only what should follow, such as the emailed code, and {@link passwordSavedSignInAgainErrorId}
  * asks for a new sign-in. That one is told by its id: any other 403 is a refused link. The limit on requests is a 429 too,
- * but it refuses the request before the password is read.
+ * but it refuses the request before the password is read. {@link isSignInRefusedAfterReset} counts only with `isResetLink`:
+ * on a link that continues a sign-up the same ids can mean that no account was made.
  */
-export const isPasswordSavedError = (error: unknown): boolean => {
+export const isPasswordSavedError = (error: unknown, isResetLink = false): boolean => {
   const serverError = readServerError(error);
   const id = readField(serverError, 'id');
   return (
+    (isResetLink && isSignInRefusedAfterReset(error)) ||
     id === passwordSavedSignInAgainErrorId ||
     id === 'error.verification.code.rate_limited' ||
     (readField(serverError, 'status') === 429 && id !== rateLimitedErrorId)
@@ -604,12 +612,15 @@ export const isPasswordSavedError = (error: unknown): boolean => {
 
 /**
  * Error copy for the new-password screen (reset link or registration continuation): a password that was saved anyway has
- * its own copy; an app without passwords has its own too, and so has an app that takes invited people only; allow-listed
+ * its own copy, or the text of the refused login (`isResetLink`, as above); an app without passwords has its own too, and so has an app that takes invited people only; allow-listed
  * ids show the server message; Passflow being unavailable shows core's message; a refused or spent link (any other 4xx,
  * an `error.token.*` id) asks for a new one; any other server or network failure asks to retry. The raw message of
  * anything else is never shown.
  */
-export const newPasswordErrorMessage = (error: unknown): string => {
+export const newPasswordErrorMessage = (error: unknown, isResetLink = false): string => {
+  if (isResetLink && isSignInRefusedAfterReset(error)) {
+    return String(readField(readServerError(error), 'message') ?? '').trim() || authErrorFor('sign-in', 'password').message;
+  }
   if (serverErrorIdFrom(error) === passwordSavedSignInAgainErrorId) return passwordSavedSignInAgainMessage;
   if (isPasswordSavedError(error)) {
     const isCodeRefused = serverErrorIdFrom(error) === 'error.verification.code.rate_limited';

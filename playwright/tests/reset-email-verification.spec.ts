@@ -209,6 +209,37 @@ test.describe('a 403 after the new password was sent', () => {
   });
 });
 
+for (const continuation of [false, true]) {
+  test(`a login refused after ${continuation ? 'a continued sign-up keeps the form' : 'the reset shows the text and Log in'}`, async ({ page }) => {
+    const text = `Ask your manager for access. ${'Long'.repeat(100)}`;
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.route('**/auth/password/change', (route) => route.fulfill({
+      status: 403, json: errorBody('error.api.login_gate.refused', text, 403, '/auth/password/change'),
+    }));
+    await page.goto(`${appOrigin}/web/password/reset?token=${resetToken(continuation)}&state=parent-state&parent_challenge_id=parent-row`);
+    await page.locator('#password').fill(password);
+    await page.getByRole('button', { name: continuation ? 'Create account' : 'Save new password', exact: true }).click();
+
+    const title = page.getByRole('heading', { name: 'Your password is changed', exact: true });
+    if (continuation) {
+      await expect(page.getByRole('alert')).toBeVisible();
+      await expect(page.locator('#password')).toBeVisible();
+      await expect(title).toHaveCount(0);
+      return;
+    }
+    await expect(title).toBeVisible();
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await expect(page.locator('#password')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/web/signin' && !url.searchParams.has('token'));
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+      parent_challenge_id: 'parent-row',
+      prompt: 'login',
+    });
+  });
+}
+
 test.describe('a server that only changes the password', () => {
   const change = async (page: Page, answer: Record<string, unknown>, search = '') => {
     await page.route('**/auth/password/change', (route) => route.fulfill({ json: { status: 'password_changed', ...answer } }));

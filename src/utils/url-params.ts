@@ -42,6 +42,12 @@ const pageQueries = (): string[] =>
 /** Whether the page's address asks for the sign-in form with `prompt=login`, in its own query or in that of a hash route. */
 export const asksForForm = (): boolean => pageQueries().some((query) => new URLSearchParams(query).get('prompt') === 'login');
 
+/** The `token` of an emailed link in the page's address. */
+export const readLinkToken = (): string | undefined =>
+  pageQueries()
+    .map((query) => new URLSearchParams(query).get('token'))
+    .find(Boolean) ?? undefined;
+
 const isParentChallengePair = (pair: string): boolean =>
   Array.from(new URLSearchParams(pair).keys())[0]?.toLowerCase() === 'parent_challenge_id';
 

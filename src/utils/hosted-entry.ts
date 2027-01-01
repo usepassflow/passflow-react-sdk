@@ -1,6 +1,5 @@
 import type { TargetVerdict } from './hosted-target';
 import { freshSignInSearch } from './second-factor';
-import { readParentChallengeIdFromURL } from './url-params';
 
 export type HostedEntryInput = {
   hasUrlError: boolean;
@@ -40,17 +39,11 @@ export const hostedEntry = (input: HostedEntryInput): HostedEntry => {
   return !landed && hasInviteToken ? 'invitation' : 'finish';
 };
 
-/** The search a step that was left keeps for the sign-in form, "?"-prefixed: a fresh one, with prompt=login. */
-export const leaveSearch = (search: string): string => withPromptLogin(freshSignInSearch(search));
-
 /**
- * What the way out of an account recovery or a password reset keeps for the sign-in form. Nobody is logged in by them, so
- * with an open request it asks for the form: the live session of another person must not finish that request.
+ * The search the sign-in form gets after a step that was left, a recovery or a password reset, "?"-prefixed: a fresh one,
+ * with prompt=login, so the form shows also after a reload.
  */
-export const loggedOutSearch = (search: string): string => {
-  const kept = freshSignInSearch(search);
-  return readParentChallengeIdFromURL() ? withPromptLogin(kept) : kept;
-};
+export const leaveSearch = (search: string): string => withPromptLogin(freshSignInSearch(search));
 
 /** The search with prompt=login, "?"-prefixed. Everything else stays, error and message too. */
 export const withPromptLogin = (search: string): string => {

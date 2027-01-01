@@ -354,10 +354,10 @@ export const getAccountRecoveryScreen = (
             },
           }
         : {
-            title: 'Your time is over',
+            title: 'This recovery has ended',
             state: {
               ...plainInfo,
-              message: 'For your safety you have 10 minutes. Nothing was changed.',
+              message: 'Start again to get back into your account.',
               primaryAction: startAgain,
               testId: 'account-recovery-ended',
             },

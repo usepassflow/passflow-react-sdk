@@ -1,15 +1,18 @@
-import { isPasswordChanged as isChangeOnly } from '@passflow/core';
+import { isPasswordChanged as isChangeOnly, parseToken } from '@passflow/core';
 import { useCallback, useContext, useState } from 'react';
 import { PassflowContext } from '@/context';
 import {
   isPasswordSavedError,
+  isSignInRefusedAfterReset,
   newPasswordErrorMessage,
   passwordSavedSignInAgainErrorId,
   redirectOf,
   serverErrorIdFrom,
+  undefinedOnCatch,
 } from '@/utils';
 import { afterPasswordReset } from '@/utils/after-password-reset';
 import { lacksSession } from '@/utils/lacks-session';
+import { readLinkToken } from '@/utils/url-params';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
 
@@ -28,12 +31,17 @@ export type UseResetPasswordProps = () => {
   isPasswordChanged: boolean;
   /**
    * The password was changed, but there is no session: the emailed code that should follow was refused for now (429),
-   * or the user must go back to the app and sign in there. Asking for the password again would be wrong. `error` holds
-   * the text to show.
+   * the login was refused (`isSignInRefused`), or the user must go back to the app and sign in there. Asking for the
+   * password again would be wrong. `error` holds the text to show.
    */
   isPasswordSaved: boolean;
   /** With `isPasswordSaved`: the user signs in from the app they came from, so a link to this page's sign-in is wrong. */
   isSignInFromApp: boolean;
+  /**
+   * With `isPasswordSaved`: a sign-in hook or the login gate refused the login that follows the reset, and `error` is its
+   * text. Never on a link that continues a sign-up: there the same refusal can mean that no account was made.
+   */
+  isSignInRefused: boolean;
   reset: () => void;
   /** The emailed-code step a password change may answer with. No resend: the reset link is spent. */
   emailCode: UseEmailCodeStep;
@@ -48,6 +56,7 @@ export const useResetPassword: UseResetPasswordProps = () => {
   const [isPasswordChanged, setIsPasswordChanged] = useState(false);
   const [isPasswordSaved, setIsPasswordSaved] = useState(false);
   const [isSignInFromApp, setIsSignInFromApp] = useState(false);
+  const [isSignInRefused, setIsSignInRefused] = useState(false);
   const emailCode = useEmailCodeStep();
 
   const fetch = useCallback(
@@ -55,6 +64,8 @@ export const useResetPassword: UseResetPasswordProps = () => {
       setIsLoading(true);
       setIsError(false);
       setErrorMessage('');
+      const claims = undefinedOnCatch(parseToken)(resetToken ?? readLinkToken() ?? '');
+      const isResetLink = claims !== undefined && !('registration_continuation' in claims);
       try {
         const answer = resetToken
           ? await passflow.resetPassword(newPassword, undefined, resetToken)
@@ -73,8 +84,9 @@ export const useResetPassword: UseResetPasswordProps = () => {
         // The password was saved: nothing failed.
         if (!signInFromApp) console.error('[passflow] password change failed', e);
         setIsError(true);
-        setErrorMessage(newPasswordErrorMessage(e));
-        setIsPasswordSaved(isPasswordSavedError(e));
+        setErrorMessage(newPasswordErrorMessage(e, isResetLink));
+        setIsPasswordSaved(isPasswordSavedError(e, isResetLink));
+        setIsSignInRefused(isResetLink && isSignInRefusedAfterReset(e));
         setIsSignInFromApp(signInFromApp);
         return false;
       } finally {
@@ -91,6 +103,7 @@ export const useResetPassword: UseResetPasswordProps = () => {
     setIsPasswordChanged(false);
     setIsPasswordSaved(false);
     setIsSignInFromApp(false);
+    setIsSignInRefused(false);
   };
 
   return {
@@ -101,6 +114,7 @@ export const useResetPassword: UseResetPasswordProps = () => {
     isPasswordChanged,
     isPasswordSaved,
     isSignInFromApp,
+    isSignInRefused,
     reset,
     emailCode,
   } as const;

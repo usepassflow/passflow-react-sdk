@@ -163,6 +163,22 @@ describe('the link of an administrator', () => {
   });
 });
 
+it.each([
+  ['recovery_code', { method: 'recovery_code', ...ann }],
+  ['admin_token', { method: 'admin_token', ...ann }],
+] as const)('sends a pasted %s without spaces', async (proof, sentWith) => {
+  const { result } = open();
+  toHow(result);
+  await act(() => result.current.chooseProof(proof));
+  recovery.verify.mockResolvedValueOnce(owes({ method: 'recovery_code' }));
+  await act(() => result.current.submitProof(' ABCD EFGH-JKMN PQRS '));
+  expect(recovery.verify).toHaveBeenCalledWith({ ...sentWith, code: 'ABCDEFGH-JKMNPQRS' });
+  await act(() => result.current.chooseFactor({ method: 'recovery_code' }));
+  recovery.verifySecondFactor.mockResolvedValueOnce(setUp);
+  await act(() => result.current.submitFactor('ABCD EFGH'));
+  expect(recovery.verifySecondFactor).toHaveBeenCalledWith({ method: 'recovery_code', code: 'ABCDEFGH' });
+});
+
 describe('an administrator', () => {
   it('is asked as a first proof', async () => {
     const { result } = open();
@@ -238,8 +254,11 @@ describe('the new login', () => {
   });
 
   it.each([
-    [['passkey', 'password'], "The passkey wasn't created. Try again or set a password."],
-    [['passkey'], "The passkey wasn't created. Try again."],
+    [
+      ['passkey', 'password'],
+      "The passkey wasn't created. It needs your fingerprint, face or PIN. Try again or set a password.",
+    ],
+    [['passkey'], "The passkey wasn't created. It needs your fingerprint, face or PIN. Try again, or use another device."],
   ] as const)('stays when the passkey prompt is closed: %j', async (methods, message) => {
     const { result } = open();
     await prove(result, { next: 'set_up', expires_in: 600, set_up: [...methods] });
@@ -339,6 +358,22 @@ describe('a finish that got no answer', () => {
     await act(() => result.current.chooseProof('recovery_code'));
     await act(() => result.current.submitProof('AAAA'));
     expect(result.current.phase).toEqual({ kind: 'ended', finishUnknown: false });
+  });
+
+  it('names the login that is saved or may be', async () => {
+    const { result } = open();
+    await prove(result, setUp);
+    expect(result.current.newLogin).toBeNull();
+    recovery.addPasskey.mockRejectedValueOnce(refusal('error.otp.expired', 400)).mockRejectedValueOnce(lost);
+    await act(() => result.current.createPasskey());
+    expect(result.current.newLogin).toBeNull();
+    await act(() => result.current.createPasskey());
+    expect(result.current.newLogin).toBe('passkey');
+    recovery.setPassword.mockRejectedValueOnce(refusal('error.recovery.incomplete', 500));
+    await act(() => result.current.setPassword('new password'));
+    expect(result.current.newLogin).toBe('password');
+    act(() => result.current.startAgain());
+    expect(result.current.newLogin).toBeNull();
   });
 
   it.each([

@@ -758,7 +758,7 @@
   font-size: var(--passflow-body-2);
   font-weight: var(--passflow-medium);
   text-align: center;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   user-select: all;
 }
 
@@ -790,9 +790,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--passflow-spacing-2);
+}
+
+/* Two codes in a row, or one where two do not fit. */
+.passflow-2fa-recovery-codes > li {
+  flex: 1 0 calc(50% - var(--passflow-spacing-2));
 }
 
 /* Waiting for a push approval: the instruction, the number to type on the other browser, and its countdown. */

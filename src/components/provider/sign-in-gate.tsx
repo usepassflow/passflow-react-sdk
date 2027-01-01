@@ -11,7 +11,7 @@ import { usePassflow } from '@/hooks/use-passflow';
 import { forgetReturnPath, hasSignedOutHere, rememberReturnPath } from '@/utils/hosted-sign-in';
 import { recoveryCodesShown } from '@/utils/recovery-codes-shown';
 import { parentChallengeIdOf } from '@/utils/url-params';
-import { bringsConnection, bringsLink, decideGate, type GateDecision } from './gate-decision';
+import { bringsConnection, bringsLink, decideGate, type GateDecision, promptsLogin } from './gate-decision';
 import { HostedSignIn } from './hosted-sign-in';
 import { flowOf, hashRouteTarget, matchAddress, type ResolvedScreens } from './resolve-screens';
 import { errorsOf, type SignInGateState } from './use-sign-in-gate';
@@ -162,6 +162,12 @@ export const SignInGate: FC<SignInGateProps> = ({
     if (decision === 'app' && !isAppAddress) {
       const askedPage = gate.context.takeAskedPage();
       if (askedPage) move(askedPage);
+      else if (promptsLogin(location.search)) {
+        // The login is done: the app must not turn into the form again when it changes its query.
+        const query = new URLSearchParams(location.search);
+        query.delete('prompt');
+        move(location.pathname + window.location.hash, query.toString());
+      }
     } else if (decision === 'sign-in-and-remember') gate.remember();
     // A plain visit to the home page: the page stored earlier was asked for on another visit.
     // The same for a public page: the user left the sign-in that would have opened it.
@@ -213,6 +219,8 @@ export const SignInGate: FC<SignInGateProps> = ({
         <HostedSignIn
           key={hostedFlow}
           start={(isAutomatic) => {
+            // The session of the server must not answer in place of the form.
+            if (promptsLogin(location?.search ?? '')) gate.context.signInAgain();
             if (asksServer) return gate.askServer(hostedFlow);
             gate.hasStarted.current = true;
             // The button says "Sign in", also after a sign-up.

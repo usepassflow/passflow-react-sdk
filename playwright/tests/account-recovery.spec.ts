@@ -204,7 +204,7 @@ test('an ended recovery starts again at the first step', async ({ page }) => {
   await press(page, 'Set a password');
   await page.getByLabel('New password', { exact: true }).fill(newPassword);
   await press(page, 'Save new password');
-  await expectTitle(page, 'Your time is over');
+  await expectTitle(page, 'This recovery has ended');
   await press(page, 'Start again');
   await expectTitle(page, 'Get back into your account');
 });
@@ -240,36 +240,50 @@ test('an old login that may still work', async ({ page }) => {
 });
 
 test('a closed passkey prompt and the advice keep the recovery', async ({ page }) => {
-  await openRecovery(
+  const server = await openRecovery(
     page,
-    { verify: [setUp('passkey', 'password')], 'passkey/start': [passkeyStart] },
+    { verify: [setUp('passkey', 'password')], 'passkey/start': [passkeyStart, passkeyStart] },
     { closesPrompt: true },
   );
   await proveWithCode(page);
   await press(page, 'Create a passkey');
-  await expect(page.getByRole('alert')).toHaveText("The passkey wasn't created. Try again or set a password.");
+  await expect(page.getByRole('alert')).toHaveText("The passkey wasn't created. It needs your fingerprint, face or PIN. Try again or set a password.");
+  await press(page, 'Create a passkey');
+  await expect.poll(() => server.paths().filter((path) => path === 'passkey/start')).toHaveLength(2);
+  await expect(page.getByRole('alert')).toBeVisible();
   await press(page, 'What to do instead');
   await expect(page.getByText('Lost a passkey: log in and remove it in your profile.')).toBeVisible();
   await press(page, 'Set a password');
   await expectTitle(page, 'Set a password');
 });
 
-test('an answer after Cancel changes nothing', async ({ page }) => {
-  let release = (_answer: { json: unknown }) => {};
-  const late = new Promise<{ json: unknown }>((resolve) => {
-    release = resolve;
+for (const [name, path, save, leave, title] of [
+  ['passkey', 'passkey/complete', 'Create a passkey', 'Cancel', 'Set up a new login'],
+  ['password', 'password', 'Save new password', 'Back', 'Set a password'],
+] as const) {
+  test(`nobody leaves while the new ${name} is saved`, async ({ page }) => {
+    let release = (_answer: { json: unknown }) => {};
+    const late = new Promise<{ json: unknown }>((resolve) => {
+      release = resolve;
+    });
+    const server = await openRecovery(page, {
+      verify: [setUp('passkey', 'password')],
+      'passkey/start': [passkeyStart],
+      [path]: [late],
+    });
+    await proveWithCode(page);
+    if (name === 'password') {
+      await press(page, 'Set a password');
+      await page.getByLabel('New password', { exact: true }).fill(newPassword);
+    }
+    await press(page, save);
+    await expect.poll(server.paths).toContain(path);
+    await expect(page.getByRole('button', { name: leave, exact: true })).toBeDisabled();
+    await expectTitle(page, title);
+    release(recovered({ set_up: name }));
+    await expectTitle(page, 'Your new login is ready');
   });
-  const server = await openRecovery(page, { verify: [setUp('passkey')], 'passkey/start': [late] });
-  await proveWithCode(page);
-  await press(page, 'Create a passkey');
-  await expect.poll(server.paths).toEqual(['verify', 'passkey/start']);
-  await press(page, 'Cancel');
-  release(passkeyStart);
-  await expectLoginPage(page);
-  await waitForRequestsSoFar(page);
-  await expect(page.getByText('Your time is over')).toHaveCount(0);
-  expect(server.paths()).toEqual(['verify', 'passkey/start']);
-});
+}
 
 test('a reload starts again', async ({ page }) => {
   await openRecovery(page, { verify: [setUp('passkey')] });

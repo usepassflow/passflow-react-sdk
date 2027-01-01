@@ -32,6 +32,31 @@ describe('recovery codes file', () => {
     expect(revoke).toHaveBeenCalledWith('blob:codes');
   });
 
+  it('has the codes as the screen shows and copies them, in groups of four', async () => {
+    let blob: Blob | undefined;
+    const createObjectURL = (value: Blob) => {
+      blob = value;
+      return 'blob:codes';
+    };
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const writeText = vi.fn();
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const codes = ['ABCDEFGHJKMNPQRS', 'ABCDEFGHJK', 'ABCD-EFGH-JKMN'];
+    const shown = ['ABCD-EFGH-JKMN-PQRS', 'ABCD-EFGH-JK', 'ABCD-EFGH-JKMN'];
+
+    const { state } = getTwoFactorRecoveryCodesScreen({ codes, busy: false, onContinue: () => {} });
+    if (state.kind !== 'two-factor-recovery-codes') throw new Error(state.kind);
+    state.onCopy();
+    state.onDownload?.();
+    vi.unstubAllGlobals();
+
+    expect(state.codes).toEqual(shown);
+    expect(writeText).toHaveBeenCalledWith(shown.join('\n'));
+    expect(await blob?.text()).toBe(recoveryCodesFileText(shown));
+    expect(codes[0]).toBe('ABCDEFGHJKMNPQRS');
+  });
+
   it('is what the screen downloads', () => {
     const screen = getTwoFactorRecoveryCodesScreen({ codes: ['AAAA-BBBB'], busy: false, onContinue: () => {} });
     expect(screen.state).toMatchObject({ kind: 'two-factor-recovery-codes', downloadLabel: 'Download' });

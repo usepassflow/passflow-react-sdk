@@ -10,7 +10,7 @@ import { useAntiBot } from '@/hooks/use-anti-bot';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import { useLoginChrome } from '@/hooks/use-login-chrome';
-import { loggedOutSearch } from '@/utils';
+import { leaveSearch } from '@/utils';
 import { pageWithoutRecoveryLink, readRecoveryLink, withoutRecoveryLink } from '@/utils/recovery-link';
 import { withSignInWhenSsoOnly } from '../sso-only';
 import { type AccountRecoveryContext, getAccountRecoveryScreen, withKnownFactors } from './screen-state';
@@ -80,8 +80,7 @@ const AccountRecoveryScreen: FC<FlowProps> = ({ relyingPartyId, signInPath = rou
   const [typed, setTyped] = useState({ step: '', code: '' });
 
   const phase = withKnownFactors(recovery.phase);
-  const addedPasskey = phase.kind === 'done' && phase.result.set_up === 'passkey';
-  const leaveStep = useLeaveStep(addedPasskey && passkeySignInPath ? passkeySignInPath : signInPath);
+  const leaveStep = useLeaveStep(recovery.newLogin === 'passkey' && passkeySignInPath ? passkeySignInPath : signInPath);
 
   // A typed code is forgotten with its step. The token of the link is back each time its step opens.
   const step = codeStepOf(phase);
@@ -94,7 +93,7 @@ const AccountRecoveryScreen: FC<FlowProps> = ({ relyingPartyId, signInPath = rou
     recovery.cancel();
     // A session from before the recovery must not skip the form.
     gate?.signInAgain();
-    leaveStep(loggedOutSearch(searchSource.read()));
+    leaveStep(leaveSearch(searchSource.read()));
   };
 
   const { title, subtitle, state } = getAccountRecoveryScreen(

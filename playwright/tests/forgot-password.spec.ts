@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 import { corsHeaders } from './enrollment-contract.helpers';
+import { waitForRequestsSoFar } from './network.helpers';
 
 const passwordChangeNotice = 'You must change your password before you can sign in. Reset your password to continue.';
 
@@ -230,5 +231,69 @@ test.describe('back to sign in from forgot password', () => {
 
     await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
     expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject(parent);
+  });
+});
+
+test.describe('forgot password with the Enter key', () => {
+  const open = async (page: Page, search: Record<string, string>) => {
+    const sent: unknown[] = [];
+    await page.route('**/auth/password/reset', async (route) => {
+      if (route.request().method() === 'POST') sent.push(route.request().postDataJSON());
+      await route.fulfill({ headers: corsHeaders, json: {} });
+    });
+    await openForgotPassword(page, search);
+    return sent;
+  };
+  const expectSuccess = (page: Page) => expect(page).toHaveURL((url) => url.pathname === '/web/forgot-password/success');
+
+  for (const [name, method, field, typed, body] of [
+    ['an email', 'email_or_username', 'input#email_or_username', 'jack@example.com', { email: 'jack@example.com' }],
+    ['a username', 'email_or_username', 'input#email_or_username', 'jack_r', { username: 'jack_r' }],
+    ['a phone number', 'phone', 'input#phone', '+447700900123', { phone: '+447700900123' }],
+  ] as const) {
+    test(`sends ${name} once`, async ({ page }) => {
+      const sent = await open(page, { default_method: method });
+      await page.locator(field).fill(typed);
+      await expect(sendButton(page)).toBeEnabled();
+      await page.locator(field).press('Enter');
+      await expectSuccess(page);
+      expect(sent).toEqual([expect.objectContaining(body)]);
+    });
+  }
+
+  for (const [name, method, field, typed] of [
+    ['an empty field', 'email_or_username', 'input#email_or_username', ''],
+    ['a phone number that is too short', 'phone', 'input#phone', '+44770'],
+  ] as const) {
+    test(`sends nothing for ${name}`, async ({ page }) => {
+      const sent = await open(page, { default_method: method });
+      await page.locator(field).fill(typed);
+      await expect(sendButton(page)).toBeDisabled();
+      await page.locator(field).press('Enter');
+      await page.locator('form.passflow-form').evaluate((form: HTMLFormElement) => form.requestSubmit());
+      await waitForRequestsSoFar(page);
+      expect(sent).toEqual([]);
+    });
+  }
+
+  test('two submits at once send one request', async ({ page }) => {
+    const sent = await open(page, { default_method: 'email_or_username', email: 'jack@example.com' });
+    await expect(sendButton(page)).toBeEnabled();
+    await page.locator('form.passflow-form').evaluate((form: HTMLFormElement) => {
+      form.requestSubmit();
+      form.requestSubmit();
+    });
+    await expectSuccess(page);
+    expect(sent).toHaveLength(1);
+  });
+
+  test('Enter in the search for a country sends nothing', async ({ page }) => {
+    const sent = await open(page, { default_method: 'phone', phone: '+447700900123' });
+    await expect(sendButton(page)).toBeEnabled();
+    await page.getByRole('button', { name: 'Select country, current GB' }).click();
+    await page.getByRole('combobox', { name: 'Search countries' }).press('Enter');
+    await waitForRequestsSoFar(page);
+    expect(sent).toEqual([]);
+    await expect(page.getByRole('combobox', { name: 'Search countries' })).toBeVisible();
   });
 });

@@ -40,11 +40,14 @@ const tooManyTriesMessage = (error: unknown): string => {
 };
 
 const messageFor = (error: unknown): string => {
-  const id = serverErrorIdFrom(error);
+  const ownId = serverErrorIdFrom(error);
+  const status = serverErrorStatusFrom(error);
+  // Core's ID for an answer without one. With a 404 it is a server that has no account recovery.
+  const isNoRoute = status === 404 && ownId === 'error.recovery.failed';
+  const id = isNoRoute ? ACCOUNT_RECOVERY_NOT_OFFERED_ERROR_ID : ownId;
   const known = RECOVERY_COPY.get(id) ?? antiBotErrorMessageFrom(error);
   if (known) return known;
   if (String(id).startsWith('password.')) return "This password doesn't meet the rules. Choose another one.";
-  const status = serverErrorStatusFrom(error);
   if (status === 429) return tooManyTriesMessage(error);
   if (status === 0) return approvalConnectionMessage;
   return serverMessageFor(error) ?? approvalUnknownErrorMessage;
@@ -62,8 +65,9 @@ export const accountRecoveryFailureFrom = (error: unknown): AccountRecoveryFailu
 export const hasNoAnswer = (error: unknown): boolean =>
   serverErrorIdFrom(error) === SERVICE_UNAVAILABLE_ERROR_ID || serverErrorStatusFrom(error) === 0;
 
-export const passkeyNotCreatedMessage = (offersPassword: boolean, what = 'created'): string =>
-  `The passkey wasn't ${what}. Try again${offersPassword ? ' or set a password' : ''}.`;
+/** The browser gives the same error for a closed prompt and for a device that cannot check the person. */
+export const passkeyNotCreatedMessage = (offersPassword: boolean): string =>
+  `The passkey wasn't created. It needs your fingerprint, face or PIN. Try again${offersPassword ? ' or set a password' : ', or use another device'}.`;
 
 /** The passkey was not saved, and a new one can be. The device may have made it. */
 const PASSKEY_AGAIN_IDS: ReadonlySet<unknown> = new Set([
@@ -83,7 +87,7 @@ export const passkeyRefusedMessage = (error: unknown, offersPassword: boolean): 
   const id = serverErrorIdFrom(error);
   // Without an id it is the browser's own error, such as a closed prompt.
   if (id === undefined) return passkeyNotCreatedMessage(offersPassword);
-  if (PASSKEY_AGAIN_IDS.has(id)) return passkeyNotCreatedMessage(offersPassword, 'saved');
+  if (PASSKEY_AGAIN_IDS.has(id)) return `The passkey wasn't saved. Try again${offersPassword ? ' or set a password' : ''}.`;
   if (id === 'error.otp.expired') return 'That took too long. Try again.';
   if (!NO_PASSKEY_HERE_IDS.has(id)) return undefined;
   return `A passkey can't be set up on this page. ${offersPassword ? 'Set a password.' : 'Contact the service.'}`;

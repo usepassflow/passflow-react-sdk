@@ -220,6 +220,21 @@ describe('signed in', () => {
     expect(decide(path, { isSignedIn, asksAgain: true })).toBe('flow');
   });
 
+  const asking = (path: string) => `${path}${path.includes('?') ? '&' : '?'}prompt=login`;
+
+  it.each(steps)('%s stays with prompt=login', (path) => {
+    expect(decide(asking(path), { isSignedIn })).toBe('flow');
+    expect(decide(asking(path), { isSignedIn, signedInHere: true })).toBe('flow');
+    expect(decide(asking(path), { isSignedIn, owesSecondFactor: true })).toBe('flow');
+  });
+
+  it('prompt=login holds on the home page until the login there, and never on a page of the app', () => {
+    const screens = { ...all, signIn: { ...ours, route: '/' as const } };
+    expect(decide('/?prompt=login', { screens, isSignedIn })).toBe('flow');
+    expect(decide('/?prompt=login', { screens, isSignedIn, signedInHere: true })).toBe('app');
+    expect(decide('/notes?prompt=login', { isSignedIn })).toBe('app');
+  });
+
   it('the second-factor screen stays while the factor is owed', () => {
     expect(decide('/two-factor-verify', { isSignedIn, owesSecondFactor: true })).toBe('flow');
     expect(decide('/signin', { isSignedIn, owesSecondFactor: true })).toBe('asked-page');
@@ -249,6 +264,8 @@ describe('signed in, with a hosted sign-in', () => {
     expect(decide('/signin', input)).toBe('asked-page');
     expect(decide('/signin', { ...input, signedInHere: true })).toBe('asked-page');
     expect(decide('/signin', { ...input, asksAgain: true })).toEqual({ hosted: 'signIn' });
+    expect(decide('/signin?prompt=login', input)).toEqual({ hosted: 'signIn' });
+    expect(decide('/signin?prompt=login', { ...input, signedInHere: true })).toBe('asked-page');
   });
 
   it('an emailed link is still forwarded', () => {

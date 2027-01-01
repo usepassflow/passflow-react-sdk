@@ -65,6 +65,12 @@ describe('accountRecoveryFailureFrom', () => {
     ['an app that may not ask', refusal('error.api.app.third_party.native_api', 403), 'Something went wrong. Try again later.'],
     ['an empty login', refusal('error.login.data.empty', 400), 'Something went wrong. Try again later.'],
     ['an expired code', refusal('error.otp.expired', 400, 'The code has expired.'), 'The code has expired.'],
+    [
+      'a server without account recovery',
+      refusal('error.recovery.failed', 404),
+      'This service does not offer this way to recover an account.',
+    ],
+    ['a 404 with an error ID', refusal('error.something.missing', 404), 'Something went wrong. Try again later.'],
     ['anything else', refusal('error.something.new', 400), 'Something went wrong. Try again later.'],
     ['an error of no known shape', new Error(raw), 'Something went wrong. Try again later.'],
   ])('has its own text for %s', (_name, error, text) => {
@@ -87,6 +93,10 @@ describe('hasNoAnswer', () => {
 });
 
 it('names the password only when it is on offer', () => {
-  expect(passkeyNotCreatedMessage(true)).toBe("The passkey wasn't created. Try again or set a password.");
-  expect(passkeyNotCreatedMessage(false)).toBe("The passkey wasn't created. Try again.");
+  expect(passkeyNotCreatedMessage(true)).toBe(
+    "The passkey wasn't created. It needs your fingerprint, face or PIN. Try again or set a password.",
+  );
+  expect(passkeyNotCreatedMessage(false)).toBe(
+    "The passkey wasn't created. It needs your fingerprint, face or PIN. Try again, or use another device.",
+  );
 });

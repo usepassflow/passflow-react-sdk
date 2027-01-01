@@ -14,6 +14,7 @@ import {
   hasNoAnswer,
   passkeyRefusedMessage,
 } from '@/utils/account-recovery-error';
+import { withoutSpaces } from '@/utils/recovery-code';
 import { usePassflow } from './use-passflow';
 
 /** Whose login is recovered. Only an administrator's link names a user id. */
@@ -55,6 +56,8 @@ export type UseAccountRecoveryOptions = {
 export type UseAccountRecoveryResult = {
   phase: AccountRecoveryPhase;
   who: AccountRecoveryWho | null;
+  /** The new login that is saved, or may be: that request got no answer. */
+  newLogin: 'passkey' | 'password' | null;
   /** The call in flight. `send` is a second-factor code or a resend. */
   busy: 'check' | 'send' | 'passkey' | null;
   error: string | null;
@@ -92,6 +95,7 @@ export const useAccountRecovery = ({ relyingPartyId, link }: UseAccountRecoveryO
   const passflow = usePassflow();
   const [phase, setPhase] = useState<AccountRecoveryPhase>(() => openingPhase(link));
   const [who, setWho] = useState<AccountRecoveryWho | null>(() => (link?.userId ? { user_id: link.userId } : null));
+  const [newLogin, setNewLogin] = useState<UseAccountRecoveryResult['newLogin']>(null);
   const [busy, setBusy] = useState<UseAccountRecoveryResult['busy']>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -201,7 +205,8 @@ export const useAccountRecovery = ({ relyingPartyId, link }: UseAccountRecoveryO
     else setPhase(proof === 'recovery_code' ? { kind: 'recovery-code' } : { kind: 'token', token: linkToken.current });
   };
 
-  const submitProof = async (code: string) => {
+  const submitProof = async (typed: string) => {
+    const code = withoutSpaces(typed);
     const identifier = identifierOf(who);
     let proof: AccountRecoveryProof | undefined;
     if (phase.kind === 'email-code') proof = { method: 'email_code', recovery_id: phase.recoveryId, code };
@@ -232,8 +237,9 @@ export const useAccountRecovery = ({ relyingPartyId, link }: UseAccountRecoveryO
     if (phase.kind === 'second-factor-code') await sendFactorCode(phase.factors, phase.factor);
   };
 
-  const submitFactor = async (code: string) => {
+  const submitFactor = async (typed: string) => {
     if (phase.kind !== 'second-factor-code') return;
+    const code = withoutSpaces(typed);
     const { factor, sent } = phase;
     let proof: AccountRecoverySecondProof | undefined;
     if (factor.method === 'totp' || factor.method === 'recovery_code') proof = { method: factor.method, code };
@@ -242,12 +248,16 @@ export const useAccountRecovery = ({ relyingPartyId, link }: UseAccountRecoveryO
     if (given) await call('check', () => passflow.recovery.verifySecondFactor(given), goOn);
   };
 
-  const finish = (result: AccountRecoveryResult) =>
+  const finish = (result: AccountRecoveryResult) => {
+    setNewLogin(result.set_up);
     setPhase({ kind: 'done', result, hadAuthenticator: hadAuthenticator.current });
+  };
 
-  const failFinish = (e: unknown) => {
+  const failFinish = (e: unknown, login: 'passkey' | 'password') => {
+    const failure = accountRecoveryFailureFrom(e);
     if (hasNoAnswer(e)) finishUnknown.current = true;
-    fail(accountRecoveryFailureFrom(e));
+    if (hasNoAnswer(e) || failure.kind === 'incomplete') setNewLogin(login);
+    fail(failure);
   };
 
   const createPasskey = () =>
@@ -258,11 +268,17 @@ export const useAccountRecovery = ({ relyingPartyId, link }: UseAccountRecoveryO
       (e) => {
         const refused = passkeyRefusedMessage(e, setUpPhase.current?.methods.includes('password') ?? false);
         if (refused) setError(refused);
-        else failFinish(e);
+        else failFinish(e, 'passkey');
       },
     );
 
-  const setPassword = (password: string) => call('check', () => passflow.recovery.setPassword(password), finish, failFinish);
+  const setPassword = (password: string) =>
+    call(
+      'check',
+      () => passflow.recovery.setPassword(password),
+      finish,
+      (e) => failFinish(e, 'password'),
+    );
 
   const openPassword = () => {
     if (inFlight.current) return;
@@ -289,6 +305,7 @@ export const useAccountRecovery = ({ relyingPartyId, link }: UseAccountRecoveryO
     hadAuthenticator.current = false;
     finishUnknown.current = false;
     setWho(null);
+    setNewLogin(null);
     setError(null);
     setPhase({ kind: 'who' });
   };
@@ -296,6 +313,7 @@ export const useAccountRecovery = ({ relyingPartyId, link }: UseAccountRecoveryO
   return {
     phase,
     who,
+    newLogin,
     busy,
     error,
     identify,

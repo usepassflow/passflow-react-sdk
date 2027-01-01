@@ -263,6 +263,57 @@ describe('useResetPassword', () => {
       expect(result.current.error).toBe('');
     });
 
+    describe('a login that is refused after the reset', () => {
+      const reset = async (id: string, message: string, claims: object, status = 403, inAddress = false) => {
+        const token = `x.${btoa(JSON.stringify({ type: 'password_reset', ...claims }))}.x`;
+        window.history.replaceState(null, '', inAddress ? `/web/password/reset?token=${token}` : '/');
+        mockPassflow.resetPassword.mockRejectedValue(new PassflowError({ id, message, status, location: '', time: '' }));
+        const { result } = renderHook(() => useResetPassword());
+        await act(() => result.current.fetch('Str0ngPassword!724', inAddress ? undefined : token));
+        window.history.replaceState(null, '', '/');
+        return result.current;
+      };
+
+      for (const id of ['error.api.hook.denied', 'error.api.login_gate.refused']) {
+        for (const inAddress of [false, true]) {
+          it(`${id} says the password is saved, with the text of the refusal (token in the address: ${inAddress})`, async () => {
+            expect(await reset(id, ' Ask your manager for access. ', {}, 403, inAddress)).toMatchObject({
+              isPasswordSaved: true,
+              isSignInRefused: true,
+              isSignInFromApp: false,
+              isPasswordChanged: false,
+              isError: true,
+              error: 'Ask your manager for access.',
+            });
+          });
+
+          it(`${id} says nothing of the kind on a link that continues a sign-up (token in the address: ${inAddress})`, async () => {
+            const claims = { registration_continuation: 'mailbox' };
+            expect(await reset(id, 'Ask your manager for access.', claims, 403, inAddress)).toMatchObject({
+              isPasswordSaved: false,
+              isSignInRefused: false,
+              error: 'This link is invalid or has expired. Request a new one.',
+            });
+          });
+        }
+      }
+
+      it('shows the text of the login form when the refusal has none', async () => {
+        expect(await reset('error.api.hook.denied', ' ', {})).toMatchObject({
+          isPasswordSaved: true,
+          error: "We couldn't sign you in. Check your details and try again.",
+        });
+      });
+
+      it('does not say so when the check before the login was not available', async () => {
+        expect(await reset('error.api.hook.unavailable', 'Raw server message.', {}, 503)).toMatchObject({
+          isPasswordSaved: false,
+          isSignInRefused: false,
+          error: "We couldn't save your password. Try again.",
+        });
+      });
+    });
+
     it('does not report the password as saved for another error id', async () => {
       const result = await refuse('error.unlisted');
       expect(result.current.isPasswordSaved).toBe(false);

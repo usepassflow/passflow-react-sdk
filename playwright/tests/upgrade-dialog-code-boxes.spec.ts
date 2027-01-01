@@ -64,7 +64,9 @@ for (const theme of themes) {
     await expect(dialog.locator('.passflow-field-otp')).toHaveCount(0);
     const code = dialog.getByRole('textbox', { name: 'Verification code', exact: true });
     await expect(code).toHaveAttribute('data-testid', 'upgrade-dialog-code');
-    await expect(code).toHaveAttribute('maxlength', '16');
+    await expect(code).toHaveAttribute('maxlength', '24');
+    await code.pressSequentially('ABCD-EFGH-JKMN-PQRS');
+    await expect(code).toHaveValue('ABCD-EFGH-JKMN-PQRS');
   });
 }
 

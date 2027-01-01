@@ -28,6 +28,7 @@ export {
   invitationNotJoinedMessage,
   isApprovalMatchError,
   isPasswordSavedError,
+  isSignInRefusedAfterReset,
   newPasswordErrorMessage,
   passwordChangeRequiredErrorId,
   passwordChangeRequiredMessage,
@@ -109,7 +110,6 @@ export {
   type HostedEntryInput,
   hostedEntry,
   leaveSearch,
-  loggedOutSearch,
   withPromptLogin,
 } from './hosted-entry';
 export { startHostedSignIn, takeReturnPath } from './hosted-sign-in';

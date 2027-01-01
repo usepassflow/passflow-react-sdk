@@ -505,11 +505,11 @@ export const Incomplete: Story = {
 };
 
 export const Ended: Story = {
-  args: screen('Your time is over', {
+  args: screen('This recovery has ended', {
     kind: 'status',
     tone: 'info',
     infoIcon: 'info',
-    message: 'For your safety you have 10 minutes. Nothing was changed.',
+    message: 'Start again to get back into your account.',
     primaryAction: { label: 'Start again', onClick: handlers.onStartAgain },
     testId: 'account-recovery-ended',
   }),

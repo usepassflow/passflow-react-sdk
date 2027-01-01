@@ -10,6 +10,7 @@ Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server tha
 
 - **Your app has a page of its own at `/recovery`:** set `accountRecovery: 'disabled'` in `screens` or a `pathPrefix`. Otherwise the provider shows or opens our flow at that address.
 - **Your app has its own login form on another domain than the hosted login page:** give it its own `/recovery` page, or use one `relyingPartyId` for both domains. Otherwise a person who recovers on the hosted page is offered only a password, or a passkey with a warning where no password can be set.
+- **Your app has `SignIn` on a route of its own and no `/recovery` page:** the form links to `/recovery` as soon as account recovery is on in the app's settings. Add the page, or set `accountRecoveryPath={null}` for no link.
 - **Your app calls `useResetPassword`:** look at `isPasswordChanged`. When the server only confirms the new password, `fetch` resolves `false`, with no error, because nobody is signed in.
 
 ### Added
@@ -23,12 +24,17 @@ Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server tha
 
 - **A password reset takes both answers of the server.** When the server only confirms the new password, the page says "Your password is changed", and the person logs in with it. Then they go where the reset link leads. When the answer holds a login, the SDK finishes that login as before.
 - **`prompt=login` in the address also keeps a live session from finishing an open sign-in request** (`parent_challenge_id`): the login form shows. Links between the hosted login page and your app keep it.
+- **`prompt=login` in the address of a sign-in screen in your app always shows the login form**, also to a signed-in person. Before, the app opened. A sign-in that starts at the server then asks for the credentials again.
+- **After a password reset, Log in always shows the login form**, also after a reload and with another session still in the browser. The same holds after a recovery.
 - **An emailed login link with an open sign-in request ends the login with the link.** A live session in the browser no longer finishes that request first.
 - **`useResetPassword` returns `isPasswordChanged`.**
 - **`PassflowScreenProps` has `accountRecoveryPath`**, the address of the recovery page or `null`. Code that builds these props by hand must add it.
 
 ### Fixed
 
+- **A reset whose login is refused by a sign-in hook or the login gate says "Your password is changed"**, with the text of the refusal and **Log in**. Before, the form stayed open with a used link. `useResetPassword` returns `isSignInRefused`.
+- **Enter sends the forgotten-password form**, as on the login form.
+- **A recovery code can be typed or pasted with dashes or spaces at every field that asks for one.** The step-up dialog cut a long one. New codes show, copy and download in groups of four, such as `ABCD-EFGH-JKMN-PQRS`.
 - **After a new password that was saved, a refusal for too many requests no longer speaks of a verification code** when none was being sent.
 
 ## [0.73.5] - 2027-01-01

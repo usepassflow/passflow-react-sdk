@@ -264,7 +264,7 @@ const SetUpStep: FC<StepProps<'set-up'>> = ({ view, busy = false, error, testId 
           </Button>
         ) : null}
       </LoginActionStack>
-      <LoginSecondaryAction action={{ label: 'Cancel', onClick: onCancel }} />
+      <LoginSecondaryAction action={{ label: 'Cancel', onClick: onCancel }} disabled={busy} />
       <p className='passflow-login-screen-hint'>{`You have ${minutes === 1 ? '1 minute' : `${minutes} minutes`}.`}</p>
     </div>
   );

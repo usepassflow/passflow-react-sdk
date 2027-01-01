@@ -224,7 +224,7 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
   'set-up-busy': async (page) => {
     await expect(button(page, 'Create a passkey')).toHaveAttribute('aria-busy', 'true');
     await expect(button(page, 'Set a password')).toBeDisabled();
-    await expect(button(page, 'Cancel')).toBeEnabled();
+    await expect(button(page, 'Cancel')).toBeDisabled();
   },
   'set-up-passkey-not-verified': async (page) => {
     await expect(page.getByRole('alert')).toHaveText(
@@ -267,8 +267,8 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
     await expect(button(page, 'Log in')).toBeVisible();
   },
   ended: async (page) => {
-    await title(page, 'Your time is over');
-    await says(page, 'For your safety you have 10 minutes. Nothing was changed.');
+    await title(page, 'This recovery has ended');
+    await says(page, 'Start again to get back into your account.');
     await expect(button(page, 'Start again')).toBeVisible();
   },
   'ended-after-finish': async (page) => {

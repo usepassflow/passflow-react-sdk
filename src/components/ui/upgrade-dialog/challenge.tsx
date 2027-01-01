@@ -1,5 +1,6 @@
 import { type FC, type FormEvent, useEffect, useRef, useState } from 'react';
 import { twoFactorResendLabel, twoFactorUseAnotherWayLabel, twoFactorUseAnotherWayPrompt } from '@/utils/auth-error';
+import { withoutSpaces } from '@/utils/recovery-code';
 import { Button } from '../button';
 import { FieldOtp } from '../fields/field-otp';
 import { FieldText } from '../fields/field-text';
@@ -100,7 +101,7 @@ export const UpgradeChallengeView: FC<UpgradeDialogChallengeState> = ({
 
   const submit = (value: string) => {
     if (!active || busy || sending) return;
-    const trimmed = value.trim();
+    const trimmed = withoutSpaces(value);
     if (needsCode && !(boxes ? trimmed.length === codeContract.maxLength : trimmed.length > 0)) return;
     onSelectFactor(active.type);
     onSubmit(needsCode ? trimmed : undefined);

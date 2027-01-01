@@ -10,7 +10,7 @@ import { useAppSettings, useNavigation, usePassflow, useResetPassword, useSignIn
 import { useLeaveStep } from '@/hooks/use-leave-step';
 import {
   finishElsewhereMessage,
-  loggedOutSearch,
+  leaveSearch,
   routeToSecondFactor,
   undefinedOnCatch,
   useUrlParams,
@@ -47,7 +47,7 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 }) => {
   const redirectUrl = redirectUrlOf(names);
   const passflow = usePassflow();
-  const { fetch, error, isError, isLoading, isPasswordChanged, isPasswordSaved, isSignInFromApp, emailCode } =
+  const { fetch, error, isError, isLoading, isPasswordChanged, isPasswordSaved, isSignInFromApp, isSignInRefused, emailCode } =
     useResetPassword();
   const { navigate } = useNavigation();
   const { gate } = useContext(NavigationContext);
@@ -100,7 +100,7 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 
   const backToSignIn = () => {
     emailCode.cancel();
-    leaveStep(loggedOutSearch(searchSource.read()));
+    leaveStep(leaveSearch(searchSource.read()));
   };
 
   const logIn = () => {
@@ -121,64 +121,67 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 
   const { step } = emailCode;
 
-  const state: LoginScreenState = isPasswordChanged
-    ? {
-        kind: 'status',
-        tone: 'success',
-        message: 'Log in with your new password.',
-        primaryAction: { label: 'Log in', onClick: logIn },
-      }
-    : step.kind === 'code'
+  const state: LoginScreenState =
+    isPasswordChanged || isSignInRefused
       ? {
-          // No resend: the reset link is spent once the password is saved.
-          kind: 'email-code',
-          message: step.message,
-          error: emailCode.error,
-          busy: emailCode.isVerifying,
-          secondaryAction: { label: 'Back to sign in', onClick: backToSignIn },
-          onSubmit: (code) => void verifyEmailCode(code),
+          kind: 'status',
+          ...(isSignInRefused
+            ? { tone: 'info', infoIcon: 'info', message: error }
+            : { tone: 'success', message: 'Log in with your new password.' }),
+          primaryAction: { label: 'Log in', onClick: logIn },
         }
-      : step.kind === 'link'
+      : step.kind === 'code'
         ? {
-            kind: 'status',
-            tone: 'info',
+            // No resend: the reset link is spent once the password is saved.
+            kind: 'email-code',
             message: step.message,
-            primaryAction: { label: 'Back to sign in', onClick: backToSignIn },
+            error: emailCode.error,
+            busy: emailCode.isVerifying,
+            secondaryAction: { label: 'Back to sign in', onClick: backToSignIn },
+            onSubmit: (code) => void verifyEmailCode(code),
           }
-        : isSignInFromApp
-          ? { kind: 'status', tone: 'success', message: error }
-          : isPasswordSaved
-            ? {
-                kind: 'status',
-                tone: 'info',
-                message: error,
-                primaryAction: { label: 'Back to sign in', onClick: backToSignIn },
-              }
-            : isError && error === finishElsewhereMessage
-              ? { kind: 'status', tone: 'error', message: error }
-              : {
-                  kind: 'new-password',
-                  passwordPolicy,
-                  hint: isContinuation
-                    ? 'Choose a password to finish creating your account.'
-                    : 'Enter your new password below.',
-                  error: isError ? error : null,
-                  busy: isLoading,
-                  submitLabel: isContinuation ? 'Create account' : 'Save new password',
-                  onSubmit: (password) => void savePassword(password),
-                };
+        : step.kind === 'link'
+          ? {
+              kind: 'status',
+              tone: 'info',
+              message: step.message,
+              primaryAction: { label: 'Back to sign in', onClick: backToSignIn },
+            }
+          : isSignInFromApp
+            ? { kind: 'status', tone: 'success', message: error }
+            : isPasswordSaved
+              ? {
+                  kind: 'status',
+                  tone: 'info',
+                  message: error,
+                  primaryAction: { label: 'Back to sign in', onClick: backToSignIn },
+                }
+              : isError && error === finishElsewhereMessage
+                ? { kind: 'status', tone: 'error', message: error }
+                : {
+                    kind: 'new-password',
+                    passwordPolicy,
+                    hint: isContinuation
+                      ? 'Choose a password to finish creating your account.'
+                      : 'Enter your new password below.',
+                    error: isError ? error : null,
+                    busy: isLoading,
+                    submitLabel: isContinuation ? 'Create account' : 'Save new password',
+                    onSubmit: (password) => void savePassword(password),
+                  };
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
-  const heading: Pick<LoginScreenChrome, 'title' | 'subtitle'> = isPasswordChanged
-    ? { title: 'Your password is changed', subtitle: undefined }
-    : step.kind === 'code'
-      ? { title: 'Verify your email', subtitle: 'Enter the code to finish signing in' }
-      : step.kind === 'link'
-        ? { title: 'Check your email', subtitle: undefined }
-        : isPasswordSaved
-          ? { title: 'Password saved', subtitle: undefined }
-          : { title: chrome.title, subtitle: chrome.subtitle };
+  const heading: Pick<LoginScreenChrome, 'title' | 'subtitle'> =
+    isPasswordChanged || isSignInRefused
+      ? { title: 'Your password is changed', subtitle: undefined }
+      : step.kind === 'code'
+        ? { title: 'Verify your email', subtitle: 'Enter the code to finish signing in' }
+        : step.kind === 'link'
+          ? { title: 'Check your email', subtitle: undefined }
+          : isPasswordSaved
+            ? { title: 'Password saved', subtitle: undefined }
+            : { title: chrome.title, subtitle: chrome.subtitle };
 
   return <LoginScreen chrome={{ ...chrome, ...heading }} state={state} />;
 };

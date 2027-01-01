@@ -22,6 +22,7 @@ const recoveryAt = (phase: AccountRecoveryPhase, rest: Partial<UseAccountRecover
   return {
     phase,
     who: { email: 'ann@example.com' },
+    newLogin: null,
     busy: null,
     error: null,
     identify: vi.fn(),
@@ -80,7 +81,7 @@ describe('the titles', () => {
     [{ kind: 'set-up', methods: ['passkey'], minutes: 10 }, 'Set up a new login', 'account-recovery'],
     [{ kind: 'password' }, 'Set a password', 'new-password'],
     [{ kind: 'done', result, hadAuthenticator: false }, 'Your new login is ready', 'account-recovery'],
-    [{ kind: 'ended', finishUnknown: false }, 'Your time is over', 'status'],
+    [{ kind: 'ended', finishUnknown: false }, 'This recovery has ended', 'status'],
     [{ kind: 'ended', finishUnknown: true }, "We can't tell if your new login was saved", 'status'],
     [{ kind: 'incomplete' }, 'Your new login is saved', 'status'],
   ] as [AccountRecoveryPhase, string, string][])('%j', (phase, title, kind) => {
