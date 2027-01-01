@@ -91,6 +91,12 @@ export const invitationEnd = (inviteToken: string | undefined, answer?: unknown)
   tenantId: joinedTenantOf(inviteToken, answer),
 });
 
+/** The same for a page that never held the invitation, such as an emailed link's: its answer names both. */
+export const answeredInvitationEnd = (answer: unknown): IssuedAddress | undefined => {
+  const { invitation } = answer as { invitation?: { redirect_url?: string; tenant_id?: string } };
+  return invitation && { address: invitation.redirect_url || undefined, tenantId: invitation.tenant_id || undefined };
+};
+
 const JOINED_TENANT = 'joined_tenant_id';
 
 /** The address with the joined tenant in its query. Text only: a URL parser would rewrite the rest of the query. */

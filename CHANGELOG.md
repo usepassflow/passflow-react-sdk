@@ -39,6 +39,14 @@ Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server tha
 - **A recovery code can be typed or pasted with dashes or spaces at every field that asks for one.** The step-up dialog cut a long one. New codes show, copy and download in groups of four, such as `ABCD-EFGH-JKMN-PQRS`.
 - **After a new password that was saved, a refusal for too many requests no longer speaks of a verification code** when none was being sent.
 
+## [0.73.7] - 2027-01-02
+
+Needs the same `@passflow/core` as 0.73.6.
+
+### Fixed
+
+- **On the hosted login page, a magic link that accepts an invitation opens the invitation's address**, with [`joined_tenant_id`](README.md#joined_tenant_id) added, in an app with PKCE off. A second factor still comes first. Before, the person joined and stayed on "You're signed in". This needs a Passflow server that names the invitation in the answer to the link; with an older server the page works as before.
+
 ## [0.73.6] - 2027-01-02
 
 Needs the same `@passflow/core` as 0.73.5.
