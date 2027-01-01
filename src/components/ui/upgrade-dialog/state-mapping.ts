@@ -338,6 +338,7 @@ const PROMPT_FAILURE_OUTCOMES: Readonly<Record<string, UpgradeDialogErrorKind>> 
   UpgradeRedirectFailedError: 'unavailable',
   UpgradeUnavailableError: 'unavailable',
   UpgradeFactorsUnavailableError: 'transport',
+  UpgradeSignInRequiredError: 'sign-in-required',
 });
 
 /** The failure the prompt rejected with, when `record` is the cancellation that carries one. */

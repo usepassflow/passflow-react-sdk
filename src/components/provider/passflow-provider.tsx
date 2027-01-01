@@ -171,7 +171,7 @@ let booleanUpgradeWarned = false;
  * act, not a nested detail) and `enabled` is decided by the provider, so
  * there is exactly one source for each.
  */
-export type PassflowUpgradeOptions = Omit<UpgradeProviderProps, 'children' | 'enabled' | 'backend' | 'failures'>;
+export type PassflowUpgradeOptions = Omit<UpgradeProviderProps, 'children' | 'enabled' | 'backend' | 'failures' | 'signIn'>;
 
 type PassflowProviderProps = PassflowConfig & {
   /** See `PassflowConfig`. Read once, when the provider mounts. */
@@ -1797,8 +1797,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
       window.location.assign(`${flowSignInPath ?? routes.signin.path}?${search}`);
     } else if (flowSignInPath) navigate({ to: flowSignInPath });
   }, [flowSignInPath, navigate, passflow]);
-  const askForSignIn =
-    upgradeOptions.onSignInRequired ?? gate?.signInAndReturn ?? (isHosted || flowSignInPath ? signInForStepUp : undefined);
+  const ownSignIn = gate?.signInAndReturn ?? (isHosted || flowSignInPath ? signInForStepUp : undefined);
+  const askForSignIn = upgradeOptions.onSignInRequired ?? ownSignIn;
   const signInHold = hosted?.signInHold;
   // The sign-in form is already there, and may be in use.
   const askForSignInElsewhere = useCallback(() => {
@@ -1838,7 +1838,8 @@ export const PassflowProvider: FC<PassflowProviderProps> = ({
                 {...upgradeOptions}
                 facade={underParent ? passflow.hostedUpgrade : undefined}
                 interceptFetch={underParent ? false : upgradeOptions.interceptFetch}
-                onSignInRequired={isHosted ? askForSignInElsewhere : askForSignIn}
+                onSignInRequired={isHosted ? askForSignInElsewhere : upgradeOptions.onSignInRequired}
+                signIn={ownSignIn}
                 failures={underParent ? 'caller' : 'dialog'}
                 backend={backend}
               >

@@ -33,7 +33,7 @@ const dialog = (page: Page) => page.getByTestId('upgrade-dialog');
 const signedInOnStepUp = async (
   page: Page,
   protectedReplies: Array<{ status: number; json: unknown }>,
-  options: { flow?: boolean; plain?: boolean; cookies?: boolean; theme?: Record<string, unknown> } = {},
+  options: { flow?: boolean; plain?: boolean; cookies?: boolean; theme?: Record<string, unknown>; refresh?: boolean } = {},
 ) => {
   await setupPasswordless(page, { pkce: false });
   if (options.theme) {
@@ -49,11 +49,11 @@ const signedInOnStepUp = async (
   await page.addInitScript(
     ({ access, refresh }) => {
       localStorage.setItem('access', access);
-      localStorage.setItem('refresh', refresh);
+      if (refresh) localStorage.setItem('refresh', refresh);
     },
     {
       access: jwt({ type: 'access', aud: [appId], scopes: ['openid'] }),
-      refresh: jwt({ type: 'refresh', aud: [appId] }),
+      refresh: options.refresh === false ? undefined : jwt({ type: 'refresh', aud: [appId] }),
     },
   );
   let calls = 0;
@@ -137,6 +137,35 @@ test('sign-in required in a cookie app with no sign-in route of its own says tha
   await expect(dialog(page)).toHaveCount(0);
   await expect(page).toHaveURL((url) => url.pathname === '/step-up');
   expect(api.calls()).toBe(1);
+});
+
+const levelTwo = challenge({ acr_values: '2', max_age: 600, available_factors: ['totp'], totp_digits: 6 });
+
+for (const flow of [true, false]) {
+  test(`with no refresh token the login asks for the second factor, own sign-in route: ${flow}`, async ({ page }) => {
+    await signedInOnStepUp(page, [levelTwo], { flow, refresh: false });
+    await loadProtected(page);
+
+    await expect(page).toHaveURL((url) => url.pathname === '/oidc/authorize' && url.searchParams.get('client_id') === appId);
+    const start = new URL(page.url()).searchParams;
+    expect(start.get('acr_values')).toBe('2');
+    expect(start.get('max_age')).toBe('0');
+  });
+}
+
+test('with no refresh token in an app that is not set up for the hosted sign-in, the dialog says so', async ({ page }) => {
+  await signedInOnStepUp(page, [levelTwo], { refresh: false });
+  await page.route('**/app/settings', (route) =>
+    route.fulfill({ json: { ...appSettings, active: true, pkce_enabled: false, public_client: false } }),
+  );
+  await page.reload();
+  await loadProtected(page);
+
+  await expect(dialog(page).getByText('Verification is unavailable', { exact: true })).toBeVisible();
+  await expect(
+    dialog(page).getByText('This service is not set up correctly. Contact its administrator.', { exact: true }),
+  ).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === '/step-up');
 });
 
 test('an older server that sends an empty list is sign-in required too', async ({ page }) => {

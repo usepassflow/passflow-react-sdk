@@ -74,6 +74,7 @@ import {
   type UpgradePromptResult,
   type UpgradeReplayInfo,
   UpgradeSessionChangedError,
+  UpgradeSignInRequiredError,
   UpgradeUnavailableError,
   type Waiter,
 } from '@passflow/core';
@@ -114,7 +115,7 @@ import {
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { usePassflow } from '@/hooks/use-passflow';
 import { isPushEnrolmentUrl } from '@/push/api-enrolment';
-import { setupErrorMessage, setupErrorMessageFrom } from '@/utils/auth-error';
+import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
 import { hasCookieSessionEnded } from '@/utils/session-ended';
 import { registerUpgradeAuthInstance, upgradeAuthInstance } from '@/utils/upgrade-auth';
@@ -164,6 +165,11 @@ export type UpgradeProviderProps = {
    * `startHostedSignIn(passflow, { maxAge: 0 })`; when the app is not set up for it, the dialog says so.
    */
   onSignInRequired?: () => void;
+  /**
+   * The app's own sign-in, which `PassflowProvider` opens in place of the default of `onSignInRequired`. It cannot ask
+   * for a level, so a page with no refresh token starts the hosted sign-in when the challenge names one.
+   */
+  signIn?: () => void;
   /**
    * Token-exchange (BFF) mode: where the hosted step-up sends the browser back. It must be one of the app's registered
    * redirect URLs, on this page's origin. Default: where the hosted sign-in lands, `${origin}/`, and the page the user was on is opened again
@@ -345,6 +351,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   labels,
   title,
   onSignInRequired,
+  signIn,
   stepUpRedirectUrl,
   failures = 'dialog',
   renderDialog,
@@ -409,14 +416,21 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   diagnosticRef.current = onUpgradeDiagnostic;
 
   const { gate } = useContext(NavigationContext);
-  const signInRef = useRef<() => void>(() => undefined);
-  const signInHosted = () => {
-    (gate?.startHosted?.({ maxAge: 0 }) ?? startHostedSignIn(passflow, { maxAge: 0 })).catch((error: unknown) => {
+  const signInRef = useRef<(acrValues?: string) => void>(() => undefined);
+  /** The level the next sign-in must ask for: set when the step-up cannot run here because there is no refresh token. */
+  const signInLevelRef = useRef<string | undefined>(undefined);
+  const signInHosted = (acrValues?: string) => {
+    const fresh = { maxAge: 0 as const, acrValues };
+    (gate?.startHosted?.(fresh) ?? startHostedSignIn(passflow, fresh)).catch((error: unknown) => {
       const message = setupErrorMessageFrom(error);
       if (message !== null) setOutcome({ kind: 'failed', error: new UpgradeUnavailableError(message) });
     });
   };
-  signInRef.current = onSignInRequired ?? signInHosted;
+  signInRef.current = (acrValues) => {
+    if (onSignInRequired) onSignInRequired();
+    else if (signIn && !acrValues) signIn();
+    else signInHosted(acrValues);
+  };
   const failuresRef = useRef(failures);
   failuresRef.current = failures;
   const stepUpRedirectRef = useRef(stepUpRedirectUrl);
@@ -598,18 +612,24 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
           else update(next.factors);
         };
 
-        const open = () => {
-          if (narrow) showHeld(request.factors, request.challenge, (held) => openPrompt(request, held));
-          else openPrompt(request, request.factors);
+        const open = (canRefresh = true) => {
+          const show = (offered: readonly UpgradeFactor[]) => {
+            if (canRefresh || offered.length === 0) return openPrompt(request, offered);
+            signInLevelRef.current = request.challenge.acrValues;
+            failPrompt(new UpgradeSignInRequiredError());
+          };
+          if (narrow) showHeld(request.factors, request.challenge, show);
+          else show(request.factors);
         };
-        // The new level comes with a token refresh, so without a refresh token the code would be asked for in vain.
+        // The new level comes with a token refresh. Without a refresh token the person logs in again, with that level.
         const readsTokens = ownSession && !isHosted && passflow.getDeliveryMode() === TokenDeliveryMode.JsonBody;
         if (!readsTokens || passflow.getCachedTokens()?.refresh_token) return open();
-        passflow.getTokens(false).then((tokens) => {
-          if (!current()) return;
-          if (tokens && !tokens.refresh_token) failPrompt(new UpgradeUnavailableError(setupErrorMessage));
-          else open();
-        }, open);
+        passflow.getTokens(false).then(
+          (tokens) => {
+            if (current()) open(!tokens || Boolean(tokens.refresh_token));
+          },
+          () => open(),
+        );
       }),
     [passflow, openPrompt, heldFactors, failPrompt],
   );
@@ -618,6 +638,8 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
     (summary: UpgradeFlightSummary) => {
       cancelRequestedRef.current = false;
       heldRef.current = null;
+      const signInLevel = signInLevelRef.current;
+      signInLevelRef.current = undefined;
       setState(summaryToState(summary));
       clearPromptView();
       const signInRequired =
@@ -638,7 +660,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       } else if (signInRequired) {
         setOutcome(undefined);
         // The end of the hosted session has asked for the sign-in already.
-        if (session?.state.status !== 'signed-out') signInRef.current();
+        if (session?.state.status !== 'signed-out') signInRef.current(signInLevel);
       } else {
         setOutcome(summaryToOutcome(summary));
       }
