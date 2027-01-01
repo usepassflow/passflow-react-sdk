@@ -1,9 +1,10 @@
-import { Passflow, PassflowEvent } from '@passflow/core';
+import { Passflow, type PassflowConfig, PassflowEvent } from '@passflow/core';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, Fragment, StrictMode, useEffect, version } from 'react';
 import { createBrowserRouter, RouterProvider, useLoaderData, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LoginButton } from '@/components/login-button';
 import { useAppSettings, usePassflow } from '@/hooks';
 import { urlCarriesOwnReturn } from '@/utils/second-factor';
 import { PassflowProvider } from '../passflow-provider';
@@ -43,15 +44,15 @@ const open = (search: string, props: Partial<ComponentProps<typeof PassflowProvi
     render(
       <Mode>
         <PassflowProvider appId={appId} url='https://auth.example.com' screens={passflowScreens} {...props}>
-          <App />
+          {props.children ?? <App />}
         </PassflowProvider>
       </Mode>,
     );
 };
 const remember = (page: string) => sessionStorage.setItem(askedPage, page);
 /** A session from before this page load. */
-const storeSession = () => {
-  const earlier = new Passflow({ url: 'https://auth.example.com', appId, parseQueryParams: false });
+const storeSession = (tokenExchange?: PassflowConfig['tokenExchange']) => {
+  const earlier = new Passflow({ url: 'https://auth.example.com', appId, parseQueryParams: false, tokenExchange });
   earlier.setTokens(authTokens() as never);
   earlier.dispose();
 };
@@ -364,31 +365,83 @@ describe("an app's own code in the address", () => {
   });
 });
 
-it('a step-up that needs a new sign-in goes to the hosted page and names the redirectUrl of the provider', async () => {
-  const start = vi.spyOn(Passflow.prototype, 'authRedirect').mockReturnValue(new Promise(() => undefined));
-  const mount = open(
-    '?tab=1',
-    {
-      screens: undefined,
-      pathPrefix: '/app',
-      redirectUrl: '/app/',
-      backend: 'https://api.example.test',
-      upgrade: { interceptFetch: true },
-    },
-    '/app/reports',
-  );
-  storeSession();
-  network.endpoints.set('/orders', {
-    status: 403,
-    data: { error: 'upgrade_required', available_factors: [], sign_in_required: true },
+describe('a login at the hosted login page', () => {
+  type Props = Partial<ComponentProps<typeof PassflowProvider>>;
+  const ordersUrl = 'https://api.example.test/orders';
+  const stepUp: Props = {
+    screens: undefined,
+    pathPrefix: '/app',
+    redirectUrl: '/app/',
+    backend: 'https://api.example.test',
+    upgrade: { interceptFetch: true },
+  };
+  const noGate: Props = { signInRequired: false };
+  const tokenExchange = { enabled: true, statusUrl: '/bff/status' };
+  /** Lets core build the address, and gives the max_age in it. */
+  const startedMaxAge = async () => {
+    await waitFor(() => expect(network.forwards).toHaveLength(1));
+    const url = new URL(network.forwards[0]!);
+    expect(url.pathname).toBe('/oidc/authorize');
+    return url.searchParams.get('max_age');
+  };
+  const openSignedIn = async (props: Props) => {
+    const start = vi.spyOn(Passflow.prototype, 'authRedirect');
+    const mount = open('?tab=1', { ...stepUp, ...props }, '/app/reports');
+    storeSession(props.tokenExchange);
+    network.endpoints.set('/bff/status', { data: { authenticated: true, sub: 'federated-test-user' } });
+    mount();
+    await network.releaseSettings({ ...network.settingsData, public_client: true });
+    await screen.findByText('The app');
+    return start;
+  };
+
+  it.each<[string, Props, string]>([
+    ['with the sign-in gate', {}, '/app/'],
+    ['without the gate', noGate, '/'],
+    ['with the gate and token exchange', { tokenExchange }, '/app/'],
+    ['without the gate, with token exchange', { ...noGate, tokenExchange }, '/'],
+  ])('a step-up that needs a new login asks the hosted login page for one, %s', async (_, props, returnTo) => {
+    const start = await openSignedIn(props);
+    network.endpoints.set('/orders', {
+      status: 403,
+      data: { error: 'upgrade_required', available_factors: [], sign_in_required: true },
+    });
+    await act(async () => void (await fetch(ordersUrl)));
+    expect(await startedMaxAge()).toBe('0');
+    expect(start.mock.calls).toEqual([[{ redirectUrl: location.origin + returnTo, maxAge: 0 }]]);
+    expect(sessionStorage.getItem(askedPage)).toBe('/app/reports?tab=1');
   });
-  mount();
-  await screen.findByText('The app');
-  await act(async () => {
-    await fetch('https://api.example.test/orders');
+
+  it.each<[string, Props]>([
+    ['with the sign-in gate', {}],
+    ['without the gate', noGate],
+  ])('"Sign in again" after a step-up that was not enough asks for a new login, %s', async (_, props) => {
+    await openSignedIn(props);
+    let level = 2;
+    network.endpoints.set('/orders', () => ({
+      status: 403,
+      data: { error: 'upgrade_required', acr_values: String(level++), available_factors: ['totp'], totp_digits: 6 },
+    }));
+    network.endpoints.set('/auth/refresh', {
+      data: { ...authTokens(), access_token: jwt({ type: 'access', scopes: ['openid', 'email'], acr: '2' }) },
+    });
+    act(() => void fetch(ordersUrl));
+    await userEvent.type(await screen.findByTestId('upgrade-dialog-code'), '123456');
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+    expect(await startedMaxAge()).toBe('0');
   });
-  await waitFor(() => expect(start).toHaveBeenCalledWith({ redirectUrl: `${location.origin}/app/` }));
-  expect(sessionStorage.getItem(askedPage)).toBe('/app/reports?tab=1');
+
+  it.each<[string, Props]>([
+    ['with no list of screens', { screens: undefined }],
+    ['with an empty list of screens', { screens: {} }],
+  ])('a click on LoginButton asks for no new login, %s', async (_, props) => {
+    const start = vi.spyOn(Passflow.prototype, 'authRedirect');
+    open('', { ...noGate, ...props, children: <LoginButton /> }, '/notes')();
+    await network.releaseSettings({ ...network.settingsData, public_client: true });
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+    expect(await startedMaxAge()).toBeNull();
+    expect(start.mock.calls).toEqual([[{ redirectUrl: `${location.origin}/` }]]);
+  });
 });
 
 describe('a hosted sign-in that this tab started and never got an answer to', () => {
