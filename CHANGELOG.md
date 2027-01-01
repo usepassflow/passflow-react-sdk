@@ -11,7 +11,7 @@ Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server tha
 - **Your app has a page of its own at `/recovery`:** set `accountRecovery: 'disabled'` in `screens` or a `pathPrefix`. Otherwise the provider shows or opens our flow at that address.
 - **Your app has its own login form on another domain than the hosted login page:** give it its own `/recovery` page, or use one `relyingPartyId` for both domains. Otherwise a person who recovers on the hosted page is offered only a password, or a passkey with a warning where no password can be set.
 - **Your app has `SignIn` on a route of its own and no `/recovery` page:** the form links to `/recovery` as soon as account recovery is on in the app's settings. Add the page, or set `accountRecoveryPath={null}` for no link.
-- **Your app calls `useResetPassword`:** look at `isPasswordChanged`. When the server only confirms the new password, `fetch` resolves `false`, with no error, because nobody is signed in.
+- **Your app calls `useResetPassword`:** look at `isPasswordChanged`. When the server only confirms the new password, `fetch` resolves `false`, with no error, because nobody is signed in: say that the password is changed and send the person to your login form. With `isSignInRefused` the password is changed too: show `error` and do not ask for the password again. Apps that use the SDK's own pages change nothing.
 
 ### Added
 
@@ -22,7 +22,7 @@ Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server tha
 
 ### Changed
 
-- **A password reset takes both answers of the server.** When the server only confirms the new password, the page says "Your password is changed", and the person logs in with it. Then they go where the reset link leads. When the answer holds a login, the SDK finishes that login as before.
+- **A password reset takes both answers of the server.** When the server only confirms the new password, the page says "Your password is changed", and the person logs in with it. Then they go where the reset link leads. When the answer holds a login, the SDK finishes that login as before, so people see no difference until your Passflow server changes its answer.
 - **`prompt=login` in the address also keeps a live session from finishing an open sign-in request** (`parent_challenge_id`): the login form shows. Links between the hosted login page and your app keep it.
 - **`prompt=login` in the address of a sign-in screen in your app always shows the login form**, also to a signed-in person. Before, the app opened. A sign-in that starts at the server then asks for the credentials again.
 - **After a password reset, Log in always shows the login form**, also after a reload and with another session still in the browser. The same holds after a recovery.
