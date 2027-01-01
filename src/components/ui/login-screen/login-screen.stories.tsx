@@ -804,7 +804,7 @@ const deviceNotice = {
   code: 'WDJB-MJHT',
 };
 const deviceConsentChrome = {
-  title: 'Approve sign-in to Passflow CLI',
+  title: 'Approve Passflow CLI',
   titleTestId: 'device-consent-app-name',
   subtitle: 'Continue only if this code matches your terminal.',
   variant: 'sign-in' as const,
@@ -816,7 +816,7 @@ const deviceFullLoginChrome = {
   variant: 'sign-in' as const,
 };
 const deviceApprovalChrome = {
-  title: 'Approve sign-in to Passflow CLI',
+  title: 'Approve Passflow CLI',
   titleTestId: 'device-consent-app-name',
   subtitle: 'Approve only if this code matches your terminal.',
 };
@@ -1048,7 +1048,7 @@ export const DeviceModeDisabled: Story = {
       tone: 'disabled',
       message: deviceErrorOfType('mode_disabled').message,
     },
-    { title: 'Sign-in stopped' },
+    { title: 'Request stopped' },
   ),
 };
 
@@ -1061,7 +1061,7 @@ export const DeviceFailedRecoverable: Story = {
       recoverable: true,
       onRetry: handlers.onRetry,
     },
-    { title: 'Sign-in stopped' },
+    { title: 'Request stopped' },
   ),
 };
 
@@ -1072,7 +1072,7 @@ export const DeviceFailedTerminal: Story = {
       tone: 'error',
       message: deviceErrorOfType('code_expired').message,
     },
-    { title: 'Sign-in stopped' },
+    { title: 'Request stopped' },
   ),
 };
 
@@ -1083,7 +1083,7 @@ export const DeviceApproved: Story = {
       tone: 'success',
       message: 'You can close this page.',
     },
-    { title: "You're signed in to Passflow CLI", subtitle: 'Go back to your terminal.' },
+    { title: 'You approved Passflow CLI', subtitle: 'Go back to your terminal.' },
   ),
 };
 

@@ -97,7 +97,7 @@ const choices = (overrides: Partial<LoginScopeChoicesProps> = {}): LoginScopeCho
 const allOff = scopes.filter((item) => item.scope !== 'openid').map((item) => ({ ...item, granted: false }));
 
 const chrome = {
-  title: 'Approve sign-in to Passflow CLI',
+  title: 'Approve Passflow CLI',
   titleTestId: 'device-consent-app-name',
   subtitle: 'Continue only if this code matches your terminal.',
   variant: 'sign-in' as const,
@@ -195,7 +195,7 @@ export const UnseenClaimsReview: Story = {
       ],
       receives: [claim('claim:customer_plan', 'Your subscription plan')],
     }),
-    { title: 'Approve sign-in to Passflow CLI', subtitle: 'Review what Passflow CLI will receive, then approve.' },
+    { title: 'Approve Passflow CLI', subtitle: 'Review what Passflow CLI will receive, then approve.' },
     { testId: 'device-consent-review', stopped: true },
   ),
 };

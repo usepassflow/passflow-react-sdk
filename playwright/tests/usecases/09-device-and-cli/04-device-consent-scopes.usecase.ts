@@ -55,7 +55,7 @@ usecase({
       title: 'Open the link and see what the client asks for',
       run: async (page) => {
         await page.goto(`/oidc/device?user_code=${DEVICE_CODE}`);
-        await expect(page.getByRole('heading', { name: 'Approve sign-in to Acme CLI' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Approve Acme CLI', exact: true })).toBeVisible();
         await expect(page.getByText(DEVICE_CODE, { exact: true })).toBeVisible();
         // openid is required, so it has no switch.
         await expect(page.getByRole('switch')).toHaveCount(2);
@@ -89,7 +89,7 @@ usecase({
       title: 'Approve',
       run: async (page) => {
         await page.getByRole('button', { name: 'Approve', exact: true }).click();
-        await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'You approved Acme CLI' })).toBeVisible();
         expect(sent.signIns).toEqual([
           { csrf: 'device-csrf', method: 'password', email: 'mailbox@example.com', password, user_code: DEVICE_CODE },
         ]);

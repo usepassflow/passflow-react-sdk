@@ -62,7 +62,7 @@ usecase({
       title: 'Open the link from the terminal',
       run: async (page) => {
         await page.goto(`/oidc/device?user_code=${DEVICE_CODE}`);
-        await expect(page.getByRole('heading', { name: 'Approve sign-in to Acme CLI' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Approve Acme CLI', exact: true })).toBeVisible();
         await expect(page.getByTestId('access-scope-email').getByRole('listitem')).toHaveText(['email', 'email_verified']);
         await expect(page.getByText('This service will receive')).toHaveCount(0);
       },
@@ -87,7 +87,7 @@ usecase({
       title: 'Check the list and approve the device',
       run: async (page) => {
         await page.getByRole('button', { name: 'Approve this device', exact: true }).click();
-        await expect(page.getByRole('heading', { name: "You're signed in to Acme CLI" })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'You approved Acme CLI' })).toBeVisible();
         expect(sent.signIns).toHaveLength(1);
         expect(sent.approvals).toEqual([
           {

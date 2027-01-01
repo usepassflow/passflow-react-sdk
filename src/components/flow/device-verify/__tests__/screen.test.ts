@@ -91,6 +91,16 @@ describe('getDeviceLoginScreenProps', () => {
     expect(value.approve).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['consent', 'You approved Passflow CLI'],
+    ['full_login', 'You approved Passflow CLI'],
+    ['passkey', "You're signed in to Passflow CLI"],
+  ] as const)('ends %s mode with "%s"', (mode, title) => {
+    const info = { mode, app_name: 'Passflow CLI', csrf_token: 'csrf-token', methods: { password: true, passkey: true } };
+
+    expect(getDeviceLoginScreenProps(device({ status: 'done', info }))?.chrome.title).toBe(title);
+  });
+
   it('keeps authenticated approval visible while approval is working', () => {
     const screen = getDeviceLoginScreenProps(
       device({
