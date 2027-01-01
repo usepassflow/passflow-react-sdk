@@ -2243,7 +2243,9 @@ When the app takes recovery codes for [account recovery](#accountrecovery), `Pas
 
 New codes need a login of the last 10 minutes with a second factor or a passkey. Otherwise the [step-up](#step-up) asks for it. On a page with no refresh token that is a new login: the page says so before, and after the login the same page opens and the person presses the button again. That login is on the hosted page, unless the app's settings on the server name your own sign-in screen. On the hosted page a passkey of your app's own domain does not work. An app with PKCE off avoids it with `offline` in its [scopes](#scopes).
 
-There is no section when the number of codes cannot be read, or when the person has an authenticator app: their codes are replaced with a code from that app. There is none either in an app with a client secret when a new login must come first, because that login cannot start. With `upgrade.onSignInRequired` your app opens the login, so the section shows.
+There is no section when the number of codes cannot be read, or when the person has an authenticator app: their codes are replaced with a code from that app.
+
+An app with a client secret and no refresh token cannot open the new login. When one must come first, the section has no button and tells a person with a passkey to log out and log in again with it. Without a passkey there is no section. With `upgrade.onSignInRequired` your app opens the login, so the button stays.
 
 `useUserPasskeys` has no such section.
 

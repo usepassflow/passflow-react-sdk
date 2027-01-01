@@ -181,10 +181,19 @@ describe('the button of useRecoveryCodesOffer', () => {
   describe('in an app with a client secret, which cannot start a login', () => {
     beforeEach(() => settings({ methods: ['recovery_code'] }, { public_client: false }));
 
-    it('shows nothing when a login would have to come first', async () => {
+    it('opens nothing and says so when a login has to come first', async () => {
       loggedIn({ acr: '1', iat: secondsAgo(60) });
       const result = await opened();
-      expect(result.current).toMatchObject({ phase: 'closed', codesLeft: null });
+      expect(result.current).toMatchObject({ phase: 'closed', codesLeft: 0, mustLogInFirst: true });
+    });
+
+    it('says so also when the press finds the login too old', async () => {
+      loggedIn(atLevel2);
+      const result = await mounted();
+      expect(result.current.mustLogInFirst).toBe(false);
+      loggedIn({ acr: '2', iat: secondsAgo(700) });
+      await act(() => result.current.open());
+      expect(result.current).toMatchObject({ phase: 'closed', codesLeft: 0, mustLogInFirst: true });
     });
 
     it('works after a recent login at level 2', async () => {

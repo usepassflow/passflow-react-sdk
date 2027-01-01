@@ -84,6 +84,7 @@ test.describe('recovery codes', () => {
 
   const open = async (page: Page, {
     methods = ['recovery_code'], held = 0, codesLeft = 0, stepUp = false, hasApp = false, hasRefresh = true, publicClient = true,
+    login = { acr: '1' } as Record<string, unknown>,
   } = {}) => {
     await setupKeyApp(page, 'off');
     await page.route('**/app/settings', (route) => route.fulfill({
@@ -100,7 +101,7 @@ test.describe('recovery codes', () => {
       if (refresh) localStorage.setItem('refresh', refresh);
       localStorage.setItem('id_token', id);
     }, {
-      access: jwt({ type: 'access', aud: ['test_app_id'], email: 'owner@example.com', acr: '1' }),
+      access: jwt({ type: 'access', aud: ['test_app_id'], email: 'owner@example.com', ...login }),
       refresh: hasRefresh ? jwt({ type: 'refresh' }) : '',
       id: jwt({ type: 'id_token', email: 'owner@example.com' }),
     });
@@ -283,16 +284,39 @@ test.describe('recovery codes', () => {
   for (const [name, options] of [
     ['the app does not take codes', { methods: ['email_code'] }],
     ['the person has an authenticator app', { hasApp: true, codesLeft: 8 }],
-    ['a login must come first and the app has a client secret', { hasRefresh: false, publicClient: false }],
+    ['a login must come first, the app has a client secret and there is no passkey', {
+      held: 0, codesLeft: 3, hasRefresh: false, publicClient: false,
+    }],
   ] as const) {
     test(`there is no button when ${name}`, async ({ page }) => {
       const { status } = await open(page, { held: 1, ...options, methods: [...('methods' in options ? options.methods : ['recovery_code'])] });
-      await expect(page.getByText('Key 0', { exact: true })).toBeVisible();
+      if (!('held' in options)) await expect(page.getByText('Key 0', { exact: true })).toBeVisible();
       if (!('methods' in options)) await expect.poll(() => status.length).toBe(1);
       await page.waitForLoadState('networkidle');
-      await expect(page.getByRole('button', { name: /recovery codes/ })).toHaveCount(0);
+      await expect(page.getByTestId('recovery-codes')).toHaveCount(0);
     });
   }
+
+  const logInAgain = 'log out and log in again with your passkey. Then come back to this page within 10 minutes.';
+  const secretApp = { held: 1, hasRefresh: false, publicClient: false };
+
+  test('in an app with a client secret the section says to log in again, with no button', async ({ page }) => {
+    await open(page, { ...secretApp, codesLeft: 3 });
+    const section = page.getByTestId('recovery-codes');
+    await expect(section.getByText(`You have 3 recovery codes left. To get new ones, ${logInAgain}`, { exact: true })).toBeVisible();
+    await expect(section.getByRole('button')).toHaveCount(0);
+  });
+
+  test('in an app with a client secret a press after 10 minutes says to log in again', async ({ page }) => {
+    const { issued } = await open(page, { ...secretApp, login: { acr: '2', iat: Math.floor(Date.now() / 1000) } });
+    await expect(button(page, 'Get recovery codes')).toBeVisible();
+    await page.clock.setFixedTime(Date.now() + 11 * 60_000);
+    await button(page, 'Get recovery codes').click();
+    const section = page.getByTestId('recovery-codes');
+    await expect(section).toContainText(`To get them, ${logInAgain}`);
+    await expect(section.getByRole('button')).toHaveCount(0);
+    expect(issued).toHaveLength(0);
+  });
 
   test('there is no button when the status cannot be read', async ({ page }) => {
     await open(page, { held: 1 });

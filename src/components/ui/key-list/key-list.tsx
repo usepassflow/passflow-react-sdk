@@ -240,12 +240,10 @@ export type KeyListActionProps = {
   /** The section's heading (h3). */
   heading: string;
   text: string;
-  actionLabel: string;
-  onAction: () => void;
   testId?: string;
-};
+} & ({ actionLabel: string; onAction: () => void } | { actionLabel?: undefined; onAction?: undefined });
 
-/** A section beside the key lists with one action, such as the person's recovery codes. */
+/** A section beside the key lists with a text and at most one action, such as the person's recovery codes. */
 export const KeyListAction: FC<KeyListActionProps> = ({ heading, text, actionLabel, onAction, testId = 'key-list-action' }) => {
   const headingId = useId();
   return (
@@ -254,9 +252,11 @@ export const KeyListAction: FC<KeyListActionProps> = ({ heading, text, actionLab
         {heading}
       </h3>
       <p className='passflow-key-list__text'>{text}</p>
-      <Button size='big' variant='outlined' type='button' onClick={onAction}>
-        {actionLabel}
-      </Button>
+      {onAction ? (
+        <Button size='big' variant='outlined' type='button' onClick={onAction}>
+          {actionLabel}
+        </Button>
+      ) : null}
     </section>
   );
 };

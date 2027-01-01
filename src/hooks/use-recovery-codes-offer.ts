@@ -105,8 +105,10 @@ export const useRecoveryCodesOffer = () => {
   return {
     phase,
     codes,
-    /** How many codes the person has. Null: there is nothing to offer. An open offer keeps it. */
-    codesLeft: status && (phase !== 'closed' || canGetCodes(status)) ? status.left : null,
+    /** How many codes the person has. Null: there is nothing to offer. */
+    codesLeft: status?.left ?? null,
+    /** New codes need a new login, and this app cannot open one. */
+    mustLogInFirst: status !== null && !canGetCodes(status),
     /** The page knows that the codes may ask for a new login, which leaves the page. */
     mayLogInAgain: status !== null && needsLogin(status),
     busy,

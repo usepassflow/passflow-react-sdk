@@ -16,12 +16,14 @@ export type PasskeyProps = {
 };
 
 const CODES_TITLE = 'Save your recovery codes';
+const LOG_IN_AGAIN = 'log out and log in again with your passkey. Then come back to this page within 10 minutes.';
 
 /** What the button for the codes says, and the page it opens. */
 const codesCopy = (left: number) =>
   left === 0
     ? {
         text: "You have no recovery codes. One helps you get back in when you can't log in.",
+        logIn: `To get them, ${LOG_IN_AGAIN}`,
         action: 'Get recovery codes',
         title: CODES_TITLE,
         message: "If you can't log in, one of these codes helps you get back in. Each works once.",
@@ -29,6 +31,7 @@ const codesCopy = (left: number) =>
       }
     : {
         text: `You have ${left} recovery ${left === 1 ? 'code' : 'codes'} left.`,
+        logIn: `To get new ones, ${LOG_IN_AGAIN}`,
         action: 'Replace recovery codes',
         title: 'Replace your recovery codes',
         message: `You get new codes. The ${left === 1 ? 'code you have left stops' : `${left} codes you have left stop`} working at once.`,
@@ -77,8 +80,10 @@ export const Passkey: FC<PasskeyProps> = ({ relyingPartyId, relaingPartyId }) =>
     );
   }
 
+  const { codesLeft, mustLogInFirst } = offer;
   // Without a passkey there are no first codes yet: the first passkey brings the offer.
-  const codes = offer.codesLeft === null || (offer.codesLeft === 0 && !hasPasskey) ? null : codesCopy(offer.codesLeft);
+  const hasCodesSection = codesLeft !== null && (hasPasskey || (codesLeft > 0 && !mustLogInFirst));
+  const codes = hasCodesSection ? codesCopy(codesLeft) : null;
   return (
     <Wrapper title={showSecurityKeys ? 'Passkeys and security keys' : 'Passkeys'} {...appChrome}>
       <KeyListStack>
@@ -93,10 +98,10 @@ export const Passkey: FC<PasskeyProps> = ({ relyingPartyId, relaingPartyId }) =>
         {codes ? (
           <KeyListAction
             heading='Recovery codes'
-            text={codes.text}
-            actionLabel={codes.action}
-            onAction={() => void offer.open()}
             testId='recovery-codes'
+            {...(mustLogInFirst
+              ? { text: `${codes.text} ${codes.logIn}` }
+              : { text: codes.text, actionLabel: codes.action, onAction: () => void offer.open() })}
           />
         ) : null}
       </KeyListStack>

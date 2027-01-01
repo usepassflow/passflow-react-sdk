@@ -201,6 +201,24 @@ export const WithRecoveryCodes: Story = {
   },
 };
 
+/** New codes need a login that the app cannot open: the text says what to do, and there is no button. */
+export const RecoveryCodesWithoutButton: Story = {
+  args: passkeyList(),
+  render: (args) => (
+    <KeyListStack>
+      <KeyList {...args} />
+      <KeyListAction
+        heading='Recovery codes'
+        text='You have 3 recovery codes left. To get new ones, log out and log in again with your passkey. Then come back to this page within 10 minutes.'
+      />
+    </KeyListStack>
+  ),
+  play: async ({ canvasElement }) => {
+    const section = within(within(canvasElement).getByRole('region', { name: 'Recovery codes' }));
+    await expect(section.queryByRole('button')).toBeNull();
+  },
+};
+
 /** The rename dialog: the field starts with the current name. */
 export const Renaming: Story = {
   args: securityKeyList({ rename: rename() }),

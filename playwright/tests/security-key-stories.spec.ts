@@ -30,6 +30,11 @@ const keyStories: Record<string, (p: Page) => Promise<void>> = {
     await expect(p.getByRole('region', { name: 'Recovery codes' }).getByText('You have 3 recovery codes left.')).toBeVisible();
     await expect(p.getByRole('button', { name: 'Replace recovery codes' })).toBeEnabled();
   },
+  'recovery-codes-without-button': async (p) => {
+    const section = p.getByRole('region', { name: 'Recovery codes' });
+    await expect(section.getByText(/log out and log in again with your passkey/)).toBeVisible();
+    await expect(section.getByRole('button')).toHaveCount(0);
+  },
   renaming: (p) => expect(p.getByRole('dialog', { name: 'Rename security key' }).getByRole('textbox', { name: 'Name' })).toBeVisible(),
   'renaming-empty': (p) => expect(p.getByRole('dialog').getByRole('button', { name: 'Save' })).toBeDisabled(),
 };
