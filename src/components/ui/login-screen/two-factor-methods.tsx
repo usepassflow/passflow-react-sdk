@@ -12,6 +12,7 @@ export const LoginTwoFactorMethods: FC<LoginTwoFactorMethodsState> = ({
   options,
   busyId,
   error,
+  note,
   secondaryAction,
   autoFocus = false,
   testId,
@@ -42,6 +43,7 @@ export const LoginTwoFactorMethods: FC<LoginTwoFactorMethodsState> = ({
           ))}
         </ul>
       </LoginActionStack>
+      {note ? <p className='passflow-login-screen-hint'>{note}</p> : null}
       {secondaryAction ? <LoginSecondaryAction action={secondaryAction} disabled={busy} /> : null}
     </div>
   );

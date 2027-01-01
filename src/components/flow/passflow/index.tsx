@@ -5,6 +5,7 @@ import { TwoFactorSetupFlow } from '@/components/flow/two-factor-setup';
 import { TwoFactorSetupMagicLinkFlow } from '@/components/flow/two-factor-setup-magic-link';
 import { TwoFactorVerifyFlow } from '@/components/flow/two-factor-verify';
 import {
+  AccountRecovery,
   ForgotPassword,
   ForgotPasswordSuccess,
   InvitationJoin,
@@ -258,11 +259,11 @@ type PassflowRoutesProps = Required<Pick<PassflowBaseProps, 'federatedDisplayMod
   };
 
 /** Null: that flow is disabled or has no page, and no screen links to it. */
-type FlowPaths = Record<Exclude<FlowScreen, 'signup' | 'forgot_password' | 'sso_login'>, string> &
-  Record<'signup' | 'forgot_password', string | null>;
+type FlowPaths = Record<Exclude<FlowScreen, 'signup' | 'forgot_password' | 'account_recovery' | 'sso_login'>, string> &
+  Record<'signup' | 'forgot_password' | 'account_recovery', string | null>;
 
-/** Where the visible links between the sign-in, the sign-up and the forgotten password lead. */
-type FlowLinks = Pick<FlowPaths, 'signin' | 'signup' | 'forgot_password'>;
+/** Where the visible links between the sign-in, the sign-up, the forgotten password and the account recovery lead. */
+type FlowLinks = Pick<FlowPaths, 'signin' | 'signup' | 'forgot_password' | 'account_recovery'>;
 
 const PassflowRoutes: FC<PassflowRoutesProps> = ({
   screens,
@@ -292,12 +293,18 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
   const context = useContext(PassflowContext);
   const hosted = context?.hosted;
   const [ssoPath] = useState(() => (hosted?.pageSession && !screens ? ssoPathOf(location, prefix) : undefined));
-  const linkTo = (flow: 'signUp' | 'forgotPassword') => {
+  const linkTo = (flow: 'signUp' | 'forgotPassword' | 'accountRecovery') => {
     const target = screens?.flows[flow];
     return target && (target.kind === 'screen' || target.kind === 'redirect') ? target.path : null;
   };
   const listedPaths: FlowPaths = screens
-    ? { ...defaultPaths, ...screens.routes, signup: linkTo('signUp'), forgot_password: linkTo('forgotPassword') }
+    ? {
+        ...defaultPaths,
+        ...screens.routes,
+        signup: linkTo('signUp'),
+        forgot_password: linkTo('forgotPassword'),
+        account_recovery: linkTo('accountRecovery'),
+      }
     : defaultPaths;
   const paths: FlowPaths = ssoPath ? { ...listedPaths, signin: ssoPath } : listedPaths;
 
@@ -359,6 +366,7 @@ const PassflowRoutes: FC<PassflowRoutesProps> = ({
     signin: hostedLink(server, 'signIn', paths.signin, appId) ?? paths.signin,
     signup: hostedLink(server, 'signUp', paths.signup, appId),
     forgot_password: hostedLink(server, 'forgotPassword', paths.forgot_password, appId),
+    account_recovery: hostedLink(server, 'accountRecovery', paths.account_recovery, appId),
   };
   const [hostedFlow] = useState<HostedFlow | undefined>(() => {
     if (!hosted?.pageSession) return undefined;
@@ -478,6 +486,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
       signUpPath: paths.signup,
       forgotPasswordPath: paths.forgot_password,
       forgotPasswordSuccessPath: paths.forgot_password_success,
+      accountRecoveryPath: paths.account_recovery,
       verifyOTPPath: paths.verify_otp,
       verifyMagicLinkPath: paths.verify_magic_link,
       twoFactorVerifyPath: paths.two_factor_verify,
@@ -494,6 +503,7 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
           federatedLanding={federatedLanding}
           signUpPath={links.signup}
           forgotPasswordPath={links.forgot_password}
+          accountRecoveryPath={links.account_recovery}
           verifyMagicLinkPath={paths.verify_magic_link}
           verifyOTPPath={paths.verify_otp}
           twoFactorVerifyPath={paths.two_factor_verify}
@@ -541,6 +551,8 @@ const FlowScreenView: FC<FlowScreenViewProps> = ({
       return (
         <ResetPassword redirectUrl={redirectUrl} twoFactorVerifyPath={paths.two_factor_verify} signInPath={paths.signin} />
       );
+    case 'account_recovery':
+      return <AccountRecovery relyingPartyId={relyingPartyId} signInPath={links.signin} />;
     case 'invitation':
       return <InvitationJoin redirectUrl={redirectUrl} signInPath={paths.signin} signUpPath={paths.signup} />;
     case 'two_factor_verify':

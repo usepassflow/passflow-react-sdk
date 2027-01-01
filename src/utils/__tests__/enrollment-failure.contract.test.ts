@@ -24,6 +24,7 @@ describe('TEST-U1 REQ-6–REQ-12 enrollmentFailureFrom public contract', () => {
     ['REQ-12 raw axios object body', raw('unknown', 429), 'rate_limited'],
     ['REQ-12 429 outranks wrong-code id', core('error.api.request.2fa_code.invalid', 429), 'rate_limited'],
     ['REQ-12 429 outranks ended id', core('error.tfa.token.invalid', 429), 'rate_limited'],
+    ['429 of the PKCE exchange', core('error.pkce.exchange', 429), 'rate_limited'],
     ['REQ-12 verify limiter id at 401', core('error.2fa.rate_limit_exceeded', 401), 'rate_limited'],
     ['REQ-12 link confirm limiter id at 400', raw('error.2fa.rate_limit_exceeded', 400), 'rate_limited'],
     ['REQ-7 wrong authenticator code at 401', core('error.api.request.2fa_code.invalid', 401), 'wrong_code'],

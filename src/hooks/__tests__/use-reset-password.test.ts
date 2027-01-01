@@ -1,6 +1,7 @@
 import { PassflowError } from '@passflow/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterPasswordReset } from '@/utils/after-password-reset';
 import { useResetPassword } from '../use-reset-password';
 
 // Mock the usePassflow hook
@@ -46,6 +47,38 @@ describe('useResetPassword', () => {
       // Navigation/cancellation of the screen is exercised in Playwright, not via private hook state.
     });
   }
+
+  it('reports a password that was only changed, signs nobody in and keeps the address for the next login', async () => {
+    afterPasswordReset.current = undefined;
+    const redirect_url = 'https://app.example.com/after';
+    mockPassflow.resetPassword.mockResolvedValue({ status: 'password_changed', redirect_url });
+    const { result } = renderHook(() => useResetPassword());
+    expect(result.current.isPasswordChanged).toBe(false);
+
+    let completed: boolean | undefined;
+    await act(async () => {
+      completed = await result.current.fetch('Str0ngPassword!724');
+    });
+
+    expect(completed).toBe(false);
+    expect(result.current).toMatchObject({ isPasswordChanged: true, isError: false, error: '', isLoading: false });
+    expect(result.current.isPasswordSaved).toBe(false);
+    expect(afterPasswordReset.current).toBe(redirect_url);
+
+    act(() => result.current.reset());
+    expect(result.current.isPasswordChanged).toBe(false);
+  });
+
+  it('forgets the address of an earlier reset when the new one names none', async () => {
+    afterPasswordReset.current = 'https://app.example.com/old';
+    mockPassflow.resetPassword.mockResolvedValue({ status: 'password_changed' });
+    const { result } = renderHook(() => useResetPassword());
+    await act(async () => {
+      await result.current.fetch('Str0ngPassword!724');
+    });
+    expect(result.current.isPasswordChanged).toBe(true);
+    expect(afterPasswordReset.current).toBeUndefined();
+  });
 
   it('should successfully reset password', async () => {
     mockPassflow.resetPassword.mockResolvedValue(undefined);

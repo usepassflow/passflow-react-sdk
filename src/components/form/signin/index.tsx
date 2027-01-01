@@ -120,6 +120,8 @@ export type TSignIn = RedirectUrlProps & {
   verifyMagicLinkPath?: string;
   /** Null: no link to it. */
   forgotPasswordPath?: string | null;
+  /** The link shows when the app's settings on the server offer a way to recover an account. Null: no link. */
+  accountRecoveryPath?: string | null;
   twoFactorVerifyPath?: string;
 };
 
@@ -130,6 +132,7 @@ const SignInFormScreen: FC<TSignIn> = ({
   verifyOTPPath = routes.verify_otp.path,
   verifyMagicLinkPath = routes.verify_magic_link.path,
   forgotPasswordPath = routes.forgot_password.path,
+  accountRecoveryPath = routes.account_recovery.path,
   twoFactorVerifyPath = routes.two_factor_verify.path,
   ...names
 }) => {
@@ -634,6 +637,10 @@ const SignInFormScreen: FC<TSignIn> = ({
               }),
           },
         }),
+        ...(accountRecoveryPath !== null &&
+          appSettings?.recovery?.methods.length && {
+            recovery: { to: accountRecoveryPath, search: withoutRedirectErrors(searchSource.read()) },
+          }),
         ...(signUpLink && { footer: { prompt: "Don't have an account?", label: 'Sign Up', ...signUpLink } }),
         onPassword: (values) => {
           if (beginExplicit(values)) void handlePassword(values);

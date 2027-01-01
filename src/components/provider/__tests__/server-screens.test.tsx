@@ -154,6 +154,7 @@ const perKey = [
   ['sign_up', `/signup${request}`, 'Create your account', `${passflowUrl}/web/signup`],
   ['forgot_password', `/forgot-password${request}`, 'Forgot password?', `${passflowUrl}/web/forgot-password`],
   ['reset_password', '/password/reset?token=t', 'Reset password', `${passflowUrl}/web/password/reset`],
+  ['recovery', `/recovery${request}`, 'Get back into your account', `${passflowUrl}/web/recovery`],
   ['invitation', `/invitation?invite_token=${invite}`, /join My Workspace/, `${passflowUrl}/web/invitation`],
 ] as const;
 
@@ -181,9 +182,35 @@ describe.each(perKey)('%s', (key, path, title, hosted) => {
       forgot_password: 'forgotPassword',
       reset_password: 'resetPassword',
       invitation: 'invitation',
+      recovery: 'accountRecovery',
     }[key];
     const named = expect.stringMatching(new RegExp(`${flow}[^]*screens`));
     await waitFor(() => expect(console.error).toHaveBeenCalledWith(named));
+  });
+});
+
+describe('the link to the recovery on the sign-in', () => {
+  const name = 'I have trouble signing in';
+  const settings = { recovery: { methods: ['email_code'] } };
+
+  it('opens it in the app and keeps the request', async () => {
+    await open(`/signin${request}`, { screens: allInApp, settings });
+    expect(await follow(name, page.network)).toBeUndefined();
+    expect(address()).toBe(`/recovery${request}`);
+  });
+
+  it.each([
+    ['the server offers no way', { screens: allInApp, settings: { recovery: { methods: [] } } }],
+    ['the server does not know it', { screens: allInApp }],
+    ['it has no page', { screens: { ...without('recovery'), hosted_login: false }, settings }],
+    [
+      'the app turned it off',
+      { screens: allInApp, settings, props: () => ({ screens: { accountRecovery: 'disabled' as const } }) },
+    ],
+  ])('is not there when %s', async (_, options) => {
+    await open(`/signin${request}`, options);
+    await form();
+    expect(screen.queryByRole('link', { name })).toBeNull();
   });
 });
 

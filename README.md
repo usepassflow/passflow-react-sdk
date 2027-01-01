@@ -52,6 +52,7 @@ This is a SDK for react application.
     - [VerifyChallengeMagicLink](#verifychallengemagiclink)
     - [VerifyChallengeOTP](#verifychallengeotp)
     - [InvitationJoin](#invitationjoin)
+    - [AccountRecovery](#accountrecovery)
   - [Hooks](#hooks)
     - [useAuth](#useauth)
     - [useUser](#useuser)
@@ -69,6 +70,7 @@ This is a SDK for react application.
     - [useAppSettings](#useappsettings)
     - [useAuthCloudRedirect](#useauthcloudredirect)
     - [useForgotPassword](#useforgotpassword)
+    - [useAccountRecovery](#useaccountrecovery)
     - [useJoinInvite](#usejoininvite)
     - [useLogout](#uselogout)
     - [usePasswordlessComplete](#usepasswordlesscomplete)
@@ -286,7 +288,7 @@ With `hostedSession` it is always off.
 
 ### Screens
 
-A sign-in has six flows. The app's settings on the server say for each one who shows it: your app, at an address of its own, or Passflow's hosted page. The provider reads them, so `url` and `appId` are enough:
+A sign-in has seven flows. The app's settings on the server say for each one who shows it: your app, at an address of its own, or Passflow's hosted page. The provider reads them, so `url` and `appId` are enough:
 
 ```tsx
 <PassflowProvider url={url} appId={appId}>
@@ -304,6 +306,7 @@ The server publishes the setting as `screens` in `GET /app/settings`:
     "forgot_password": "/forgot-password",
     "reset_password": "/password/reset",
     "invitation": "/invitation",
+    "recovery": "/recovery",
     "push_approval": "/push-approval"
   }
 }
@@ -351,18 +354,20 @@ This hides the way there. To refuse new accounts, close the registration in the 
 | `forgotPassword` | `ForgotPassword` | `/forgot-password` | yes | yes |
 | `resetPassword` | `ResetPassword` | `/password/reset` | yes | yes |
 | `invitation` | `InvitationJoin` | `/invitation` | yes | yes |
+| `accountRecovery` | `AccountRecovery` | `/recovery` | yes | yes |
 | `pushApproval` | `PushApprovalFlow` | `/push-approval` | no | yes |
 
 - **`{ component, route }`**: the app shows it. `route` is its whole address, such as `/join`; `pathPrefix` is not added to it. Without `route` the address is the server's for that flow, else the one in the table. In TypeScript, a list with a `route` that you keep in a constant needs `as const` or the type `PassflowScreens`.
 - **`'redirect'`**: the hosted page shows it, also when the server has it in your app. Its address in the app still works and sends the user on, also from a link in an old email.
 - **`'disabled'`**: nobody shows it. The address belongs to your app.
+- **`accountRecovery`** is for a person who cannot log in. See [AccountRecovery](#accountrecovery). When your app has a page of its own at `/recovery`, set `accountRecovery: 'disabled'` or a `pathPrefix`, or the provider shows our flow there.
 - **`pushApproval`** has no hosted page. Without a path on the server and not listed, it is off. Have it in one of them when you use [sign-in approvals](#sign-in-approvals-push).
 
 **A sign-in ends where it started.** A code, an emailed link or a second factor that follows a form in your app is asked for in your app.
 
 **When `signIn` is in your app, have `signUp`, `forgotPassword`, `resetPassword` and `invitation` there too.** Give the password reset and the invitation a path on the server, also when your code lists them ([Links in emails](#links-in-emails)): without one their emails open the hosted pages. The hosted page signs the user in there, not in your app. So after a new password or an accepted invitation on the hosted page, your app asks for the password again. An invited person also moves between the sign-in, the sign-up and the invitation, and would change sites on the way.
 
-**A screen of your own** gets the addresses of the other flows. A path is `null` when that flow is disabled or has no page, so show no link then:
+**A screen of your own** gets the addresses of the other flows. A path, such as `signUpPath`, `forgotPasswordPath` or `accountRecoveryPath`, is `null` when that flow is disabled or has no page, so show no link then:
 
 ```tsx
 import { type PassflowScreenProps, SignUp } from '@passflow/react';
@@ -574,7 +579,7 @@ authentication-context claims those tokens carry.
 
 ### PassflowFlow
 
-The whole sign-in experience on its own pages: sign-in, sign-up, one-time codes, magic links, password reset, invitations and two-factor. The provider shows the same screens by itself when you list them ([Screens](#screens)). Mount the flow yourself only with `signInRequired={false}`, where your app decides when to show it. It shows every screen in the app: `screens` does not change it. It needs no router and no setup:
+The whole sign-in experience on its own pages: sign-in, sign-up, one-time codes, magic links, password reset, account recovery, invitations and two-factor. The provider shows the same screens by itself when you list them ([Screens](#screens)). Mount the flow yourself only with `signInRequired={false}`, where your app decides when to show it. It shows every screen in the app: `screens` does not change it. It needs no router and no setup:
 
 ```tsx
 <PassflowProvider url="https://auth.example.com" appId="your-app-id" signInRequired={false}>
@@ -590,7 +595,7 @@ The whole sign-in experience on its own pages: sign-in, sign-up, one-time codes,
 | routerType | "browser" \| "hash" \| "memory" | The history the flow keeps. Default `browser` |
 | location, navigate | see below | Full control by the app's router. Optional, always together |
 
-**Paths.** The flow's screens are `<prefix>/signin`, `<prefix>/signup`, `<prefix>/verify-challenge-otp`, `<prefix>/verify-challenge-magic-link`, `<prefix>/forgot-password`, `<prefix>/forgot-password/success`, `<prefix>/password/reset`, `<prefix>/invitation`, `<prefix>/two-factor-verify`, `<prefix>/two-factor-setup` and `<prefix>/two-factor-setup-magic-link/:token`. Without `pathPrefix` the flow takes the prefix from the first URL it sees: `/auth/signin` and `/auth` both give `/auth`, `/` gives none. A path under the prefix that names no screen goes to sign-in, and so does a screen opened without the query of its link or form, such as `/password/reset` with no `token`.
+**Paths.** The flow's screens are `<prefix>/signin`, `<prefix>/signup`, `<prefix>/verify-challenge-otp`, `<prefix>/verify-challenge-magic-link`, `<prefix>/forgot-password`, `<prefix>/forgot-password/success`, `<prefix>/password/reset`, `<prefix>/recovery`, `<prefix>/invitation`, `<prefix>/two-factor-verify`, `<prefix>/two-factor-setup` and `<prefix>/two-factor-setup-magic-link/:token`. Without `pathPrefix` the flow takes the prefix from the first URL it sees: `/auth/signin` and `/auth` both give `/auth`, `/` gives none. A path under the prefix that names no screen goes to sign-in, and so does a screen opened without the query of its link or form, such as `/password/reset` with no `token`.
 
 **Inside an app's router.** Mount the flow on a catch-all route; nothing else is needed. The flow moves the address bar and announces it with `popstate`, the event React Router, TanStack Router and Wouter listen to, so the app's router follows the flow and the flow follows the app, Back and Forward included:
 
@@ -1433,7 +1438,7 @@ Since 0.73.0, with `@passflow/core` 0.61.0 or later and Passflow server 0.206.0 
 |-------------|-----------------------------|
 | No `sso`, or `"enabled": false` | Nothing about SSO |
 | `"enabled": true` | A button with the name of each connection, such as "Auth0", under the app's other ways to sign in |
-| `"only": true` | Only those buttons: no email, password, passkey or social button, and no link to the sign-up or the forgotten password. The addresses of those two screens open the sign-in form |
+| `"only": true` | Only those buttons: no email, password, passkey or social button, and no link to the sign-up, the forgotten password or the account recovery. The addresses of those screens open the sign-in form |
 | `"enabled": true` with no connections | The app's other ways to sign in. The app has only companies' own connections, which are never listed. If it has no other way, a text says to sign in at the company's own address |
 
 **A company's sign-in page** is on the [hosted login](#hosted-login-page), under its path prefix:
@@ -1813,6 +1818,7 @@ Component for user authentication.
 | redirectUrl | string | URL to redirect after successful sign in (optional) | The app's default on the server |
 | signUpPath | string | Path to sign up page (optional) | /signup |
 | forgotPasswordPath | string | Path to forgot password page (optional) | /forgot-password |
+| accountRecoveryPath | string \| null | Path to the [account recovery](#accountrecovery) page (optional). The link "I have trouble signing in" shows only when the app's settings on the server offer a way to recover. `null`: no link | /recovery |
 | verifyMagicLinkPath | string | Path to verify magic link page (optional) | /verify-challenge-magic-link |
 | verifyOTPPath | string | Path to verify OTP page (optional) | /verify-challenge-otp |
 | federatedDisplayMode | "modal" \| "redirect" | Display mode for federated authentication (optional) | "modal" |
@@ -1849,6 +1855,8 @@ No props required.
 
 Component for setting a new password.
 
+A server with account recovery signs nobody in after a reset. The page then says "Your password is changed", and **Log in** opens the login form. After that login the user goes to the address of the reset link. An older server signs the user in, as before. So does every server when the page finishes a sign-up that started from an emailed link.
+
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
 | redirectUrl | string | URL to redirect after successful password reset (optional) | The app's default on the server |
@@ -1879,6 +1887,32 @@ Component for accepting invitations and joining organizations.
 |------|------|-------------|---------|
 | redirectUrl | string | URL to redirect after successful join (optional) | The app's default on the server |
 | signInPath | string | Path to sign in page (optional) | /signin |
+
+### AccountRecovery
+
+For a person who cannot log in. They prove who they are, set up one new passkey or password, and go to the login page. All their old logins stop working. A recovery logs nobody in.
+
+Since 0.74.0, with `@passflow/core` 0.62.0 or later and a Passflow server that has account recovery. With `screens` or `PassflowFlow` there is nothing to add: the page is at `/recovery`. On a route of your own:
+
+```tsx
+import { AccountRecovery } from '@passflow/react';
+
+<Route path="/recovery" element={<AccountRecovery signInPath="/signin" />} />
+```
+
+| Prop | Type | Description | Default |
+|------|------|-------------|---------|
+| relyingPartyId | string | The domain the new passkey belongs to (optional) | The page's host name |
+| signInPath | string | Path to sign in page (optional) | /signin |
+
+- **The ways to prove it** come from `recovery.methods` in the app's settings: an emailed code (`email_code`), a saved recovery code (`recovery_code`) and a request to the administrator (`admin_request`). The sign-in form links to the page only when there is at least one.
+- **A token from an administrator** works always, also when the app offers no way. The administrator's link opens the page with `#recovery_token=…&user_id=…`. The page takes both out of the address at once and sends nothing before the person presses **Continue**.
+- **A second factor** of the account is asked for too. A passkey or a security key does not count here.
+- **The person has 10 minutes** after the first proof. A reload starts again.
+- **The login request** in the address stays, so the login after the recovery ends where the person wanted to go.
+- On a `human_only` app the [human check](#bot-mode-and-webmcp-tools) covers the emailed code and the request to the administrator.
+
+`AccountRecoveryForm` is the same without the error page around it. For a page of your own design, use [useAccountRecovery](#useaccountrecovery).
 
 ## Hooks
 
@@ -2128,7 +2162,7 @@ const { available, autoAvailable, pending, isPending, signIn, autoSignIn, cancel
 Hook for resetting user password.
 
 ```typescript
-const { fetch, isLoading, isError, error, isPasswordSaved, isSignInFromApp } = useResetPassword();
+const { fetch, isLoading, isError, error, isPasswordChanged, isPasswordSaved, isSignInFromApp } = useResetPassword();
 ```
 
 **Returns:**
@@ -2139,8 +2173,11 @@ const { fetch, isLoading, isError, error, isPasswordSaved, isSignInFromApp } = u
 | isLoading | `boolean` | Loading state |
 | isError | `boolean` | Error state |
 | error | `string` | Error message |
+| isPasswordChanged | `boolean` | The password was changed and nobody is signed in |
 | isPasswordSaved | `boolean` | The password was saved, but the user is not signed in |
 | isSignInFromApp | `boolean` | With `isPasswordSaved`: the user signs in from the app they came from, so show no link to your sign-in page |
+
+`fetch` resolves `true` only when there is a session. When `isPasswordChanged` is true, it resolved `false` and there is no error: show your login page.
 
 When `isPasswordSaved` is true, `fetch` resolved `false` and `error` says what to do next, for example go back to the service and sign in with the new password. Show that text and do not ask for the password again.
 
@@ -2179,6 +2216,8 @@ It returns the members of `useUserPasskeys`, with `createUserSecurityKey`, `edit
 ```tsx
 <Passkey relyingPartyId='example.com' />
 ```
+
+When the app takes recovery codes for [account recovery](#accountrecovery), `Passkey` offers them after a person adds their first passkey, if they have none left. **Show my codes** asks for a recent login, and shows the codes once. **Not now** goes back to the list. `useUserPasskeys` makes no such offer.
 
 ### useAppSettings
 Hook for retrieving application settings and password policies.
@@ -2230,6 +2269,47 @@ const { fetch, isLoading, isError, error } = useForgotPassword();
 | isLoading | `boolean` | Loading state |
 | isError | `boolean` | Error state |
 | error | `string` | Error message |
+
+### useAccountRecovery
+Hook for the steps of an [account recovery](#accountrecovery). It logs nobody in: at the end, show your login page.
+
+```typescript
+const { phase, busy, error, identify, chooseProof, submitProof, createPasskey, setPassword, cancel } = useAccountRecovery();
+```
+
+| Option | Type | Description |
+|--------|------|-------------|
+| relyingPartyId | `string` | The domain the new passkey belongs to (optional, default the page's host name) |
+| link | `{ token: string; userId?: string }` | What the administrator's link brought (optional). Read once, at mount. Your page takes it out of the address |
+
+`phase.kind` says what to show:
+
+| Kind | Show | Go on with |
+|------|------|------------|
+| `who` | A field for the email, phone or username | `identify({ email })`, which sends nothing |
+| `how` | The ways in the app's `recovery.methods`, and the administrator's token | `chooseProof(proof)` |
+| `email-code` | A field for `codeLength` digits, and `minutes` | `submitProof(code)`, `resendEmailCode()` |
+| `recovery-code`, `token` | A field. `token` has the one of the link | `submitProof(code)` |
+| `asked` | The administrator was asked | |
+| `second-factor` | The list `factors` | `chooseFactor(factor)` |
+| `second-factor-code` | A field. `sent` says where a code went | `submitFactor(code)`, `resendFactorCode()` |
+| `admin-only` | Only an administrator can help. `reason` is `no-factor` or `no-login` | `askAdmin()` |
+| `set-up` | The new logins in `methods`, and `minutes` | `createPasskey()`, `openPassword()` |
+| `password` | A field for the new password | `setPassword(password)` |
+| `done` | The `result`: what was set up and what was removed | Your login page |
+| `ended` | The time is over. With `finishUnknown` the new login may be saved, because its request got no answer: ask the person to try it first | `startAgain()` |
+| `incomplete` | The new login is saved, but an old one may still work | Your login page |
+
+**Also returned:**
+
+| Property | Type | Description |
+|----------|------|-------------|
+| who | `AccountRecoveryWho \| null` | Whose login is recovered |
+| busy | `'check' \| 'send' \| 'passkey' \| null` | The call in flight. A second call does nothing until it ends |
+| error | `string \| null` | The text to show. The step stays |
+| back | `() => void` | Goes one step back, where there is one |
+| startAgain | `() => void` | Forgets the recovery and shows the first step |
+| cancel | `() => void` | Forgets the recovery and keeps the step. Call it before you leave the page. An unmount does the same |
 
 ### useJoinInvite
 Hook for accepting organization invitations.

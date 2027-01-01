@@ -2,6 +2,13 @@
 export type { BankLockFailure } from '@/utils/bank-lock';
 // Claim disclosures on the consent and device pages
 export type { ClaimDisclosure } from '@/utils/claim-disclosure';
+export {
+  type AccountRecoveryPhase,
+  type AccountRecoveryWho,
+  type UseAccountRecoveryOptions,
+  type UseAccountRecoveryResult,
+  useAccountRecovery,
+} from './use-account-recovery';
 export { type UseAntiBotResult, useAntiBot } from './use-anti-bot';
 export { type UseAppSettingsProps, useAppSettings } from './use-app-settings';
 export { useAuth } from './use-auth';

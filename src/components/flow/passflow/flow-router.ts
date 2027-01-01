@@ -39,6 +39,7 @@ export const FLOW_SCREENS = [
   'forgot_password',
   'forgot_password_success',
   'reset_password',
+  'account_recovery',
   'invitation',
   'two_factor_verify',
   'two_factor_setup',

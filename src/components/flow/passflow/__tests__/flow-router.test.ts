@@ -38,6 +38,11 @@ describe('matchScreen', () => {
     expect(matchScreen('/forgot-password', '')?.screen).toBe('forgot_password');
   });
 
+  test('the account recovery is a screen of the flow', () => {
+    expect(matchScreen('/recovery', '')?.screen).toBe('account_recovery');
+    expect(matchScreen('/web/recovery', '/web', HOSTED_ROUTES)?.screen).toBe('account_recovery');
+  });
+
   test('reads :token, decoded', () => {
     expect(matchScreen('/web/two-factor-setup-magic-link/ab%20c', '/web')).toEqual({
       screen: 'two_factor_setup_magic_link',
@@ -100,6 +105,7 @@ describe('detectPrefix', () => {
     ['/a/b/forgot-password/success', '/a/b'],
     ['/web/two-factor-setup-magic-link/token123', '/web'],
     ['/web/verify-challenge-otp', '/web'],
+    ['/web/recovery', '/web'],
   ])('%s → %s', (pathname, expected) => expect(detectPrefix(pathname)).toBe(expected));
 
   test("a company's login page tells nothing about the prefix, as any unknown path", () => {

@@ -1,3 +1,4 @@
+import { isPasswordChanged as isChangeOnly } from '@passflow/core';
 import { useCallback, useContext, useState } from 'react';
 import { PassflowContext } from '@/context';
 import {
@@ -7,6 +8,7 @@ import {
   redirectOf,
   serverErrorIdFrom,
 } from '@/utils';
+import { afterPasswordReset } from '@/utils/after-password-reset';
 import { lacksSession } from '@/utils/lacks-session';
 import { type UseEmailCodeStep, useEmailCodeStep } from './use-email-code-step';
 import { usePassflow } from './use-passflow';
@@ -15,12 +17,15 @@ export type UseResetPasswordProps = () => {
   /**
    * Saves the new password. Pass the reset link's `token` when you have it: without it core looks for `?token=` in
    * the address bar, which a hash or memory router does not keep. Resolves `true` for a session, `false` on an error
-   * or when the server asks for an emailed code first (`emailCode` then holds the step).
+   * when the server asks for an emailed code first (`emailCode` then holds the step), or when it only changed the
+   * password (`isPasswordChanged`).
    */
   fetch: (newPassword: string, resetToken?: string) => Promise<boolean>;
   isLoading: boolean;
   isError: boolean;
   error: string;
+  /** The password was changed and nobody is signed in: the user logs in with the new one. */
+  isPasswordChanged: boolean;
   /**
    * The password was changed, but there is no session: the emailed code that should follow was refused for now (429),
    * or the user must go back to the app and sign in there. Asking for the password again would be wrong. `error` holds
@@ -40,6 +45,7 @@ export const useResetPassword: UseResetPasswordProps = () => {
   const [isError, setIsError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isPasswordChanged, setIsPasswordChanged] = useState(false);
   const [isPasswordSaved, setIsPasswordSaved] = useState(false);
   const [isSignInFromApp, setIsSignInFromApp] = useState(false);
   const emailCode = useEmailCodeStep();
@@ -53,6 +59,11 @@ export const useResetPassword: UseResetPasswordProps = () => {
         const answer = resetToken
           ? await passflow.resetPassword(newPassword, undefined, resetToken)
           : await passflow.resetPassword(newPassword);
+        if (isChangeOnly(answer)) {
+          afterPasswordReset.current = answer.redirect_url;
+          setIsPasswordChanged(true);
+          return false;
+        }
         if (lacksSession(passflow, answer)) throw new Error('The answer carries no session');
         // Kept for the end of this sign-in, which may still owe a code or a second factor.
         if (issuedAddress) issuedAddress.current = { address: answer.redirect_url || redirectOf(resetToken) };
@@ -77,9 +88,20 @@ export const useResetPassword: UseResetPasswordProps = () => {
     setIsError(false);
     setErrorMessage('');
     setIsLoading(false);
+    setIsPasswordChanged(false);
     setIsPasswordSaved(false);
     setIsSignInFromApp(false);
   };
 
-  return { fetch, isLoading, isError, error: errorMessage, isPasswordSaved, isSignInFromApp, reset, emailCode } as const;
+  return {
+    fetch,
+    isLoading,
+    isError,
+    error: errorMessage,
+    isPasswordChanged,
+    isPasswordSaved,
+    isSignInFromApp,
+    reset,
+    emailCode,
+  } as const;
 };

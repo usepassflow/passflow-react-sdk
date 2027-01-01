@@ -75,10 +75,12 @@ const isNotFound = (e: unknown): boolean => typeof e === 'object' && e !== null 
 /**
  * Lists the signed-in user's passkeys or security keys and adds, renames and removes them. The list is read on mount
  * and again after every action that succeeds. A failed action keeps the list and reports which action failed.
+ * `onFirstAdded` is called when a key was added to a list that was read and had none.
  */
-export const useUserWebAuthnKeys = (kind: WebAuthnKeyKind): ReturnType<UseUserPasskeysProps> => {
+export const useUserWebAuthnKeys = (kind: WebAuthnKeyKind, onFirstAdded?: () => void): ReturnType<UseUserPasskeysProps> => {
   const passflow = usePassflow();
-  const [data, setData] = useState<PassflowUserPasskey[]>([]);
+  // `null` until a read succeeds.
+  const [list, setList] = useState<PassflowUserPasskey[] | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isBusy, setIsBusy] = useState<boolean>(false);
   const [failedAction, setFailedAction] = useState<UserKeyAction | null>(null);
@@ -98,7 +100,7 @@ export const useUserWebAuthnKeys = (kind: WebAuthnKeyKind): ReturnType<UseUserPa
       setErrorMessage('');
       setIsUnavailable(false);
       try {
-        setData(await coreCallsFor(passflow, kind).list());
+        setList(await coreCallsFor(passflow, kind).list());
       } catch (e) {
         if (isNotFound(e)) setIsUnavailable(true);
         else fail('list', e);
@@ -115,7 +117,7 @@ export const useUserWebAuthnKeys = (kind: WebAuthnKeyKind): ReturnType<UseUserPa
     setErrorMessage('');
     try {
       await call();
-      setData(await calls.list());
+      setList(await calls.list());
     } catch (e) {
       fail(action, e);
     } finally {
@@ -123,9 +125,14 @@ export const useUserWebAuthnKeys = (kind: WebAuthnKeyKind): ReturnType<UseUserPa
     }
   };
 
+  const add = async (relyingPartyId?: string): Promise<void> => {
+    await calls.add(relyingPartyId);
+    if (list?.length === 0) onFirstAdded?.();
+  };
+
   return {
-    data,
-    createUserPasskey: (relyingPartyId) => run('add', () => calls.add(relyingPartyId)),
+    data: list ?? [],
+    createUserPasskey: (relyingPartyId) => run('add', () => add(relyingPartyId)),
     editUserPasskey: (newName, id) => run('rename', () => calls.rename(newName, id)),
     deleteUserPasskey: (id) => run('remove', () => calls.remove(id)),
     isLoading,

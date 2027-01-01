@@ -59,6 +59,17 @@ it('a refused emailed code after a new password still says the password was save
   expect(newPasswordErrorMessage(error)).toBe(passwordSavedRateLimitedMessage);
 });
 
+it.each([
+  ['the code exchange of a PKCE app', 'error.pkce.exchange'],
+  ['any other step after the change', 'error.unlisted'],
+])('a 429 of %s after a new password speaks of no code', (_, errorId) => {
+  const error = new PassflowError(body(errorId));
+  expect(isPasswordSavedError(error)).toBe(true);
+  expect(newPasswordErrorMessage(error)).toBe(
+    'Your password was saved. Wait a few minutes, then log in with your new password.',
+  );
+});
+
 it('the limit of code and link starts shows the server text', () => {
   const error = raw(body('error.passwordless.rate_limited'));
   const flow = 'sign-in';

@@ -208,3 +208,49 @@ test.describe('a 403 after the new password was sent', () => {
     await expect(page.getByText(raw)).toHaveCount(0);
   });
 });
+
+test.describe('a server that only changes the password', () => {
+  const change = async (page: Page, answer: Record<string, unknown>, search = '') => {
+    await page.route('**/auth/password/change', (route) => route.fulfill({ json: { status: 'password_changed', ...answer } }));
+    await page.goto(`${appOrigin}/web/password/reset?token=${resetToken(false)}${search}`);
+    await page.locator('#password').fill(password);
+    await page.getByRole('button', { name: 'Save new password', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Your password is changed', exact: true })).toBeVisible();
+  };
+
+  test('says so, signs nobody in, and the login that follows ends where the reset link leads', async ({ page }) => {
+    const redirect_url = `${successUrl}?from=reset`;
+    const response = tokens();
+    const departures: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().startsWith(successUrl)) departures.push(request.url());
+    });
+    await page.route('**/auth/redirect/check', (route) => route.fulfill({ json: { redirect_url } }));
+    await page.route('**/auth/login', (route) => route.fulfill({ json: response }));
+    await change(page, { redirect_url });
+
+    await expect(page.getByText('Log in with your new password.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.locator('#password')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('access'))).toBeNull();
+    expect(departures).toEqual([]);
+
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/web/signin' && !url.searchParams.has('token'));
+    await page.getByLabel('Email', { exact: true }).fill('mailbox@example.com');
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await expectSignedIn(page, response);
+    expect(new URL(page.url()).searchParams.get('from')).toBe('reset');
+  });
+
+  test('keeps the login request on the way to the login page', async ({ page }) => {
+    await change(page, {}, '&state=parent-state&parent_challenge_id=parent-row');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/web/signin');
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+      state: 'parent-state',
+      parent_challenge_id: 'parent-row',
+    });
+  });
+});

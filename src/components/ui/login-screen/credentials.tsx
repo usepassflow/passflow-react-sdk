@@ -334,14 +334,25 @@ export const LoginCredentials: FC<LoginCredentialsState> = (state) => {
   const selectedIdentityValue = defaultMethod === 'phone' ? watch('phone') : watch('email_or_username');
   const alternateIdentity = methods.identities.find((method) => method.id !== defaultMethod);
   // Always under the last button that signs in: with providers only, that is under the providers.
-  const footer = state.footer ? (
-    <LoginLinkRow tight={hasCredentialActions}>
-      {state.footer.prompt}{' '}
-      <Link to={state.footer.to} search={state.footer.search} className='passflow-link' disabled={controlsDisabled}>
-        {state.footer.label}
-      </Link>
-    </LoginLinkRow>
-  ) : null;
+  const footer = (
+    <>
+      {state.footer ? (
+        <LoginLinkRow tight={hasCredentialActions}>
+          {state.footer.prompt}{' '}
+          <Link to={state.footer.to} search={state.footer.search} className='passflow-link' disabled={controlsDisabled}>
+            {state.footer.label}
+          </Link>
+        </LoginLinkRow>
+      ) : null}
+      {state.recovery ? (
+        <LoginLinkRow tight>
+          <Link to={state.recovery.to} search={state.recovery.search} className='passflow-link' disabled={controlsDisabled}>
+            I have trouble signing in
+          </Link>
+        </LoginLinkRow>
+      ) : null}
+    </>
+  );
 
   const errorAlert =
     state.error?.startAgain && state.onStartAgain ? (

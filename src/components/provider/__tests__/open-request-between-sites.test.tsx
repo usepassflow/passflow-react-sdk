@@ -93,6 +93,33 @@ describe('from the app to the hosted page', () => {
   });
 });
 
+describe('the recovery on the hosted page', () => {
+  const settings = { recovery: { methods: ['email_code'] } };
+  const screens = without('recovery');
+  const link = '#recovery_token=AB%2B1&user_id=u1';
+
+  it('the link of the sign-in takes only the open request along', async () => {
+    await open(`/signin${request}${more}`, { screens, settings });
+    const href = await follow('I have trouble signing in', page.network);
+    expect(parts(href)).toEqual({ page: `${passflowUrl}/web/recovery`, query: openQuery });
+  });
+
+  it.each([
+    ['in the fragment', `/recovery${request}${more}${link}`],
+    ['in the query', `/recovery${request}&recovery_token=AB%2B1&user_id=u1`],
+  ])("the administrator's token %s goes along in the fragment only", async (_, path) => {
+    await open(path, { screens });
+    expect(await sentTo()).toEqual([{ page: `${passflowUrl}/web/recovery`, query: openQuery }]);
+    expect(new URL(page.network.forwards[0] ?? '').hash).toBe(link);
+  });
+
+  it('also for a signed-in user', async () => {
+    await open(`/recovery${link}`, { screens, before: storeSession });
+    await sentTo();
+    expect(page.network.forwards).toEqual([`${passflowUrl}/web/recovery?appid=${appId}${link}`]);
+  });
+});
+
 describe('a signed-in user with an open sign-in goes to the hosted page too', () => {
   const screens = without('sign_up', 'forgot_password');
   const targets = [
@@ -210,10 +237,10 @@ const HostedPage = ({ sdk }: { sdk: Sdk }) => (
 
 describe('on the hosted page', () => {
   const app = 'https://x.example/app';
-  const hosted = async (path: string, screens: Record<string, unknown> | undefined) => {
+  const hosted = async (path: string, screens: Record<string, unknown> | undefined, settings = {}) => {
     await open(path, {
       screens: screens && { ...screens, base_url: app },
-      settings: { pkce_enabled: false },
+      settings: { pkce_enabled: false, ...settings },
       props: () => ({ url: origin, hostedSession: true }),
       children: (sdk) => <HostedPage sdk={sdk} />,
       before: ({ endpoints }) => {
@@ -265,6 +292,15 @@ describe('on the hosted page', () => {
     await wait();
     expect(location.pathname).toBe(shown);
     expect(page.network.forwards).toEqual([]);
+  });
+
+  it.each([
+    ['goes to the app where the server has it there', signInIsHosted, `${app}/recovery`],
+    ['stays where it is hosted', without('sign_in', 'recovery'), `${origin}/web/recovery`],
+  ])('the link to the recovery %s', async (_, screens, target) => {
+    await hosted(`/web/signin${request}`, screens, { recovery: { methods: ['email_code'] } });
+    const href = await follow('I have trouble signing in', page.network);
+    expect(parts(href ?? window.location.href)).toEqual({ page: target, query: openQuery });
   });
 
   it('the link to a forgotten password at a hash route has the query before the hash', async () => {

@@ -14,6 +14,7 @@ export type ServerScreens = {
   forgot_password?: string;
   reset_password?: string;
   invitation?: string;
+  recovery?: string;
   /** Has no hosted page: without a path it is not served. */
   push_approval?: string;
 };
@@ -24,6 +25,7 @@ const PATHS = {
   forgotPassword: 'forgot_password',
   resetPassword: 'reset_password',
   invitation: 'invitation',
+  accountRecovery: 'recovery',
   pushApproval: 'push_approval',
 } as const satisfies Record<ScreenFlow, keyof ServerScreens>;
 
@@ -55,7 +57,7 @@ export const openRequest = (appId?: string): Record<string, string> => {
  */
 export const hostedLink = (
   server: ServerScreens | undefined,
-  flow: 'signIn' | 'signUp' | 'forgotPassword',
+  flow: 'signIn' | 'signUp' | 'forgotPassword' | 'accountRecovery',
   own: string | null,
   appId?: string,
 ): string | null => {

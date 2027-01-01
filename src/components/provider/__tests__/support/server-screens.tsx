@@ -25,6 +25,7 @@ export const allInApp = {
   reset_password: '/password/reset',
   invitation: '/invitation',
   push_approval: '/push-approval',
+  recovery: '/recovery',
 };
 export const without = (...keys: Array<keyof typeof allInApp>) =>
   Object.fromEntries(Object.entries(allInApp).filter(([key]) => !keys.includes(key as keyof typeof allInApp)));

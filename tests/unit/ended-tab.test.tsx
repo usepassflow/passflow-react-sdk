@@ -326,6 +326,8 @@ const signedIn = {
 const otherKinds = {
   /** Acts for the person who is signing in: credentials, a link's token or a second-factor token. */
   'sign-in': [
+    'AccountRecovery',
+    'AccountRecoveryForm',
     'ForgotPassword',
     'ForgotPasswordSuccess',
     'PassflowFlow',
@@ -348,6 +350,7 @@ const otherKinds = {
     // The list of the screens in this table.
     'passflowScreens',
     'startHostedSignIn',
+    'useAccountRecovery',
     'useAntiBot',
     'useAuthCloudRedirect',
     'useEmailCodeStep',

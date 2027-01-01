@@ -1,4 +1,5 @@
 import type { FlowLocation, FlowMatch } from '@/components/flow/passflow/flow-router';
+import { readRecoveryLink } from '@/utils/recovery-link';
 import { isEmailedLink, parentChallengeIdOf, unescapeAmpersands } from '@/utils/url-params';
 import { flowOf, type HostedPageFlow, isAppPage, matchAddress, type ResolvedScreens } from './resolve-screens';
 
@@ -118,7 +119,10 @@ export const bringsLink = (search: string, hash: string): boolean => {
   const address = `${search}&${hash.replace(/^[^?&]*[?&]?/, '')}`;
   const query = new URLSearchParams(unescapeAmpersands(address));
   return (
-    parentChallengeIdOf(address) !== undefined || ['token', 'invite_token', 'challenge_id'].some((name) => query.has(name))
+    parentChallengeIdOf(address) !== undefined ||
+    ['token', 'invite_token', 'challenge_id', 'recovery_token'].some((name) => query.has(name)) ||
+    // A plain fragment, whose first param the address above leaves out.
+    readRecoveryLink('', hash) !== undefined
   );
 };
 

@@ -9,6 +9,7 @@ import {
 } from '@passflow/core';
 import { setupErrorMessageFrom } from './auth-error';
 import { getUrlErrors } from './get-url-errors';
+import { readRecoveryLink, recoveryFragment } from './recovery-link';
 import { fullRedirectUrl } from './redirect-url';
 import { openRequest } from './server-screens';
 import { unescapeAmpersands } from './url-params';
@@ -100,6 +101,7 @@ const HOSTED_PAGES = {
   signIn: { path: '/web' },
   signUp: { path: '/web/signup' },
   forgotPassword: { path: '/web/forgot-password' },
+  accountRecovery: { path: '/web/recovery' },
   resetPassword: { path: '/web/password/reset', token: 'token' },
   invitation: { path: '/web/invitation', token: 'invite_token' },
 } as const;
@@ -128,6 +130,10 @@ export const openHostedPage = (passflow: Passflow, page: keyof typeof HOSTED_PAG
       redirectto: redirectUrl,
       ...(method && { default_method: method }),
     }).toString();
+  } else if (page === 'accountRecovery') {
+    url.search = new URLSearchParams(openRequest(passflow.appId)).toString();
+    // The token stays in the fragment, which reaches no server.
+    url.hash = recoveryFragment(readRecoveryLink(window.location.search, window.location.hash));
   } else {
     const { token } = HOSTED_PAGES[page];
     const value = new URLSearchParams(unescapeAmpersands(window.location.search)).get(token) ?? '';

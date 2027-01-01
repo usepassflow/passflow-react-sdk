@@ -2,6 +2,32 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.74.0] - 2027-01-01
+
+Needs `@passflow/core` 0.62.0. Account recovery also needs a Passflow server that has it. With an older server the sign-in form has no link to it, and a password reset signs the user in as before.
+
+**Check before you upgrade:**
+
+- **Your app has a page of its own at `/recovery`:** set `accountRecovery: 'disabled'` in `screens` or a `pathPrefix`. Otherwise the provider shows or opens our flow at that address.
+- **Your app calls `useResetPassword`:** look at `isPasswordChanged`. With a new server `fetch` resolves `false`, with no error, because nobody is signed in.
+
+### Added
+
+- **A person who cannot log in can get back into their account.** The sign-in form has the link "I have trouble signing in" when the app's settings offer a way. The person proves who they are with an emailed code, a saved recovery code or a token from an administrator, and with a second factor if the account has one. Then they set up one new passkey or password. All old logins stop working, and the person logs in with the new one.
+- **`AccountRecovery`, `AccountRecoveryForm` and `useAccountRecovery`**, for a route or a page of your own. `screens` takes `accountRecovery`, `PassflowFlow` has the page at `<prefix>/recovery`, and `SignIn` takes `accountRecoveryPath`.
+- **`Passkey` offers recovery codes after a person's first passkey**, when the app takes them for account recovery and the person has none left. Showing them asks for a recent login.
+- **`LoginScreen`:** the state `account-recovery`. The credentials state takes `recovery`, `two-factor-methods` takes `note`, and `new-password` takes `secondaryAction`.
+
+### Changed
+
+- **A password reset signs nobody in**, with a server that has account recovery. The page says "Your password is changed", and the person logs in with the new password. Then they go where the reset link leads. A sign-up that goes on from an emailed link still ends signed in.
+- **`useResetPassword` returns `isPasswordChanged`.**
+- **`PassflowScreenProps` has `accountRecoveryPath`**, the address of the recovery page or `null`. Code that builds these props by hand must add it.
+
+### Fixed
+
+- **After a new password that was saved, a refusal for too many requests no longer speaks of a verification code** when none was being sent.
+
 ## [0.73.3] - 2026-12-31
 
 Needs the same `@passflow/core` as 0.73.2.

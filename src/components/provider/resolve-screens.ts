@@ -46,6 +46,7 @@ const SCREENS: Record<ScreenFlow, FlowScreen> = {
   forgotPassword: 'forgot_password',
   resetPassword: 'reset_password',
   invitation: 'invitation',
+  accountRecovery: 'account_recovery',
   pushApproval: 'push_approval',
 };
 
@@ -83,9 +84,14 @@ export const resolveScreens = (
   const base = server?.base_url && isValidUrl(server.base_url) ? new URL(server.base_url) : undefined;
   const basePath = normalizePrefix(base?.pathname);
   const isHere = base !== undefined && base.origin === pageOrigin;
-  const hasSteps = [server?.sign_in, server?.sign_up, server?.forgot_password, server?.reset_password, server?.invitation].some(
-    Boolean,
-  );
+  const hasSteps = [
+    server?.sign_in,
+    server?.sign_up,
+    server?.forgot_password,
+    server?.reset_password,
+    server?.invitation,
+    server?.recovery,
+  ].some(Boolean);
   const prefix = pathPrefix === undefined && hasSteps ? basePath : ownPrefix;
   const addressOf = (screen: FlowScreen) => `${prefix}${routes[screen].path}`;
 
@@ -120,6 +126,7 @@ export const resolveScreens = (
     forgotPassword: resolved('forgotPassword', screens.forgotPassword),
     resetPassword: resolved('resetPassword', screens.resetPassword),
     invitation: resolved('invitation', screens.invitation),
+    accountRecovery: resolved('accountRecovery', screens.accountRecovery),
     pushApproval: resolved('pushApproval', screens.pushApproval ?? (server?.push_approval ? undefined : 'disabled')),
   };
 

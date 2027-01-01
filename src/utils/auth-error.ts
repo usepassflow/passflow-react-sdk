@@ -569,6 +569,7 @@ export const continuationInvitationMessage =
 export const newPasswordUnavailableMessage = "We couldn't save your password. Try again.";
 export const passwordSavedRateLimitedMessage =
   'Your password was saved, but we cannot send a verification code right now. Wait a few minutes, then sign in with your new password.';
+const passwordSavedWaitMessage = 'Your password was saved. Wait a few minutes, then log in with your new password.';
 
 /** The password was changed for a client that registered itself: the answer has no tokens, and the user signs in from the app. */
 export const passwordSavedSignInAgainErrorId = 'error.reset.password_saved.sign_in_again';
@@ -577,7 +578,7 @@ export const passwordSavedSignInAgainMessage =
 
 /**
  * An error from `/auth/password/change` that comes after the password was already changed, so the screen must not ask
- * for it again: a 429 refused only the emailed code that should follow, and {@link passwordSavedSignInAgainErrorId}
+ * for it again: a 429 refused only what should follow, such as the emailed code, and {@link passwordSavedSignInAgainErrorId}
  * asks for a new sign-in. That one is told by its id: any other 403 is a refused link. The limit on requests is a 429 too,
  * but it refuses the request before the password is read.
  */
@@ -600,7 +601,10 @@ export const isPasswordSavedError = (error: unknown): boolean => {
  */
 export const newPasswordErrorMessage = (error: unknown): string => {
   if (serverErrorIdFrom(error) === passwordSavedSignInAgainErrorId) return passwordSavedSignInAgainMessage;
-  if (isPasswordSavedError(error)) return passwordSavedRateLimitedMessage;
+  if (isPasswordSavedError(error)) {
+    const isCodeRefused = serverErrorIdFrom(error) === 'error.verification.code.rate_limited';
+    return isCodeRefused ? passwordSavedRateLimitedMessage : passwordSavedWaitMessage;
+  }
   if (serverErrorIdFrom(error) === invitationOnlyErrorId) return continuationInvitationMessage;
   const serverMessage = resetNotOfferedMessageFrom(error) ?? serverMessageFor(error);
   if (serverMessage !== null) return serverMessage;
@@ -643,7 +647,7 @@ export const twoFactorSetupSmsQuotaMessage = "You've reached this month's limit 
 export const twoFactorSmsQuotaMessage =
   "You've reached this month's limit of text messages. Use another way to sign in, or try again next month.";
 /** The words for a wait, in whole minutes from two minutes on. */
-const waitFor = (seconds: number): string => {
+export const waitFor = (seconds: number): string => {
   if (seconds < 120) return seconds === 1 ? '1 second' : `${seconds} seconds`;
   return `${Math.ceil(seconds / 60)} minutes`;
 };

@@ -4,7 +4,7 @@ import * as Yup from 'yup';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { hasFollowedOIDCRedirect } from '@/components/provider/passflow-provider';
 import { LoginScreen, type LoginScreenChrome, type LoginScreenState } from '@/components/ui';
-import { PassflowContext, routes, useSearchSource } from '@/context';
+import { NavigationContext, PassflowContext, routes, useSearchSource } from '@/context';
 import { withHydration } from '@/hocs/with-hydration';
 import { useAppSettings, useNavigation, usePassflow, useResetPassword, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
@@ -39,8 +39,10 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 }) => {
   const redirectUrl = redirectUrlOf(names);
   const passflow = usePassflow();
-  const { fetch, error, isError, isLoading, isPasswordSaved, isSignInFromApp, emailCode } = useResetPassword();
+  const { fetch, error, isError, isLoading, isPasswordChanged, isPasswordSaved, isSignInFromApp, emailCode } =
+    useResetPassword();
   const { navigate } = useNavigation();
+  const { gate } = useContext(NavigationContext);
   const { ending, retry, finishSignIn } = useSignInEnding();
   const searchSource = useSearchSource();
   const leaveStep = useLeaveStep(signInPath);
@@ -90,6 +92,12 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
     leaveStep(freshSignInSearch(searchSource.read()));
   };
 
+  const logIn = () => {
+    // A session from before the reset must not skip the form.
+    gate?.signInAgain();
+    backToSignIn();
+  };
+
   const chrome: LoginScreenChrome = {
     title: isContinuation ? 'Create your password' : 'Reset password',
     subtitle: isContinuation ? 'Finish creating your account' : 'Let’s get you back in.',
@@ -102,8 +110,14 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 
   const { step } = emailCode;
 
-  const state: LoginScreenState =
-    step.kind === 'code'
+  const state: LoginScreenState = isPasswordChanged
+    ? {
+        kind: 'status',
+        tone: 'success',
+        message: 'Log in with your new password.',
+        primaryAction: { label: 'Log in', onClick: logIn },
+      }
+    : step.kind === 'code'
       ? {
           // No resend: the reset link is spent once the password is saved.
           kind: 'email-code',
@@ -145,8 +159,9 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 
   if (ending !== 'none') return <SignInEndingScreen ending={ending} onRetry={retry} />;
 
-  const heading: Pick<LoginScreenChrome, 'title' | 'subtitle'> =
-    step.kind === 'code'
+  const heading: Pick<LoginScreenChrome, 'title' | 'subtitle'> = isPasswordChanged
+    ? { title: 'Your password is changed', subtitle: undefined }
+    : step.kind === 'code'
       ? { title: 'Verify your email', subtitle: 'Enter the code to finish signing in' }
       : step.kind === 'link'
         ? { title: 'Check your email', subtitle: undefined }
