@@ -288,15 +288,18 @@ describe('an emailed login link, opened where another person is signed in', () =
   });
 });
 
-describe('an emailed login link whose account has a second factor', () => {
+describe.each([
+  ['an emailed login link', '/signin', 'challenge_id=link-1&otp=123456', '/auth/passwordless/complete'],
+  ['a password reset', '/password/reset', `token=${jwt({ type: 'reset' })}`, '/auth/password/change'],
+])('%s whose account has a second factor', (_name, path, query, answeredBy) => {
   const own = 'https://rp.example.com/cb?code=own';
   const toSecondFactor = async (parent = '&parent_challenge_id=parent-1') => {
-    await open(`/signin?app_id=${appId}&challenge_id=link-1&otp=123456${parent}`, {
+    await open(`${path}?app_id=${appId}&${query}${parent}`, {
       screens: allInApp,
       before: (network) => {
         anotherPerson(network);
         const owed = { requires_2fa: true, tfa_token: jwt({ type: 'tfa' }), challenge_id: 'factor-1', totp_digits: 6 };
-        network.endpoints.set('/auth/passwordless/complete', { data: owed });
+        network.endpoints.set(answeredBy, { data: owed });
         network.endpoints.set('/auth/2fa/enrollment', { data: { enrollment: 'verify', totp_digits: 6 } });
         network.endpoints.set('/v2/auth/2fa/challenge', {
           data: { challenge_id: 'factor-2', method: 'totp', suggested_method: 'totp', alternative_methods: [], totp_digits: 6 },
@@ -304,6 +307,10 @@ describe('an emailed login link whose account has a second factor', () => {
         network.endpoints.set('/auth/2fa/verify', { data: { redirect_url: own } });
       },
     });
+    if (path === '/password/reset') {
+      await userEvent.type(await screen.findByLabelText('New password'), 'N3w-Str0ng!Password');
+      await press('Save new password');
+    }
     await waitFor(() => expect(window.location.pathname).toBe('/two-factor-verify'));
   };
 

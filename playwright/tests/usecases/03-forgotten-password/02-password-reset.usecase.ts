@@ -13,7 +13,7 @@ usecase({
   surface: 'sdk',
   family: 'password',
   description:
-    'The user opens the reset link from the email and types a new password that meets the listed rules. Saving it signs nobody in: the user logs in with the new password. An app that does not list this flow sends the link on to the hosted page.',
+    'The user opens the reset link from the email and types a new password that meets the listed rules. The server confirms the new password, and the user logs in with it. An app that does not list this flow sends the link on to the hosted page.',
   summary: 'The user opens the emailed link, types a new password that meets the listed rules, and logs in with it.',
   docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/reset-password#what-the-user-sees',

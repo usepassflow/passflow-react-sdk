@@ -8,9 +8,17 @@ import { NavigationContext, PassflowContext, routes, useSearchSource } from '@/c
 import { withHydration } from '@/hocs/with-hydration';
 import { useAppSettings, useNavigation, usePassflow, useResetPassword, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
-import { finishElsewhereMessage, loggedOutSearch, routeToSecondFactor, undefinedOnCatch, useUrlParams } from '@/utils';
+import {
+  finishElsewhereMessage,
+  loggedOutSearch,
+  routeToSecondFactor,
+  undefinedOnCatch,
+  useUrlParams,
+  withPromptLogin,
+} from '@/utils';
 import { logoAlt } from '@/utils/logo-alt';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
+import { readParentChallengeIdFromURL } from '@/utils/url-params';
 import '@/styles/index.css';
 
 const searchParamsResetPasswordSchema = Yup.object().shape({
@@ -68,7 +76,10 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 
   // A user with 2FA is signed in only once the second factor passes; an OIDC parent's redirect wins over ours.
   const completeSignIn = async (answerRedirectUrl?: string) => {
-    if (routeToSecondFactor(passflow, navigate, twoFactorVerifyPath, searchSource.read())) return;
+    const search = searchSource.read();
+    // The reset token leaves the address here: after a reload the live session of another person must not finish the request.
+    const kept = readParentChallengeIdFromURL() ? withPromptLogin(search) : search;
+    if (routeToSecondFactor(passflow, navigate, twoFactorVerifyPath, kept)) return;
     if (hasFollowedOIDCRedirect()) return;
     await finishSignIn(answerRedirectUrl ?? resetTokenData?.redirect_url ?? redirectUrl, appSettings?.defaults?.redirect);
   };

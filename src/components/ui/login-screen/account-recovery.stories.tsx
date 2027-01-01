@@ -561,7 +561,7 @@ export const SaveCodes: Story = {
   ),
 };
 
-/** The end of a password reset: nobody is logged in. */
+/** The end of a password reset whose answer only confirms the new password: nobody is logged in. */
 export const PasswordChanged: Story = {
   args: screen('Your password is changed', {
     kind: 'status',

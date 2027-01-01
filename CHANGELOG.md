@@ -4,13 +4,13 @@ All notable changes to `@passflow/react` are documented in this file.
 
 ## [0.74.0] - 2027-01-01
 
-Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server that has it. With an older server the sign-in form has no link to it, and a password reset signs the user in as before.
+Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server that has it. With an older server the sign-in form has no link to it.
 
 **Check before you upgrade:**
 
 - **Your app has a page of its own at `/recovery`:** set `accountRecovery: 'disabled'` in `screens` or a `pathPrefix`. Otherwise the provider shows or opens our flow at that address.
 - **Your app has its own login form on another domain than the hosted login page:** give it its own `/recovery` page, or use one `relyingPartyId` for both domains. Otherwise a person who recovers on the hosted page is offered only a password, or a passkey with a warning where no password can be set.
-- **Your app calls `useResetPassword`:** look at `isPasswordChanged`. With a new server `fetch` resolves `false`, with no error, because nobody is signed in.
+- **Your app calls `useResetPassword`:** look at `isPasswordChanged`. When the server only confirms the new password, `fetch` resolves `false`, with no error, because nobody is signed in.
 
 ### Added
 
@@ -21,7 +21,7 @@ Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server tha
 
 ### Changed
 
-- **A password reset signs nobody in**, with a server that has account recovery. The page says "Your password is changed", and the person logs in with the new password. Then they go where the reset link leads. A sign-up that goes on from an emailed link still ends signed in.
+- **A password reset takes both answers of the server.** When the server only confirms the new password, the page says "Your password is changed", and the person logs in with it. Then they go where the reset link leads. When the answer holds a login, the SDK finishes that login as before.
 - **`prompt=login` in the address also keeps a live session from finishing an open sign-in request** (`parent_challenge_id`): the login form shows. Links between the hosted login page and your app keep it.
 - **An emailed login link with an open sign-in request ends the login with the link.** A live session in the browser no longer finishes that request first.
 - **`useResetPassword` returns `isPasswordChanged`.**

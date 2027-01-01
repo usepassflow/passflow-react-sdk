@@ -1855,7 +1855,7 @@ No props required.
 
 Component for setting a new password.
 
-A server with account recovery signs nobody in after a reset. The page then says "Your password is changed", and **Log in** opens the login form. After that login the user goes to the address of the reset link, when it happens on the same open page: the address is only in the page's memory. A login on the hosted page or after a reload goes to your default address. An older server signs the user in, as before. So does every server when the page finishes a sign-up that started from an emailed link.
+The server's answer decides what comes next. When the server only confirms the new password, nobody is signed in: the page says "Your password is changed", and **Log in** opens the login form. After that login the user goes to the address of the reset link, when it happens on the same open page: the address is only in the page's memory. A login on the hosted page or after a reload goes to your default address. When the answer holds a login, the page finishes it, with the emailed code or the second factor it still needs. A sign-up that started from an emailed link ends this way.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
