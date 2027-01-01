@@ -274,10 +274,14 @@ describe('useResetPassword', () => {
         return result.current;
       };
 
-      for (const id of ['error.api.hook.denied', 'error.api.login_gate.refused']) {
+      for (const [id, status] of [
+        ['error.api.hook.denied', 403],
+        ['error.api.hook.unavailable', 503],
+        ['error.api.login_gate.refused', 403],
+      ] as const) {
         for (const inAddress of [false, true]) {
           it(`${id} says the password is saved, in our words and not the server's (token in the address: ${inAddress})`, async () => {
-            expect(await reset(id, 'Ask your manager for access.', {}, 403, inAddress)).toMatchObject({
+            expect(await reset(id, 'Ask your manager for access.', {}, status, inAddress)).toMatchObject({
               isPasswordSaved: true,
               isSignInRefused: true,
               isSignInFromApp: false,
@@ -289,10 +293,13 @@ describe('useResetPassword', () => {
 
           it(`${id} says nothing of the kind on a link that continues a sign-up (token in the address: ${inAddress})`, async () => {
             const claims = { registration_continuation: 'mailbox' };
-            expect(await reset(id, 'Ask your manager for access.', claims, 403, inAddress)).toMatchObject({
+            expect(await reset(id, 'Ask your manager for access.', claims, status, inAddress)).toMatchObject({
               isPasswordSaved: false,
               isSignInRefused: false,
-              error: 'This link is invalid or has expired. Request a new one.',
+              error:
+                status === 503
+                  ? "We couldn't save your password. Try again."
+                  : 'This link is invalid or has expired. Request a new one.',
             });
           });
         }
@@ -303,14 +310,6 @@ describe('useResetPassword', () => {
         const { result } = renderHook(() => useResetPassword());
         await act(() => result.current.fetch('Str0ngPassword!724', `x.${btoa('null')}.x`));
         expect(result.current).toMatchObject({ isLoading: false, isError: true, isPasswordSaved: false });
-      });
-
-      it('does not say so when the check before the login was not available', async () => {
-        expect(await reset('error.api.hook.unavailable', 'Raw server message.', {}, 503)).toMatchObject({
-          isPasswordSaved: false,
-          isSignInRefused: false,
-          error: "We couldn't save your password. Try again.",
-        });
       });
     });
 

@@ -593,7 +593,7 @@ export const passwordSavedSignInAgainMessage =
 /** The server saved the new password and refused the login that follows. It sends the same ids when it refused a sign-up. */
 export const isSignInRefusedAfterReset = (error: unknown): boolean => {
   const id = serverErrorIdFrom(error);
-  return id === 'error.api.hook.denied' || id === 'error.api.login_gate.refused';
+  return id === 'error.api.hook.denied' || id === 'error.api.hook.unavailable' || id === 'error.api.login_gate.refused';
 };
 export const signInRefusedAfterResetMessage = "You can't log in to this app right now. Ask its administrator.";
 
