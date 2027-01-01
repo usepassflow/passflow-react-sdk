@@ -1224,6 +1224,8 @@ When the user verifies and the repeated call then fails for another reason, such
 <PassflowProvider {...config} upgrade={{ interceptFetch: true, onSignInRequired: () => router.navigate('/login') }}>
 ```
 
+Your handler gets no argument, and the SDK does not keep the page: keep its address yourself and go back to it after the login. If you open the SDK's own sign-in screen there, add `?prompt=login` to its address. Without it, a person who is still logged in gets no form.
+
 While it finishes a sign-in that an app started, the hosted login page never calls `onSignInRequired`. It shows the sign-in form for sign-in required and insufficient, and puts the unsatisfiable and rate-limited messages on the page in place of the form.
 
 ### Sign-in approvals (push)

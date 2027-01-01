@@ -14,6 +14,7 @@ Needs the same `@passflow/core` as 0.74.0.
 ### Changed
 
 - **`Passkey` does not offer codes that the person cannot get:** to a person with an authenticator app, and in an app with a client secret when a new login must come first and there is no refresh token. In such an app the section has no button and tells a person with a passkey to log out and log in again with it. An app that passes `upgrade.onSignInRequired` opens its own login, so it keeps the offer and the button.
+- **The file with downloaded recovery codes starts with "Passflow recovery codes. Each code works once."**, because codes for account recovery do not sign a person in.
 
 ## [0.74.0] - 2027-01-02
 
