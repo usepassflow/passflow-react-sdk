@@ -266,6 +266,13 @@ describe('the error a redirect came back with', () => {
     expect(invitationJoinErrorFrom(error)).toBe("We couldn't accept this invitation. Try again.");
   });
 
+  it('a 500 under an invitation id is a failed read, not a refused invitation', () => {
+    const error = refusal('error.invalid.invite.token.bad.invitee', 500);
+    expect(invitationErrorMessageFrom(error)).toBeNull();
+    expect(invitationJoinErrorFrom(error)).toBe("We couldn't accept this invitation. Try again.");
+    expect(classifyTwoFactorError(error).type).not.toBe('invitation_refused');
+  });
+
   it('classifyTwoFactorError: a refused invitation ends a send whose answer names other methods, and a 401 stays expired', () => {
     const refused = refusal('error.api.invite.archived', 400);
     const challenge = { challenge_id: 'c1', suggested_method: 'email_otp', alternative_methods: ['totp'] };
