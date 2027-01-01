@@ -39,8 +39,10 @@ const forgotPassword = (page: Page) => page.getByRole('link', { name: 'Forgot Pa
 const tokenInput = (page: Page) => page.getByRole('textbox', { name: /recovery token/i });
 const createPasskey = (page: Page) => choose(page, 'Create a passkey');
 const adminReply = { json: { next: 'admin' } };
-const passkeyCopy = 'You added a passkey. Your old logins no longer work. You were logged out everywhere.';
-const passwordCopy = 'You set a password. Your old logins no longer work. You were logged out everywhere.';
+const passkeyCopy =
+  'You added a passkey. These old logins stopped working: passkeys, password, Google. You were logged out everywhere.';
+const passwordCopy = 'You set a password. These old logins stopped working: Facebook. You were logged out everywhere.';
+const codesGoOn = 'Codes and links to your verified email or phone go on working where the app offers them.';
 const anotherAppCopy = 'Does another app not accept your new login? Use Forgot password there, or ask its administrator.';
 
 async function expectRecoveryAddress(page: Page) {
@@ -288,7 +290,7 @@ test('REQ-10 warns before setup and lets the person read alternatives and cancel
   await proveWithCode(page);
 
   await expectTitle(page, setupTitle);
-  await expect(exactText(page, 'Every old login stops working')).toBeVisible();
+  await expect(exactText(page, 'Your old logins stop working')).toBeVisible();
   await expect(exactText(page, 'You have 10 minutes.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Create a passkey/ }).or(button(page, 'Set a password'))).toHaveText([
     /^Create a passkey/,
@@ -297,6 +299,7 @@ test('REQ-10 warns before setup and lets the person read alternatives and cancel
 
   await action(page, 'What to do instead').click();
   await expect(page.getByText("Use this only if you can't log in in any way.", { exact: false })).toBeVisible();
+  await expect(exactText(page, codesGoOn)).toHaveCount(1);
   await action(page, 'Cancel').click();
 
   await expectLoginPage(page);
@@ -315,6 +318,7 @@ test('REQ-11 passkey recovery shows Google and six codes, then returns to login 
 
   await expectTitle(page, doneTitle);
   await expect(exactText(page, passkeyCopy)).toBeVisible();
+  await expect(exactText(page, codesGoOn)).toBeVisible();
   await expect(
     exactText(page, 'A Google login with your verified email address can connect again in an app that allows it.'),
   ).toBeVisible();
@@ -368,6 +372,12 @@ test('REQ-12 uses singular code wording and the generic name for an unknown prov
 
   await expectTitle(page, doneTitle);
   await expect(
+    exactText(
+      page,
+      'You added a passkey. These old logins stopped working: another provider. You were logged out everywhere.',
+    ),
+  ).toBeVisible();
+  await expect(
     exactText(page, 'A provider login with your verified email address can connect again in an app that allows it.'),
   ).toBeVisible();
   await expect(page.getByText(/You have 1 recovery code left\./)).toBeVisible();
@@ -401,6 +411,7 @@ test('REQ-13 incomplete finish explains that an old login may still work', async
     exactText(page, 'Your new login method is saved, but an old one may still work. Contact the service.'),
   ).toBeVisible();
   await expect(exactText(page, 'Raw server text')).toHaveCount(0);
+  await expect(page.getByText(/stopped working|logged out|go on working/)).toHaveCount(0);
   await action(page, 'Log in').click();
   await expectLoginPage(page);
 });

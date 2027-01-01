@@ -235,6 +235,7 @@ test('an old login that may still work', async ({ page }) => {
   await proveWithCode(page);
   await press(page, 'Create a passkey');
   await expectTitle(page, 'Your new login is saved');
+  await expect(page.getByText(/stopped working|logged out|go on working/)).toHaveCount(0);
   await press(page, 'Log in');
   await expectLoginPage(page);
 });

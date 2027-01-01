@@ -19,7 +19,7 @@ usecase({
   surface: 'sdk',
   family: 'password',
   description:
-    'A user who lost the only passkey proves the account with an emailed code and creates a new passkey (simulated here). The old logins stop working, and the user logs in with the new one.',
+    'A user who lost the only passkey proves the account with an emailed code and creates a new passkey (simulated here). The old passkeys, security keys and password, and logins with a provider, stop working, and the user logs in with the new one.',
   summary: 'The user lost the only passkey, types a code from an email, creates a new passkey and logs in with it.',
   docsSection: 'Authentication',
   docs: 'https://docs.usepassflow.com/guides/authentication/passkeys#how-it-works',
@@ -56,7 +56,7 @@ usecase({
       run: async (page) => {
         await page.getByRole('link', { name: 'I have trouble signing in' }).click();
         await expect(page.getByRole('heading', { name: 'Get back into your account' })).toBeVisible();
-        await expect(page.getByText('All your old logins will stop working.')).toBeVisible();
+        await expect(page.getByText('Your old passkeys, security keys and password, and logins with Google or another provider, will stop working.')).toBeVisible();
       },
     },
     {
@@ -81,7 +81,7 @@ usecase({
       run: async (page) => {
         await page.getByRole('textbox').fill(code);
         await expect(page.getByRole('heading', { name: 'Set up a new login' })).toBeVisible();
-        await expect(page.getByText('Every old login stops working')).toBeVisible();
+        await expect(page.getByText('Your old logins stop working')).toBeVisible();
         expect(proofs).toEqual([expect.objectContaining({ method: 'email_code', recovery_id: 'recovery-1', code })]);
       },
     },
@@ -90,6 +90,7 @@ usecase({
       run: async (page) => {
         await page.getByRole('button', { name: 'Create a passkey' }).click();
         await expect(page.getByRole('heading', { name: 'Your new login is ready' })).toBeVisible();
+        await expect(page.getByText('These old logins stopped working: passkeys.')).toBeVisible();
         expect(passkeys).toEqual([expect.objectContaining({ challenge_id: 'passkey-1' })]);
         expect(await page.evaluate(() => localStorage.getItem('access'))).toBeNull();
       },

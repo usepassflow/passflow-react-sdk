@@ -256,10 +256,14 @@ describe('the last page', () => {
       hadAuthenticator,
     }).view;
 
-  it('names the removed providers, and one it does not know only once', () => {
-    const removed = ['passkey', 'security_key', 'password', 'google', 'facebook', 'oidc', 'corporate'];
-    expect(done({ removed }).removedProviders).toEqual([{ name: 'Google' }, { name: 'Facebook' }, {}]);
-    expect(done({ removed: ['passkey', 'password'] }).removedProviders).toEqual([]);
+  it('names the removed logins each once, and the providers it does not know only once', () => {
+    const removed = ['google', 'password', 'passkey', 'passkey', 'security_key', 'facebook', 'google', 'oidc', 'corporate'];
+    expect(done({ removed })).toMatchObject({
+      removedLogins: ['passkey', 'security_key', 'password'],
+      removedProviders: [{ name: 'Google' }, { name: 'Facebook' }, {}],
+    });
+    expect(done({ removed: ['password'] })).toMatchObject({ removedLogins: ['password'], removedProviders: [] });
+    expect(done({ removed: [] })).toMatchObject({ removedLogins: [], removedProviders: [] });
   });
 
   it('counts the recovery codes that are left', () => {

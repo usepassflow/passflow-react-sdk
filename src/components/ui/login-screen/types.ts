@@ -749,6 +749,9 @@ export type LoginAccountRecoveryOption = 'email_code' | 'recovery_code' | 'admin
 
 export type LoginAccountRecoveryMethod = 'passkey' | 'password';
 
+/** A removed login of the app itself. */
+export type LoginAccountRecoveryOwnLogin = 'passkey' | 'security_key' | 'password';
+
 /** A removed provider login. Without a name the line says "A provider login". */
 export type LoginAccountRecoveryProvider = { name?: string };
 
@@ -787,7 +790,9 @@ export type LoginAccountRecoveryView =
   | {
       step: 'done';
       setUp: LoginAccountRecoveryMethod;
-      /** One line for each. Empty: no provider login was removed. */
+      /** Each kind once. With no provider either, no old login is named. */
+      removedLogins: readonly LoginAccountRecoveryOwnLogin[];
+      /** Each once, named after the others, with a line of its own. Empty: no provider login was removed. */
       removedProviders: readonly LoginAccountRecoveryProvider[];
       /** Recovery codes left. Absent: no line about them. */
       codesLeft?: number;

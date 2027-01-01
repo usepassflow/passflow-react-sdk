@@ -10,6 +10,7 @@ import type {
   LoginAccountRecoveryAdvice,
   LoginAccountRecoveryField,
   LoginAccountRecoveryOption,
+  LoginAccountRecoveryOwnLogin,
   LoginAccountRecoveryProvider,
   LoginAccountRecoveryState,
   LoginAccountRecoveryView,
@@ -56,10 +57,20 @@ const AdviceList: FC<{ advice: LoginAccountRecoveryAdvice }> = ({ advice }) => (
   </ul>
 );
 
-/** The words of the first step. The set-up step opens the same ones. */
-const FirstWords: FC<{ advice: LoginAccountRecoveryAdvice; id?: string }> = ({ advice, id }) => (
+const CodesGoOn = () => <p>Codes and links to your verified email or phone go on working where the app offers them.</p>;
+
+/** The words of the first step. The set-up step opens the same ones, under its own line about the codes. */
+const FirstWords: FC<{ advice: LoginAccountRecoveryAdvice; id?: string; saysCodesGoOn?: boolean }> = ({
+  advice,
+  id,
+  saysCodesGoOn = false,
+}) => (
   <div id={id} className='passflow-login-screen-recovery-text'>
-    <p>Use this only if you can't log in in any way. All your old logins will stop working.</p>
+    <p>
+      Use this only if you can't log in in any way. Your old passkeys, security keys and password, and logins with Google or
+      another provider, will stop working.
+    </p>
+    {saysCodesGoOn ? <CodesGoOn /> : null}
     <p>Can you still log in another way? Then don't do this.</p>
     {advice.passkey || advice.password || advice.provider ? <AdviceList advice={advice} /> : null}
   </div>
@@ -142,7 +153,7 @@ const WhoStep: FC<StepProps<'who'>> = ({ view, busy = false, error, testId }) =>
   return (
     <form className='passflow-form' data-testid={testId} aria-busy={busy} noValidate onSubmit={submit}>
       <LoginCard>
-        <FirstWords advice={advice} />
+        <FirstWords advice={advice} saysCodesGoOn />
         <IdentityField
           key={field}
           id={fieldId}
@@ -225,10 +236,10 @@ const SetUpStep: FC<StepProps<'set-up'>> = ({ view, busy = false, error, testId 
       <LoginCard>
         <div ref={textRef} className='passflow-login-screen-recovery-text' role='note' tabIndex={-1}>
           <p>
-            <strong>Every old login stops working</strong> when you finish: your passkeys, your password, and logins with Google
-            or another provider. You are logged out everywhere.
+            <strong>Your old logins stop working</strong> when you finish: your passkeys, security keys you log in with, your
+            password, and logins with Google or another provider. You are logged out everywhere.
           </p>
-          <p>Codes to your verified email or phone go on working where the app offers them.</p>
+          <CodesGoOn />
           <p>
             Can you still log in another way? Then stop here.{' '}
             <Button
@@ -270,6 +281,12 @@ const SetUpStep: FC<StepProps<'set-up'>> = ({ view, busy = false, error, testId 
   );
 };
 
+const OWN_LOGINS: Record<LoginAccountRecoveryOwnLogin, string> = {
+  passkey: 'passkeys',
+  security_key: 'security keys',
+  password: 'password',
+};
+
 const providerLine = ({ name = 'provider' }: LoginAccountRecoveryProvider) =>
   `${/^[aeiou]/i.test(name) ? 'An' : 'A'} ${name} login with your verified email address can connect again in an app that allows it.`;
 
@@ -279,15 +296,22 @@ const codesLeftLine = (left: number) =>
     : `You have ${left} recovery codes left. Replace them after you log in. Whoever has the old ones could use them.`;
 
 const DoneStep: FC<StepProps<'done'>> = ({ view, error, testId }) => {
-  const { setUp, removedProviders, codesLeft, needsAuthenticator, onLogIn } = view;
+  const { setUp, removedLogins, removedProviders, codesLeft, needsAuthenticator, onLogIn } = view;
   const textRef = useFocusOnOpen();
   const added = setUp === 'passkey' ? 'You added a passkey.' : 'You set a password.';
+  const removed = [
+    ...removedLogins.map((login) => OWN_LOGINS[login]),
+    ...removedProviders.map(({ name = 'another provider' }) => name),
+  ].join(', ');
 
   return (
     <div className='passflow-form' data-testid={testId}>
       <LoginCard>
         <div ref={textRef} className='passflow-login-screen-recovery-text' role='note' tabIndex={-1}>
-          <LoginSuccess message={`${added} Your old logins no longer work. You were logged out everywhere.`} />
+          <LoginSuccess
+            message={`${added} ${removed && `These old logins stopped working: ${removed}. `}You were logged out everywhere.`}
+          />
+          <CodesGoOn />
           {[...new Set(removedProviders.map(providerLine))].map((line) => (
             <p key={line}>{line}</p>
           ))}

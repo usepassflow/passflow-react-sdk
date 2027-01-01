@@ -9,8 +9,8 @@
       "marked": "[warm] This app takes ONLY passkeys."
     },
     "Choose I have trouble signing in": {
-      "say": "So we click I have trouble signing in. This way is only for a person who can't log in in any way, because all the old logins stop working at the end.",
-      "marked": "[energetic] So we click I have TROUBLE signing in. [serious, clear] This way is only for a person who can't log in in any way, because all the old logins stop working at the end.",
+      "say": "So we click I have trouble signing in. This way is only for a person who can't log in in any way, because the old passkeys, the password and logins with Google stop working at the end.",
+      "marked": "[energetic] So we click I have TROUBLE signing in. [serious, clear] This way is only for a person who can't log in in any way, because the old passkeys, the password and logins with Google stop working at the end.",
       "at": "click"
     },
     "Type the email": {

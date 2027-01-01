@@ -47,7 +47,7 @@ const NAMED_PROVIDERS = new Set(
     ' ',
   ),
 );
-const OWN_LOGINS = new Set(['passkey', 'security_key', 'password']);
+const OWN_LOGINS = ['passkey', 'security_key', 'password'] as const;
 
 const plainInfo = { kind: 'status', tone: 'info', infoIcon: 'info' } as const;
 
@@ -75,7 +75,7 @@ export const accountRecoveryIdentifier = (field: LoginAccountRecoveryField, valu
 };
 
 const removedProvidersOf = (removed: string[]): LoginAccountRecoveryProvider[] => {
-  const providers = removed.filter((kind) => !OWN_LOGINS.has(kind));
+  const providers = [...new Set(removed)].filter((kind) => !OWN_LOGINS.some((login) => login === kind));
   const named = providers.filter((kind) => NAMED_PROVIDERS.has(kind)).map((kind) => ({ name: providerLabel(kind) }));
   return named.length < providers.length ? [...named, {}] : named;
 };
@@ -334,6 +334,7 @@ export const getAccountRecoveryScreen = (
         state: ownStep({
           step: 'done',
           setUp: set_up,
+          removedLogins: OWN_LOGINS.filter((login) => removed.includes(login)),
           removedProviders: removedProvidersOf(removed),
           codesLeft: recovery_codes_left || undefined,
           needsAuthenticator: set_up === 'password' && phase.hadAuthenticator && !recovery_codes_left,

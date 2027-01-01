@@ -467,6 +467,7 @@ const done = (view: Partial<DoneView> = {}): LoginScreenProps =>
     view: {
       step: 'done',
       setUp: 'passkey',
+      removedLogins: ['passkey', 'password'],
       removedProviders: [],
       needsAuthenticator: false,
       onLogIn: handlers.onLogIn,
@@ -483,9 +484,15 @@ export const DonePasskey: Story = {
   },
 };
 
-/** A line for each removed provider. One without a known name is "a provider". */
+/** The account had no login that could be removed, so none is named. */
+export const DoneNothingRemoved: Story = { args: done({ removedLogins: [] }) };
+
+/** Every kind of login, the providers last, and a line for each provider. One without a known name has the general words. */
 export const DoneProviderRemoved: Story = {
-  args: done({ removedProviders: [{ name: 'Google' }, { name: 'Apple' }, {}] }),
+  args: done({
+    removedLogins: ['passkey', 'security_key', 'password'],
+    removedProviders: [{ name: 'Google' }, { name: 'Apple' }, {}],
+  }),
 };
 
 export const DoneCodesLeft: Story = { args: done({ codesLeft: 6 }) };

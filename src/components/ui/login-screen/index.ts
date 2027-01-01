@@ -7,6 +7,7 @@ export type {
   LoginAccountRecoveryField,
   LoginAccountRecoveryMethod,
   LoginAccountRecoveryOption,
+  LoginAccountRecoveryOwnLogin,
   LoginAccountRecoveryProvider,
   LoginAccountRecoveryState,
   LoginAccountRecoveryView,

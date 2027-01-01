@@ -37,9 +37,10 @@ const isUnder = async (lower: Locator, upper: Locator) => {
 };
 
 const firstWords = [
-  "Use this only if you can't log in in any way. All your old logins will stop working.",
+  "Use this only if you can't log in in any way. Your old passkeys, security keys and password, and logins with Google or another provider, will stop working.",
   "Can you still log in another way? Then don't do this.",
 ];
+const codesGoOn = 'Codes and links to your verified email or phone go on working where the app offers them.';
 const passkeyAdvice = 'Lost a passkey: log in and remove it in your profile.';
 const passwordAdvice = 'Lost a password: use Forgot password.';
 const providerAdvice = 'A Google or other provider login you no longer trust: ask us to remove it.';
@@ -58,6 +59,7 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
   },
   who: async (page) => {
     await title(page, 'Get back into your account');
+    await expect(page.getByText(codesGoOn, { exact: true })).toHaveCount(1);
     await says(
       page,
       ...firstWords,
@@ -183,11 +185,11 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
     says(page, "This app needs a second factor that you can't set up here. Nothing was changed on your account."),
   'set-up': async (page) => {
     await title(page, 'Set up a new login');
-    await expect(page.getByRole('strong')).toHaveText('Every old login stops working');
+    await expect(page.getByRole('strong')).toHaveText('Your old logins stop working');
     await says(
       page,
-      'Every old login stops working when you finish: your passkeys, your password, and logins with Google or another provider. You are logged out everywhere.',
-      'Codes to your verified email or phone go on working where the app offers them.',
+      'Your old logins stop working when you finish: your passkeys, security keys you log in with, your password, and logins with Google or another provider. You are logged out everywhere.',
+      codesGoOn,
       'Can you still log in another way? Then stop here.',
       'You have 10 minutes.',
     );
@@ -201,6 +203,7 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
   'set-up-advice-open': async (page) => {
     await expect(button(page, 'What to do instead')).toHaveAttribute('aria-expanded', 'true');
     await says(page, ...firstWords, passkeyAdvice, passwordAdvice, providerAdvice);
+    await expect(page.getByText(codesGoOn, { exact: true })).toHaveCount(1);
   },
   'set-up-advice-open-plain': async (page) => {
     await says(page, ...firstWords);
@@ -238,12 +241,22 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
   },
   'done-passkey': async (page) => {
     await title(page, 'Your new login is ready');
-    await says(page, 'You added a passkey. Your old logins no longer work. You were logged out everywhere.', notHere);
+    await says(
+      page,
+      'You added a passkey. These old logins stopped working: passkeys, password. You were logged out everywhere.',
+      codesGoOn,
+      notHere,
+    );
     await saysNot(page, 'can connect again', 'recovery code');
+  },
+  'done-nothing-removed': async (page) => {
+    await says(page, 'You added a passkey. You were logged out everywhere.', codesGoOn);
+    await saysNot(page, 'old logins');
   },
   'done-provider-removed': (page) =>
     says(
       page,
+      'These old logins stopped working: passkeys, security keys, password, Google, Apple, another provider. You were logged out everywhere.',
       'A Google login with your verified email address can connect again in an app that allows it.',
       'An Apple login with your verified email address can connect again in an app that allows it.',
       'A provider login with your verified email address can connect again in an app that allows it.',
@@ -258,12 +271,13 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
   'done-no-codes': (page) =>
     says(
       page,
-      'You set a password. Your old logins no longer work. You were logged out everywhere.',
+      'You set a password. These old logins stopped working: passkeys, password. You were logged out everywhere.',
       'You have no recovery codes left. You need your authenticator app to log in.',
     ),
   incomplete: async (page) => {
     await title(page, 'Your new login is saved');
     await says(page, 'Your new login method is saved, but an old one may still work. Contact the service.');
+    await saysNot(page, 'stopped working', 'logged out', codesGoOn);
     await expect(button(page, 'Log in')).toBeVisible();
   },
   ended: async (page) => {

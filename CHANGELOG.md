@@ -15,7 +15,7 @@ Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server tha
 
 ### Added
 
-- **A person who cannot log in can get back into their account.** The sign-in form has the link "I have trouble signing in" when the app's settings offer a way. The person proves who they are with an emailed code, a saved recovery code or a token from an administrator, and with a second factor if the account has one. Then they set up one new passkey or password. All old logins stop working, and the person logs in with the new one.
+- **A person who cannot log in can get back into their account.** The sign-in form has the link "I have trouble signing in" when the app's settings offer a way. The person proves who they are with an emailed code, a saved recovery code or a token from an administrator, and with a second factor if the account has one. Then they set up one new passkey or password. The old passkeys, security keys and password, and logins with a provider, stop working, and the person logs in with the new one. Codes and links to a verified email or phone go on working where the app offers them.
 - **`AccountRecovery`, `AccountRecoveryForm` and `useAccountRecovery`**, for a route or a page of your own. `screens` takes `accountRecovery`, `PassflowFlow` has the page at `<prefix>/recovery`, and `SignIn` takes `accountRecoveryPath`.
 - **`Passkey` offers recovery codes after a person's first passkey**, when the app takes them for account recovery and the person has none left. Showing them asks for a recent login.
 - **`LoginScreen`:** the state `account-recovery`. The credentials state takes `recovery`, `two-factor-methods` takes `note`, and `new-password` takes `secondaryAction`.
