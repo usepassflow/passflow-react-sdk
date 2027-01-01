@@ -267,7 +267,8 @@ for (const hosted of [true, false]) {
         prefix,
         {
           ...keep,
-          ...(judgesSession ? { prompt: 'login' } : {}),
+          // After a reset the form always shows, whatever the address asked for before.
+          ...(judgesSession || step === 'password reset' ? { prompt: 'login' } : {}),
           ...(removeIdentity ? {} : identity),
         },
         { ...errors, ...attempt, ...(removeIdentity ? identity : {}) },
