@@ -163,6 +163,7 @@ describe('the error a redirect came back with', () => {
   const notJoined = "The sign-in was not completed, so you haven't joined yet. To join, open your invitation link again.";
   const domain = "Your email domain can't be used for this invitation.";
   const otherAddress = 'This invitation is for another email address. Open your invitation link again and use that address.';
+  const unverified = "Your email address isn't verified yet. To accept this invitation, switch accounts and log in again.";
   const member = 'You already belong to this workspace. Open the service and sign in there.';
 
   it.each([
@@ -174,6 +175,7 @@ describe('the error a redirect came back with', () => {
     ['error.api.invite.expired', expired, expired],
     ['error.invalid.invite.token.bad.invitee', link, link],
     ['error.api.invite.email.mismatch', otherAddress, otherAddress],
+    ['error.api.invite.email.unverified', unverified, unverified],
     ['error.api.invite.user.already.has.role', member, member],
     ['error.invite.email.domain_not_allowed', domain, domain],
   ])('%s after a sign-in with an invitation', (id, ordinary, invited) => {
@@ -214,6 +216,7 @@ describe('the error a redirect came back with', () => {
     ['error.api.invite.expired', expired],
     ['error.invalid.invite.token.bad.invitee', link],
     ['error.api.invite.email.mismatch', otherAddress],
+    ['error.api.invite.email.unverified', unverified],
     ['error.api.invite.user.already.has.role', member],
   ])('%s in an API answer has the same fixed text', (id, text) => {
     const error = new PassflowError({ id, message: 'Operator detail', status: 400, location: '', time: '' });

@@ -23,15 +23,17 @@ const saml = 'https://identity.example/logout?relay=once';
 const back = 'https://app.example/bye?keep=1&other=2';
 const retryText = "We couldn't sign you out. Try again.";
 const refusals = [
-  { reason: 'server error', reply: refused(500), text: retryText },
+  { reason: 'server error', reply: refused(500), text: retryText, requests: 1 },
   {
     reason: 'lost network',
     reply: () => {
       throw new TypeError('Offline');
     },
     text: retryText,
+    // Since 0.61.1 core sends a cookie logout that got no answer once more.
+    requests: 2,
   },
-  { reason: 'unlisted origin', reply: refused(403, originId), text: setupText },
+  { reason: 'unlisted origin', reply: refused(403, originId), text: setupText, requests: 1 },
 ];
 
 async function account(path = '/account') {
@@ -40,11 +42,12 @@ async function account(path = '/account') {
   const core = await signIn(result);
   const before = core.getParsedTokens()?.id_token?.sub;
   const { events, errors } = observe(core);
-  const retained = () => {
-    expect(net.calls(logout)).toHaveLength(1);
-    const request = net.calls(logout)[0]!;
-    expect(request.method).toBe('POST');
-    expectSessionRequest(request);
+  const retained = (requests = 1) => {
+    expect(net.calls(logout)).toHaveLength(requests);
+    for (const request of net.calls(logout)) {
+      expect(request.method).toBe('POST');
+      expectSessionRequest(request);
+    }
     expect(errors).toHaveLength(1);
     expect(events).not.toContain(PassflowEvent.SignOut);
     expect(result.current.auth.isSignedIn).toBe(true);
@@ -57,16 +60,16 @@ async function account(path = '/account') {
 }
 
 describe('Signing out through an app', () => {
-  it.each(refusals)('useAuth rejects and keeps the account after $reason', async ({ reply }) => {
+  it.each(refusals)('useAuth rejects and keeps the account after $reason', async ({ reply, requests }) => {
     const { net, result, retained } = await account();
     net.routes.set(logout, reply);
     await act(async () => {
       await expect(result.current.auth.logout()).rejects.toBeDefined();
     });
-    retained();
+    retained(requests);
   });
 
-  it.each(refusals)('useLogout reports false and keeps the account after $reason', async ({ reply, text }) => {
+  it.each(refusals)('useLogout reports false and keeps the account after $reason', async ({ reply, text, requests }) => {
     const { net, result, retained } = await account();
     net.routes.set(logout, reply);
     await act(async () => {
@@ -75,7 +78,7 @@ describe('Signing out through an app', () => {
     expect(result.current.logout).toMatchObject({ isLoading: false, isError: true });
     if (text === setupText) expect(result.current.logout.error).toBe(setupText);
     else expect(result.current.logout.error).toMatch(/\S/);
-    retained();
+    retained(requests);
   });
 
   it('clears the error before the next request finishes and returns true on success', async () => {
@@ -167,16 +170,19 @@ describe('Sign-out confirmation', () => {
     expect(core.getDeliveryMode()).toBe(TokenDeliveryMode.JsonBody);
   });
 
-  it.each(refusals)('stays on confirmation without ending the page session after $reason', async ({ reply, text }) => {
-    const { net, button, retained } = await flow();
-    net.routes.set(logout, reply);
-    fireEvent.click(button);
-    expect(await screen.findByText(text, { exact: true })).toBeTruthy();
-    expect(screen.queryByText(/Private diagnostic/)).toBeNull();
-    expect((await confirmation()).hasAttribute('disabled')).toBe(false);
-    expect(net.calls(end)).toEqual([]);
-    retained();
-  });
+  it.each(refusals)(
+    'stays on confirmation without ending the page session after $reason',
+    async ({ reply, text, requests }) => {
+      const { net, button, retained } = await flow();
+      net.routes.set(logout, reply);
+      fireEvent.click(button);
+      expect(await screen.findByText(text, { exact: true })).toBeTruthy();
+      expect(screen.queryByText(/Private diagnostic/)).toBeNull();
+      expect((await confirmation()).hasAttribute('disabled')).toBe(false);
+      expect(net.calls(end)).toEqual([]);
+      retained(requests);
+    },
+  );
 
   it('renews the form token on the second click without repeating logout or losing the SAML address', async () => {
     const { net, button } = await flow();
