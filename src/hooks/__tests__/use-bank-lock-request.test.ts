@@ -207,6 +207,24 @@ describe('useBankLockRequest', () => {
     }
   });
 
+  // No step-up could run here, although the server asked for one: after a new login that did not start, the page still
+  // has its link. When the server itself asks for a new login, that login is the way on.
+  it.each([
+    ['the server asks for a step-up', { availableFactors: ['totp'], signInRequired: false }, 'step_up'],
+    ['the server names no factors', {}, 'step_up'],
+    ['the server asks for a new login', { availableFactors: [], signInRequired: true }, 'ready'],
+    ['an older server sends an empty list', { availableFactors: [] }, 'ready'],
+  ] as const)('a veto that ends in sign_in_required when %s', async (_case, challenge, kind) => {
+    const result = await ready();
+    const refused = challengeError('error.banklock.veto.step_up_required', 401);
+    Object.assign(refused.challenge, challenge);
+    bankLock.veto.mockRejectedValueOnce(refused);
+    elevate.mockResolvedValue({ status: 'error', kind: 'sign_in_required' });
+    act(() => result.current.ask('veto'));
+    await act(() => result.current.confirm());
+    expect(result.current.phase).toEqual({ kind });
+  });
+
   // What `elevate` answered decides the fallback: an `unavailable` error or the inert `idle` answer means no step-up
   // can run in this app, so the page offers the request's approval link (`step_up`); `null` (the user closed the
   // dialog) shows nothing. `enabled` is not read: `closed-while-disabled` answers `null` with the flag off.

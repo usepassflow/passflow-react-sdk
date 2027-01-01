@@ -9,6 +9,7 @@ Needs the same `@passflow/core` as 0.73.5.
 ### Fixed
 
 - **A person who cannot be asked for the second factor in place is sent to log in again.** This is for a page that holds the tokens and has no refresh token. The login asks for the level the action needs (`acr_values`), and then the same page opens. Before, the dialog said "Verification is unavailable". It still says so when the app is not set up for the hosted sign-in. An app that passes `upgrade.onSignInRequired` gets that call instead.
+- **The dialog also says so when the hosted sign-in cannot start for another reason**, for example when the app's settings cannot be read: "The sign-in page for extra verification can't be opened." Before, the person saw nothing.
 
 ## [0.73.5] - 2027-01-01
 

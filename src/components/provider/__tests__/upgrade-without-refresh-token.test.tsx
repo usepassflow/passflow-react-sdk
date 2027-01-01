@@ -3,6 +3,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { UpgradeProvider, type UpgradeProviderProps } from '@/components/provider/upgrade-provider';
 import type { UpgradeDialogProps } from '@/components/ui/upgrade-dialog';
+import { UPGRADE_REDIRECT_FAILED_DETAIL } from '@/components/ui/upgrade-dialog/state-mapping';
 import { initialState, PassflowContext, type UpgradeContextValue } from '@/context';
 import { useUpgrade } from '@/hooks';
 import { setupErrorMessage } from '@/utils/auth-error';
@@ -22,6 +23,8 @@ type Options = {
   methods?: unknown;
   props?: Partial<UpgradeProviderProps>;
 };
+
+type FailedStart = { settings?: null; blocksStorage?: boolean };
 
 /** An app page at /account whose session is at level 1, and whose API asks for a step-up. */
 const openPage = ({ mode = 'json_body', hasRefresh = false, challenge, settings, methods, props }: Options = {}) => {
@@ -110,6 +113,25 @@ it('says so when the app is not set up for the login page that can ask for the l
   const { network, seen } = openPage({ settings: { public_client: false } });
   act(() => void fetch('/api/orders'));
   await waitFor(() => expect(seen.dialog?.state).toMatchObject({ kind: 'unavailable', detail: setupErrorMessage }));
+  expect(network.forwards).toEqual([]);
+});
+
+it.each([
+  ['the app settings cannot be read', { settings: null }],
+  ['the browser blocks sessionStorage', { blocksStorage: true }],
+] as const)('says that the login page cannot be opened when %s', async (_case, { settings, blocksStorage }: FailedStart) => {
+  const { network, seen } = openPage();
+  if (settings === null) network.endpoints.set('/app/settings', { status: 500, data: {} });
+  if (blocksStorage) {
+    const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    disposers.push(() => blocked.mockRestore());
+  }
+  act(() => void fetch('/api/orders'));
+  await waitFor(() =>
+    expect(seen.dialog?.state).toMatchObject({ kind: 'unavailable', detail: UPGRADE_REDIRECT_FAILED_DETAIL }),
+  );
   expect(network.forwards).toEqual([]);
 });
 

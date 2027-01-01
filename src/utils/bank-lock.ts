@@ -112,7 +112,10 @@ export const withBankLockStepUp = async <T>(call: () => Promise<T>, elevate: Use
     if (!(error instanceof PassflowBankLockStepUpRequiredError)) throw error;
     const { challenge } = error;
     const settled = await elevate({ acrValues: challenge.acrValues, maxAge: challenge.maxAge, challenge });
-    if (settled?.status === 'idle' || (settled?.status === 'error' && settled.kind === 'unavailable')) {
+    // A new login the server did not ask for: the step-up could not run here, and that login may not start either.
+    const canStepUp = challenge.signInRequired !== true && challenge.availableFactors?.length !== 0;
+    const kind = settled?.status === 'error' && settled.kind;
+    if (settled?.status === 'idle' || kind === 'unavailable' || (kind === 'sign_in_required' && canStepUp)) {
       throw new BankLockStepUpElsewhereError();
     }
     if (settled?.status !== 'success') throw error;

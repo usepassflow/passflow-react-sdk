@@ -115,7 +115,6 @@ import {
 import { useIsomorphicLayoutEffect } from '@/hooks/use-isomorphic-layout-effect';
 import { usePassflow } from '@/hooks/use-passflow';
 import { isPushEnrolmentUrl } from '@/push/api-enrolment';
-import { setupErrorMessageFrom } from '@/utils/auth-error';
 import { startHostedSignIn } from '@/utils/hosted-sign-in';
 import { hasCookieSessionEnded } from '@/utils/session-ended';
 import { registerUpgradeAuthInstance, upgradeAuthInstance } from '@/utils/upgrade-auth';
@@ -162,7 +161,9 @@ export type UpgradeProviderProps = {
   /**
    * Where a step-up that only a fresh sign-in can meet sends the user, and the "Sign in again" action of an
    * insufficient one. Called once, with the dialog closed; nothing is retried. Default:
-   * `startHostedSignIn(passflow, { maxAge: 0 })`; when the app is not set up for it, the dialog says so.
+   * `startHostedSignIn(passflow, { maxAge: 0 })`; when it cannot start, the dialog says so. `PassflowProvider` opens the
+   * app's own sign-in first, if there is one, but not for a page with no refresh token whose challenge names a level:
+   * that goes to the hosted sign-in, which asks for the level.
    */
   onSignInRequired?: () => void;
   /**
@@ -422,8 +423,8 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   const signInHosted = (acrValues?: string) => {
     const fresh = { maxAge: 0 as const, acrValues };
     (gate?.startHosted?.(fresh) ?? startHostedSignIn(passflow, fresh)).catch((error: unknown) => {
-      const message = setupErrorMessageFrom(error);
-      if (message !== null) setOutcome({ kind: 'failed', error: new UpgradeUnavailableError(message) });
+      const { message } = new UpgradeRedirectFailedError(error);
+      setOutcome({ kind: 'failed', error: new UpgradeUnavailableError(message) });
     });
   };
   signInRef.current = (acrValues) => {
