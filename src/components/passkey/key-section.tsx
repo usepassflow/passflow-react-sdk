@@ -1,5 +1,5 @@
 import type { PassflowUserPasskey } from '@passflow/core';
-import { type FC, useState } from 'react';
+import { type FC, useEffect, useState } from 'react';
 import { KeyList, type KeyListRename, type KeyListRow } from '@/components/ui';
 import { FORMATS } from '@/constants';
 import { type UserKeyAction, useUserWebAuthnKeys, type WebAuthnKeyKind } from '@/hooks/use-user-passkeys';
@@ -46,17 +46,23 @@ type KeySectionProps = {
   relyingPartyId?: string;
   /** Shows the section's heading. Off when the page title already names the only list. */
   withHeading: boolean;
+  /** The list was read, and again after every change. */
+  onListed?: (hasKeys: boolean) => void;
   /** The person had no key of this kind and added one. */
   onFirstAdded?: () => void;
 };
 
 /** One kind of key: reads and changes it through the shared hook and maps the result to `KeyList`. */
-export const KeySection: FC<KeySectionProps> = ({ kind, relyingPartyId, withHeading, onFirstAdded }) => {
+export const KeySection: FC<KeySectionProps> = ({ kind, relyingPartyId, withHeading, onListed, onFirstAdded }) => {
   const text = copy[kind];
   const { data, createUserPasskey, editUserPasskey, deleteUserPasskey, isLoading, isBusy, failedAction, isUnavailable } =
     useUserWebAuthnKeys(kind, onFirstAdded);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const rows = data.map((key) => toRow(key, text.fallbackName));
+  const hasKeys = data.length > 0;
+  useEffect(() => {
+    if (!isLoading) onListed?.(hasKeys);
+  }, [isLoading, hasKeys, onListed]);
   const renaming = rows.find((row) => row.id === renamingId);
 
   // A server older than security keys has no list to read: show nothing rather than an error.

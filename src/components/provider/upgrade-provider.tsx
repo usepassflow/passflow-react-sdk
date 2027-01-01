@@ -454,7 +454,8 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
     else signInHosted(acrValues);
   };
   const hasOwnHandlerRef = useRef(false);
-  hasOwnHandlerRef.current = onSignInRequired !== undefined;
+  const hasOwnSignIn = onSignInRequired !== undefined;
+  hasOwnHandlerRef.current = hasOwnSignIn;
   const failuresRef = useRef(failures);
   failuresRef.current = failures;
   const stepUpRedirectRef = useRef(stepUpRedirectUrl);
@@ -977,6 +978,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   const value = useMemo<UpgradeContextValue>(
     () => ({
       enabled: enabled && installed,
+      hasOwnSignIn,
       state,
       prompt,
       selectedFactor,
@@ -986,7 +988,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
       dismiss,
       elevate,
     }),
-    [enabled, installed, state, prompt, selectedFactor, selectFactor, submit, cancel, dismiss, elevate],
+    [enabled, installed, hasOwnSignIn, state, prompt, selectedFactor, selectFactor, submit, cancel, dismiss, elevate],
   );
 
   const dialogState = toDialogState({

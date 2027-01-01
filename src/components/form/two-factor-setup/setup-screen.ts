@@ -42,7 +42,7 @@ export const RECOVERY_CODES_FILE_NAME = 'passflow-recovery-codes.txt';
 
 /** The text file's contents: a header line, then one code per line. */
 export const recoveryCodesFileText = (codes: string[]): string =>
-  ['Passflow recovery codes. Each code can be used once to sign in.', '', ...codes, ''].join('\n');
+  ['Passflow recovery codes. Each code works once.', '', ...codes, ''].join('\n');
 
 /** Saves the codes as a text file, made in the browser. */
 export const downloadRecoveryCodes = (codes: string[]): void => {

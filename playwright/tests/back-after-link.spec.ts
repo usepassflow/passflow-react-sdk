@@ -74,6 +74,8 @@ for (const router of ['browser', 'hash']) {
         await link.finish(page);
         await expect(page.getByRole('button', { name: /mailbox@example\.com/ })).toBeVisible();
         await expect(page).not.toHaveURL(SECRET);
+        // Here the sign-in ends with a page load, and the used invitation leaves the address before that load is over.
+        if (router === 'hash' && !to) await expect(page).toHaveURL('/in-app');
         expect(sent).toHaveLength(1);
 
         await page.goBack();

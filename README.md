@@ -1224,6 +1224,8 @@ When the user verifies and the repeated call then fails for another reason, such
 <PassflowProvider {...config} upgrade={{ interceptFetch: true, onSignInRequired: () => router.navigate('/login') }}>
 ```
 
+Your handler gets no argument, and the SDK does not keep the page: keep its address yourself and go back to it after the login. If you open the SDK's own sign-in screen there, add `?prompt=login` to its address. Without it, a person who is still logged in gets no form.
+
 While it finishes a sign-in that an app started, the hosted login page never calls `onSignInRequired`. It shows the sign-in form for sign-in required and insufficient, and puts the unsatisfiable and rate-limited messages on the page in place of the form.
 
 ### Sign-in approvals (push)
@@ -2236,7 +2238,18 @@ It returns the members of `useUserPasskeys`, with `createUserSecurityKey`, `edit
 <Passkey relyingPartyId='example.com' />
 ```
 
-When the app takes recovery codes for [account recovery](#accountrecovery), `Passkey` offers them after a person adds their first passkey, if they have none left. **Show my codes** asks for a recent login, and shows the codes once. **Not now** goes back to the list. `useUserPasskeys` makes no such offer.
+When the app takes recovery codes for [account recovery](#accountrecovery), `Passkey` has a section for them:
+
+- **Get recovery codes** shows when the person has a passkey and no codes left. The same page opens by itself after a person adds their first passkey. **Show my codes** makes the codes and shows them once. **Not now** goes back to the list.
+- **Replace recovery codes** shows when some are left, with their number, also without a passkey. A press reads the number again. The next page says that the old codes stop working at once. **Replace my codes** makes the new ones.
+
+New codes need a login of the last 10 minutes with a second factor or a passkey. Otherwise the [step-up](#step-up) asks for it. On a page with no refresh token that is a new login: the page says so before, and after the login the same page opens and the person presses the button again. That login is on the hosted page, unless the app's settings on the server name your own sign-in screen. On the hosted page a passkey of your app's own domain does not work. An app with PKCE off avoids it with `offline` in its [scopes](#scopes).
+
+There is no section when the number of codes cannot be read, or when the person has an authenticator app: their codes are replaced with a code from that app.
+
+An app with a client secret and no refresh token cannot open the new login. When one must come first, the section has no button and tells a person with a passkey to log out and log in again with it. Without a passkey there is no section. With `upgrade.onSignInRequired` your app opens the login, so the button stays.
+
+`useUserPasskeys` has no such section.
 
 ### useAppSettings
 Hook for retrieving application settings and password policies.

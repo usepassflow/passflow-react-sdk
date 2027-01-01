@@ -236,5 +236,30 @@ export const KeyList: FC<KeyListProps> = ({
   );
 };
 
+export type KeyListActionProps = {
+  /** The section's heading (h3). */
+  heading: string;
+  text: string;
+  testId?: string;
+} & ({ actionLabel: string; onAction: () => void } | { actionLabel?: undefined; onAction?: undefined });
+
+/** A section beside the key lists with a text and at most one action, such as the person's recovery codes. */
+export const KeyListAction: FC<KeyListActionProps> = ({ heading, text, actionLabel, onAction, testId = 'key-list-action' }) => {
+  const headingId = useId();
+  return (
+    <section className='passflow-key-list' data-testid={testId} aria-labelledby={headingId}>
+      <h3 id={headingId} className='passflow-key-list__heading'>
+        {heading}
+      </h3>
+      <p className='passflow-key-list__text'>{text}</p>
+      {onAction ? (
+        <Button size='big' variant='outlined' type='button' onClick={onAction}>
+          {actionLabel}
+        </Button>
+      ) : null}
+    </section>
+  );
+};
+
 /** Stacks several key lists on one page, with the gap between sections. */
 export const KeyListStack: FC<PropsWithChildren> = ({ children }) => <div className='passflow-key-list-stack'>{children}</div>;

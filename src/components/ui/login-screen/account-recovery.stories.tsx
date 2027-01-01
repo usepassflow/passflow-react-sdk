@@ -552,7 +552,7 @@ export const SaveCodesOffer: Story = {
     kind: 'status',
     tone: 'info',
     infoIcon: 'info',
-    message: 'If you lose your passkey, one of these codes helps you get back in. Each works once.',
+    message: "If you can't log in, one of these codes helps you get back in. Each works once.",
     primaryAction: { label: 'Show my codes', onClick: handlers.onShowCodes },
     secondaryAction: { label: 'Not now', onClick: handlers.onNotNow },
     testId: 'recovery-codes-offer',
@@ -575,7 +575,7 @@ export const SaveCodes: Story = {
       onDownload: handlers.onDownload,
       onContinue: handlers.onContinue,
     },
-    { subtitle: 'Use one if you lose your passkey.' },
+    { subtitle: "Use one if you can't log in." },
   ),
 };
 

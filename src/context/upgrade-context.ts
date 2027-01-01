@@ -73,6 +73,8 @@ export type UpgradePromptView = {
 export type UpgradeContextValue = {
   /** True when the provider installed a prompt handler on this `Passflow` instance. */
   enabled: boolean;
+  /** The app opens its own sign-in for a step-up that needs one (`onSignInRequired`). */
+  hasOwnSignIn?: boolean;
   state: UpgradeHookState;
   /** The open prompt, or `null` when no elevation is collecting an answer. */
   prompt: UpgradePromptView | null;

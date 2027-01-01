@@ -56,7 +56,7 @@ test('Recovery codes · Download saves the codes as a text file', async ({ page 
   expect(download.suggestedFilename()).toBe('passflow-recovery-codes.txt');
   const text = await readFile(await download.path(), 'utf8');
   const [header, blank, ...rest] = text.split('\n');
-  expect(header).toBe('Passflow recovery codes. Each code can be used once to sign in.');
+  expect(header).toBe('Passflow recovery codes. Each code works once.');
   expect(blank).toBe('');
   expect(rest.filter(Boolean)).toEqual(codes);
 });

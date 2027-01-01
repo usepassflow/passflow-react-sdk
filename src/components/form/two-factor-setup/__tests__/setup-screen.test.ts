@@ -6,7 +6,7 @@ describe('recovery codes file', () => {
 
   it('is a header line, then one code per line', () => {
     expect(recoveryCodesFileText(['AAAA-BBBB', 'CCCC-DDDD'])).toBe(
-      'Passflow recovery codes. Each code can be used once to sign in.\n\nAAAA-BBBB\nCCCC-DDDD\n',
+      'Passflow recovery codes. Each code works once.\n\nAAAA-BBBB\nCCCC-DDDD\n',
     );
   });
 
