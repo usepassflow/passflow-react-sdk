@@ -2,6 +2,14 @@
 
 All notable changes to `@passflow/react` are documented in this file.
 
+## [0.73.7] - 2027-01-02
+
+Needs the same `@passflow/core` as 0.73.6.
+
+### Fixed
+
+- **On the hosted login page, a magic link that accepts an invitation opens the invitation's address**, with [`joined_tenant_id`](README.md#joined_tenant_id) added, in an app with PKCE off. A second factor still comes first. Before, the person joined and stayed on "You're signed in". This needs a Passflow server that names the invitation in the answer to the link; with an older server the page works as before.
+
 ## [0.73.6] - 2027-01-02
 
 Needs the same `@passflow/core` as 0.73.5.

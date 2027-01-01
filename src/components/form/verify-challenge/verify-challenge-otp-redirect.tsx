@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { SignInEndingScreen } from '@/components/form/signed-in';
 import { followParentAnswer } from '@/components/provider/passflow-provider';
+import { PassflowContext } from '@/context';
 import { usePasswordlessComplete, useSignInEnding } from '@/hooks';
 import { useSecondFactorRoute } from '@/hooks/use-second-factor-route';
 import { authRedirectErrorMessage, verificationLinkErrorMessage, verificationRequestErrorMessage } from '@/utils';
+import { answeredInvitationEnd } from '@/utils/hosted-target';
 
 type VerifyChallengeOTPRedirectProps = {
   appId: string | null;
@@ -22,6 +24,7 @@ export const VerifyChallengeOTPRedirect = ({
   const [paramsError, setParamsError] = useState<string | null>(null);
   const { ending, retry, finishSignIn } = useSignInEnding();
   const { fetch, isError, error } = usePasswordlessComplete();
+  const issuedAddress = useContext(PassflowContext)?.hosted?.issuedAddress;
   const requested = useRef(false);
 
   // Once per opened link: the code is single use, so StrictMode's second effect must not send it again.
@@ -40,6 +43,8 @@ export const VerifyChallengeOTPRedirect = ({
       const response = await fetch({ otp, challenge_id: challengeId });
 
       if (response) {
+        // Kept before a second factor too: its screen ends the sign-in there.
+        if (issuedAddress) issuedAddress.current = answeredInvitationEnd(response);
         // The link completed the first factor only: no tokens yet.
         if (routeToSecondFactor()) return;
         const parentAnswer = followParentAnswer(response, appId);
