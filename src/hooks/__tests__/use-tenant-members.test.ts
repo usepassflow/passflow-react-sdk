@@ -247,6 +247,24 @@ describe('useTenantMembers', () => {
     expect(result.current.phase).toEqual({ kind: 'ready', done: { kind: 'link', answer } });
   });
 
+  it('fails an invitation without an email whose answer has no link', async () => {
+    const result = await ready();
+    invites.requestInviteLink.mockResolvedValue({ id: 'inv-9' });
+
+    await act(() => result.current.invite('', 'user'));
+
+    expect(result.current.phase).toEqual({ kind: 'ready', failure: { id: null, message: null } });
+  });
+
+  it('needs no link in the answer to an emailed invitation', async () => {
+    const result = await ready();
+    invites.requestInviteLink.mockResolvedValue({ id: 'inv-9' });
+
+    await act(() => result.current.invite('new@example.test', 'user'));
+
+    expect(result.current.phase).toEqual({ kind: 'ready', done: { kind: 'invited', email: 'new@example.test' } });
+  });
+
   it('gets the link of an open invitation by its id', async () => {
     const result = await ready();
     const answer = { link: 'https://auth.test/invitation?invite_token=abc' };
