@@ -252,7 +252,7 @@ export const useSignInGate = ({
     const isInApp = target.origin === origin && !(screen && isStep(screen, target.searchParams));
     const home = isInApp ? target.pathname + target.search + target.hash : '/';
     const homeAddress = target.href;
-    const start = async (flow: HostedPageFlow, isAutomatic = false, fresh?: { maxAge: 0 }) => {
+    const start = async (flow: HostedPageFlow, isAutomatic = false, fresh?: { maxAge: 0; acrValues?: string }) => {
       const isOnScreen = matchAddress(history.read().pathname, screens) !== null;
       // A new start would drop a request that is open already: the hosted page gets that one. An ordinary page of the app
       // has none, whatever its query says.

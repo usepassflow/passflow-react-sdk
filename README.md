@@ -521,7 +521,7 @@ Leave `scopes` out and `@passflow/core` asks for its `DEFAULT_SCOPES`: `openid o
 
 1. The `scopes` prop, sent as given. Server settings never replace it, and under a hosted-login hand-off it wins over the scopes the app asked for, even a narrower list: an explicit prop is the integrator's choice.
 2. Under a hosted-login hand-off with no `scopes` prop, the scopes the app asked for; unset, the app's configured scopes plus `openid`; nothing configured, `openid profile`. The sign-in adds `offline`.
-3. The first non-empty list the server supplies: `/settings` discovery (no `appId`), then the app's `defaults.scopes`. A PKCE app adds `openid` and `offline` to the defaults. An empty list counts as none. An app with PKCE off gets a refresh token only when the list that applies names `offline` and the app allows refresh tokens. The app's defaults are read only when a Passflow form or `useAppSettings()` is on the page; with only a `LoginButton`, step 4 applies.
+3. The first non-empty list the server supplies: `/settings` discovery (no `appId`), then `defaults.scopes` of `GET /app/settings`. That list is the server's own, the same for every app, and not the `default_scopes` of your app, which this answer does not hold. The server uses an app's `default_scopes` only for a sign-in that sends no scopes, and the SDK sends its own. A PKCE app adds `openid` and `offline` to the defaults. An empty list counts as none. An app with PKCE off gets a refresh token only when the list that applies names `offline` and the app allows refresh tokens. These defaults are read only when a Passflow form or `useAppSettings()` is on the page; with only a `LoginButton`, step 4 applies.
 4. Core's `DEFAULT_SCOPES`.
 
 The server refuses `id`, `access:*`, `claim:*` and `2fa_setup` (400). `openid` gives the ID token, and the ID token is where `useUser()` reads `email` and `phone` and where `useMembership()` finds the tenants. In the sign-in forms a server-configured list is sent as it is: without `openid` there is no ID token. A hosted sign-in always asks for `openid`. On JSON-body token delivery the user still signs in, with no email, phone or ID-token membership. On cookie or BFF delivery core does not count the session as signed in without an ID token, so such an app needs `openid` in whichever list applies. See [Cookie apps](#cookie-apps).
@@ -979,7 +979,7 @@ A request without `viewer` shows no button. The pages read from the server when 
 
 On the [hosted login page](#hosted-login-page), both pages read the session again before they add or remove a key, start a signature, veto or withdraw; if the person changed or the read failed, nothing is sent.
 
-When no step-up can run in the app (outside a `PassflowProvider`, or in token-exchange mode when the hosted sign-in cannot start), the request page says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert under the key's name: "This service can't confirm it's you. (error.banklock.key.step_up_required)".
+When no step-up can run in the app (outside a `PassflowProvider`, in token-exchange mode when the hosted sign-in cannot start, or when a page with no refresh token has to send the person to a new login), the request page says "Confirm it's you on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`; that page runs its own step-up. The keys page shows one alert under the key's name: "This service can't confirm it's you. (error.banklock.key.step_up_required)".
 
 **Allowed origins.** The server accepts security-key ceremonies (signing, adding a key) only from the origins it allows. On any other origin the request page says "Approve on the Passflow page." and shows **Open the Passflow page**, a link to the request's `approval_url`. The keys page says "Add the key on the Passflow page." and has no link, because the server gives no address for that page. It says the same when the server takes new keys only on the Passflow page (`error.banklock.key.hosted_only`).
 
@@ -1173,7 +1173,20 @@ The step-up dialog is always on for Passflow's own API. It needs no prop, and no
 
 `upgrade={true}` and `upgrade={false}` are deprecated and ignored. An `upgrade` options object still configures the dialog.
 
-An in-app step-up needs a refresh token: an app with PKCE off gets one when `offline` is in its default scopes or in the `scopes` prop, and the app allows refresh tokens. When the page holds the tokens and has no refresh token, the dialog says "Verification is unavailable" and "This service is not set up correctly. Contact its administrator." It asks for no code.
+An in-app step-up needs a refresh token: an app with PKCE off gets one when `offline` is in the [scopes](#scopes) its sign-in sends, and the app allows refresh tokens. To be sure of it, name `offline` in the `scopes` prop.
+
+When the page holds the tokens and has no refresh token, a person who cannot be asked for the second factor in place is sent to log in again, and then the same page opens. The person repeats the action. Which login opens depends on the challenge:
+
+- **It names no level**, as Passflow's own rule for a recent login does when a person adds a passkey, a security key or an authenticator app (`max_age` only). Your app's own sign-in opens, or the hosted one when the app has none.
+- **It names a level** (`acr_values`). The hosted sign-in opens and asks for that level (`max_age=0`), also in an app with its own sign-in screen. The server opens that screen when it is set in the app's settings, and the hosted page asks for the second factor if the login did not.
+
+With `upgrade.onSignInRequired` the provider calls that in both cases, and does not tell it the level: your sign-in must then ask for the second factor.
+
+A login can succeed and still not be enough, for example a password login of a person whose second factor is a passkey. When the person has just logged in (within the challenge's `max_age`, or 10 minutes when it names none) and the server asks again, the dialog says what helps: "Your last login is not enough for this. Log in with your passkey or authenticator app." It names the factors the server offers, and **Sign in again** opens the login. Nothing opens by itself. Only a hosted sign-in that asks for the level starts without this message.
+
+A hosted sign-in comes back to `${origin}/`, or, when the provider itself sends signed-out users to the hosted page, to the address that sign-in uses. That address must be one of the app's registered redirect URLs. When the hosted sign-in cannot start, the dialog says "Verification is unavailable". Below that it says "This service is not set up correctly. Contact its administrator." when the app is not set up for it, else "The sign-in page for extra verification can't be opened."
+
+An app under a sub-path that would come back to `${origin}/` passes `upgrade.onSignInRequired` and starts the sign-in itself, for example with `startHostedSignIn(passflow, { acrValues: '2', maxAge: 0, redirectUrl: '/app/' })`, which a person whose only second factor is a passkey of your app's own domain cannot finish on the hosted page. The person then lands on that address, not on the page they were on. `upgrade.stepUpRedirectUrl` is for token-exchange mode only.
 
 In token-exchange mode (`tokenExchange.enabled`) the tokens live on your server, so the step-up runs on the hosted sign-in. The dialog says "Confirm it's you on the sign-in page" with **Continue** and **Cancel**. **Continue** sends the browser to the hosted login with the challenge's level and age (`acr_values`, `max_age`). Core's landing then hands the new tokens to `tokenExchange.callbackUrl`, as after a sign-in, and the provider opens the page the user was on. The user repeats the action; nothing is sent again by itself. It works with PKCE on or off. When the hosted sign-in cannot start, the dialog shows "Verification is unavailable" and nothing navigates. Below that it says "This service is not set up correctly. Contact its administrator." when the app is not set up for hosted sign-in, else "The sign-in page for extra verification can't be opened."
 
@@ -1193,7 +1206,7 @@ To cover your own API too, name it in `backend` and turn the fetch interceptor o
 
 The dialog offers the factors the server lists in `available_factors`, in its order, with the first one selected. A challenge without that list (for example a 401 from your own API) offers only the factors the user holds that reach the level: the provider asks the Passflow server (`GET /v2/user/2fa/methods?purpose=upgrade`) once per step-up. A user with none sees "To continue, set up a second factor for your account first." with **Close**, and no choices. When that list cannot be read, the dialog says "We couldn't load your account's security settings. Try again later." A Passflow server that answers without `reaches_acr_max`, or has no such route (404), leaves the factors as core offers them.
 
-When the step-up cannot go ahead, it ends in one of four ways:
+When the step-up cannot go ahead, it ends in one of these ways:
 
 | Outcome | What the user sees |
 |---------|--------------------|
@@ -1201,10 +1214,11 @@ When the step-up cannot go ahead, it ends in one of four ways:
 | Unsatisfiable (no factor reaches the level) | "This action needs a security level that isn't set up for this account. Add a passkey on this device, or contact customer support.", with **Close**. Nothing navigates. |
 | Rate limited | "Too many attempts. Try again in 30 seconds.", with the wait in seconds, minutes, hours or days, rounded up ("15 minutes", "1 day"), or the server's own text when it names no wait. No new code is asked for. |
 | Insufficient (verified, but the call was challenged again) | The levels reached and required, with **Sign in again**, which calls `upgrade.onSignInRequired`. |
+| Insufficient (no refresh token, and the login just made was not enough) | "Your last login is not enough for this. Log in with your passkey.", with **Sign in again**. The levels show only when both are known. |
 
 When the user verifies and the repeated call then fails for another reason, such as a 409 or a lost connection, the dialog reports no failure: the call gets its own response or error.
 
-`upgrade.onSignInRequired` is where those sign-ins go. By default the user signs in where the app's sign-in is, a [screen in the app](#screens) or the hosted page, and then the same page opens. With `signInRequired={false}` and no `signIn` in `screens` it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow, { maxAge: 0 })`. The hosted page asks for a new login, also when the user has a session there. If the hosted sign-in cannot start because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This service is not set up correctly. Contact its administrator." Pass your own to send the user somewhere else:
+`upgrade.onSignInRequired` is where those sign-ins go. By default the user signs in where the app's sign-in is, a [screen in the app](#screens) or the hosted page, and then the same page opens. With `signInRequired={false}` and no `signIn` in `screens` it opens the app's own sign-in route when a `PassflowFlow` is mounted, and otherwise calls `startHostedSignIn(passflow, { maxAge: 0 })`. One case goes past the app's own sign-in to the hosted one: a page with no refresh token, and a challenge that names a level. The hosted page asks for a new login, also when the user has a session there. If the hosted sign-in cannot start because the app is not set up for it, as in a [cookie app](#cookie-apps), the dialog says "This service is not set up correctly. Contact its administrator." For any other reason it says "The sign-in page for extra verification can't be opened." Pass your own to send the user somewhere else:
 
 ```tsx
 <PassflowProvider {...config} upgrade={{ interceptFetch: true, onSignInRequired: () => router.navigate('/login') }}>

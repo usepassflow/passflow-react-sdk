@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import {
   DEFAULT_FACTOR_LABELS,
+  loginNotEnoughMessage,
   UPGRADE_FACTOR_CODE_CONTRACTS,
   UPGRADE_FACTORS_UNAVAILABLE_DETAIL,
   UPGRADE_NO_FACTOR_MESSAGE,
@@ -361,6 +362,19 @@ export const InsufficientFreshness: Story = {
     obtained: { level: 2 },
     required: { maxAge: 300 },
     testId: 'upgrade-dialog-insufficient-freshness',
+    onDismiss: handlers.onDismiss,
+  }),
+};
+
+/** The person has just logged in, and the action needs more. The server named no level, so none is shown. */
+export const LoginNotEnough: Story = {
+  args: story({
+    kind: 'insufficient',
+    message: loginNotEnoughMessage(['passkey', 'totp']),
+    obtained: {},
+    required: {},
+    testId: 'upgrade-dialog-login-not-enough',
+    onSignIn: handlers.onSignIn,
     onDismiss: handlers.onDismiss,
   }),
 };

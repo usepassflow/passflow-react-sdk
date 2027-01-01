@@ -79,7 +79,7 @@ export const UpgradeStatus: FC<UpgradeStatusState> = (state) => {
 
       {detail ? <p className='passflow-upgrade-dialog__status-detail'>{detail}</p> : null}
 
-      {state.kind === 'insufficient' ? (
+      {state.kind === 'insufficient' && [state.obtained, state.required].every((bar) => Object.keys(bar).length > 0) ? (
         <div className='passflow-upgrade-dialog__bars' data-testid='upgrade-dialog-bars'>
           <BarRow term='Verified' bar={state.obtained} />
           <BarRow term='Required' bar={state.required} />

@@ -118,6 +118,8 @@ test('a step-up that ends in its dialog leaves the set-up as it was, and it can 
     challenge({ acr_values: '3', available_factors: [], sign_in_required: false }),
     // The person closes the dialog.
     challenge({ acr_values: '2', available_factors: ['totp'], totp_digits: 6 }),
+    // With no refresh token, the login just made was not enough.
+    challenge({ max_age: 600, available_factors: ['passkey'], sign_in_required: false }),
     { status: 500, json: { error: { id: 'error.unexpected', message: 'boom', status: 500 } } },
     ok(setupData()),
   ];
@@ -136,6 +138,24 @@ test('a step-up that ends in its dialog leaves the set-up as it was, and it can 
 
   await getStarted.click();
   await dialog.getByTestId('upgrade-dialog-cancel').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(getStarted).toBeEnabled();
+  await expect(alerts).toHaveCount(0);
+
+  await page.addInitScript(
+    (access) => {
+      window.localStorage.setItem('access', access);
+      window.localStorage.removeItem('refresh');
+    },
+    jwt({ type: 'access', aud: ['test_app_id'], email: 'user@example.com', acr: '1', iat: Math.floor(Date.now() / 1000) }),
+  );
+  await page.reload();
+  await getStarted.click();
+  await expect(
+    dialog.getByText('Your last login is not enough for this. Log in with your passkey.', { exact: true }),
+  ).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Sign in again', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(getStarted).toBeEnabled();
   await expect(alerts).toHaveCount(0);

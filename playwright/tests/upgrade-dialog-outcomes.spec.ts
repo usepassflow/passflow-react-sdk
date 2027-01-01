@@ -33,7 +33,15 @@ const dialog = (page: Page) => page.getByTestId('upgrade-dialog');
 const signedInOnStepUp = async (
   page: Page,
   protectedReplies: Array<{ status: number; json: unknown }>,
-  options: { flow?: boolean; plain?: boolean; cookies?: boolean; theme?: Record<string, unknown> } = {},
+  options: {
+    flow?: boolean;
+    plain?: boolean;
+    cookies?: boolean;
+    theme?: Record<string, unknown>;
+    refresh?: boolean;
+    own?: boolean;
+    claims?: object;
+  } = {},
 ) => {
   await setupPasswordless(page, { pkce: false });
   if (options.theme) {
@@ -49,11 +57,11 @@ const signedInOnStepUp = async (
   await page.addInitScript(
     ({ access, refresh }) => {
       localStorage.setItem('access', access);
-      localStorage.setItem('refresh', refresh);
+      if (refresh) localStorage.setItem('refresh', refresh);
     },
     {
-      access: jwt({ type: 'access', aud: [appId], scopes: ['openid'] }),
-      refresh: jwt({ type: 'refresh', aud: [appId] }),
+      access: jwt({ type: 'access', aud: [appId], scopes: ['openid'], ...options.claims }),
+      refresh: options.refresh === false ? undefined : jwt({ type: 'refresh', aud: [appId] }),
     },
   );
   let calls = 0;
@@ -61,7 +69,9 @@ const signedInOnStepUp = async (
     const reply = protectedReplies[Math.min(calls++, protectedReplies.length - 1)];
     await route.fulfill(reply as { status: number; json: unknown });
   });
-  await page.goto(`${appOrigin}/step-up${options.plain ? '?flow=0&plain' : options.flow === false ? '?flow=0' : ''}`);
+  await page.goto(
+    `${appOrigin}/step-up${options.own ? '?own' : options.plain ? '?flow=0&plain' : options.flow === false ? '?flow=0' : ''}`,
+  );
   await expect(page.getByRole('button', { name: 'Load protected' })).toBeVisible();
   return { calls: () => calls };
 };
@@ -153,6 +163,68 @@ test('sign-in required in a cookie app with no sign-in route of its own says tha
   await expect(dialog(page)).toHaveCount(0);
   await expect(page).toHaveURL((url) => url.pathname === '/step-up');
   expect(api.calls()).toBe(1);
+});
+
+const levelTwo = challenge({ acr_values: '2', max_age: 600, available_factors: ['totp'], totp_digits: 6 });
+
+for (const flow of [true, false]) {
+  test(`with no refresh token the login asks for the second factor, own sign-in route: ${flow}`, async ({ page }) => {
+    await signedInOnStepUp(page, [levelTwo], { flow, refresh: false });
+    await loadProtected(page);
+
+    await expect(page).toHaveURL((url) => url.pathname === '/oidc/authorize' && url.searchParams.get('client_id') === appId);
+    const start = new URL(page.url()).searchParams;
+    expect(start.get('acr_values')).toBe('2');
+    expect(start.get('max_age')).toBe('0');
+  });
+}
+
+/** Passflow's own answer to adding a passkey with an old login: it names no level. */
+const recentLogin = challenge({ max_age: 600, available_factors: ['passkey'], sign_in_required: false });
+
+for (const own of [true, false]) {
+  test(`after a login that was not enough the dialog says what helps, ${own ? 'onSignInRequired' : 'own sign-in route'}`, async ({
+    page,
+  }) => {
+    const now = Math.floor(Date.now() / 1000);
+    await signedInOnStepUp(page, [recentLogin], { own, refresh: false, claims: { acr: '1', iat: now - 3600 } });
+    await loadProtected(page);
+    await expect(page).toHaveURL((url) => url.pathname === '/step-up/auth/signin');
+
+    // The person logged in with the password only and is back on the page.
+    await page.addInitScript(
+      (access) => localStorage.setItem('access', access),
+      jwt({ type: 'access', aud: [appId], scopes: ['openid'], acr: '1', iat: now }),
+    );
+    await page.goto(`${appOrigin}/step-up${own ? '?own' : ''}`);
+    await expect(page.getByRole('button', { name: 'Load protected' })).toBeVisible();
+    await expect(dialog(page)).toHaveCount(0);
+
+    await loadProtected(page);
+    await expect(
+      dialog(page).getByText('Your last login is not enough for this. Log in with your passkey.', { exact: true }),
+    ).toBeVisible();
+    await expect(dialog(page).getByTestId('upgrade-dialog-bars')).toHaveCount(0);
+    await expect(page).toHaveURL((url) => url.pathname === '/step-up');
+
+    await dialog(page).getByRole('button', { name: 'Sign in again', exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/step-up/auth/signin');
+  });
+}
+
+test('with no refresh token in an app that is not set up for the hosted sign-in, the dialog says so', async ({ page }) => {
+  await signedInOnStepUp(page, [levelTwo], { refresh: false });
+  await page.route('**/app/settings', (route) =>
+    route.fulfill({ json: { ...appSettings, active: true, pkce_enabled: false, public_client: false } }),
+  );
+  await page.reload();
+  await loadProtected(page);
+
+  await expect(dialog(page).getByText('Verification is unavailable', { exact: true })).toBeVisible();
+  await expect(
+    dialog(page).getByText('This service is not set up correctly. Contact its administrator.', { exact: true }),
+  ).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === '/step-up');
 });
 
 test('an older server that sends an empty list is sign-in required too', async ({ page }) => {
