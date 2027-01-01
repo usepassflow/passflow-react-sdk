@@ -2,6 +2,7 @@ import { type PassflowPasswordPolicySettings, Providers } from '@passflow/core';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type FC, useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { signInRefusedAfterResetMessage } from '@/utils/auth-error';
 import { LoginScreen } from './login-screen';
 import type {
   LoginAccountRecoveryField,
@@ -569,5 +570,17 @@ export const PasswordChanged: Story = {
     message: 'Log in with your new password.',
     primaryAction: { label: 'Log in', onClick: handlers.onLogIn },
     testId: 'password-changed',
+  }),
+};
+
+/** The password is changed, and the login that follows the reset was refused. */
+export const PasswordChangedLoginRefused: Story = {
+  args: screen('Your password is changed', {
+    kind: 'status',
+    tone: 'info',
+    infoIcon: 'info',
+    message: signInRefusedAfterResetMessage,
+    primaryAction: { label: 'Log in', onClick: handlers.onLogIn },
+    testId: 'password-changed-login-refused',
   }),
 };

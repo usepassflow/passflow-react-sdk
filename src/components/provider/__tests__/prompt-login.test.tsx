@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appId, authTokens } from './support/federated-harness';
 import {
   address,
@@ -93,4 +93,51 @@ it.each([
 it('a person who is not logged in gets the form too, not the session of the server', async () => {
   await open('/signin' + query, { screens: allInApp, before: undefined });
   expect(await startsMade(page.network)).toEqual([expect.objectContaining({ max_age: '0' })]);
+});
+
+describe('with an SSO connection in the address', () => {
+  const withConnection = `/signin?appid=${appId}&connection=okta-1`;
+  const iss = `&iss=${encodeURIComponent('https://auth.example.com')}`;
+  const notLoggedIn = { before: undefined };
+
+  it.each<[string, string, Options]>([
+    ['a hosted sign-in', '', { screens: without('sign_in'), ...notLoggedIn }],
+    ['a hosted sign-in of a signed-in person', '', { screens: without('sign_in') }],
+    ['a hosted sign-in the server opened', iss, { screens: without('sign_in'), ...notLoggedIn }],
+    ['a form of the app that asks the server first', iss, { screens: allInApp, ...notLoggedIn }],
+  ])('%s keeps the connection and asks for the credentials', async (_, added, options) => {
+    await open(`${withConnection}${added}&prompt=login`, options);
+    await startsMade(page.network);
+    await wait();
+    expect(starts(page.network)).toEqual([expect.objectContaining({ connection: 'okta-1', max_age: '0' })]);
+  });
+
+  it('after an error the button asks for the credentials, without the connection as before', async () => {
+    await open(`${withConnection}&prompt=login&error=x`, { screens: without('sign_in'), ...notLoggedIn });
+    if (starts(page.network).length === 0) await userEvent.click(await screen.findByRole('button'));
+    const made = await startsMade(page.network);
+    expect(made).toEqual([expect.objectContaining({ max_age: '0' })]);
+    expect(made[0]).not.toHaveProperty('connection');
+  });
+
+  it('without prompt=login nothing asks for the credentials', async () => {
+    await open(withConnection, { screens: without('sign_in'), ...notLoggedIn });
+    const made = await startsMade(page.network);
+    expect(made).toEqual([expect.objectContaining({ connection: 'okta-1' })]);
+    expect(made[0]).not.toHaveProperty('max_age');
+  });
+});
+
+it("a login that ends on the form's own address opens the app after a reload", async () => {
+  const props: Options['props'] = ({ passflowScreens }) => ({
+    signInRequired: false,
+    screens: passflowScreens,
+    redirectUrl: '/signin',
+  });
+  await open('/signin' + query, { props });
+  await logIn();
+  await screen.findByText("You're signed in");
+  expect(address()).toBe(`/signin?appid=${appId}`);
+  await page.reload(address());
+  await screen.findByText('The app');
 });

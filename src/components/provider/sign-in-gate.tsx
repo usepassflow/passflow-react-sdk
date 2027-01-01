@@ -84,6 +84,7 @@ export const SignInGate: FC<SignInGateProps> = ({
   useEffect(() => {
     if (mustReadIssuer) gate.readIssuer();
   }, [mustReadIssuer, gate]);
+  const signedInHere = location !== null && location === memory.current.signedInAt;
   let decision: GateDecision | undefined;
   if (!gate.isRequired && isPageOfApp && !isEnding) decision = 'app';
   // Any other page of the app does not wait for the server's screens when the user is signed in.
@@ -98,7 +99,7 @@ export const SignInGate: FC<SignInGateProps> = ({
       cameBack,
       isFirstAddress: location === gate.firstAddress,
       hasSignedOut: memory.current.hasSignedOut,
-      signedInHere: location === memory.current.signedInAt,
+      signedInHere,
       asksAgain: memory.current.asksAgain,
       owesSecondFactor: passflow.isTwoFactorVerificationRequired() || recoveryCodesShown.current,
       canAskServer:
@@ -151,6 +152,14 @@ export const SignInGate: FC<SignInGateProps> = ({
       return;
     }
     const match = matchAddress(location.pathname, screens);
+    if (match && signedInHere && promptsLogin(location.search)) {
+      // The login is done: neither a reload nor the app on this address may turn into the form again.
+      const query = new URLSearchParams(location.search);
+      query.delete('prompt');
+      move(location.pathname + window.location.hash, query.toString());
+      memory.current.signedInAt = history.read();
+      return;
+    }
     // The form takes `connection` and its `iss` out of the address and starts SSO: the server is not asked on top of that.
     if (decision === 'flow' && match?.screen === 'signin' && bringsConnection(location.search)) gate.hasStarted.current = true;
     if (decision === 'no-page' && match) {
@@ -162,12 +171,6 @@ export const SignInGate: FC<SignInGateProps> = ({
     if (decision === 'app' && !isAppAddress) {
       const askedPage = gate.context.takeAskedPage();
       if (askedPage) move(askedPage);
-      else if (promptsLogin(location.search)) {
-        // The login is done: the app must not turn into the form again when it changes its query.
-        const query = new URLSearchParams(location.search);
-        query.delete('prompt');
-        move(location.pathname + window.location.hash, query.toString());
-      }
     } else if (decision === 'sign-in-and-remember') gate.remember();
     // A plain visit to the home page: the page stored earlier was asked for on another visit.
     // The same for a public page: the user left the sign-in that would have opened it.
@@ -180,7 +183,7 @@ export const SignInGate: FC<SignInGateProps> = ({
       move(gate.signInPath, decision === 'sign-in' && gate.cameBack ? errorsOf(location) : gate.connectionSearch());
     } else if (decision === 'asked-page') move(gate.context.takeAskedPage() ?? gate.home);
     else if (decision === 'invitation' && gate.invitationPath) move(gate.invitationPath, location.search);
-  }, [decision, location, gate, cameBack, memory, hashTarget?.pathname]);
+  }, [decision, location, signedInHere, gate, cameBack, memory, hashTarget?.pathname]);
 
   const isApp = decision === 'app';
   const appView = useRef<'never' | 'shown' | 'left'>('never');
@@ -219,8 +222,6 @@ export const SignInGate: FC<SignInGateProps> = ({
         <HostedSignIn
           key={hostedFlow}
           start={(isAutomatic) => {
-            // The session of the server must not answer in place of the form.
-            if (promptsLogin(location?.search ?? '')) gate.context.signInAgain();
             if (asksServer) return gate.askServer(hostedFlow);
             gate.hasStarted.current = true;
             // The button says "Sign in", also after a sign-up.

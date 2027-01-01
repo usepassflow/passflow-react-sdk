@@ -291,6 +291,11 @@ const stories: Record<string, (page: Page) => Promise<unknown>> = {
     await says(page, 'Log in with your new password.');
     await expect(button(page, 'Log in')).toBeVisible();
   },
+  'password-changed-login-refused': async (page) => {
+    await title(page, 'Your password is changed');
+    await says(page, "You can't log in to this app right now. Ask its administrator.");
+    await expect(button(page, 'Log in')).toBeVisible();
+  },
 };
 
 for (const [name, check] of Object.entries(stories)) {

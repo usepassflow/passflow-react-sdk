@@ -210,9 +210,8 @@ test.describe('a 403 after the new password was sent', () => {
 });
 
 for (const continuation of [false, true]) {
-  test(`a login refused after ${continuation ? 'a continued sign-up keeps the form' : 'the reset shows the text and Log in'}`, async ({ page }) => {
-    const text = `Ask your manager for access. ${'Long'.repeat(100)}`;
-    await page.setViewportSize({ width: 320, height: 800 });
+  test(`a login refused after ${continuation ? 'a continued sign-up keeps the form' : 'the reset says so and offers Log in'}`, async ({ page }) => {
+    const text = 'Ask your manager for access.';
     await page.route('**/auth/password/change', (route) => route.fulfill({
       status: 403, json: errorBody('error.api.login_gate.refused', text, 403, '/auth/password/change'),
     }));
@@ -228,9 +227,9 @@ for (const continuation of [false, true]) {
       return;
     }
     await expect(title).toBeVisible();
-    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await expect(page.getByText("You can't log in to this app right now. Ask its administrator.", { exact: true })).toBeVisible();
+    await expect(page.getByText(text)).toHaveCount(0);
     await expect(page.locator('#password')).toHaveCount(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await expect(page).toHaveURL((url) => url.pathname === '/web/signin' && !url.searchParams.has('token'));
     expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({

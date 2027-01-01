@@ -1857,7 +1857,7 @@ No props required.
 
 Component for setting a new password.
 
-The server's answer decides what comes next. When the server only confirms the new password, nobody is signed in: the page says "Your password is changed", and **Log in** always shows the login form, also after a reload. When a sign-in hook or the login gate refuses the login that follows the reset, the same page shows the text of the refusal. After that login the user goes to the address of the reset link, when it happens on the same open page: the address is only in the page's memory. That also holds for a reset and a login on the hosted page, when its address names no other page to end at. After a reload, or when only the login is on the hosted page, the user goes to your default address. When the answer holds a login, the page finishes it, with the emailed code or the second factor it still needs. A sign-up that started from an emailed link ends this way.
+The server's answer decides what comes next. When the server only confirms the new password, nobody is signed in: the page says "Your password is changed", and **Log in** always shows the login form, also after a reload. After that login the user goes to the address of the reset link, when it happens on the same open page: the address is only in the page's memory. That also holds for a reset and a login on the hosted page, when its address names no other page to end at. After a reload, or when only the login is on the hosted page, the user goes to your default address. When the answer holds a login, the page finishes it, with the emailed code or the second factor it still needs. A sign-up that started from an emailed link ends this way. When a sign-in hook refuses the login that follows the reset, the page also says "Your password is changed", and that the person can't log in right now. The next login then goes to your default address.
 
 | Prop | Type | Description | Default |
 |------|------|-------------|---------|
@@ -2180,7 +2180,7 @@ const { fetch, isLoading, isError, error, isPasswordChanged, isPasswordSaved, is
 | isPasswordChanged | `boolean` | The password was changed and nobody is signed in |
 | isPasswordSaved | `boolean` | The password was saved, but the user is not signed in |
 | isSignInFromApp | `boolean` | With `isPasswordSaved`: the user signs in from the app they came from, so show no link to your sign-in page |
-| isSignInRefused | `boolean` | With `isPasswordSaved`: a sign-in hook or the login gate refused the login after the reset, and `error` is its text |
+| isSignInRefused | `boolean` | With `isPasswordSaved`: a sign-in hook refused the login after the reset, and `error` says that the person can't log in right now |
 
 `fetch` resolves `true` only when there is a session. When `isPasswordChanged` is true, it resolved `false` and there is no error: show your login page.
 

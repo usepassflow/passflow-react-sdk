@@ -8,6 +8,7 @@ import {
   passwordSavedSignInAgainErrorId,
   redirectOf,
   serverErrorIdFrom,
+  signInRefusedAfterResetMessage,
   undefinedOnCatch,
 } from '@/utils';
 import { afterPasswordReset } from '@/utils/after-password-reset';
@@ -38,8 +39,7 @@ export type UseResetPasswordProps = () => {
   /** With `isPasswordSaved`: the user signs in from the app they came from, so a link to this page's sign-in is wrong. */
   isSignInFromApp: boolean;
   /**
-   * With `isPasswordSaved`: a sign-in hook or the login gate refused the login that follows the reset, and `error` is its
-   * text. Never on a link that continues a sign-up: there the same refusal can mean that no account was made.
+   * With `isPasswordSaved`: the login that follows the reset was refused. `error` says so, not in the server's words. Never on a link that continues a sign-up: there the same refusal can mean that no account was made.
    */
   isSignInRefused: boolean;
   reset: () => void;
@@ -64,8 +64,10 @@ export const useResetPassword: UseResetPasswordProps = () => {
       setIsLoading(true);
       setIsError(false);
       setErrorMessage('');
-      const claims = undefinedOnCatch(parseToken)(resetToken ?? readLinkToken() ?? '');
-      const isResetLink = claims !== undefined && !('registration_continuation' in claims);
+      const claims = undefinedOnCatch(parseToken)(resetToken ?? readLinkToken() ?? '') as
+        | { registration_continuation?: string }
+        | null
+        | undefined;
       try {
         const answer = resetToken
           ? await passflow.resetPassword(newPassword, undefined, resetToken)
@@ -84,9 +86,10 @@ export const useResetPassword: UseResetPasswordProps = () => {
         // The password was saved: nothing failed.
         if (!signInFromApp) console.error('[passflow] password change failed', e);
         setIsError(true);
-        setErrorMessage(newPasswordErrorMessage(e, isResetLink));
-        setIsPasswordSaved(isPasswordSavedError(e, isResetLink));
-        setIsSignInRefused(isResetLink && isSignInRefusedAfterReset(e));
+        const refused = claims != null && claims.registration_continuation === undefined && isSignInRefusedAfterReset(e);
+        setErrorMessage(refused ? signInRefusedAfterResetMessage : newPasswordErrorMessage(e));
+        setIsPasswordSaved(refused || isPasswordSavedError(e));
+        setIsSignInRefused(refused);
         setIsSignInFromApp(signInFromApp);
         return false;
       } finally {

@@ -32,8 +32,9 @@ Needs `@passflow/core` 0.63.0. Account recovery also needs a Passflow server tha
 
 ### Fixed
 
-- **A reset whose login is refused by a sign-in hook or the login gate says "Your password is changed"**, with the text of the refusal and **Log in**. Before, the form stayed open with a used link. `useResetPassword` returns `isSignInRefused`.
+- **A reset whose login a sign-in hook refuses says "Your password is changed"** and that the person can't log in right now, with **Log in**. Before, the form stayed open with a used link. `useResetPassword` returns `isSignInRefused`.
 - **Enter sends the forgotten-password form**, as on the login form.
+- **The reset page logs less when a link is invalid.**
 - **A recovery code can be typed or pasted with dashes or spaces at every field that asks for one.** The step-up dialog cut a long one. New codes show, copy and download in groups of four, such as `ABCD-EFGH-JKMN-PQRS`.
 - **After a new password that was saved, a refusal for too many requests no longer speaks of a verification code** when none was being sent.
 

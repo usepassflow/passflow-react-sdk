@@ -31,7 +31,8 @@ const ForgotPasswordSuccessScreen = () => {
   try {
     searchParamsForgotPasswordSuccessSchema.validateSync(params, { abortEarly: false });
   } catch (error) {
-    console.error('[passflow] invalid password-reset confirmation link', error);
+    const fields = (error as Yup.ValidationError).inner?.map(({ path }) => path);
+    console.error('[passflow] invalid password-reset confirmation link', fields);
     throw new Error(verificationLinkErrorMessage);
   }
 

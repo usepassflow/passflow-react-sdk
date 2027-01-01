@@ -4,7 +4,7 @@ import { phone } from 'phone';
 /* eslint-disable react/jsx-props-no-spreading */
 /* eslint-disable complexity */
 /* eslint-disable jsx-a11y/label-has-associated-control */
-import { type FC, useContext, useMemo, useRef } from 'react';
+import { type FC, useContext, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { AntiBotCheck, Button, FieldPhone, FieldText, Link, LoginAlert } from '@/components/ui';
 import { PassflowContext, routes, useSearchSource } from '@/context';
@@ -83,10 +83,7 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
   const { fetch, error, isError, isLoading } = useForgotPassword();
   const antiBot = useAntiBot(appSettings);
 
-  const isSending = useRef(false);
   const send = handleSubmit(async (values) => {
-    if (isSending.current) return;
-    isSending.current = true;
     // Only the field on screen is sent: the URL may prefill the other one, which the user never sees.
     const usesPhone = defaultMethod === 'phone';
     const isEmail = !usesPhone && values.email_or_username.match(emailRegex);
@@ -102,7 +99,6 @@ const ForgotPasswordScreen: FC<TForgotPassword> = ({
     } as PassflowSendPasswordResetEmailPayload;
 
     const status = await fetch(payload);
-    isSending.current = false;
 
     if (status) {
       const currentSearchParams = new URLSearchParams(searchSource.read());

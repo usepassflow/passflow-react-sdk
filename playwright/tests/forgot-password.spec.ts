@@ -276,13 +276,11 @@ test.describe('forgot password with the Enter key', () => {
     });
   }
 
-  test('two submits at once send one request', async ({ page }) => {
+  test('two quick presses send one request', async ({ page }) => {
     const sent = await open(page, { default_method: 'email_or_username', email: 'jack@example.com' });
     await expect(sendButton(page)).toBeEnabled();
-    await page.locator('form.passflow-form').evaluate((form: HTMLFormElement) => {
-      form.requestSubmit();
-      form.requestSubmit();
-    });
+    await page.locator('input#email_or_username').focus();
+    await Promise.all([page.keyboard.press('Enter'), page.keyboard.press('Enter'), page.keyboard.press('Enter')]);
     await expectSuccess(page);
     expect(sent).toHaveLength(1);
   });

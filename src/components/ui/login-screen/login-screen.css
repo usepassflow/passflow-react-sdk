@@ -758,8 +758,12 @@
   font-size: var(--passflow-body-2);
   font-weight: var(--passflow-medium);
   text-align: center;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   user-select: all;
+}
+
+.passflow-2fa-recovery-code {
+  white-space: nowrap;
 }
 
 .passflow-2fa-notice {

@@ -276,14 +276,14 @@ describe('useResetPassword', () => {
 
       for (const id of ['error.api.hook.denied', 'error.api.login_gate.refused']) {
         for (const inAddress of [false, true]) {
-          it(`${id} says the password is saved, with the text of the refusal (token in the address: ${inAddress})`, async () => {
-            expect(await reset(id, ' Ask your manager for access. ', {}, 403, inAddress)).toMatchObject({
+          it(`${id} says the password is saved, in our words and not the server's (token in the address: ${inAddress})`, async () => {
+            expect(await reset(id, 'Ask your manager for access.', {}, 403, inAddress)).toMatchObject({
               isPasswordSaved: true,
               isSignInRefused: true,
               isSignInFromApp: false,
               isPasswordChanged: false,
               isError: true,
-              error: 'Ask your manager for access.',
+              error: "You can't log in to this app right now. Ask its administrator.",
             });
           });
 
@@ -298,11 +298,11 @@ describe('useResetPassword', () => {
         }
       }
 
-      it('shows the text of the login form when the refusal has none', async () => {
-        expect(await reset('error.api.hook.denied', ' ', {})).toMatchObject({
-          isPasswordSaved: true,
-          error: "We couldn't sign you in. Check your details and try again.",
-        });
+      it('a token that holds no object fails like any other', async () => {
+        mockPassflow.resetPassword.mockRejectedValue(new Error('x'));
+        const { result } = renderHook(() => useResetPassword());
+        await act(() => result.current.fetch('Str0ngPassword!724', `x.${btoa('null')}.x`));
+        expect(result.current).toMatchObject({ isLoading: false, isError: true, isPasswordSaved: false });
       });
 
       it('does not say so when the check before the login was not available', async () => {
