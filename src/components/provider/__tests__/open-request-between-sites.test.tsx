@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { appId, type Network, writeOidcSlot } from './support/federated-harness';
+import { appId, jwt, type Network, writeOidcSlot } from './support/federated-harness';
 import {
   address,
   allInApp,
@@ -167,6 +167,81 @@ describe('the recovery on the hosted page', () => {
     await open(`/recovery${link}`, { screens, before: storeSession });
     await sentTo();
     expect(page.network.forwards).toEqual([`${passflowUrl}/web/recovery?appid=${appId}${link}`]);
+  });
+});
+
+describe('the way out of a page in the app, with the login form on the hosted page', () => {
+  const inApp = {
+    screens: without('sign_in'),
+    props: () => ({ screens: {} }),
+    before: ({ endpoints }: Network) => {
+      // Another person is signed in on the hosted page: an exchange would finish the login as that person.
+      endpoints.set('/auth/session/exchange', { data: { redirect_url: 'https://rp.example.com/cb?code=c' } });
+      endpoints.set('/oidc/requests/parent-1', { data: {}, status: 404 });
+      endpoints.set('/auth/password/change', { data: { status: 'password_changed' } });
+    },
+  };
+  const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+  const exchanges = () => page.network.requests.filter(({ path }) => path === '/auth/session/exchange');
+  const loadHostedPage = (search: string) =>
+    page.reload(`/web/signin${search}`, {
+      props: () => ({ url: origin, hostedSession: true }),
+      children: (sdk) => <HostedPage sdk={sdk} />,
+    });
+  const expectHostedForm = async () => {
+    expect(await sentTo()).toEqual([{ page: `${passflowUrl}/web`, query: { ...openQuery, prompt: 'login' } }]);
+    expect(exchanges()).toEqual([]);
+    await loadHostedPage(new URL(page.network.forwards[0] ?? '').search);
+    await form();
+    await wait();
+    expect(exchanges()).toEqual([]);
+    expect(page.network.forwards).toEqual([]);
+  };
+
+  it('"Back to login" of the recovery opens the form there, and no live session finishes the login', async () => {
+    await open(`/recovery${request}`, inApp);
+    await press('Back to login');
+    await expectHostedForm();
+    // Without prompt=login the same page load ends the request with that session.
+    await loadHostedPage(request);
+    await waitFor(() => expect(exchanges()).toHaveLength(1));
+  });
+
+  it('so does "Log in" after the recovery', async () => {
+    let recovery: ReturnType<Sdk['usePassflow']>['recovery'] | undefined;
+    const Recovery = ({ sdk }: { sdk: Sdk }) => {
+      recovery = sdk.usePassflow().recovery;
+      return <sdk.AccountRecovery signInPath='/signin' />;
+    };
+    await open(`/recovery${request}#recovery_token=AB12&user_id=u1`, {
+      ...inApp,
+      props: (sdk) => ({ screens: { accountRecovery: { component: () => <Recovery sdk={sdk} /> }, signIn: 'redirect' } }),
+    });
+    await screen.findByText('Enter your recovery token');
+    if (!recovery) throw new Error('The page has not read the instance');
+    vi.spyOn(recovery, 'verify').mockResolvedValue({ next: 'set_up', expires_in: 600, set_up: ['password'] });
+    vi.spyOn(recovery, 'setPassword').mockResolvedValue({ status: 'recovered', set_up: 'password', removed: [] });
+    await press('Continue');
+    await press('Set a password');
+    await userEvent.type(await screen.findByLabelText('New password'), 'N3w-Str0ng!Password');
+    await press('Save new password');
+    await press('Log in');
+    await expectHostedForm();
+  });
+
+  it('so does "Log in" after a password reset', async () => {
+    const token = jwt({ type: 'reset' });
+    await open(`/password/reset${request}&token=${token}`, inApp);
+    await userEvent.type(await screen.findByLabelText('New password'), 'N3w-Str0ng!Password');
+    await press('Save new password');
+    await press('Log in');
+    await expectHostedForm();
+  });
+
+  it('an ordinary move to the login form there does not ask for the form', async () => {
+    await open(`/signup${request}`, { ...inApp, before: undefined });
+    await follow('Sign In', page.network);
+    expect(await sentTo()).toEqual([{ page: `${passflowUrl}/web`, query: openQuery }]);
   });
 });
 

@@ -61,10 +61,13 @@ export const isPasskeyForHostedFormOnly = (server: ServerScreens | undefined, re
   }
 };
 
-/** What a move between the app and the hosted page takes along: the open sign-in request and nothing else of the query. */
-export const openRequest = (appId?: string): Record<string, string> => {
+/**
+ * What a move between the app and the hosted page takes along: the open sign-in request and nothing else of the query.
+ * With `asksForForm` the page shows its form also to a live session.
+ */
+export const openRequest = (appId?: string, asksForForm = false): Record<string, string> => {
   const request = readParentChallengeIdFromURL();
-  return { appid: appId ?? '', ...(request && { parent_challenge_id: request }) };
+  return { appid: appId ?? '', ...(request && { parent_challenge_id: request }), ...(asksForForm && { prompt: 'login' }) };
 };
 
 /**

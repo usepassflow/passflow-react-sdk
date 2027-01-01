@@ -115,13 +115,15 @@ const companyRefusal = (): Record<string, string> => {
 
 /**
  * Leaves for a hosted page in place of this one, so the browser's Back returns to the page before. Only the open request,
- * the refusal of an address that needs its company login and the page's own token or method go along, never the rest of
- * the query.
+ * the refusal of an address that needs its company login, `prompt=login` for the sign-in and the page's own token or method
+ * go along, never the rest of the query.
  */
 export const openHostedPage = (passflow: Passflow, page: keyof typeof HOSTED_PAGES, redirectUrl: string): void => {
   const url = new URL(`${passflow.url.replace(/\/+$/, '')}${HOSTED_PAGES[page].path}`);
   if (page === 'signIn' || page === 'signUp') {
-    url.search = new URLSearchParams({ ...openRequest(passflow.appId), ...companyRefusal() }).toString();
+    // The way out of an account recovery or a password reset put it in the address.
+    const asksForForm = page === 'signIn' && new URLSearchParams(window.location.search).get('prompt') === 'login';
+    url.search = new URLSearchParams({ ...openRequest(passflow.appId, asksForForm), ...companyRefusal() }).toString();
   } else if (page === 'forgotPassword') {
     // The sign-in form names the method in the address. Older hosted pages show an error without it.
     const method = new URLSearchParams(window.location.search).get('default_method');

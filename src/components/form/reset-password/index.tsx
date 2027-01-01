@@ -8,7 +8,7 @@ import { NavigationContext, PassflowContext, routes, useSearchSource } from '@/c
 import { withHydration } from '@/hocs/with-hydration';
 import { useAppSettings, useNavigation, usePassflow, useResetPassword, useSignInEnding } from '@/hooks';
 import { useLeaveStep } from '@/hooks/use-leave-step';
-import { finishElsewhereMessage, freshSignInSearch, routeToSecondFactor, undefinedOnCatch, useUrlParams } from '@/utils';
+import { finishElsewhereMessage, loggedOutSearch, routeToSecondFactor, undefinedOnCatch, useUrlParams } from '@/utils';
 import { logoAlt } from '@/utils/logo-alt';
 import { type RedirectUrlProps, redirectUrlOf } from '@/utils/redirect-url';
 import '@/styles/index.css';
@@ -89,7 +89,7 @@ const ResetPasswordScreen: FC<TResetPassword> = ({
 
   const backToSignIn = () => {
     emailCode.cancel();
-    leaveStep(freshSignInSearch(searchSource.read()));
+    leaveStep(loggedOutSearch(searchSource.read()));
   };
 
   const logIn = () => {
