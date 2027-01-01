@@ -160,8 +160,8 @@ export type UpgradeProviderProps = {
   title?: string;
   /**
    * Where a step-up that only a fresh sign-in can meet sends the user, and the "Sign in again" action of an
-   * insufficient one. Called once, with the dialog closed; nothing is retried. Default: `startHostedSignIn(passflow)`;
-   * when the app is not set up for it, the dialog says so.
+   * insufficient one. Called once, with the dialog closed; nothing is retried. Default:
+   * `startHostedSignIn(passflow, { maxAge: 0 })`; when the app is not set up for it, the dialog says so.
    */
   onSignInRequired?: () => void;
   /**
@@ -411,7 +411,7 @@ export const UpgradeProvider: FC<UpgradeProviderProps> = ({
   const { gate } = useContext(NavigationContext);
   const signInRef = useRef<() => void>(() => undefined);
   const signInHosted = () => {
-    (gate?.startHosted?.() ?? startHostedSignIn(passflow)).catch((error: unknown) => {
+    (gate?.startHosted?.({ maxAge: 0 }) ?? startHostedSignIn(passflow, { maxAge: 0 })).catch((error: unknown) => {
       const message = setupErrorMessageFrom(error);
       if (message !== null) setOutcome({ kind: 'failed', error: new UpgradeUnavailableError(message) });
     });

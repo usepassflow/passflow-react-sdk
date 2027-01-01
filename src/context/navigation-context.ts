@@ -60,8 +60,11 @@ export type NavigationContextType = {
     signInAgain: () => void;
     /** Remembers this page and opens the app's own sign-in screen. Set only when the app has one. */
     goToSignIn?: () => void;
-    /** Remembers this page and goes to the hosted sign-in page. Set only when signed-out users go there. */
-    startHosted?: () => Promise<void>;
+    /**
+     * Remembers this page and goes to the hosted sign-in page. Set only when signed-out users go there. `maxAge: 0` asks
+     * that page for a new login.
+     */
+    startHosted?: (fresh?: { maxAge: 0 }) => Promise<void>;
   };
 };
 
